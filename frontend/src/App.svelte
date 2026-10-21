@@ -2,7 +2,7 @@
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
-  import { accountIdFromPath } from "$lib/register";
+  import { accountIdFromPath, registerLinkFromPath } from "$lib/register";
   import { routes } from "$lib/routes";
   import { router } from "$lib/router.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
@@ -20,6 +20,7 @@
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
+  import Tags from "./screens/Tags.svelte";
 
   let helpOpen = $state(false);
 
@@ -90,6 +91,7 @@
 
   const route = $derived(router.route);
   const registerId = $derived(accountIdFromPath(router.path));
+  const registerLink = $derived(registerLinkFromPath(router.path));
   const showDev = $derived(import.meta.env.DEV && router.path === "/dev/componentes");
 
   async function switchLedger() {
@@ -122,12 +124,15 @@
         <Home />
       {:else if route?.id === "accounts"}
         {#if registerId !== null}
-          {#key registerId}
-            <Register accountId={registerId} />
+          <!-- A new link (another filter) opens a fresh register. -->
+          {#key router.path}
+            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUncategorized={registerLink.uncategorized} />
           {/key}
         {:else}
           <Accounts />
         {/if}
+      {:else if route?.id === "tags"}
+        <Tags />
       {:else if route}
         {#key route.id}
           <Placeholder {route} />

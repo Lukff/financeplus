@@ -16,19 +16,26 @@
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { entryToForm, isTransferLine, pagesFor, visibleRange, type AccountRef } from "$lib/register";
   import { router } from "$lib/router.svelte";
+  import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import TagChip from "$lib/components/TagChip.svelte";
+  import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
   interface Props {
     accountId: number;
+    /** Open with this tag (and its descendants) filtered, e.g. from a link. */
+    initialTagId?: number;
+    /** Open showing only the entries without a category, e.g. from the Home summary. */
+    initialUncategorized?: boolean;
   }
 
-  let { accountId }: Props = $props();
+  let { accountId, initialTagId, initialUncategorized = false }: Props = $props();
 
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
@@ -41,6 +48,12 @@
   let debouncedText = $state("");
   let amountMin = $state<number | null>(null);
   let amountMax = $state<number | null>(null);
+  let tagIds = $state<number[]>(untrack(() => (initialTagId && !initialUncategorized ? [initialTagId] : [])));
+  let onlyUncategorized = $state(untrack(() => initialUncategorized));
+
+  $effect(() => {
+    tagState.refresh().catch(() => {});
+  });
 
   $effect(() => {
     const value = text;
@@ -48,8 +61,12 @@
     return () => clearTimeout(timer);
   });
 
-  const filtered = $derived(!!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null);
-  const filterKey = $derived(JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax]));
+  const filtered = $derived(
+    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUncategorized,
+  );
+  const filterKey = $derived(
+    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUncategorized]),
+  );
 
   // The windowed list: pages of PAGE rows are fetched when they come into view.
   let pages = $state.raw(new Map<number, RegisterEntry[]>());
@@ -77,6 +94,8 @@
         text: debouncedText,
         amountMin,
         amountMax,
+        tagId: onlyUncategorized ? null : (tagIds[0] ?? null),
+        uncategorized: onlyUncategorized,
         limit: PAGE,
         offset: page * PAGE,
       });
@@ -194,6 +213,8 @@
   function clearFilters() {
     dateFrom = dateTo = text = debouncedText = "";
     amountMin = amountMax = null;
+    tagIds = [];
+    onlyUncategorized = false;
   }
 
   const unknownAccount = $derived(accountState.loaded && !account);
@@ -237,6 +258,16 @@
       </div>
       <MoneyInput label={m.register_filter_min()} bind:value={amountMin} />
       <MoneyInput label={m.register_filter_max()} bind:value={amountMax} />
+      <div class="tagfilter">
+        <TagPicker
+          label={m.register_filter_tag()}
+          groups={tagState.groups}
+          bind:selected={tagIds}
+          placeholder={m.register_filter_tag_placeholder()}
+          disabled={onlyUncategorized}
+        />
+      </div>
+      <label class="fp-check only"><input type="checkbox" bind:checked={onlyUncategorized} onchange={() => (tagIds = [])} />{m.register_filter_uncategorized()}</label>
       {#if filtered}
         <Button variant="quiet" icon={ListFilter} onclick={clearFilters}>{m.register_filter_clear()}</Button>
       {/if}
@@ -289,6 +320,7 @@
             <span role="columnheader">{m.register_col_date()}</span>
             <span role="columnheader">{m.register_col_time()}</span>
             <span role="columnheader">{m.register_col_description()}</span>
+            <span role="columnheader">{m.register_col_category()}</span>
             <span role="columnheader">{m.register_col_counterpart()}</span>
             <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
             <span role="columnheader" class="fp-num">{m.register_col_balance()}</span>
@@ -303,6 +335,21 @@
                   <span role="cell" class="fp-tnum">{formatDate(entry.date)}</span>
                   <span role="cell" class="fp-muted fp-tnum">{entry.time}</span>
                   <span role="cell" title={entry.notes || undefined}>{label(entry)}</span>
+                  <span role="cell" class="cats">
+                    {#if entry.categoryMultiple}
+                      <span class="fp-chip fp-chip--more">{m.register_categories_multiple()}</span>
+                    {:else if entry.categoryTag}
+                      <TagChip tag={entry.categoryTag} />
+                    {:else if entry.uncategorized}
+                      <span class="fp-chip fp-chip--empty">{m.register_uncategorized()}</span>
+                    {/if}
+                    {#each (entry.otherTags ?? []).slice(0, 1) as tag (tag.id)}
+                      <TagChip {tag} showParent={false} />
+                    {/each}
+                    {#if (entry.otherTags?.length ?? 0) > 1}
+                      <span class="fp-chip fp-chip--more" title={(entry.otherTags ?? []).map((t) => t.path).join(", ")}>+{(entry.otherTags?.length ?? 0) - 1}</span>
+                    {/if}
+                  </span>
                   <span role="cell" class={entry.multiple ? "fp-muted" : ""}>{counterpartLabel(entry)}</span>
                   <span role="cell" class={["fp-num fp-amount", amountClass(entry)]}>{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
                   <span role="cell" class={["fp-num", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
@@ -372,6 +419,20 @@
     align-items: flex-end;
     gap: var(--space-3);
   }
+  .tagfilter {
+    width: 240px;
+  }
+  .only {
+    align-self: flex-end;
+    min-height: var(--size-control-sm);
+  }
+  .cats {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+  }
   .total {
     margin: 0;
     font-size: 12.5px;
@@ -381,7 +442,7 @@
     min-height: 0;
     overflow: auto;
     padding: 0;
-    --cols: 92px 52px minmax(0, 1fr) minmax(0, 200px) 120px 120px 68px;
+    --cols: 92px 52px minmax(0, 1fr) minmax(0, 240px) minmax(0, 170px) 120px 120px 68px;
   }
   .head {
     position: sticky;

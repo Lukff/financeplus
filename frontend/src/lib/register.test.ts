@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountIdFromPath, entryToForm, pagesFor, registerPath, visibleRange, type AccountRef, type EntryLine } from "./register";
+import { accountIdFromPath, entryToForm, pagesFor, registerLinkFromPath, registerPath, visibleRange, type AccountRef, type EntryLine } from "./register";
 
 const bank: AccountRef = { id: 10, type: "asset", root: false };
 const other: AccountRef = { id: 11, type: "asset", root: false };
@@ -17,8 +17,20 @@ describe("paths", () => {
   it("round-trips an account id", () => {
     expect(accountIdFromPath(registerPath(42))).toBe(42);
   });
-  it.each(["/contas", "/contas/", "/contas/abc", "/contas/0", "/contas/1/2", "/tags/3"])("rejects %s", (p) => {
+  it.each(["/contas", "/contas/", "/contas/abc", "/contas/0", "/contas/1/2", "/tags/3", "/contas/?tag=2"])("rejects %s", (p) => {
     expect(accountIdFromPath(p)).toBeNull();
+  });
+  it("ignores the query string when reading the account", () => {
+    expect(accountIdFromPath("/contas/42?tag=7")).toBe(42);
+  });
+  it("round-trips the register filters of a link", () => {
+    expect(registerPath(5, { tagId: 12 })).toBe("/contas/5?tag=12");
+    expect(registerPath(5, { uncategorized: true })).toBe("/contas/5?sem-categoria=1");
+    expect(registerPath(5, { uncategorized: true, tagId: 12 })).toBe("/contas/5?sem-categoria=1");
+    expect(registerLinkFromPath("/contas/5?tag=12")).toEqual({ tagId: 12 });
+    expect(registerLinkFromPath("/contas/5?sem-categoria=1")).toEqual({ uncategorized: true });
+    expect(registerLinkFromPath("/contas/5")).toEqual({});
+    expect(registerLinkFromPath("/contas/5?tag=abc")).toEqual({});
   });
 });
 
@@ -26,7 +38,13 @@ describe("entryToForm", () => {
   it("reads an outgoing line to Expenses as an expense with the root as account 0", () => {
     expect(entryToForm(line(), bank, expenses)).toEqual({
       kind: "expense", amount: 5000, fromId: 10, toId: 0, date: "2026-10-20", time: "12:30", description: "Almoço", notes: "n",
+      categoryTagId: 0, otherTagIds: [],
     });
+  });
+  it("carries the category and the other tags of the line, and none for a transfer", () => {
+    const tagged = { categoryTag: { id: 7 }, otherTags: [{ id: 9 }, { id: 11 }] };
+    expect(entryToForm(line(tagged), bank, expenses)).toMatchObject({ categoryTagId: 7, otherTagIds: [9, 11] });
+    expect(entryToForm(line({ ...tagged, rawAmount: 1000 }), bank, other)).toMatchObject({ kind: "transfer", categoryTagId: 0, otherTagIds: [] });
   });
   it("keeps an expense subaccount", () => {
     expect(entryToForm(line(), card, groceries)).toMatchObject({ kind: "expense", fromId: 12, toId: 40 });

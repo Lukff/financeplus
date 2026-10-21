@@ -33,7 +33,8 @@ export const routes: readonly Route[] = [
 
 export const defaultRoute = routes[0];
 
-export function routeForPath(path: string): Route | undefined {
+export function routeForPath(fullPath: string): Route | undefined {
+  const path = fullPath.split("?")[0];
   // An account's register (/contas/<id>) lives under the Accounts item of the sidebar.
   if (accountIdFromPath(path) !== null) return routes.find((r) => r.id === "accounts");
   return routes.find((r) => r.path === path);

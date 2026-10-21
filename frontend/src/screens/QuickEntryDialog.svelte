@@ -15,12 +15,14 @@
   import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
   import type { EntryForm } from "$lib/register";
   import { router } from "$lib/router.svelte";
+  import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import Select from "$lib/components/Select.svelte";
+  import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
   type DateChoice = "today" | "yesterday" | "before" | "other";
@@ -34,6 +36,10 @@
   let otherDate = $state(isoDate(0));
   let time = $state("");
   let notes = $state("");
+  /** The Category tag (at most one id) and the tags of the other groups; transfers take none. */
+  let categoryIds = $state<number[]>([]);
+  let otherTagIds = $state<number[]>([]);
+  let moreOpen = $state(false);
 
   let amountError = $state("");
   let fromError = $state("");
@@ -80,7 +86,10 @@
     kind === "income" ? m.entry_from_income() : kind === "transfer" ? m.entry_from_transfer() : m.entry_from_expense(),
   );
 
-  const dirty = $derived(!editing && amount !== null || description.trim() !== "" || notes.trim() !== "");
+  const taggable = $derived(kind !== "transfer");
+  const dirty = $derived(
+    (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || categoryIds.length > 0 || otherTagIds.length > 0,
+  );
 
   /** Starts a form of the given kind, picking the accounts the user used last when they still exist. */
   function setKind(next: EntryKind) {
@@ -121,6 +130,9 @@
     const choice = ([0, 1, 2] as const).find((d) => isoDate(d) === form.date);
     dateChoice = choice === 0 ? "today" : choice === 1 ? "yesterday" : choice === 2 ? "before" : "other";
     otherDate = form.date;
+    categoryIds = form.categoryTagId ? [form.categoryTagId] : [];
+    otherTagIds = [...form.otherTagIds];
+    moreOpen = otherTagIds.length > 0 || !!form.notes || !!form.time;
   }
 
   // A fresh form each time the dialog opens; while it is open, G, R and T switch the kind.
@@ -141,6 +153,10 @@
         description = "";
         notes = "";
         time = "";
+        categoryIds = [];
+        otherTagIds = [];
+        moreOpen = false;
+        tagState.refresh().catch(() => {});
         dateChoice = "today";
         otherDate = isoDate(0);
         amountError = formError = "";
@@ -194,7 +210,12 @@
     }
     saving = true;
     try {
-      const input = { kind, amount, fromId, toId, date, time, description, notes };
+      // An edit always sends both tag fields (omitting both would keep the old tags). Transfers take none.
+      const input = {
+        kind, amount, fromId, toId, date, time, description, notes,
+        categoryTagId: taggable ? (categoryIds[0] ?? null) : null,
+        otherTagIds: taggable ? otherTagIds : null,
+      };
       if (editing) await RegisterService.Update(editing.transactionId, input);
       else await EntryService.Create(input);
       quickEntry.saved++;
@@ -219,6 +240,8 @@
         description = "";
         notes = "";
         time = "";
+        categoryIds = [];
+        otherTagIds = [];
         await tick();
         document.querySelector<HTMLInputElement>("[data-quick-entry] [data-autofocus]")?.focus();
       } else {
@@ -307,6 +330,17 @@
         {/if}
       </div>
 
+      {#if taggable}
+        <TagPicker
+          label={m.entry_category()}
+          groups={tagState.category ? [tagState.category] : []}
+          bind:selected={categoryIds}
+          placeholder={m.entry_category_placeholder()}
+          emptyText={m.entry_category_empty()}
+          allowCreate
+        />
+      {/if}
+
       <div class="fp-field">
         <span class="fp-label" id="entry-when">{m.entry_when()}</span>
         <div class="fp-row" role="group" aria-labelledby="entry-when">
@@ -326,7 +360,7 @@
         </div>
       </div>
 
-      <details class="more">
+      <details class="more" bind:open={moreOpen}>
         <summary>{m.entry_more()}</summary>
         <div class="more-body">
           <div class="fp-field time">
@@ -335,6 +369,19 @@
           </div>
           <TextField label={m.entry_notes()} bind:value={notes} autocomplete="off" />
         </div>
+        {#if taggable}
+          <div class="other-tags">
+            <TagPicker
+              label={m.entry_other_tags()}
+              groups={tagState.others}
+              bind:selected={otherTagIds}
+              multiple
+              placeholder={m.entry_other_tags_placeholder()}
+              emptyText={m.entry_other_tags_empty()}
+              allowCreate
+            />
+          </div>
+        {/if}
       </details>
 
       {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
@@ -389,6 +436,9 @@
     display: grid;
     grid-template-columns: 150px minmax(0, 1fr);
     gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  .other-tags {
     margin-top: var(--space-3);
   }
   .footer {

@@ -1,6 +1,8 @@
 // A small in-memory port of the Go account rules (internal/bookkeeping/accounts.go), enough to run
 // the Accounts screen in a plain browser. One account tree per ledger, like the real thing.
 
+import { createTagBackend } from "./tags";
+
 type AccountType = "asset" | "liability" | "income" | "expense" | "equity";
 
 interface MockAccount {
@@ -24,7 +26,7 @@ interface MockTx {
   description: string;
   notes: string;
   /** Raw amounts, debits positive; they sum to zero. */
-  splits: { accountId: number; raw: number }[];
+  splits: { accountId: number; raw: number; tagIds: number[] }[];
 }
 
 interface NewAccountInput {
@@ -82,6 +84,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
     if (!list) txStores.set(id, (list = []));
     return list;
   }
+
+  // The tag rules live in ./tags; they need every split of the open ledger to count usage.
+  const tags = createTagBackend(ledgerId, () => txs().flatMap((t) => t.splits));
 
   function store(): MockAccount[] {
     const id = ledgerId();
@@ -189,7 +194,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         equity.entries += 1;
         txs().push({
           id: entrySeq++, date: input.openingDate, time: "", description: input.openingDescription, notes: "",
-          splits: [{ accountId: account.id, raw: debit }, { accountId: equity.id, raw: -debit }],
+          splits: [{ accountId: account.id, raw: debit, tagIds: [] }, { accountId: equity.id, raw: -debit, tagIds: [] }],
         });
       }
       list.push(...created, account);
@@ -258,6 +263,19 @@ export function createAccountBackend(ledgerId: () => string | null) {
     time: string;
     description: string;
     notes: string;
+    /** Both null/omitted: tags untouched on an edit. Either sent: both replace the current tags. */
+    categoryTagId?: number | null;
+    otherTagIds?: number[] | null;
+  }
+
+  const tagsGiven = (input: EntryInput) => (input.categoryTagId ?? null) !== null || (input.otherTagIds ?? null) !== null;
+
+  /** The two splits of an entry; the Income/Expenses one carries the tags (transfers carry none). */
+  function entrySplits(input: EntryInput, from: MockAccount, to: MockAccount, tagIds: number[]): MockTx["splits"] {
+    return [
+      { accountId: to.id, raw: input.amount, tagIds: input.kind === "expense" ? tagIds : [] },
+      { accountId: from.id, raw: -input.amount, tagIds: input.kind === "income" ? tagIds : [] },
+    ];
   }
 
   // Same rules as bookkeeping.PostEntry: debit To, credit From; roots stand in by default.
@@ -312,9 +330,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
   const EntryService = {
     Create: (input: EntryInput) => {
       const { from, to } = resolveEntry(input);
+      const tagIds = tags.entryTagIds(input.kind, input.categoryTagId ?? null, input.otherTagIds ?? null);
       const tx: MockTx = {
         id: entrySeq++, date: input.date, time: input.time, description: input.description, notes: input.notes,
-        splits: [{ accountId: to.id, raw: input.amount }, { accountId: from.id, raw: -input.amount }],
+        splits: entrySplits(input, from, to, tagIds),
       };
       apply(tx, 1);
       txs().push(tx);
@@ -335,6 +354,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
     text: string;
     amountMin: number | null;
     amountMax: number | null;
+    /** Includes the tag's descendants. */
+    tagId?: number | null;
+    uncategorized?: boolean;
     limit: number;
     offset: number;
   }
@@ -345,6 +367,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const list = store();
       const account = byId(list, q.accountId);
       const text = q.text.toLowerCase();
+      const wanted = q.tagId ? tags.descendants(q.tagId) : [];
       let raw = 0;
       const all = txs()
         .filter((t) => t.splits.some((s) => s.accountId === q.accountId))
@@ -354,7 +377,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
           raw += own;
           const others = t.splits.filter((s) => s.accountId !== q.accountId);
           const other = others.length === 1 ? byId(list, others[0].accountId) : undefined;
+          // Tags live on the Income/Expenses splits; a transfer or an opening balance shows none.
+          const taggedSplits = t.splits.filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type));
+          const described = tags.describe([...new Set(taggedSplits.flatMap((s) => s.tagIds))]);
+          const categoryIds = [...new Set(described.category.map((c) => c.id))];
+          const uncategorized = taggedSplits.some((s) => !s.tagIds.some((id) => tags.isCategory(id)));
           return {
+            categoryTag: categoryIds.length === 1 ? described.category[0] : null,
+            categoryMultiple: categoryIds.length > 1,
+            otherTags: described.others,
+            uncategorized,
+            tagIds: t.splits.flatMap((s) => s.tagIds),
             transactionId: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes,
             counterpartId: other?.id ?? 0, counterpartName: other?.name ?? "", multiple: others.length > 1,
             splitCount: t.splits.length, amount: naturalSign(account.type, own), balance: naturalSign(account.type, raw),
@@ -368,8 +401,11 @@ export function createAccountBackend(ledgerId: () => string | null) {
             (!q.dateTo || e.date <= q.dateTo) &&
             (!text || e.description.toLowerCase().includes(text) || e.notes.toLowerCase().includes(text)) &&
             (q.amountMin === null || Math.abs(e.amount) >= q.amountMin) &&
-            (q.amountMax === null || Math.abs(e.amount) <= q.amountMax),
-        );
+            (q.amountMax === null || Math.abs(e.amount) <= q.amountMax) &&
+            (!q.tagId || e.tagIds.some((id) => wanted.includes(id))) &&
+            (!q.uncategorized || e.uncategorized),
+        )
+        .map(({ tagIds: _tagIds, ...entry }) => entry);
       return ok({ entries: all.slice(q.offset, q.offset + q.limit), total: all.length });
     },
 
@@ -377,10 +413,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const tx = findTx(transactionId);
       if (tx.splits.length !== 2) fail("transaction_not_simple", { transaction_id: transactionId });
       const { from, to } = resolveEntry(input);
+      // Omitting both tag fields keeps the tags of the Income/Expenses split; sending either replaces them.
+      const kept = tx.splits.find((s) => ["income", "expense"].includes(byId(store(), s.accountId).type))?.tagIds ?? [];
+      const tagIds = tagsGiven(input)
+        ? tags.entryTagIds(input.kind, input.categoryTagId ?? null, input.otherTagIds ?? null)
+        : input.kind === "transfer"
+          ? []
+          : kept;
       apply(tx, -1);
       Object.assign(tx, {
         date: input.date, time: input.time, description: input.description, notes: input.notes,
-        splits: [{ accountId: to.id, raw: input.amount }, { accountId: from.id, raw: -input.amount }],
+        splits: entrySplits(input, from, to, tagIds),
       });
       apply(tx, 1);
       return ok(undefined);
@@ -394,5 +437,26 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  return { AccountService, EntryService, RegisterService };
+  const TagService = {
+    ...tags.service,
+    Uncategorized: (limit: number, offset: number) => {
+      if (limit < 1 || limit > 500 || offset < 0) fail("invalid_register_page", { limit, offset });
+      const list = store();
+      const items = txs()
+        .slice()
+        .sort(byTime)
+        .reverse()
+        .flatMap((t) =>
+          t.splits
+            .filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type) && !s.tagIds.some((id) => tags.isCategory(id)))
+            .map((s) => ({
+              transactionId: t.id, splitId: t.id * 10, date: t.date, time: t.time, description: t.description,
+              accountId: s.accountId, kind: byId(list, s.accountId).type === "expense" ? "expense" : "income", amount: Math.abs(s.raw),
+            })),
+        );
+      return ok({ items: items.slice(offset, offset + limit), total: items.length });
+    },
+  };
+
+  return { AccountService, EntryService, RegisterService, TagService };
 }

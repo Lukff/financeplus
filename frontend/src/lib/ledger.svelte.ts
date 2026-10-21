@@ -1,5 +1,6 @@
 import { LedgerService } from "$bindings";
 import { accountState } from "$lib/accounts.svelte";
+import { tagState } from "$lib/tags.svelte";
 import type { LedgerSummary } from "$bindings";
 
 /**
@@ -23,6 +24,7 @@ class LedgerState {
 
   async open(id: string) {
     accountState.reset(); // never show the previous ledger's accounts
+    tagState.reset();
     this.current = await LedgerService.Open(id);
   }
 
@@ -49,6 +51,7 @@ class LedgerState {
     await LedgerService.Close();
     this.current = null;
     accountState.reset();
+    tagState.reset();
     await this.refresh();
   }
 }
