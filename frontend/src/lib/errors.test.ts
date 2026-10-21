@@ -25,6 +25,13 @@ describe("errorMessage", () => {
     }
   });
 
+  it("translates the payee errors", () => {
+    for (const code of ["payee_not_found", "payee_name_empty", "payee_name_too_long", "payee_name_taken", "payee_in_use", "payee_merge_same"]) {
+      expect(errorMessage({ code, params: { max: 120, uses: 3 } })).not.toBe(errorMessage({ code: "never_heard_of_it" }));
+    }
+    expect(errorMessage({ code: "payee_in_use", params: { uses: 3 } })).toContain("3 lançamentos");
+  });
+
   it("falls back for unknown codes and non-payload errors", () => {
     const fallback = errorMessage({ code: "never_heard_of_it" });
     expect(fallback).toBe(errorMessage(new Error("boom")));

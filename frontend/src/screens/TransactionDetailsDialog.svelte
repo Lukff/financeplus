@@ -10,6 +10,7 @@
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
+  import { payeeFields, selectionFromDetail, type PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import {
     amountToClose,
@@ -32,6 +33,7 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
@@ -43,8 +45,10 @@
   let divide = $state(false);
 
   let header = $state<HeaderDraft>({ date: "", time: "", description: "", notes: "" });
+  /** The payee: an existing one, or a name typed to be created when the transaction is saved. */
+  let payee = $state.raw<PayeeSelection>(null);
   let drafts = $state<SplitDraft[]>([]);
-  let baseline = { header: "", drafts: [] as SplitDraft[] };
+  let baseline = { header: "", payee: "", drafts: [] as SplitDraft[] };
 
   let formError = $state("");
   let saving = $state(false);
@@ -78,7 +82,8 @@
   const viewCredits = $derived((detail?.splits ?? []).reduce((sum, s) => sum + Math.max(-(s.amount ?? 0), 0), 0));
 
   const dirty = $derived(
-    mode === "edit" && (JSON.stringify(header) !== baseline.header || !sameDrafts(drafts, baseline.drafts)),
+    mode === "edit" &&
+    (JSON.stringify(header) !== baseline.header || JSON.stringify(payeeFields(payee, true)) !== baseline.payee || !sameDrafts(drafts, baseline.drafts)),
   );
 
   const canEdit = $derived(detail?.status === "posted");
@@ -88,7 +93,8 @@
     if (!detail) return;
     header = { date: detail.date, time: detail.time, description: detail.description, notes: detail.notes };
     drafts = withDivide && isSplittableExpense(detail) ? draftsForDivide(detail) : draftsFromDetail(detail);
-    baseline = { header: JSON.stringify(header), drafts: draftsFromDetail(detail) };
+    payee = selectionFromDetail(detail);
+    baseline = { header: JSON.stringify(header), payee: JSON.stringify(payeeFields(payee, true)), drafts: draftsFromDetail(detail) };
     divide = withDivide && isSplittableExpense(detail);
     formError = "";
     mode = "edit";
@@ -158,7 +164,7 @@
     saving = true;
     formError = "";
     try {
-      await TransactionService.Update(detail.id, buildInput(header, drafts, taggable, confirmReconciled));
+      await TransactionService.Update(detail.id, buildInput(header, drafts, taggable, confirmReconciled, payee));
     } catch (error) {
       if (payloadOf(error)?.code === "reconciled_split" && !confirmReconciled) askReconciled = true;
       else formError = errorMessage(error);
@@ -200,6 +206,9 @@
     {:else if !detail}
       <p class="fp-muted">{m.txd_loading()}</p>
     {:else if mode === "view"}
+      {#if detail.payeeId > 0}
+        <p class="notes"><span class="fp-label">{m.txd_payee()}</span><br /><span data-testid="txd-payee">{detail.payeeName}</span></p>
+      {/if}
       {#if detail.notes}
         <p class="notes"><span class="fp-label">{m.txd_notes()}</span><br />{detail.notes}</p>
       {/if}
@@ -275,7 +284,10 @@
             <div class="fp-control"><input id="txd-time" class="fp-input" type="time" bind:value={header.time} /></div>
           </div>
         </div>
-        <TextField label={m.txd_field_notes()} bind:value={header.notes} autocomplete="off" />
+        <div class="head2">
+          <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
+          <TextField label={m.txd_field_notes()} bind:value={header.notes} autocomplete="off" />
+        </div>
 
         <div class="edit-parts">
           <h3 class="text-title-3 heading">{m.txd_parts()}</h3>
@@ -446,6 +458,12 @@
   .head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 150px 130px;
+    gap: var(--space-3);
+    align-items: start;
+  }
+  .head2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--space-3);
     align-items: start;
   }

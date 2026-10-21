@@ -13,6 +13,7 @@
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
+  import { payeeFields, type PayeeSelection } from "$lib/payees";
   import type { EntryForm } from "$lib/register";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
@@ -21,6 +22,7 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
@@ -39,6 +41,8 @@
   /** The Category tag (at most one id) and the tags of the other groups; transfers take none. */
   let categoryIds = $state<number[]>([]);
   let otherTagIds = $state<number[]>([]);
+  /** The payee: an existing one, or a name typed to be created when the entry is saved. */
+  let payee = $state.raw<PayeeSelection>(null);
   let moreOpen = $state(false);
 
   let amountError = $state("");
@@ -88,7 +92,7 @@
 
   const taggable = $derived(kind !== "transfer");
   const dirty = $derived(
-    (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || categoryIds.length > 0 || otherTagIds.length > 0,
+    (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || categoryIds.length > 0 || otherTagIds.length > 0 || payee !== null,
   );
 
   /** Starts a form of the given kind, picking the accounts the user used last when they still exist. */
@@ -132,7 +136,8 @@
     otherDate = form.date;
     categoryIds = form.categoryTagId ? [form.categoryTagId] : [];
     otherTagIds = [...form.otherTagIds];
-    moreOpen = otherTagIds.length > 0 || !!form.notes || !!form.time;
+    payee = form.payee;
+    moreOpen = otherTagIds.length > 0 || !!form.notes || !!form.time || !!form.payee;
   }
 
   // A fresh form each time the dialog opens; while it is open, G, R and T switch the kind.
@@ -155,6 +160,7 @@
         time = "";
         categoryIds = [];
         otherTagIds = [];
+        payee = null;
         moreOpen = false;
         tagState.refresh().catch(() => {});
         dateChoice = "today";
@@ -215,6 +221,7 @@
         kind, amount, fromId, toId, date, time, description, notes,
         categoryTagId: taggable ? (categoryIds[0] ?? null) : null,
         otherTagIds: taggable ? otherTagIds : null,
+        ...payeeFields(payee, !!editing),
       };
       if (editing) await RegisterService.Update(editing.transactionId, input);
       else await EntryService.Create(input);
@@ -242,6 +249,7 @@
         time = "";
         categoryIds = [];
         otherTagIds = [];
+        payee = null;
         await tick();
         document.querySelector<HTMLInputElement>("[data-quick-entry] [data-autofocus]")?.focus();
       } else {
@@ -362,6 +370,9 @@
 
       <details class="more" bind:open={moreOpen}>
         <summary>{m.entry_more()}</summary>
+        <div class="payee">
+          <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
+        </div>
         <div class="more-body">
           <div class="fp-field time">
             <label class="fp-label" for="entry-time">{m.entry_time()}</label>
@@ -431,6 +442,9 @@
     font-size: 12.5px;
     font-weight: 700;
     color: var(--ink-muted);
+  }
+  .payee {
+    margin-top: var(--space-3);
   }
   .more-body {
     display: grid;

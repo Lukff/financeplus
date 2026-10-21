@@ -32,19 +32,30 @@ describe("paths", () => {
     expect(registerLinkFromPath("/contas/5")).toEqual({});
     expect(registerLinkFromPath("/contas/5?tag=abc")).toEqual({});
   });
+  it("carries a payee filter alone or with a tag", () => {
+    expect(registerPath(5, { payeeId: 3 })).toBe("/contas/5?favorecido=3");
+    expect(registerPath(5, { tagId: 12, payeeId: 3 })).toBe("/contas/5?tag=12&favorecido=3");
+    expect(registerLinkFromPath("/contas/5?favorecido=3")).toEqual({ payeeId: 3 });
+    expect(registerLinkFromPath("/contas/5?tag=12&favorecido=3")).toEqual({ tagId: 12, payeeId: 3 });
+    expect(registerLinkFromPath("/contas/5?favorecido=x")).toEqual({});
+  });
 });
 
 describe("entryToForm", () => {
   it("reads an outgoing line to Expenses as an expense with the root as account 0", () => {
     expect(entryToForm(line(), bank, expenses)).toEqual({
       kind: "expense", amount: 5000, fromId: 10, toId: 0, date: "2026-10-20", time: "12:30", description: "Almoço", notes: "n",
-      categoryTagId: 0, otherTagIds: [],
+      categoryTagId: 0, otherTagIds: [], payee: null,
     });
   });
   it("carries the category and the other tags of the line, and none for a transfer", () => {
     const tagged = { categoryTag: { id: 7 }, otherTags: [{ id: 9 }, { id: 11 }] };
     expect(entryToForm(line(tagged), bank, expenses)).toMatchObject({ categoryTagId: 7, otherTagIds: [9, 11] });
     expect(entryToForm(line({ ...tagged, rawAmount: 1000 }), bank, other)).toMatchObject({ kind: "transfer", categoryTagId: 0, otherTagIds: [] });
+  });
+  it("carries the payee of the line", () => {
+    expect(entryToForm(line({ payee: { id: 4, name: "Feira" } }), bank, expenses)).toMatchObject({ payee: { id: 4, name: "Feira" } });
+    expect(entryToForm(line({ payee: null }), bank, expenses)).toMatchObject({ payee: null });
   });
   it("keeps an expense subaccount", () => {
     expect(entryToForm(line(), card, groceries)).toMatchObject({ kind: "expense", fromId: 12, toId: 40 });

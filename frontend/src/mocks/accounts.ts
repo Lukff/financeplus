@@ -1,6 +1,8 @@
 // A small in-memory port of the Go account rules (internal/bookkeeping/accounts.go), enough to run
 // the Accounts screen in a plain browser. One account tree per ledger, like the real thing.
 
+import { foldName } from "../lib/payees";
+import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createTagBackend } from "./tags";
 
 type AccountType = "asset" | "liability" | "income" | "expense" | "equity";
@@ -25,6 +27,8 @@ interface MockTx {
   time: string;
   description: string;
   notes: string;
+  /** The payee id, 0 for none. */
+  payeeId: number;
   /** Raw amounts, debits positive; they sum to zero. */
   splits: MockSplit[];
 }
@@ -48,7 +52,7 @@ interface SplitInput {
   otherTagIds?: number[] | null;
 }
 
-interface TransactionInput {
+interface TransactionInput extends PayeeInput {
   date: string;
   time: string;
   description: string;
@@ -121,6 +125,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   // The tag rules live in ./tags; they need every split of the open ledger to count usage.
   const tags = createTagBackend(ledgerId, () => txs().flatMap((t) => t.splits));
+  const payees = createPayeeBackend(ledgerId, () => txs());
 
   function store(): MockAccount[] {
     const id = ledgerId();
@@ -227,7 +232,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         equity.raw -= debit;
         equity.entries += 1;
         txs().push({
-          id: entrySeq++, date: input.openingDate, time: "", description: input.openingDescription, notes: "",
+          id: entrySeq++, date: input.openingDate, time: "", description: input.openingDescription, notes: "", payeeId: 0,
           splits: [mkSplit(account.id, debit), mkSplit(equity.id, -debit)],
         });
       }
@@ -288,7 +293,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  interface EntryInput {
+  interface EntryInput extends PayeeInput {
     kind: string;
     amount: number;
     fromId: number;
@@ -365,9 +370,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
     Create: (input: EntryInput) => {
       const { from, to } = resolveEntry(input);
       const tagIds = tags.entryTagIds(input.kind, input.categoryTagId ?? null, input.otherTagIds ?? null);
+      const payeeId = payees.resolve(input) ?? 0;
       const tx: MockTx = {
         id: entrySeq++, date: input.date, time: input.time, description: input.description, notes: input.notes,
-        splits: entrySplits(input, from, to, tagIds),
+        payeeId, splits: entrySplits(input, from, to, tagIds),
       };
       apply(tx, 1);
       txs().push(tx);
@@ -391,6 +397,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     /** Includes the tag's descendants. */
     tagId?: number | null;
     uncategorized?: boolean;
+    payeeId?: number | null;
     limit: number;
     offset: number;
   }
@@ -400,7 +407,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (q.limit < 1 || q.limit > 500 || q.offset < 0) fail("invalid_register_page", { limit: q.limit, offset: q.offset });
       const list = store();
       const account = byId(list, q.accountId);
-      const text = q.text.toLowerCase();
+      const text = foldName(q.text);
       const wanted = q.tagId ? tags.descendants(q.tagId) : [];
       let raw = 0;
       const all = txs()
@@ -422,6 +429,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
             otherTags: described.others,
             uncategorized,
             tagIds: t.splits.flatMap((s) => s.tagIds),
+            payee: payees.ref(t.payeeId),
             transactionId: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes,
             counterpartId: other?.id ?? 0, counterpartName: other?.name ?? "", multiple: others.length > 1,
             splitCount: t.splits.length, amount: naturalSign(account.type, own), balance: naturalSign(account.type, raw),
@@ -433,7 +441,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
           (e) =>
             (!q.dateFrom || e.date >= q.dateFrom) &&
             (!q.dateTo || e.date <= q.dateTo) &&
-            (!text || e.description.toLowerCase().includes(text) || e.notes.toLowerCase().includes(text)) &&
+            (!text || foldName(e.description).includes(text) || foldName(e.notes).includes(text)) &&
+            (!q.payeeId || e.payee?.id === q.payeeId) &&
             (q.amountMin === null || Math.abs(e.amount) >= q.amountMin) &&
             (q.amountMax === null || Math.abs(e.amount) <= q.amountMax) &&
             (!q.tagId || e.tagIds.some((id) => wanted.includes(id))) &&
@@ -454,10 +463,11 @@ export function createAccountBackend(ledgerId: () => string | null) {
         : input.kind === "transfer"
           ? []
           : kept;
+      const payeeId = payees.resolve(input); // undefined leaves the payee alone
       apply(tx, -1);
       Object.assign(tx, {
         date: input.date, time: input.time, description: input.description, notes: input.notes,
-        splits: entrySplits(input, from, to, tagIds),
+        payeeId: payeeId ?? tx.payeeId, splits: entrySplits(input, from, to, tagIds),
       });
       apply(tx, 1);
       return ok(undefined);
@@ -555,7 +565,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const tx = findTx(id);
       const list = store();
       return ok({
-        id: tx.id, date: tx.date, time: tx.time, description: tx.description, notes: tx.notes, status: "posted", payeeId: 0,
+        id: tx.id, date: tx.date, time: tx.time, description: tx.description, notes: tx.notes, status: "posted", payeeId: tx.payeeId, payeeName: payees.ref(tx.payeeId)?.name ?? "",
         splitCount: tx.splits.length,
         splits: tx.splits.map((s) => {
           const account = byId(list, s.accountId);
@@ -573,8 +583,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
     Update: (id: number, input: TransactionInput) => {
       const tx = findTx(id);
       const splits = resolveSplits(input, tx.splits);
+      const payeeId = payees.resolve(input);
       apply(tx, -1);
-      Object.assign(tx, { date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(), splits });
+      Object.assign(tx, {
+        date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(),
+        payeeId: payeeId ?? tx.payeeId, splits,
+      });
       apply(tx, 1);
       return ok(undefined);
     },
@@ -582,7 +596,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
     Create: (input: TransactionInput) => {
       const splits = resolveSplits(input, []);
       const tx: MockTx = {
-        id: entrySeq++, date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(), splits,
+        id: entrySeq++, date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(),
+        payeeId: payees.resolve(input) ?? 0, splits,
       };
       apply(tx, 1);
       txs().push(tx);
@@ -595,5 +610,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     for (const s of findTx(id).splits) s.reconcile = "reconciled";
   }
 
-  return { AccountService, EntryService, RegisterService, TagService, TransactionService, markReconciled };
+  const PayeeService = payees.service;
+
+  return { AccountService, EntryService, PayeeService, RegisterService, TagService, TransactionService, markReconciled };
 }

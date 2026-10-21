@@ -7,13 +7,14 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { RegisterService } from "$bindings";
+  import { PayeeService, RegisterService } from "$bindings";
   import type { RegisterEntry } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
+  import type { PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { entryToForm, isTransferLine, pagesFor, visibleRange, type AccountRef } from "$lib/register";
   import { router } from "$lib/router.svelte";
@@ -25,6 +26,7 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import PayeeField from "$lib/components/PayeeField.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
@@ -35,9 +37,11 @@
     initialTagId?: number;
     /** Open showing only the entries without a category, e.g. from the Home summary. */
     initialUncategorized?: boolean;
+    /** Open showing only the entries of this payee, e.g. from a link. */
+    initialPayeeId?: number;
   }
 
-  let { accountId, initialTagId, initialUncategorized = false }: Props = $props();
+  let { accountId, initialTagId, initialUncategorized = false, initialPayeeId }: Props = $props();
 
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
@@ -52,6 +56,20 @@
   let amountMax = $state<number | null>(null);
   let tagIds = $state<number[]>(untrack(() => (initialTagId && !initialUncategorized ? [initialTagId] : [])));
   let onlyUncategorized = $state(untrack(() => initialUncategorized));
+  /** Only an existing payee filters; a link carries just the id, so the name is looked up below. */
+  let payeeFilter = $state.raw<PayeeSelection>(untrack(() => (initialPayeeId ? { id: initialPayeeId, name: "" } : null)));
+
+  $effect(() => {
+    const wanted = untrack(() => payeeFilter);
+    if (!wanted || wanted.name) return;
+    PayeeService.List().then(
+      (all) => {
+        const hit = (all ?? []).find((p) => p.id === wanted.id);
+        if (hit && payeeFilter?.id === wanted.id) payeeFilter = { id: hit.id, name: hit.name };
+      },
+      () => {},
+    );
+  });
 
   $effect(() => {
     tagState.refresh().catch(() => {});
@@ -64,10 +82,10 @@
   });
 
   const filtered = $derived(
-    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUncategorized,
+    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUncategorized || !!payeeFilter,
   );
   const filterKey = $derived(
-    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUncategorized]),
+    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUncategorized, payeeFilter?.id ?? 0]),
   );
 
   // The windowed list: pages of PAGE rows are fetched when they come into view.
@@ -98,6 +116,7 @@
         amountMax,
         tagId: onlyUncategorized ? null : (tagIds[0] ?? null),
         uncategorized: onlyUncategorized,
+        payeeId: payeeFilter?.id ?? null,
         limit: PAGE,
         offset: page * PAGE,
       });
@@ -233,6 +252,7 @@
     amountMin = amountMax = null;
     tagIds = [];
     onlyUncategorized = false;
+    payeeFilter = null;
   }
 
   const unknownAccount = $derived(accountState.loaded && !account);
@@ -284,6 +304,9 @@
           placeholder={m.register_filter_tag_placeholder()}
           disabled={onlyUncategorized}
         />
+      </div>
+      <div class="payeefilter">
+        <PayeeField label={m.register_filter_payee()} bind:value={payeeFilter} placeholder={m.register_filter_payee_placeholder()} />
       </div>
       <label class="fp-check only"><input type="checkbox" bind:checked={onlyUncategorized} onchange={() => (tagIds = [])} />{m.register_filter_uncategorized()}</label>
       {#if filtered}
@@ -363,7 +386,10 @@
                   {@const form = formFor(entry)}
                   <span role="cell" class="fp-tnum">{formatDate(entry.date)}</span>
                   <span role="cell" class="fp-muted fp-tnum">{entry.time}</span>
-                  <span role="cell" title={entry.notes || undefined}>{label(entry)}</span>
+                  <span role="cell" class="desc" title={entry.notes || undefined}>
+                    <span class="dtext">{label(entry)}</span>
+                    {#if entry.payee}<span class="fp-muted payee" title={m.register_col_payee()}>{entry.payee.name}</span>{/if}
+                  </span>
                   <span role="cell" class="cats">
                     {#if entry.categoryMultiple}
                       <span class="fp-chip fp-chip--more">{m.register_categories_multiple()}</span>
@@ -456,6 +482,30 @@
   }
   .tagfilter {
     width: 240px;
+  }
+  .payeefilter {
+    width: 220px;
+  }
+  .desc {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .dtext {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .payee {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
   }
   .only {
     align-self: flex-end;

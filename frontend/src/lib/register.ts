@@ -1,6 +1,7 @@
 // Pure helpers of the account register: routes, the edit form derived from an entry, and the
 // arithmetic of the windowed list. No Svelte here so they are cheap to unit test.
 
+import type { PayeeSelection } from "./payees";
 import type { EntryKind } from "./quickEntry.svelte";
 
 export const REGISTER_PREFIX = "/contas/";
@@ -11,6 +12,8 @@ export interface RegisterLink {
   tagId?: number;
   /** Shows only the entries without a category. */
   uncategorized?: boolean;
+  /** Shows only the entries of this payee. */
+  payeeId?: number;
 }
 
 /** The hash path of an account's register, optionally with filters (`?tag=12`, `?sem-categoria=1`). */
@@ -18,6 +21,7 @@ export function registerPath(accountId: number, link: RegisterLink = {}): string
   const params = new URLSearchParams();
   if (link.uncategorized) params.set("sem-categoria", "1");
   else if (link.tagId) params.set("tag", String(link.tagId));
+  if (link.payeeId) params.set("favorecido", String(link.payeeId));
   const query = params.toString();
   return `${REGISTER_PREFIX}${accountId}${query ? `?${query}` : ""}`;
 }
@@ -25,9 +29,16 @@ export function registerPath(accountId: number, link: RegisterLink = {}): string
 /** The filters carried by a register path; empty for anything else. */
 export function registerLinkFromPath(path: string): RegisterLink {
   const params = new URLSearchParams(path.split("?")[1] ?? "");
-  if (params.get("sem-categoria") === "1") return { uncategorized: true };
-  const tag = params.get("tag") ?? "";
-  return /^[0-9]+$/.test(tag) && Number(tag) > 0 ? { tagId: Number(tag) } : {};
+  const link: RegisterLink = {};
+  const id = (value: string | null) => (value !== null && /^[0-9]+$/.test(value) && Number(value) > 0 ? Number(value) : undefined);
+  if (params.get("sem-categoria") === "1") link.uncategorized = true;
+  else {
+    const tagId = id(params.get("tag"));
+    if (tagId) link.tagId = tagId;
+  }
+  const payeeId = id(params.get("favorecido"));
+  if (payeeId) link.payeeId = payeeId;
+  return link;
 }
 
 /** The account id of a register path (a query string is ignored), or null when the path is not one. */
@@ -52,6 +63,8 @@ export interface EntryForm {
   /** The Category tag (0 for none) and the other tags; always sent together on an edit. */
   categoryTagId: number;
   otherTagIds: number[];
+  /** The payee (id > 0), or null for none. */
+  payee: PayeeSelection;
 }
 
 /** What the register needs to know about an account to build the form. */
@@ -72,6 +85,7 @@ export interface EntryLine {
   notes: string;
   categoryTag?: { id: number } | null;
   otherTags?: { id: number }[] | null;
+  payee?: { id: number; name: string } | null;
 }
 
 const isReal = (a: AccountRef) => a.type === "asset" || a.type === "liability";
@@ -106,6 +120,7 @@ export function entryToForm(line: EntryLine, account: AccountRef, counterpart: A
     notes: line.notes,
     categoryTagId: kind === "transfer" ? 0 : (line.categoryTag?.id ?? 0),
     otherTagIds: kind === "transfer" ? [] : (line.otherTags ?? []).map((t) => t.id),
+    payee: line.payee ? { id: line.payee.id, name: line.payee.name } : null,
   };
 }
 

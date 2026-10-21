@@ -76,6 +76,12 @@ const translators: Record<string, Translator> = {
   zero_amount_split: () => m.error_zero_amount_split(),
   split_tags_not_allowed: () => m.error_split_tags_not_allowed(),
   reconciled_split: () => m.error_reconciled_split(),
+  payee_not_found: () => m.error_payee_not_found(),
+  payee_name_empty: () => m.error_payee_name_empty(),
+  payee_name_too_long: (p) => m.error_payee_name_too_long({ max: String(p.max) }),
+  payee_name_taken: () => m.error_payee_name_taken(),
+  payee_in_use: (p) => m.error_payee_in_use({ uses: String(p.uses) }),
+  payee_merge_same: () => m.error_payee_merge_same(),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {

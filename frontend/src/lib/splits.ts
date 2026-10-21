@@ -4,6 +4,7 @@
 // signed amount (debit positive, credit negative).
 
 import type { SplitDetail, TransactionDetail, TransactionInput } from "$bindings";
+import { payeeFields, type PayeeSelection } from "./payees";
 
 export type Side = "debit" | "credit";
 
@@ -112,14 +113,18 @@ export function saveBlock(drafts: readonly SplitDraft[]): SaveBlock | null {
 /**
  * The input for TransactionService.Update/Create. Tags are sent only for splits on
  * Income/Expenses accounts (`taggable` says which accounts are); the core refuses them elsewhere.
+ * The editor always sends the payee as it is: an existing one by id, a new one by name, and none
+ * as id 0, which clears it.
  */
 export function buildInput(
   header: HeaderDraft,
   drafts: readonly SplitDraft[],
   taggable: (accountId: number) => boolean,
   confirmReconciled = false,
+  payee: PayeeSelection = null,
 ): TransactionInput {
   return {
+    ...payeeFields(payee, true),
     date: header.date,
     time: header.time,
     description: header.description.trim(),

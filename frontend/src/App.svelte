@@ -20,6 +20,7 @@
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
+  import Payees from "./screens/Payees.svelte";
   import Tags from "./screens/Tags.svelte";
   import TransactionDetailsDialog from "./screens/TransactionDetailsDialog.svelte";
 
@@ -127,13 +128,15 @@
         {#if registerId !== null}
           <!-- A new link (another filter) opens a fresh register. -->
           {#key router.path}
-            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUncategorized={registerLink.uncategorized} />
+            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUncategorized={registerLink.uncategorized} initialPayeeId={registerLink.payeeId} />
           {/key}
         {:else}
           <Accounts />
         {/if}
       {:else if route?.id === "tags"}
         <Tags />
+      {:else if route?.id === "payees"}
+        <Payees />
       {:else if route}
         {#key route.id}
           <Placeholder {route} />

@@ -24,7 +24,7 @@ function split(over: Partial<SplitDetail>): SplitDetail {
 }
 
 function detail(splits: SplitDetail[], status = "posted"): TransactionDetail {
-  return { id: 7, date: "2026-10-20", time: "", description: "Mercado", notes: "", status, payeeId: 0, splitCount: splits.length, splits };
+  return { id: 7, date: "2026-10-20", time: "", description: "Mercado", notes: "", status, payeeId: 0, payeeName: "", splitCount: splits.length, splits };
 }
 
 const expense = detail([
@@ -86,10 +86,19 @@ describe("drafts and input", () => {
     );
     expect(input.description).toBe("Mercado");
     expect(input.confirmReconciled).toBe(true);
+    expect(input).toMatchObject({ payeeId: 0, payeeName: "" }); // no payee selected: clears it
     expect(input.splits).toEqual([
       { id: 10, accountId: 5, amount: 30000, memo: "", categoryTagId: 3, otherTagIds: [] },
       { id: 11, accountId: 2, amount: -30000, memo: "", categoryTagId: null, otherTagIds: [] },
     ]);
+  });
+
+  it("sends the payee by id, or by name when it is new", () => {
+    const header = { date: "2026-10-20", time: "", description: "Mercado", notes: "" };
+    const ds = draftsFromDetail(expense);
+    const taggable = (id: number) => id === 5;
+    expect(buildInput(header, ds, taggable, false, { id: 4, name: "Feira" })).toMatchObject({ payeeId: 4, payeeName: "" });
+    expect(buildInput(header, ds, taggable, false, { id: 0, name: " Padaria  Nova " })).toMatchObject({ payeeId: null, payeeName: "Padaria Nova" });
   });
 
   it("recognizes a simple expense and prefills an extra part on the same expense account", () => {
