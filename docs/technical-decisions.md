@@ -2,7 +2,7 @@
 
 > Project context document. Source of truth for current technology choices.
 > Can be updated at any time. If a choice needs to change, update this document first.
-> Last updated: 20/10/2026
+> Last updated: 21/10/2026
 >
 > Status markers: **Decided** = confirmed by the dev. **Proposed** = default suggested during
 > kickoff, to be confirmed (or changed) before the milestone that depends on it.
@@ -191,6 +191,9 @@ docs/
   ledger's own `meta.display_name` and bumps `change_counter`. Delete needs the exact name typed and
   a closed ledger; the final backup is made with `VACUUM INTO` before any file is removed.
 - Creating a ledger from the picker also opens it.
+- Switching ledgers has a single control: the open ledger's button at the top of the sidebar
+  (avatar with the initial when collapsed). The design system's footer "Trocar de livro" item was
+  removed as redundant (design system updated the same day).
 
 ## Data model
 
@@ -478,3 +481,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **M1-S1 skeleton:** Paraglide JS 2 and the Taskfile confirmed; `@lucide/svelte` confirmed; added Vitest, `@types/node`, hash router; `@wailsio/runtime` pinned; Go module `financeplus`; mobile build assets from the Wails template removed. |
 | 21/10/2026 | **M1-S2 data layer:** goose + modernc added; schema v1; `CHECK`s corrected to use `IS` and a working `HH:MM` check; posted-amount rule enforced by triggers; `tag_groups.kind`; typed errors in `internal/errs` with the Wails `MarshalError`. |
 | 21/10/2026 | **M1-S3 ledgers:** `internal/ledgers` (registry, session holder), `db.CreateWithID`/`Backup`, picker and switch flow, `$bindings` alias with mock bindings for browser runs. |
+| 21/10/2026 | **Design system update:** "switch ledger" lives only in the open ledger's button at the top of the sidebar; the footer item was removed from the `SidebarItem` README and preview, and the iconography list now uses `chevrons-up-down` for it. The vendored snapshot (tokens, `bundle.css`, fonts) is unchanged. |

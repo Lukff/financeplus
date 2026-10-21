@@ -6,7 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 is detailed with acceptance criteria. M2 to M5 are outlines, to be detailed when their
 > milestone starts.
-> Last updated: 20/10/2026
+> Last updated: 21/10/2026
 
 ---
 

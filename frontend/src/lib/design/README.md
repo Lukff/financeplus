@@ -1,7 +1,8 @@
 # Design system snapshot: FinancePlus Pomar
 
-Vendored from https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ (version 1792552521-250c, taken
-21/10/2026). Do not edit by hand: updates are deliberate and recorded in
+Vendored from https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ (taken 21/10/2026 at version
+1792552521-250c). Later versions only changed documentation (version 1792559936-996d: switch ledger
+lives in the sidebar's top button); the vendored files below did not change. Do not edit by hand: updates are deliberate and recorded in
 `docs/technical-decisions.md`.
 
 - `tokens.json`: source of truth (copied as is).

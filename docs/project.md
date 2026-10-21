@@ -2,7 +2,7 @@
 
 > Project context document. Source of truth for product scope, concepts and phasing.
 > Technology choices live in `docs/technical-decisions.md`.
-> Last updated: 20/10/2026
+> Last updated: 21/10/2026
 
 ## Vision
 
@@ -55,7 +55,8 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
 - On startup the app shows the **ledger picker** (last opened ledger preselected): open,
   create, rename, delete (with confirmation and a backup kept), or **add an existing ledger
   from a sync folder** (e.g. on a second machine, or the family member's machine).
-- One ledger is open at a time; switching is available from the sidebar.
+- One ledger is open at a time; switching is a single control, the open ledger's button at the top
+  of the sidebar (it shows the ledger's name). There is no second "switch ledger" item.
 - **Optional open password** per ledger, for when another person uses the same machine. It is
   a **UI lock only**: it stops the ledger from being opened through the app, but the file on
   disk is not encrypted. The UI states this when the password is set. (Each person using their
