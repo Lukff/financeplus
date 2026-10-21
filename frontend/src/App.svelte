@@ -5,6 +5,7 @@
   import { routes } from "$lib/routes";
   import { router } from "$lib/router.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
+  import { quickEntry } from "$lib/quickEntry.svelte";
   import { sidebar } from "$lib/sidebar.svelte";
   import { initTheme } from "$lib/theme";
   import { toasts } from "$lib/toasts.svelte";
@@ -13,8 +14,10 @@
   import ToastHost from "$lib/components/ToastHost.svelte";
   import Accounts from "./screens/Accounts.svelte";
   import DevComponents from "./screens/DevComponents.svelte";
+  import Home from "./screens/Home.svelte";
   import LedgerPicker from "./screens/LedgerPicker.svelte";
   import Placeholder from "./screens/Placeholder.svelte";
+  import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
 
   let helpOpen = $state(false);
 
@@ -46,6 +49,30 @@
         group: "general",
         label: () => m.shortcut_toggle_sidebar(),
         run: inLedger(() => sidebar.toggle()),
+      }),
+      shortcuts.register({
+        keys: "n",
+        group: "general",
+        label: () => m.shortcut_new_entry(),
+        run: inLedger(() => quickEntry.show()),
+      }),
+      shortcuts.register({
+        keys: "g",
+        group: "general",
+        label: () => m.shortcut_new_expense(),
+        run: inLedger(() => quickEntry.show({ kind: "expense" })),
+      }),
+      shortcuts.register({
+        keys: "r",
+        group: "general",
+        label: () => m.shortcut_new_income(),
+        run: inLedger(() => quickEntry.show({ kind: "income" })),
+      }),
+      shortcuts.register({
+        keys: "t",
+        group: "general",
+        label: () => m.shortcut_new_transfer(),
+        run: inLedger(() => quickEntry.show({ kind: "transfer" })),
       }),
       ...routes.map((route, index) =>
         shortcuts.register({
@@ -82,11 +109,14 @@
       current={route?.id}
       ledger={ledgerState.current}
       onswitch={switchLedger}
+      onnew={() => quickEntry.show()}
       ontoggle={() => sidebar.toggle()}
     />
     <main class={route?.layout === "work" ? "work" : "wide"}>
       {#if showDev}
         <DevComponents />
+      {:else if route?.id === "home"}
+        <Home />
       {:else if route?.id === "accounts"}
         <Accounts />
       {:else if route}
@@ -98,6 +128,9 @@
   </div>
 {/if}
 
+{#if ledgerState.current}
+  <QuickEntryDialog />
+{/if}
 <ShortcutsDialog bind:open={helpOpen} />
 <ToastHost />
 

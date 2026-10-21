@@ -24,6 +24,12 @@
      */
     onconfirm?: () => void | boolean | Promise<void | boolean>;
     oncancel?: () => void;
+    /** Runs before Esc, a click on the scrim or the cancel button closes the dialog. Return false to keep it open. */
+    beforeCancel?: () => boolean;
+    /** The dialog brings its own buttons (inside its content) instead of cancel and confirm. */
+    hideActions?: boolean;
+    /** Extra content at the end of the title row, e.g. a close button. */
+    headerEnd?: Snippet;
     children?: Snippet;
   }
 
@@ -39,6 +45,9 @@
     confirmDisabled = false,
     onconfirm,
     oncancel,
+    beforeCancel,
+    hideActions = false,
+    headerEnd,
     children,
   }: Props = $props();
 
@@ -64,7 +73,21 @@
     return () => opener?.focus?.();
   });
 
+  // If focus is lost (an element in the dialog was removed), Esc must still work.
+  $effect(() => {
+    if (!open) return;
+    const onWindowKeydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && dismissible && !event.defaultPrevented && document.activeElement === document.body) {
+        event.preventDefault();
+        cancel();
+      }
+    };
+    window.addEventListener("keydown", onWindowKeydown);
+    return () => window.removeEventListener("keydown", onWindowKeydown);
+  });
+
   function cancel() {
+    if (beforeCancel && beforeCancel() === false) return;
     open = false;
     oncancel?.();
   }
@@ -124,9 +147,13 @@
       tabindex="-1"
       {onkeydown}
     >
-      <h2 class="fp-dialog-title" id={titleId}>{title}</h2>
+      <div class="title-row">
+        <h2 class="fp-dialog-title" id={titleId}>{title}</h2>
+        {@render headerEnd?.()}
+      </div>
       {#if description}<p class="fp-dialog-body" id={descriptionId}>{description}</p>{/if}
       {@render children?.()}
+      {#if !hideActions}
       <div class="fp-dialog-actions">
         <Button variant={confirmLabel ? "quiet" : "secondary"} onclick={cancel}>
           {cancelLabel ?? (confirmLabel ? m.action_cancel() : m.action_close())}
@@ -139,6 +166,7 @@
           >
         {/if}
       </div>
+      {/if}
     </div>
   </div>
 {/if}
@@ -152,5 +180,11 @@
   .fp-dialog {
     max-height: 100%;
     overflow: auto;
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 </style>

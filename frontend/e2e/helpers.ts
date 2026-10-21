@@ -1,0 +1,28 @@
+import { expect, type Page } from "@playwright/test";
+
+/** Opens the app and enters the preselected ledger ("Pessoal" in the mock data). */
+export async function openLedger(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+}
+
+/** Goes to a sidebar screen without reloading (the mock data lives in the page). */
+export async function goTo(page: Page, name: string) {
+  await page.getByRole("link", { name }).click();
+}
+
+/** Creates a checking account through the guided dialog, optionally with an opening balance. */
+export async function createChecking(page: Page, name: string, openingDigits?: string) {
+  await goTo(page, "Contas");
+  await page.getByRole("button", { name: "Nova conta" }).first().click();
+  await page.getByLabel("Nome da conta").fill(name);
+  if (openingDigits) await page.getByLabel(/Quanto você tem nela hoje/).fill(openingDigits);
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+/** The row of an account on the Accounts screen. */
+export function accountRow(page: Page, name: string) {
+  return page.locator("li.fp-acc").filter({ hasText: name });
+}

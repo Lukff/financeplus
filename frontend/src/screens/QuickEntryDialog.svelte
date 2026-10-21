@@ -1,0 +1,379 @@
+<script lang="ts">
+  import { tick, untrack } from "svelte";
+  import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
+  import Minus from "@lucide/svelte/icons/minus";
+  import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
+  import { EntryService } from "$bindings";
+  import { rootLabel } from "$lib/accounts";
+  import { accountState } from "$lib/accounts.svelte";
+  import { errorMessage, payloadOf } from "$lib/errors";
+  import { formatBRL, formatDate } from "$lib/format";
+  import { ledgerState } from "$lib/ledger.svelte";
+  import { m } from "$lib/paraglide/messages";
+  import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
+  import { router } from "$lib/router.svelte";
+  import { toasts } from "$lib/toasts.svelte";
+  import Button from "$lib/components/Button.svelte";
+  import Dialog from "$lib/components/Dialog.svelte";
+  import IconButton from "$lib/components/IconButton.svelte";
+  import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import Select from "$lib/components/Select.svelte";
+  import TextField from "$lib/components/TextField.svelte";
+
+  type DateChoice = "today" | "yesterday" | "before" | "other";
+
+  let kind = $state<EntryKind>("expense");
+  let amount = $state<number | null>(null);
+  let description = $state("");
+  let fromId = $state(0);
+  let toId = $state(0);
+  let dateChoice = $state<DateChoice>("today");
+  let otherDate = $state(isoDate(0));
+  let time = $state("");
+  let notes = $state("");
+
+  let amountError = $state("");
+  let fromError = $state("");
+  let toError = $state("");
+  let formError = $state("");
+  let askDiscard = $state(false);
+  let saving = $state(false);
+
+  function isoDate(daysAgo: number): string {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  const date = $derived(
+    dateChoice === "today" ? isoDate(0) : dateChoice === "yesterday" ? isoDate(1) : dateChoice === "before" ? isoDate(2) : otherDate,
+  );
+
+  // Accounts the user can pick. Real accounts are what they have or owe; the Expenses and Income
+  // roots stand in by default, and only subaccounts of those make the extra field appear.
+  const usable = $derived(accountState.list.filter((a) => !a.root && !a.placeholder && !a.closed && !a.hidden));
+  const realOptions = $derived(
+    usable
+      .filter((a) => a.type === "asset" || a.type === "liability")
+      .map((a) => ({ value: a.id, label: a.name, group: a.type === "asset" ? m.accounts_have() : m.accounts_owe() })),
+  );
+  const expenseOptions = $derived([
+    { value: 0, label: rootLabel("expense") },
+    ...usable.filter((a) => a.type === "expense").map((a) => ({ value: a.id, label: a.name })),
+  ]);
+  const incomeOptions = $derived([
+    { value: 0, label: rootLabel("income") },
+    ...usable.filter((a) => a.type === "income").map((a) => ({ value: a.id, label: a.name })),
+  ]);
+
+  const showFrom = $derived(kind === "income" ? incomeOptions.length > 1 : true);
+  const showTo = $derived(kind === "expense" ? expenseOptions.length > 1 : true);
+  const fromOptions = $derived(kind === "income" ? incomeOptions : realOptions);
+  const toOptions = $derived(kind === "expense" ? expenseOptions : realOptions);
+  const fromLabel = $derived(
+    kind === "income" ? m.entry_from_income() : kind === "transfer" ? m.entry_from_transfer() : m.entry_from_expense(),
+  );
+
+  const dirty = $derived(amount !== null || description.trim() !== "" || notes.trim() !== "");
+
+  /** Starts a form of the given kind, picking the accounts the user used last when they still exist. */
+  function setKind(next: EntryKind) {
+    kind = next;
+    quickEntry.remember(next);
+    const ledgerId = ledgerState.current?.id ?? "";
+    const last = loadLastAccounts(ledgerId, next);
+    const real = realOptions.map((o) => o.value as number);
+    const pick = (wanted: number | undefined, avoid = 0) =>
+      wanted && real.includes(wanted) && wanted !== avoid ? wanted : (real.find((id) => id !== avoid) ?? 0);
+
+    if (next === "expense") {
+      fromId = pick(last.from);
+      toId = 0;
+    } else if (next === "income") {
+      fromId = 0;
+      toId = pick(last.to);
+    } else {
+      fromId = pick(last.from);
+      toId = pick(last.to, fromId);
+    }
+    fromError = toError = formError = "";
+  }
+
+  let wasOpen = false;
+
+  // A fresh form each time the dialog opens; while it is open, G, R and T switch the kind.
+  $effect(() => {
+    const isOpen = quickEntry.open;
+    const request = quickEntry.request;
+    untrack(() => {
+      if (isOpen && !wasOpen) {
+        accountState.refresh().then(() => {
+          setKind(request.kind ?? "expense");
+          if (request.fromId) fromId = request.fromId;
+          if (request.toId) toId = request.toId;
+        }, () => setKind(request.kind ?? "expense"));
+        amount = null;
+        description = "";
+        notes = "";
+        time = "";
+        dateChoice = "today";
+        otherDate = isoDate(0);
+        amountError = formError = "";
+        askDiscard = false;
+        setKind(request.kind ?? "expense");
+      } else if (isOpen && request.kind && request.kind !== kind) {
+        setKind(request.kind);
+      }
+      wasOpen = isOpen;
+    });
+  });
+
+  function beforeCancel(): boolean {
+    if (askDiscard) {
+      askDiscard = false; // Esc again means "keep editing"
+      return false;
+    }
+    if (dirty) {
+      askDiscard = true;
+      return false;
+    }
+    return true;
+  }
+
+  /** "Continuar editando": the prompt disappears, so put the focus back on the amount. */
+  async function keepEditing() {
+    askDiscard = false;
+    await tick();
+    document.querySelector<HTMLInputElement>("[data-quick-entry] [data-autofocus]")?.focus();
+  }
+
+  function discard() {
+    askDiscard = false;
+    quickEntry.open = false;
+  }
+
+  async function save(andNew: boolean) {
+    if (saving) return;
+    amountError = fromError = toError = formError = "";
+    if (!amount || amount <= 0) {
+      amountError = m.error_amount_not_positive();
+      return;
+    }
+    if (kind !== "income" && !fromId) {
+      fromError = m.entry_pick_account();
+      return;
+    }
+    if (kind !== "expense" && !toId) {
+      toError = m.entry_pick_account();
+      return;
+    }
+    saving = true;
+    try {
+      await EntryService.Create({ kind, amount, fromId, toId, date, time, description, notes });
+      const ledgerId = ledgerState.current?.id ?? "";
+      saveLastAccounts(ledgerId, kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
+      const from = accountState.list.find((a) => a.id === fromId)?.name ?? rootLabel("income");
+      const to = accountState.list.find((a) => a.id === toId)?.name ?? rootLabel("expense");
+      toasts.push({
+        title:
+          kind === "expense"
+            ? m.toast_entry_expense({ amount: formatBRL(amount) })
+            : kind === "income"
+              ? m.toast_entry_income({ amount: formatBRL(amount) })
+              : m.toast_entry_transfer({ amount: formatBRL(amount) }),
+        detail: m.toast_entry_detail({ from, to }),
+        tone: "success",
+      });
+      accountState.refresh().catch(() => {});
+      if (andNew) {
+        amount = null;
+        description = "";
+        notes = "";
+        time = "";
+        await tick();
+        document.querySelector<HTMLInputElement>("[data-quick-entry] [data-autofocus]")?.focus();
+      } else {
+        quickEntry.open = false;
+      }
+    } catch (error) {
+      const code = payloadOf(error)?.code ?? "";
+      const message = errorMessage(error);
+      if (code === "amount_not_positive" || code === "amount_out_of_range") amountError = message;
+      else formError = message;
+    } finally {
+      saving = false;
+    }
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      event.stopPropagation();
+      save(true);
+    }
+  }
+
+  function goToAccounts() {
+    quickEntry.open = false;
+    router.go("/contas");
+  }
+
+  const kindButtons: { id: EntryKind; key: string; label: () => string }[] = [
+    { id: "expense", key: "G", label: () => m.entry_expense() },
+    { id: "income", key: "R", label: () => m.entry_income() },
+    { id: "transfer", key: "T", label: () => m.entry_transfer() },
+  ];
+
+  const quickDates: { id: DateChoice; label: () => string; days: number }[] = [
+    { id: "today", label: () => m.entry_today(), days: 0 },
+    { id: "yesterday", label: () => m.entry_yesterday(), days: 1 },
+    { id: "before", label: () => m.entry_before_yesterday(), days: 2 },
+  ];
+</script>
+
+<Dialog bind:open={quickEntry.open} wide title={m.entry_title()} hideActions {beforeCancel}>
+  {#snippet headerEnd()}
+    <IconButton icon={X} size="sm" label={m.entry_close()} shortcut="Esc" onclick={() => (quickEntry.open = false)} />
+  {/snippet}
+
+  <!-- Ctrl+Enter bubbles up from any field of the form: saves and starts a new entry. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <form
+    class="form"
+    data-quick-entry
+    onsubmit={(event) => {
+      event.preventDefault();
+      save(false);
+    }}
+    {onkeydown}
+  >
+    {#if realOptions.length === 0}
+      <p class="fp-muted">{m.entry_no_accounts()}</p>
+      <div><Button variant="primary" onclick={goToAccounts}>{m.entry_go_accounts()}</Button></div>
+    {:else}
+      <div class="fp-segment" role="group" aria-label={m.entry_type_label()}>
+        {#each kindButtons as k (k.id)}
+          <button type="button" aria-pressed={kind === k.id} onclick={() => setKind(k.id)}>
+            {#if k.id === "expense"}<Minus class="fp-ico" aria-hidden="true" />
+            {:else if k.id === "income"}<Plus class="fp-ico" aria-hidden="true" />
+            {:else}<ArrowLeftRight class="fp-ico" aria-hidden="true" />{/if}
+            {k.label()}<kbd class="fp-kbd">{k.key}</kbd>
+          </button>
+        {/each}
+      </div>
+
+      <MoneyInput label={m.entry_amount()} bind:value={amount} error={amountError} autofocus />
+
+      <TextField label={m.entry_description()} bind:value={description} autocomplete="off" />
+
+      <div class={["flow", showFrom && showTo && "both"]}>
+        {#if showFrom}
+          <Select label={fromLabel} options={fromOptions} bind:value={fromId} error={fromError} />
+        {/if}
+        {#if showFrom && showTo}<ArrowRight class="fp-ico arrow" aria-hidden="true" />{/if}
+        {#if showTo}
+          <Select label={m.entry_to()} options={toOptions} bind:value={toId} error={toError} />
+        {/if}
+      </div>
+
+      <div class="fp-field">
+        <span class="fp-label" id="entry-when">{m.entry_when()}</span>
+        <div class="fp-row" role="group" aria-labelledby="entry-when">
+          {#each quickDates as q (q.id)}
+            <button type="button" class="fp-quick" aria-pressed={dateChoice === q.id} onclick={() => (dateChoice = q.id)}>
+              {q.label()} · {formatDate(isoDate(q.days)).slice(0, 5)}
+            </button>
+          {/each}
+          <button type="button" class="fp-quick" aria-pressed={dateChoice === "other"} onclick={() => (dateChoice = "other")}>
+            {m.entry_other_date()}
+          </button>
+          {#if dateChoice === "other"}
+            <div class="fp-control fp-control--sm other">
+              <input class="fp-input" type="date" aria-label={m.entry_other_date_label()} bind:value={otherDate} />
+            </div>
+          {/if}
+        </div>
+      </div>
+
+      <details class="more">
+        <summary>{m.entry_more()}</summary>
+        <div class="more-body">
+          <div class="fp-field time">
+            <label class="fp-label" for="entry-time">{m.entry_time()}</label>
+            <div class="fp-control"><input id="entry-time" class="fp-input" type="time" bind:value={time} /></div>
+          </div>
+          <TextField label={m.entry_notes()} bind:value={notes} autocomplete="off" />
+        </div>
+      </details>
+
+      {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
+
+      {#if askDiscard}
+        <div class="fp-dialog-actions discard" role="alert">
+          <strong class="text-label">{m.entry_discard_title()}</strong>
+          <span class="buttons">
+            <Button variant="quiet" onclick={keepEditing}>{m.entry_keep()}</Button>
+            <Button variant="danger" onclick={discard}>{m.entry_discard()}</Button>
+          </span>
+        </div>
+      {:else}
+        <div class="fp-dialog-actions footer">
+          <span class="fp-hint">{m.entry_hint()}</span>
+          <Button type="submit" variant="primary" size="lg" shortcut="Enter" disabled={saving}>{m.entry_save()}</Button>
+        </div>
+      {/if}
+    {/if}
+  </form>
+</Dialog>
+
+<style>
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: end;
+  }
+  .flow.both {
+    grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  }
+  .flow :global(.arrow) {
+    margin-bottom: 10px;
+    color: var(--ink-muted);
+  }
+  .other {
+    width: 160px;
+  }
+  .more summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+  .more-body {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  .footer {
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .discard {
+    justify-content: space-between;
+    align-items: center;
+  }
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+  }
+</style>

@@ -8,9 +8,11 @@
     hint?: string;
     error?: string;
     id?: string;
+    /** Take the focus when a dialog opens (the Dialog looks for `data-autofocus`). */
+    autofocus?: boolean;
   }
 
-  let { value = $bindable(null), label, hint, error, id: idProp }: Props = $props();
+  let { value = $bindable(null), label, hint, error, id: idProp, autofocus = false }: Props = $props();
 
   const uid = $props.id();
   const id = $derived(idProp ?? `money-${uid}`);
@@ -36,6 +38,7 @@
       autocomplete="off"
       placeholder="0,00"
       value={shown}
+      data-autofocus={autofocus ? "" : undefined}
       {oninput}
       aria-invalid={error ? true : undefined}
       aria-describedby={error || hint ? messageId : undefined}

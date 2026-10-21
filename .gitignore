@@ -26,6 +26,10 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Playwright output
+frontend/test-results/
+frontend/playwright-report/
+
 # Wails / Task / generated
 .task/
 bin/

@@ -43,6 +43,11 @@ const translators: Record<string, Translator> = {
   account_has_open_children: () => m.error_account_has_open_children(),
   opening_balance_not_allowed: () => m.error_opening_balance_not_allowed(),
   unknown_account_kind: () => m.error_unknown_account_kind(),
+  unknown_entry_kind: () => m.error_unknown_entry_kind(),
+  amount_not_positive: () => m.error_amount_not_positive(),
+  entry_account_type: () => m.error_entry_account_type(),
+  entry_same_account: () => m.error_entry_same_account(),
+  account_closed: () => m.error_account_closed(),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {

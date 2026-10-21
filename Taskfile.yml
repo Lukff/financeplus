@@ -54,6 +54,11 @@ tasks:
       - task: common:generate:bindings
       - npm --prefix frontend run check
 
+  e2e:
+    summary: Runs the Playwright tests on the Vite dev server with mock bindings (no Go, no window)
+    cmds:
+      - npm --prefix frontend run e2e
+
   design:tokens:
     summary: Regenerates frontend/src/lib/design/tokens.css from tokens.json
     cmds:

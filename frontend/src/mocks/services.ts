@@ -1,4 +1,4 @@
-import { createAccountService } from "./accounts";
+import { createAccountBackend } from "./accounts";
 
 // In-memory stand-ins for the generated Wails bindings (frontend/bindings), selected with
 // VITE_MOCK_BINDINGS=1 (see vite.config.ts). They follow the Go services' behavior closely
@@ -82,7 +82,7 @@ export const LedgerService = {
   },
 };
 
-export const AccountService = createAccountService(() => current?.id ?? null);
+export const { AccountService, EntryService } = createAccountBackend(() => current?.id ?? null);
 
 export const AppService = {
   Version: () => ok("mock"),

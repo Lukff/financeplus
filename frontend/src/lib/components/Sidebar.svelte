@@ -1,10 +1,13 @@
 <script lang="ts">
   import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
+  import Plus from "@lucide/svelte/icons/plus";
   import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
   import { keyLabel } from "$lib/keys";
   import { m } from "$lib/paraglide/messages";
   import { routes, type RouteId } from "$lib/routes";
+  import Button from "./Button.svelte";
+  import IconButton from "./IconButton.svelte";
   import SidebarItem from "./SidebarItem.svelte";
 
   interface Props {
@@ -13,13 +16,15 @@
     /** The open ledger: its name is always visible (full form) or in the avatar's title (rail). */
     ledger: { name: string };
     onswitch: () => void;
+    /** Opens the quick entry dialog (N). */
+    onnew: () => void;
     /** Collapses or expands the sidebar (same as Ctrl+B). */
     ontoggle: () => void;
     /** Pending counts per item. */
     pending?: Partial<Record<RouteId, number>>;
   }
 
-  let { collapsed, current, ledger, onswitch, ontoggle, pending = {} }: Props = $props();
+  let { collapsed, current, ledger, onswitch, onnew, ontoggle, pending = {} }: Props = $props();
 
   const initial = $derived([...ledger.name][0]?.toUpperCase() ?? "");
   const toggleLabel = $derived(collapsed ? m.sidebar_expand() : m.sidebar_collapse());
@@ -37,6 +42,12 @@
       <strong class="ledger-name">{ledger.name}</strong>
       <ChevronsUpDown class="fp-ico" aria-hidden="true" />
     </button>
+  {/if}
+
+  {#if collapsed}
+    <IconButton icon={Plus} variant="soft" label={m.action_new_entry()} shortcut="N" onclick={onnew} />
+  {:else}
+    <Button variant="primary" size="lg" block icon={Plus} shortcut="N" onclick={onnew}>{m.action_new_entry()}</Button>
   {/if}
 
   <div class="items">

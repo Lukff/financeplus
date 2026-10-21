@@ -58,7 +58,7 @@ function blank(over: Partial<MockAccount> & Pick<MockAccount, "id" | "parentId" 
   return { subtype: "", placeholder: false, hidden: false, closed: false, raw: 0, entries: 0, ...over };
 }
 
-export function createAccountService(ledgerId: () => string | null) {
+export function createAccountBackend(ledgerId: () => string | null) {
   const stores = new Map<string, MockAccount[]>();
   let seq = 100;
 
@@ -93,7 +93,7 @@ export function createAccountService(ledgerId: () => string | null) {
     return out;
   }
 
-  return {
+  const AccountService = {
     List: () => {
       const list = store();
       const rows: unknown[] = [];
@@ -223,4 +223,63 @@ export function createAccountService(ledgerId: () => string | null) {
       return ok(undefined);
     },
   };
+
+  interface EntryInput {
+    kind: string;
+    amount: number;
+    fromId: number;
+    toId: number;
+    date: string;
+    time: string;
+    description: string;
+    notes: string;
+  }
+
+  let entrySeq = 1;
+
+  // Same rules as bookkeeping.PostEntry: debit To, credit From; roots stand in by default.
+  const EntryService = {
+    Create: (input: EntryInput) => {
+      const list = store();
+      if (input.amount <= 0) fail("amount_not_positive", { amount: input.amount });
+      const root = (type: AccountType) => list.find((a) => a.parentId === 0 && a.type === type)!;
+      const real = (a: MockAccount) => a.type === "asset" || a.type === "liability";
+      const pick = (id: number, fallback?: AccountType) => (id ? byId(list, id) : fallback ? root(fallback) : fail("account_not_found", { account_id: 0 }));
+
+      let from: MockAccount;
+      let to: MockAccount;
+      if (input.kind === "expense") {
+        from = pick(input.fromId);
+        to = pick(input.toId, "expense");
+        if (!real(from)) fail("entry_account_type", { kind: input.kind, role: "from", type: from.type });
+        if (to.type !== "expense") fail("entry_account_type", { kind: input.kind, role: "to", type: to.type });
+      } else if (input.kind === "income") {
+        from = pick(input.fromId, "income");
+        to = pick(input.toId);
+        if (from.type !== "income") fail("entry_account_type", { kind: input.kind, role: "from", type: from.type });
+        if (!real(to)) fail("entry_account_type", { kind: input.kind, role: "to", type: to.type });
+      } else if (input.kind === "transfer") {
+        from = pick(input.fromId);
+        to = pick(input.toId);
+        if (!real(from)) fail("entry_account_type", { kind: input.kind, role: "from", type: from.type });
+        if (!real(to)) fail("entry_account_type", { kind: input.kind, role: "to", type: to.type });
+      } else {
+        fail("unknown_entry_kind", { kind: input.kind });
+      }
+      if (from.id === to.id) fail("entry_same_account", { account_id: from.id });
+      for (const a of [from, to]) {
+        if (a.closed) fail("account_closed", { account_id: a.id });
+        if (a.placeholder) fail("placeholder_account", { account_id: a.id });
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
+
+      to.raw += input.amount;
+      from.raw -= input.amount;
+      to.entries += 1;
+      from.entries += 1;
+      return ok(entrySeq++);
+    },
+  };
+
+  return { AccountService, EntryService };
 }
