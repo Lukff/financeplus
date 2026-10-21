@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=FinancePlus
+Comment=Personal finance with double-entry bookkeeping
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/financeplus %u
+Terminal=false
+Type=Application
+Icon=financeplus
+Categories=Utility;
+StartupWMClass=financeplus
+
+ 

@@ -1,0 +1,65 @@
+// FinancePlus: personal finance desktop app. This file is the Wails shell only (window, services,
+// bindings); everything that matters lives in internal/ with no Wails imports.
+package main
+
+import (
+	"embed"
+	"log"
+	"log/slog"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"financeplus/internal/config"
+	"financeplus/services"
+)
+
+// Set at build time with -ldflags "-X main.version=...".
+var version = "dev"
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+func main() {
+	dataDir, err := config.DataDir()
+	if err != nil {
+		log.Fatalf("data dir: %v", err)
+	}
+	logger, closeLog, err := config.NewLogger(dataDir, slog.LevelInfo)
+	if err != nil {
+		log.Fatalf("logger: %v", err)
+	}
+	defer closeLog.Close()
+	slog.SetDefault(logger)
+	logger.Info("starting", "version", version, "data_dir", dataDir)
+
+	app := application.New(application.Options{
+		Name:        "FinancePlus",
+		Description: "Personal finance with double-entry bookkeeping",
+		Logger:      logger,
+		Services: []application.Service{
+			application.NewService(services.NewAppService(version)),
+		},
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+	})
+
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:     "FinancePlus",
+		Width:     1280,
+		Height:    800,
+		MinWidth:  960,
+		MinHeight: 600,
+		// The design system's light `bg`, so the window does not flash dark before the theme loads.
+		BackgroundColour: application.NewRGB(245, 243, 250),
+		URL:              "/",
+	})
+
+	if err := app.Run(); err != nil {
+		logger.Error("app stopped", "error", err)
+		log.Fatal(err)
+	}
+}

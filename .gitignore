@@ -11,7 +11,8 @@ local/
 
 # Build output and dependencies
 build/bin/
-frontend/dist/
+frontend/dist/*
+!frontend/dist/.gitkeep
 frontend/node_modules/
 node_modules/
 
@@ -24,3 +25,11 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+
+# Wails / Task / generated
+.task/
+bin/
+frontend/bindings/
+frontend/src/lib/paraglide/
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+build/linux/appimage/build
