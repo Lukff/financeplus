@@ -41,6 +41,49 @@ type RegisterQuery struct {
 	Offset int `json:"offset"`
 }
 
+// filter converts the query's filters (not the page) to the core filter.
+func (q RegisterQuery) filter() db.RegisterFilter {
+	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax,
+		Uncategorized: q.Uncategorized}
+	if q.TagID != nil && *q.TagID != 0 {
+		f.TagID = q.TagID
+	}
+	if q.DateFrom != "" {
+		f.DateFrom = &q.DateFrom
+	}
+	if q.DateTo != "" {
+		f.DateTo = &q.DateTo
+	}
+	if q.PayeeID != nil && *q.PayeeID != 0 {
+		f.PayeeID = q.PayeeID
+	}
+	return f
+}
+
+// RegisterSelection is everything the register's current filter matches, for "select all
+// filtered" when only a window of rows is loaded.
+type RegisterSelection struct {
+	// TransactionIDs are in register order (newest first).
+	TransactionIDs []int64 `json:"transactionIds"`
+	Count          int     `json:"count"`
+	// Total is the sum of the lines' Amount column (natural sign for the account).
+	Total int64 `json:"total"`
+}
+
+// SelectAll returns the ids and the total of every transaction matching the query's filters;
+// Limit and Offset are ignored.
+func (s *RegisterService) SelectAll(q RegisterQuery) (RegisterSelection, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return RegisterSelection{}, err
+	}
+	sel, err := bookkeeping.SelectRegister(context.Background(), conn, q.AccountID, q.filter())
+	if err != nil {
+		return RegisterSelection{}, err
+	}
+	return RegisterSelection{TransactionIDs: sel.TransactionIDs, Count: len(sel.TransactionIDs), Total: sel.Total}, nil
+}
+
 // RegisterEntry is one register line. Amount and Balance are in natural terms for the account
 // (money in is positive for an asset, debt owed is positive for a liability); the raw
 // debit-positive values are also given.
@@ -84,20 +127,7 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 	if err != nil {
 		return RegisterPage{}, err
 	}
-	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax,
-		Uncategorized: q.Uncategorized}
-	if q.TagID != nil && *q.TagID != 0 {
-		f.TagID = q.TagID
-	}
-	if q.DateFrom != "" {
-		f.DateFrom = &q.DateFrom
-	}
-	if q.DateTo != "" {
-		f.DateTo = &q.DateTo
-	}
-	if q.PayeeID != nil && *q.PayeeID != 0 {
-		f.PayeeID = q.PayeeID
-	}
+	f := q.filter()
 	page, err := bookkeeping.Register(context.Background(), conn, q.AccountID,
 		bookkeeping.RegisterQuery{Filter: f, Limit: q.Limit, Offset: q.Offset})
 	if err != nil {

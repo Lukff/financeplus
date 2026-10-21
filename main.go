@@ -47,6 +47,7 @@ func main() {
 			application.NewService(services.NewAppService(version)),
 			application.NewService(services.NewLedgerService(session)),
 			application.NewService(services.NewAccountService(session)),
+			application.NewService(services.NewBatchService(session)),
 			application.NewService(services.NewEntryService(session)),
 			application.NewService(services.NewPayeeService(session)),
 			application.NewService(services.NewRegisterService(session)),
