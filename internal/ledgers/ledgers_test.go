@@ -419,3 +419,23 @@ func TestSwitchingLedgersShowsNoDataFromThePreviousOne(t *testing.T) {
 	}
 	s.Close()
 }
+
+// With a coarse clock two opens can land on the same instant; the later one must still sort first.
+func TestLastOpenedOrderSurvivesAClockThatDoesNotAdvance(t *testing.T) {
+	m := NewManager(t.TempDir())
+	frozen := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
+	m.now = func() time.Time { return frozen }
+	s := NewSession(m)
+	a := mustCreate(t, m, "Ana")
+	b := mustCreate(t, m, "Bruna")
+
+	for _, id := range []string{a.ID, b.ID} {
+		if _, err := s.Open(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+	if got := names(mustList(t, m)); !equal(got, []string{"Bruna", "Ana"}) {
+		t.Fatalf("order = %v", got)
+	}
+}

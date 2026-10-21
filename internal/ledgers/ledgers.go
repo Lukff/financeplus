@@ -139,7 +139,14 @@ func (m *Manager) open(ctx context.Context, id string) (*sql.DB, Entry, error) {
 	if err != nil {
 		return nil, Entry{}, err
 	}
-	entries[i].LastOpened = m.now().UTC()
+	// The ledger just opened must sort first even when the clock has coarse resolution.
+	opened := m.now().UTC()
+	for _, e := range entries {
+		if !opened.After(e.LastOpened) {
+			opened = e.LastOpened.Add(time.Nanosecond)
+		}
+	}
+	entries[i].LastOpened = opened
 	if err := m.save(entries); err != nil {
 		conn.Close()
 		return nil, Entry{}, err
