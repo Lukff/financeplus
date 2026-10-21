@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBRL, formatDate, formatMonthLong, formatMonthShort } from "./format";
+import { formatBRL, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate } from "./format";
 
 const nb = " ";
 
@@ -39,6 +39,12 @@ describe("dates", () => {
   it("formats short and long months", () => {
     expect(formatMonthShort("2026-10-20")).toBe("out/2026");
     expect(formatMonthLong("2026-10-20")).toBe("outubro de 2026");
+  });
+
+  it("formats an instant as a local calendar day", () => {
+    // Midday UTC is the same calendar day in every time zone from UTC-11 to UTC+11.
+    expect(formatTimestampDate("2026-10-20T12:00:00Z")).toBe("20/10/2026");
+    expect(() => formatTimestampDate("yesterday")).toThrow(RangeError);
   });
 
   it("rejects malformed input", () => {

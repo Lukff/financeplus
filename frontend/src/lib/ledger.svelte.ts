@@ -1,0 +1,53 @@
+import { LedgerService } from "$bindings";
+import type { LedgerSummary } from "$bindings";
+
+/**
+ * The ledger session as the UI sees it: which ledger is open and the list for the picker.
+ * The source of truth is the Go session holder; this mirrors it after each call.
+ */
+class LedgerState {
+  /** False until the first answer from Go, so the picker does not flash while starting. */
+  ready = $state(false);
+  current = $state.raw<LedgerSummary | null>(null);
+  ledgers = $state.raw<LedgerSummary[]>([]);
+
+  async init() {
+    this.current = await LedgerService.Current();
+    this.ready = true;
+  }
+
+  async refresh() {
+    this.ledgers = (await LedgerService.List()) ?? [];
+  }
+
+  async open(id: string) {
+    this.current = await LedgerService.Open(id);
+  }
+
+  /** Creates a ledger and opens it, like the "create" flow of the picker. */
+  async create(name: string) {
+    const created = await LedgerService.Create(name);
+    await this.open(created.id);
+    return created;
+  }
+
+  async rename(id: string, name: string) {
+    const renamed = await LedgerService.Rename(id, name);
+    await this.refresh();
+    return renamed;
+  }
+
+  async remove(id: string, confirmName: string) {
+    await LedgerService.Delete(id, confirmName);
+    await this.refresh();
+  }
+
+  /** "Switch ledger": closes the open ledger and goes back to the picker. */
+  async close() {
+    await LedgerService.Close();
+    this.current = null;
+    await this.refresh();
+  }
+}
+
+export const ledgerState = new LedgerState();

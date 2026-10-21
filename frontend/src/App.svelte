@@ -1,14 +1,18 @@
 <script lang="ts">
+  import { errorMessage } from "$lib/errors";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { routes } from "$lib/routes";
   import { router } from "$lib/router.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
   import { sidebar } from "$lib/sidebar.svelte";
   import { initTheme } from "$lib/theme";
+  import { toasts } from "$lib/toasts.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
   import ToastHost from "$lib/components/ToastHost.svelte";
   import DevComponents from "./screens/DevComponents.svelte";
+  import LedgerPicker from "./screens/LedgerPicker.svelte";
   import Placeholder from "./screens/Placeholder.svelte";
 
   let helpOpen = $state(false);
@@ -16,6 +20,17 @@
   $effect(initTheme);
   $effect(() => router.listen());
   $effect(() => shortcuts.listen());
+  $effect(() => {
+    ledgerState.init().catch((error) => {
+      ledgerState.ready = true; // fall through to the picker, which shows the problem
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    });
+  });
+
+  // Screen shortcuts only make sense inside an open ledger; the picker has no screens.
+  const inLedger = (run: () => void) => () => {
+    if (ledgerState.current) run();
+  };
 
   $effect(() => {
     const cleanups = [
@@ -29,14 +44,14 @@
         keys: "ctrl+b",
         group: "general",
         label: () => m.shortcut_toggle_sidebar(),
-        run: () => sidebar.toggle(),
+        run: inLedger(() => sidebar.toggle()),
       }),
       ...routes.map((route, index) =>
         shortcuts.register({
           keys: `ctrl+${index + 1}`,
           group: "navigation",
           label: () => m.shortcut_go_to({ screen: route.label() }),
-          run: () => router.go(route.path),
+          run: inLedger(() => router.go(route.path)),
         }),
       ),
     ];
@@ -45,20 +60,39 @@
 
   const route = $derived(router.route);
   const showDev = $derived(import.meta.env.DEV && router.path === "/dev/componentes");
+
+  async function switchLedger() {
+    try {
+      await ledgerState.close();
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+  }
 </script>
 
-<div class="shell">
-  <Sidebar collapsed={sidebar.collapsed} current={route?.id} />
-  <main class={route?.layout === "work" ? "work" : "wide"}>
-    {#if showDev}
-      <DevComponents />
-    {:else if route}
-      {#key route.id}
-        <Placeholder {route} />
-      {/key}
-    {/if}
-  </main>
-</div>
+{#if !ledgerState.ready}
+  <!-- Waiting for the first answer from Go. -->
+{:else if !ledgerState.current}
+  <LedgerPicker />
+{:else}
+  <div class="shell">
+    <Sidebar
+      collapsed={sidebar.collapsed}
+      current={route?.id}
+      ledger={ledgerState.current}
+      onswitch={switchLedger}
+    />
+    <main class={route?.layout === "work" ? "work" : "wide"}>
+      {#if showDev}
+        <DevComponents />
+      {:else if route}
+        {#key route.id}
+          <Placeholder {route} />
+        {/key}
+      {/if}
+    </main>
+  </div>
+{/if}
 
 <ShortcutsDialog bind:open={helpOpen} />
 <ToastHost />

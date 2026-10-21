@@ -16,7 +16,13 @@
     cancelLabel?: string;
     /** Whether Esc and a click on the scrim cancel. Turn off for choices the user must make. */
     dismissible?: boolean;
-    onconfirm?: () => void;
+    /** Disables the confirm button, e.g. until the user typed a name to confirm. */
+    confirmDisabled?: boolean;
+    /**
+     * Runs on confirm. The dialog closes afterwards unless this returns (or resolves to) `false`,
+     * so a failed action can keep the dialog open and show its error.
+     */
+    onconfirm?: () => void | boolean | Promise<void | boolean>;
     oncancel?: () => void;
     children?: Snippet;
   }
@@ -30,6 +36,7 @@
     confirmLabel,
     cancelLabel,
     dismissible = true,
+    confirmDisabled = false,
     onconfirm,
     oncancel,
     children,
@@ -62,15 +69,28 @@
     oncancel?.();
   }
 
-  function confirm() {
-    open = false;
-    onconfirm?.();
+  let busy = $state(false);
+
+  async function confirm() {
+    if (busy) return;
+    busy = true;
+    try {
+      if ((await onconfirm?.()) !== false) open = false;
+    } finally {
+      busy = false;
+    }
   }
 
   function onkeydown(event: KeyboardEvent) {
     if (event.key === "Escape" && dismissible) {
       event.stopPropagation();
       cancel();
+      return;
+    }
+    // Enter in a text field confirms, like pressing the confirm button.
+    if (event.key === "Enter" && confirmLabel && !confirmDisabled && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      confirm();
       return;
     }
     if (event.key !== "Tab" || !dialog) return;
@@ -112,7 +132,11 @@
           {cancelLabel ?? (confirmLabel ? m.action_cancel() : m.action_close())}
         </Button>
         {#if confirmLabel}
-          <Button variant={tone === "danger" ? "danger" : "primary"} onclick={confirm}>{confirmLabel}</Button>
+          <Button
+            variant={tone === "danger" ? "danger" : "primary"}
+            disabled={confirmDisabled || busy}
+            onclick={confirm}>{confirmLabel}</Button
+          >
         {/if}
       </div>
     </div>

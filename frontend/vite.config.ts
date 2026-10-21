@@ -5,10 +5,22 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import wails from "@wailsio/runtime/plugins/vite";
 
+// VITE_MOCK_BINDINGS=1 swaps the generated Wails bindings for in-memory mocks, so the frontend
+// runs in a plain browser (and, from M1-S5, under Playwright).
+const mockBindings = process.env.VITE_MOCK_BINDINGS === "1";
+
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
-    alias: { $lib: fileURLToPath(new URL("./src/lib", import.meta.url)) },
+    alias: [
+      { find: "$lib", replacement: fileURLToPath(new URL("./src/lib", import.meta.url)) },
+      {
+        find: /^\$bindings$/,
+        replacement: fileURLToPath(
+          new URL(mockBindings ? "./src/mocks/services.ts" : "./bindings/financeplus/services/index.ts", import.meta.url),
+        ),
+      },
+    ],
   },
   server: {
     host: "127.0.0.1",

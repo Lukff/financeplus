@@ -3,7 +3,7 @@
   import X from "@lucide/svelte/icons/x";
   import Search from "@lucide/svelte/icons/search";
   import Inbox from "@lucide/svelte/icons/inbox";
-  import { LedgerService } from "../../bindings/financeplus/services";
+  import { LedgerService } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";

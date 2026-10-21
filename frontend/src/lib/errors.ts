@@ -24,6 +24,13 @@ const translators: Record<string, Translator> = {
   invalid_status: () => m.error_invalid_status(),
   account_not_found: () => m.error_account_not_found(),
   placeholder_account: () => m.error_placeholder_account(),
+  ledger_not_found: () => m.error_ledger_not_found(),
+  ledger_name_empty: () => m.error_ledger_name_empty(),
+  ledger_name_taken: () => m.error_ledger_name_taken(),
+  ledger_name_too_long: (p) => m.error_ledger_name_too_long({ max: String(p.max) }),
+  confirmation_mismatch: () => m.error_confirmation_mismatch(),
+  ledger_in_use: () => m.error_ledger_in_use(),
+  no_ledger_open: () => m.error_no_ledger_open(),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {
