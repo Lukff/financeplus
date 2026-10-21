@@ -358,7 +358,7 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
 | `tag_groups` | Name, `exclusive` flag, sort order. Seeded with an exclusive *Category* group |
 | `tags` | `group_id`, `parent_id` (tree within the same group), name, `color_slot` (1 to 8, top-level tags only; children inherit), icon, hidden |
 | `split_tags` | `split_id`, `tag_id`, `group_id` (denormalized to enforce exclusivity) |
-| `payees` | Normalized counterparties, with aliases from raw statement descriptions |
+| `payees` | Normalized counterparties, with aliases from raw statement descriptions. Names are unique ignoring case and accents; the check runs in Go (`internal/textfold`) because SQLite's `NOCASE` and `LIKE` fold only ASCII, so the unique `NOCASE` index is only the second line of defense |
 | `import_batches`, `import_lines` | Each import, the raw normalized lines, fingerprint, outcome (created / matched / duplicate / skipped) |
 | `categorization_rules` | Conditions (field, operator, value), actions (category tag, other tags, payee, optional counterpart account), priority, enabled |
 | `scheduled_transactions` | Template splits + recurrence rule, next due date, end condition |
@@ -561,3 +561,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **Design system update:** the sidebar form no longer follows the screen type; it is user-controlled only (`SidebarItem`, README and "Tabelas e densidade" changed). |
 | 21/10/2026 | **M1-S4 accounts:** kinds with suggested placement, groups and the opening-balances account found by `subtype`, natural-sign tree, account rules in `internal/bookkeeping`; `Select` and `MoneyInput` ported in simplified form. `ledgers.Manager` now guarantees strictly increasing last-opened times. |
 | 21/10/2026 | **M1-S5 entries:** `PostEntry` (debit To, credit From), QuickEntry dialog and shortcuts, Dialog extensions, Playwright (`@playwright/test`) with mock bindings and the installed Edge on Windows. |
+| 21/10/2026 | **M1-S10 payees:** no schema change. `internal/textfold` (stdlib only) folds case, accents and whitespace; payee names are matched with it and the register text filter now uses it too (candidate rows filtered in Go, then the page is loaded by id). Payees are created on the fly by name (reused when the folded name exists). |
