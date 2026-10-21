@@ -124,19 +124,20 @@ reality without me having to know accounting.
 "from → to" form, **so that** daily entry is fast and every entry is still double-entry.
 
 **Acceptance criteria**
-- [ ] Forms for **Expense** (from: real account; to: `Expenses` by default, hidden unless
+- [x] Forms for **Expense** (from: real account; to: `Expenses` by default, hidden unless
       subaccounts exist), **Income** (from: `Income` or subaccount; to: real account) and
       **Transfer** (between real accounts).
-- [ ] Fields: amount, date (default today), optional time, description, notes.
-- [ ] Each form creates a balanced two-split transaction through `internal/bookkeeping`.
-- [ ] Amount input in BRL format (`1.234,56`), stored as integer centavos; no floats in Go or SQL.
-- [ ] Implemented as the design system's **QuickEntry** dialog (with MoneyInput, Select,
+- [x] Fields: amount, date (default today), optional time, description, notes.
+- [x] Each form creates a balanced two-split transaction through `internal/bookkeeping`.
+- [x] Amount input in BRL format (`1.234,56`), stored as integer centavos; no floats in Go or SQL.
+- [x] Implemented as the design system's **QuickEntry** dialog (with MoneyInput, Select,
       DateInput): opens with N from anywhere (G/R/T to preselect Gastei/Recebi/Transferi),
       focus on amount, Tab order "quanto, o quê, de onde, para onde, quando", Enter saves,
       Ctrl+Enter saves and starts a new one, Esc closes (confirms if dirty). Card purchases come
       in M4.
 - [ ] Quick entry available from Home and from an account's register (account prefilled).
-- [ ] **E2E harness:** Playwright runs the frontend on the Vite dev server with a mocked
+      *Home, sidebar and shortcuts done; the register button arrives with the register in M1-S6.*
+- [x] **E2E harness:** Playwright runs the frontend on the Vite dev server with a mocked
       bindings module; this flow (create account → enter expense → see balance change) is the
       first E2E test.
 
@@ -359,3 +360,4 @@ using the same machine cannot open it through the app.
 | 21/10/2026 | M1-S2 done: schema v1 with constraints and triggers, `db.Open`/`Create`/`Inspect`, `bookkeeping.PostTransaction`, `CheckIntegrity`, typed errors (`internal/errs`) mapped to `{code, params}`. | The example error (`InspectLedgerFile` → schema_too_new / not_a_ledger) is shown through the dev page `#/dev/componentes`. Verified by unit tests and by reading the Wails runtime source; not yet exercised in a live Wails window. |
 | 21/10/2026 | M1-S3 done: ledger registry (`ledgers.json`, rebuilt by scanning), create/rename/delete with a final `VACUUM INTO` backup, session holder (one open ledger), picker, switch ledger, open ledger name in the sidebar. | Isolation proven by `TestSwitchingLedgersShowsNoDataFromThePreviousOne`. The picker was exercised in a browser against mock bindings (`VITE_MOCK_BINDINGS=1`), not yet in a live Wails window. |
 | 21/10/2026 | M1-S4 done: account tree with natural-sign balances, guided creation (kind → suggested type/subtype/place, groups created on demand), opening balance against `Equity` (created on demand), rename/move/hide/placeholder/close/delete with the core's rules, roots fixed, advanced mode. | Core and services covered by Go tests; the screen was exercised in a browser against mock bindings (per-ledger in-memory port of the rules), not in a live Wails window. `Select` is a native `<select>` and `MoneyInput` has no direction toggle yet (see technical-decisions). |
+| 21/10/2026 | M1-S5 done: `bookkeeping.PostEntry` (Gastei/Recebi/Transferi as debit To, credit From), `EntryService`, QuickEntry dialog (N, G, R, T, Enter, Ctrl+Enter, Esc with discard prompt), sidebar button and Home buttons, first Playwright test suite. | "Quick entry from an account's register (account prefilled)" is ready (`quickEntry.show({ fromId, toId })`) and gets its button when the register exists in M1-S6. The suite runs against mock bindings in the installed Edge on Windows (`PW_CHANNEL` for others). |

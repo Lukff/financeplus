@@ -232,6 +232,35 @@ docs/
   native `<select>` (no searchable combobox yet) and `MoneyInput` takes digits filling from the
   right but has no Saída/Entrada toggle (opening balances are non-negative). Both grow in M1-S5.
 
+### Entries as built *(M1-S5)*
+
+- `bookkeeping.PostEntry` is the form behind **Gastei, Recebi, Transferi**: a positive amount, a
+  **From** and a **To**, always written as *debit To, credit From*. Expense: From is a real account
+  (asset or liability), To an expense account (the `Expenses` root by default). Income: From is an
+  income account (the `Income` root by default), To a real account. Transfer: two different real
+  accounts. Closed accounts are refused, placeholders are refused by the shared write path. Paying
+  with a card raises what is owed; transferring to a card lowers it, with no special cases.
+- **QuickEntry** (`screens/QuickEntryDialog.svelte`) follows the design system: N from anywhere in
+  an open ledger (G, R, T preselect the form), focus on the amount, Tab order amount, description,
+  from, to, date; Enter saves; Ctrl+Enter saves and starts a clean form; Esc closes, and asks to
+  discard when something was typed (a second Esc means "keep editing"). The Expenses and Income
+  fields only appear when those roots have subaccounts. The last accounts used per ledger are
+  remembered in `localStorage` (convenience only). Payee and category tag fields arrive with M1-S7
+  and M1-S10; time and notes sit under "Mais detalhes". The Card form is M4.
+- `Dialog` gained `hideActions`, `headerEnd` and `beforeCancel` (veto Esc, scrim and cancel) and an
+  Esc fallback for when focus was lost inside the dialog.
+
+### End-to-end tests *(Decided, M1-S5)*
+
+- `frontend/e2e/` holds Playwright tests that run the real frontend on the Vite dev server with the
+  **in-memory mock bindings** (`VITE_MOCK_BINDINGS=1`; no Go, no window). `task e2e` runs them.
+  The mock backend (`src/mocks/accounts.ts`) ports the Go rules for accounts and entries, so a flow
+  such as "create account, enter an expense, see the balance change" runs end to end. Locally on
+  Windows the installed **Edge** is used (`channel: "msedge"`), so no browser is downloaded;
+  `PW_CHANNEL` selects another (or `npx playwright install chromium` and leave it empty).
+- The mocks are a second implementation of the rules: they are for UI flows only. The Go tests stay
+  the authority; a smoke suite against a real `wails3 dev` build can be added later.
+
 ## Data model
 
 ### Money and dates *(Proposed)*
@@ -522,3 +551,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **Design system update:** `SidebarItem` documents the collapse/expand button at the foot of the sidebar (README and preview). |
 | 21/10/2026 | **Design system update:** the sidebar form no longer follows the screen type; it is user-controlled only (`SidebarItem`, README and "Tabelas e densidade" changed). |
 | 21/10/2026 | **M1-S4 accounts:** kinds with suggested placement, groups and the opening-balances account found by `subtype`, natural-sign tree, account rules in `internal/bookkeeping`; `Select` and `MoneyInput` ported in simplified form. `ledgers.Manager` now guarantees strictly increasing last-opened times. |
+| 21/10/2026 | **M1-S5 entries:** `PostEntry` (debit To, credit From), QuickEntry dialog and shortcuts, Dialog extensions, Playwright (`@playwright/test`) with mock bindings and the installed Edge on Windows. |

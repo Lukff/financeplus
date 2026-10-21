@@ -114,6 +114,7 @@ go test ./...       # Go tests
 go vet ./...        # before committing
 task test           # Go tests + frontend unit tests (Vitest)
 task check          # frontend type check (compiles i18n messages first)
+task e2e            # Playwright tests on the Vite dev server with mock bindings
 task design:tokens  # regenerate tokens.css from the design system tokens.json
 ```
 
