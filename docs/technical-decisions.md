@@ -109,6 +109,17 @@
   `vitest.config.ts` because the Wails Vite plugin needs generated bindings; `@types/node`
   for the Vite config and generated Paraglide code. `@wailsio/runtime` is pinned to an exact
   version, not `latest`. `frontend/bindings/` is generated and git-ignored.
+- **Go data layer** *(Decided, M1-S2)*: `pressly/goose/v3` and `modernc.org/sqlite`. Migrations
+  go forward only (`Down` is a no-op: a ledger holds real data). `db.Open` refuses a file
+  whose schema is newer than the app (`schema_too_new`) before touching it; `db.Create` makes
+  a new file with a UUID `ledger_id` and name; `db.Inspect` reads identity read-only.
+  `bookkeeping.PostTransaction` is the single write path for transactions;
+  `bookkeeping.CheckIntegrity` returns the issues found. Schema v1 additions to the sketch:
+  `tag_groups.kind` (`category` | `custom`, the seeded group is found by kind, so renaming it
+  is safe), `tags` carry `UNIQUE (id, group_id)` plus a composite foreign key so a child tag
+  is in its parent's group, and the `Assets`, `Liabilities` and `Equity` roots are
+  placeholders. Tables for later milestones (import, schedules, cards, budgets, rules) and
+  their `transactions` columns arrive in their own migrations.
 - **Go module name** is `financeplus` (private for now; rename if the repository is published).
 
 ## Language and conventions
@@ -213,17 +224,26 @@ The Go domain layer is the primary validation, and the schema is a **second line
 with `CHECK` constraints (portable SQLite SQL, no driver-specific features):
 
 - valid dates: `CHECK (date IS date(date, '+0 days'))`; valid times:
-  `CHECK (time IS NULL OR time = time(time))`;
+  `CHECK (time IS NULL OR time IS strftime('%H:%M', time))` (`time(time)` would return
+  `HH:MM:SS` and reject every valid value). Validity checks use `IS`, never `=`: a `CHECK`
+  passes on NULL and `date()`/`strftime()` return NULL for garbage;
 - non-empty names: `CHECK (TRIM(name) <> '')`;
 - enums: account `type`, transaction `status`, reconcile state via `CHECK (... IN (...))`;
-- a posted split must have an amount: `CHECK (status = 'forecast' OR amount IS NOT NULL)`
-  (enforced through the transaction status; see Forecast entries);
+- a posted split must have an amount. The status lives in another table, which a `CHECK`
+  cannot see, so three triggers enforce it (insert/update of a split, and promoting a
+  transaction to posted); `amount_estimated = 1` requires an amount via a plain `CHECK`;
 - **foreign keys with `ON DELETE RESTRICT`** for accounts referenced by splits. Deleting an
   account with history is an explicit domain operation (move or delete its transactions first),
   never a silent cascade. Both earlier projects cascaded account deletes to transactions; this
   is deliberately not repeated.
 
 ### Domain errors *(Decided, from `finances-core`)*
+
+Implemented in `internal/errs` (`errs.New(code)` sentinels, `.With(k, v...)` for parameters,
+`.Wrap(cause)`; `errors.Is` matches by code). `services.MarshalError` is the Wails
+`MarshalError`: a failed call rejects in the frontend with the payload as `error.cause`, and
+`frontend/src/lib/errors.ts` maps each code to a PT-BR message. Errors that are not domain
+errors reach the user as `internal_error` and are logged with their details.
 
 Each core package defines **typed errors** (e.g. `ledger.ErrUnbalanced`,
 `ledger.ErrPlaceholderAccount`, `schedule.ErrInvalidRule`, `sync.ErrSchemaTooNew`) carrying a
@@ -437,3 +457,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 20/10/2026 | **Multiple ledgers:** one SQLite file per ledger (`ledger_id` UUID in `meta`, no `ledger_id` columns), machine-local `ledgers.json` registry, one open at a time, optional UI-only open password (Argon2id), per-ledger optional sync with its own folder, passphrase and keyring entry, manifest carries `ledger_id`, add-from-sync-folder flow. Domain package renamed `internal/ledger` → `internal/bookkeeping` to avoid confusion with ledgers. |
 | 21/10/2026 | **Design system "FinancePlus Pomar"** adopted as source of truth for the UI (Manrope, Lucide, violet accent, 8 tag color slots, content rules). No third-party component library: own Svelte 5 components on the system's `fp-*` CSS, callback props instead of events. Vendored snapshot in `frontend/src/lib/design/`, `tokens.css` generated from `tokens.json`. `tags.color_slot` added. |
 | 21/10/2026 | **M1-S1 skeleton:** Paraglide JS 2 and the Taskfile confirmed; `@lucide/svelte` confirmed; added Vitest, `@types/node`, hash router; `@wailsio/runtime` pinned; Go module `financeplus`; mobile build assets from the Wails template removed. |
+| 21/10/2026 | **M1-S2 data layer:** goose + modernc added; schema v1; `CHECK`s corrected to use `IS` and a working `HH:MM` check; posted-amount rule enforced by triggers; `tag_groups.kind`; typed errors in `internal/errs` with the Wails `MarshalError`. |

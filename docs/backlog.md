@@ -52,23 +52,23 @@ following stories have a base to build on.
 **so that** everything I enter is persisted safely.
 
 **Acceptance criteria**
-- [ ] `internal/db.Open(path)` opens any ledger file (`modernc.org/sqlite`, WAL mode,
+- [x] `internal/db.Open(path)` opens any ledger file (`modernc.org/sqlite`, WAL mode,
       `foreign_keys(1)`); nothing in the schema or core knows about other ledgers.
-- [ ] Goose migrations embedded via `embed.FS`, applied on open; schema v1 with `accounts`,
+- [x] Goose migrations embedded via `embed.FS`, applied on open; schema v1 with `accounts`,
       `transactions`, `splits`, `tag_groups`, `tags`, `split_tags`, `payees`, `meta`.
-- [ ] `CHECK` constraints from `technical-decisions.md` (valid dates/times, non-empty names,
+- [x] `CHECK` constraints from `technical-decisions.md` (valid dates/times, non-empty names,
       enums, posted splits have amounts); account FKs with `ON DELETE RESTRICT`.
-- [ ] `meta` stores `ledger_id` (UUID) and display name.
-- [ ] Seed: the five root accounts (Assets, Liabilities, Income, Expenses, Equity) and the
+- [x] `meta` stores `ledger_id` (UUID) and display name.
+- [x] Seed: the five root accounts (Assets, Liabilities, Income, Expenses, Equity) and the
       exclusive *Category* tag group (no tags).
-- [ ] `internal/bookkeeping` writes transactions only through a function that validates balance
+- [x] `internal/bookkeeping` writes transactions only through a function that validates balance
       (sum of splits = 0), placeholder rules and amounts in minor units, inside one DB
       transaction, and increments `meta.change_counter`.
-- [ ] Integrity check routine (unbalanced transactions, splits on placeholders, orphan rows)
+- [x] Integrity check routine (unbalanced transactions, splits on placeholders, orphan rows)
       covered by tests.
-- [ ] Typed domain errors with stable codes; services map them to `{code, params}`; the
+- [x] Typed domain errors with stable codes; services map them to `{code, params}`; the
       frontend shows the translated PT-BR message (one example error wired end to end).
-- [ ] Database newer than the app (schema version) is refused with a clear message.
+- [x] Database newer than the app (schema version) is refused with a clear message.
 
 **Dependencies:** M1-S1.
 
@@ -355,3 +355,4 @@ using the same machine cannot open it through the app.
 | 21/10/2026 | Design system adopted: M1-S1 now wires tokens, theme, sidebar, shortcuts and base components; M1-S5 uses the QuickEntry dialog; M1-S7 assigns tag color slots. | |
 | 21/10/2026 | `AGENTS.md` created; removed from Ideas. | |
 | 21/10/2026 | M1-S1 done except the Linux build check: Wails v3 + Svelte 5 shell, Pomar tokens/theme, sidebar with rail and Ctrl+B, shortcut registry (`?`, Ctrl+1…7), base components, Paraglide, slog to a file, Taskfile. | Components are exercised in a dev-only page at `#/dev/componentes`. |
+| 21/10/2026 | M1-S2 done: schema v1 with constraints and triggers, `db.Open`/`Create`/`Inspect`, `bookkeeping.PostTransaction`, `CheckIntegrity`, typed errors (`internal/errs`) mapped to `{code, params}`. | The example error (`InspectLedgerFile` → schema_too_new / not_a_ledger) is shown through the dev page `#/dev/componentes`. Verified by unit tests and by reading the Wails runtime source; not yet exercised in a live Wails window. |

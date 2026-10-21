@@ -52,6 +52,7 @@ main.go               # Wails v3 entry point (shell only)
 frontend/             # Svelte 5 + TS; design system in src/lib/design/
 internal/bookkeeping/ # domain: accounts, transactions, splits, balancing rules
 internal/ledgers/     # ledger registry, open password, add from sync folder
+internal/errs/        # typed domain errors (stable code + params)
 internal/db/          # SQLite open/WAL, goose migrations (embed.FS), repository functions
 internal/importers/   # Importer interface, registry, one subpackage per source
 internal/categorize/  # rules engine + history-based suggestions
