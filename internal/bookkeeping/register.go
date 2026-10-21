@@ -38,6 +38,8 @@ type RegisterEntry struct {
 	Notes           string
 	CounterpartID   int64 // 0 when Multiple
 	CounterpartName string
+	PayeeID         int64 // 0 when there is none
+	PayeeName       string
 	Multiple        bool // the transaction touches more than one other account
 	SplitCount      int
 	Amount          int64
@@ -116,6 +118,7 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 			TransactionID: r.TransactionID, Date: r.Date, Time: r.Time,
 			Description: r.Description, Notes: r.Notes,
 			CounterpartID: r.CounterpartID, CounterpartName: r.CounterpartName, Multiple: r.Multiple,
+			PayeeID: r.PayeeID, PayeeName: r.PayeeName,
 			SplitCount: r.SplitCount,
 			Amount:     natural(acc.Type, r.Amount), Balance: natural(acc.Type, r.Balance),
 			RawAmount: r.Amount, RawBalance: r.Balance, Uncategorized: r.Uncategorized,
@@ -139,7 +142,7 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 
 // UpdateTransaction rewrites a simple (two-split, posted) transaction from the same form that
 // created it: date, time, description, notes, amount and the from/to accounts. Splits are updated
-// in place, so memos, tags and reconcile state survive. Payee is left alone. It runs in one
+// in place, so memos, tags and reconcile state survive. Payee is left alone unless in.Payee is set. It runs in one
 // database transaction and bumps meta.change_counter.
 func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryInput) error {
 	if in.Amount <= 0 {
@@ -176,6 +179,15 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 			Date: txIn.Date, Time: txIn.Time, Description: txIn.Description, Notes: txIn.Notes,
 		}); err != nil {
 			return err
+		}
+		if in.Payee != nil {
+			payeeID, err := resolvePayee(ctx, tx, *in.Payee)
+			if err != nil {
+				return err
+			}
+			if err := db.SetTransactionPayee(ctx, tx, id, payeeID); err != nil {
+				return err
+			}
 		}
 		var rows []db.SplitTagRow
 		if in.Tags != nil {

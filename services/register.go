@@ -25,13 +25,15 @@ type RegisterQuery struct {
 	// DateFrom and DateTo are YYYY-MM-DD, inclusive.
 	DateFrom string `json:"dateFrom"`
 	DateTo   string `json:"dateTo"`
-	// Text matches description or notes, ignoring ASCII case.
+	// Text matches description or notes, ignoring case and accents.
 	Text string `json:"text"`
 	// AmountMin and AmountMax are centavos on the absolute amount; null means no bound.
 	AmountMin *int64 `json:"amountMin"`
 	AmountMax *int64 `json:"amountMax"`
 	// TagID keeps transactions tagged with this tag or any descendant; null/0 means no filter.
 	TagID *int64 `json:"tagId"`
+	// PayeeID keeps transactions of this payee; null/0 means no filter.
+	PayeeID *int64 `json:"payeeId"`
 	// Uncategorized keeps only transactions with an Income/Expenses split lacking a category.
 	Uncategorized bool `json:"uncategorized"`
 	// Limit is 1..500; Offset is the number of rows to skip from the newest.
@@ -54,6 +56,8 @@ type RegisterEntry struct {
 	CounterpartName string `json:"counterpartName"`
 	// Multiple is true when the transaction touches more than one other account.
 	Multiple bool `json:"multiple"`
+	// Payee is null when the transaction has none.
+	Payee *Payee `json:"payee"`
 	// SplitCount is the number of splits; only 2 can be edited with the simple form.
 	SplitCount int   `json:"splitCount"`
 	Amount     int64 `json:"amount"`
@@ -91,6 +95,9 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 	if q.DateTo != "" {
 		f.DateTo = &q.DateTo
 	}
+	if q.PayeeID != nil && *q.PayeeID != 0 {
+		f.PayeeID = q.PayeeID
+	}
 	page, err := bookkeeping.Register(context.Background(), conn, q.AccountID,
 		bookkeeping.RegisterQuery{Filter: f, Limit: q.Limit, Offset: q.Offset})
 	if err != nil {
@@ -105,6 +112,9 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
 			CategoryMultiple: e.CategoryMultiple, Uncategorized: e.Uncategorized,
 			OtherTags: tagRefs(e.OtherTags),
+		}
+		if e.PayeeID != 0 {
+			re.Payee = &Payee{ID: e.PayeeID, Name: e.PayeeName}
 		}
 		if e.CategoryTag != nil {
 			r := tagRef(*e.CategoryTag)

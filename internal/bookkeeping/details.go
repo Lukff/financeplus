@@ -57,6 +57,7 @@ type TransactionDetail struct {
 	Notes       string
 	Status      string
 	PayeeID     *int64 // payees are per transaction, not per split
+	PayeeName   string // empty when PayeeID is nil
 	Splits      []SplitDetail
 }
 
@@ -81,9 +82,17 @@ func GetTransactionDetail(ctx context.Context, q db.Querier, id int64) (Transact
 	if err != nil {
 		return TransactionDetail{}, err
 	}
+	var payeeName string
+	if hdr.PayeeID != nil {
+		p, err := loadPayee(ctx, q, *hdr.PayeeID)
+		if err != nil {
+			return TransactionDetail{}, err
+		}
+		payeeName = p.Name
+	}
 	d := TransactionDetail{
 		ID: id, Date: hdr.Date, Time: hdr.Time, Description: hdr.Description, Notes: hdr.Notes,
-		Status: hdr.Status, PayeeID: hdr.PayeeID, Splits: make([]SplitDetail, 0, len(rows)),
+		Status: hdr.Status, PayeeID: hdr.PayeeID, PayeeName: payeeName, Splits: make([]SplitDetail, 0, len(rows)),
 	}
 	for _, r := range rows {
 		d.Splits = append(d.Splits, SplitDetail{
@@ -116,12 +125,15 @@ func GetTransactionDetail(ctx context.Context, q db.Querier, id int64) (Transact
 	return d, nil
 }
 
-// TransactionHeader is the editable header of a transaction. Payee and status are left alone.
+// TransactionHeader is the editable header of a transaction. Status is left alone.
 type TransactionHeader struct {
 	Date        string  // YYYY-MM-DD
 	Time        *string // HH:MM, optional
 	Description string
 	Notes       string
+	// Payee sets the payee (see PayeeRef). Nil means none on a new transaction and "leave it
+	// alone" on an update; a non-nil value replaces it (an empty reference clears).
+	Payee *PayeeRef
 }
 
 // SplitEdit is the desired state of one split. ID 0 adds a new split; an ID of the transaction
@@ -240,6 +252,11 @@ func CreateTransaction(ctx context.Context, conn TxBeginner, in NewTransaction) 
 		if err != nil {
 			return err
 		}
+		if in.Header.Payee != nil {
+			if txIn.PayeeID, err = resolvePayee(ctx, tx, *in.Header.Payee); err != nil {
+				return err
+			}
+		}
 		if id, err = postInTx(ctx, tx, txIn); err != nil {
 			return err
 		}
@@ -350,6 +367,15 @@ func UpdateTransactionSplits(ctx context.Context, conn TxBeginner, id int64, in 
 			Date: h.Date, Time: h.Time, Description: h.Description, Notes: h.Notes,
 		}); err != nil {
 			return err
+		}
+		if h.Payee != nil {
+			payeeID, err := resolvePayee(ctx, tx, *h.Payee)
+			if err != nil {
+				return err
+			}
+			if err := db.SetTransactionPayee(ctx, tx, id, payeeID); err != nil {
+				return err
+			}
 		}
 		for _, old := range existing {
 			if seen[old.ID] == nil {

@@ -46,6 +46,9 @@ type EntryInput struct {
 	// "leave the existing tags alone" on an edit; a non-nil value replaces them (an empty value
 	// clears). Transfers take no tags.
 	Tags *EntryTags
+	// Payee sets the transaction's payee (see PayeeRef). Nil means no payee on a new entry and
+	// "leave the payee alone" on an edit; a non-nil value replaces it (an empty reference clears).
+	Payee *PayeeRef
 }
 
 // PostEntry writes a simple entry as a balanced two-split transaction (debit To, credit From)
@@ -67,6 +70,11 @@ func PostEntry(ctx context.Context, conn TxBeginner, in EntryInput) (int64, erro
 		rows, err := entryTagRows(ctx, tx, in.Kind, tagsOf(in))
 		if err != nil {
 			return err
+		}
+		if in.Payee != nil {
+			if txIn.PayeeID, err = resolvePayee(ctx, tx, *in.Payee); err != nil {
+				return err
+			}
 		}
 		id, err = postInTx(ctx, tx, txIn)
 		if err != nil || len(rows) == 0 {

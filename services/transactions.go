@@ -48,8 +48,9 @@ type TransactionDetail struct {
 	Notes       string `json:"notes"`
 	// Status is "posted" or "forecast"; only posted transactions can be edited.
 	Status string `json:"status"`
-	// PayeeID is 0 when there is none.
+	// PayeeID is 0 and PayeeName empty when there is none.
 	PayeeID    int64         `json:"payeeId"`
+	PayeeName  string        `json:"payeeName"`
 	SplitCount int           `json:"splitCount"`
 	Splits     []SplitDetail `json:"splits"`
 }
@@ -76,13 +77,21 @@ type TransactionInput struct {
 	Description string       `json:"description"`
 	Notes       string       `json:"notes"`
 	Splits      []SplitInput `json:"splits"`
+	// PayeeID and PayeeName set the payee: PayeeID picks an existing one; otherwise PayeeName is
+	// reused if a payee with that name exists (ignoring case and accents) or created on the fly.
+	// Both omitted leaves the payee alone on an edit (and none on create); PayeeID 0 with no
+	// name clears it.
+	PayeeID   *int64 `json:"payeeId"`
+	PayeeName string `json:"payeeName"`
+
 	// ConfirmReconciled lets an update change or remove reconciled splits; without it the call
 	// fails with code "reconciled_split" (params: transaction_id, split_ids). Ignored on create.
 	ConfirmReconciled bool `json:"confirmReconciled"`
 }
 
 func (in TransactionInput) header() bookkeeping.TransactionHeader {
-	h := bookkeeping.TransactionHeader{Date: in.Date, Description: in.Description, Notes: in.Notes}
+	h := bookkeeping.TransactionHeader{Date: in.Date, Description: in.Description, Notes: in.Notes,
+		Payee: payeeRef(in.PayeeID, in.PayeeName)}
 	if in.Time != "" {
 		t := in.Time
 		h.Time = &t
@@ -113,6 +122,7 @@ func transactionDetail(d bookkeeping.TransactionDetail) TransactionDetail {
 	}
 	if d.PayeeID != nil {
 		out.PayeeID = *d.PayeeID
+		out.PayeeName = d.PayeeName
 	}
 	for _, s := range d.Splits {
 		sd := SplitDetail{

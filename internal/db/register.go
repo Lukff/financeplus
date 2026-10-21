@@ -5,17 +5,21 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+
+	"financeplus/internal/textfold"
 )
 
 // RegisterFilter narrows a register listing. Nil fields do not filter. Filters apply after the
 // running balance is computed over the account's full history.
 type RegisterFilter struct {
 	DateFrom, DateTo *string // YYYY-MM-DD, inclusive
-	Text             string  // case-insensitive substring of description or notes (ASCII folding)
+	Text             string  // substring of description or notes, ignoring case and accents
 	AmountMin        *int64  // centavos, on the absolute amount, inclusive
 	AmountMax        *int64
 	// TagID keeps transactions with a split tagged with this tag or any of its descendants.
 	TagID *int64
+	// PayeeID keeps transactions of this payee.
+	PayeeID *int64
 	// Uncategorized keeps transactions with an Income/Expenses split lacking a Category tag.
 	Uncategorized bool
 }
@@ -27,6 +31,9 @@ type RegisterRow struct {
 	Time          *string
 	Description   string
 	Notes         string
+	// PayeeID is 0 and PayeeName empty when the transaction has no payee.
+	PayeeID   int64
+	PayeeName string
 	// Amount is the net of the transaction's splits on this account (debits positive).
 	Amount int64
 	// Balance is the account's raw balance right after this transaction, in register order.
@@ -46,11 +53,33 @@ type RegisterRow struct {
 // last, id), and the total number of rows matching the filter. Only posted transactions count.
 func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFilter, limit, offset int) ([]RegisterRow, int, error) {
 	where, args := registerWhere(f)
+	text := textfold.Fold(f.Text)
 
 	var total int
-	countSQL := registerCTE + ` SELECT COUNT(*) FROM run r ` + where
-	if err := q.QueryRowContext(ctx, countSQL, append([]any{accountID}, args...)...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("count register: %w", err)
+	if text != "" {
+		// SQLite folds only ASCII case, so the text match runs in Go over the candidate rows
+		// (everything else filtered in SQL) and only the requested page is loaded in full.
+		ids, err := matchingTextIDs(ctx, q, accountID, where, args, text)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = len(ids)
+		if offset >= len(ids) {
+			return nil, total, nil
+		}
+		ids = ids[offset:min(offset+limit, len(ids))]
+		marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+		pageIDs := make([]any, len(ids))
+		for i, id := range ids {
+			pageIDs[i] = id
+		}
+		where, args = "WHERE r.id IN ("+marks+")", pageIDs
+		limit, offset = len(ids), 0
+	} else {
+		countSQL := registerCTE + ` SELECT COUNT(*) FROM run r ` + where
+		if err := q.QueryRowContext(ctx, countSQL, append([]any{accountID}, args...)...).Scan(&total); err != nil {
+			return nil, 0, fmt.Errorf("count register: %w", err)
+		}
 	}
 
 	pageSQL := registerCTE + `
@@ -60,8 +89,9 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 		         WHERE x.transaction_id = r.id AND x.account_id <> ?1),
 		       COALESCE((SELECT MIN(x.account_id) FROM splits x
 		         WHERE x.transaction_id = r.id AND x.account_id <> ?1), 0),
-		       EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND ` + uncategorizedSplit + `)
-		FROM run r ` + where + `
+		       EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND ` + uncategorizedSplit + `),
+		       COALESCE(r.payee_id, 0), COALESCE(p.name, '')
+		FROM run r LEFT JOIN payees p ON p.id = r.payee_id ` + where + `
 		ORDER BY r.date DESC, r.time DESC, r.id DESC
 		LIMIT ? OFFSET ?`
 	rows, err := q.QueryContext(ctx, pageSQL, append(append([]any{accountID}, args...), limit, offset)...)
@@ -78,7 +108,8 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 			others int
 		)
 		if err := rows.Scan(&r.TransactionID, &r.Date, &t, &r.Description, &r.Notes, &r.Amount,
-			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Uncategorized); err != nil {
+			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Uncategorized,
+			&r.PayeeID, &r.PayeeName); err != nil {
 			return nil, 0, fmt.Errorf("scan register: %w", err)
 		}
 		if t.Valid {
@@ -121,13 +152,13 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 // is the account id.
 const registerCTE = `
 WITH net AS (
-	SELECT t.id, t.date, t.time, t.description, t.notes, SUM(s.amount) AS amt
+	SELECT t.id, t.date, t.time, t.description, t.notes, t.payee_id, SUM(s.amount) AS amt
 	FROM splits s JOIN transactions t ON t.id = s.transaction_id
 	WHERE s.account_id = ?1 AND t.status = 'posted' AND s.amount IS NOT NULL
 	GROUP BY t.id
 ),
 run AS (
-	SELECT id, date, time, description, notes, amt,
+	SELECT id, date, time, description, notes, payee_id, amt,
 	       SUM(amt) OVER (ORDER BY date, time, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance
 	FROM net
 )`
@@ -142,11 +173,6 @@ func registerWhere(f RegisterFilter) (string, []any) {
 	if f.DateTo != nil {
 		conds = append(conds, "r.date <= ?")
 		args = append(args, *f.DateTo)
-	}
-	if f.Text != "" {
-		esc := strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(f.Text)
-		conds = append(conds, `(r.description LIKE ? ESCAPE '\' OR r.notes LIKE ? ESCAPE '\')`)
-		args = append(args, "%"+esc+"%", "%"+esc+"%")
 	}
 	if f.AmountMin != nil {
 		conds = append(conds, "ABS(r.amt) >= ?")
@@ -167,6 +193,10 @@ func registerWhere(f RegisterFilter) (string, []any) {
 				) SELECT id FROM sub))`)
 		args = append(args, *f.TagID)
 	}
+	if f.PayeeID != nil {
+		conds = append(conds, "r.payee_id = ?")
+		args = append(args, *f.PayeeID)
+	}
 	if f.Uncategorized {
 		conds = append(conds, `EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND `+uncategorizedSplit+`)`)
 	}
@@ -174,6 +204,32 @@ func registerWhere(f RegisterFilter) (string, []any) {
 		return "", nil
 	}
 	return "WHERE " + strings.Join(conds, " AND "), args
+}
+
+// matchingTextIDs returns, in register order (newest first), the ids of the rows passing the SQL
+// filter whose description or notes contain the already-folded text.
+func matchingTextIDs(ctx context.Context, q Querier, accountID int64, where string, args []any, text string) ([]int64, error) {
+	rows, err := q.QueryContext(ctx, registerCTE+`
+		SELECT r.id, r.description, r.notes FROM run r `+where+`
+		ORDER BY r.date DESC, r.time DESC, r.id DESC`, append([]any{accountID}, args...)...)
+	if err != nil {
+		return nil, fmt.Errorf("filter register text: %w", err)
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var (
+			id          int64
+			desc, notes string
+		)
+		if err := rows.Scan(&id, &desc, &notes); err != nil {
+			return nil, err
+		}
+		if strings.Contains(textfold.Fold(desc), text) || strings.Contains(textfold.Fold(notes), text) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
 }
 
 // AccountPath returns the account's display path: names from the top joined with " > ",

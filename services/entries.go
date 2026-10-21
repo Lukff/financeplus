@@ -39,6 +39,12 @@ type EntryInput struct {
 	// take no tags.
 	CategoryTagID *int64  `json:"categoryTagId"`
 	OtherTagIDs   []int64 `json:"otherTagIds"`
+	// PayeeID and PayeeName set the payee: PayeeID picks an existing one; otherwise PayeeName is
+	// reused if a payee with that name exists (ignoring case and accents) or created on the fly.
+	// Both omitted leaves the payee alone on an edit (and none on create); PayeeID 0 with no
+	// name clears it.
+	PayeeID   *int64 `json:"payeeId"`
+	PayeeName string `json:"payeeName"`
 }
 
 // toBookkeeping converts the DTO to the core input.
@@ -58,6 +64,7 @@ func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
 		}
 		e.Tags = et
 	}
+	e.Payee = payeeRef(in.PayeeID, in.PayeeName)
 	return e
 }
 
