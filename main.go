@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"financeplus/internal/config"
+	"financeplus/internal/ledgers"
 	"financeplus/services"
 )
 
@@ -32,6 +33,10 @@ func main() {
 	slog.SetDefault(logger)
 	logger.Info("starting", "version", version, "data_dir", dataDir)
 
+	// One session holds the open ledger; services never keep a database handle of their own.
+	session := ledgers.NewSession(ledgers.NewManager(dataDir))
+	defer session.Close()
+
 	app := application.New(application.Options{
 		Name:        "FinancePlus",
 		Description: "Personal finance with double-entry bookkeeping",
@@ -40,7 +45,7 @@ func main() {
 		MarshalError: services.MarshalError,
 		Services: []application.Service{
 			application.NewService(services.NewAppService(version)),
-			application.NewService(&services.LedgerService{}),
+			application.NewService(services.NewLedgerService(session)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
