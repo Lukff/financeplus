@@ -169,7 +169,8 @@ func validate(in TransactionInput) error {
 	}
 	// A forecast with an unknown amount cannot balance yet; it is checked when it is posted.
 	if complete && sum != 0 {
-		return ErrUnbalanced.With("sum", sum)
+		// remaining is the signed amount a further split would need to balance the rest.
+		return ErrUnbalanced.With("sum", sum, "remaining", -sum)
 	}
 	return nil
 }

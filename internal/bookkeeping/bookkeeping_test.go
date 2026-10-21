@@ -207,7 +207,7 @@ func TestUnbalancedErrorCarriesTheSum(t *testing.T) {
 	if !errors.Is(err, ErrUnbalanced) {
 		t.Fatal(err)
 	}
-	if got := err.Error(); got != "unbalanced_transaction sum=50" {
+	if got := err.Error(); got != "unbalanced_transaction remaining=-50 sum=50" {
 		t.Errorf("Error() = %q", got)
 	}
 }
