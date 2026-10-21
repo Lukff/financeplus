@@ -7,6 +7,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL } from "$lib/format";
+  import { registerPath } from "$lib/register";
   import { m } from "$lib/paraglide/messages";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -111,7 +112,11 @@
                   <li class="fp-acc" style:padding-left={`${6 + (account.depth - 1) * 20}px`}>
                     <span class="fp-tile"><Icon class="fp-ico fp-ico--sm" aria-hidden="true" /></span>
                     <span class="fp-acc-name">
-                      <span class={["name", account.placeholder && "group"]}>{displayName(account)}</span>
+                      {#if account.placeholder}
+                        <span class="name group">{displayName(account)}</span>
+                      {:else}
+                        <a class="name link" href={`#${registerPath(account.id)}`} aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</a>
+                      {/if}
                     </span>
                     {#if account.hidden}<span class="fp-badge">{m.accounts_badge_hidden()}</span>{/if}
                     {#if account.closed}<span class="fp-badge">{m.accounts_badge_closed()}</span>{/if}
@@ -186,6 +191,13 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+  .link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .link:hover {
+    text-decoration: underline;
   }
   .name.group {
     font-weight: 800;

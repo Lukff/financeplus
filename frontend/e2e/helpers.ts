@@ -26,3 +26,15 @@ export async function createChecking(page: Page, name: string, openingDigits?: s
 export function accountRow(page: Page, name: string) {
   return page.locator("li.fp-acc").filter({ hasText: name });
 }
+
+/** Opens the register of an account from the Accounts screen. */
+export async function openRegister(page: Page, name: string) {
+  await goTo(page, "Contas");
+  await page.getByRole("link", { name: `Abrir o extrato de ${name}` }).click();
+  await expect(page.getByRole("heading", { name: `Extrato de ${name}` })).toBeVisible();
+}
+
+/** A body row of the register whose text contains `text`. */
+export function registerRow(page: Page, text: string | RegExp) {
+  return page.getByRole("row").filter({ hasText: text });
+}

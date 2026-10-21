@@ -7,6 +7,7 @@ import Target from "@lucide/svelte/icons/target";
 import ChartColumn from "@lucide/svelte/icons/chart-column";
 import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
 import { m } from "$lib/paraglide/messages";
+import { accountIdFromPath } from "./register";
 
 export type RouteId = "home" | "accounts" | "tags" | "import" | "budgets" | "reports" | "settings";
 
@@ -33,5 +34,7 @@ export const routes: readonly Route[] = [
 export const defaultRoute = routes[0];
 
 export function routeForPath(path: string): Route | undefined {
+  // An account's register (/contas/<id>) lives under the Accounts item of the sidebar.
+  if (accountIdFromPath(path) !== null) return routes.find((r) => r.id === "accounts");
   return routes.find((r) => r.path === path);
 }

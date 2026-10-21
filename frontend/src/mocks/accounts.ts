@@ -17,6 +17,16 @@ interface MockAccount {
   entries: number;
 }
 
+interface MockTx {
+  id: number;
+  date: string;
+  time: string;
+  description: string;
+  notes: string;
+  /** Raw amounts, debits positive; they sum to zero. */
+  splits: { accountId: number; raw: number }[];
+}
+
 interface NewAccountInput {
   name: string;
   kind: string;
@@ -60,7 +70,18 @@ function blank(over: Partial<MockAccount> & Pick<MockAccount, "id" | "parentId" 
 
 export function createAccountBackend(ledgerId: () => string | null) {
   const stores = new Map<string, MockAccount[]>();
+  const txStores = new Map<string, MockTx[]>();
   let seq = 100;
+  let entrySeq = 1;
+
+  /** The transactions of the open ledger (the register reads them; balances are kept on accounts). */
+  function txs(): MockTx[] {
+    const id = ledgerId();
+    if (!id) fail("no_ledger_open");
+    let list = txStores.get(id);
+    if (!list) txStores.set(id, (list = []));
+    return list;
+  }
 
   function store(): MockAccount[] {
     const id = ledgerId();
@@ -166,6 +187,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
         account.entries = 1;
         equity.raw -= debit;
         equity.entries += 1;
+        txs().push({
+          id: entrySeq++, date: input.openingDate, time: "", description: input.openingDescription, notes: "",
+          splits: [{ accountId: account.id, raw: debit }, { accountId: equity.id, raw: -debit }],
+        });
       }
       list.push(...created, account);
       return ok(account.id);
@@ -235,11 +260,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
     notes: string;
   }
 
-  let entrySeq = 1;
-
   // Same rules as bookkeeping.PostEntry: debit To, credit From; roots stand in by default.
-  const EntryService = {
-    Create: (input: EntryInput) => {
+  /** Validates an entry like the core does and returns its two accounts. */
+  function resolveEntry(input: EntryInput): { from: MockAccount; to: MockAccount } {
+    {
       const list = store();
       if (input.amount <= 0) fail("amount_not_positive", { amount: input.amount });
       const root = (type: AccountType) => list.find((a) => a.parentId === 0 && a.type === type)!;
@@ -272,14 +296,103 @@ export function createAccountBackend(ledgerId: () => string | null) {
         if (a.placeholder) fail("placeholder_account", { account_id: a.id });
       }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
+      return { from, to };
+    }
+  }
 
-      to.raw += input.amount;
-      from.raw -= input.amount;
-      to.entries += 1;
-      from.entries += 1;
-      return ok(entrySeq++);
+  function apply(tx: MockTx, sign: 1 | -1) {
+    const list = store();
+    for (const split of tx.splits) {
+      const account = byId(list, split.accountId);
+      account.raw += sign * split.raw;
+      account.entries += sign;
+    }
+  }
+
+  const EntryService = {
+    Create: (input: EntryInput) => {
+      const { from, to } = resolveEntry(input);
+      const tx: MockTx = {
+        id: entrySeq++, date: input.date, time: input.time, description: input.description, notes: input.notes,
+        splits: [{ accountId: to.id, raw: input.amount }, { accountId: from.id, raw: -input.amount }],
+      };
+      apply(tx, 1);
+      txs().push(tx);
+      return ok(tx.id);
     },
   };
 
-  return { AccountService, EntryService };
+  const findTx = (id: number) => txs().find((t) => t.id === id) ?? fail("transaction_not_found", { transaction_id: id });
+
+  // Ascending by date, time (empty last), id: the order the running balance accumulates in.
+  const byTime = (a: MockTx, b: MockTx) =>
+    a.date.localeCompare(b.date) || (a.time || "99:99").localeCompare(b.time || "99:99") || a.id - b.id;
+
+  interface RegisterQuery {
+    accountId: number;
+    dateFrom: string;
+    dateTo: string;
+    text: string;
+    amountMin: number | null;
+    amountMax: number | null;
+    limit: number;
+    offset: number;
+  }
+
+  const RegisterService = {
+    List: (q: RegisterQuery) => {
+      if (q.limit < 1 || q.limit > 500 || q.offset < 0) fail("invalid_register_page", { limit: q.limit, offset: q.offset });
+      const list = store();
+      const account = byId(list, q.accountId);
+      const text = q.text.toLowerCase();
+      let raw = 0;
+      const all = txs()
+        .filter((t) => t.splits.some((s) => s.accountId === q.accountId))
+        .sort(byTime)
+        .map((t) => {
+          const own = t.splits.filter((s) => s.accountId === q.accountId).reduce((sum, s) => sum + s.raw, 0);
+          raw += own;
+          const others = t.splits.filter((s) => s.accountId !== q.accountId);
+          const other = others.length === 1 ? byId(list, others[0].accountId) : undefined;
+          return {
+            transactionId: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes,
+            counterpartId: other?.id ?? 0, counterpartName: other?.name ?? "", multiple: others.length > 1,
+            splitCount: t.splits.length, amount: naturalSign(account.type, own), balance: naturalSign(account.type, raw),
+            rawAmount: own, rawBalance: raw,
+          };
+        })
+        .reverse()
+        .filter(
+          (e) =>
+            (!q.dateFrom || e.date >= q.dateFrom) &&
+            (!q.dateTo || e.date <= q.dateTo) &&
+            (!text || e.description.toLowerCase().includes(text) || e.notes.toLowerCase().includes(text)) &&
+            (q.amountMin === null || Math.abs(e.amount) >= q.amountMin) &&
+            (q.amountMax === null || Math.abs(e.amount) <= q.amountMax),
+        );
+      return ok({ entries: all.slice(q.offset, q.offset + q.limit), total: all.length });
+    },
+
+    Update: (transactionId: number, input: EntryInput) => {
+      const tx = findTx(transactionId);
+      if (tx.splits.length !== 2) fail("transaction_not_simple", { transaction_id: transactionId });
+      const { from, to } = resolveEntry(input);
+      apply(tx, -1);
+      Object.assign(tx, {
+        date: input.date, time: input.time, description: input.description, notes: input.notes,
+        splits: [{ accountId: to.id, raw: input.amount }, { accountId: from.id, raw: -input.amount }],
+      });
+      apply(tx, 1);
+      return ok(undefined);
+    },
+
+    Delete: (transactionId: number) => {
+      const tx = findTx(transactionId);
+      apply(tx, -1);
+      txStores.set(ledgerId()!, txs().filter((t) => t !== tx));
+      return ok(undefined);
+    },
+  };
+
+  return { AccountService, EntryService, RegisterService };
 }

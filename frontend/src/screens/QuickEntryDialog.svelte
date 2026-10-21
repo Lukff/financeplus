@@ -5,7 +5,7 @@
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
-  import { EntryService } from "$bindings";
+  import { EntryService, RegisterService } from "$bindings";
   import { rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
@@ -13,6 +13,7 @@
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
+  import type { EntryForm } from "$lib/register";
   import { router } from "$lib/router.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -40,6 +41,8 @@
   let formError = $state("");
   let askDiscard = $state(false);
   let saving = $state(false);
+  /** Set while the dialog edits an existing transaction (opened from a register). */
+  let editing = $state<{ transactionId: number } | null>(null);
 
   function isoDate(daysAgo: number): string {
     const d = new Date();
@@ -77,26 +80,29 @@
     kind === "income" ? m.entry_from_income() : kind === "transfer" ? m.entry_from_transfer() : m.entry_from_expense(),
   );
 
-  const dirty = $derived(amount !== null || description.trim() !== "" || notes.trim() !== "");
+  const dirty = $derived(!editing && amount !== null || description.trim() !== "" || notes.trim() !== "");
 
   /** Starts a form of the given kind, picking the accounts the user used last when they still exist. */
   function setKind(next: EntryKind) {
     kind = next;
-    quickEntry.remember(next);
+    if (!editing) quickEntry.remember(next);
     const ledgerId = ledgerState.current?.id ?? "";
     const last = loadLastAccounts(ledgerId, next);
     const real = realOptions.map((o) => o.value as number);
+    const context = editing ? 0 : (quickEntry.request.accountId ?? 0);
     const pick = (wanted: number | undefined, avoid = 0) =>
       wanted && real.includes(wanted) && wanted !== avoid ? wanted : (real.find((id) => id !== avoid) ?? 0);
 
+    // The account of the register the user came from wins over the last-used ones.
+    const ctx = context && real.includes(context) ? context : 0;
     if (next === "expense") {
-      fromId = pick(last.from);
+      fromId = ctx || pick(last.from);
       toId = 0;
     } else if (next === "income") {
       fromId = 0;
-      toId = pick(last.to);
+      toId = ctx || pick(last.to);
     } else {
-      fromId = pick(last.from);
+      fromId = ctx || pick(last.from);
       toId = pick(last.to, fromId);
     }
     fromError = toError = formError = "";
@@ -104,17 +110,33 @@
 
   let wasOpen = false;
 
+  /** Loads the transaction to edit into the form fields. */
+  function loadEdit(form: EntryForm) {
+    amount = form.amount;
+    description = form.description;
+    notes = form.notes;
+    time = form.time;
+    fromId = form.fromId;
+    toId = form.toId;
+    const choice = ([0, 1, 2] as const).find((d) => isoDate(d) === form.date);
+    dateChoice = choice === 0 ? "today" : choice === 1 ? "yesterday" : choice === 2 ? "before" : "other";
+    otherDate = form.date;
+  }
+
   // A fresh form each time the dialog opens; while it is open, G, R and T switch the kind.
   $effect(() => {
     const isOpen = quickEntry.open;
     const request = quickEntry.request;
     untrack(() => {
       if (isOpen && !wasOpen) {
-        accountState.refresh().then(() => {
+        editing = request.edit ? { transactionId: request.edit.transactionId } : null;
+        const start = () => {
           setKind(request.kind ?? "expense");
           if (request.fromId) fromId = request.fromId;
           if (request.toId) toId = request.toId;
-        }, () => setKind(request.kind ?? "expense"));
+          if (request.edit) loadEdit(request.edit.form);
+        };
+        accountState.refresh().then(start, start);
         amount = null;
         description = "";
         notes = "";
@@ -123,8 +145,8 @@
         otherDate = isoDate(0);
         amountError = formError = "";
         askDiscard = false;
-        setKind(request.kind ?? "expense");
-      } else if (isOpen && request.kind && request.kind !== kind) {
+        start();
+      } else if (isOpen && !editing && request.kind && request.kind !== kind) {
         setKind(request.kind);
       }
       wasOpen = isOpen;
@@ -172,14 +194,18 @@
     }
     saving = true;
     try {
-      await EntryService.Create({ kind, amount, fromId, toId, date, time, description, notes });
+      const input = { kind, amount, fromId, toId, date, time, description, notes };
+      if (editing) await RegisterService.Update(editing.transactionId, input);
+      else await EntryService.Create(input);
+      quickEntry.saved++;
       const ledgerId = ledgerState.current?.id ?? "";
-      saveLastAccounts(ledgerId, kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
+      if (!editing) saveLastAccounts(ledgerId, kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
       const from = accountState.list.find((a) => a.id === fromId)?.name ?? rootLabel("income");
       const to = accountState.list.find((a) => a.id === toId)?.name ?? rootLabel("expense");
       toasts.push({
-        title:
-          kind === "expense"
+        title: editing
+          ? m.toast_entry_updated()
+          : kind === "expense"
             ? m.toast_entry_expense({ amount: formatBRL(amount) })
             : kind === "income"
               ? m.toast_entry_income({ amount: formatBRL(amount) })
@@ -188,7 +214,7 @@
         tone: "success",
       });
       accountState.refresh().catch(() => {});
-      if (andNew) {
+      if (andNew && !editing) {
         amount = null;
         description = "";
         notes = "";
@@ -234,7 +260,7 @@
   ];
 </script>
 
-<Dialog bind:open={quickEntry.open} wide title={m.entry_title()} hideActions {beforeCancel}>
+<Dialog bind:open={quickEntry.open} wide title={editing ? m.entry_edit_title() : m.entry_title()} hideActions {beforeCancel}>
   {#snippet headerEnd()}
     <IconButton icon={X} size="sm" label={m.entry_close()} shortcut="Esc" onclick={() => (quickEntry.open = false)} />
   {/snippet}
@@ -254,6 +280,7 @@
       <p class="fp-muted">{m.entry_no_accounts()}</p>
       <div><Button variant="primary" onclick={goToAccounts}>{m.entry_go_accounts()}</Button></div>
     {:else}
+      {#if !editing}
       <div class="fp-segment" role="group" aria-label={m.entry_type_label()}>
         {#each kindButtons as k (k.id)}
           <button type="button" aria-pressed={kind === k.id} onclick={() => setKind(k.id)}>
@@ -264,6 +291,7 @@
           </button>
         {/each}
       </div>
+      {/if}
 
       <MoneyInput label={m.entry_amount()} bind:value={amount} error={amountError} autofocus />
 
@@ -321,7 +349,7 @@
         </div>
       {:else}
         <div class="fp-dialog-actions footer">
-          <span class="fp-hint">{m.entry_hint()}</span>
+          <span class="fp-hint">{editing ? "" : m.entry_hint()}</span>
           <Button type="submit" variant="primary" size="lg" shortcut="Enter" disabled={saving}>{m.entry_save()}</Button>
         </div>
       {/if}

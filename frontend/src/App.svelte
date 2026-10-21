@@ -2,6 +2,7 @@
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
+  import { accountIdFromPath } from "$lib/register";
   import { routes } from "$lib/routes";
   import { router } from "$lib/router.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
@@ -18,6 +19,7 @@
   import LedgerPicker from "./screens/LedgerPicker.svelte";
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
+  import Register from "./screens/Register.svelte";
 
   let helpOpen = $state(false);
 
@@ -87,6 +89,7 @@
   });
 
   const route = $derived(router.route);
+  const registerId = $derived(accountIdFromPath(router.path));
   const showDev = $derived(import.meta.env.DEV && router.path === "/dev/componentes");
 
   async function switchLedger() {
@@ -118,7 +121,13 @@
       {:else if route?.id === "home"}
         <Home />
       {:else if route?.id === "accounts"}
-        <Accounts />
+        {#if registerId !== null}
+          {#key registerId}
+            <Register accountId={registerId} />
+          {/key}
+        {:else}
+          <Accounts />
+        {/if}
       {:else if route}
         {#key route.id}
           <Placeholder {route} />

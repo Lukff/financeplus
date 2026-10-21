@@ -48,6 +48,9 @@ const translators: Record<string, Translator> = {
   entry_account_type: () => m.error_entry_account_type(),
   entry_same_account: () => m.error_entry_same_account(),
   account_closed: () => m.error_account_closed(),
+  transaction_not_found: () => m.error_transaction_not_found(),
+  transaction_not_simple: () => m.error_transaction_not_simple(),
+  invalid_register_page: () => m.error_invalid_register_page(),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {

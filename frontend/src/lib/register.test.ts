@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { accountIdFromPath, entryToForm, pagesFor, registerPath, visibleRange, type AccountRef, type EntryLine } from "./register";
+
+const bank: AccountRef = { id: 10, type: "asset", root: false };
+const other: AccountRef = { id: 11, type: "asset", root: false };
+const card: AccountRef = { id: 12, type: "liability", root: false };
+const expenses: AccountRef = { id: 4, type: "expense", root: true };
+const groceries: AccountRef = { id: 40, type: "expense", root: false };
+const income: AccountRef = { id: 3, type: "income", root: true };
+const equity: AccountRef = { id: 5, type: "equity", root: false };
+
+const line = (over: Partial<EntryLine> = {}): EntryLine => ({
+  splitCount: 2, multiple: false, rawAmount: -5000, date: "2026-10-20", time: "12:30", description: "Almoço", notes: "n", ...over,
+});
+
+describe("paths", () => {
+  it("round-trips an account id", () => {
+    expect(accountIdFromPath(registerPath(42))).toBe(42);
+  });
+  it.each(["/contas", "/contas/", "/contas/abc", "/contas/0", "/contas/1/2", "/tags/3"])("rejects %s", (p) => {
+    expect(accountIdFromPath(p)).toBeNull();
+  });
+});
+
+describe("entryToForm", () => {
+  it("reads an outgoing line to Expenses as an expense with the root as account 0", () => {
+    expect(entryToForm(line(), bank, expenses)).toEqual({
+      kind: "expense", amount: 5000, fromId: 10, toId: 0, date: "2026-10-20", time: "12:30", description: "Almoço", notes: "n",
+    });
+  });
+  it("keeps an expense subaccount", () => {
+    expect(entryToForm(line(), card, groceries)).toMatchObject({ kind: "expense", fromId: 12, toId: 40 });
+  });
+  it("reads an incoming line from Income as income", () => {
+    expect(entryToForm(line({ rawAmount: 250000 }), bank, income)).toMatchObject({ kind: "income", amount: 250000, fromId: 0, toId: 10 });
+  });
+  it("reads lines between own accounts as transfers in the right direction", () => {
+    expect(entryToForm(line({ rawAmount: 1000 }), bank, other)).toMatchObject({ kind: "transfer", fromId: 11, toId: 10 });
+    expect(entryToForm(line({ rawAmount: -1000 }), bank, other)).toMatchObject({ kind: "transfer", fromId: 10, toId: 11 });
+  });
+  it("refuses lines with more than two splits, multiple counterparts or no counterpart", () => {
+    expect(entryToForm(line({ splitCount: 3 }), bank, expenses)).toBeNull();
+    expect(entryToForm(line({ multiple: true }), bank, undefined)).toBeNull();
+    expect(entryToForm(line(), bank, undefined)).toBeNull();
+  });
+  it("refuses lines that do not fit the simple kinds, like an opening balance", () => {
+    expect(entryToForm(line({ rawAmount: 100000 }), bank, equity)).toBeNull();
+  });
+});
+
+describe("windowing", () => {
+  it("computes the visible rows with overscan, clamped", () => {
+    expect(visibleRange(0, 320, 32, 10_000, 5)).toEqual({ start: 0, end: 15 });
+    expect(visibleRange(3200, 320, 32, 10_000, 5)).toEqual({ start: 95, end: 115 });
+    expect(visibleRange(1_000_000, 320, 32, 100, 5)).toEqual({ start: 100 - 0, end: 100 });
+  });
+  it("is empty without rows", () => {
+    expect(visibleRange(0, 320, 32, 0)).toEqual({ start: 0, end: 0 });
+  });
+  it("lists the pages covering a range", () => {
+    expect(pagesFor(0, 15, 100)).toEqual([0]);
+    expect(pagesFor(95, 205, 100)).toEqual([0, 1, 2]);
+    expect(pagesFor(100, 200, 100)).toEqual([1]);
+    expect(pagesFor(5, 5, 100)).toEqual([]);
+  });
+});

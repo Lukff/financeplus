@@ -1,0 +1,420 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ListFilter from "@lucide/svelte/icons/list-filter";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Search from "@lucide/svelte/icons/search";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import { RegisterService } from "$bindings";
+  import type { RegisterEntry } from "$bindings";
+  import { displayName } from "$lib/accounts";
+  import { accountState } from "$lib/accounts.svelte";
+  import { errorMessage } from "$lib/errors";
+  import { formatBRL, formatDate } from "$lib/format";
+  import { m } from "$lib/paraglide/messages";
+  import { quickEntry } from "$lib/quickEntry.svelte";
+  import { entryToForm, isTransferLine, pagesFor, visibleRange, type AccountRef } from "$lib/register";
+  import { router } from "$lib/router.svelte";
+  import { toasts } from "$lib/toasts.svelte";
+  import Button from "$lib/components/Button.svelte";
+  import Dialog from "$lib/components/Dialog.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
+  import IconButton from "$lib/components/IconButton.svelte";
+  import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import TextField from "$lib/components/TextField.svelte";
+
+  interface Props {
+    accountId: number;
+  }
+
+  let { accountId }: Props = $props();
+
+  const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
+  const PAGE = 100; // rows per List call (the service accepts 1..500)
+  const count = new Intl.NumberFormat("pt-BR");
+
+  // Filters. The text is debounced so typing does not fire a query per key.
+  let dateFrom = $state("");
+  let dateTo = $state("");
+  let text = $state("");
+  let debouncedText = $state("");
+  let amountMin = $state<number | null>(null);
+  let amountMax = $state<number | null>(null);
+
+  $effect(() => {
+    const value = text;
+    const timer = setTimeout(() => (debouncedText = value.trim()), 250);
+    return () => clearTimeout(timer);
+  });
+
+  const filtered = $derived(!!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null);
+  const filterKey = $derived(JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax]));
+
+  // The windowed list: pages of PAGE rows are fetched when they come into view.
+  let pages = $state.raw(new Map<number, RegisterEntry[]>());
+  let total = $state(0);
+  let loadedOnce = $state(false);
+  let loadError = $state("");
+  let generation = 0;
+  const inflight = new Set<number>();
+
+  let scroller = $state<HTMLElement>();
+  let scrollTop = $state(0);
+  let viewport = $state(480);
+
+  const range = $derived(visibleRange(scrollTop, viewport, ROW, total));
+  const indexes = $derived(Array.from({ length: range.end - range.start }, (_, k) => range.start + k));
+
+  async function loadPage(page: number, gen: number) {
+    if (inflight.has(page)) return;
+    inflight.add(page);
+    try {
+      const result = await RegisterService.List({
+        accountId,
+        dateFrom,
+        dateTo,
+        text: debouncedText,
+        amountMin,
+        amountMax,
+        limit: PAGE,
+        offset: page * PAGE,
+      });
+      if (gen !== generation) return; // the filters changed meanwhile
+      pages = new Map(pages).set(page, result.entries ?? []);
+      total = result.total;
+      loadedOnce = true;
+      loadError = "";
+    } catch (error) {
+      if (gen === generation) loadError = errorMessage(error);
+    } finally {
+      inflight.delete(page);
+    }
+  }
+
+  /** Fetches the pages that cover the rows on screen and are not loaded yet. */
+  function ensure() {
+    for (const page of pagesFor(range.start, range.end, PAGE)) {
+      if (!pages.has(page)) loadPage(page, generation);
+    }
+  }
+
+  async function reload(resetScroll: boolean) {
+    generation++;
+    inflight.clear();
+    pages = new Map();
+    if (resetScroll && scroller) {
+      scroller.scrollTop = 0;
+      scrollTop = 0;
+    }
+    await loadPage(Math.floor(scrollTop / ROW / PAGE), generation);
+    ensure();
+  }
+
+  let lastKey = "";
+  let lastSaved = -1;
+
+  // Reload on any filter change (back to the top) and after an entry was saved (keep the place).
+  $effect(() => {
+    const key = filterKey;
+    const saved = quickEntry.saved;
+    untrack(() => {
+      const keyChanged = key !== lastKey;
+      if (!keyChanged && saved === lastSaved) return;
+      lastKey = key;
+      lastSaved = saved;
+      accountState.refresh().catch(() => {});
+      reload(keyChanged);
+    });
+  });
+
+  // Scrolling reveals rows whose page may not be loaded yet.
+  $effect(() => {
+    void range.start;
+    void range.end;
+    untrack(ensure);
+  });
+
+  const account = $derived(accountState.list.find((a) => a.id === accountId));
+  const accountRef = $derived<AccountRef>({ id: accountId, type: account?.type ?? "asset", root: false });
+
+  function refOf(id: number): AccountRef | undefined {
+    const a = accountState.list.find((x) => x.id === id);
+    return a ? { id: a.id, type: a.type, root: a.root } : undefined;
+  }
+
+  function counterpartLabel(entry: RegisterEntry): string {
+    if (entry.multiple) return m.register_multiple();
+    const a = accountState.list.find((x) => x.id === entry.counterpartId);
+    return a ? displayName(a) : entry.counterpartName;
+  }
+
+  function amountClass(entry: RegisterEntry): string {
+    if (isTransferLine(refOf(entry.counterpartId))) return "fp-amount--transfer";
+    return entry.amount > 0 ? "fp-amount--income" : "";
+  }
+
+  const label = (entry: RegisterEntry) => entry.description || m.register_untitled();
+
+  function formFor(entry: RegisterEntry) {
+    return entryToForm(entry, accountRef, entry.multiple ? undefined : refOf(entry.counterpartId));
+  }
+
+  function startEdit(entry: RegisterEntry) {
+    const form = formFor(entry);
+    if (!form) return;
+    quickEntry.show({ edit: { transactionId: entry.transactionId, form }, accountId });
+  }
+
+  function newEntry() {
+    quickEntry.show({ accountId });
+  }
+
+  let deleteOpen = $state(false);
+  let deleteTarget = $state<RegisterEntry | null>(null);
+
+  function startDelete(entry: RegisterEntry) {
+    deleteTarget = entry;
+    deleteOpen = true;
+  }
+
+  async function confirmDelete(): Promise<boolean> {
+    if (!deleteTarget) return false;
+    try {
+      await RegisterService.Delete(deleteTarget.transactionId);
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+      return false;
+    }
+    toasts.push({ title: m.register_deleted(), tone: "success" });
+    quickEntry.saved++; // reloads this list and the balances
+    return true;
+  }
+
+  function clearFilters() {
+    dateFrom = dateTo = text = debouncedText = "";
+    amountMin = amountMax = null;
+  }
+
+  const unknownAccount = $derived(accountState.loaded && !account);
+</script>
+
+<section class="screen">
+  <header>
+    <div class="title">
+      <IconButton icon={ArrowLeft} label={m.register_back()} onclick={() => router.go("/contas")} />
+      <div>
+        <h1 class="text-title-2">{account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
+        {#if account}
+          <span class="fp-muted">{m.register_balance()} <strong class="fp-amount">{formatBRL(account.balance)}</strong></span>
+        {/if}
+      </div>
+    </div>
+    {#if account}
+      <Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>
+    {/if}
+  </header>
+
+  {#if unknownAccount}
+    <p class="fp-hint fp-hint--error" role="alert">{m.register_not_found()}</p>
+  {:else}
+    <div class="filters">
+      <TextField
+        label={m.register_filter_text()}
+        bind:value={text}
+        icon={Search}
+        size="sm"
+        placeholder={m.register_filter_text_placeholder()}
+        autocomplete="off"
+      />
+      <div class="fp-field">
+        <label class="fp-label" for="reg-from">{m.register_filter_from()}</label>
+        <div class="fp-control fp-control--sm"><input id="reg-from" class="fp-input" type="date" bind:value={dateFrom} /></div>
+      </div>
+      <div class="fp-field">
+        <label class="fp-label" for="reg-to">{m.register_filter_to()}</label>
+        <div class="fp-control fp-control--sm"><input id="reg-to" class="fp-input" type="date" bind:value={dateTo} /></div>
+      </div>
+      <MoneyInput label={m.register_filter_min()} bind:value={amountMin} />
+      <MoneyInput label={m.register_filter_max()} bind:value={amountMax} />
+      {#if filtered}
+        <Button variant="quiet" icon={ListFilter} onclick={clearFilters}>{m.register_filter_clear()}</Button>
+      {/if}
+    </div>
+
+    {#if loadError}
+      <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
+    {/if}
+
+    {#if loadedOnce && total === 0}
+      <div class="fp-card center">
+        {#if filtered}
+          <EmptyState
+            icon={Search}
+            tone="neutral"
+            title={m.register_empty_filtered_title()}
+            text={m.register_empty_filtered_text()}
+            actions={[{ label: m.register_filter_clear(), onclick: clearFilters }]}
+          />
+        {:else}
+          <EmptyState
+            icon={Plus}
+            title={m.register_empty_title()}
+            text={m.register_empty_text()}
+            actions={[{ label: m.register_new(), variant: "primary", onclick: newEntry }]}
+          />
+        {/if}
+      </div>
+    {:else}
+      <p class="fp-muted total" aria-live="polite">
+        {#if loadedOnce}
+          {total === 1 ? m.register_count_one() : m.register_count({ count: count.format(total) })}
+        {:else}
+          {m.register_loading()}
+        {/if}
+      </p>
+      <!-- A scrollable region must be reachable by keyboard to scroll with the arrow keys. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        class="scroller fp-card"
+        role="region"
+        tabindex="0"
+        aria-label={m.register_list_label({ name: account ? displayName(account) : "" })}
+        bind:this={scroller}
+        bind:clientHeight={viewport}
+        onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
+      >
+        <div class="fp-table" role="table" aria-rowcount={total + 1}>
+          <div class="fp-tr fp-tr--head head" role="row">
+            <span role="columnheader">{m.register_col_date()}</span>
+            <span role="columnheader">{m.register_col_time()}</span>
+            <span role="columnheader">{m.register_col_description()}</span>
+            <span role="columnheader">{m.register_col_counterpart()}</span>
+            <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
+            <span role="columnheader" class="fp-num">{m.register_col_balance()}</span>
+            <span role="columnheader"></span>
+          </div>
+          <div class="body" style:height="{total * ROW}px">
+            {#each indexes as i (i)}
+              {@const entry = pages.get(Math.floor(i / PAGE))?.[i % PAGE]}
+              <div class="fp-tr fp-tr--body row" role="row" aria-rowindex={i + 2} style:top="{i * ROW}px" style:height="{ROW}px">
+                {#if entry}
+                  {@const form = formFor(entry)}
+                  <span role="cell" class="fp-tnum">{formatDate(entry.date)}</span>
+                  <span role="cell" class="fp-muted fp-tnum">{entry.time}</span>
+                  <span role="cell" title={entry.notes || undefined}>{label(entry)}</span>
+                  <span role="cell" class={entry.multiple ? "fp-muted" : ""}>{counterpartLabel(entry)}</span>
+                  <span role="cell" class={["fp-num fp-amount", amountClass(entry)]}>{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
+                  <span role="cell" class={["fp-num", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
+                  <span role="cell" class="actions">
+                    <IconButton
+                      icon={Pencil}
+                      size="sm"
+                      label={form ? m.register_edit_aria({ description: label(entry) }) : m.register_details_later()}
+                      disabled={!form}
+                      onclick={() => startEdit(entry)}
+                    />
+                    <IconButton
+                      icon={Trash2}
+                      size="sm"
+                      label={m.register_delete_aria({ description: label(entry) })}
+                      onclick={() => startDelete(entry)}
+                    />
+                  </span>
+                {:else}
+                  <span role="cell" class="skeleton" style:grid-column="1 / -1"></span>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        </div>
+      </div>
+    {/if}
+  {/if}
+</section>
+
+<Dialog
+  bind:open={deleteOpen}
+  tone="danger"
+  title={m.register_delete_title({ description: deleteTarget ? label(deleteTarget) : "" })}
+  description={m.register_delete_text()}
+  confirmLabel={m.register_delete_confirm()}
+  onconfirm={confirmDelete}
+/>
+
+<style>
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    /* The list scrolls inside; the page itself does not. */
+    height: calc(100vh - 2 * var(--space-4));
+    min-height: 320px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+  }
+  .title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  h1 {
+    margin: 0;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+  }
+  .total {
+    margin: 0;
+    font-size: 12.5px;
+  }
+  .scroller {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0;
+    --cols: 92px 52px minmax(0, 1fr) minmax(0, 200px) 120px 120px 68px;
+  }
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .body {
+    position: relative;
+  }
+  .row {
+    position: absolute;
+    left: 0;
+    right: 0;
+  }
+  .neg {
+    color: var(--negative);
+  }
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 2px;
+    overflow: visible;
+  }
+  .skeleton {
+    height: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
+  }
+  .center {
+    display: flex;
+    justify-content: center;
+  }
+</style>

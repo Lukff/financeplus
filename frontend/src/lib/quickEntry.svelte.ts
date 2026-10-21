@@ -1,3 +1,5 @@
+import type { EntryForm } from "./register";
+
 export type EntryKind = "expense" | "income" | "transfer";
 
 export interface QuickEntryRequest {
@@ -6,6 +8,13 @@ export interface QuickEntryRequest {
   /** Accounts to prefill, e.g. the account whose register the user is looking at. */
   fromId?: number;
   toId?: number;
+  /**
+   * The account the user is looking at (its register): it fills "Saiu de" for Gastei and
+   * Transferi and "Foi para" for Recebi, whichever form is shown.
+   */
+  accountId?: number;
+  /** Edit mode: the form starts from this transaction and saving rewrites it. */
+  edit?: { transactionId: number; form: EntryForm };
 }
 
 /**
@@ -15,10 +24,13 @@ export interface QuickEntryRequest {
 class QuickEntryState {
   open = $state(false);
   request = $state.raw<QuickEntryRequest>({});
+  /** Bumped after every saved create/edit so open screens (the register) can reload. */
+  saved = $state(0);
   #lastKind: EntryKind = "expense";
 
   show(request: QuickEntryRequest = {}) {
-    this.request = { ...request, kind: request.kind ?? this.#lastKind };
+    if (this.open && this.request.edit) return; // never replace an edit in progress with a shortcut
+    this.request = { ...request, kind: request.edit?.form.kind ?? request.kind ?? this.#lastKind };
     this.open = true;
   }
 

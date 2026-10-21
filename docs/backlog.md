@@ -135,8 +135,8 @@ reality without me having to know accounting.
       focus on amount, Tab order "quanto, o quê, de onde, para onde, quando", Enter saves,
       Ctrl+Enter saves and starts a new one, Esc closes (confirms if dirty). Card purchases come
       in M4.
-- [ ] Quick entry available from Home and from an account's register (account prefilled).
-      *Home, sidebar and shortcuts done; the register button arrives with the register in M1-S6.*
+- [x] Quick entry available from Home and from an account's register (account prefilled).
+      *Home, sidebar and shortcuts; the register's "Novo lançamento" button prefills its account.*
 - [x] **E2E harness:** Playwright runs the frontend on the Vite dev server with a mocked
       bindings module; this flow (create account → enter expense → see balance change) is the
       first E2E test.
@@ -151,13 +151,13 @@ reality without me having to know accounting.
 **so that** I can check and fix what I entered.
 
 **Acceptance criteria**
-- [ ] Register per account: date, time, description, counterpart account, category tag,
-      amount (natural sign), running balance.
-- [ ] Order by `date`, `time` (nulls last), `id`; newest first with correct running balance.
-- [ ] Filters: date range, text (description/notes), amount range.
-- [ ] Edit (opens the same simple form when the transaction has two splits) and delete with
+- [x] Register per account: date, time, description, counterpart account, category tag,
+      amount (natural sign), running balance. *The category tag column arrives with M1-S7.*
+- [x] Order by `date`, `time` (nulls last), `id`; newest first with correct running balance.
+- [x] Filters: date range, text (description/notes), amount range.
+- [x] Edit (opens the same simple form when the transaction has two splits) and delete with
       confirmation.
-- [ ] Paginated or virtualized list handling at least 10k transactions smoothly.
+- [x] Paginated or virtualized list handling at least 10k transactions smoothly.
 
 **Dependencies:** M1-S5.
 
@@ -361,3 +361,4 @@ using the same machine cannot open it through the app.
 | 21/10/2026 | M1-S3 done: ledger registry (`ledgers.json`, rebuilt by scanning), create/rename/delete with a final `VACUUM INTO` backup, session holder (one open ledger), picker, switch ledger, open ledger name in the sidebar. | Isolation proven by `TestSwitchingLedgersShowsNoDataFromThePreviousOne`. The picker was exercised in a browser against mock bindings (`VITE_MOCK_BINDINGS=1`), not yet in a live Wails window. |
 | 21/10/2026 | M1-S4 done: account tree with natural-sign balances, guided creation (kind → suggested type/subtype/place, groups created on demand), opening balance against `Equity` (created on demand), rename/move/hide/placeholder/close/delete with the core's rules, roots fixed, advanced mode. | Core and services covered by Go tests; the screen was exercised in a browser against mock bindings (per-ledger in-memory port of the rules), not in a live Wails window. `Select` is a native `<select>` and `MoneyInput` has no direction toggle yet (see technical-decisions). |
 | 21/10/2026 | M1-S5 done: `bookkeeping.PostEntry` (Gastei/Recebi/Transferi as debit To, credit From), `EntryService`, QuickEntry dialog (N, G, R, T, Enter, Ctrl+Enter, Esc with discard prompt), sidebar button and Home buttons, first Playwright test suite. | "Quick entry from an account's register (account prefilled)" is ready (`quickEntry.show({ fromId, toId })`) and gets its button when the register exists in M1-S6. The suite runs against mock bindings in the installed Edge on Windows (`PW_CHANNEL` for others). |
+| 21/10/2026 | M1-S6 done: account register screen (`#/contas/<id>`, linked from the account name on Contas) with date, time, description, counterpart, amount in natural sign and running balance, newest first; filters for text, date range and amount range; windowed rendering over `RegisterService.List` pages of 100; edit through the QuickEntry dialog in edit mode; delete with confirmation; empty states. Also closes the S5 leftover: "Novo lançamento" in the register prefills its account. | Single-split-pair lines only (`splitCount == 2` and Gastei/Recebi/Transferi accounts) open the form; others show a disabled edit button until the details panel (M1-S8). Verified against mock bindings with Vitest and Playwright (including 10,000 entries), not in a live Wails window. |
