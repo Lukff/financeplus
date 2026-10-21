@@ -120,6 +120,10 @@
   is in its parent's group, and the `Assets`, `Liabilities` and `Equity` roots are
   placeholders. Tables for later milestones (import, schedules, cards, budgets, rules) and
   their `transactions` columns arrive in their own migrations.
+- **Mock bindings for browser runs** *(M1-S3)*: the frontend imports the Wails services through the
+  `$bindings` alias. `VITE_MOCK_BINDINGS=1` points it at `frontend/src/mocks/services.ts`
+  (in-memory, same `{code, params}` errors), so the UI runs in a plain browser. M1-S5 builds the
+  Playwright harness on top of it.
 - **Go module name** is `financeplus` (private for now; rename if the repository is published).
 
 ## Language and conventions
@@ -172,6 +176,21 @@ docs/
   exposing the ledger to the UI. **UI-only lock**: the database file is not encrypted; the UI
   says so. Local encryption at rest would require a different driver (SQLCipher) or whole-file
   encryption and is out of scope.
+
+### Ledger mechanics as built *(M1-S3)*
+
+- `internal/ledgers`: `Manager` (registry + files) and `Session` (the only holder of the open
+  `*sql.DB`; services call `session.DB()` on every use and never keep a handle). Opening a ledger
+  closes the previous one first.
+- The data folder is `FinancePlus` under the OS local-data folder (`%LocalAppData%` on Windows);
+  inside it: `ledgers.json`, `ledgers/<ledger_id>.db`, `backups/<ledger_id>/<timestamp>-deleted.db`,
+  `financeplus.log`. The registry stores id, name and last-opened time; it is written atomically,
+  entries whose file is gone are dropped, and a missing or unreadable registry is rebuilt by
+  scanning `ledgers/` (files that are not ledgers, or newer than the app, are skipped, never touched).
+- Names are trimmed, at most 80 characters, unique ignoring case. Rename writes the registry and the
+  ledger's own `meta.display_name` and bumps `change_counter`. Delete needs the exact name typed and
+  a closed ledger; the final backup is made with `VACUUM INTO` before any file is removed.
+- Creating a ledger from the picker also opens it.
 
 ## Data model
 
@@ -458,3 +477,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **Design system "FinancePlus Pomar"** adopted as source of truth for the UI (Manrope, Lucide, violet accent, 8 tag color slots, content rules). No third-party component library: own Svelte 5 components on the system's `fp-*` CSS, callback props instead of events. Vendored snapshot in `frontend/src/lib/design/`, `tokens.css` generated from `tokens.json`. `tags.color_slot` added. |
 | 21/10/2026 | **M1-S1 skeleton:** Paraglide JS 2 and the Taskfile confirmed; `@lucide/svelte` confirmed; added Vitest, `@types/node`, hash router; `@wailsio/runtime` pinned; Go module `financeplus`; mobile build assets from the Wails template removed. |
 | 21/10/2026 | **M1-S2 data layer:** goose + modernc added; schema v1; `CHECK`s corrected to use `IS` and a working `HH:MM` check; posted-amount rule enforced by triggers; `tag_groups.kind`; typed errors in `internal/errs` with the Wails `MarshalError`. |
+| 21/10/2026 | **M1-S3 ledgers:** `internal/ledgers` (registry, session holder), `db.CreateWithID`/`Backup`, picker and switch flow, `$bindings` alias with mock bindings for browser runs. |

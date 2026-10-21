@@ -80,13 +80,13 @@ following stories have a base to build on.
 which one to open, **so that** their finances never mix.
 
 **Acceptance criteria**
-- [ ] Ledger picker on startup: list of ledgers (name, last opened), last one preselected;
+- [x] Ledger picker on startup: list of ledgers (name, last opened), last one preselected;
       **create** (name) seeds a new database at `<appdata>/financeplus/ledgers/<ledger_id>.db`.
-- [ ] Machine-local registry `ledgers.json`; rebuilt by scanning `ledgers/` if missing.
-- [ ] Rename and delete (confirmation typing the name; a final backup is kept).
-- [ ] **One ledger open at a time**; "switch ledger" in the sidebar closes the current one and
+- [x] Machine-local registry `ledgers.json`; rebuilt by scanning `ledgers/` if missing.
+- [x] Rename and delete (confirmation typing the name; a final backup is kept).
+- [x] **One ledger open at a time**; "switch ledger" in the sidebar closes the current one and
       returns to the picker; the open ledger's name is always visible.
-- [ ] Services get the database from a single session holder (no global `*sql.DB`); a test
+- [x] Services get the database from a single session holder (no global `*sql.DB`); a test
       proves that switching ledgers shows no data from the previous one.
 
 **Dependencies:** M1-S2.
@@ -356,3 +356,4 @@ using the same machine cannot open it through the app.
 | 21/10/2026 | `AGENTS.md` created; removed from Ideas. | |
 | 21/10/2026 | M1-S1 done except the Linux build check: Wails v3 + Svelte 5 shell, Pomar tokens/theme, sidebar with rail and Ctrl+B, shortcut registry (`?`, Ctrl+1…7), base components, Paraglide, slog to a file, Taskfile. | Components are exercised in a dev-only page at `#/dev/componentes`. |
 | 21/10/2026 | M1-S2 done: schema v1 with constraints and triggers, `db.Open`/`Create`/`Inspect`, `bookkeeping.PostTransaction`, `CheckIntegrity`, typed errors (`internal/errs`) mapped to `{code, params}`. | The example error (`InspectLedgerFile` → schema_too_new / not_a_ledger) is shown through the dev page `#/dev/componentes`. Verified by unit tests and by reading the Wails runtime source; not yet exercised in a live Wails window. |
+| 21/10/2026 | M1-S3 done: ledger registry (`ledgers.json`, rebuilt by scanning), create/rename/delete with a final `VACUUM INTO` backup, session holder (one open ledger), picker, switch ledger, open ledger name in the sidebar. | Isolation proven by `TestSwitchingLedgersShowsNoDataFromThePreviousOne`. The picker was exercised in a browser against mock bindings (`VITE_MOCK_BINDINGS=1`), not yet in a live Wails window. |
