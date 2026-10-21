@@ -1,0 +1,37 @@
+import type { LucideIcon } from "@lucide/svelte";
+import House from "@lucide/svelte/icons/house";
+import Wallet from "@lucide/svelte/icons/wallet";
+import Tag from "@lucide/svelte/icons/tag";
+import Download from "@lucide/svelte/icons/download";
+import Target from "@lucide/svelte/icons/target";
+import ChartColumn from "@lucide/svelte/icons/chart-column";
+import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+import { m } from "$lib/paraglide/messages";
+
+export type RouteId = "home" | "accounts" | "tags" | "import" | "budgets" | "reports" | "settings";
+
+export interface Route {
+  id: RouteId;
+  path: string;
+  icon: LucideIcon;
+  label: () => string;
+  /** Wide screens get the full sidebar; work screens (tables) get the collapsed rail. */
+  layout: "wide" | "work";
+}
+
+/** Sidebar order. Ctrl+1…7 follow it. */
+export const routes: readonly Route[] = [
+  { id: "home", path: "/inicio", icon: House, label: () => m.nav_home(), layout: "wide" },
+  { id: "accounts", path: "/contas", icon: Wallet, label: () => m.nav_accounts(), layout: "work" },
+  { id: "tags", path: "/tags", icon: Tag, label: () => m.nav_tags(), layout: "work" },
+  { id: "import", path: "/importar", icon: Download, label: () => m.nav_import(), layout: "work" },
+  { id: "budgets", path: "/orcamentos", icon: Target, label: () => m.nav_budgets(), layout: "wide" },
+  { id: "reports", path: "/relatorios", icon: ChartColumn, label: () => m.nav_reports(), layout: "wide" },
+  { id: "settings", path: "/configuracoes", icon: SlidersHorizontal, label: () => m.nav_settings(), layout: "wide" },
+];
+
+export const defaultRoute = routes[0];
+
+export function routeForPath(path: string): Route | undefined {
+  return routes.find((r) => r.path === path);
+}

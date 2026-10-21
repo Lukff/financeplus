@@ -1,0 +1,42 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "FinancePlus",
+
+  "nav_label": "Navegação principal",
+  "nav_home": "Início",
+  "nav_accounts": "Contas",
+  "nav_tags": "Tags",
+  "nav_import": "Importar",
+  "nav_budgets": "Orçamentos",
+  "nav_reports": "Relatórios",
+  "nav_settings": "Configurações",
+
+  "placeholder_title": "Em breve",
+  "placeholder_text": "Esta tela ainda está sendo construída.",
+
+  "action_cancel": "Cancelar",
+  "action_confirm": "Confirmar",
+  "action_close": "Fechar",
+  "toast_dismiss": "Dispensar aviso",
+
+  "shortcuts_title": "Atalhos do teclado",
+  "shortcuts_group_general": "Geral",
+  "shortcuts_group_navigation": "Navegação",
+  "shortcut_help": "Mostrar os atalhos",
+  "shortcut_toggle_sidebar": "Recolher ou expandir a barra lateral",
+  "shortcut_go_to": "Ir para {screen}",
+
+  "dev_components_title": "Componentes",
+  "dev_components_text": "Esta página só existe no modo de desenvolvimento.",
+  "dev_field_label": "Nome do livro",
+  "dev_field_hint": "Aparece na lista de livros.",
+  "dev_field_error": "Já existe um livro com esse nome.",
+  "dev_open_dialog": "Abrir diálogo",
+  "dev_dialog_title": "Excluir o livro “Testes”?",
+  "dev_dialog_text": "O livro sai da lista. Uma cópia fica guardada por 30 dias.",
+  "dev_dialog_confirm": "Excluir livro",
+  "dev_show_toast": "Mostrar aviso",
+  "dev_toast_title": "13 lançamentos importados",
+  "dev_toast_detail": "Cartão de teste · lote de 20/10",
+  "dev_toast_undo": "Desfazer"
+}

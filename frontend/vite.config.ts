@@ -1,0 +1,37 @@
+import { closeSync, openSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
+import wails from "@wailsio/runtime/plugins/vite";
+
+// https://vitejs.dev/config/
+export default defineConfig({
+  resolve: {
+    alias: { $lib: fileURLToPath(new URL("./src/lib", import.meta.url)) },
+  },
+  server: {
+    host: "127.0.0.1",
+    port: Number(process.env.WAILS_VITE_PORT) || 9245,
+    strictPort: true,
+  },
+  plugins: [
+    svelte(),
+    wails("./bindings"),
+    {
+      // The Go embed (`all:frontend/dist`) needs the folder to exist on a fresh clone, so a
+      // .gitkeep is committed. Vite empties the folder on each build; put it back.
+      name: "keep-dist-gitkeep",
+      apply: "build",
+      closeBundle() {
+        closeSync(openSync(fileURLToPath(new URL("./dist/.gitkeep", import.meta.url)), "a"));
+      },
+    },
+    // PT-BR is the only locale; no URL or cookie strategy (desktop app, offline).
+    paraglideVitePlugin({
+      project: "./project.inlang",
+      outdir: "./src/lib/paraglide",
+      strategy: ["baseLocale"],
+    }),
+  ],
+});

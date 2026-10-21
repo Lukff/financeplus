@@ -1,0 +1,96 @@
+<script lang="ts">
+  import Plus from "@lucide/svelte/icons/plus";
+  import X from "@lucide/svelte/icons/x";
+  import Search from "@lucide/svelte/icons/search";
+  import Inbox from "@lucide/svelte/icons/inbox";
+  import { m } from "$lib/paraglide/messages";
+  import { toasts } from "$lib/toasts.svelte";
+  import Button from "$lib/components/Button.svelte";
+  import Dialog from "$lib/components/Dialog.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
+  import IconButton from "$lib/components/IconButton.svelte";
+  import TextField from "$lib/components/TextField.svelte";
+
+  let name = $state("Lucas");
+  let dialogOpen = $state(false);
+
+  function showToasts() {
+    toasts.push({
+      title: m.dev_toast_title(),
+      detail: m.dev_toast_detail(),
+      tone: "success",
+      action: { label: m.dev_toast_undo(), run: () => {} },
+    });
+    toasts.push({ title: m.dev_toast_title(), detail: m.dev_toast_detail() });
+    toasts.push({ title: m.dev_field_error(), tone: "error" });
+  }
+</script>
+
+<section class="screen">
+  <h1 class="text-title-2">{m.dev_components_title()}</h1>
+  <p class="fp-muted">{m.dev_components_text()}</p>
+
+  <div class="fp-card stack">
+    <div class="fp-row">
+      <Button variant="primary" icon={Plus} shortcut="N">{m.nav_home()}</Button>
+      <Button variant="secondary">{m.nav_accounts()}</Button>
+      <Button variant="soft">{m.nav_tags()}</Button>
+      <Button variant="ghost">{m.nav_import()}</Button>
+      <Button variant="quiet">{m.action_cancel()}</Button>
+      <Button variant="danger">{m.dev_dialog_confirm()}</Button>
+      <Button variant="primary" disabled>{m.nav_reports()}</Button>
+    </div>
+    <div class="fp-row">
+      <IconButton icon={X} label={m.action_close()} shortcut="Esc" />
+      <IconButton icon={Plus} label={m.nav_home()} variant="filled" />
+      <IconButton icon={Plus} label={m.nav_home()} variant="soft" />
+      <IconButton icon={Plus} label={m.nav_home()} variant="accent" />
+      <IconButton icon={X} label={m.action_close()} size="sm" />
+    </div>
+    <div class="fields">
+      <TextField label={m.dev_field_label()} bind:value={name} hint={m.dev_field_hint()} />
+      <TextField label={m.dev_field_label()} value={name} error={m.dev_field_error()} />
+      <TextField label={m.nav_reports()} icon={Search} shortcut="/" type="search" />
+    </div>
+    <div class="fp-row">
+      <Button onclick={() => (dialogOpen = true)}>{m.dev_open_dialog()}</Button>
+      <Button onclick={showToasts}>{m.dev_show_toast()}</Button>
+    </div>
+  </div>
+
+  <div class="fp-card center"><EmptyState icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} actions={[{ label: m.nav_home(), variant: "primary", onclick: () => {} }]} /></div>
+</section>
+
+<Dialog
+  bind:open={dialogOpen}
+  title={m.dev_dialog_title()}
+  description={m.dev_dialog_text()}
+  tone="danger"
+  confirmLabel={m.dev_dialog_confirm()}
+/>
+
+<style>
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  h1,
+  p {
+    margin: 0;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-4);
+  }
+  .center {
+    display: flex;
+    justify-content: center;
+  }
+</style>

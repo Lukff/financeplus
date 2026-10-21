@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { formatBRL, formatDate, formatMonthLong, formatMonthShort } from "./format";
+
+const nb = " ";
+
+describe("formatBRL", () => {
+  it.each([
+    [0, `R$${nb}0,00`],
+    [5, `R$${nb}0,05`],
+    [100, `R$${nb}1,00`],
+    [123456, `R$${nb}1.234,56`],
+    [-28743, `−R$${nb}287,43`],
+    [100000000, `R$${nb}1.000.000,00`],
+  ])("formats %i centavos", (centavos, expected) => {
+    expect(formatBRL(centavos)).toBe(expected);
+  });
+
+  it("shows a plus sign only when asked", () => {
+    expect(formatBRL(1050)).toBe(`R$${nb}10,50`);
+    expect(formatBRL(1050, { sign: true })).toBe(`+R$${nb}10,50`);
+    expect(formatBRL(0, { sign: true })).toBe(`R$${nb}0,00`);
+  });
+
+  it("can omit the currency symbol", () => {
+    expect(formatBRL(-210000, { symbol: false })).toBe("−2.100,00");
+  });
+
+  it("never uses a hyphen-minus", () => {
+    expect(formatBRL(-1)).not.toContain("-");
+  });
+});
+
+describe("dates", () => {
+  it("formats a calendar day without time zone drift", () => {
+    expect(formatDate("2026-10-20")).toBe("20/10/2026");
+    expect(formatDate("2026-01-01")).toBe("01/01/2026");
+  });
+
+  it("formats short and long months", () => {
+    expect(formatMonthShort("2026-10-20")).toBe("out/2026");
+    expect(formatMonthLong("2026-10-20")).toBe("outubro de 2026");
+  });
+
+  it("rejects malformed input", () => {
+    expect(() => formatDate("20/10/2026")).toThrow(RangeError);
+  });
+});

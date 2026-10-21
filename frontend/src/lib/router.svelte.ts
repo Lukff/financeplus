@@ -1,0 +1,27 @@
+import { defaultRoute, routeForPath, type Route } from "./routes";
+
+function currentPath(): string {
+  return window.location.hash.replace(/^#/, "") || defaultRoute.path;
+}
+
+/** Hash-based router: a desktop webview has no server to resolve real paths. */
+class Router {
+  path = $state(currentPath());
+
+  /** The sidebar route for the current path, or undefined for screens outside the sidebar. */
+  route = $derived<Route | undefined>(routeForPath(this.path));
+
+  /** Starts listening to hash changes. Returns a cleanup. */
+  listen(): () => void {
+    const update = () => (this.path = currentPath());
+    window.addEventListener("hashchange", update);
+    update();
+    return () => window.removeEventListener("hashchange", update);
+  }
+
+  go(path: string) {
+    window.location.hash = path;
+  }
+}
+
+export const router = new Router();
