@@ -111,7 +111,8 @@ wails3 dev          # app in dev mode (frontend hot reload)
 wails3 build        # build the app
 go test ./...       # Go tests
 go vet ./...        # before committing
-task check          # frontend type check
+task test           # Go tests + frontend unit tests (Vitest)
+task check          # frontend type check (compiles i18n messages first)
 task design:tokens  # regenerate tokens.css from the design system tokens.json
 ```
 

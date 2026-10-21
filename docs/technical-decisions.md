@@ -65,11 +65,16 @@
 - **Charts: LayerChart (on top of D3)** *(Decided)*. Svelte-native, highly customizable.
   Pin a release compatible with Svelte 5; verify compatibility at the start of M5.
 - **i18n: PT-BR as the only shipped locale, all strings externalized** *(Decided)*.
-  Library: **Paraglide JS** *(Proposed)*: compile-time, typed message functions, tree-shaken,
-  works with Svelte 5 + Vite. Alternative: `svelte-i18n` (runtime, store-based).
+  Library: **Paraglide JS 2** *(Decided, M1-S1)*: compile-time, typed message functions,
+  tree-shaken, works with Svelte 5 + Vite. Messages in `frontend/messages/pt-BR.json`
+  (snake_case keys), compiled into `frontend/src/lib/paraglide/` (generated, git-ignored;
+  `task check` and the Vite plugin regenerate it). The inlang message-format plugin is an
+  npm dev dependency loaded from `node_modules`, so builds need no network. Strategy is
+  `baseLocale` only (no URL or cookie).
   - The Go core never returns user-facing text: it returns **error codes + parameters**, and
     the frontend translates them.
-  - Dates and amounts formatted with the browser `Intl` API (`pt-BR`, `BRL`).
+  - Dates and amounts formatted with the browser `Intl` API (`pt-BR`, `BRL`), through the
+    helpers in `frontend/src/lib/format.ts` (amounts take integer centavos; minus is U+2212).
 - **Design system: "FinancePlus Pomar"** *(Decided, 21/10/2026)*, created in Claude Design
   from `docs/design-brief.md` (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ). It is the **source of truth** for tokens, components and
   content rules (amounts, statuses, density, data viz). Summary:
@@ -78,7 +83,7 @@
   - Font **Manrope** (OFL, variable 200 to 800), self-hosted, tabular figures (`tnum`, `lnum`)
     everywhere; system mono only for raw statement text and rules.
   - Icons **Lucide** (ISC), 2px stroke, `currentColor`. Use the Svelte 5 package
-    (`@lucide/svelte`; confirm the package name at M1-S1).
+    (`@lucide/svelte`, confirmed at M1-S1; import single icons from `@lucide/svelte/icons/*`).
   - 8 categorical **tag color slots** (`tag-1` to `tag-8`, order validated for color blindness,
     never reordered) + `tag-none`; sequential (violet) and diverging (blue/orange) scales for
     charts, consumed by LayerChart.
@@ -90,12 +95,21 @@
   with props as described in each component README. Component READMEs describe "events"; in
   Svelte 5 these become **callback props** (`onsave`, `onsaveandnew`), never
   `createEventDispatcher`.
-- **Consuming the design system** *(Proposed)*: a snapshot is vendored in
+- **Consuming the design system** *(Decided, M1-S1)*: a snapshot is vendored in
   `frontend/src/lib/design/` (`tokens.json`, generated `tokens.css`, `bundle.css`, Manrope
   `woff2` + `OFL.txt`). `tokens.css` is generated from `tokens.json` by a small script
   (`task design:tokens`), so the JSON stays the single input. Updates come from the Design
   System artifact (or `/design-sync` in Claude Code) and are applied as a deliberate change,
-  recorded in this changelog.
+  recorded in this changelog. Besides CSS variables, the generator emits the `text-*` type
+  classes from `tokens.json`. Our own additions (sidebar rail, dialog positioning, toast host)
+  live in each component's scoped `<style>`, never in `bundle.css`.
+- **Frontend tooling** *(Decided, M1-S1)*: Vite with a hash router (a desktop webview has no
+  server to resolve paths); shared state in rune-based classes in `*.svelte.ts` modules;
+  **Vitest** for pure-TS unit tests (formatters, key matching), with its own
+  `vitest.config.ts` because the Wails Vite plugin needs generated bindings; `@types/node`
+  for the Vite config and generated Paraglide code. `@wailsio/runtime` is pinned to an exact
+  version, not `latest`. `frontend/bindings/` is generated and git-ignored.
+- **Go module name** is `financeplus` (private for now; rename if the repository is published).
 
 ## Language and conventions
 
@@ -103,7 +117,8 @@
   PT-BR via i18n.
 - Commit messages: single line, semantic format (`feat: ...`, `fix: ...`, `docs: ...`), as in
   the reference project.
-- Task runner: `Taskfile.yml` (as in the reference project) *(Proposed)*.
+- Task runner: `Taskfile.yml` (as in the reference project) *(Decided, M1-S1)*: `dev`,
+  `build`, `test`, `vet`, `check`, `design:tokens` on top of the Wails template's tasks.
 
 ## Architecture
 
@@ -421,3 +436,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 20/10/2026 | **Categorization through tags** instead of accounts: `tag_groups` (exclusive flag), tag tree per group, exclusivity enforced with denormalized `split_tags.group_id` + partial unique index, budgets by tag with optional account filter, rules setting tags. `Income`/`Expenses` roots accept splits directly. |
 | 20/10/2026 | **Multiple ledgers:** one SQLite file per ledger (`ledger_id` UUID in `meta`, no `ledger_id` columns), machine-local `ledgers.json` registry, one open at a time, optional UI-only open password (Argon2id), per-ledger optional sync with its own folder, passphrase and keyring entry, manifest carries `ledger_id`, add-from-sync-folder flow. Domain package renamed `internal/ledger` → `internal/bookkeeping` to avoid confusion with ledgers. |
 | 21/10/2026 | **Design system "FinancePlus Pomar"** adopted as source of truth for the UI (Manrope, Lucide, violet accent, 8 tag color slots, content rules). No third-party component library: own Svelte 5 components on the system's `fp-*` CSS, callback props instead of events. Vendored snapshot in `frontend/src/lib/design/`, `tokens.css` generated from `tokens.json`. `tags.color_slot` added. |
+| 21/10/2026 | **M1-S1 skeleton:** Paraglide JS 2 and the Taskfile confirmed; `@lucide/svelte` confirmed; added Vitest, `@types/node`, hash router; `@wailsio/runtime` pinned; Go module `financeplus`; mobile build assets from the Wails template removed. |

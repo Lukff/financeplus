@@ -22,24 +22,25 @@ following stories have a base to build on.
 **Acceptance criteria**
 - [ ] Wails v3 project (version pinned in `go.mod`) + Svelte 5 (runes) + TypeScript, building
       on Windows and Linux with `wails3 build`; window opening confirmed visually on both.
-- [ ] Thin-layer principle in place: `internal/` packages import nothing from Wails; services in
+      *Windows: built, window opens and loads (checked). Linux: not built or run yet.*
+- [x] Thin-layer principle in place: `internal/` packages import nothing from Wails; services in
       `services/` are registered in `main.go`.
-- [ ] Design system "FinancePlus Pomar" wired in: vendored snapshot in
+- [x] Design system "FinancePlus Pomar" wired in: vendored snapshot in
       `frontend/src/lib/design/` (tokens, `bundle.css`, Manrope self-hosted), `tokens.css`
       generated from `tokens.json` (`task design:tokens`), `fp` class on the root, `data-theme`
       following the OS and updating live when it changes.
-- [ ] Sidebar per the design system (`SidebarItem`, Lucide icons): Início, Contas, Tags,
+- [x] Sidebar per the design system (`SidebarItem`, Lucide icons): Início, Contas, Tags,
       Importar, Orçamentos, Relatórios, Configurações, with placeholder screens; full sidebar on
       wide screens, collapsed rail on work screens, Ctrl+B toggles.
-- [ ] Keyboard shortcut infrastructure (global handler, `fp-kbd` hints, `?` lists shortcuts);
+- [x] Keyboard shortcut infrastructure (global handler, `fp-kbd` hints, `?` lists shortcuts);
       Ctrl+1…7 navigate between screens.
-- [ ] Base Svelte components ported from the design system: Button, IconButton, TextField,
+- [x] Base Svelte components ported from the design system: Button, IconButton, TextField,
       Dialog, Toast, EmptyState (others are ported by the stories that first need them).
-- [ ] i18n scaffolding: PT-BR as the only locale, all UI strings externalized (Paraglide JS);
+- [x] i18n scaffolding: PT-BR as the only locale, all UI strings externalized (Paraglide JS);
       `pt-BR` `Intl` formatters for dates and BRL amounts available as helpers.
-- [ ] `log/slog` writing to a file in the local app data folder.
-- [ ] `Taskfile.yml` with `dev`, `build`, `test`, `vet`, `check` (frontend type check).
-- [ ] No legacy Svelte syntax (`export let`, `$:`, store `$` syntax for local state).
+- [x] `log/slog` writing to a file in the local app data folder.
+- [x] `Taskfile.yml` with `dev`, `build`, `test`, `vet`, `check` (frontend type check).
+- [x] No legacy Svelte syntax (`export let`, `$:`, store `$` syntax for local state).
 
 **Dependencies:** none.
 
@@ -353,3 +354,4 @@ using the same machine cannot open it through the app.
 | 20/10/2026 | Multiple ledgers: added M1-S3 (ledgers) and M1-S13 (open password), renumbered M1 stories, adjusted M1-S2 and M3 outline. | |
 | 21/10/2026 | Design system adopted: M1-S1 now wires tokens, theme, sidebar, shortcuts and base components; M1-S5 uses the QuickEntry dialog; M1-S7 assigns tag color slots. | |
 | 21/10/2026 | `AGENTS.md` created; removed from Ideas. | |
+| 21/10/2026 | M1-S1 done except the Linux build check: Wails v3 + Svelte 5 shell, Pomar tokens/theme, sidebar with rail and Ctrl+B, shortcut registry (`?`, Ctrl+1…7), base components, Paraglide, slog to a file, Taskfile. | Components are exercised in a dev-only page at `#/dev/componentes`. |
