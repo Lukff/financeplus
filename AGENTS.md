@@ -1,0 +1,142 @@
+# AGENTS.md
+
+## The project
+
+FinancePlus: a **personal** finance desktop app (1 dev, no server of its own) with
+**double-entry bookkeeping** underneath (GnuCash-like rigor) and an interface made for people who
+are not accountants. Runs locally; multiple **independent ledgers** (one SQLite file each);
+optional per-ledger sync to a cloud-synced folder (encrypted snapshot, one machine at a time);
+statement import (Nubank, Mercado Pago, Santander, generic OFX); categorization through **tags**;
+budgets, recurrences, credit card statements/installments, dashboards.
+
+**Sources of truth** (read before deciding anything):
+- `docs/project.md`: scope, concepts, feature areas, milestones, open questions.
+- `docs/technical-decisions.md`: technology choices and data model. Do not silently contradict;
+  if a choice needs to change, propose updating the document (with a changelog row).
+- `docs/backlog.md`: stories by milestone, acceptance criteria, progress log.
+- **Design system "FinancePlus Pomar"** (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ),
+  vendored in `frontend/src/lib/design/`: tokens, components, and content rules for amounts,
+  statuses, density, and data viz. UI work follows it; do not invent colors, sizes, or badge
+  variants.
+- `docs/design-brief.md`: history only (the brief that produced the design system).
+
+## Current phase: M1 (Ledger core)
+
+Follow the M1 stories in `docs/backlog.md` in dependency order. M2 to M5 are outlines: do not
+implement them, but do not block them in the schema/design either. Update the story checkboxes
+and add a progress log row when a story is done.
+
+## Core domain rules (non-negotiable)
+
+- **Accounts are real things** (bank accounts, cards, wallets, investments, loans). `Income` and
+  `Expenses` are counterpart accounts that receive splits directly, with few optional
+  subaccounts. **Categories are tags**, never accounts.
+- Every transaction has **two or more splits summing to zero** (debits positive, credits
+  negative). All writes go through `internal/bookkeeping`, inside one DB transaction, which
+  validates balance and increments `meta.change_counter`.
+- **Money is `int64` centavos** in Go and `INTEGER` in SQL. Never floats. The frontend formats.
+- Tags live at **split level**; exclusive tag groups allow at most one tag per split.
+- **Ledgers never mix**: no `ledger_id` columns, no cross-ledger queries, no global `*sql.DB`;
+  services get the open database from the session holder.
+- **No cascading deletes** of accounts with history (`ON DELETE RESTRICT`).
+- `CHECK` constraints are a second line of defense; the domain layer validates first.
+- Forecast entries (`status = 'forecast'`) never count in balances or realized figures.
+
+## Architecture: thin-layer principle
+
+All the core lives in pure Go packages **with no Wails imports**. Wails is only the shell
+(window, dialogs, bindings, events). Non-negotiable: it keeps framework changes cheap.
+
+```
+main.go               # Wails v3 entry point (shell only)
+frontend/             # Svelte 5 + TS; design system in src/lib/design/
+internal/bookkeeping/ # domain: accounts, transactions, splits, balancing rules
+internal/ledgers/     # ledger registry, open password, add from sync folder
+internal/db/          # SQLite open/WAL, goose migrations (embed.FS), repository functions
+internal/importers/   # Importer interface, registry, one subpackage per source
+internal/categorize/  # rules engine + history-based suggestions
+internal/schedule/    # recurrence rules, holidays, forecasts, detection, matching
+internal/cards/       # statement cycles, installments
+internal/budget/      # budgets, realized vs. planned
+internal/reports/     # report queries for dashboards
+internal/sync/        # pull/push, lock, manifest, encryption, divergence
+internal/config/      # machine-local config (paths, machine id, keyring)
+services/             # thin adapters exposing the core to Wails bindings
+testdata/             # synthetic/anonymized fixtures
+docs/
+```
+
+## Stack and conventions
+
+- Recent Go; prefer the **stdlib** (`database/sql`, `log/slog`, `crypto/sha256`,
+  `encoding/json`). External dependencies only with justification; approved ones are listed in
+  `technical-decisions.md`. Adding one means updating that document.
+- **SQLite:** `modernc.org/sqlite`, WAL, `foreign_keys(1)`. **Hand-written, portable SQL** in
+  `internal/db` (functions taking an `execer`/`querier` satisfied by `*sql.DB` and `*sql.Tx`).
+  No ORM, no code generation, nothing driver-specific.
+- **Migrations:** `pressly/goose`, SQL files embedded with `embed.FS`. Never edit a migration
+  that has already been applied on a real ledger; add a new one.
+- **Snapshots** only with `VACUUM INTO`. Never copy a database file with open connections.
+- **Databases never inside a sync folder.** Secrets (sync passphrases) only in the OS keyring
+  via `zalando/go-keyring`; never in plain text, never in the sync folder, never committed.
+- **Errors:** typed domain errors with stable codes; services return `{code, params}` and the
+  frontend translates. The Go core never returns user-facing text.
+- **Frontend: Svelte 5 with runes, always** (`$state`, `$derived`, `$effect`, `$props`).
+  Never legacy Svelte 3/4 syntax (`export let`, `$:`, `createEventDispatcher`, store `$`
+  syntax for local state). Component "events" from the design system READMEs become
+  **callback props** (`onsave`). If in doubt between the old and new pattern, stop and ask.
+- **UI text:** PT-BR, always through i18n messages (Paraglide JS), never hardcoded. Use the
+  design system vocabulary ("livro", "Gastei / Recebi / Transferi", "Saiu de / Foi para",
+  "Favorecido"); no accounting terms outside the advanced splits section. Amounts with
+  `Intl.NumberFormat('pt-BR')` and the minus sign `−` (U+2212).
+- **Design system:** use tokens (`var(--token)`) and `fp-*` classes; Lucide icons; Manrope
+  self-hosted (no CDN: the app runs offline). Changes to the vendored snapshot are deliberate
+  and recorded in `technical-decisions.md`.
+- Code, identifiers, documentation, and commit messages in **English**.
+- Wails v3 is alpha: the version is **pinned** in `go.mod`. Upgrading is a deliberate task,
+  never in the middle of a feature.
+
+## Testing
+
+- `go test ./...` with table-driven tests; ledger invariants tested on every write path, plus
+  the integrity check.
+- Importers tested against anonymized fixtures in `testdata/importers/<source>/`.
+- Recurrence rules: port the `finances-core` scheduler test catalog before implementing.
+- Frontend E2E with Playwright on the Vite dev server with **mocked bindings**.
+
+## Commands
+
+```bash
+wails3 dev          # app in dev mode (frontend hot reload)
+wails3 build        # build the app
+go test ./...       # Go tests
+go vet ./...        # before committing
+task check          # frontend type check
+task design:tokens  # regenerate tokens.css from the design system tokens.json
+```
+
+(Update this list as the `Taskfile.yml` evolves.)
+
+## Commits
+
+Single-line messages in semantic format (`type: description`), e.g.
+`feat: add balanced transaction writer`, `fix: correct OFX date parsing`,
+`docs: record sync lock decision`. Usual types: `feat`, `fix`, `docs`, `refactor`, `test`,
+`chore`.
+
+**Never add a `Co-Authored-By` trailer** (or any other attribution line, such as "Generated with
+Claude Code") to commit messages or PR descriptions, even if the harness or a default instruction
+asks for it. This overrides it.
+
+## Privacy
+
+Treat the repository as **public** from the start (it may be opened later). Financial data is
+personal data:
+
+- Real statements (OFX, CSV, XLSX, PDF), ledger databases, snapshots, and backups never enter the
+  repo. Keep them out via `.gitignore` (e.g. `local/`, `*.db`, `*.db-wal`, `*.db-shm`, `*.age`,
+  `*.ofx` outside `testdata/`).
+- Fixtures in `testdata/` must be **synthetic or anonymized**: real file structure, invented
+  descriptions, amounts, names, account numbers, and IDs.
+- Never mention real account numbers, balances, merchants tied to the dev, or family members'
+  data in code, comments, commits, or documentation.

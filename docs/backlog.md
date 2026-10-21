@@ -1,0 +1,355 @@
+# Backlog
+
+> Stories grouped by milestone (see `docs/project.md` for scope and `docs/technical-decisions.md`
+> for technology choices; do not silently contradict them).
+> Stories are **small vertical slices**: each one delivers something usable end to end
+> (schema + core + UI), sized for 1 to 3 work sessions.
+> M1 is detailed with acceptance criteria. M2 to M5 are outlines, to be detailed when their
+> milestone starts.
+> Last updated: 20/10/2026
+
+---
+
+## M1: Ledger core
+
+**Goal:** keep the books manually for a month.
+
+### M1-S1: App skeleton
+
+**As** the user, **I want** the app to open with its basic navigation, **so that** the
+following stories have a base to build on.
+
+**Acceptance criteria**
+- [ ] Wails v3 project (version pinned in `go.mod`) + Svelte 5 (runes) + TypeScript, building
+      on Windows and Linux with `wails3 build`; window opening confirmed visually on both.
+- [ ] Thin-layer principle in place: `internal/` packages import nothing from Wails; services in
+      `services/` are registered in `main.go`.
+- [ ] Design system "FinancePlus Pomar" wired in: vendored snapshot in
+      `frontend/src/lib/design/` (tokens, `bundle.css`, Manrope self-hosted), `tokens.css`
+      generated from `tokens.json` (`task design:tokens`), `fp` class on the root, `data-theme`
+      following the OS and updating live when it changes.
+- [ ] Sidebar per the design system (`SidebarItem`, Lucide icons): Início, Contas, Tags,
+      Importar, Orçamentos, Relatórios, Configurações, with placeholder screens; full sidebar on
+      wide screens, collapsed rail on work screens, Ctrl+B toggles.
+- [ ] Keyboard shortcut infrastructure (global handler, `fp-kbd` hints, `?` lists shortcuts);
+      Ctrl+1…7 navigate between screens.
+- [ ] Base Svelte components ported from the design system: Button, IconButton, TextField,
+      Dialog, Toast, EmptyState (others are ported by the stories that first need them).
+- [ ] i18n scaffolding: PT-BR as the only locale, all UI strings externalized (Paraglide JS);
+      `pt-BR` `Intl` formatters for dates and BRL amounts available as helpers.
+- [ ] `log/slog` writing to a file in the local app data folder.
+- [ ] `Taskfile.yml` with `dev`, `build`, `test`, `vet`, `check` (frontend type check).
+- [ ] No legacy Svelte syntax (`export let`, `$:`, store `$` syntax for local state).
+
+**Dependencies:** none.
+
+---
+
+### M1-S2: Local database and domain foundations
+
+**As** the user, **I want** my data stored in a local database that is created on first run,
+**so that** everything I enter is persisted safely.
+
+**Acceptance criteria**
+- [ ] `internal/db.Open(path)` opens any ledger file (`modernc.org/sqlite`, WAL mode,
+      `foreign_keys(1)`); nothing in the schema or core knows about other ledgers.
+- [ ] Goose migrations embedded via `embed.FS`, applied on open; schema v1 with `accounts`,
+      `transactions`, `splits`, `tag_groups`, `tags`, `split_tags`, `payees`, `meta`.
+- [ ] `CHECK` constraints from `technical-decisions.md` (valid dates/times, non-empty names,
+      enums, posted splits have amounts); account FKs with `ON DELETE RESTRICT`.
+- [ ] `meta` stores `ledger_id` (UUID) and display name.
+- [ ] Seed: the five root accounts (Assets, Liabilities, Income, Expenses, Equity) and the
+      exclusive *Category* tag group (no tags).
+- [ ] `internal/bookkeeping` writes transactions only through a function that validates balance
+      (sum of splits = 0), placeholder rules and amounts in minor units, inside one DB
+      transaction, and increments `meta.change_counter`.
+- [ ] Integrity check routine (unbalanced transactions, splits on placeholders, orphan rows)
+      covered by tests.
+- [ ] Typed domain errors with stable codes; services map them to `{code, params}`; the
+      frontend shows the translated PT-BR message (one example error wired end to end).
+- [ ] Database newer than the app (schema version) is refused with a clear message.
+
+**Dependencies:** M1-S1.
+
+---
+
+### M1-S3: Ledgers: create, open and switch
+
+**As** the user, **I want** to keep separate ledgers (mine and a family member's) and choose
+which one to open, **so that** their finances never mix.
+
+**Acceptance criteria**
+- [ ] Ledger picker on startup: list of ledgers (name, last opened), last one preselected;
+      **create** (name) seeds a new database at `<appdata>/financeplus/ledgers/<ledger_id>.db`.
+- [ ] Machine-local registry `ledgers.json`; rebuilt by scanning `ledgers/` if missing.
+- [ ] Rename and delete (confirmation typing the name; a final backup is kept).
+- [ ] **One ledger open at a time**; "switch ledger" in the sidebar closes the current one and
+      returns to the picker; the open ledger's name is always visible.
+- [ ] Services get the database from a single session holder (no global `*sql.DB`); a test
+      proves that switching ledgers shows no data from the previous one.
+
+**Dependencies:** M1-S2.
+
+---
+
+### M1-S4: Accounts with guided creation
+
+**As** the user, **I want** to create my real accounts (bank, cards, wallet, investments,
+loans) and have the app suggest where each one goes, **so that** my account tree reflects
+reality without me having to know accounting.
+
+**Acceptance criteria**
+- [ ] Works inside the open ledger only.
+- [ ] Accounts screen shows the tree with current balances (natural sign per type).
+- [ ] "New account" asks **what it is** (checking, savings, cash/wallet, credit card,
+      investment, loan, receivable, income source) and **suggests** location, type and subtype
+      (table in `project.md`); the user can accept or change the parent.
+- [ ] Optional **opening balance** and date, recorded against `Equity:Opening Balances`
+      (created on demand).
+- [ ] Rename, move (change parent), hide, mark as placeholder (refused if it has splits),
+      close (refused with non-zero balance).
+- [ ] Delete only for accounts without splits; otherwise a clear message (no cascade).
+- [ ] Root accounts cannot be renamed, moved or deleted.
+- [ ] `Income`/`Expenses` subaccounts allowed; the UI hints that categories are tags.
+
+**Dependencies:** M1-S3.
+
+---
+
+### M1-S5: Entering expenses, income and transfers
+
+**As** the user, **I want** to record an expense, income or transfer with a simple
+"from → to" form, **so that** daily entry is fast and every entry is still double-entry.
+
+**Acceptance criteria**
+- [ ] Forms for **Expense** (from: real account; to: `Expenses` by default, hidden unless
+      subaccounts exist), **Income** (from: `Income` or subaccount; to: real account) and
+      **Transfer** (between real accounts).
+- [ ] Fields: amount, date (default today), optional time, description, notes.
+- [ ] Each form creates a balanced two-split transaction through `internal/bookkeeping`.
+- [ ] Amount input in BRL format (`1.234,56`), stored as integer centavos; no floats in Go or SQL.
+- [ ] Implemented as the design system's **QuickEntry** dialog (with MoneyInput, Select,
+      DateInput): opens with N from anywhere (G/R/T to preselect Gastei/Recebi/Transferi),
+      focus on amount, Tab order "quanto, o quê, de onde, para onde, quando", Enter saves,
+      Ctrl+Enter saves and starts a new one, Esc closes (confirms if dirty). Card purchases come
+      in M4.
+- [ ] Quick entry available from Home and from an account's register (account prefilled).
+- [ ] **E2E harness:** Playwright runs the frontend on the Vite dev server with a mocked
+      bindings module; this flow (create account → enter expense → see balance change) is the
+      first E2E test.
+
+**Dependencies:** M1-S4.
+
+---
+
+### M1-S6: Account register
+
+**As** the user, **I want** to see the transactions of an account with a running balance,
+**so that** I can check and fix what I entered.
+
+**Acceptance criteria**
+- [ ] Register per account: date, time, description, counterpart account, category tag,
+      amount (natural sign), running balance.
+- [ ] Order by `date`, `time` (nulls last), `id`; newest first with correct running balance.
+- [ ] Filters: date range, text (description/notes), amount range.
+- [ ] Edit (opens the same simple form when the transaction has two splits) and delete with
+      confirmation.
+- [ ] Paginated or virtualized list handling at least 10k transactions smoothly.
+
+**Dependencies:** M1-S5.
+
+---
+
+### M1-S7: Tags and categories
+
+**As** the user, **I want** to create my categories and other tags and apply them to entries,
+**so that** I know what my money was spent on.
+
+**Acceptance criteria**
+- [ ] Top-level Category tags get the next free **color slot** (1 to 8, user can change);
+      children inherit it; rendered with the design system's TagChip and TagPicker.
+- [ ] Tags screen: manage groups (name, exclusive flag) and tags as a tree inside each group
+      (create, rename, move, hide, delete when unused or after confirming removal from splits).
+- [ ] Simple forms get a **Category** field (tag picker with tree and search, create-on-the-fly)
+      and an "other tags" field.
+- [ ] Tags are stored on the `Income`/`Expenses` split; exclusivity enforced in domain and
+      schema (partial unique index); changing a group to exclusive is refused while conflicts
+      exist.
+- [ ] Register shows the category tag; filter by tag (including descendants) combined with
+      the account.
+- [ ] Untagged `Income`/`Expenses` splits show as **Uncategorized** (visual flag).
+
+**Dependencies:** M1-S6.
+
+---
+
+### M1-S8: Transaction details and splits
+
+**As** the user, **I want** to open any transaction and see (and edit) its splits, **so that**
+I can split a purchase into several categories or fix complex entries.
+
+**Acceptance criteria**
+- [ ] Details panel shows all splits: account, amount with debit/credit indication, memo, tags,
+      reconcile state.
+- [ ] Advanced edit: add/remove splits, change amounts/accounts/tags; live "remaining to
+      balance" indicator; saving an unbalanced transaction is impossible.
+- [ ] Example flow covered by tests: R$ 300 from a bank account split into R$ 250
+      `food > groceries` and R$ 50 `home > cleaning`.
+- [ ] Transactions with more than two splits open in the details panel instead of the simple
+      form.
+
+**Dependencies:** M1-S7.
+
+---
+
+### M1-S9: Multi-selection and batch edit
+
+**As** the user, **I want** to select several transactions to see their total and edit them
+together, **so that** fixing many entries (especially after imports) is quick.
+
+**Acceptance criteria**
+- [ ] Multi-select in the register (click, shift-click range, select all filtered).
+- [ ] **Selection total** shown while selecting.
+- [ ] Batch edit: category tag, add/remove other tags, counterpart account, date, description,
+      payee. Applied in one DB transaction; ledger invariants still validated.
+- [ ] Batch delete with confirmation showing the count and total.
+
+**Dependencies:** M1-S7.
+
+---
+
+### M1-S10: Payees
+
+**As** the user, **I want** entries to have a payee (merchant/counterparty), **so that** I
+can filter and later auto-categorize by who I paid.
+
+**Acceptance criteria**
+- [ ] Payee field in forms with autocomplete and create-on-the-fly.
+- [ ] Payees screen: rename, merge two payees (re-pointing transactions), delete unused.
+- [ ] Register filter by payee.
+
+**Dependencies:** M1-S6.
+
+---
+
+### M1-S11: Reconciliation
+
+**As** the user, **I want** to reconcile an account against a statement balance, **so that**
+I know my records match the bank.
+
+**Acceptance criteria**
+- [ ] Split reconcile states: not reconciled / cleared / reconciled; toggle cleared from the
+      register.
+- [ ] Reconcile flow: statement date and ending balance → mark splits → difference shown live →
+      finish only when the difference is zero → splits become reconciled with the date.
+- [ ] Editing or deleting a reconciled split asks for confirmation.
+
+**Dependencies:** M1-S6.
+
+---
+
+### M1-S12: Home summary
+
+**As** the user, **I want** a home screen with my balances and net worth, **so that** I see my
+situation at a glance.
+
+**Acceptance criteria**
+- [ ] Balance per real account (grouped by Assets/Liabilities) and **net worth** (assets minus
+      liabilities), computed in SQL from splits.
+- [ ] Month-to-date income and expenses totals; count of Uncategorized entries with a link to
+      them.
+- [ ] Quick entry buttons (Expense, Income, Transfer).
+
+**Dependencies:** M1-S7.
+
+---
+
+### M1-S13: Optional ledger open password
+
+**As** the user, **I want** to protect a ledger with a password, **so that** another person
+using the same machine cannot open it through the app.
+
+**Acceptance criteria**
+- [ ] Set, change and remove the password from the ledger's settings (current password required
+      to change/remove).
+- [ ] Stored as Argon2id hash + salt in the ledger's `meta`; asked in the picker before the
+      ledger is opened; wrong password gives a generic error with a short delay.
+- [ ] The UI states clearly that this is an app lock and the file on disk is **not encrypted**.
+- [ ] No recovery: forgetting it means using a backup or the file outside the app (stated in
+      the UI).
+
+**Dependencies:** M1-S3.
+
+---
+
+## M2: Import + categorization (outline)
+
+- **M2-S1:** Importer interface, registry and normalized `StatementLine`; import batches table.
+- **M2-S2:** Generic OFX importer (ofxgo + pre-normalization, encodings) with review screen and
+  dedup (FITID / fingerprint).
+- **M2-S3:** Import batch history and undo.
+- **M2-S4:** Nubank checking account importer.
+- **M2-S5:** Nubank credit card importer.
+- **M2-S6:** Payee aliases from raw descriptions.
+- **M2-S7:** Categorization rules engine + rules screen.
+- **M2-S8:** History-based suggestions in import review.
+- **M2-S9:** Offer a rule from a correction in import review.
+- **M2-S10:** Mercado Pago importer (format pinned from sample files).
+- **M2-S11:** Santander importer (format pinned from sample files).
+- **M2-S12:** "To review" list (Uncategorized and low-confidence suggestions).
+
+## M3: Sync (outline)
+
+- **M3-S1:** Per-ledger sync settings (enable/disable, folder), machine ID/name, sync status in the UI.
+- **M3-S2:** Push: integrity check, `VACUUM INTO`, age encryption, manifest written last.
+- **M3-S3:** Pull: manifest/hash verification, schema check, replace with prior backup.
+- **M3-S4:** Session lock (acquire on pull, release on push, warning and takeover).
+- **M3-S5:** Divergence screen (both versions summarized, choose, discarded side backed up).
+- **M3-S6:** Per-ledger passphrase handling (ask, optionally remember in keyring per ledger, loss warning).
+- **M3-S7:** Local automatic backups and restore from Settings.
+- **M3-S8:** Pull on ledger open / push on close or exit prompts.
+- **M3-S9:** Add an existing ledger from a sync folder (same `ledger_id`; refuse a folder that belongs to another ledger).
+
+## M4: Cards + recurrences (outline)
+
+- **M4-S1:** Card settings (closing/due day) and statements by cycle.
+- **M4-S2:** Statement payment as a linked transfer.
+- **M4-S3:** Installment purchases with forecast installments in future statements.
+- **M4-S4:** Recurrence rules engine in Go (port `finances-core` test catalog first).
+- **M4-S5:** Brazilian holiday calendar + user holidays; business-day adjustment.
+- **M4-S6:** Scheduled transactions UI and forecast generation (estimated/unknown amounts).
+- **M4-S7:** Matching imported lines to forecasts and installments.
+- **M4-S8:** Recurrence detection from history with suggestions.
+
+## M5: Budgets + dashboards (outline)
+
+- **M5-S1:** LayerChart setup (Svelte 5 compatible) and shared chart components.
+- **M5-S2:** Monthly budgets by tag (optional account filter), copy/repeat.
+- **M5-S3:** Budget vs. realized view (current month and history).
+- **M5-S4:** Spending by category with tag-tree drill-down.
+- **M5-S5:** Spending by tag (any group), with overlap notice.
+- **M5-S6:** Net worth over time.
+- **M5-S7:** Projected cash flow (scheduled, statements, installments).
+- **M5-S8:** Home dashboard with selected charts and budget status.
+- **M5-S9:** Combined tag + account filters shared across reports.
+
+---
+
+## Ideas (not committed)
+
+- One-time import of history from GnuCash.
+- Envelope / zero-based budgets with rollover.
+- Multi-currency UI.
+- Investments with securities, quantities and prices.
+- Opening the source (license choice, contribution guide for importers).
+
+---
+
+## Progress log
+
+| Date | Change | Notes |
+|------|--------|-------|
+| 20/10/2026 | Backlog created: M1 detailed (11 stories), M2 to M5 outlined. | |
+| 20/10/2026 | Multiple ledgers: added M1-S3 (ledgers) and M1-S13 (open password), renumbered M1 stories, adjusted M1-S2 and M3 outline. | |
+| 21/10/2026 | Design system adopted: M1-S1 now wires tokens, theme, sidebar, shortcuts and base components; M1-S5 uses the QuickEntry dialog; M1-S7 assigns tag color slots. | |
+| 21/10/2026 | `AGENTS.md` created; removed from Ideas. | |

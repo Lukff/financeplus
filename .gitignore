@@ -1,0 +1,26 @@
+# Local data: never commit real financial data (see AGENTS.md > Privacy)
+local/
+*.db
+*.db-wal
+*.db-shm
+*.age
+*.ofx
+*.qfx
+!testdata/**/*.ofx
+!testdata/**/*.qfx
+
+# Build output and dependencies
+build/bin/
+frontend/dist/
+frontend/node_modules/
+node_modules/
+
+# Environment / secrets
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
