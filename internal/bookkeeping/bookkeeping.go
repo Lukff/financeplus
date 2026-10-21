@@ -80,16 +80,45 @@ func PostTransaction(ctx context.Context, conn TxBeginner, in TransactionInput) 
 		return 0, err
 	}
 
+	var id int64
+	err := inTx(ctx, conn, func(tx *sql.Tx) error {
+		var err error
+		id, err = postInTx(ctx, tx, in)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// inTx runs fn in one database transaction and bumps meta.change_counter before committing. Any
+// error rolls everything back.
+func inTx(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) error) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("begin: %w", err)
+		return fmt.Errorf("begin: %w", err)
 	}
 	defer tx.Rollback() // no-op after Commit
 
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := db.BumpChangeCounter(ctx, tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}
+
+// postInTx writes a validated transaction inside an open database transaction. in must already
+// have passed validate and have its status set.
+func postInTx(ctx context.Context, tx *sql.Tx, in TransactionInput) (int64, error) {
 	if err := checkAccounts(ctx, tx, in.Splits); err != nil {
 		return 0, err
 	}
-
 	id, err := db.InsertTransaction(ctx, tx, db.TransactionRow{
 		Date: in.Date, Time: in.Time, Description: in.Description,
 		PayeeID: in.PayeeID, Notes: in.Notes, Status: in.Status,
@@ -104,12 +133,6 @@ func PostTransaction(ctx context.Context, conn TxBeginner, in TransactionInput) 
 		}); err != nil {
 			return 0, err
 		}
-	}
-	if err := db.BumpChangeCounter(ctx, tx); err != nil {
-		return 0, err
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit: %w", err)
 	}
 	return id, nil
 }

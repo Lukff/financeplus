@@ -12,7 +12,10 @@ type Account struct {
 	ParentID    *int64
 	Name        string
 	Type        string
+	Subtype     string
 	Placeholder bool
+	Hidden      bool
+	Closed      bool
 }
 
 // GetAccount returns one account. A missing id returns an error wrapping sql.ErrNoRows.
@@ -22,8 +25,9 @@ func GetAccount(ctx context.Context, q Querier, id int64) (Account, error) {
 		parent sql.NullInt64
 	)
 	err := q.QueryRowContext(ctx,
-		`SELECT id, parent_id, name, type, placeholder FROM accounts WHERE id = ?`, id).
-		Scan(&a.ID, &parent, &a.Name, &a.Type, &a.Placeholder)
+		`SELECT id, parent_id, name, type, COALESCE(subtype, ''), placeholder, hidden, closed
+		 FROM accounts WHERE id = ?`, id).
+		Scan(&a.ID, &parent, &a.Name, &a.Type, &a.Subtype, &a.Placeholder, &a.Hidden, &a.Closed)
 	if err != nil {
 		return Account{}, fmt.Errorf("get account %d: %w", id, err)
 	}
