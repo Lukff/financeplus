@@ -56,38 +56,8 @@ func PostEntry(ctx context.Context, conn TxBeginner, in EntryInput) (int64, erro
 	}
 	var id int64
 	err := inTx(ctx, conn, func(tx *sql.Tx) error {
-		from, err := entryAccount(ctx, tx, in.FromID, defaultRoot(in.Kind, "from"))
+		txIn, _, _, err := buildEntry(ctx, tx, in, 0, 0)
 		if err != nil {
-			return err
-		}
-		to, err := entryAccount(ctx, tx, in.ToID, defaultRoot(in.Kind, "to"))
-		if err != nil {
-			return err
-		}
-		if err := checkEntryTypes(in.Kind, from, to); err != nil {
-			return err
-		}
-		if from.ID == to.ID {
-			return ErrSameAccount.With("account_id", from.ID)
-		}
-		for _, a := range []db.Account{from, to} {
-			if a.Closed {
-				return ErrAccountClosed.With("account_id", a.ID)
-			}
-		}
-
-		txIn := TransactionInput{
-			Date:        in.Date,
-			Time:        in.Time,
-			Description: strings.TrimSpace(in.Description),
-			Notes:       strings.TrimSpace(in.Notes),
-			Status:      StatusPosted,
-			Splits: []SplitInput{
-				{AccountID: to.ID, Amount: Amt(in.Amount)},
-				{AccountID: from.ID, Amount: Amt(-in.Amount)},
-			},
-		}
-		if err := validate(txIn); err != nil {
 			return err
 		}
 		id, err = postInTx(ctx, tx, txIn)
@@ -97,6 +67,46 @@ func PostEntry(ctx context.Context, conn TxBeginner, in EntryInput) (int64, erro
 		return 0, err
 	}
 	return id, nil
+}
+
+// buildEntry resolves and validates a simple entry into a balanced two-split transaction input,
+// returning the resolved To (debit) and From (credit) account ids. A closed account is refused
+// unless it is keepTo or keepFrom, the accounts an edited entry already used.
+func buildEntry(ctx context.Context, tx *sql.Tx, in EntryInput, keepTo, keepFrom int64) (TransactionInput, int64, int64, error) {
+	from, err := entryAccount(ctx, tx, in.FromID, defaultRoot(in.Kind, "from"))
+	if err != nil {
+		return TransactionInput{}, 0, 0, err
+	}
+	to, err := entryAccount(ctx, tx, in.ToID, defaultRoot(in.Kind, "to"))
+	if err != nil {
+		return TransactionInput{}, 0, 0, err
+	}
+	if err := checkEntryTypes(in.Kind, from, to); err != nil {
+		return TransactionInput{}, 0, 0, err
+	}
+	if from.ID == to.ID {
+		return TransactionInput{}, 0, 0, ErrSameAccount.With("account_id", from.ID)
+	}
+	for _, a := range []db.Account{from, to} {
+		if a.Closed && a.ID != keepTo && a.ID != keepFrom {
+			return TransactionInput{}, 0, 0, ErrAccountClosed.With("account_id", a.ID)
+		}
+	}
+	txIn := TransactionInput{
+		Date:        in.Date,
+		Time:        in.Time,
+		Description: strings.TrimSpace(in.Description),
+		Notes:       strings.TrimSpace(in.Notes),
+		Status:      StatusPosted,
+		Splits: []SplitInput{
+			{AccountID: to.ID, Amount: Amt(in.Amount)},
+			{AccountID: from.ID, Amount: Amt(-in.Amount)},
+		},
+	}
+	if err := validate(txIn); err != nil {
+		return TransactionInput{}, 0, 0, err
+	}
+	return txIn, to.ID, from.ID, nil
 }
 
 // defaultRoot is the account type whose root stands in when the user gave no account for a role,

@@ -1,0 +1,178 @@
+package db
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+)
+
+// RegisterFilter narrows a register listing. Nil fields do not filter. Filters apply after the
+// running balance is computed over the account's full history.
+type RegisterFilter struct {
+	DateFrom, DateTo *string // YYYY-MM-DD, inclusive
+	Text             string  // case-insensitive substring of description or notes (ASCII folding)
+	AmountMin        *int64  // centavos, on the absolute amount, inclusive
+	AmountMax        *int64
+}
+
+// RegisterRow is one transaction touching the account, with raw (debit positive) figures.
+type RegisterRow struct {
+	TransactionID int64
+	Date          string
+	Time          *string
+	Description   string
+	Notes         string
+	// Amount is the net of the transaction's splits on this account (debits positive).
+	Amount int64
+	// Balance is the account's raw balance right after this transaction, in register order.
+	Balance int64
+	// SplitCount is the number of splits in the transaction.
+	SplitCount int
+	// CounterpartID and CounterpartName identify the other account when the transaction touches
+	// exactly one other account; otherwise CounterpartID is 0 and Multiple is set.
+	CounterpartID   int64
+	CounterpartName string
+	Multiple        bool
+}
+
+// ListRegister returns one page of the account's register, newest first (date, time with NULLs
+// last, id), and the total number of rows matching the filter. Only posted transactions count.
+func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFilter, limit, offset int) ([]RegisterRow, int, error) {
+	where, args := registerWhere(f)
+
+	var total int
+	countSQL := registerCTE + ` SELECT COUNT(*) FROM run r ` + where
+	if err := q.QueryRowContext(ctx, countSQL, append([]any{accountID}, args...)...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count register: %w", err)
+	}
+
+	pageSQL := registerCTE + `
+		SELECT r.id, r.date, r.time, r.description, r.notes, r.amt, r.balance,
+		       (SELECT COUNT(*) FROM splits x WHERE x.transaction_id = r.id),
+		       (SELECT COUNT(DISTINCT x.account_id) FROM splits x
+		         WHERE x.transaction_id = r.id AND x.account_id <> ?1),
+		       COALESCE((SELECT MIN(x.account_id) FROM splits x
+		         WHERE x.transaction_id = r.id AND x.account_id <> ?1), 0)
+		FROM run r ` + where + `
+		ORDER BY r.date DESC, r.time DESC, r.id DESC
+		LIMIT ? OFFSET ?`
+	rows, err := q.QueryContext(ctx, pageSQL, append(append([]any{accountID}, args...), limit, offset)...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list register: %w", err)
+	}
+	defer rows.Close()
+
+	var out []RegisterRow
+	for rows.Next() {
+		var (
+			r      RegisterRow
+			t      sql.NullString
+			others int
+		)
+		if err := rows.Scan(&r.TransactionID, &r.Date, &t, &r.Description, &r.Notes, &r.Amount,
+			&r.Balance, &r.SplitCount, &others, &r.CounterpartID); err != nil {
+			return nil, 0, fmt.Errorf("scan register: %w", err)
+		}
+		if t.Valid {
+			s := t.String
+			r.Time = &s
+		}
+		if others > 1 {
+			r.Multiple = true
+			r.CounterpartID = 0
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close()
+
+	// Counterpart names are resolved for the page only.
+	names := map[int64]string{}
+	for i := range out {
+		id := out[i].CounterpartID
+		if id == 0 {
+			continue
+		}
+		n, ok := names[id]
+		if !ok {
+			var err error
+			if n, err = AccountPath(ctx, q, id); err != nil {
+				return nil, 0, err
+			}
+			names[id] = n
+		}
+		out[i].CounterpartName = n
+	}
+	return out, total, nil
+}
+
+// registerCTE builds the account's per-transaction net amount and the running balance over the
+// full history (ascending is the exact reverse of the register's descending order). Parameter ?1
+// is the account id.
+const registerCTE = `
+WITH net AS (
+	SELECT t.id, t.date, t.time, t.description, t.notes, SUM(s.amount) AS amt
+	FROM splits s JOIN transactions t ON t.id = s.transaction_id
+	WHERE s.account_id = ?1 AND t.status = 'posted' AND s.amount IS NOT NULL
+	GROUP BY t.id
+),
+run AS (
+	SELECT id, date, time, description, notes, amt,
+	       SUM(amt) OVER (ORDER BY date, time, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance
+	FROM net
+)`
+
+func registerWhere(f RegisterFilter) (string, []any) {
+	var conds []string
+	var args []any
+	if f.DateFrom != nil {
+		conds = append(conds, "r.date >= ?")
+		args = append(args, *f.DateFrom)
+	}
+	if f.DateTo != nil {
+		conds = append(conds, "r.date <= ?")
+		args = append(args, *f.DateTo)
+	}
+	if f.Text != "" {
+		esc := strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(f.Text)
+		conds = append(conds, `(r.description LIKE ? ESCAPE '\' OR r.notes LIKE ? ESCAPE '\')`)
+		args = append(args, "%"+esc+"%", "%"+esc+"%")
+	}
+	if f.AmountMin != nil {
+		conds = append(conds, "ABS(r.amt) >= ?")
+		args = append(args, *f.AmountMin)
+	}
+	if f.AmountMax != nil {
+		conds = append(conds, "ABS(r.amt) <= ?")
+		args = append(args, *f.AmountMax)
+	}
+	if len(conds) == 0 {
+		return "", nil
+	}
+	return "WHERE " + strings.Join(conds, " AND "), args
+}
+
+// AccountPath returns the account's display path: names from the top joined with " > ",
+// leaving out the placeholder root (Assets, Liabilities, Equity) but keeping Income and Expenses.
+func AccountPath(ctx context.Context, q Querier, id int64) (string, error) {
+	var path string
+	err := q.QueryRowContext(ctx, `
+		WITH RECURSIVE up(id, parent_id, name, placeholder, depth) AS (
+			SELECT id, parent_id, name, placeholder, 0 FROM accounts WHERE id = ?
+			UNION ALL
+			SELECT a.id, a.parent_id, a.name, a.placeholder, up.depth + 1
+			FROM accounts a JOIN up ON a.id = up.parent_id
+		)
+		SELECT COALESCE(group_concat(name, ' > '), '') FROM (
+			SELECT name FROM up
+			WHERE NOT (parent_id IS NULL AND placeholder = 1 AND depth > 0)
+			ORDER BY depth DESC
+		)`, id).Scan(&path)
+	if err != nil {
+		return "", fmt.Errorf("account path: %w", err)
+	}
+	return path, nil
+}

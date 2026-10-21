@@ -1,0 +1,124 @@
+package services
+
+import (
+	"context"
+
+	"financeplus/internal/bookkeeping"
+	"financeplus/internal/db"
+	"financeplus/internal/ledgers"
+)
+
+// RegisterService lists an account's transactions with a running balance and edits or deletes
+// simple transactions in the open ledger.
+type RegisterService struct {
+	session *ledgers.Session
+}
+
+// NewRegisterService returns the service over a session.
+func NewRegisterService(session *ledgers.Session) *RegisterService {
+	return &RegisterService{session: session}
+}
+
+// RegisterQuery selects a page of the register. Empty strings and nil pointers do not filter.
+type RegisterQuery struct {
+	AccountID int64 `json:"accountId"`
+	// DateFrom and DateTo are YYYY-MM-DD, inclusive.
+	DateFrom string `json:"dateFrom"`
+	DateTo   string `json:"dateTo"`
+	// Text matches description or notes, ignoring ASCII case.
+	Text string `json:"text"`
+	// AmountMin and AmountMax are centavos on the absolute amount; null means no bound.
+	AmountMin *int64 `json:"amountMin"`
+	AmountMax *int64 `json:"amountMax"`
+	// Limit is 1..500; Offset is the number of rows to skip from the newest.
+	Limit  int `json:"limit"`
+	Offset int `json:"offset"`
+}
+
+// RegisterEntry is one register line. Amount and Balance are in natural terms for the account
+// (money in is positive for an asset, debt owed is positive for a liability); the raw
+// debit-positive values are also given.
+type RegisterEntry struct {
+	TransactionID int64  `json:"transactionId"`
+	Date          string `json:"date"`
+	// Time is HH:MM or empty.
+	Time        string `json:"time"`
+	Description string `json:"description"`
+	Notes       string `json:"notes"`
+	// CounterpartID is the other account, 0 when Multiple. CounterpartName is its display path.
+	CounterpartID   int64  `json:"counterpartId"`
+	CounterpartName string `json:"counterpartName"`
+	// Multiple is true when the transaction touches more than one other account.
+	Multiple bool `json:"multiple"`
+	// SplitCount is the number of splits; only 2 can be edited with the simple form.
+	SplitCount int   `json:"splitCount"`
+	Amount     int64 `json:"amount"`
+	Balance    int64 `json:"balance"`
+	RawAmount  int64 `json:"rawAmount"`
+	RawBalance int64 `json:"rawBalance"`
+}
+
+// RegisterPage is a page of entries, newest first, and the total matching the filter.
+type RegisterPage struct {
+	Entries []RegisterEntry `json:"entries"`
+	Total   int             `json:"total"`
+}
+
+// List returns a page of the account's register.
+func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return RegisterPage{}, err
+	}
+	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax}
+	if q.DateFrom != "" {
+		f.DateFrom = &q.DateFrom
+	}
+	if q.DateTo != "" {
+		f.DateTo = &q.DateTo
+	}
+	page, err := bookkeeping.Register(context.Background(), conn, q.AccountID,
+		bookkeeping.RegisterQuery{Filter: f, Limit: q.Limit, Offset: q.Offset})
+	if err != nil {
+		return RegisterPage{}, err
+	}
+	out := RegisterPage{Total: page.Total, Entries: make([]RegisterEntry, 0, len(page.Entries))}
+	for _, e := range page.Entries {
+		re := RegisterEntry{
+			TransactionID: e.TransactionID, Date: e.Date, Description: e.Description, Notes: e.Notes,
+			CounterpartID: e.CounterpartID, CounterpartName: e.CounterpartName, Multiple: e.Multiple,
+			SplitCount: e.SplitCount, Amount: e.Amount, Balance: e.Balance,
+			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
+		}
+		if e.Time != nil {
+			re.Time = *e.Time
+		}
+		out.Entries = append(out.Entries, re)
+	}
+	return out, nil
+}
+
+// Update rewrites a simple transaction with the same form as EntryService.Create.
+func (s *RegisterService) Update(transactionID int64, in EntryInput) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	e := bookkeeping.EntryInput{
+		Kind: bookkeeping.EntryKind(in.Kind), Amount: in.Amount, FromID: in.FromID, ToID: in.ToID,
+		Date: in.Date, Description: in.Description, Notes: in.Notes,
+	}
+	if in.Time != "" {
+		e.Time = &in.Time
+	}
+	return bookkeeping.UpdateTransaction(context.Background(), conn, transactionID, e)
+}
+
+// Delete removes a transaction and its splits. The frontend asks for confirmation first.
+func (s *RegisterService) Delete(transactionID int64) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	return bookkeeping.DeleteTransaction(context.Background(), conn, transactionID)
+}
