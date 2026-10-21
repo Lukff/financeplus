@@ -196,7 +196,10 @@ docs/
   removed as redundant (design system updated the same day).
 - The sidebar has a button at its foot to collapse or expand it (same action as Ctrl+B; full form
   shows "Recolher" with the shortcut, the rail shows an icon with the label in `aria-label` and
-  `title`). The choice is per screen: moving to another screen goes back to that screen's default.
+  `title`). The form is **only changed by the user**: no screen opens or closes the sidebar. It
+  applies to every screen and is remembered between runs in `localStorage` (per-viewer
+  convenience; the app works without it). The route `layout` (wide or work) now only sets content
+  density (margins and title size).
 
 ## Data model
 
@@ -486,3 +489,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **M1-S3 ledgers:** `internal/ledgers` (registry, session holder), `db.CreateWithID`/`Backup`, picker and switch flow, `$bindings` alias with mock bindings for browser runs. |
 | 21/10/2026 | **Design system update:** "switch ledger" lives only in the open ledger's button at the top of the sidebar; the footer item was removed from the `SidebarItem` README and preview, and the iconography list now uses `chevrons-up-down` for it. The vendored snapshot (tokens, `bundle.css`, fonts) is unchanged. |
 | 21/10/2026 | **Design system update:** `SidebarItem` documents the collapse/expand button at the foot of the sidebar (README and preview). |
+| 21/10/2026 | **Design system update:** the sidebar form no longer follows the screen type; it is user-controlled only (`SidebarItem`, README and "Tabelas e densidade" changed). |

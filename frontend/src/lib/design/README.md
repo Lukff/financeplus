@@ -1,8 +1,8 @@
 # Design system snapshot: FinancePlus Pomar
 
 Vendored from https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ (taken 21/10/2026 at version
-1792552521-250c). Later versions only changed documentation (versions 1792559936-996d and 1792560145-d473: switch
-ledger lives in the sidebar's top button; collapse/expand button at the sidebar's foot); the vendored files below did not change. Do not edit by hand: updates are deliberate and recorded in
+1792552521-250c). Later versions only changed documentation (versions 1792559936-996d, 1792560145-d473 and 1792560237-16b7: switch
+ledger lives in the sidebar's top button; collapse/expand button at the sidebar's foot; the sidebar form is user-controlled only); the vendored files below did not change. Do not edit by hand: updates are deliberate and recorded in
 `docs/technical-decisions.md`.
 
 - `tokens.json`: source of truth (copied as is).

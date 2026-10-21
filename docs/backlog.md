@@ -30,9 +30,9 @@ following stories have a base to build on.
       generated from `tokens.json` (`task design:tokens`), `fp` class on the root, `data-theme`
       following the OS and updating live when it changes.
 - [x] Sidebar per the design system (`SidebarItem`, Lucide icons): Início, Contas, Tags,
-      Importar, Orçamentos, Relatórios, Configurações, with placeholder screens; full sidebar on
-      wide screens, collapsed rail on work screens; Ctrl+B and a button at the bottom of the
-      sidebar toggle it.
+      Importar, Orçamentos, Relatórios, Configurações, with placeholder screens; full sidebar or
+      collapsed rail, changed **only by the user** (button at the foot of the sidebar, or Ctrl+B);
+      no screen opens or closes it, and the choice is remembered.
 - [x] Keyboard shortcut infrastructure (global handler, `fp-kbd` hints, `?` lists shortcuts);
       Ctrl+1…7 navigate between screens.
 - [x] Base Svelte components ported from the design system: Button, IconButton, TextField,
