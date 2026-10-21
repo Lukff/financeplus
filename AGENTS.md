@@ -104,6 +104,10 @@ docs/
 - Importers tested against anonymized fixtures in `testdata/importers/<source>/`.
 - Recurrence rules: port the `finances-core` scheduler test catalog before implementing.
 - Frontend E2E with Playwright on the Vite dev server with **mocked bindings**.
+- E2E runs on Playwright's **bundled Chromium** (`npx playwright install chromium` once). Never
+  switch it to the installed Edge or Chrome (`channel: "msedge"`/`"chrome"`): on Windows each launch
+  of a branded browser with a fresh profile counts as a failed logon, and a parallel run locks the
+  Windows account.
 
 ## Commands
 

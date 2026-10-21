@@ -1,9 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
 // The frontend runs on the Vite dev server with in-memory mock bindings (VITE_MOCK_BINDINGS=1):
-// no Go, no window. Locally on Windows the installed Edge is used, so no browser is downloaded; set
-// PW_CHANNEL=chrome (or leave it empty after `npx playwright install chromium`) elsewhere.
-const channel = process.env.PW_CHANNEL ?? (process.platform === "win32" ? "msedge" : undefined);
+// no Go, no window. Tests use Playwright's bundled Chromium (`npx playwright install chromium`).
+// Do NOT default to the installed Edge or Chrome on Windows: every launch of a full branded browser
+// with a fresh profile makes a failed Windows logon (its blank-password check), and parallel runs
+// hit the account lockout threshold and lock the user out of the machine.
+const channel = process.env.PW_CHANNEL || undefined;
 const port = 9247;
 
 export default defineConfig({
