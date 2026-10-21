@@ -62,6 +62,7 @@ test("a payee is created on the fly, reused by a differently written name, and s
   await expect(registerRow(page, "Pão")).toContainText("Padaria");
 
   await goTo(page, "Favorecidos");
+  await expect(page.getByRole("heading", { name: "Favorecidos" })).toBeVisible(); // the register rows match the payee name too
   await expect(payeeRow(page, "Restaurante Sabor")).toContainText("2 lançamentos");
   await expect(payeeRow(page, "Padaria")).toContainText("1 lançamento");
   await expect(page.getByRole("row")).toHaveCount(3); // header + 2 payees: nothing was duplicated

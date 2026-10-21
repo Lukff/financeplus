@@ -46,3 +46,12 @@ describe("errorMessage", () => {
     expect(fallback).toContain("continuam salvos");
   });
 });
+
+describe("reconcile errors", () => {
+  it("translates them and shows the difference in BRL", () => {
+    for (const code of ["reconcile_difference", "reconcile_account_type", "reconcile_invalid_split", "invalid_reconcile_state"]) {
+      expect(errorMessage({ code, params: { difference: -1250 } })).not.toBe(errorMessage({ code: "never_heard_of_it" }));
+    }
+    expect(errorMessage({ code: "reconcile_difference", params: { difference: -1250 } })).toMatch(/R\$\s12,50/);
+  });
+});

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister, registerRow } from "./helpers";
+import { createChecking, goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
 
 async function newTag(page: Page, group: string, name: string) {
   await page.getByRole("region", { name: group }).getByRole("button", { name: /Nova tag/ }).click();
@@ -168,24 +168,26 @@ test("a simple line keeps the quick entry form and also offers the details", asy
 
 test("changing reconciled parts asks for confirmation first", async ({ page }) => {
   await setup(page);
-  // Transaction 1 is the opening balance, 2 the expense.
-  await page.evaluate(() => (globalThis as unknown as { __mockReconcile: (id: number) => void }).__mockReconcile(2));
+  await reconcileAll(page, "70000"); // R$ 1.000,00 minus R$ 300,00, through the real flow
   await openDetails(page, "Compras do mês");
   await expect(panel(page, "Compras do mês").getByText("Conciliado").first()).toBeVisible();
-  await panel(page, "Compras do mês").getByRole("button", { name: "Dividir este gasto" }).click();
-  await part(page, 1).getByLabel("Valor").fill("25000");
-  await part(page, 2).getByLabel("Valor").fill("5000");
-  await panel(page, "Dividir o gasto").getByRole("button", { name: "Salvar alterações" }).click();
+  // The reconcile flow marks the register account's split (the Nubank side), so that is the part to change.
+  await panel(page, "Compras do mês").getByRole("button", { name: "Editar partes" }).click();
+  const editor = panel(page, "Editar as partes");
+  await part(page, 1).getByLabel("Valor").fill("20000");
+  await part(page, 2).getByLabel("Valor").fill("20000");
+  await editor.getByRole("button", { name: "Salvar alterações" }).click();
 
   const confirm = page.getByRole("dialog", { name: "Alterar partes já conciliadas?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Cancelar" }).click();
-  await expect(panel(page, "Dividir o gasto")).toBeVisible(); // nothing was saved
+  await expect(editor).toBeVisible(); // nothing was saved
 
-  await panel(page, "Dividir o gasto").getByRole("button", { name: "Salvar alterações" }).click();
+  await editor.getByRole("button", { name: "Salvar alterações" }).click();
   await page.getByRole("dialog", { name: "Alterar partes já conciliadas?" }).getByRole("button", { name: "Alterar mesmo assim" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(registerRow(page, "Compras do mês")).toContainText("Sem categoria");
+  await expect(registerRow(page, "Compras do mês")).toContainText("−200,00");
+  await expect(page.getByRole("button", { name: "Marcar como compensado: Compras do mês" })).toBeVisible();
 });
 
 test("leaving the editor with changes asks before discarding", async ({ page }) => {

@@ -94,6 +94,10 @@ const translators: Record<string, Translator> = {
   batch_tags_not_applicable: (p) => m.error_batch_tags_not_applicable({ count: String(p.count) }),
   batch_tag_exclusive: (p) => m.error_batch_tag_exclusive({ count: String(p.count) }),
   batch_reconciled: (p) => m.error_batch_reconciled({ count: String(p.count) }),
+  reconcile_difference: (p) => m.error_reconcile_difference({ amount: formatBRL(Math.abs(Number(p.difference))) }),
+  reconcile_account_type: () => m.error_reconcile_account_type(),
+  reconcile_invalid_split: () => m.error_reconcile_invalid_split(),
+  invalid_reconcile_state: () => m.error_invalid_reconcile_state(),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {

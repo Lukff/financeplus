@@ -38,3 +38,17 @@ export async function openRegister(page: Page, name: string) {
 export function registerRow(page: Page, text: string | RegExp) {
   return page.getByRole("row").filter({ hasText: text });
 }
+
+/**
+ * Reconciles the open register against a statement of `statementDigits` (centavos typed as
+ * digits) by marking every line, through the real reconcile dialog.
+ */
+export async function reconcileAll(page: Page, statementDigits: string) {
+  await page.getByRole("button", { name: "Conciliar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /^Conciliar / });
+  await dialog.getByLabel("Saldo final do extrato").fill(statementDigits);
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+  await dialog.getByRole("button", { name: "Marcar todos" }).click();
+  await dialog.getByRole("button", { name: "Concluir conciliação" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}

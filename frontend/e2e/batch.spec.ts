@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister, registerRow } from "./helpers";
+import { createChecking, goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const bar = (page: Page) => page.getByRole("region", { name: "Seleção de lançamentos" });
@@ -230,10 +230,7 @@ test("changing the other account to a different kind of account is refused and n
 
 test("a reconciled line asks for an explicit confirmation before a batch delete", async ({ page }) => {
   await setup(page);
-  await page.evaluate(() => {
-    // Test hook of the mock backend: ids are assigned in creation order (opening balance first).
-    (globalThis as unknown as { __mockReconcile: (id: number) => void }).__mockReconcile(2);
-  });
+  await reconcileAll(page, "69950"); // R$ 1.000,00 minus the five expenses, through the real flow
   await check(page, "Almoço").click();
   await check(page, "Café").click();
   await bar(page).getByRole("button", { name: "Excluir" }).click();

@@ -50,6 +50,8 @@
   let toError = $state("");
   let formError = $state("");
   let askDiscard = $state(false);
+  /** An edit touched a reconciled line: ask before saving it again with the confirmation. */
+  let askReconciled = $state(false);
   let saving = $state(false);
   /** Set while the dialog edits an existing transaction (opened from a register). */
   let editing = $state<{ transactionId: number } | null>(null);
@@ -167,6 +169,7 @@
         otherDate = isoDate(0);
         amountError = formError = "";
         askDiscard = false;
+        askReconciled = false;
         start();
       } else if (isOpen && !editing && request.kind && request.kind !== kind) {
         setKind(request.kind);
@@ -199,8 +202,9 @@
     quickEntry.open = false;
   }
 
-  async function save(andNew: boolean) {
+  async function save(andNew: boolean, confirmReconciled = false) {
     if (saving) return;
+    askReconciled = false;
     amountError = fromError = toError = formError = "";
     if (!amount || amount <= 0) {
       amountError = m.error_amount_not_positive();
@@ -222,6 +226,7 @@
         categoryTagId: taggable ? (categoryIds[0] ?? null) : null,
         otherTagIds: taggable ? otherTagIds : null,
         ...payeeFields(payee, !!editing),
+        confirmReconciled,
       };
       if (editing) await RegisterService.Update(editing.transactionId, input);
       else await EntryService.Create(input);
@@ -258,7 +263,8 @@
     } catch (error) {
       const code = payloadOf(error)?.code ?? "";
       const message = errorMessage(error);
-      if (code === "amount_not_positive" || code === "amount_out_of_range") amountError = message;
+      if (code === "reconciled_split") askReconciled = true;
+      else if (code === "amount_not_positive" || code === "amount_out_of_range") amountError = message;
       else formError = message;
     } finally {
       saving = false;
@@ -397,7 +403,18 @@
 
       {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
 
-      {#if askDiscard}
+      {#if askReconciled}
+        <div class="fp-dialog-actions discard" role="alert" data-testid="reconciled-prompt">
+          <span class="ask">
+            <strong class="text-label">{m.entry_reconciled_title()}</strong>
+            <span class="fp-hint">{m.entry_reconciled_text()}</span>
+          </span>
+          <span class="buttons">
+            <Button variant="quiet" onclick={() => (askReconciled = false)}>{m.entry_reconciled_cancel()}</Button>
+            <Button variant="danger" onclick={() => save(false, true)}>{m.entry_reconciled_confirm()}</Button>
+          </span>
+        </div>
+      {:else if askDiscard}
         <div class="fp-dialog-actions discard" role="alert">
           <strong class="text-label">{m.entry_discard_title()}</strong>
           <span class="buttons">
@@ -467,5 +484,11 @@
   .buttons {
     display: flex;
     gap: var(--space-2);
+  }
+  .ask {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
 </style>

@@ -1,21 +1,25 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Circle from "@lucide/svelte/icons/circle";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Info from "@lucide/svelte/icons/info";
   import ListFilter from "@lucide/svelte/icons/list-filter";
+  import Lock from "@lucide/svelte/icons/lock";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { BatchService, PayeeService, RegisterService, TransactionService } from "$bindings";
+  import { BatchService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
   import type { RegisterEntry, RegisterQuery } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
-  import { errorMessage } from "$lib/errors";
+  import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import type { PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
+  import { asState, nextCleared, toggleNeedsConfirmation } from "$lib/reconcile";
   import { entryToForm, isTransferLine, pagesFor, visibleRange, type AccountRef } from "$lib/register";
   import { allSelected, clampIndex, clickSelection, emptySelection, modsOf, selectAll, sumKnown, toggled, type SelectionState } from "$lib/selection";
   import { router } from "$lib/router.svelte";
@@ -28,11 +32,13 @@
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
+  import Select from "$lib/components/Select.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import BatchDeleteDialog from "./BatchDeleteDialog.svelte";
   import BatchEditDialog from "./BatchEditDialog.svelte";
+  import ReconcileDialog from "./ReconcileDialog.svelte";
 
   interface Props {
     accountId: number;
@@ -60,6 +66,8 @@
   let amountMax = $state<number | null>(null);
   let tagIds = $state<number[]>(untrack(() => (initialTagId && !initialUncategorized ? [initialTagId] : [])));
   let onlyUncategorized = $state(untrack(() => initialUncategorized));
+  /** "" for all, or none | cleared | reconciled. */
+  let reconcileFilter = $state<string | number>("");
   /** Only an existing payee filters; a link carries just the id, so the name is looked up below. */
   let payeeFilter = $state.raw<PayeeSelection>(untrack(() => (initialPayeeId ? { id: initialPayeeId, name: "" } : null)));
 
@@ -86,10 +94,10 @@
   });
 
   const filtered = $derived(
-    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUncategorized || !!payeeFilter,
+    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUncategorized || !!payeeFilter || reconcileFilter !== "",
   );
   const filterKey = $derived(
-    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUncategorized, payeeFilter?.id ?? 0]),
+    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUncategorized, payeeFilter?.id ?? 0, reconcileFilter]),
   );
 
   // The windowed list: pages of PAGE rows are fetched when they come into view.
@@ -119,6 +127,7 @@
       tagId: onlyUncategorized ? null : (tagIds[0] ?? null),
       uncategorized: onlyUncategorized,
       payeeId: payeeFilter?.id ?? null,
+      reconcile: String(reconcileFilter),
       limit,
       offset,
     };
@@ -331,6 +340,9 @@
     if (event.key === "Enter" && entry) {
       event.preventDefault();
       openDetails(entry);
+    } else if ((event.key === "c" || event.key === "C") && entry && !mod && !event.altKey) {
+      event.preventDefault();
+      toggleCleared(entry);
     } else if (event.key === " " && entry) {
       event.preventDefault();
       pick(index, entry, event);
@@ -429,8 +441,14 @@
   async function confirmDelete(): Promise<boolean> {
     if (!deleteTarget) return false;
     try {
-      await RegisterService.Delete(deleteTarget.transactionId);
+      await RegisterService.Delete(deleteTarget.transactionId, false);
     } catch (error) {
+      if (payloadOf(error)?.code === "reconciled_split") {
+        // Already reconciled with the statement: ask once more, then delete with the confirmation.
+        reconciledDeleteTarget = deleteTarget;
+        reconciledDeleteOpen = true;
+        return true;
+      }
       toasts.push({ title: errorMessage(error), tone: "error" });
       return false;
     }
@@ -440,12 +458,82 @@
     return true;
   }
 
+  let reconciledDeleteOpen = $state(false);
+  let reconciledDeleteTarget = $state<RegisterEntry | null>(null);
+
+  async function confirmReconciledDelete(): Promise<boolean> {
+    if (!reconciledDeleteTarget) return false;
+    try {
+      await RegisterService.Delete(reconciledDeleteTarget.transactionId, true);
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+      return false;
+    }
+    toasts.push({ title: m.register_deleted(), tone: "success" });
+    removeFromSelection([reconciledDeleteTarget.transactionId]);
+    quickEntry.saved++;
+    return true;
+  }
+
+  // Reconciliation: the state cell toggles Compensado; undoing a Conciliado asks first.
+  let undoOpen = $state(false);
+  let undoTarget = $state<RegisterEntry | null>(null);
+  let reconcileOpen = $state(false);
+
+  function toggleCleared(entry: RegisterEntry) {
+    const state = asState(entry.reconcileState);
+    if (toggleNeedsConfirmation(state)) {
+      undoTarget = entry;
+      undoOpen = true;
+      return;
+    }
+    applyCleared(entry, nextCleared(state), false);
+  }
+
+  async function applyCleared(entry: RegisterEntry, cleared: boolean, confirm: boolean): Promise<boolean> {
+    try {
+      await ReconcileService.SetCleared(accountId, [entry.transactionId], cleared, confirm);
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+      return false;
+    }
+    if (reconcileFilter !== "") {
+      quickEntry.saved++; // the line may leave the filtered list
+      return true;
+    }
+    // Patch the loaded line in place: no reload, so the list does not flash or lose its place.
+    const next = new Map(pages);
+    for (const [key, rows] of next) {
+      const at = rows.findIndex((e) => e.transactionId === entry.transactionId);
+      if (at >= 0) next.set(key, rows.with(at, { ...rows[at], reconcileState: cleared ? "cleared" : "none", reconcileDate: "" }));
+    }
+    pages = next;
+    return true;
+  }
+
+  const reconcileOptions = $derived([
+    { value: "", label: m.reconcile_filter_all() },
+    { value: "none", label: m.reconcile_filter_none() },
+    { value: "cleared", label: m.reconcile_filter_cleared() },
+    { value: "reconciled", label: m.reconcile_filter_reconciled() },
+  ]);
+
+  const canReconcile = $derived(account?.type === "asset" || account?.type === "liability");
+
+  function stateLabel(entry: RegisterEntry): string {
+    const state = asState(entry.reconcileState);
+    if (state === "reconciled") return m.reconcile_state_reconciled_aria({ date: formatDate(entry.reconcileDate), description: label(entry) });
+    if (state === "cleared") return m.reconcile_state_cleared_aria({ description: label(entry) });
+    return m.reconcile_state_none_aria({ description: label(entry) });
+  }
+
   function clearFilters() {
     dateFrom = dateTo = text = debouncedText = "";
     amountMin = amountMax = null;
     tagIds = [];
     onlyUncategorized = false;
     payeeFilter = null;
+    reconcileFilter = "";
   }
 
   const unknownAccount = $derived(accountState.loaded && !account);
@@ -463,7 +551,12 @@
       </div>
     </div>
     {#if account}
-      <Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>
+      <span class="head-actions">
+        {#if canReconcile}
+          <Button variant="secondary" icon={CircleCheck} onclick={() => (reconcileOpen = true)}>{m.reconcile_open()}</Button>
+        {/if}
+        <Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>
+      </span>
     {/if}
   </header>
 
@@ -500,6 +593,9 @@
       </div>
       <div class="payeefilter">
         <PayeeField label={m.register_filter_payee()} bind:value={payeeFilter} placeholder={m.register_filter_payee_placeholder()} />
+      </div>
+      <div class="statefilter">
+        <Select label={m.register_filter_reconcile()} options={reconcileOptions} bind:value={reconcileFilter} />
       </div>
       <label class="fp-check only"><input type="checkbox" bind:checked={onlyUncategorized} onchange={() => (tagIds = [])} />{m.register_filter_uncategorized()}</label>
       {#if filtered}
@@ -587,6 +683,7 @@
             <span role="columnheader">{m.register_col_counterpart()}</span>
             <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
             <span role="columnheader" class="fp-num">{m.register_col_balance()}</span>
+            <span role="columnheader" class="fp-sr">{m.register_col_state()}</span>
             <span role="columnheader"></span>
           </div>
           <div class="body" style:height="{total * ROW}px">
@@ -643,6 +740,16 @@
                   <span role="cell" class={["fp-num fp-amount", amountClass(entry)]}>{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
                   <span role="cell" class={["fp-num", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
+                  <span role="cell" class="state" onclick={(event) => event.stopPropagation()}>
+                    {#if entry.reconcileState === "reconciled"}
+                      <IconButton icon={Lock} size="sm" label={stateLabel(entry)} onclick={() => toggleCleared(entry)} />
+                    {:else if entry.reconcileState === "cleared"}
+                      <IconButton icon={CircleCheck} size="sm" label={stateLabel(entry)} onclick={() => toggleCleared(entry)} />
+                    {:else}
+                      <IconButton icon={Circle} size="sm" label={stateLabel(entry)} onclick={() => toggleCleared(entry)} />
+                    {/if}
+                  </span>
+                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
                   <span role="cell" class="actions" onclick={(event) => event.stopPropagation()}>
                     <IconButton
                       icon={Info}
@@ -695,7 +802,39 @@
   onconfirm={confirmDelete}
 />
 
+<ReconcileDialog bind:open={reconcileOpen} {accountId} accountName={account ? displayName(account) : ""} onfinished={() => quickEntry.saved++} />
+
+<Dialog
+  bind:open={undoOpen}
+  tone="danger"
+  title={m.reconcile_undo_title()}
+  description={m.reconcile_undo_text()}
+  confirmLabel={m.reconcile_undo_confirm()}
+  onconfirm={() => (undoTarget ? applyCleared(undoTarget, false, true) : false)}
+/>
+
+<Dialog
+  bind:open={reconciledDeleteOpen}
+  tone="danger"
+  title={m.register_delete_reconciled_title()}
+  description={m.register_delete_reconciled_text()}
+  confirmLabel={m.register_delete_reconciled_confirm()}
+  onconfirm={confirmReconciledDelete}
+/>
+
 <style>
+  .head-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .statefilter {
+    width: 170px;
+  }
+  .state {
+    display: flex;
+    justify-content: center;
+    overflow: visible;
+  }
   .screen {
     display: flex;
     flex-direction: column;
@@ -788,7 +927,7 @@
     min-height: 0;
     overflow: auto;
     padding: 0;
-    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 100px;
+    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
   }
   .head {
     position: sticky;
