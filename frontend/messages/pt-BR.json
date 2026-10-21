@@ -86,5 +86,8 @@
   "error_ledger_name_too_long": "O nome do livro pode ter até {max} caracteres.",
   "error_confirmation_mismatch": "O nome digitado não confere com o do livro.",
   "error_ledger_in_use": "Esse livro está aberto. Troque de livro antes de excluí-lo.",
-  "error_no_ledger_open": "Abra um livro primeiro."
+  "error_no_ledger_open": "Abra um livro primeiro.",
+  "sidebar_collapse": "Recolher barra lateral",
+  "sidebar_expand": "Expandir barra lateral",
+  "sidebar_collapse_short": "Recolher"
 }

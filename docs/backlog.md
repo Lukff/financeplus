@@ -31,7 +31,8 @@ following stories have a base to build on.
       following the OS and updating live when it changes.
 - [x] Sidebar per the design system (`SidebarItem`, Lucide icons): Início, Contas, Tags,
       Importar, Orçamentos, Relatórios, Configurações, with placeholder screens; full sidebar on
-      wide screens, collapsed rail on work screens, Ctrl+B toggles.
+      wide screens, collapsed rail on work screens; Ctrl+B and a button at the bottom of the
+      sidebar toggle it.
 - [x] Keyboard shortcut infrastructure (global handler, `fp-kbd` hints, `?` lists shortcuts);
       Ctrl+1…7 navigate between screens.
 - [x] Base Svelte components ported from the design system: Button, IconButton, TextField,

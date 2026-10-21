@@ -81,6 +81,7 @@
       current={route?.id}
       ledger={ledgerState.current}
       onswitch={switchLedger}
+      ontoggle={() => sidebar.toggle()}
     />
     <main class={route?.layout === "work" ? "work" : "wide"}>
       {#if showDev}

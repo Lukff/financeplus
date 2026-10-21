@@ -1,5 +1,8 @@
 <script lang="ts">
   import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
+  import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
+  import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
+  import { keyLabel } from "$lib/keys";
   import { m } from "$lib/paraglide/messages";
   import { routes, type RouteId } from "$lib/routes";
   import SidebarItem from "./SidebarItem.svelte";
@@ -10,13 +13,16 @@
     /** The open ledger: its name is always visible (full form) or in the avatar's title (rail). */
     ledger: { name: string };
     onswitch: () => void;
+    /** Collapses or expands the sidebar (same as Ctrl+B). */
+    ontoggle: () => void;
     /** Pending counts per item. */
     pending?: Partial<Record<RouteId, number>>;
   }
 
-  let { collapsed, current, ledger, onswitch, pending = {} }: Props = $props();
+  let { collapsed, current, ledger, onswitch, ontoggle, pending = {} }: Props = $props();
 
   const initial = $derived([...ledger.name][0]?.toUpperCase() ?? "");
+  const toggleLabel = $derived(collapsed ? m.sidebar_expand() : m.sidebar_collapse());
   const ledgerLabel = $derived(m.ledger_open_aria({ name: ledger.name }));
 </script>
 
@@ -45,6 +51,23 @@
       />
     {/each}
   </div>
+
+  <button
+    type="button"
+    class={["fp-navitem", "toggle", collapsed && "fp-navitem--rail"]}
+    aria-label={toggleLabel}
+    aria-expanded={!collapsed}
+    title={collapsed ? `${toggleLabel} · ${keyLabel("ctrl+b")}` : undefined}
+    onclick={ontoggle}
+  >
+    {#if collapsed}
+      <PanelLeftOpen class="fp-ico fp-ico--lg" aria-hidden="true" />
+    {:else}
+      <PanelLeftClose class="fp-ico fp-ico--lg" aria-hidden="true" />
+      {m.sidebar_collapse_short()}
+      <kbd class="fp-kbd push">{keyLabel("ctrl+b")}</kbd>
+    {/if}
+  </button>
 </nav>
 
 <style>
@@ -80,5 +103,22 @@
     border-radius: 50%;
     font: inherit;
     font-weight: 800;
+  }
+  .toggle {
+    margin-top: auto;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .toggle:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+  .push {
+    margin-left: auto;
   }
 </style>
