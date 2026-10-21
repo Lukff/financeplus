@@ -169,18 +169,18 @@ reality without me having to know accounting.
 **so that** I know what my money was spent on.
 
 **Acceptance criteria**
-- [ ] Top-level Category tags get the next free **color slot** (1 to 8, user can change);
+- [x] Top-level Category tags get the next free **color slot** (1 to 8, user can change);
       children inherit it; rendered with the design system's TagChip and TagPicker.
-- [ ] Tags screen: manage groups (name, exclusive flag) and tags as a tree inside each group
+- [x] Tags screen: manage groups (name, exclusive flag) and tags as a tree inside each group
       (create, rename, move, hide, delete when unused or after confirming removal from splits).
-- [ ] Simple forms get a **Category** field (tag picker with tree and search, create-on-the-fly)
+- [x] Simple forms get a **Category** field (tag picker with tree and search, create-on-the-fly)
       and an "other tags" field.
-- [ ] Tags are stored on the `Income`/`Expenses` split; exclusivity enforced in domain and
+- [x] Tags are stored on the `Income`/`Expenses` split; exclusivity enforced in domain and
       schema (partial unique index); changing a group to exclusive is refused while conflicts
       exist.
-- [ ] Register shows the category tag; filter by tag (including descendants) combined with
+- [x] Register shows the category tag; filter by tag (including descendants) combined with
       the account.
-- [ ] Untagged `Income`/`Expenses` splits show as **Uncategorized** (visual flag).
+- [x] Untagged `Income`/`Expenses` splits show as **Uncategorized** (visual flag).
 
 **Dependencies:** M1-S6.
 
@@ -363,3 +363,4 @@ using the same machine cannot open it through the app.
 | 21/10/2026 | M1-S5 done: `bookkeeping.PostEntry` (Gastei/Recebi/Transferi as debit To, credit From), `EntryService`, QuickEntry dialog (N, G, R, T, Enter, Ctrl+Enter, Esc with discard prompt), sidebar button and Home buttons, first Playwright test suite. | "Quick entry from an account's register (account prefilled)" is ready (`quickEntry.show({ fromId, toId })`) and gets its button when the register exists in M1-S6. The suite runs against mock bindings in the installed Edge on Windows (`PW_CHANNEL` for others). |
 | 21/10/2026 | M1-S6 done: account register screen (`#/contas/<id>`, linked from the account name on Contas) with date, time, description, counterpart, amount in natural sign and running balance, newest first; filters for text, date range and amount range; windowed rendering over `RegisterService.List` pages of 100; edit through the QuickEntry dialog in edit mode; delete with confirmation; empty states. Also closes the S5 leftover: "Novo lançamento" in the register prefills its account. | Single-split-pair lines only (`splitCount == 2` and Gastei/Recebi/Transferi accounts) open the form; others show a disabled edit button until the details panel (M1-S8). Verified against mock bindings with Vitest and Playwright (including 10,000 entries), not in a live Wails window. |
 | 21/10/2026 | M1-S7 backend: tag groups/tags CRUD, color slots, exclusivity, entry tags, register category column and tag/uncategorized filters, `TagService`. | No S7 criterion ticked yet: they close with the frontend. The S7 criterion "Register shows the category tag" tracks the register column (S6's note defers it to S7). |
+| 21/10/2026 | M1-S7 done (frontend): Tags screen (groups with an exclusive switch, tag tree per group, create/rename/move/hide/color/delete, usage counts, delete in use offers "remover de N lançamentos", refused exclusivity shows `tag_group_conflicts`), `TagChip` and `TagPicker` (tree, accent-insensitive search, create on the fly, exclusive groups replace instead of stacking), Category and "Outras tags" fields in the QuickEntry dialog (edit always sends both fields; Transferi has none), register category column with `Sem categoria` flag, tag filter with descendants and "Só sem categoria", register links with `?tag=<id>` / `?sem-categoria=1` for the Home summary (M1-S12). | The design system vendors CSS only, so `TagChip`/`TagPicker` are own components over `fp-chip*`/`fp-popover`/`fp-option`. Mock bindings mirror `TagService`, entry tags, the descendant filter, exclusivity and the uncategorized rules. Verified with Vitest and Playwright against mocks, not in a live Wails window. The picker creates top-level tags only (subtags come from the Tags screen). |
