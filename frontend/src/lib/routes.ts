@@ -15,7 +15,7 @@ export interface Route {
   path: string;
   icon: LucideIcon;
   label: () => string;
-  /** Wide screens get the full sidebar; work screens (tables) get the collapsed rail. */
+  /** Content density: wide screens are airy, work screens (tables) are compact. Never touches the sidebar. */
   layout: "wide" | "work";
 }
 

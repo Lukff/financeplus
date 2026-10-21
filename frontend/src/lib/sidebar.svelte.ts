@@ -1,19 +1,32 @@
-import { router } from "./router.svelte";
+const STORAGE_KEY = "financeplus.sidebarCollapsed";
+
+// Per-viewer convenience only: storage can be blocked or empty, and the app must work without it.
+function load(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function save(collapsed: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY, collapsed ? "1" : "0");
+  } catch {
+    // ignore
+  }
+}
 
 /**
- * Sidebar form: full on wide screens, collapsed rail on work screens. Ctrl+B overrides it for
- * the screen the user is on; moving to another screen goes back to that screen's default.
+ * Sidebar form: full or collapsed rail. Only the user changes it (the button at the foot of the
+ * sidebar, or Ctrl+B); no screen opens or closes it. The choice is remembered between runs.
  */
 class SidebarState {
-  #override = $state<{ path: string; collapsed: boolean } | null>(null);
-
-  collapsed = $derived.by(() => {
-    if (this.#override?.path === router.path) return this.#override.collapsed;
-    return router.route?.layout === "work";
-  });
+  collapsed = $state(load());
 
   toggle() {
-    this.#override = { path: router.path, collapsed: !this.collapsed };
+    this.collapsed = !this.collapsed;
+    save(this.collapsed);
   }
 }
 
