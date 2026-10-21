@@ -8,16 +8,23 @@ interface LedgerSummary {
   id: string;
   name: string;
   lastOpened: string;
+  locked: boolean;
 }
+
+const MIN_PASSWORD = 6;
+const MAX_PASSWORD = 256;
 
 const MAX_NAME = 80;
 
 let ledgers: LedgerSummary[] = [
-  { id: "mock-1", name: "Pessoal", lastOpened: "2026-10-20T21:10:00Z" },
-  { id: "mock-2", name: "Família", lastOpened: "2026-10-12T09:30:00Z" },
+  { id: "mock-1", name: "Pessoal", lastOpened: "2026-10-20T21:10:00Z", locked: false },
+  { id: "mock-2", name: "Família", lastOpened: "2026-10-12T09:30:00Z", locked: false },
 ];
 let current: LedgerSummary | null = null;
 let nextId = 3;
+// Open passwords by ledger id, kept apart from the summaries like the Go side keeps the hash in
+// the ledger's meta. The mock compares plain text; the failure delay of the backend is instant here.
+const passwords = new Map<string, string>();
 
 /** A rejected call as Wails delivers it: an Error whose `cause` is the {code, params} payload. */
 function fail(code: string, params?: Record<string, unknown>): never {
@@ -35,6 +42,12 @@ function taken(name: string, exceptId = ""): boolean {
   return ledgers.some((l) => l.id !== exceptId && l.name.toLowerCase() === name.toLowerCase());
 }
 
+function checkNewPassword(password: string) {
+  const length = [...password].length;
+  if (length < MIN_PASSWORD) fail("ledger_password_too_short", { min: MIN_PASSWORD });
+  if (length > MAX_PASSWORD) fail("ledger_password_too_long", { max: MAX_PASSWORD });
+}
+
 function find(id: string): LedgerSummary {
   return ledgers.find((l) => l.id === id) ?? fail("ledger_not_found", { id });
 }
@@ -46,12 +59,13 @@ export const LedgerService = {
   Create: (name: string) => {
     const clean = cleanName(name);
     if (taken(clean)) fail("ledger_name_taken", { name: clean });
-    const created = { id: `mock-${nextId++}`, name: clean, lastOpened: "" };
+    const created = { id: `mock-${nextId++}`, name: clean, lastOpened: "", locked: false };
     ledgers.push(created);
     return ok(created);
   },
-  Open: (id: string) => {
+  Open: (id: string, password = "") => {
     const ledger = find(id);
+    if (ledger.locked && passwords.get(id) !== password) fail("ledger_password_invalid");
     ledger.lastOpened = new Date().toISOString();
     current = ledger;
     return ok(ledger);
@@ -74,6 +88,30 @@ export const LedgerService = {
     if (confirmName !== ledger.name) fail("confirmation_mismatch", { name: ledger.name });
     ledgers = ledgers.filter((l) => l.id !== id);
     return ok(undefined);
+  },
+  SetPassword: (id: string, password: string) => {
+    const ledger = find(id);
+    if (ledger.locked) fail("ledger_password_already_set");
+    checkNewPassword(password);
+    passwords.set(id, password);
+    ledger.locked = true;
+    return ok(ledger);
+  },
+  ChangePassword: (id: string, current: string, password: string) => {
+    const ledger = find(id);
+    if (!ledger.locked) fail("ledger_password_not_set");
+    if (passwords.get(id) !== current) fail("ledger_password_invalid");
+    checkNewPassword(password);
+    passwords.set(id, password);
+    return ok(ledger);
+  },
+  RemovePassword: (id: string, current: string) => {
+    const ledger = find(id);
+    if (!ledger.locked) fail("ledger_password_not_set");
+    if (passwords.get(id) !== current) fail("ledger_password_invalid");
+    passwords.delete(id);
+    ledger.locked = false;
+    return ok(ledger);
   },
   InspectLedgerFile: (path: string) => {
     if (path.endsWith("newer.db")) fail("schema_too_new", { found: 3, supported: 1 });

@@ -3,16 +3,20 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import BookOpen from "@lucide/svelte/icons/book-open";
+  import KeyRound from "@lucide/svelte/icons/key-round";
+  import Lock from "@lucide/svelte/icons/lock";
   import type { LedgerSummary } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { formatTimestampDate } from "$lib/format";
   import { ledgerState } from "$lib/ledger.svelte";
+  import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "$lib/ledgerPassword";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import PasswordField from "$lib/components/PasswordField.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
   // One dialog state per action; `error` is the translated message of the last failed attempt.
@@ -29,6 +33,25 @@
   let deleteOpen = $state(false);
   let deleteTyped = $state("");
   let deleteError = $state("");
+
+  // Open password (an app lock). "unlock" asks before opening a locked ledger; the others are the
+  // set / change / remove flow, which starts from the manage dialog when the ledger is locked.
+  // Passwords live only in these fields and are cleared as soon as a dialog closes.
+  let unlockTarget = $state<LedgerSummary | null>(null);
+  let unlockOpen = $state(false);
+  let unlockPassword = $state("");
+  let unlockError = $state("");
+  let unlockInput = $state<HTMLInputElement>();
+
+  let passwordTarget = $state<LedgerSummary | null>(null);
+  let manageOpen = $state(false);
+  let setOpen = $state(false);
+  let changeOpen = $state(false);
+  let removeOpen = $state(false);
+  let currentPassword = $state("");
+  let newPassword = $state("");
+  let repeatPassword = $state("");
+  let passwordError = $state("");
 
   let loadError = $state("");
 
@@ -88,7 +111,105 @@
     }
   }
 
+  function clearPasswords() {
+    unlockPassword = currentPassword = newPassword = repeatPassword = "";
+    unlockError = passwordError = "";
+  }
+
+  function startPassword(ledger: LedgerSummary) {
+    passwordTarget = ledger;
+    clearPasswords();
+    if (ledger.locked) manageOpen = true;
+    else setOpen = true;
+  }
+
+  function startChange() {
+    clearPasswords();
+    manageOpen = false;
+    changeOpen = true;
+  }
+
+  function startRemove() {
+    clearPasswords();
+    manageOpen = false;
+    removeOpen = true;
+  }
+
+  /** The message for a new password that is not acceptable yet, or "" when it is fine. */
+  function newPasswordProblem(): string {
+    switch (passwordProblem(newPassword, repeatPassword)) {
+      case "too_short":
+        return m.error_ledger_password_too_short({ min: String(MIN_PASSWORD_LENGTH) });
+      case "too_long":
+        return m.error_ledger_password_too_long({ max: String(MAX_PASSWORD_LENGTH) });
+      case "mismatch":
+        return m.ledger_password_mismatch();
+      default:
+        return "";
+    }
+  }
+
+  async function runPassword(action: (id: string) => Promise<unknown>, toast: string) {
+    if (!passwordTarget) return;
+    try {
+      await action(passwordTarget.id);
+      toasts.push({ title: toast, tone: "success" });
+      clearPasswords();
+    } catch (error) {
+      passwordError = errorMessage(error);
+      return false; // keep the dialog open
+    }
+  }
+
+  function setPassword() {
+    const problem = newPasswordProblem();
+    if (problem) {
+      passwordError = problem;
+      return false;
+    }
+    const name = passwordTarget?.name ?? "";
+    return runPassword((id) => ledgerState.setPassword(id, newPassword), m.toast_ledger_password_set({ name }));
+  }
+
+  function changePassword() {
+    const problem = newPasswordProblem();
+    if (problem) {
+      passwordError = problem;
+      return false;
+    }
+    const name = passwordTarget?.name ?? "";
+    return runPassword(
+      (id) => ledgerState.changePassword(id, currentPassword, newPassword),
+      m.toast_ledger_password_changed({ name }),
+    );
+  }
+
+  function removePassword() {
+    const name = passwordTarget?.name ?? "";
+    return runPassword((id) => ledgerState.removePassword(id, currentPassword), m.toast_ledger_password_removed({ name }));
+  }
+
+  async function unlock() {
+    if (!unlockTarget) return;
+    try {
+      await ledgerState.open(unlockTarget.id, unlockPassword);
+      unlockPassword = "";
+    } catch (error) {
+      // One generic message for any failure; the field is emptied and focused for another try.
+      unlockError = errorMessage(error);
+      unlockPassword = "";
+      unlockInput?.focus();
+      return false;
+    }
+  }
+
   async function open(ledger: LedgerSummary) {
+    if (ledger.locked) {
+      unlockTarget = ledger;
+      clearPasswords();
+      unlockOpen = true;
+      return;
+    }
     try {
       await ledgerState.open(ledger.id);
     } catch (error) {
@@ -121,13 +242,19 @@
         <li class="fp-card row">
           <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
           <div class="info">
-            <strong class="text-body-strong name">{ledger.name}</strong>
+            <strong class="text-body-strong name">
+              {ledger.name}
+              {#if ledger.locked}
+                <Lock class="fp-ico fp-ico--sm lock" aria-label={m.ledger_locked()} role="img" />
+              {/if}
+            </strong>
             <span class="text-caption fp-muted">
               {ledger.lastOpened
                 ? m.ledger_last_opened({ date: formatTimestampDate(ledger.lastOpened) })
                 : m.ledger_never_opened()}
             </span>
           </div>
+          <IconButton icon={KeyRound} label={m.ledger_password_named({ name: ledger.name })} onclick={() => startPassword(ledger)} />
           <IconButton icon={Pencil} label={m.ledger_rename_named({ name: ledger.name })} onclick={() => startRename(ledger)} />
           <IconButton icon={Trash2} label={m.ledger_delete_named({ name: ledger.name })} onclick={() => startDelete(ledger)} />
           <!-- The most recently opened ledger comes first and is the preselected one: it has focus. -->
@@ -205,7 +332,126 @@
   />
 </Dialog>
 
+<Dialog
+  bind:open={unlockOpen}
+  title={m.ledger_unlock_title({ name: unlockTarget?.name ?? "" })}
+  description={m.ledger_unlock_text()}
+  confirmLabel={m.ledger_unlock_confirm()}
+  confirmDisabled={!unlockPassword}
+  onconfirm={unlock}
+  oncancel={clearPasswords}
+>
+  <PasswordField
+    label={m.ledger_password_label()}
+    error={unlockError}
+    bind:value={unlockPassword}
+    bind:input={unlockInput}
+    oninput={() => (unlockError = "")}
+    data-autofocus
+  />
+</Dialog>
+
+<Dialog
+  bind:open={setOpen}
+  title={m.ledger_password_set_title({ name: passwordTarget?.name ?? "" })}
+  description={m.ledger_password_lock_note()}
+  confirmLabel={m.ledger_password_set_confirm()}
+  confirmDisabled={!newPassword || !repeatPassword}
+  onconfirm={setPassword}
+  oncancel={clearPasswords}
+>
+  <p class="fp-hint">{m.ledger_password_no_recovery()}</p>
+  <PasswordField
+    label={m.ledger_password_new()}
+    hint={m.ledger_password_hint({ min: String(MIN_PASSWORD_LENGTH) })}
+    bind:value={newPassword}
+    oninput={() => (passwordError = "")}
+    data-autofocus
+  />
+  <PasswordField
+    label={m.ledger_password_repeat()}
+    error={passwordError}
+    bind:value={repeatPassword}
+    oninput={() => (passwordError = "")}
+  />
+</Dialog>
+
+<Dialog
+  bind:open={manageOpen}
+  title={m.ledger_password_manage_title({ name: passwordTarget?.name ?? "" })}
+  description={m.ledger_password_manage_text()}
+  hideActions
+>
+  <p class="fp-hint">{m.ledger_password_lock_note()}</p>
+  <p class="fp-hint">{m.ledger_password_no_recovery()}</p>
+  <div class="dialog-actions">
+    <Button variant="quiet" onclick={() => (manageOpen = false)}>{m.action_close()}</Button>
+    <Button variant="secondary" onclick={startRemove}>{m.ledger_password_remove()}</Button>
+    <Button variant="primary" data-autofocus onclick={startChange}>{m.ledger_password_change()}</Button>
+  </div>
+</Dialog>
+
+<Dialog
+  bind:open={changeOpen}
+  title={m.ledger_password_change_title({ name: passwordTarget?.name ?? "" })}
+  description={m.ledger_password_no_recovery()}
+  confirmLabel={m.ledger_password_change()}
+  confirmDisabled={!currentPassword || !newPassword || !repeatPassword}
+  onconfirm={changePassword}
+  oncancel={clearPasswords}
+>
+  <PasswordField
+    label={m.ledger_password_current()}
+    bind:value={currentPassword}
+    oninput={() => (passwordError = "")}
+    data-autofocus
+  />
+  <PasswordField
+    label={m.ledger_password_new()}
+    hint={m.ledger_password_hint({ min: String(MIN_PASSWORD_LENGTH) })}
+    bind:value={newPassword}
+    oninput={() => (passwordError = "")}
+  />
+  <PasswordField
+    label={m.ledger_password_repeat()}
+    error={passwordError}
+    bind:value={repeatPassword}
+    oninput={() => (passwordError = "")}
+  />
+</Dialog>
+
+<Dialog
+  bind:open={removeOpen}
+  title={m.ledger_password_remove_title({ name: passwordTarget?.name ?? "" })}
+  description={m.ledger_password_remove_text()}
+  tone="danger"
+  confirmLabel={m.ledger_password_remove()}
+  confirmDisabled={!currentPassword}
+  onconfirm={removePassword}
+  oncancel={clearPasswords}
+>
+  <PasswordField
+    label={m.ledger_password_current()}
+    error={passwordError}
+    bind:value={currentPassword}
+    oninput={() => (passwordError = "")}
+    data-autofocus
+  />
+</Dialog>
+
 <style>
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  .name :global(.lock) {
+    display: inline-block;
+    vertical-align: -2px;
+    margin-left: var(--space-1);
+    color: var(--ink-muted);
+  }
   .picker {
     box-sizing: border-box;
     width: 100%;

@@ -22,10 +22,10 @@ class LedgerState {
     this.ledgers = (await LedgerService.List()) ?? [];
   }
 
-  async open(id: string) {
+  async open(id: string, password = "") {
     accountState.reset(); // never show the previous ledger's accounts
     tagState.reset();
-    this.current = await LedgerService.Open(id);
+    this.current = await LedgerService.Open(id, password);
   }
 
   /** Creates a ledger and opens it, like the "create" flow of the picker. */
@@ -39,6 +39,25 @@ class LedgerState {
     const renamed = await LedgerService.Rename(id, name);
     await this.refresh();
     return renamed;
+  }
+
+  /** Locks a ledger with an open password (an app lock: the file is not encrypted). */
+  async setPassword(id: string, password: string) {
+    const updated = await LedgerService.SetPassword(id, password);
+    await this.refresh();
+    return updated;
+  }
+
+  async changePassword(id: string, current: string, password: string) {
+    const updated = await LedgerService.ChangePassword(id, current, password);
+    await this.refresh();
+    return updated;
+  }
+
+  async removePassword(id: string, current: string) {
+    const updated = await LedgerService.RemovePassword(id, current);
+    await this.refresh();
+    return updated;
   }
 
   async remove(id: string, confirmName: string) {

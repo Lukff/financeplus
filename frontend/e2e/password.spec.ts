@@ -1,0 +1,141 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openLedger } from "./helpers";
+
+// The mock data lives in the page, so these tests never reload between steps.
+
+const PW = "senha-forte";
+
+async function switchLedger(page: Page, name = "Pessoal") {
+  await page.getByRole("button", { name: `Livro aberto: ${name}. Trocar de livro` }).click();
+  await expect(page.getByRole("heading", { name: "Qual livro vamos abrir?" })).toBeVisible();
+}
+
+async function lockPessoal(page: Page, password = PW) {
+  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  const dialog = page.getByRole("dialog", { name: /Proteger o livro “Pessoal” com senha/ });
+  await expect(dialog).toContainText("não é criptografado");
+  await expect(dialog).toContainText("Não existe recuperação de senha");
+  await dialog.getByLabel("Nova senha", { exact: true }).fill(password);
+  await dialog.getByLabel("Repita a nova senha").fill(password);
+  await dialog.getByRole("button", { name: "Definir senha" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+test("setting a password locks the ledger and opening it asks for the password", async ({ page }) => {
+  await openLedger(page);
+  await switchLedger(page);
+
+  // Validation happens before anything is sent.
+  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  let dialog = page.getByRole("dialog", { name: /Proteger o livro/ });
+  await dialog.getByLabel("Nova senha", { exact: true }).fill("123");
+  await dialog.getByLabel("Repita a nova senha").fill("123");
+  await dialog.getByRole("button", { name: "Definir senha" }).click();
+  await expect(dialog).toContainText("pelo menos 6 caracteres");
+  await dialog.getByLabel("Nova senha", { exact: true }).fill(PW);
+  await dialog.getByLabel("Repita a nova senha").fill("outra-senha");
+  await dialog.getByRole("button", { name: "Definir senha" }).click();
+  await expect(dialog).toContainText("As senhas não são iguais");
+  await dialog.getByLabel("Repita a nova senha").fill(PW);
+  await dialog.getByRole("button", { name: "Definir senha" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Senha definida no livro “Pessoal”")).toBeVisible();
+
+  // The lock icon shows on that ledger only.
+  const rowPessoal = page.locator("li.fp-card").filter({ hasText: "Pessoal" });
+  const rowFamilia = page.locator("li.fp-card").filter({ hasText: "Família" });
+  await expect(rowPessoal.getByRole("img", { name: "Protegido por senha" })).toBeVisible();
+  await expect(rowFamilia.getByRole("img", { name: "Protegido por senha" })).toHaveCount(0);
+
+  // Another ledger opens without being asked.
+  await page.getByRole("button", { name: "Abrir o livro Família" }).click();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+  await switchLedger(page, "Família");
+
+  // Opening the locked ledger asks for the password.
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  dialog = page.getByRole("dialog", { name: "Senha do livro “Pessoal”" });
+  const field = dialog.getByLabel("Senha", { exact: true });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("type", "password");
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toHaveCount(0);
+
+  // Show / hide.
+  await field.fill("abc");
+  await dialog.getByRole("button", { name: "Mostrar senha" }).click();
+  await expect(field).toHaveAttribute("type", "text");
+  await dialog.getByRole("button", { name: "Ocultar senha" }).click();
+  await expect(field).toHaveAttribute("type", "password");
+
+  // Wrong password: one generic message, the field is emptied and focused again.
+  await field.fill("senha-errada");
+  await field.press("Enter");
+  await expect(dialog.getByRole("alert")).toHaveText("Senha incorreta.");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toHaveCount(0);
+
+  // Right password, with Enter.
+  await field.fill(PW);
+  await field.press("Enter");
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+});
+
+test("changing the password needs the current one and replaces it", async ({ page }) => {
+  await openLedger(page);
+  await switchLedger(page);
+  await lockPessoal(page);
+
+  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  const manage = page.getByRole("dialog", { name: "Senha do livro “Pessoal”" });
+  await expect(manage).toContainText("não é criptografado");
+  await manage.getByRole("button", { name: "Trocar senha" }).click();
+
+  const dialog = page.getByRole("dialog", { name: /Trocar a senha do livro/ });
+  await dialog.getByLabel("Senha atual").fill("senha-errada");
+  await dialog.getByLabel("Nova senha", { exact: true }).fill("nova-senha-1");
+  await dialog.getByLabel("Repita a nova senha").fill("nova-senha-1");
+  await dialog.getByRole("button", { name: "Trocar senha" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Senha incorreta.");
+
+  await dialog.getByLabel("Senha atual").fill(PW);
+  await dialog.getByRole("button", { name: "Trocar senha" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Senha do livro “Pessoal” trocada")).toBeVisible();
+
+  // The old password no longer opens it; the new one does.
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  const unlock = page.getByRole("dialog", { name: "Senha do livro “Pessoal”" });
+  const field = unlock.getByLabel("Senha", { exact: true });
+  await field.fill(PW);
+  await field.press("Enter");
+  await expect(unlock.getByRole("alert")).toHaveText("Senha incorreta.");
+  await field.fill("nova-senha-1");
+  await field.press("Enter");
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+});
+
+test("removing the password needs the current one and unlocks the ledger", async ({ page }) => {
+  await openLedger(page);
+  await switchLedger(page);
+  await lockPessoal(page);
+
+  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  await page.getByRole("dialog", { name: "Senha do livro “Pessoal”" }).getByRole("button", { name: "Remover senha" }).click();
+
+  const dialog = page.getByRole("dialog", { name: /Remover a senha do livro/ });
+  await dialog.getByLabel("Senha atual").fill("senha-errada");
+  await dialog.getByRole("button", { name: "Remover senha" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Senha incorreta.");
+  await dialog.getByLabel("Senha atual").fill(PW);
+  await dialog.getByLabel("Senha atual").press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Senha do livro “Pessoal” removida")).toBeVisible();
+
+  const row = page.locator("li.fp-card").filter({ hasText: "Pessoal" });
+  await expect(row.getByRole("img", { name: "Protegido por senha" })).toHaveCount(0);
+
+  // Opens straight away, with no question.
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+});
