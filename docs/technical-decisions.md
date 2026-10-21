@@ -49,7 +49,7 @@
 - **Hashing:** stdlib `crypto/sha256` (sync manifest, import fingerprints).
 - **Credentials / secrets:** `zalando/go-keyring` for the optional remembered sync passphrase,
   one entry per ledger (keyed by ledger ID). Never stored in plain text, never in the sync folder.
-- **Ledger open password hashing:** Argon2id from `golang.org/x/crypto/argon2` *(Proposed)*.
+- **Ledger open password hashing:** Argon2id from `golang.org/x/crypto/argon2` *(Accepted 21/10/2026, M1-S13)*; only the `argon2` package is used (module `golang.org/x/crypto` v0.58.0). Parameters in *Open password as built* below.
 - **Encryption of sync snapshots: `filippo.io/age`** with a passphrase (scrypt) recipient
   *(Proposed)*. Small, audited, simple API, streams large files. Alternative: stdlib AES-GCM +
   Argon2id from `golang.org/x/crypto`, at the cost of designing the file format ourselves.
@@ -176,6 +176,40 @@ docs/
   exposing the ledger to the UI. **UI-only lock**: the database file is not encrypted; the UI
   says so. Local encryption at rest would require a different driver (SQLCipher) or whole-file
   encryption and is out of scope.
+
+### Open password as built *(M1-S13)*
+
+- **An app lock, not encryption.** The database file stays readable on disk; the UI says so and
+  says there is no recovery (a backup, or the file opened outside the app, is the only way back).
+- **Hash:** Argon2id, memory 64 MiB (65,536 KiB), time 3, threads 2, 16-byte random salt
+  (`crypto/rand`), 32-byte key. Stored in `meta` under `open_password_hash` as a PHC string,
+  `$argon2id$v=19$m=65536,t=3,p=2$<salt>$<key>` (unpadded base64). Salt and parameters travel
+  with the hash, so the parameters can be raised later: a verify reads them from the string
+  (bounded: absurd values from a tampered file are refused instead of allocating memory), and a
+  future change simply writes a new hash. No plaintext password is ever stored or logged.
+- **Verification:** `subtle.ConstantTimeCompare` over the derived key. Every failed check (wrong,
+  empty or missing password, on open, change or remove) returns the single code
+  `ledger_password_invalid` with no params, after a fixed 500 ms pause (`Manager.SetFailureDelay`;
+  tests inject a recorder or 0). No attempt counter or lockout: the pause is the only
+  back-off, which is enough for an app lock.
+- **Rules:** minimum 6 and maximum 256 characters (`ledger_password_too_short` /
+  `ledger_password_too_long`, params `min` / `max`); `ledger_password_already_set` and
+  `ledger_password_not_set` for set-on-locked and change/remove-on-unlocked. Change and remove
+  need the current password; set needs none (the ledger is unlocked).
+- **Where the check happens:** `Session.Open(ctx, id, password)` opens the file, reads the hash
+  from the connection's own `meta`, and closes it again without stamping last-opened when the
+  password fails, so nothing is exposed to the UI. The picker needs to know *before* opening
+  which ledgers are locked: `Manager.List` reads `open_password_hash` through a short-lived
+  **read-only** connection (`db.ReadMetaReadOnly`) and sets `Entry.Locked` / `LedgerSummary.locked`.
+  The flag is derived on every list and **never stored in `ledgers.json`**, so a rebuilt registry
+  is always right and the hash lives only in the ledger's `meta` (and its snapshots).
+- **Writes:** set, change and remove run in one DB transaction on the ledger's own connection (the
+  open one, or a short-lived one) and bump `meta.change_counter` like any other write, so sync
+  sees the ledger as changed. Passwords never cross ledgers: each check reads that ledger's own hash.
+- **Frontend:** the key icon in the picker row opens the set dialog (unlocked) or a manage dialog
+  with change / remove (locked); locked ledgers show a lock icon, and opening one asks for the
+  password in a dialog (show/hide toggle, Enter submits, one generic error, field cleared and
+  refocused). Fields are cleared when a dialog closes.
 
 ### Ledger mechanics as built *(M1-S3)*
 
@@ -564,3 +598,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **M1-S10 payees:** no schema change. `internal/textfold` (stdlib only) folds case, accents and whitespace; payee names are matched with it and the register text filter now uses it too (candidate rows filtered in Go, then the page is loaded by id). Payees are created on the fly by name (reused when the folded name exists). |
 | 21/10/2026 | **M1-S9 batch edit:** no schema change. `bookkeeping.BatchUpdate`/`BatchDelete` validate the whole batch before writing and refuse it as a whole with typed errors that carry `transaction_ids` and `count` (policy: refuse, never skip); batch reads (`db/batch.go`) load headers, splits and tags in chunks of 500 ids, so 10,000 rows stay fast. `SelectRegister` returns every id and the natural total of a register filter for "select all filtered". |
 | 21/10/2026 | **M1-S11 reconciliation:** no schema change (`splits.reconcile_state` / `reconcile_date` already existed). Reconcile sessions are **stateless**: `ReconcileStart` only reads and returns candidates; `ReconcileFinish` receives the marked split ids and revalidates everything inside the one write transaction. Rationale: no session table to migrate, sync or clean up, and a stale client cannot reconcile something that changed meanwhile. Statement balances and candidate amounts use the account's natural sign. Editing the account or amount of a reconciled split, or deleting its transaction, needs `confirmReconciled` on every path (simple edit, details editor, single delete, batch). |
+| 21/10/2026 | **M1-S13 open password:** decision accepted. Argon2id (64 MiB, t=3, p=2, 16-byte salt, 32-byte key) in PHC format in `meta.open_password_hash`; `golang.org/x/crypto` v0.58.0 added (argon2 only); generic `ledger_password_invalid` after a fixed 500 ms pause; `locked` derived from `meta` on each list through a read-only open, not stored in the registry. |
