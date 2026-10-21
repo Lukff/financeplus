@@ -78,3 +78,10 @@ export function centavosFromDigits(text: string): number | null {
   if (!digits) return null;
   return Math.min(Number(digits.slice(0, 16)), MAX_CENTAVOS);
 }
+
+const countFormat = new Intl.NumberFormat("pt-BR");
+
+/** A whole number for display, with thousands separators: 10001 -> "10.001". */
+export function formatCount(n: number): string {
+  return countFormat.format(n);
+}

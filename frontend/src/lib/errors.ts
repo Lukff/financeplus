@@ -82,6 +82,18 @@ const translators: Record<string, Translator> = {
   payee_name_taken: () => m.error_payee_name_taken(),
   payee_in_use: (p) => m.error_payee_in_use({ uses: String(p.uses) }),
   payee_merge_same: () => m.error_payee_merge_same(),
+  batch_empty: () => m.error_batch_empty(),
+  batch_too_large: (p) => m.error_batch_too_large({ max: String(p.max) }),
+  batch_no_changes: () => m.error_batch_no_changes(),
+  batch_tag_conflict: () => m.error_batch_tag_conflict(),
+  description_empty: () => m.error_description_empty(),
+  batch_not_found: (p) => m.error_batch_not_found({ count: String(p.count) }),
+  batch_not_posted: (p) => m.error_batch_not_posted({ count: String(p.count) }),
+  batch_not_simple: (p) => m.error_batch_not_simple({ count: String(p.count) }),
+  batch_counterpart_type: (p) => m.error_batch_counterpart_type({ count: String(p.count) }),
+  batch_tags_not_applicable: (p) => m.error_batch_tags_not_applicable({ count: String(p.count) }),
+  batch_tag_exclusive: (p) => m.error_batch_tag_exclusive({ count: String(p.count) }),
+  batch_reconciled: (p) => m.error_batch_reconciled({ count: String(p.count) }),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {

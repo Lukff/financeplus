@@ -32,6 +32,14 @@ describe("errorMessage", () => {
     expect(errorMessage({ code: "payee_in_use", params: { uses: 3 } })).toContain("3 lançamentos");
   });
 
+  it("translates the batch errors and says how many rows are affected", () => {
+    const codes = ["batch_empty", "batch_too_large", "batch_no_changes", "batch_tag_conflict", "description_empty", "batch_not_found", "batch_not_posted", "batch_not_simple", "batch_counterpart_type", "batch_tags_not_applicable", "batch_tag_exclusive", "batch_reconciled"];
+    for (const code of codes) {
+      expect(errorMessage({ code, params: { max: 50000, count: 7 } })).not.toBe(errorMessage({ code: "never_heard_of_it" }));
+    }
+    expect(errorMessage({ code: "batch_tags_not_applicable", params: { count: 7 } })).toContain("7");
+  });
+
   it("falls back for unknown codes and non-payload errors", () => {
     const fallback = errorMessage({ code: "never_heard_of_it" });
     expect(fallback).toBe(errorMessage(new Error("boom")));

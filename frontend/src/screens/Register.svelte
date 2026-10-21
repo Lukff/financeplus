@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Info from "@lucide/svelte/icons/info";
   import ListFilter from "@lucide/svelte/icons/list-filter";
@@ -7,8 +7,8 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { PayeeService, RegisterService } from "$bindings";
-  import type { RegisterEntry } from "$bindings";
+  import { BatchService, PayeeService, RegisterService, TransactionService } from "$bindings";
+  import type { RegisterEntry, RegisterQuery } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
@@ -17,6 +17,7 @@
   import type { PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { entryToForm, isTransferLine, pagesFor, visibleRange, type AccountRef } from "$lib/register";
+  import { allSelected, clampIndex, clickSelection, emptySelection, modsOf, selectAll, sumKnown, toggled, type SelectionState } from "$lib/selection";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -30,6 +31,8 @@
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
+  import BatchDeleteDialog from "./BatchDeleteDialog.svelte";
+  import BatchEditDialog from "./BatchEditDialog.svelte";
 
   interface Props {
     accountId: number;
@@ -43,6 +46,7 @@
 
   let { accountId, initialTagId, initialUncategorized = false, initialPayeeId }: Props = $props();
 
+  const HEAD = 30; // px; the sticky header row of the list
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
   const count = new Intl.NumberFormat("pt-BR");
@@ -103,23 +107,28 @@
   const range = $derived(visibleRange(scrollTop, viewport, ROW, total));
   const indexes = $derived(Array.from({ length: range.end - range.start }, (_, k) => range.start + k));
 
+  /** The service query for the current filters. */
+  function queryFor(limit: number, offset: number): RegisterQuery {
+    return {
+      accountId,
+      dateFrom,
+      dateTo,
+      text: debouncedText,
+      amountMin,
+      amountMax,
+      tagId: onlyUncategorized ? null : (tagIds[0] ?? null),
+      uncategorized: onlyUncategorized,
+      payeeId: payeeFilter?.id ?? null,
+      limit,
+      offset,
+    };
+  }
+
   async function loadPage(page: number, gen: number) {
     if (inflight.has(page)) return;
     inflight.add(page);
     try {
-      const result = await RegisterService.List({
-        accountId,
-        dateFrom,
-        dateTo,
-        text: debouncedText,
-        amountMin,
-        amountMax,
-        tagId: onlyUncategorized ? null : (tagIds[0] ?? null),
-        uncategorized: onlyUncategorized,
-        payeeId: payeeFilter?.id ?? null,
-        limit: PAGE,
-        offset: page * PAGE,
-      });
+      const result = await RegisterService.List(queryFor(PAGE, page * PAGE));
       if (gen !== generation) return; // the filters changed meanwhile
       pages = new Map(pages).set(page, result.entries ?? []);
       total = result.total;
@@ -164,7 +173,10 @@
       lastKey = key;
       lastSaved = saved;
       accountState.refresh().catch(() => {});
-      reload(keyChanged);
+      if (keyChanged) selection = emptySelection;
+      reload(keyChanged).then(() => {
+        if (!keyChanged) pruneSelection();
+      });
     });
   });
 
@@ -174,6 +186,194 @@
     void range.end;
     untrack(ensure);
   });
+
+  // Multi-selection. The ids are what is selected; rows are positions in register order, so a
+  // range works even over rows that are not loaded (the ordered ids come from the backend).
+  let selection = $state.raw<SelectionState>(emptySelection);
+  let selTotal = $state<number | null>(0);
+  /** Every id matching the filters, in order, with their total; refreshed after each reload. */
+  let everything: { generation: number; ids: number[]; total: number } | null = null;
+  let summarySeq = 0;
+  let batchEditOpen = $state(false);
+  let batchDeleteOpen = $state(false);
+
+  async function loadEverything() {
+    if (everything && everything.generation === generation) return everything;
+    const gen = generation;
+    const result = await RegisterService.SelectAll(queryFor(1, 0));
+    const loaded = { generation: gen, ids: result.transactionIds ?? [], total: result.total };
+    if (gen === generation) everything = loaded;
+    return loaded;
+  }
+
+  const selectedCount = $derived(selection.ids.size);
+  const everythingSelected = $derived(total > 0 && selectedCount === total);
+
+  /** The live total: summed from the loaded rows when it can be, asked of the backend otherwise. */
+  $effect(() => {
+    const ids = selection.ids;
+    void pages;
+    untrack(() => {
+      if (ids.size === 0) {
+        selTotal = 0;
+        return;
+      }
+      const amounts = new Map<number, number>();
+      for (const rows of pages.values()) for (const e of rows) amounts.set(e.transactionId, e.amount);
+      const known = sumKnown(ids, amounts);
+      if (known.unknown.length === 0) {
+        selTotal = known.total;
+        return;
+      }
+      if (everything && everything.generation === generation && allSelected(ids, everything.ids)) {
+        selTotal = everything.total;
+        return;
+      }
+      selTotal = null;
+      const seq = ++summarySeq;
+      BatchService.Summary(accountId, [...ids]).then(
+        (summary) => {
+          if (seq === summarySeq) selTotal = summary.total;
+        },
+        () => {
+          if (seq === summarySeq) selTotal = null;
+        },
+      );
+    });
+  });
+
+  /** After a reload without a filter change: forget selected rows that no longer exist. */
+  async function pruneSelection() {
+    if (selection.ids.size === 0) return;
+    try {
+      const all = await loadEverything();
+      const present = new Set(all.ids);
+      const kept = [...selection.ids].filter((id) => present.has(id));
+      if (kept.length !== selection.ids.size) selection = { ids: new Set(kept), anchor: null };
+    } catch {
+      // the list shows its own load error
+    }
+  }
+
+  async function pick(index: number, entry: RegisterEntry, event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">) {
+    const mods = modsOf(event);
+    let ordered: number[] | null = null;
+    if (mods.shift && selection.anchor !== null) {
+      try {
+        ordered = (await loadEverything()).ids;
+      } catch (error) {
+        toasts.push({ title: errorMessage(error), tone: "error" });
+        return;
+      }
+    }
+    selection = clickSelection(selection, index, entry.transactionId, mods, ordered);
+  }
+
+  async function selectEverything() {
+    try {
+      const all = await loadEverything();
+      selection = selectAll(all.ids);
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+  }
+
+  function clearSelection() {
+    selection = emptySelection;
+  }
+
+  function onrowclick(event: MouseEvent, index: number, entry: RegisterEntry) {
+    const mods = modsOf(event);
+    if (mods.shift || mods.toggle || selectedCount > 0) {
+      event.preventDefault();
+      pick(index, entry, event);
+    } else {
+      openDetails(entry);
+    }
+  }
+
+  /** Scrolls the row into the visible part of the list and moves focus to it. */
+  async function focusRow(index: number) {
+    if (!scroller) return;
+    const top = index * ROW;
+    if (top < scroller.scrollTop) scroller.scrollTop = top;
+    else if (HEAD + top + ROW > scroller.scrollTop + viewport) scroller.scrollTop = HEAD + top + ROW - viewport;
+    scrollTop = scroller.scrollTop;
+    await tick();
+    scroller.querySelector<HTMLElement>(`[data-index="${index}"]`)?.focus();
+  }
+
+  async function onlistkeydown(event: KeyboardEvent) {
+    if (event.defaultPrevented) return;
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const row = target?.closest<HTMLElement>("[data-index]") ?? null;
+    // Inside a field or button of a row only Esc applies; the rest keeps its own meaning.
+    if (target && target !== row && target !== scroller && ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) && event.key !== "Escape") return;
+    const mod = event.ctrlKey || event.metaKey;
+    if (event.key === "Escape" && selectedCount > 0) {
+      event.preventDefault();
+      clearSelection();
+      return;
+    }
+    if (mod && event.key.toLowerCase() === "a" && !event.altKey) {
+      event.preventDefault();
+      selectEverything();
+      return;
+    }
+    if (event.key === "Delete" && selectedCount > 0) {
+      event.preventDefault();
+      batchDeleteOpen = true;
+      return;
+    }
+    if (!row || target !== row) return;
+    const index = Number(row.dataset.index);
+    const entry = pages.get(Math.floor(index / PAGE))?.[index % PAGE];
+    if (event.key === "Enter" && entry) {
+      event.preventDefault();
+      openDetails(entry);
+    } else if (event.key === " " && entry) {
+      event.preventDefault();
+      pick(index, entry, event);
+    } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !mod) {
+      event.preventDefault();
+      const next = clampIndex(index, event.key === "ArrowDown" ? 1 : -1, total);
+      if (event.shiftKey && entry) {
+        try {
+          const all = (await loadEverything()).ids;
+          const base = selection.anchor === null ? clickSelection(selection, index, entry.transactionId, { shift: false, toggle: false }, null) : selection;
+          selection = clickSelection(base, next, all[next], { shift: true, toggle: false }, all);
+        } catch (error) {
+          toasts.push({ title: errorMessage(error), tone: "error" });
+        }
+      }
+      focusRow(next);
+    }
+  }
+
+  function removeFromSelection(ids: number[]) {
+    let rest: ReadonlySet<number> = selection.ids;
+    for (const id of ids) if (rest.has(id)) rest = toggled(rest, id);
+    selection = { ids: rest, anchor: null };
+  }
+
+  /** "20/10/2026 · Almoço" for a refusal message: from the loaded rows, or looked up. */
+  async function describeTx(id: number): Promise<string> {
+    for (const rows of pages.values()) {
+      const hit = rows.find((e) => e.transactionId === id);
+      if (hit) return m.batch_offender({ date: formatDate(hit.date), description: label(hit) });
+    }
+    try {
+      const tx = await TransactionService.Get(id);
+      return m.batch_offender({ date: formatDate(tx.date), description: tx.description || m.register_untitled() });
+    } catch {
+      return m.batch_offender_unknown({ id: String(id) });
+    }
+  }
+
+  function batchApplied() {
+    selection = emptySelection;
+    quickEntry.saved++; // reloads this list and the balances
+  }
 
   const account = $derived(accountState.list.find((a) => a.id === accountId));
   const accountRef = $derived<AccountRef>({ id: accountId, type: account?.type ?? "asset", root: false });
@@ -214,14 +414,6 @@
     txDetails.show({ transactionId: entry.transactionId });
   }
 
-  // A click or Enter on the row opens the details; the action buttons keep their own behavior.
-  function onrowkeydown(event: KeyboardEvent, entry: RegisterEntry) {
-    if (event.key === "Enter" && event.target === event.currentTarget) {
-      event.preventDefault();
-      openDetails(entry);
-    }
-  }
-
   function newEntry() {
     quickEntry.show({ accountId });
   }
@@ -243,6 +435,7 @@
       return false;
     }
     toasts.push({ title: m.register_deleted(), tone: "success" });
+    removeFromSelection([deleteTarget.transactionId]);
     quickEntry.saved++; // reloads this list and the balances
     return true;
   }
@@ -338,6 +531,22 @@
         {/if}
       </div>
     {:else}
+      {#if selectedCount > 0}
+        <div class="fp-batchbar bar" role="region" aria-label={m.batch_bar_label()}>
+          <strong data-testid="batch-count">{selectedCount === 1 ? m.batch_selected_one() : m.batch_selected({ count: count.format(selectedCount) })}</strong>
+          <span
+            class="fp-batchbar-total"
+            data-testid="batch-total"
+            aria-label={selTotal === null ? undefined : m.batch_total_aria({ total: formatBRL(selTotal) })}
+          >{selTotal === null ? m.batch_total_calculating() : formatBRL(selTotal)}</span>
+          {#if !everythingSelected}
+            <button type="button" onclick={selectEverything}>{m.batch_select_all({ count: count.format(total) })}</button>
+          {/if}
+          <button type="button" onclick={() => (batchEditOpen = true)}>{m.batch_edit()}</button>
+          <button type="button" onclick={() => (batchDeleteOpen = true)}>{m.batch_delete()}</button>
+          <button type="button" onclick={clearSelection}>{m.batch_clear()}</button>
+        </div>
+      {/if}
       <p class="fp-muted total" aria-live="polite">
         {#if loadedOnce}
           {total === 1 ? m.register_count_one() : m.register_count({ count: count.format(total) })}
@@ -346,7 +555,7 @@
         {/if}
       </p>
       <!-- A scrollable region must be reachable by keyboard to scroll with the arrow keys. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div
         class="scroller fp-card"
         role="region"
@@ -355,9 +564,22 @@
         bind:this={scroller}
         bind:clientHeight={viewport}
         onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
+        onkeydown={onlistkeydown}
       >
         <div class="fp-table" role="table" aria-rowcount={total + 1}>
           <div class="fp-tr fp-tr--head head" role="row">
+            <span role="columnheader" class="check">
+              <input
+                type="checkbox"
+                aria-label={m.register_select_all_aria()}
+                checked={everythingSelected}
+                indeterminate={selectedCount > 0 && !everythingSelected}
+                onclick={(event) => {
+                  if (everythingSelected) clearSelection();
+                  else selectEverything();
+                }}
+              />
+            </span>
             <span role="columnheader">{m.register_col_date()}</span>
             <span role="columnheader">{m.register_col_time()}</span>
             <span role="columnheader">{m.register_col_description()}</span>
@@ -373,17 +595,29 @@
               <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div
-                class={["fp-tr fp-tr--body row", entry && "clickable"]}
+                class={["fp-tr fp-tr--body row", entry && "clickable", entry && selection.ids.has(entry.transactionId) && "fp-tr--selected"]}
                 role="row"
                 tabindex={entry ? 0 : undefined}
+                data-index={i}
                 aria-rowindex={i + 2}
+                aria-selected={entry ? selection.ids.has(entry.transactionId) : undefined}
                 style:top="{i * ROW}px"
                 style:height="{ROW}px"
-                onclick={entry ? () => openDetails(entry) : undefined}
-                onkeydown={entry ? (event) => onrowkeydown(event, entry) : undefined}
+                onclick={entry ? (event) => onrowclick(event, i, entry) : undefined}
               >
                 {#if entry}
                   {@const form = formFor(entry)}
+                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
+                  <span role="cell" class="check" onclick={(event) => event.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={m.register_select_row_aria({ description: label(entry) })}
+                      checked={selection.ids.has(entry.transactionId)}
+                      onclick={(event) => {
+                        pick(i, entry, event);
+                      }}
+                    />
+                  </span>
                   <span role="cell" class="fp-tnum">{formatDate(entry.date)}</span>
                   <span role="cell" class="fp-muted fp-tnum">{entry.time}</span>
                   <span role="cell" class="desc" title={entry.notes || undefined}>
@@ -440,6 +674,17 @@
     {/if}
   {/if}
 </section>
+
+<BatchEditDialog
+  bind:open={batchEditOpen}
+  {accountId}
+  ids={[...selection.ids]}
+  describe={describeTx}
+  onapplied={batchApplied}
+  onexclude={removeFromSelection}
+/>
+
+<BatchDeleteDialog bind:open={batchDeleteOpen} ids={[...selection.ids]} total={selTotal} describe={describeTx} onapplied={batchApplied} />
 
 <Dialog
   bind:open={deleteOpen}
@@ -522,12 +767,28 @@
     margin: 0;
     font-size: 12.5px;
   }
+  .bar {
+    align-self: flex-start;
+    flex-wrap: wrap;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+  }
+  .check input {
+    cursor: pointer;
+  }
+  .row {
+    user-select: none;
+  }
   .scroller {
     flex: 1;
     min-height: 0;
     overflow: auto;
     padding: 0;
-    --cols: 92px 52px minmax(0, 1fr) minmax(0, 240px) minmax(0, 170px) 120px 120px 100px;
+    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 100px;
   }
   .head {
     position: sticky;

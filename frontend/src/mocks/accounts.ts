@@ -402,9 +402,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
     offset: number;
   }
 
-  const RegisterService = {
-    List: (q: RegisterQuery) => {
-      if (q.limit < 1 || q.limit > 500 || q.offset < 0) fail("invalid_register_page", { limit: q.limit, offset: q.offset });
+  /** Every register line matching the filters (not just a page), newest first. */
+  function registerRows(q: RegisterQuery) {
       const list = store();
       const account = byId(list, q.accountId);
       const text = foldName(q.text);
@@ -449,7 +448,20 @@ export function createAccountBackend(ledgerId: () => string | null) {
             (!q.uncategorized || e.uncategorized),
         )
         .map(({ tagIds: _tagIds, ...entry }) => entry);
+      return all;
+  }
+
+  const RegisterService = {
+    List: (q: RegisterQuery) => {
+      if (q.limit < 1 || q.limit > 500 || q.offset < 0) fail("invalid_register_page", { limit: q.limit, offset: q.offset });
+      const all = registerRows(q);
       return ok({ entries: all.slice(q.offset, q.offset + q.limit), total: all.length });
+    },
+
+    /** Every id matching the filters (limit and offset ignored) and the total of their Amount column. */
+    SelectAll: (q: RegisterQuery) => {
+      const all = registerRows(q);
+      return ok({ transactionIds: all.map((e) => e.transactionId), count: all.length, total: all.reduce((sum, e) => sum + e.amount, 0) });
     },
 
     Update: (transactionId: number, input: EntryInput) => {
@@ -478,6 +490,172 @@ export function createAccountBackend(ledgerId: () => string | null) {
       apply(tx, -1);
       txStores.set(ledgerId()!, txs().filter((t) => t !== tx));
       return ok(undefined);
+    },
+  };
+
+
+  // Same rules as bookkeeping.BatchUpdate / BatchDelete: validate the whole batch, then write.
+  const MAX_BATCH = 50000;
+  const taggable = (type: string) => type === "income" || type === "expense";
+  const classOf = (type: string) => (taggable(type) ? type : "real");
+
+  /** A refusal that names transactions: up to 50 ids and how many there are in all. */
+  const refuse = (code: string, ids: number[]): never => fail(code, { transaction_ids: ids.slice(0, 50), count: ids.length });
+
+  function batchTxs(rawIds: number[]): { ids: number[]; found: MockTx[] } {
+    const ids = [...new Set(rawIds)];
+    if (ids.length === 0) fail("batch_empty");
+    if (ids.length > MAX_BATCH) fail("batch_too_large", { max: MAX_BATCH, count: ids.length });
+    const all = new Map(txs().map((t) => [t.id, t]));
+    const missing = ids.filter((id) => !all.has(id));
+    if (missing.length) refuse("batch_not_found", missing);
+    return { ids, found: ids.map((id) => all.get(id)!) };
+  }
+
+  interface BatchInput extends PayeeInput {
+    category: { tagId: number } | null;
+    addTagIds: number[] | null;
+    removeTagIds: number[] | null;
+    counterpart: { registerAccountId: number; accountId: number } | null;
+    date: string;
+    description: string;
+    confirmReconciled: boolean;
+  }
+
+  /** The split tag ids after the changes; null when an exclusive group would get two tags. */
+  function applyTags(current: number[], input: BatchInput): number[] | null {
+    let set = [...current];
+    if (input.category) {
+      set = set.filter((id) => !tags.meta(id).category);
+      if (input.category.tagId) set.push(input.category.tagId);
+    }
+    set = set.filter((id) => !(input.removeTagIds ?? []).includes(id));
+    for (const id of input.addTagIds ?? []) if (!set.includes(id)) set.push(id);
+    const seen = new Set<number>();
+    for (const id of set) {
+      const meta = tags.meta(id);
+      if (meta.exclusive) {
+        if (seen.has(meta.groupId)) return null;
+        seen.add(meta.groupId);
+      }
+    }
+    return set.sort((a, b) => a - b);
+  }
+
+  const BatchService = {
+    Update: (rawIds: number[], input: BatchInput) => {
+      const { ids, found } = batchTxs(rawIds ?? []);
+      const add = input.addTagIds ?? [];
+      const remove = input.removeTagIds ?? [];
+      const hasPayee = (input.payeeId ?? null) !== null || !!(input.payeeName ?? "");
+      if (!input.category && !add.length && !remove.length && !input.counterpart && !input.date && !input.description && !hasPayee) fail("batch_no_changes");
+      if (input.date && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
+      if (input.description && !input.description.trim()) fail("description_empty");
+      if (input.counterpart && input.counterpart.accountId === input.counterpart.registerAccountId) {
+        fail("entry_same_account", { account_id: input.counterpart.accountId });
+      }
+
+      // Tag checks (the order mirrors checkBatchTags).
+      if (input.category?.tagId && !tags.meta(input.category.tagId).category) fail("tag_not_category", { tag_id: input.category.tagId });
+      const perGroup = new Map<number, number>();
+      for (const id of new Set(add)) {
+        const meta = tags.meta(id);
+        if (meta.category) fail("tag_is_category", { tag_id: id });
+        perGroup.set(meta.groupId, (perGroup.get(meta.groupId) ?? 0) + 1);
+        if (meta.exclusive && perGroup.get(meta.groupId)! > 1) fail("tag_exclusive_violation", { group_id: meta.groupId, tag_id: id });
+      }
+      for (const id of remove) {
+        if (tags.meta(id).category) fail("tag_is_category", { tag_id: id });
+        if (add.includes(id)) fail("batch_tag_conflict", { tag_id: id });
+      }
+
+      const list = store();
+      let target: MockAccount | undefined;
+      if (input.counterpart) {
+        target = byId(list, input.counterpart.accountId);
+        if (target.placeholder) fail("placeholder_account", { account_id: target.id });
+        if (target.closed) fail("account_closed", { account_id: target.id });
+        byId(list, input.counterpart.registerAccountId);
+      }
+
+      const tagChange = !!input.category || add.length > 0 || remove.length > 0;
+      const noTagSplit: number[] = [];
+      const exclusive: number[] = [];
+      const notSimple: number[] = [];
+      const badType: number[] = [];
+      const reconciled: number[] = [];
+      const tagWrites: [MockSplit, number[]][] = [];
+      const moves: [MockTx, MockSplit][] = [];
+      for (const tx of found) {
+        if (tagChange) {
+          const own = tx.splits.filter((s) => taggable(byId(list, s.accountId).type));
+          for (const s of own) {
+            const final = applyTags(s.tagIds, input);
+            if (!final) {
+              exclusive.push(tx.id);
+              break;
+            }
+            tagWrites.push([s, final]);
+          }
+          if (!own.length && ((input.category?.tagId ?? 0) > 0 || add.length > 0)) noTagSplit.push(tx.id);
+        }
+        if (input.counterpart && target) {
+          const reg = tx.splits.find((s) => s.accountId === input.counterpart!.registerAccountId);
+          const other = tx.splits.find((s) => s !== reg);
+          if (tx.splits.length !== 2 || !reg || !other || other.accountId === reg.accountId) notSimple.push(tx.id);
+          else if (classOf(byId(list, other.accountId).type) !== classOf(target.type)) badType.push(tx.id);
+          else if (other.accountId !== target.id) {
+            if (other.reconcile === "reconciled") reconciled.push(tx.id);
+            moves.push([tx, other]);
+          }
+        }
+      }
+      if (noTagSplit.length) refuse("batch_tags_not_applicable", noTagSplit);
+      if (exclusive.length) refuse("batch_tag_exclusive", exclusive);
+      if (notSimple.length) refuse("batch_not_simple", notSimple);
+      if (badType.length) refuse("batch_counterpart_type", badType);
+      if (reconciled.length && !input.confirmReconciled) refuse("batch_reconciled", reconciled);
+
+      // Nothing can fail from here on: write.
+      const payeeId = payees.resolve(input);
+      for (const tx of found) {
+        if (input.date) tx.date = input.date;
+        if (input.description) tx.description = input.description.trim().replace(/\s+/g, " ");
+        if (payeeId !== undefined) tx.payeeId = payeeId;
+      }
+      for (const [tx, split] of moves) {
+        apply(tx, -1);
+        split.accountId = target!.id;
+        split.reconcile = "none";
+        apply(tx, 1);
+      }
+      for (const [split, final] of tagWrites) split.tagIds = final;
+      return ok({ count: ids.length });
+    },
+
+    Delete: (rawIds: number[], confirmReconciled: boolean) => {
+      const { ids, found } = batchTxs(rawIds ?? []);
+      const reconciled = found.filter((t) => t.splits.some((s) => s.reconcile === "reconciled")).map((t) => t.id);
+      if (reconciled.length && !confirmReconciled) refuse("batch_reconciled", reconciled);
+      for (const tx of found) apply(tx, -1);
+      const gone = new Set(ids);
+      txStores.set(ledgerId()!, txs().filter((t) => !gone.has(t.id)));
+      return ok({ count: ids.length });
+    },
+
+    Summary: (accountId: number, rawIds: number[]) => {
+      const account = byId(store(), accountId);
+      const ids = [...new Set(rawIds ?? [])];
+      const all = new Map(txs().map((t) => [t.id, t]));
+      let raw = 0;
+      let count = 0;
+      for (const id of ids) {
+        const own = all.get(id)?.splits.filter((s) => s.accountId === accountId) ?? [];
+        if (!own.length) continue;
+        count++;
+        raw += own.reduce((sum, s) => sum + s.raw, 0);
+      }
+      return ok({ count, missing: ids.length - count, total: naturalSign(account.type, raw) });
     },
   };
 
@@ -612,5 +790,5 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   const PayeeService = payees.service;
 
-  return { AccountService, EntryService, PayeeService, RegisterService, TagService, TransactionService, markReconciled };
+  return { AccountService, BatchService, EntryService, PayeeService, RegisterService, TagService, TransactionService, markReconciled };
 }

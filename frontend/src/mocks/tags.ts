@@ -306,5 +306,18 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
     },
   };
 
-  return { service, entryTagIds, describe, descendants, ref, isCategory: (id: number) => group(store(), tag(store(), id).groupId).kind === "category" };
+  return {
+    service,
+    entryTagIds,
+    describe,
+    descendants,
+    ref,
+    isCategory: (id: number) => group(store(), tag(store(), id).groupId).kind === "category",
+    /** The group facts the batch rules need; fails with tag_not_found like the core. */
+    meta: (id: number) => {
+      const t = tag(store(), id);
+      const g = group(store(), t.groupId);
+      return { groupId: g.id, exclusive: g.exclusive, category: g.kind === "category" };
+    },
+  };
 }
