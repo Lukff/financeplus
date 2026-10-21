@@ -64,3 +64,17 @@ export function formatMonthShort(iso: string): string {
 export function formatMonthLong(iso: string): string {
   return monthLong.format(parseISODate(iso));
 }
+
+/** Largest amount the money field accepts, in centavos (matches the Go core's limit). */
+export const MAX_CENTAVOS = 1_000_000_000_000_000;
+
+/**
+ * Reads what the user typed or pasted into a money field as centavos, the way the field works: only
+ * the digits count and they fill from the right, so "1234" is 12,34 and "R$ 1.234,56" is 1234,56.
+ * Returns null when there are no digits, and clamps to the Go core's limit.
+ */
+export function centavosFromDigits(text: string): number | null {
+  const digits = text.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  if (!digits) return null;
+  return Math.min(Number(digits.slice(0, 16)), MAX_CENTAVOS);
+}

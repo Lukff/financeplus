@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBRL, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate } from "./format";
+import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate } from "./format";
 
 const nb = " ";
 
@@ -49,5 +49,24 @@ describe("dates", () => {
 
   it("rejects malformed input", () => {
     expect(() => formatDate("20/10/2026")).toThrow(RangeError);
+  });
+});
+
+describe("centavosFromDigits", () => {
+  it.each([
+    ["", null],
+    ["abc", null],
+    ["0", 0],
+    ["5", 5],
+    ["1234", 1234],
+    ["R$ 1.234,56", 123456],
+    ["1234.56", 123456],
+    ["007", 7],
+  ])("reads %j", (text, expected) => {
+    expect(centavosFromDigits(text)).toBe(expected);
+  });
+
+  it("clamps to the core limit", () => {
+    expect(centavosFromDigits("9".repeat(20))).toBe(MAX_CENTAVOS);
   });
 });

@@ -11,6 +11,7 @@
   import Sidebar from "$lib/components/Sidebar.svelte";
   import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
   import ToastHost from "$lib/components/ToastHost.svelte";
+  import Accounts from "./screens/Accounts.svelte";
   import DevComponents from "./screens/DevComponents.svelte";
   import LedgerPicker from "./screens/LedgerPicker.svelte";
   import Placeholder from "./screens/Placeholder.svelte";
@@ -86,6 +87,8 @@
     <main class={route?.layout === "work" ? "work" : "wide"}>
       {#if showDev}
         <DevComponents />
+      {:else if route?.id === "accounts"}
+        <Accounts />
       {:else if route}
         {#key route.id}
           <Placeholder {route} />

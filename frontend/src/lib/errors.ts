@@ -31,6 +31,18 @@ const translators: Record<string, Translator> = {
   confirmation_mismatch: () => m.error_confirmation_mismatch(),
   ledger_in_use: () => m.error_ledger_in_use(),
   no_ledger_open: () => m.error_no_ledger_open(),
+  account_name_empty: () => m.error_account_name_empty(),
+  account_name_too_long: (p) => m.error_account_name_too_long({ max: String(p.max) }),
+  account_name_taken: () => m.error_account_name_taken(),
+  root_account_fixed: () => m.error_root_account_fixed(),
+  account_type_mismatch: () => m.error_account_type_mismatch(),
+  account_cycle: () => m.error_account_cycle(),
+  account_has_splits: () => m.error_account_has_splits(),
+  account_has_children: () => m.error_account_has_children(),
+  account_balance_not_zero: () => m.error_account_balance_not_zero(),
+  account_has_open_children: () => m.error_account_has_open_children(),
+  opening_balance_not_allowed: () => m.error_opening_balance_not_allowed(),
+  unknown_account_kind: () => m.error_unknown_account_kind(),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {

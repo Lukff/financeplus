@@ -1,3 +1,5 @@
+import { createAccountService } from "./accounts";
+
 // In-memory stand-ins for the generated Wails bindings (frontend/bindings), selected with
 // VITE_MOCK_BINDINGS=1 (see vite.config.ts). They follow the Go services' behavior closely
 // enough to run the UI in a plain browser: same method names, same {code, params} errors.
@@ -79,6 +81,8 @@ export const LedgerService = {
     return ok({ ledgerId: "mock-file", name: "Arquivo de exemplo", schemaVersion: 1 });
   },
 };
+
+export const AccountService = createAccountService(() => current?.id ?? null);
 
 export const AppService = {
   Version: () => ok("mock"),

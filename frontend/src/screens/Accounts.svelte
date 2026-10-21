@@ -1,0 +1,197 @@
+<script lang="ts">
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Wallet from "@lucide/svelte/icons/wallet";
+  import type { AccountView } from "$bindings";
+  import { accountIcon, displayName, rootLabel, rootTerm, type AccountType } from "$lib/accounts";
+  import { accountState } from "$lib/accounts.svelte";
+  import { errorMessage } from "$lib/errors";
+  import { formatBRL } from "$lib/format";
+  import { m } from "$lib/paraglide/messages";
+  import Button from "$lib/components/Button.svelte";
+  import EmptyState from "$lib/components/EmptyState.svelte";
+  import IconButton from "$lib/components/IconButton.svelte";
+  import AccountEditDialog from "./AccountEditDialog.svelte";
+  import NewAccountDialog from "./NewAccountDialog.svelte";
+
+  let advanced = $state(false);
+  let showHidden = $state(false);
+  let loadError = $state("");
+
+  let newOpen = $state(false);
+  let editOpen = $state(false);
+  let editTarget = $state<AccountView | null>(null);
+
+  $effect(() => {
+    accountState.refresh().catch((error) => (loadError = errorMessage(error)));
+  });
+
+  // Plain view: what I have and what I owe. The advanced view adds the accounting roots.
+  const types = $derived<AccountType[]>(advanced ? ["asset", "liability", "income", "expense", "equity"] : ["asset", "liability"]);
+
+  /** An account shows unless it (or an ancestor) is hidden or closed and "show hidden" is off. */
+  const visibleIds = $derived.by(() => {
+    const out = new Set<number>();
+    const off = new Set<number>();
+    for (const a of accountState.list) {
+      const parentOff = off.has(a.parentId);
+      if (parentOff || (!showHidden && (a.hidden || a.closed))) off.add(a.id);
+      else out.add(a.id);
+    }
+    return out;
+  });
+
+  const sections = $derived(
+    types.map((type) => {
+      const all = accountState.list;
+      const root = all.find((a) => a.root && a.type === type);
+      const items = all.filter((a) => !a.root && a.type === type && visibleIds.has(a.id));
+      return { type, root, items };
+    }),
+  );
+
+  const hasAccounts = $derived(accountState.list.some((a) => !a.root));
+
+  function startEdit(account: AccountView) {
+    editTarget = account;
+    editOpen = true;
+  }
+
+  function note(account: AccountView): string {
+    if (account.type === "liability" && !account.placeholder && account.balance > 0) return m.accounts_owed();
+    if (account.type === "asset" && !account.placeholder && account.balance < 0) return m.accounts_overdrawn();
+    return "";
+  }
+</script>
+
+<section class="screen">
+  <header>
+    <h1 class="text-title-2">{m.accounts_title()}</h1>
+    <div class="fp-row tools">
+      <label class="fp-check"><input type="checkbox" bind:checked={showHidden} />{m.accounts_show_hidden()}</label>
+      <label class="fp-check"><input type="checkbox" bind:checked={advanced} />{m.accounts_advanced()}</label>
+      <Button variant="primary" icon={Plus} onclick={() => (newOpen = true)}>{m.accounts_new()}</Button>
+    </div>
+  </header>
+
+  {#if loadError}
+    <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
+  {:else if accountState.loaded && !hasAccounts}
+    <div class="fp-card center">
+      <EmptyState
+        icon={Wallet}
+        title={m.accounts_empty_title()}
+        text={m.accounts_empty_text()}
+        actions={[{ label: m.accounts_new(), variant: "primary", onclick: () => (newOpen = true) }]}
+      />
+    </div>
+  {:else if accountState.loaded}
+    <div class="cards">
+      {#each sections as section (section.type)}
+        {#if section.root}
+          <section class="fp-card" aria-labelledby={`sec-${section.type}`}>
+            <div class="fp-acc-group head">
+              <span id={`sec-${section.type}`} class="text-title-3">
+                {rootLabel(section.type)}
+                {#if advanced}<small class="fp-muted term">{rootTerm(section.type)}</small>{/if}
+              </span>
+              <span class="fp-amount">{formatBRL(section.root.total)}</span>
+            </div>
+
+            {#if section.type === "income" || section.type === "expense"}
+              <p class="fp-hint hint">{m.accounts_categories_hint()}</p>
+            {/if}
+
+            {#if section.items.length === 0}
+              <p class="fp-muted empty">{m.accounts_empty_group()}</p>
+            {:else}
+              <ul class="list">
+                {#each section.items as account (account.id)}
+                  {@const Icon = accountIcon(account)}
+                  <li class="fp-acc" style:padding-left={`${6 + (account.depth - 1) * 20}px`}>
+                    <span class="fp-tile"><Icon class="fp-ico fp-ico--sm" aria-hidden="true" /></span>
+                    <span class="fp-acc-name">
+                      <span class={["name", account.placeholder && "group"]}>{displayName(account)}</span>
+                    </span>
+                    {#if account.hidden}<span class="fp-badge">{m.accounts_badge_hidden()}</span>{/if}
+                    {#if account.closed}<span class="fp-badge">{m.accounts_badge_closed()}</span>{/if}
+                    {#if note(account)}<small class="fp-muted">{note(account)}</small>{/if}
+                    <span class={["fp-amount", account.placeholder && "fp-muted"]}>
+                      {formatBRL(account.placeholder ? account.total : account.balance)}
+                    </span>
+                    <IconButton
+                      icon={Pencil}
+                      size="sm"
+                      label={m.accounts_edit_aria({ name: account.name })}
+                      onclick={() => startEdit(account)}
+                    />
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        {/if}
+      {/each}
+    </div>
+  {/if}
+</section>
+
+<NewAccountDialog bind:open={newOpen} />
+<AccountEditDialog bind:open={editOpen} account={editTarget} />
+
+<style>
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+  }
+  .tools {
+    gap: var(--space-4);
+  }
+  .cards {
+    display: grid;
+    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    align-items: start;
+  }
+  .head {
+    font-size: 13px;
+    padding: 0 6px var(--space-2);
+    align-items: baseline;
+  }
+  .term {
+    margin-left: var(--space-2);
+    font-weight: 600;
+  }
+  .hint {
+    margin: 0 6px var(--space-2);
+  }
+  .empty {
+    margin: var(--space-2) 6px;
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .name.group {
+    font-weight: 800;
+  }
+  .center {
+    display: flex;
+    justify-content: center;
+  }
+</style>
