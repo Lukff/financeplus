@@ -45,6 +45,7 @@ func main() {
 		MarshalError: services.MarshalError,
 		Services: []application.Service{
 			application.NewService(services.NewAppService(version)),
+			application.NewService(services.NewHomeService(session)),
 			application.NewService(services.NewLedgerService(session)),
 			application.NewService(services.NewAccountService(session)),
 			application.NewService(services.NewBatchService(session)),
