@@ -42,6 +42,10 @@ type EntryInput struct {
 	Time         *string // HH:MM, optional
 	Description  string
 	Notes        string
+	// Tags are applied to the Income/Expenses split. Nil means no tags on a new entry and
+	// "leave the existing tags alone" on an edit; a non-nil value replaces them (an empty value
+	// clears). Transfers take no tags.
+	Tags *EntryTags
 }
 
 // PostEntry writes a simple entry as a balanced two-split transaction (debit To, credit From)
@@ -60,13 +64,44 @@ func PostEntry(ctx context.Context, conn TxBeginner, in EntryInput) (int64, erro
 		if err != nil {
 			return err
 		}
+		rows, err := entryTagRows(ctx, tx, in.Kind, tagsOf(in))
+		if err != nil {
+			return err
+		}
 		id, err = postInTx(ctx, tx, txIn)
-		return err
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		splits, err := db.ListTransactionSplits(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		// Splits were inserted in order: debit (To) first, credit (From) second.
+		return db.ReplaceSplitTags(ctx, tx, taggedSplit(in.Kind, splits[0].ID, splits[1].ID), rows)
 	})
 	if err != nil {
 		return 0, err
 	}
 	return id, nil
+}
+
+func tagsOf(in EntryInput) EntryTags {
+	if in.Tags == nil {
+		return EntryTags{}
+	}
+	return *in.Tags
+}
+
+// taggedSplit is the Income/Expenses split of an entry: the debit for an expense, the credit for
+// an income. Transfers have none (0).
+func taggedSplit(kind EntryKind, debitID, creditID int64) int64 {
+	switch kind {
+	case EntryExpense:
+		return debitID
+	case EntryIncome:
+		return creditID
+	}
+	return 0
 }
 
 // buildEntry resolves and validates a simple entry into a balanced two-split transaction input,

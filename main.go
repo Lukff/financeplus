@@ -49,6 +49,7 @@ func main() {
 			application.NewService(services.NewAccountService(session)),
 			application.NewService(services.NewEntryService(session)),
 			application.NewService(services.NewRegisterService(session)),
+			application.NewService(services.NewTagService(session)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

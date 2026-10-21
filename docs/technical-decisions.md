@@ -301,6 +301,15 @@ docs/
   Subtree queries use recursive CTEs (`WITH RECURSIVE`), which are portable SQLite SQL.
 - **Which splits get tags:** the UI tags the `Income`/`Expenses` side of a transaction; transfers
   between real accounts normally carry no category. Any split can be tagged in advanced mode.
+- **Color slots:** a new top-level tag of the Category group gets the lowest free slot of 1 to 8
+  among the group's top-level tags; when all eight are taken, the least-used slot (lowest on
+  ties), so colors repeat evenly instead of failing. Top-level tags of custom groups stay
+  uncolored unless the user picks a slot. A tag moved under another parent loses its own slot
+  (it inherits); one moved to the top level gets a slot by the same rule.
+- **Entry tags:** a simple entry's tags go on the `Income`/`Expenses` split (transfers take none;
+  an edit that turns an entry into a transfer drops them). On edit, omitting the tag fields keeps
+  the current tags; sending them replaces all. Deleting a tag in use needs an explicit
+  "remove from splits"; a tag with children cannot be deleted. Hidden tags stay on their splits.
 - **Reports and budgets** aggregate splits on `Income`/`Expenses` accounts by tag. Totals by a
   non-exclusive group may overlap; the UI says so on those views.
 - **Uncategorized:** splits on `Income`/`Expenses` with no tag from the *Category* group,

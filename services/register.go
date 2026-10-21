@@ -30,6 +30,10 @@ type RegisterQuery struct {
 	// AmountMin and AmountMax are centavos on the absolute amount; null means no bound.
 	AmountMin *int64 `json:"amountMin"`
 	AmountMax *int64 `json:"amountMax"`
+	// TagID keeps transactions tagged with this tag or any descendant; null/0 means no filter.
+	TagID *int64 `json:"tagId"`
+	// Uncategorized keeps only transactions with an Income/Expenses split lacking a category.
+	Uncategorized bool `json:"uncategorized"`
 	// Limit is 1..500; Offset is the number of rows to skip from the newest.
 	Limit  int `json:"limit"`
 	Offset int `json:"offset"`
@@ -56,6 +60,12 @@ type RegisterEntry struct {
 	Balance    int64 `json:"balance"`
 	RawAmount  int64 `json:"rawAmount"`
 	RawBalance int64 `json:"rawBalance"`
+	// CategoryTag is null when the transaction has no category or several (CategoryMultiple).
+	CategoryTag      *TagRef  `json:"categoryTag"`
+	CategoryMultiple bool     `json:"categoryMultiple"`
+	OtherTags        []TagRef `json:"otherTags"`
+	// Uncategorized flags an Income/Expenses split without a category tag.
+	Uncategorized bool `json:"uncategorized"`
 }
 
 // RegisterPage is a page of entries, newest first, and the total matching the filter.
@@ -70,7 +80,11 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 	if err != nil {
 		return RegisterPage{}, err
 	}
-	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax}
+	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax,
+		Uncategorized: q.Uncategorized}
+	if q.TagID != nil && *q.TagID != 0 {
+		f.TagID = q.TagID
+	}
 	if q.DateFrom != "" {
 		f.DateFrom = &q.DateFrom
 	}
@@ -89,6 +103,12 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 			CounterpartID: e.CounterpartID, CounterpartName: e.CounterpartName, Multiple: e.Multiple,
 			SplitCount: e.SplitCount, Amount: e.Amount, Balance: e.Balance,
 			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
+			CategoryMultiple: e.CategoryMultiple, Uncategorized: e.Uncategorized,
+			OtherTags: tagRefs(e.OtherTags),
+		}
+		if e.CategoryTag != nil {
+			r := tagRef(*e.CategoryTag)
+			re.CategoryTag = &r
 		}
 		if e.Time != nil {
 			re.Time = *e.Time
@@ -104,13 +124,7 @@ func (s *RegisterService) Update(transactionID int64, in EntryInput) error {
 	if err != nil {
 		return err
 	}
-	e := bookkeeping.EntryInput{
-		Kind: bookkeeping.EntryKind(in.Kind), Amount: in.Amount, FromID: in.FromID, ToID: in.ToID,
-		Date: in.Date, Description: in.Description, Notes: in.Notes,
-	}
-	if in.Time != "" {
-		e.Time = &in.Time
-	}
+	e := in.toBookkeeping()
 	return bookkeeping.UpdateTransaction(context.Background(), conn, transactionID, e)
 }
 

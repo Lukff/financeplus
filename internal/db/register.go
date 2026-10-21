@@ -14,6 +14,10 @@ type RegisterFilter struct {
 	Text             string  // case-insensitive substring of description or notes (ASCII folding)
 	AmountMin        *int64  // centavos, on the absolute amount, inclusive
 	AmountMax        *int64
+	// TagID keeps transactions with a split tagged with this tag or any of its descendants.
+	TagID *int64
+	// Uncategorized keeps transactions with an Income/Expenses split lacking a Category tag.
+	Uncategorized bool
 }
 
 // RegisterRow is one transaction touching the account, with raw (debit positive) figures.
@@ -34,6 +38,8 @@ type RegisterRow struct {
 	CounterpartID   int64
 	CounterpartName string
 	Multiple        bool
+	// Uncategorized is set when an Income/Expenses split of the transaction has no Category tag.
+	Uncategorized bool
 }
 
 // ListRegister returns one page of the account's register, newest first (date, time with NULLs
@@ -53,7 +59,8 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 		       (SELECT COUNT(DISTINCT x.account_id) FROM splits x
 		         WHERE x.transaction_id = r.id AND x.account_id <> ?1),
 		       COALESCE((SELECT MIN(x.account_id) FROM splits x
-		         WHERE x.transaction_id = r.id AND x.account_id <> ?1), 0)
+		         WHERE x.transaction_id = r.id AND x.account_id <> ?1), 0),
+		       EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND ` + uncategorizedSplit + `)
 		FROM run r ` + where + `
 		ORDER BY r.date DESC, r.time DESC, r.id DESC
 		LIMIT ? OFFSET ?`
@@ -71,7 +78,7 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 			others int
 		)
 		if err := rows.Scan(&r.TransactionID, &r.Date, &t, &r.Description, &r.Notes, &r.Amount,
-			&r.Balance, &r.SplitCount, &others, &r.CounterpartID); err != nil {
+			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Uncategorized); err != nil {
 			return nil, 0, fmt.Errorf("scan register: %w", err)
 		}
 		if t.Valid {
@@ -148,6 +155,20 @@ func registerWhere(f RegisterFilter) (string, []any) {
 	if f.AmountMax != nil {
 		conds = append(conds, "ABS(r.amt) <= ?")
 		args = append(args, *f.AmountMax)
+	}
+	if f.TagID != nil {
+		conds = append(conds, `r.id IN (
+			SELECT x.transaction_id FROM splits x JOIN split_tags st ON st.split_id = x.id
+			WHERE st.tag_id IN (
+				WITH RECURSIVE sub(id) AS (
+					SELECT id FROM tags WHERE id = ?
+					UNION ALL
+					SELECT t.id FROM tags t JOIN sub ON t.parent_id = sub.id
+				) SELECT id FROM sub))`)
+		args = append(args, *f.TagID)
+	}
+	if f.Uncategorized {
+		conds = append(conds, `EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND `+uncategorizedSplit+`)`)
 	}
 	if len(conds) == 0 {
 		return "", nil

@@ -33,6 +33,32 @@ type EntryInput struct {
 	Time        string `json:"time"`
 	Description string `json:"description"`
 	Notes       string `json:"notes"`
+	// CategoryTagID and OtherTagIDs tag the Income/Expenses split. Both omitted/null leaves
+	// existing tags alone on an edit (and tags nothing on create); if either is sent, both
+	// replace the current tags (null/0 category clears it, [] clears the others). Transfers
+	// take no tags.
+	CategoryTagID *int64  `json:"categoryTagId"`
+	OtherTagIDs   []int64 `json:"otherTagIds"`
+}
+
+// toBookkeeping converts the DTO to the core input.
+func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
+	e := bookkeeping.EntryInput{
+		Kind: bookkeeping.EntryKind(in.Kind), Amount: in.Amount, FromID: in.FromID, ToID: in.ToID,
+		Date: in.Date, Description: in.Description, Notes: in.Notes,
+	}
+	if in.Time != "" {
+		t := in.Time
+		e.Time = &t
+	}
+	if in.CategoryTagID != nil || in.OtherTagIDs != nil {
+		et := &bookkeeping.EntryTags{OtherTagIDs: in.OtherTagIDs}
+		if in.CategoryTagID != nil {
+			et.CategoryTagID = *in.CategoryTagID
+		}
+		e.Tags = et
+	}
+	return e
 }
 
 // Create records an entry and returns the new transaction id.
@@ -41,12 +67,6 @@ func (s *EntryService) Create(in EntryInput) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	e := bookkeeping.EntryInput{
-		Kind: bookkeeping.EntryKind(in.Kind), Amount: in.Amount, FromID: in.FromID, ToID: in.ToID,
-		Date: in.Date, Description: in.Description, Notes: in.Notes,
-	}
-	if in.Time != "" {
-		e.Time = &in.Time
-	}
+	e := in.toBookkeeping()
 	return bookkeeping.PostEntry(context.Background(), conn, e)
 }
