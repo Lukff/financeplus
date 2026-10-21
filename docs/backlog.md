@@ -22,7 +22,10 @@ following stories have a base to build on.
 **Acceptance criteria**
 - [ ] Wails v3 project (version pinned in `go.mod`) + Svelte 5 (runes) + TypeScript, building
       on Windows and Linux with `wails3 build`; window opening confirmed visually on both.
-      *Windows: built, window opens and loads (checked). Linux: not built or run yet.*
+      *Windows: built, window opens and loads (checked); `task build` re-run at the end of M1
+      (all stories S1 to S13) produces `bin/financeplus.exe` with Wails pinned at
+      `v3.0.0-alpha2.117`. Linux: not built or run yet (needs a Linux machine or Docker, neither
+      available on the dev machine); this is the only open M1 criterion.*
 - [x] Thin-layer principle in place: `internal/` packages import nothing from Wails; services in
       `services/` are registered in `main.go`.
 - [x] Design system "FinancePlus Pomar" wired in: vendored snapshot in
