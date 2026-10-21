@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
   import { m } from "$lib/paraglide/messages";
   import { routes, type RouteId } from "$lib/routes";
@@ -46,17 +45,6 @@
       />
     {/each}
   </div>
-
-  <button
-    type="button"
-    class={["fp-navitem", "switch", collapsed && "fp-navitem--rail"]}
-    aria-label={collapsed ? m.nav_switch_ledger() : undefined}
-    title={collapsed ? m.nav_switch_ledger() : undefined}
-    onclick={onswitch}
-  >
-    <ArrowLeftRight class="fp-ico" aria-hidden="true" />
-    {#if !collapsed}{m.nav_switch_ledger()}{/if}
-  </button>
 </nav>
 
 <style>
@@ -92,19 +80,5 @@
     border-radius: 50%;
     font: inherit;
     font-weight: 800;
-  }
-  .switch {
-    margin-top: auto;
-    border: 0;
-    background: transparent;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    text-align: left;
-  }
-  .switch:hover {
-    background: var(--surface-hover);
-    color: var(--ink);
   }
 </style>

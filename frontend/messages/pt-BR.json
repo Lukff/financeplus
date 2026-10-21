@@ -52,7 +52,6 @@
   "dev_inspect_hint": "Lê o arquivo sem abri-lo para escrita.",
   "dev_inspect_action": "Inspecionar arquivo",
   "dev_inspect_result": "Livro “{name}” (formato {version})",
-  "nav_switch_ledger": "Trocar de livro",
   "ledger_open_aria": "Livro aberto: {name}. Trocar de livro",
   "picker_title": "Qual livro vamos abrir?",
   "picker_text": "Cada livro tem as próprias contas, tags e regras. Nada se mistura entre eles.",
