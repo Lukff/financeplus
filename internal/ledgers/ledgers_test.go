@@ -114,7 +114,7 @@ func TestListOrdersByLastOpenedThenName(t *testing.T) {
 	if got := names(mustList(t, m)); !equal(got, []string{"Ana", "Bruna", "Zeca"}) {
 		t.Fatalf("never opened, by name: %v", got)
 	}
-	if _, err := s.Open(ctx, bruna.ID); err != nil {
+	if _, err := s.Open(ctx, bruna.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := names(mustList(t, m)); !equal(got, []string{"Bruna", "Ana", "Zeca"}) {
@@ -187,7 +187,7 @@ func TestEntryWhoseFileIsGoneIsDropped(t *testing.T) {
 
 func TestOpenUnknownLedger(t *testing.T) {
 	s := NewSession(newManager(t))
-	if _, err := s.Open(ctx, "nope"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.Open(ctx, "nope", ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err = %v", err)
 	}
 	if s.Current() != nil {
@@ -234,7 +234,7 @@ func TestRenameOfTheOpenLedgerUpdatesTheSession(t *testing.T) {
 	m := newManager(t)
 	s := NewSession(m)
 	a := mustCreate(t, m, "Ana")
-	if _, err := s.Open(ctx, a.ID); err != nil {
+	if _, err := s.Open(ctx, a.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
@@ -253,7 +253,7 @@ func TestDeleteKeepsAFinalBackup(t *testing.T) {
 	keep := mustCreate(t, m, "Bruna")
 
 	// Put a real transaction in Ana so the backup proves it carries data.
-	if _, err := s.Open(ctx, a.ID); err != nil {
+	if _, err := s.Open(ctx, a.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	conn, _ := s.DB()
@@ -314,7 +314,7 @@ func TestDeleteRefusesAnOpenLedger(t *testing.T) {
 	m := newManager(t)
 	s := NewSession(m)
 	a := mustCreate(t, m, "Ana")
-	if _, err := s.Open(ctx, a.ID); err != nil {
+	if _, err := s.Open(ctx, a.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
@@ -335,11 +335,11 @@ func TestOneLedgerOpenAtATime(t *testing.T) {
 	if _, err := s.DB(); !errors.Is(err, ErrNoLedgerOpen) {
 		t.Fatalf("before any open: %v", err)
 	}
-	if _, err := s.Open(ctx, a.ID); err != nil {
+	if _, err := s.Open(ctx, a.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	dbA, _ := s.DB()
-	if _, err := s.Open(ctx, b.ID); err != nil {
+	if _, err := s.Open(ctx, b.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := dbA.PingContext(ctx); err == nil {
@@ -396,11 +396,11 @@ func TestSwitchingLedgersShowsNoDataFromThePreviousOne(t *testing.T) {
 		return out
 	}
 
-	s.Open(ctx, a.ID)
+	s.Open(ctx, a.ID, "")
 	connA, _ := s.DB()
 	post(connA, "only in Ana", 1000)
 
-	s.Open(ctx, b.ID)
+	s.Open(ctx, b.ID, "")
 	connB, _ := s.DB()
 	if got := descriptions(connB); len(got) != 0 {
 		t.Fatalf("Bruna sees Ana's data: %v", got)
@@ -412,7 +412,7 @@ func TestSwitchingLedgersShowsNoDataFromThePreviousOne(t *testing.T) {
 
 	// Back to Ana: her data is intact and Bruna's is absent.
 	s.Close()
-	s.Open(ctx, a.ID)
+	s.Open(ctx, a.ID, "")
 	connA2, _ := s.DB()
 	if got := descriptions(connA2); !equal(got, []string{"only in Ana"}) {
 		t.Fatalf("Ana after switching back: %v", got)
@@ -430,7 +430,7 @@ func TestLastOpenedOrderSurvivesAClockThatDoesNotAdvance(t *testing.T) {
 	b := mustCreate(t, m, "Bruna")
 
 	for _, id := range []string{a.ID, b.ID} {
-		if _, err := s.Open(ctx, id); err != nil {
+		if _, err := s.Open(ctx, id, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

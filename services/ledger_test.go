@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"financeplus/internal/db"
+	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
 )
 
@@ -33,7 +34,7 @@ func TestLedgerLifecycleThroughTheService(t *testing.T) {
 	}
 	bruna, _ := svc.Create("Bruna")
 
-	opened, err := svc.Open(ana.ID)
+	opened, err := svc.Open(ana.ID, "")
 	if err != nil || opened.LastOpened == "" {
 		t.Fatalf("Open = %+v, %v", opened, err)
 	}
@@ -42,7 +43,7 @@ func TestLedgerLifecycleThroughTheService(t *testing.T) {
 	}
 
 	// Switching: opening another replaces it; closing returns to none.
-	if _, err := svc.Open(bruna.ID); err != nil {
+	if _, err := svc.Open(bruna.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if cur := svc.Current(); cur == nil || cur.ID != bruna.ID {
@@ -79,7 +80,7 @@ func TestLedgerErrorsReachTheFrontendAsCodes(t *testing.T) {
 	if got := ToPayload(err); got.Code != "ledger_name_taken" {
 		t.Errorf("payload = %+v", got)
 	}
-	_, err = svc.Open("nope")
+	_, err = svc.Open("nope", "")
 	if got := ToPayload(err); got.Code != "ledger_not_found" {
 		t.Errorf("payload = %+v", got)
 	}
@@ -100,5 +101,48 @@ func TestInspectLedgerFile(t *testing.T) {
 	}
 	if _, err := svc.InspectLedgerFile(filepath.Join(t.TempDir(), "missing.db")); err == nil {
 		t.Error("a missing file should fail")
+	}
+}
+
+func TestLedgerPasswordThroughTheService(t *testing.T) {
+	svc := newLedgerService(t)
+	svc.session.Manager().SetFailureDelay(0)
+	ana, _ := svc.Create("Ana")
+	bruna, _ := svc.Create("Bruna")
+
+	locked, err := svc.SetPassword(ana.ID, "ana-secret")
+	if err != nil || !locked.Locked {
+		t.Fatalf("SetPassword = %+v, %v", locked, err)
+	}
+	list, _ := svc.List()
+	flags := map[string]bool{}
+	for _, l := range list {
+		flags[l.Name] = l.Locked
+	}
+	if !flags["Ana"] || flags["Bruna"] {
+		t.Fatalf("locked flags = %v", flags)
+	}
+
+	for _, pw := range []string{"", "wrong-pass"} {
+		_, err := svc.Open(ana.ID, pw)
+		var de *errs.Error
+		if !errors.As(err, &de) || de.Code != "ledger_password_invalid" || len(de.Params) != 0 {
+			t.Fatalf("Open(%q) err = %v", pw, err)
+		}
+	}
+	if svc.Current() != nil {
+		t.Fatal("nothing should be open after failures")
+	}
+	if _, err := svc.Open(bruna.ID, ""); err != nil {
+		t.Fatalf("an unlocked ledger needs no password: %v", err)
+	}
+	if got, err := svc.Open(ana.ID, "ana-secret"); err != nil || !got.Locked {
+		t.Fatalf("Open right password = %+v, %v", got, err)
+	}
+	if _, err := svc.ChangePassword(ana.ID, "ana-secret", "ana-secret-2"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := svc.RemovePassword(ana.ID, "ana-secret-2"); err != nil || got.Locked {
+		t.Fatalf("RemovePassword = %+v, %v", got, err)
 	}
 }

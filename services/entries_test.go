@@ -20,7 +20,7 @@ func TestEntryServiceEndToEnd(t *testing.T) {
 	}
 
 	entry, _ := session.Manager().Create(ctx, "Ana")
-	if _, err := session.Open(ctx, entry.ID); err != nil {
+	if _, err := session.Open(ctx, entry.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	bank, err := accounts.Create(NewAccountInput{

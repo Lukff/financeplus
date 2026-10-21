@@ -21,7 +21,7 @@ func TestHomeServiceSummary(t *testing.T) {
 	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
 	t.Cleanup(func() { session.Close() })
 	entry, _ := session.Manager().Create(ctx, "Ana")
-	if _, err := session.Open(ctx, entry.ID); err != nil {
+	if _, err := session.Open(ctx, entry.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	bank, err := NewAccountService(session).Create(NewAccountInput{

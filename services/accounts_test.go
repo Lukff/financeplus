@@ -28,7 +28,7 @@ func TestAccountServiceFlowInsideAnOpenLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := session.Open(ctx, entry.ID); err != nil {
+	if _, err := session.Open(ctx, entry.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	svc := NewAccountService(session)

@@ -42,6 +42,9 @@ type Entry struct {
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
 	LastOpened time.Time `json:"lastOpened"` // zero if never opened
+	// Locked is true when the ledger has an open password. It is read from the ledger's own meta
+	// on every List (never stored in the registry), so a rebuilt registry is always correct.
+	Locked bool `json:"-"`
 }
 
 type registryFile struct {
@@ -58,12 +61,39 @@ type Manager struct {
 	dataDir string
 	now     func() time.Time
 	mu      sync.Mutex // serializes registry reads and writes
+
+	// failDelay is how long a failed password check waits before answering (slows guessing).
+	failDelay time.Duration
+	sleep     func(ctx context.Context, d time.Duration) // test hook; nil means really wait
+}
+
+// DefaultFailDelay is the pause after a wrong open password.
+const DefaultFailDelay = 500 * time.Millisecond
+
+// SetFailureDelay changes the pause after a failed password check (tests use 0).
+func (m *Manager) SetFailureDelay(d time.Duration) { m.failDelay = d }
+
+// penalize waits failDelay when err is a failed password check. Call it with no lock held.
+func (m *Manager) penalize(ctx context.Context, err error) {
+	if err == nil || !errors.Is(err, ErrPasswordInvalid) || m.failDelay <= 0 {
+		return
+	}
+	if m.sleep != nil {
+		m.sleep(ctx, m.failDelay)
+		return
+	}
+	t := time.NewTimer(m.failDelay)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done():
+	}
 }
 
 // NewManager returns a manager rooted at dataDir (the machine-local app data folder, never a
 // sync folder).
 func NewManager(dataDir string) *Manager {
-	return &Manager{dataDir: dataDir, now: time.Now}
+	return &Manager{dataDir: dataDir, now: time.Now, failDelay: DefaultFailDelay}
 }
 
 func (m *Manager) registryPath() string { return filepath.Join(m.dataDir, "ledgers.json") }
@@ -82,7 +112,15 @@ func (m *Manager) List(ctx context.Context) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sorted(entries), nil
+	out := sorted(entries)
+	for i := range out {
+		_, locked, err := db.ReadMetaReadOnly(ctx, m.ledgerPath(out[i].ID), db.MetaOpenPassword)
+		if err != nil {
+			slog.Warn("could not read lock state", "ledger_id", out[i].ID, "error", err)
+		}
+		out[i].Locked = locked
+	}
+	return out, nil
 }
 
 // Create makes a new ledger named name and returns its entry. It does not open it.
@@ -124,7 +162,10 @@ func (m *Manager) Create(ctx context.Context, name string) (Entry, error) {
 
 // open opens a ledger's database and stamps its last-opened time. Callers (the Session) own the
 // returned connection.
-func (m *Manager) open(ctx context.Context, id string) (*sql.DB, Entry, error) {
+//
+// A locked ledger needs its password; a wrong or missing one fails with ErrPasswordInvalid before
+// anything is stamped. The caller applies the failure delay once no lock is held.
+func (m *Manager) open(ctx context.Context, id, password string) (*sql.DB, Entry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	entries, err := m.load(ctx)
@@ -139,6 +180,15 @@ func (m *Manager) open(ctx context.Context, id string) (*sql.DB, Entry, error) {
 	if err != nil {
 		return nil, Entry{}, err
 	}
+	hash, locked, err := openPasswordHash(ctx, conn)
+	if err != nil {
+		conn.Close()
+		return nil, Entry{}, err
+	}
+	if locked && !verifyPassword(hash, password) {
+		conn.Close()
+		return nil, Entry{}, ErrPasswordInvalid
+	}
 	// The ledger just opened must sort first even when the clock has coarse resolution.
 	opened := m.now().UTC()
 	for _, e := range entries {
@@ -151,7 +201,9 @@ func (m *Manager) open(ctx context.Context, id string) (*sql.DB, Entry, error) {
 		conn.Close()
 		return nil, Entry{}, err
 	}
-	return conn, entries[i], nil
+	entry := entries[i]
+	entry.Locked = locked
+	return conn, entry, nil
 }
 
 // rename changes a ledger's name in the registry and in its own meta table. conn is the ledger's

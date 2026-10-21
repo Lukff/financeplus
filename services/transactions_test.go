@@ -17,7 +17,7 @@ func TestTransactionServiceSplitFlow(t *testing.T) {
 		t.Fatalf("without a ledger: %v", err)
 	}
 	entry, _ := session.Manager().Create(ctx, "Ana")
-	if _, err := session.Open(ctx, entry.ID); err != nil {
+	if _, err := session.Open(ctx, entry.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	bank, err := NewAccountService(session).Create(NewAccountInput{Name: "Nubank", Kind: "checking", GroupName: "Bancos",

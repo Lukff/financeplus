@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strconv"
@@ -60,4 +61,34 @@ func ChangeCounter(ctx context.Context, q Querier) (int64, error) {
 		return 0, fmt.Errorf("parse change counter %q: %w", v, err)
 	}
 	return n, nil
+}
+
+// Meta keys for the optional open password (M1-S13).
+const MetaOpenPassword = "open_password_hash"
+
+// ReadMetaReadOnly reads one meta value from a ledger file through a short-lived read-only
+// connection, without opening the ledger as the active session. ok is false when the key is
+// not set.
+func ReadMetaReadOnly(ctx context.Context, path, key string) (value string, ok bool, err error) {
+	conn, err := sql.Open("sqlite", dsn(path)+"&mode=ro")
+	if err != nil {
+		return "", false, fmt.Errorf("open %s: %w", path, err)
+	}
+	defer conn.Close()
+	err = conn.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = ?`, key).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read meta %q: %w", key, err)
+	}
+	return value, true, nil
+}
+
+// DeleteMeta removes a meta key (a missing key is not an error).
+func DeleteMeta(ctx context.Context, e Execer, key string) error {
+	if _, err := e.ExecContext(ctx, `DELETE FROM meta WHERE key = ?`, key); err != nil {
+		return fmt.Errorf("delete meta %q: %w", key, err)
+	}
+	return nil
 }

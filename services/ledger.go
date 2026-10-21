@@ -25,10 +25,12 @@ type LedgerSummary struct {
 	Name string `json:"name"`
 	// LastOpened is an RFC 3339 UTC timestamp, empty if the ledger was never opened.
 	LastOpened string `json:"lastOpened"`
+	// Locked is true when the ledger asks for an open password (an app lock, not encryption).
+	Locked bool `json:"locked"`
 }
 
 func summary(e ledgers.Entry) LedgerSummary {
-	s := LedgerSummary{ID: e.ID, Name: e.Name}
+	s := LedgerSummary{ID: e.ID, Name: e.Name, Locked: e.Locked}
 	if !e.LastOpened.IsZero() {
 		s.LastOpened = e.LastOpened.UTC().Format(time.RFC3339)
 	}
@@ -57,9 +59,10 @@ func (s *LedgerService) Create(name string) (LedgerSummary, error) {
 	return summary(e), nil
 }
 
-// Open opens a ledger, closing the one that was open.
-func (s *LedgerService) Open(id string) (LedgerSummary, error) {
-	e, err := s.session.Open(context.Background(), id)
+// Open opens a ledger, closing the one that was open. password is needed only for a locked ledger;
+// any failure of the check is the single code ledger_password_invalid.
+func (s *LedgerService) Open(id, password string) (LedgerSummary, error) {
+	e, err := s.session.Open(context.Background(), id, password)
 	if err != nil {
 		return LedgerSummary{}, err
 	}
@@ -111,4 +114,32 @@ func (s *LedgerService) InspectLedgerFile(path string) (LedgerFileInfo, error) {
 		return LedgerFileInfo{}, err
 	}
 	return LedgerFileInfo{LedgerID: info.LedgerID, Name: info.Name, SchemaVersion: info.SchemaVersion}, nil
+}
+
+// SetPassword locks a ledger with an open password (at least 6 characters). This is an app lock:
+// the file on disk is not encrypted, and there is no recovery if the password is forgotten.
+func (s *LedgerService) SetPassword(id, password string) (LedgerSummary, error) {
+	e, err := s.session.SetPassword(context.Background(), id, password)
+	if err != nil {
+		return LedgerSummary{}, err
+	}
+	return summary(e), nil
+}
+
+// ChangePassword replaces a ledger's open password; the current one is required.
+func (s *LedgerService) ChangePassword(id, current, password string) (LedgerSummary, error) {
+	e, err := s.session.ChangePassword(context.Background(), id, current, password)
+	if err != nil {
+		return LedgerSummary{}, err
+	}
+	return summary(e), nil
+}
+
+// RemovePassword removes a ledger's open password; the current one is required.
+func (s *LedgerService) RemovePassword(id, current string) (LedgerSummary, error) {
+	e, err := s.session.RemovePassword(context.Background(), id, current)
+	if err != nil {
+		return LedgerSummary{}, err
+	}
+	return summary(e), nil
 }

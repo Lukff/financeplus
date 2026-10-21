@@ -23,12 +23,19 @@ func NewSession(m *Manager) *Session { return &Session{manager: m} }
 // Manager returns the manager behind the session (listing and creating need no open ledger).
 func (s *Session) Manager() *Manager { return s.manager }
 
-// Open opens a ledger, closing the one that was open first: only one is ever open.
-func (s *Session) Open(ctx context.Context, id string) (Entry, error) {
+// Open opens a ledger, closing the one that was open first: only one is ever open. password is
+// required (and only used) when the ledger is locked; a failed check waits the failure delay.
+func (s *Session) Open(ctx context.Context, id, password string) (Entry, error) {
+	entry, err := s.open(ctx, id, password)
+	s.manager.penalize(ctx, err)
+	return entry, err
+}
+
+func (s *Session) open(ctx context.Context, id, password string) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closeLocked()
-	conn, entry, err := s.manager.open(ctx, id)
+	conn, entry, err := s.manager.open(ctx, id, password)
 	if err != nil {
 		return Entry{}, err
 	}

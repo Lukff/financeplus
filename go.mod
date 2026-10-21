@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/pressly/goose/v3 v3.29.0
 	github.com/wailsapp/wails/v3 v3.0.0-alpha2.117
+	golang.org/x/crypto v0.58.0
 	modernc.org/sqlite v1.60.1
 )
 
