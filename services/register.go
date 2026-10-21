@@ -36,6 +36,8 @@ type RegisterQuery struct {
 	PayeeID *int64 `json:"payeeId"`
 	// Uncategorized keeps only transactions with an Income/Expenses split lacking a category.
 	Uncategorized bool `json:"uncategorized"`
+	// Reconcile keeps entries in this state: "none", "cleared" or "reconciled"; empty is all.
+	Reconcile string `json:"reconcile"`
 	// Limit is 1..500; Offset is the number of rows to skip from the newest.
 	Limit  int `json:"limit"`
 	Offset int `json:"offset"`
@@ -44,7 +46,7 @@ type RegisterQuery struct {
 // filter converts the query's filters (not the page) to the core filter.
 func (q RegisterQuery) filter() db.RegisterFilter {
 	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax,
-		Uncategorized: q.Uncategorized}
+		Uncategorized: q.Uncategorized, Reconcile: q.Reconcile}
 	if q.TagID != nil && *q.TagID != 0 {
 		f.TagID = q.TagID
 	}
@@ -113,6 +115,10 @@ type RegisterEntry struct {
 	OtherTags        []TagRef `json:"otherTags"`
 	// Uncategorized flags an Income/Expenses split without a category tag.
 	Uncategorized bool `json:"uncategorized"`
+	// ReconcileState is "none", "cleared" or "reconciled" for the account's splits in the
+	// transaction (a mix reads as cleared); ReconcileDate is YYYY-MM-DD or empty.
+	ReconcileState string `json:"reconcileState"`
+	ReconcileDate  string `json:"reconcileDate"`
 }
 
 // RegisterPage is a page of entries, newest first, and the total matching the filter.
@@ -141,7 +147,10 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 			SplitCount: e.SplitCount, Amount: e.Amount, Balance: e.Balance,
 			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
 			CategoryMultiple: e.CategoryMultiple, Uncategorized: e.Uncategorized,
-			OtherTags: tagRefs(e.OtherTags),
+			OtherTags: tagRefs(e.OtherTags), ReconcileState: e.ReconcileState,
+		}
+		if e.ReconcileDate != nil {
+			re.ReconcileDate = *e.ReconcileDate
 		}
 		if e.PayeeID != 0 {
 			re.Payee = &Payee{ID: e.PayeeID, Name: e.PayeeName}
@@ -158,7 +167,9 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 	return out, nil
 }
 
-// Update rewrites a simple transaction with the same form as EntryService.Create.
+// Update rewrites a simple transaction with the same form as EntryService.Create. Changing the
+// account or amount of a reconciled split fails with "reconciled_split" unless the input has
+// confirmReconciled; the frontend asks for confirmation and retries.
 func (s *RegisterService) Update(transactionID int64, in EntryInput) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -168,11 +179,12 @@ func (s *RegisterService) Update(transactionID int64, in EntryInput) error {
 	return bookkeeping.UpdateTransaction(context.Background(), conn, transactionID, e)
 }
 
-// Delete removes a transaction and its splits. The frontend asks for confirmation first.
-func (s *RegisterService) Delete(transactionID int64) error {
+// Delete removes a transaction and its splits. The frontend asks for confirmation first. A
+// transaction with reconciled splits fails with "reconciled_split" unless confirmReconciled.
+func (s *RegisterService) Delete(transactionID int64, confirmReconciled bool) error {
 	conn, err := s.session.DB()
 	if err != nil {
 		return err
 	}
-	return bookkeeping.DeleteTransaction(context.Background(), conn, transactionID)
+	return bookkeeping.DeleteTransaction(context.Background(), conn, transactionID, confirmReconciled)
 }

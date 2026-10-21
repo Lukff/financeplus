@@ -329,7 +329,7 @@ func TestDeleteTransaction(t *testing.T) {
 	id := e.spend(t, 2850, "2026-10-20", nil, "Lunch")
 	splitsBefore := e.count(t, "splits")
 	before := e.counter(t)
-	if err := DeleteTransaction(ctx, e.conn, id); err != nil {
+	if err := DeleteTransaction(ctx, e.conn, id, false); err != nil {
 		t.Fatal(err)
 	}
 	if e.bal(t, e.nubank) != 150000 || e.count(t, "splits") != splitsBefore-2 || e.counter(t) != before+1 {
@@ -338,7 +338,7 @@ func TestDeleteTransaction(t *testing.T) {
 	if issues, _ := CheckIntegrity(ctx, e.conn); len(issues) != 0 {
 		t.Errorf("integrity: %v", issues)
 	}
-	if err := DeleteTransaction(ctx, e.conn, id); !errors.Is(err, ErrTransactionNotFound) {
+	if err := DeleteTransaction(ctx, e.conn, id, false); !errors.Is(err, ErrTransactionNotFound) {
 		t.Errorf("again: %v", err)
 	}
 	if e.counter(t) != before+1 {

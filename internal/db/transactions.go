@@ -118,11 +118,15 @@ func UpdateTransactionHeader(ctx context.Context, e Execer, id int64, t Transact
 	return nil
 }
 
-// UpdateSplitAccountAmount changes a split's account and amount, keeping its memo, tags and
-// reconcile state.
-func UpdateSplitAccountAmount(ctx context.Context, e Execer, splitID, accountID, amount int64) error {
-	_, err := e.ExecContext(ctx,
-		`UPDATE splits SET account_id = ?, amount = ? WHERE id = ?`, accountID, amount, splitID)
+// UpdateSplitAccountAmount changes a split's account and amount, keeping its memo and tags.
+// With resetReconcile the reconcile state goes back to 'none'.
+func UpdateSplitAccountAmount(ctx context.Context, e Execer, splitID, accountID, amount int64, resetReconcile bool) error {
+	q := `UPDATE splits SET account_id = ?, amount = ? WHERE id = ?`
+	if resetReconcile {
+		q = `UPDATE splits SET account_id = ?, amount = ?,
+		            reconcile_state = 'none', reconcile_date = NULL WHERE id = ?`
+	}
+	_, err := e.ExecContext(ctx, q, accountID, amount, splitID)
 	if err != nil {
 		return fmt.Errorf("update split: %w", err)
 	}

@@ -45,6 +45,9 @@ type EntryInput struct {
 	// name clears it.
 	PayeeID   *int64 `json:"payeeId"`
 	PayeeName string `json:"payeeName"`
+	// ConfirmReconciled lets an edit (RegisterService.Update) change the account or amount of
+	// reconciled splits; without it the call fails with "reconciled_split". Ignored on create.
+	ConfirmReconciled bool `json:"confirmReconciled"`
 }
 
 // toBookkeeping converts the DTO to the core input.
@@ -65,6 +68,7 @@ func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
 		e.Tags = et
 	}
 	e.Payee = payeeRef(in.PayeeID, in.PayeeName)
+	e.ConfirmReconciled = in.ConfirmReconciled
 	return e
 }
 

@@ -49,6 +49,9 @@ type EntryInput struct {
 	// Payee sets the transaction's payee (see PayeeRef). Nil means no payee on a new entry and
 	// "leave the payee alone" on an edit; a non-nil value replaces it (an empty reference clears).
 	Payee *PayeeRef
+	// ConfirmReconciled allows an edit (UpdateTransaction only) to change the account or amount
+	// of reconciled splits; without it ErrReconciledSplit is returned.
+	ConfirmReconciled bool
 }
 
 // PostEntry writes a simple entry as a balanced two-split transaction (debit To, credit From)

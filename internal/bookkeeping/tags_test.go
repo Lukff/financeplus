@@ -588,7 +588,7 @@ func TestEntriesWithTags(t *testing.T) {
 		t.Errorf("transfer keeps %d tags", n)
 	}
 	// Deleting a tagged transaction cascades its split tags and leaves integrity intact.
-	if err := DeleteTransaction(ctx, e.conn, inc); err != nil {
+	if err := DeleteTransaction(ctx, e.conn, inc, false); err != nil {
 		t.Fatal(err)
 	}
 	e.integrity(t)

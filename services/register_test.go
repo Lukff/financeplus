@@ -47,10 +47,10 @@ func TestRegisterServiceEndToEnd(t *testing.T) {
 	if got := ToPayload(reg.Update(999, EntryInput{Kind: "expense", Amount: 1, FromID: bank, Date: "2026-10-20"})); got.Code != "transaction_not_found" {
 		t.Errorf("update unknown: %+v", got)
 	}
-	if err := reg.Delete(id); err != nil {
+	if err := reg.Delete(id, false); err != nil {
 		t.Fatal(err)
 	}
-	if got := ToPayload(reg.Delete(id)); got.Code != "transaction_not_found" {
+	if got := ToPayload(reg.Delete(id, false)); got.Code != "transaction_not_found" {
 		t.Errorf("delete again: %+v", got)
 	}
 	_, err = reg.List(RegisterQuery{AccountID: bank})

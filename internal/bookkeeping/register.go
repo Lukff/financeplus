@@ -54,6 +54,10 @@ type RegisterEntry struct {
 	OtherTags []TagInfo
 	// Uncategorized is set when an Income/Expenses split of the transaction has no Category tag.
 	Uncategorized bool
+	// ReconcileState is none, cleared or reconciled for the account's splits in the transaction
+	// (a mix of states reads as cleared); ReconcileDate is the latest reconcile date, if any.
+	ReconcileState string
+	ReconcileDate  *string
 }
 
 // RegisterPage is a page of entries, newest first, and the number of entries matching the filter.
@@ -67,6 +71,11 @@ type RegisterPage struct {
 func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQuery) (RegisterPage, error) {
 	if rq.Limit < 1 || rq.Limit > MaxRegisterPageSize || rq.Offset < 0 {
 		return RegisterPage{}, ErrInvalidRegisterPage.With("limit", rq.Limit, "offset", rq.Offset)
+	}
+	switch rq.Filter.Reconcile {
+	case "", ReconcileNone, ReconcileCleared, ReconcileReconciled:
+	default:
+		return RegisterPage{}, ErrInvalidReconcileState.With("state", rq.Filter.Reconcile)
 	}
 	acc, err := db.GetAccount(ctx, q, accountID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -122,6 +131,11 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 			SplitCount: r.SplitCount,
 			Amount:     natural(acc.Type, r.Amount), Balance: natural(acc.Type, r.Balance),
 			RawAmount: r.Amount, RawBalance: r.Balance, Uncategorized: r.Uncategorized,
+			ReconcileState: r.ReconcileState,
+		}
+		if r.ReconcileDate != "" {
+			d := r.ReconcileDate
+			entry.ReconcileDate = &d
 		}
 		if set := byTx[r.TransactionID]; set != nil {
 			switch len(set.category) {
@@ -142,8 +156,11 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 
 // UpdateTransaction rewrites a simple (two-split, posted) transaction from the same form that
 // created it: date, time, description, notes, amount and the from/to accounts. Splits are updated
-// in place, so memos, tags and reconcile state survive. Payee is left alone unless in.Payee is set. It runs in one
-// database transaction and bumps meta.change_counter.
+// in place, so memos and tags survive. Payee is left alone unless in.Payee is set.
+//
+// Changing the account or amount of a reconciled split fails with ErrReconciledSplit unless
+// in.ConfirmReconciled is set; a split whose figures change (confirmed or cleared) goes back to
+// not reconciled. It runs in one database transaction and bumps meta.change_counter.
 func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryInput) error {
 	if in.Amount <= 0 {
 		return ErrAmountNotPositive.With("amount", in.Amount)
@@ -168,6 +185,14 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 		if *debit.Amount < *credit.Amount {
 			debit, credit = credit, debit
 		}
+		states, err := db.ListSplitDetails(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		stateOf := map[int64]string{}
+		for _, d := range states {
+			stateOf[d.ID] = d.ReconcileState
+		}
 		txIn, to, from, err := buildEntry(ctx, tx, in, debit.AccountID, credit.AccountID)
 		if err != nil {
 			return err
@@ -175,6 +200,22 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 		if err := checkAccounts(ctx, tx, txIn.Splits); err != nil {
 			return err
 		}
+		resetDebit := debit.AccountID != to || *debit.Amount != in.Amount
+		resetCredit := credit.AccountID != from || *credit.Amount != -in.Amount
+		var touched []int64
+		for _, c := range []struct {
+			id    int64
+			reset bool
+		}{{debit.ID, resetDebit}, {credit.ID, resetCredit}} {
+			if c.reset && stateOf[c.id] == ReconcileReconciled {
+				touched = append(touched, c.id)
+			}
+		}
+		if len(touched) > 0 && !in.ConfirmReconciled {
+			return ErrReconciledSplit.With("transaction_id", id, "split_ids", touched)
+		}
+		resetDebit = resetDebit && stateOf[debit.ID] != ReconcileNone
+		resetCredit = resetCredit && stateOf[credit.ID] != ReconcileNone
 		if err := db.UpdateTransactionHeader(ctx, tx, id, db.TransactionRow{
 			Date: txIn.Date, Time: txIn.Time, Description: txIn.Description, Notes: txIn.Notes,
 		}); err != nil {
@@ -195,10 +236,10 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 				return err
 			}
 		}
-		if err := db.UpdateSplitAccountAmount(ctx, tx, debit.ID, to, in.Amount); err != nil {
+		if err := db.UpdateSplitAccountAmount(ctx, tx, debit.ID, to, in.Amount, resetDebit); err != nil {
 			return err
 		}
-		if err := db.UpdateSplitAccountAmount(ctx, tx, credit.ID, from, -in.Amount); err != nil {
+		if err := db.UpdateSplitAccountAmount(ctx, tx, credit.ID, from, -in.Amount, resetCredit); err != nil {
 			return err
 		}
 		tagged := taggedSplit(in.Kind, debit.ID, credit.ID)
@@ -226,9 +267,19 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 }
 
 // DeleteTransaction removes a transaction and its splits in one database transaction and bumps
-// meta.change_counter.
-func DeleteTransaction(ctx context.Context, conn TxBeginner, id int64) error {
+// meta.change_counter. A transaction with reconciled splits is refused with ErrReconciledSplit
+// unless confirmReconciled is set.
+func DeleteTransaction(ctx context.Context, conn TxBeginner, id int64, confirmReconciled bool) error {
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
+		if !confirmReconciled {
+			reconciled, err := db.ListTransactionReconcile(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if len(reconciled) > 0 {
+				return ErrReconciledSplit.With("transaction_id", id, "split_ids", reconciled)
+			}
+		}
 		ok, err := db.DeleteTransaction(ctx, tx, id)
 		if err != nil {
 			return err
