@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -89,6 +90,16 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 // Create makes a new ledger file at path with the given display name and a fresh ledger_id.
 // It refuses to touch an existing file.
 func Create(ctx context.Context, path, name string) (*sql.DB, error) {
+	id, err := NewUUID()
+	if err != nil {
+		return nil, err
+	}
+	return CreateWithID(ctx, path, id, name)
+}
+
+// CreateWithID is Create with a caller-chosen ledger_id, for callers that name the file after
+// the id (internal/ledgers).
+func CreateWithID(ctx context.Context, path, id, name string) (*sql.DB, error) {
 	if strings.TrimSpace(name) == "" {
 		return nil, errors.New("ledger name is empty")
 	}
@@ -96,10 +107,6 @@ func Create(ctx context.Context, path, name string) (*sql.DB, error) {
 		return nil, ErrLedgerExists.With("path", path)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("stat %s: %w", path, err)
-	}
-	id, err := newUUID()
-	if err != nil {
-		return nil, err
 	}
 	conn, err := Open(ctx, path)
 	if err != nil {
@@ -114,6 +121,21 @@ func Create(ctx context.Context, path, name string) (*sql.DB, error) {
 		return nil, err
 	}
 	return conn, nil
+}
+
+// Backup writes a consistent copy of an open ledger to dest with VACUUM INTO (never a file
+// copy: the database may have a WAL). The destination must not exist.
+func Backup(ctx context.Context, conn *sql.DB, dest string) error {
+	if _, err := os.Stat(dest); err == nil {
+		return ErrLedgerExists.With("path", dest)
+	}
+	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+		return fmt.Errorf("create backup dir: %w", err)
+	}
+	if _, err := conn.ExecContext(ctx, `VACUUM INTO ?`, dest); err != nil {
+		return fmt.Errorf("backup to %s: %w", dest, err)
+	}
+	return nil
 }
 
 // LedgerInfo identifies a ledger file without opening it for writing.
@@ -210,8 +232,8 @@ func schemaVersion(ctx context.Context, q Querier) (int64, error) {
 	return v.Int64, nil
 }
 
-// newUUID returns a random (version 4) UUID string.
-func newUUID() (string, error) {
+// NewUUID returns a random (version 4) UUID string.
+func NewUUID() (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", fmt.Errorf("generate uuid: %w", err)
