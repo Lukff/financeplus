@@ -101,18 +101,18 @@ loans) and have the app suggest where each one goes, **so that** my account tree
 reality without me having to know accounting.
 
 **Acceptance criteria**
-- [ ] Works inside the open ledger only.
-- [ ] Accounts screen shows the tree with current balances (natural sign per type).
-- [ ] "New account" asks **what it is** (checking, savings, cash/wallet, credit card,
+- [x] Works inside the open ledger only.
+- [x] Accounts screen shows the tree with current balances (natural sign per type).
+- [x] "New account" asks **what it is** (checking, savings, cash/wallet, credit card,
       investment, loan, receivable, income source) and **suggests** location, type and subtype
       (table in `project.md`); the user can accept or change the parent.
-- [ ] Optional **opening balance** and date, recorded against `Equity:Opening Balances`
+- [x] Optional **opening balance** and date, recorded against `Equity:Opening Balances`
       (created on demand).
-- [ ] Rename, move (change parent), hide, mark as placeholder (refused if it has splits),
+- [x] Rename, move (change parent), hide, mark as placeholder (refused if it has splits),
       close (refused with non-zero balance).
-- [ ] Delete only for accounts without splits; otherwise a clear message (no cascade).
-- [ ] Root accounts cannot be renamed, moved or deleted.
-- [ ] `Income`/`Expenses` subaccounts allowed; the UI hints that categories are tags.
+- [x] Delete only for accounts without splits; otherwise a clear message (no cascade).
+- [x] Root accounts cannot be renamed, moved or deleted.
+- [x] `Income`/`Expenses` subaccounts allowed; the UI hints that categories are tags.
 
 **Dependencies:** M1-S3.
 
@@ -358,3 +358,4 @@ using the same machine cannot open it through the app.
 | 21/10/2026 | M1-S1 done except the Linux build check: Wails v3 + Svelte 5 shell, Pomar tokens/theme, sidebar with rail and Ctrl+B, shortcut registry (`?`, Ctrl+1…7), base components, Paraglide, slog to a file, Taskfile. | Components are exercised in a dev-only page at `#/dev/componentes`. |
 | 21/10/2026 | M1-S2 done: schema v1 with constraints and triggers, `db.Open`/`Create`/`Inspect`, `bookkeeping.PostTransaction`, `CheckIntegrity`, typed errors (`internal/errs`) mapped to `{code, params}`. | The example error (`InspectLedgerFile` → schema_too_new / not_a_ledger) is shown through the dev page `#/dev/componentes`. Verified by unit tests and by reading the Wails runtime source; not yet exercised in a live Wails window. |
 | 21/10/2026 | M1-S3 done: ledger registry (`ledgers.json`, rebuilt by scanning), create/rename/delete with a final `VACUUM INTO` backup, session holder (one open ledger), picker, switch ledger, open ledger name in the sidebar. | Isolation proven by `TestSwitchingLedgersShowsNoDataFromThePreviousOne`. The picker was exercised in a browser against mock bindings (`VITE_MOCK_BINDINGS=1`), not yet in a live Wails window. |
+| 21/10/2026 | M1-S4 done: account tree with natural-sign balances, guided creation (kind → suggested type/subtype/place, groups created on demand), opening balance against `Equity` (created on demand), rename/move/hide/placeholder/close/delete with the core's rules, roots fixed, advanced mode. | Core and services covered by Go tests; the screen was exercised in a browser against mock bindings (per-ledger in-memory port of the rules), not in a live Wails window. `Select` is a native `<select>` and `MoneyInput` has no direction toggle yet (see technical-decisions). |

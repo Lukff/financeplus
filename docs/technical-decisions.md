@@ -201,6 +201,37 @@ docs/
   convenience; the app works without it). The route `layout` (wide or work) now only sets content
   density (margins and title size).
 
+### Accounts as built *(M1-S4)*
+
+- **Kinds.** The user says what an account *is* (`checking`, `savings`, `cash`, `credit_card`,
+  `investment`, `loan`, `receivable`, `income_source`); `bookkeeping.SuggestAccount` turns it into
+  type, subtype and a place: a **group** (a placeholder account under the root, created on demand;
+  `bank` holds checking and savings) or, for income sources, the `Income` root itself. The user can
+  pick any parent of the same type instead.
+- **Groups and the opening account are found by `subtype`**, not by name: groups are placeholders
+  whose `subtype` is the group key (`bank`, `cash`, `credit_card`, ...); the Equity account that
+  receives opening balances has `subtype = 'opening_balances'`. Renaming either does not lose it.
+  Their display names are data in the user's language, so the **frontend supplies them** on creation
+  (`groupName`, `openingAccountName`, `openingDescription`); the Go core stays free of user text.
+- **Opening balance** is in natural terms (what you hold or owe) and only for asset and liability
+  accounts. It is one transaction against the opening account, posted in the same database
+  transaction as the account (and the group), with a single `change_counter` bump.
+- **Natural signs.** `ListAccounts` returns the tree in order (roots fixed, children by name) with
+  `balance` (own) and `total` (with descendants) already in natural terms: asset and expense as the
+  raw sum, liability, income and equity negated. Forecast entries never count.
+- **Rules.** Roots cannot be renamed, moved, hidden, marked placeholder, closed or deleted. A move
+  keeps the type and refuses loops and name clashes; marking placeholder needs no splits; closing needs
+  a zero balance for the account and everything below it, and all children closed; delete needs no
+  splits and no children (no cascade). Names: trimmed, 80 characters, unique among siblings ignoring
+  case. All operations run through one `inTx` helper that bumps `change_counter`.
+- **Screen.** Plain view: "O que eu tenho" and "O que eu devo" with the tree inside; advanced mode
+  adds the other roots with their accounting terms and the hint that categories are tags. Hidden and
+  closed accounts show only with "Mostrar ocultas e encerradas". One edit dialog covers rename, move,
+  hide, placeholder, close and a separate delete confirmation.
+- **Two deliberate simplifications of the design system** until a screen needs more: `Select` is a
+  native `<select>` (no searchable combobox yet) and `MoneyInput` takes digits filling from the
+  right but has no Saída/Entrada toggle (opening balances are non-negative). Both grow in M1-S5.
+
 ## Data model
 
 ### Money and dates *(Proposed)*
@@ -490,3 +521,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **Design system update:** "switch ledger" lives only in the open ledger's button at the top of the sidebar; the footer item was removed from the `SidebarItem` README and preview, and the iconography list now uses `chevrons-up-down` for it. The vendored snapshot (tokens, `bundle.css`, fonts) is unchanged. |
 | 21/10/2026 | **Design system update:** `SidebarItem` documents the collapse/expand button at the foot of the sidebar (README and preview). |
 | 21/10/2026 | **Design system update:** the sidebar form no longer follows the screen type; it is user-controlled only (`SidebarItem`, README and "Tabelas e densidade" changed). |
+| 21/10/2026 | **M1-S4 accounts:** kinds with suggested placement, groups and the opening-balances account found by `subtype`, natural-sign tree, account rules in `internal/bookkeeping`; `Select` and `MoneyInput` ported in simplified form. `ledgers.Manager` now guarantees strictly increasing last-opened times. |
