@@ -1,0 +1,353 @@
+/* Generated from tokens.json by scripts/design-tokens.mjs. Do not edit by hand. */
+@font-face {
+  font-family: "Manrope";
+  src: url("./fonts/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --focus-ring: var(--accent);
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --size-row: 32px;
+  --size-control-sm: 30px;
+  --size-control: 36px;
+  --size-control-lg: 42px;
+  --size-sidebar: 236px;
+  --size-rail: 72px;
+  --size-panel: 310px;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --easing-exit: cubic-bezier(0.4, 0, 1, 1);
+  --z-batchbar: 20;
+  --z-popover: 30;
+  --z-dialog: 40;
+  --z-palette: 50;
+  --z-toast: 60;
+  --font-sans: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --bg: #f5f3fa;
+  --surface: #ffffff;
+  --surface-sunken: #f0edf7;
+  --surface-hover: #f7f5fc;
+  --line: #e5e0ef;
+  --line-strong: #8a84a0;
+  --ink: #221d33;
+  --ink-muted: #5b5570;
+  --accent: #6a45d8;
+  --accent-hover: #5b38c6;
+  --on-accent: #ffffff;
+  --accent-soft: #ede7fd;
+  --accent-ink: #5634c2;
+  --positive: #1d7a50;
+  --positive-soft: #e1f3e9;
+  --negative: #bf3448;
+  --negative-soft: #fbe6ea;
+  --on-negative: #ffffff;
+  --warning: #8c5a00;
+  --warning-soft: #fcefd6;
+  --info: #0b6f80;
+  --info-soft: #ddf2f5;
+  --forecast: #2f67a8;
+  --forecast-soft: #e5effa;
+  --scrim: rgba(34, 29, 51, 0.40);
+  --tag-1: #2a78d6;
+  --tag-2: #eb6834;
+  --tag-3: #1baf7a;
+  --tag-4: #eda100;
+  --tag-5: #e87ba4;
+  --tag-6: #008300;
+  --tag-7: #0089a3;
+  --tag-8: #e34948;
+  --tag-none: #b9b4c8;
+  --tag-1-bg: #e8f1fd;
+  --tag-1-ink: #205aa2;
+  --tag-2-bg: #ffebe5;
+  --tag-2-ink: #943b16;
+  --tag-3-bg: #dcf8e9;
+  --tag-3-ink: #036c49;
+  --tag-4-bg: #feedd7;
+  --tag-4-ink: #7a5103;
+  --tag-5-bg: #feeaf0;
+  --tag-5-ink: #91355b;
+  --tag-6-bg: #e3f7e1;
+  --tag-6-ink: #256c21;
+  --tag-7-bg: #daf6fe;
+  --tag-7-ink: #086679;
+  --tag-8-bg: #fdecea;
+  --tag-8-ink: #963634;
+  --viz-grid: #ece8f3;
+  --viz-axis: #c7c1d6;
+  --seq-1: #e6e5fd;
+  --seq-2: #cbc6fd;
+  --seq-3: #aea4f9;
+  --seq-4: #8f80e8;
+  --seq-5: #735ed0;
+  --seq-6: #583faf;
+  --seq-7: #402988;
+  --div-neg-3: #ad4213;
+  --div-neg-2: #e4744a;
+  --div-neg-1: #feb79e;
+  --div-mid: #e9e6f0;
+  --div-pos-1: #a8cdff;
+  --div-pos-2: #5494e6;
+  --div-pos-3: #1b5daa;
+  --shadow-card: 0 1px 2px rgba(40, 24, 90, 0.06), 0 6px 20px rgba(40, 24, 90, 0.06);
+  --shadow-pop: 0 12px 32px rgba(40, 24, 90, 0.16), 0 2px 6px rgba(40, 24, 90, 0.08);
+  --shadow-float: 0 8px 24px rgba(60, 30, 140, 0.25);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #16131e;
+  --surface: #211d2c;
+  --surface-sunken: #2c2739;
+  --surface-hover: #282334;
+  --line: #383149;
+  --line-strong: #6e6782;
+  --ink: #efebf8;
+  --ink-muted: #b4adc8;
+  --accent: #a68bff;
+  --accent-hover: #b8a1ff;
+  --on-accent: #1b1035;
+  --accent-soft: #2f2752;
+  --accent-ink: #c2b2ff;
+  --positive: #62d29c;
+  --positive-soft: #173426;
+  --negative: #ff8b9c;
+  --negative-soft: #3f1e27;
+  --on-negative: #2a0f15;
+  --warning: #f0b75e;
+  --warning-soft: #3a2c14;
+  --info: #5ccbda;
+  --info-soft: #14333a;
+  --forecast: #86b8f2;
+  --forecast-soft: #1d2b40;
+  --scrim: rgba(5, 3, 10, 0.62);
+  --tag-1: #3987e5;
+  --tag-2: #d95926;
+  --tag-3: #199e70;
+  --tag-4: #c98500;
+  --tag-5: #d55181;
+  --tag-6: #008300;
+  --tag-7: #1a9fb8;
+  --tag-8: #e66767;
+  --tag-none: #6e6880;
+  --tag-1-bg: #1a2f49;
+  --tag-1-ink: #aed1fe;
+  --tag-2-bg: #452417;
+  --tag-2-ink: #fdbca5;
+  --tag-3-bg: #0d3625;
+  --tag-3-ink: #87e4b8;
+  --tag-4-bg: #3e2909;
+  --tag-4-ink: #f8c479;
+  --tag-5-bg: #43212e;
+  --tag-5-ink: #ffb6ce;
+  --tag-6-bg: #1c351b;
+  --tag-6-ink: #a4e19e;
+  --tag-7-bg: #003440;
+  --tag-7-ink: #6fdffd;
+  --tag-8-bg: #462220;
+  --tag-8-ink: #fdbbb4;
+  --viz-grid: #2e2840;
+  --viz-axis: #4a4360;
+  --seq-1: #2d284a;
+  --seq-2: #413774;
+  --seq-3: #5a49a3;
+  --seq-4: #7360cb;
+  --seq-5: #8f80e8;
+  --seq-6: #aea4f9;
+  --seq-7: #cecafd;
+  --div-neg-3: #fd9a75;
+  --div-neg-2: #c0623f;
+  --div-neg-1: #7c2700;
+  --div-mid: #3a3448;
+  --div-pos-1: #104786;
+  --div-pos-2: #477cc0;
+  --div-pos-3: #7cb4fc;
+  --shadow-card: 0 0 0 1px #2e2840;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px #3a3350;
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* Before JS sets data-theme, follow the OS. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #16131e;
+    --surface: #211d2c;
+    --surface-sunken: #2c2739;
+    --surface-hover: #282334;
+    --line: #383149;
+    --line-strong: #6e6782;
+    --ink: #efebf8;
+    --ink-muted: #b4adc8;
+    --accent: #a68bff;
+    --accent-hover: #b8a1ff;
+    --on-accent: #1b1035;
+    --accent-soft: #2f2752;
+    --accent-ink: #c2b2ff;
+    --positive: #62d29c;
+    --positive-soft: #173426;
+    --negative: #ff8b9c;
+    --negative-soft: #3f1e27;
+    --on-negative: #2a0f15;
+    --warning: #f0b75e;
+    --warning-soft: #3a2c14;
+    --info: #5ccbda;
+    --info-soft: #14333a;
+    --forecast: #86b8f2;
+    --forecast-soft: #1d2b40;
+    --scrim: rgba(5, 3, 10, 0.62);
+    --tag-1: #3987e5;
+    --tag-2: #d95926;
+    --tag-3: #199e70;
+    --tag-4: #c98500;
+    --tag-5: #d55181;
+    --tag-6: #008300;
+    --tag-7: #1a9fb8;
+    --tag-8: #e66767;
+    --tag-none: #6e6880;
+    --tag-1-bg: #1a2f49;
+    --tag-1-ink: #aed1fe;
+    --tag-2-bg: #452417;
+    --tag-2-ink: #fdbca5;
+    --tag-3-bg: #0d3625;
+    --tag-3-ink: #87e4b8;
+    --tag-4-bg: #3e2909;
+    --tag-4-ink: #f8c479;
+    --tag-5-bg: #43212e;
+    --tag-5-ink: #ffb6ce;
+    --tag-6-bg: #1c351b;
+    --tag-6-ink: #a4e19e;
+    --tag-7-bg: #003440;
+    --tag-7-ink: #6fdffd;
+    --tag-8-bg: #462220;
+    --tag-8-ink: #fdbbb4;
+    --viz-grid: #2e2840;
+    --viz-axis: #4a4360;
+    --seq-1: #2d284a;
+    --seq-2: #413774;
+    --seq-3: #5a49a3;
+    --seq-4: #7360cb;
+    --seq-5: #8f80e8;
+    --seq-6: #aea4f9;
+    --seq-7: #cecafd;
+    --div-neg-3: #fd9a75;
+    --div-neg-2: #c0623f;
+    --div-neg-1: #7c2700;
+    --div-mid: #3a3448;
+    --div-pos-1: #104786;
+    --div-pos-2: #477cc0;
+    --div-pos-3: #7cb4fc;
+    --shadow-card: 0 0 0 1px #2e2840;
+    --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px #3a3350;
+    --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.text-display {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.text-title-1 {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.text-title-2 {
+  font-family: var(--font-sans);
+  font-size: 21px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.text-title-3 {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 800;
+}
+
+.text-body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.text-body-strong {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.text-label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+
+.text-caption {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.text-micro {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.text-amount-lg {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.text-amount {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+}
+
+.text-statement {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+}
