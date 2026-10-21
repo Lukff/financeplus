@@ -896,7 +896,64 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
+  /** Same rules as bookkeeping.Home: posted figures only, natural signs, month to date. */
+  const HomeService = {
+    Summary: () => {
+      const list = store();
+      const d = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const monthStart = `${today.slice(0, 8)}01`;
+      const real = (type: string) => type === "asset" || type === "liability";
+
+      const rows = list
+        .filter((a) => real(a.type) && !a.placeholder && ((!a.hidden && !a.closed) || a.raw !== 0))
+        .map((a) => {
+          const parent = list.find((p) => p.id === a.parentId);
+          return {
+            id: a.id, name: a.name, group: parent && parent.parentId !== 0 ? parent.name : "", subtype: a.subtype,
+            balance: naturalSign(a.type, a.raw), type: a.type,
+          };
+        })
+        .sort((x, y) => x.group.localeCompare(y.group) || x.name.localeCompare(y.name) || x.id - y.id);
+      const view = ({ type: _type, ...rest }: (typeof rows)[number]) => rest;
+      const assets = rows.filter((r) => r.type === "asset").map(view);
+      const liabilities = rows.filter((r) => r.type === "liability").map(view);
+      const rawTotal = (type: string) => list.filter((a) => a.type === type).reduce((sum, a) => sum + a.raw, 0);
+      const assetsTotal = rawTotal("asset");
+      const liabilitiesTotal = -rawTotal("liability");
+
+      let income = 0;
+      let expenses = 0;
+      const perAccount = new Map<number, number>();
+      let uncategorizedCount = 0;
+      for (const t of txs()) {
+        const inMonth = t.date >= monthStart && t.date <= today;
+        for (const s of t.splits) {
+          const type = byId(list, s.accountId).type;
+          if (inMonth && type === "income") income -= s.raw;
+          if (inMonth && type === "expense") expenses += s.raw;
+          if ((type === "income" || type === "expense") && !s.tagIds.some((id) => tags.isCategory(id))) {
+            uncategorizedCount++;
+            for (const o of t.splits) {
+              if (o !== s && real(byId(list, o.accountId).type)) perAccount.set(o.accountId, (perAccount.get(o.accountId) ?? 0) + 1);
+            }
+          }
+        }
+      }
+      let top = 0;
+      let topCount = 0;
+      for (const [id, n] of perAccount) if (n > topCount || (n === topCount && id < top)) [top, topCount] = [id, n];
+
+      return ok({
+        assets, liabilities, assetsTotal, liabilitiesTotal, netWorth: assetsTotal - liabilitiesTotal,
+        monthStart, today, income, expenses, result: income - expenses,
+        uncategorizedCount, uncategorizedAccountId: top, uncategorizedInAccount: topCount,
+      });
+    },
+  };
+
   const PayeeService = payees.service;
 
-  return { AccountService, BatchService, EntryService, PayeeService, RegisterService, ReconcileService, TagService, TransactionService };
+  return { AccountService, BatchService, EntryService, HomeService, PayeeService, RegisterService, ReconcileService, TagService, TransactionService };
 }

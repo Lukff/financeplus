@@ -57,7 +57,7 @@ const icons: Record<string, LucideIcon> = {
   income_source: Briefcase,
 };
 
-export function accountIcon(account: AccountView): LucideIcon {
+export function accountIcon(account: Pick<AccountView, "subtype" | "placeholder">): LucideIcon {
   return (!account.placeholder && icons[account.subtype]) || Folder;
 }
 

@@ -83,7 +83,7 @@ export const LedgerService = {
 };
 
 const backend = createAccountBackend(() => current?.id ?? null);
-export const { AccountService, BatchService, EntryService, PayeeService, ReconcileService, RegisterService, TagService, TransactionService } = backend;
+export const { AccountService, BatchService, EntryService, HomeService, PayeeService, ReconcileService, RegisterService, TagService, TransactionService } = backend;
 
 export const AppService = {
   Version: () => ok("mock"),
