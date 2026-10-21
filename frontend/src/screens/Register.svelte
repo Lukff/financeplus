@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Info from "@lucide/svelte/icons/info";
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
@@ -18,6 +19,7 @@
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import { txDetails } from "$lib/txDetails.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -179,10 +181,26 @@
     return entryToForm(entry, accountRef, entry.multiple ? undefined : refOf(entry.counterpartId));
   }
 
+  /** Simple lines edit in the QuickEntry form; anything with more parts opens the details panel. */
   function startEdit(entry: RegisterEntry) {
     const form = formFor(entry);
-    if (!form) return;
+    if (!form) {
+      txDetails.show({ transactionId: entry.transactionId, edit: true });
+      return;
+    }
     quickEntry.show({ edit: { transactionId: entry.transactionId, form }, accountId });
+  }
+
+  function openDetails(entry: RegisterEntry) {
+    txDetails.show({ transactionId: entry.transactionId });
+  }
+
+  // A click or Enter on the row opens the details; the action buttons keep their own behavior.
+  function onrowkeydown(event: KeyboardEvent, entry: RegisterEntry) {
+    if (event.key === "Enter" && event.target === event.currentTarget) {
+      event.preventDefault();
+      openDetails(entry);
+    }
   }
 
   function newEntry() {
@@ -329,7 +347,18 @@
           <div class="body" style:height="{total * ROW}px">
             {#each indexes as i (i)}
               {@const entry = pages.get(Math.floor(i / PAGE))?.[i % PAGE]}
-              <div class="fp-tr fp-tr--body row" role="row" aria-rowindex={i + 2} style:top="{i * ROW}px" style:height="{ROW}px">
+              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <div
+                class={["fp-tr fp-tr--body row", entry && "clickable"]}
+                role="row"
+                tabindex={entry ? 0 : undefined}
+                aria-rowindex={i + 2}
+                style:top="{i * ROW}px"
+                style:height="{ROW}px"
+                onclick={entry ? () => openDetails(entry) : undefined}
+                onkeydown={entry ? (event) => onrowkeydown(event, entry) : undefined}
+              >
                 {#if entry}
                   {@const form = formFor(entry)}
                   <span role="cell" class="fp-tnum">{formatDate(entry.date)}</span>
@@ -353,12 +382,18 @@
                   <span role="cell" class={entry.multiple ? "fp-muted" : ""}>{counterpartLabel(entry)}</span>
                   <span role="cell" class={["fp-num fp-amount", amountClass(entry)]}>{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
                   <span role="cell" class={["fp-num", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
-                  <span role="cell" class="actions">
+                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
+                  <span role="cell" class="actions" onclick={(event) => event.stopPropagation()}>
+                    <IconButton
+                      icon={Info}
+                      size="sm"
+                      label={m.register_details_aria({ description: label(entry) })}
+                      onclick={() => openDetails(entry)}
+                    />
                     <IconButton
                       icon={Pencil}
                       size="sm"
-                      label={form ? m.register_edit_aria({ description: label(entry) }) : m.register_details_later()}
-                      disabled={!form}
+                      label={form ? m.register_edit_aria({ description: label(entry) }) : m.register_edit_parts_aria({ description: label(entry) })}
                       onclick={() => startEdit(entry)}
                     />
                     <IconButton
@@ -442,7 +477,7 @@
     min-height: 0;
     overflow: auto;
     padding: 0;
-    --cols: 92px 52px minmax(0, 1fr) minmax(0, 240px) minmax(0, 170px) 120px 120px 68px;
+    --cols: 92px 52px minmax(0, 1fr) minmax(0, 240px) minmax(0, 170px) 120px 120px 100px;
   }
   .head {
     position: sticky;
@@ -459,6 +494,16 @@
     position: absolute;
     left: 0;
     right: 0;
+  }
+  .row.clickable {
+    cursor: pointer;
+  }
+  .row.clickable:hover {
+    background: var(--surface-sunken);
+  }
+  .row.clickable:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
   }
   .neg {
     color: var(--negative);

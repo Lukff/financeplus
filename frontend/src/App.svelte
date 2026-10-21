@@ -21,6 +21,7 @@
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
   import Tags from "./screens/Tags.svelte";
+  import TransactionDetailsDialog from "./screens/TransactionDetailsDialog.svelte";
 
   let helpOpen = $state(false);
 
@@ -144,6 +145,7 @@
 
 {#if ledgerState.current}
   <QuickEntryDialog />
+  <TransactionDetailsDialog />
 {/if}
 <ShortcutsDialog bind:open={helpOpen} />
 <ToastHost />

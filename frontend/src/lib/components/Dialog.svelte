@@ -11,6 +11,8 @@
     description?: string;
     tone?: "default" | "danger";
     wide?: boolean;
+    /** Wider still, for editors with several columns (the transaction details). */
+    xwide?: boolean;
     /** Without it the dialog is informational and has a single close button. */
     confirmLabel?: string;
     cancelLabel?: string;
@@ -39,6 +41,7 @@
     description,
     tone = "default",
     wide = false,
+    xwide = false,
     confirmLabel,
     cancelLabel,
     dismissible = true,
@@ -139,7 +142,7 @@
   <div class="fp-scrim backdrop" role="presentation" onmousedown={onScrimMousedown}>
     <div
       bind:this={dialog}
-      class={["fp-dialog", wide && "fp-dialog--wide"]}
+      class={["fp-dialog", wide && "fp-dialog--wide", xwide && "fp-dialog--xwide"]}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -180,6 +183,9 @@
   .fp-dialog {
     max-height: 100%;
     overflow: auto;
+  }
+  .fp-dialog.fp-dialog--xwide {
+    max-width: 760px;
   }
   .title-row {
     display: flex;

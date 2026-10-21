@@ -26,8 +26,38 @@ interface MockTx {
   description: string;
   notes: string;
   /** Raw amounts, debits positive; they sum to zero. */
-  splits: { accountId: number; raw: number; tagIds: number[] }[];
+  splits: MockSplit[];
 }
+
+interface MockSplit {
+  id: number;
+  accountId: number;
+  raw: number;
+  tagIds: number[];
+  memo: string;
+  /** none, cleared or reconciled. */
+  reconcile: string;
+}
+
+interface SplitInput {
+  id: number;
+  accountId: number;
+  amount: number;
+  memo: string;
+  categoryTagId?: number | null;
+  otherTagIds?: number[] | null;
+}
+
+interface TransactionInput {
+  date: string;
+  time: string;
+  description: string;
+  notes: string;
+  splits: SplitInput[];
+  confirmReconciled?: boolean;
+}
+
+const MAX_AMOUNT = 1_000_000_000_000_000;
 
 interface NewAccountInput {
   name: string;
@@ -75,6 +105,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
   const txStores = new Map<string, MockTx[]>();
   let seq = 100;
   let entrySeq = 1;
+  let splitSeq = 1;
+  const mkSplit = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({
+    id: splitSeq++, accountId, raw, tagIds, memo: "", reconcile: "none",
+  });
 
   /** The transactions of the open ledger (the register reads them; balances are kept on accounts). */
   function txs(): MockTx[] {
@@ -194,7 +228,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         equity.entries += 1;
         txs().push({
           id: entrySeq++, date: input.openingDate, time: "", description: input.openingDescription, notes: "",
-          splits: [{ accountId: account.id, raw: debit, tagIds: [] }, { accountId: equity.id, raw: -debit, tagIds: [] }],
+          splits: [mkSplit(account.id, debit), mkSplit(equity.id, -debit)],
         });
       }
       list.push(...created, account);
@@ -273,8 +307,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
   /** The two splits of an entry; the Income/Expenses one carries the tags (transfers carry none). */
   function entrySplits(input: EntryInput, from: MockAccount, to: MockAccount, tagIds: number[]): MockTx["splits"] {
     return [
-      { accountId: to.id, raw: input.amount, tagIds: input.kind === "expense" ? tagIds : [] },
-      { accountId: from.id, raw: -input.amount, tagIds: input.kind === "income" ? tagIds : [] },
+      mkSplit(to.id, input.amount, input.kind === "expense" ? tagIds : []),
+      mkSplit(from.id, -input.amount, input.kind === "income" ? tagIds : []),
     ];
   }
 
@@ -450,7 +484,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
           t.splits
             .filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type) && !s.tagIds.some((id) => tags.isCategory(id)))
             .map((s) => ({
-              transactionId: t.id, splitId: t.id * 10, date: t.date, time: t.time, description: t.description,
+              transactionId: t.id, splitId: s.id, date: t.date, time: t.time, description: t.description,
               accountId: s.accountId, kind: byId(list, s.accountId).type === "expense" ? "expense" : "income", amount: Math.abs(s.raw),
             })),
         );
@@ -458,5 +492,108 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  return { AccountService, EntryService, RegisterService, TagService };
+  const accountPath = (list: MockAccount[], id: number) => {
+    const names: string[] = [];
+    for (let a: MockAccount | undefined = byId(list, id); a; a = a.parentId ? byId(list, a.parentId) : undefined) names.unshift(a.name);
+    return names.join(":");
+  };
+
+  /** Validates a whole-transaction input like bookkeeping.prepare/UpdateTransactionSplits and returns the new splits. */
+  function resolveSplits(input: TransactionInput, existing: MockSplit[]): MockSplit[] {
+    const list = store();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
+    if (input.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) fail("invalid_time", { time: input.time });
+    const given = input.splits ?? [];
+    if (given.length < 2) fail("too_few_splits", { count: given.length });
+    let sum = 0;
+    given.forEach((s, i) => {
+      if (s.amount > MAX_AMOUNT || s.amount < -MAX_AMOUNT) fail("amount_out_of_range", { split: i });
+      if (s.amount === 0) fail("zero_amount_split", { split: i });
+      sum += s.amount;
+    });
+    if (sum !== 0) fail("unbalanced_transaction", { sum, remaining: -sum });
+
+    const seen = new Set<number>();
+    for (const s of given) {
+      if (!s.id) continue;
+      if (!existing.some((e) => e.id === s.id)) fail("split_not_found", { split_id: s.id });
+      if (seen.has(s.id)) fail("duplicate_split", { split_id: s.id });
+      seen.add(s.id);
+    }
+    given.forEach((s, i) => {
+      const account = list.find((a) => a.id === s.accountId) ?? fail("account_not_found", { split: i, account_id: s.accountId });
+      if (account.placeholder) fail("placeholder_account", { account_id: account.id });
+      const previous = existing.find((e) => e.id === s.id);
+      if (account.closed && previous?.accountId !== account.id) fail("account_closed", { account_id: account.id });
+    });
+
+    const out = given.map((s) => {
+      const account = byId(list, s.accountId);
+      const wantsTags = !!s.categoryTagId || (s.otherTagIds?.length ?? 0) > 0;
+      if (wantsTags && !["income", "expense"].includes(account.type)) fail("split_tags_not_allowed", { account_id: account.id });
+      const tagIds = wantsTags ? tags.entryTagIds("expense", s.categoryTagId ?? null, s.otherTagIds ?? null) : [];
+      const previous = existing.find((e) => e.id === s.id);
+      const changed = !previous || previous.accountId !== s.accountId || previous.raw !== s.amount;
+      return {
+        id: previous?.id ?? 0, accountId: s.accountId, raw: s.amount, tagIds, memo: s.memo.trim(),
+        reconcile: previous && !changed ? previous.reconcile : "none",
+      };
+    });
+
+    const touched = existing.filter((old) => {
+      const edit = given.find((s) => s.id === old.id);
+      return old.reconcile === "reconciled" && (!edit || edit.accountId !== old.accountId || edit.amount !== old.raw);
+    });
+    if (touched.length > 0 && !input.confirmReconciled) {
+      fail("reconciled_split", { split_ids: touched.map((t) => t.id) });
+    }
+    return out.map((s) => (s.id ? s : { ...s, id: splitSeq++ }));
+  }
+
+  const TransactionService = {
+    Get: (id: number) => {
+      const tx = findTx(id);
+      const list = store();
+      return ok({
+        id: tx.id, date: tx.date, time: tx.time, description: tx.description, notes: tx.notes, status: "posted", payeeId: 0,
+        splitCount: tx.splits.length,
+        splits: tx.splits.map((s) => {
+          const account = byId(list, s.accountId);
+          const described = tags.describe(s.tagIds);
+          return {
+            id: s.id, accountId: s.accountId, accountPath: accountPath(list, s.accountId), accountType: account.type,
+            amount: s.raw, side: s.raw > 0 ? "debit" : "credit", estimated: false, memo: s.memo,
+            reconcileState: s.reconcile, reconcileDate: s.reconcile === "reconciled" ? tx.date : "",
+            categoryTag: described.category[0] ?? null, otherTags: described.others,
+          };
+        }),
+      });
+    },
+
+    Update: (id: number, input: TransactionInput) => {
+      const tx = findTx(id);
+      const splits = resolveSplits(input, tx.splits);
+      apply(tx, -1);
+      Object.assign(tx, { date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(), splits });
+      apply(tx, 1);
+      return ok(undefined);
+    },
+
+    Create: (input: TransactionInput) => {
+      const splits = resolveSplits(input, []);
+      const tx: MockTx = {
+        id: entrySeq++, date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(), splits,
+      };
+      apply(tx, 1);
+      txs().push(tx);
+      return ok(tx.id);
+    },
+  };
+
+  /** Test hook (see services.ts): marks every split of a transaction as reconciled. */
+  function markReconciled(id: number) {
+    for (const s of findTx(id).splits) s.reconcile = "reconciled";
+  }
+
+  return { AccountService, EntryService, RegisterService, TagService, TransactionService, markReconciled };
 }

@@ -102,7 +102,7 @@
     place();
     open = true;
     await tick();
-    input?.focus();
+    input?.focus({ preventScroll: true });
   }
 
   function hide(refocus = true) {
@@ -120,7 +120,7 @@
     if (multiple) {
       setSelected(selected.includes(id) ? selected.filter((s) => s !== id) : addToSelection(groups, selected, id));
       query = "";
-      input?.focus();
+      input?.focus({ preventScroll: true });
     } else {
       setSelected([id]);
       hide();
@@ -177,8 +177,14 @@
     const outside = (event: MouseEvent) => {
       if (root && !root.contains(event.target as Node)) hide(false);
     };
+    // A scroll that did not move the opener (a late scroll event from the layout settling, or from
+    // focusing the search field) leaves the list where it belongs, so it stays open.
+    const anchor = trigger?.getBoundingClientRect();
     const scrolled = (event: Event) => {
-      if (!(event.target instanceof Node) || !root?.contains(event.target)) hide(false);
+      if (event.target instanceof Node && root?.contains(event.target)) return;
+      const now = trigger?.getBoundingClientRect();
+      if (anchor && now && Math.abs(now.top - anchor.top) < 1 && Math.abs(now.left - anchor.left) < 1) return;
+      hide(false);
     };
     window.addEventListener("mousedown", outside);
     window.addEventListener("scroll", scrolled, true);

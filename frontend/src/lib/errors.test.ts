@@ -19,6 +19,12 @@ describe("errorMessage", () => {
     expect(msg).toContain("R$ 50,00");
   });
 
+  it("translates the split editing errors", () => {
+    for (const code of ["transaction_not_posted", "duplicate_split", "zero_amount_split", "split_tags_not_allowed", "reconciled_split"]) {
+      expect(errorMessage({ code })).not.toBe(errorMessage({ code: "never_heard_of_it" }));
+    }
+  });
+
   it("falls back for unknown codes and non-payload errors", () => {
     const fallback = errorMessage({ code: "never_heard_of_it" });
     expect(fallback).toBe(errorMessage(new Error("boom")));

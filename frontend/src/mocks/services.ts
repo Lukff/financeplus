@@ -82,7 +82,12 @@ export const LedgerService = {
   },
 };
 
-export const { AccountService, EntryService, RegisterService, TagService } = createAccountBackend(() => current?.id ?? null);
+const backend = createAccountBackend(() => current?.id ?? null);
+export const { AccountService, EntryService, RegisterService, TagService, TransactionService } = backend;
+
+// E2E-only hook: lets a test mark a transaction's splits as reconciled (there is no reconcile
+// screen yet) to exercise the confirmation flow of the details panel.
+(globalThis as { __mockReconcile?: (transactionId: number) => void }).__mockReconcile = backend.markReconciled;
 
 export const AppService = {
   Version: () => ok("mock"),

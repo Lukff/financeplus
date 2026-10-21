@@ -71,6 +71,11 @@ const translators: Record<string, Translator> = {
   tag_is_category: () => m.error_tag_is_category(),
   entry_tags_not_allowed: () => m.error_entry_tags_not_allowed(),
   split_not_found: () => m.error_split_not_found(),
+  transaction_not_posted: () => m.error_transaction_not_posted(),
+  duplicate_split: () => m.error_duplicate_split(),
+  zero_amount_split: () => m.error_zero_amount_split(),
+  split_tags_not_allowed: () => m.error_split_tags_not_allowed(),
+  reconciled_split: () => m.error_reconciled_split(),
 };
 
 function isPayload(value: unknown): value is ErrorPayload {
