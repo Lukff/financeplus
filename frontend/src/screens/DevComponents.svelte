@@ -3,6 +3,8 @@
   import X from "@lucide/svelte/icons/x";
   import Search from "@lucide/svelte/icons/search";
   import Inbox from "@lucide/svelte/icons/inbox";
+  import { LedgerService } from "../../bindings/financeplus/services";
+  import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -13,6 +15,18 @@
 
   let name = $state("Lucas");
   let dialogOpen = $state(false);
+  let ledgerPath = $state("");
+
+  // One real error end to end: a service call fails with {code, params} and the message is
+  // translated here.
+  async function inspect() {
+    try {
+      const info = await LedgerService.InspectLedgerFile(ledgerPath);
+      toasts.push({ title: m.dev_inspect_result({ name: info.name, version: String(info.schemaVersion) }), tone: "success" });
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+  }
 
   function showToasts() {
     toasts.push({
@@ -51,6 +65,10 @@
       <TextField label={m.dev_field_label()} bind:value={name} hint={m.dev_field_hint()} />
       <TextField label={m.dev_field_label()} value={name} error={m.dev_field_error()} />
       <TextField label={m.nav_reports()} icon={Search} shortcut="/" type="search" />
+    </div>
+    <div class="fields">
+      <TextField label={m.dev_inspect_label()} hint={m.dev_inspect_hint()} bind:value={ledgerPath} />
+      <div class="fp-row"><Button onclick={inspect}>{m.dev_inspect_action()}</Button></div>
     </div>
     <div class="fp-row">
       <Button onclick={() => (dialogOpen = true)}>{m.dev_open_dialog()}</Button>

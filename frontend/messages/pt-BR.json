@@ -1,7 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_name": "FinancePlus",
-
   "nav_label": "Navegação principal",
   "nav_home": "Início",
   "nav_accounts": "Contas",
@@ -10,22 +9,18 @@
   "nav_budgets": "Orçamentos",
   "nav_reports": "Relatórios",
   "nav_settings": "Configurações",
-
   "placeholder_title": "Em breve",
   "placeholder_text": "Esta tela ainda está sendo construída.",
-
   "action_cancel": "Cancelar",
   "action_confirm": "Confirmar",
   "action_close": "Fechar",
   "toast_dismiss": "Dispensar aviso",
-
   "shortcuts_title": "Atalhos do teclado",
   "shortcuts_group_general": "Geral",
   "shortcuts_group_navigation": "Navegação",
   "shortcut_help": "Mostrar os atalhos",
   "shortcut_toggle_sidebar": "Recolher ou expandir a barra lateral",
   "shortcut_go_to": "Ir para {screen}",
-
   "dev_components_title": "Componentes",
   "dev_components_text": "Esta página só existe no modo de desenvolvimento.",
   "dev_field_label": "Nome do livro",
@@ -38,5 +33,23 @@
   "dev_show_toast": "Mostrar aviso",
   "dev_toast_title": "13 lançamentos importados",
   "dev_toast_detail": "Cartão de teste · lote de 20/10",
-  "dev_toast_undo": "Desfazer"
+  "dev_toast_undo": "Desfazer",
+  "error_internal_error": "Algo inesperado aconteceu. Seus dados continuam salvos. Se acontecer de novo, veja o arquivo de registro do app.",
+  "error_unknown": "Não foi possível concluir. Seus dados continuam salvos.",
+  "error_schema_too_new": "Este livro foi criado por uma versão mais nova do FinancePlus (formato {found}; este app entende até o {supported}). Atualize o app para abri-lo. O arquivo não foi alterado.",
+  "error_not_a_ledger": "Este arquivo não é um livro do FinancePlus.",
+  "error_ledger_file_exists": "Já existe um livro nesse lugar. Escolha outro nome ou pasta.",
+  "error_unbalanced_transaction": "Os valores não fecham: a diferença é de {amount}.",
+  "error_too_few_splits": "Falta informar de onde saiu e para onde foi o dinheiro.",
+  "error_missing_amount": "Falta o valor.",
+  "error_amount_out_of_range": "Esse valor é grande demais.",
+  "error_invalid_date": "Essa data não existe. Use o formato dd/mm/aaaa.",
+  "error_invalid_time": "Esse horário não é válido. Use o formato hh:mm.",
+  "error_invalid_status": "Situação inválida para este lançamento.",
+  "error_account_not_found": "Essa conta não existe mais.",
+  "error_placeholder_account": "Essa conta só agrupa outras contas e não recebe lançamentos.",
+  "dev_inspect_label": "Caminho de um arquivo de livro",
+  "dev_inspect_hint": "Lê o arquivo sem abri-lo para escrita.",
+  "dev_inspect_action": "Inspecionar arquivo",
+  "dev_inspect_result": "Livro “{name}” (formato {version})"
 }

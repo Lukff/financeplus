@@ -1,0 +1,48 @@
+import { m } from "$lib/paraglide/messages";
+import { formatBRL } from "./format";
+
+/** What a failed service call carries: a stable code and parameters (see services/errors.go). */
+export interface ErrorPayload {
+  code: string;
+  params?: Record<string, unknown>;
+}
+
+type Translator = (params: Record<string, unknown>) => string;
+
+// One entry per domain error code. Codes are stable; the text lives in messages/pt-BR.json.
+const translators: Record<string, Translator> = {
+  internal_error: () => m.error_internal_error(),
+  schema_too_new: (p) => m.error_schema_too_new({ found: String(p.found), supported: String(p.supported) }),
+  not_a_ledger: () => m.error_not_a_ledger(),
+  ledger_file_exists: () => m.error_ledger_file_exists(),
+  unbalanced_transaction: (p) => m.error_unbalanced_transaction({ amount: formatBRL(Math.abs(Number(p.sum))) }),
+  too_few_splits: () => m.error_too_few_splits(),
+  missing_amount: () => m.error_missing_amount(),
+  amount_out_of_range: () => m.error_amount_out_of_range(),
+  invalid_date: () => m.error_invalid_date(),
+  invalid_time: () => m.error_invalid_time(),
+  invalid_status: () => m.error_invalid_status(),
+  account_not_found: () => m.error_account_not_found(),
+  placeholder_account: () => m.error_placeholder_account(),
+};
+
+function isPayload(value: unknown): value is ErrorPayload {
+  return typeof value === "object" && value !== null && typeof (value as ErrorPayload).code === "string";
+}
+
+/**
+ * The payload of a rejected service call. Wails puts what the Go marshaler returned in `cause`
+ * (a RuntimeError); a payload passed directly is accepted too.
+ */
+export function payloadOf(error: unknown): ErrorPayload | undefined {
+  if (isPayload(error)) return error;
+  const cause = (error as { cause?: unknown } | null)?.cause;
+  return isPayload(cause) ? cause : undefined;
+}
+
+/** The PT-BR message for any error a service call can reject with. */
+export function errorMessage(error: unknown): string {
+  const payload = payloadOf(error);
+  if (!payload) return m.error_unknown();
+  return translators[payload.code]?.(payload.params ?? {}) ?? m.error_unknown();
+}

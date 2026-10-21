@@ -49,8 +49,9 @@ tasks:
       - go vet ./...
 
   check:
-    summary: Type-checks the frontend (svelte-check)
+    summary: Type-checks the frontend (svelte-check), after generating the Wails bindings it imports
     cmds:
+      - task: common:generate:bindings
       - npm --prefix frontend run check
 
   design:tokens:

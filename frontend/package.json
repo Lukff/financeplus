@@ -11,7 +11,7 @@
     "check": "npm run i18n:compile && svelte-check --tsconfig ./tsconfig.json",
     "design:tokens": "node scripts/design-tokens.mjs",
     "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
-    "test": "vitest run"
+    "test": "npm run i18n:compile && vitest run"
   },
   "dependencies": {
     "@lucide/svelte": "^1.60.0",

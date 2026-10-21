@@ -36,8 +36,11 @@ func main() {
 		Name:        "FinancePlus",
 		Description: "Personal finance with double-entry bookkeeping",
 		Logger:      logger,
+		// Failed service calls reach the frontend as {code, params} (see services/errors.go).
+		MarshalError: services.MarshalError,
 		Services: []application.Service{
 			application.NewService(services.NewAppService(version)),
+			application.NewService(&services.LedgerService{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
