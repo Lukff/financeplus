@@ -1,0 +1,56 @@
+<script lang="ts">
+  import { m } from "$lib/paraglide/messages";
+  import { theme } from "$lib/theme.svelte";
+  import { THEME_PREFERENCES, type ThemePreference } from "$lib/theme";
+
+  const labels: Record<ThemePreference, () => string> = {
+    light: () => m.settings_theme_light(),
+    dark: () => m.settings_theme_dark(),
+    system: () => m.settings_theme_system(),
+  };
+</script>
+
+<section class="screen">
+  <h1 class="text-title-1">{m.nav_settings()}</h1>
+
+  <div class="fp-card block">
+    <div class="head">
+      <h2 class="text-title-3" id="theme-title">{m.settings_theme_title()}</h2>
+      <p class="hint">{m.settings_theme_hint()}</p>
+    </div>
+    <div class="fp-segment choice" role="group" aria-labelledby="theme-title">
+      {#each THEME_PREFERENCES as option (option)}
+        <button type="button" aria-pressed={theme.preference === option} onclick={() => theme.set(option)}>
+          {labels[option]()}
+        </button>
+      {/each}
+    </div>
+  </div>
+</section>
+
+<style>
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-width: 560px;
+  }
+  .hint {
+    color: var(--ink-muted);
+  }
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+</style>

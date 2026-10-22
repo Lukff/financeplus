@@ -8,7 +8,7 @@
   import { shortcuts } from "$lib/shortcuts.svelte";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { sidebar } from "$lib/sidebar.svelte";
-  import { initTheme } from "$lib/theme";
+  import { initTheme } from "$lib/theme.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
@@ -21,6 +21,7 @@
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
   import Payees from "./screens/Payees.svelte";
+  import Settings from "./screens/Settings.svelte";
   import Tags from "./screens/Tags.svelte";
   import TransactionDetailsDialog from "./screens/TransactionDetailsDialog.svelte";
 
@@ -137,6 +138,8 @@
         <Tags />
       {:else if route?.id === "payees"}
         <Payees />
+      {:else if route?.id === "settings"}
+        <Settings />
       {:else if route}
         {#key route.id}
           <Placeholder {route} />

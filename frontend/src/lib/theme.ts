@@ -1,10 +1,15 @@
-/** Mirrors the OS color scheme into `data-theme` on <html> and keeps it live. Returns a cleanup. */
-export function initTheme(): () => void {
-  const query = window.matchMedia("(prefers-color-scheme: dark)");
-  const apply = () => {
-    document.documentElement.dataset.theme = query.matches ? "dark" : "light";
-  };
-  apply();
-  query.addEventListener("change", apply);
-  return () => query.removeEventListener("change", apply);
+export type ThemePreference = "light" | "dark" | "system";
+export type Theme = "light" | "dark";
+
+export const THEME_PREFERENCES: readonly ThemePreference[] = ["light", "dark", "system"];
+
+/** Anything that is not a known preference (missing, corrupted storage) falls back to the OS. */
+export function parsePreference(value: unknown): ThemePreference {
+  return THEME_PREFERENCES.includes(value as ThemePreference) ? (value as ThemePreference) : "system";
+}
+
+/** The theme to render: an explicit choice wins, "system" follows the OS color scheme. */
+export function resolveTheme(preference: ThemePreference, systemDark: boolean): Theme {
+  if (preference === "system") return systemDark ? "dark" : "light";
+  return preference;
 }
