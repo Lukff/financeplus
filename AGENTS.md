@@ -33,11 +33,13 @@ Every significant change is recorded there in the same piece of work that makes 
   documents describing something the app no longer does. A change is not done until `docs/` says
   so. Purely internal refactors with no visible or contractual effect do not need a row.
 
-## Current phase: M1 (Ledger core)
+## Where the work stands
 
-Follow the M1 stories in `docs/backlog.md` in dependency order. M2 to M5 are outlines: do not
-implement them, but do not block them in the schema/design either. Update the story checkboxes
-and add a progress log row when a story is done.
+The current phase and what is next live in `docs/backlog.md` (milestones, stories, progress log)
+and `docs/project.md` (scope and milestones); this file does not track them. Work on the stories
+of the milestone the backlog is in, in dependency order. Milestones that are still outlines are
+not implemented until they have detailed stories, but do not block them in the schema or design
+either. Update the story checkboxes and add a progress log row when a story is done.
 
 ## Core domain rules (non-negotiable)
 
