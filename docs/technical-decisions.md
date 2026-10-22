@@ -2,7 +2,7 @@
 
 > Project context document. Source of truth for current technology choices.
 > Can be updated at any time. If a choice needs to change, update this document first.
-> Last updated: 21/10/2026
+> Last updated: 22/10/2026
 >
 > Status markers: **Decided** = confirmed by the dev. **Proposed** = default suggested during
 > kickoff, to be confirmed (or changed) before the milestone that depends on it.
@@ -433,13 +433,47 @@ diverges from the statement. Confirm before M4.
     optional balance.
 - **Registry**: each source registers itself; the UI lists registered sources. Adding a bank =
   one subpackage + fixtures in `testdata/importers/<source>/` + tests. Nothing else changes.
-- MVP sources: `nubank` (account + card), `mercadopago`, `santander`, `ofx` (generic).
-  Exact formats pinned from anonymized sample files at the start of M2.
-- **Deduplication:** OFX `FITID` when present; otherwise a fingerprint
-  `sha256(account, date, amount, normalized description, occurrence index within the same day)`.
-  The occurrence index distinguishes two identical legitimate charges on the same day.
-- Installment markers in descriptions (e.g. "Parcela 3/10") are parsed by each importer and
-  used to match installment plans.
+- **Sources in M2** *(Decided 22/10/2026)*: only `ofx` (generic), with the Nubank export as the
+  reference format. `nubank` CSV, `mercadopago` and `santander` are out of M2 and return as
+  separate importers only if real files need more than the generic one.
+- **Deduplication** *(revised 22/10/2026 after the Nubank samples)*: `FITID` is **not unique**
+  in practice, so it is never the sole key. With a `FITID` the key is (account, `FITID`, date,
+  amount); without one it is the fingerprint
+  `sha256(account, date, amount, normalized description, occurrence index)`. The occurrence
+  index (position among otherwise identical lines in the file, in file order) distinguishes
+  identical legitimate charges, and the fingerprint is stored on every `import_lines` row. A line
+  with no exact match but a manual transaction in the same account (same amount, date within 3
+  days) is a *possible duplicate*, skipped by default.
+- **Installment markers** ("Parcela 3/10") are kept in the raw description in M2 and parsed in
+  M4-S3 (the importer is generic, so no per-source parsing).
+
+### OFX as exported by Nubank *(pinned from anonymized samples, 22/10/2026)*
+
+Fixtures: `testdata/importers/ofx/nubank-account.ofx` and `nubank-card.ofx` (invented data, real
+structure). What the generic importer must handle:
+
+- **OFX 1.02 SGML** with `OFXHEADER:100`, `DATA:OFXSGML`; leaf tags are closed here, but the
+  parser must not depend on it. LF line endings, no BOM.
+- **Two encodings in the same bank**: the account file is `ENCODING:UTF-8` / `CHARSET:NONE` with
+  accents and `•` (masked document digits); the card file is `ENCODING:USASCII` /
+  `CHARSET:1252`. Encoding comes from the header, UTF-8 assumed when absent, Windows-1252 as
+  fallback.
+- **Dates** `YYYYMMDDHHMMSS[-3:BRT]`, always midnight. The date part is the calendar date; no
+  timezone conversion moves a line to another day.
+- **Account file** (`STMTRS`): `BANKID` 0260, `BRANCHID`, `ACCTID` such as `0000001-1`,
+  `ACCTTYPE=CHECKING`; ascending date order; positive `LEDGERBAL`; a non-standard `BALLIST` block
+  to ignore. **Card file** (`CCSTMTRS`): no `BANKID`, `ACCTID` is a UUID; descending date order;
+  purchases negative and payments/refunds positive; negative `LEDGERBAL` (amount owed).
+- **`MEMO` carries all the meaning** and there is no `NAME`. Pix lines embed counterparty,
+  document (masked) and bank (`Transferência enviada pelo Pix - NOME - ••• - BANCO (0260)
+  Agência: 1 Conta: ...`), sometimes with runs of spaces. Card lines are merchant names, optionally
+  with a ` - Parcela 2/6` suffix; IOF appears as `IOF de "X"` and `IOF de volta de X`.
+- **`FITID` reuse**: IOF lines repeat the `FITID` of their purchase, a refund reused the `FITID`
+  of an installment, and the **card payment has the same `FITID` in the account file
+  ("Pagamento de fatura") and in the card file ("Pagamento recebido")**. The last one allows
+  linking both sides as a transfer; the others forbid trusting `FITID` alone.
+- **Identical repeated lines** (three tolls of 5,40) exist; they must not collapse.
+- Interpreting the memo (payee, document, bank) belongs to M2-S6, not to the parser.
 
 ## Categorization
 
@@ -600,3 +634,4 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **M1-S11 reconciliation:** no schema change (`splits.reconcile_state` / `reconcile_date` already existed). Reconcile sessions are **stateless**: `ReconcileStart` only reads and returns candidates; `ReconcileFinish` receives the marked split ids and revalidates everything inside the one write transaction. Rationale: no session table to migrate, sync or clean up, and a stale client cannot reconcile something that changed meanwhile. Statement balances and candidate amounts use the account's natural sign. Editing the account or amount of a reconciled split, or deleting its transaction, needs `confirmReconciled` on every path (simple edit, details editor, single delete, batch). |
 | 21/10/2026 | **M1-S13 open password:** decision accepted. Argon2id (64 MiB, t=3, p=2, 16-byte salt, 32-byte key) in PHC format in `meta.open_password_hash`; `golang.org/x/crypto` v0.58.0 added (argon2 only); generic `ledger_password_invalid` after a fixed 500 ms pause; `locked` derived from `meta` on each list through a read-only open, not stored in the registry. |
 | 21/10/2026 | **Entry forms use one Tags field:** categories and other tags are picked in a single `TagPicker` (no group heading); the UI splits the selection into `categoryTagId` (one tag of the Category group) and `otherTagIds`, so the service contract and schema are unchanged. When no custom tag group exists, creating a tag from the picker first creates a group named "Outras tags". The same component and behaviour apply wherever tags are edited (quick entry, split editor, batch edit). | Requested; keeps one tag-editing behaviour across the app. |
+| 22/10/2026 | **M2 importers decision:** OFX only, generic importer, Nubank export as reference. Deduplication revised: `FITID` is never the sole key (key = account + `FITID` + date + amount, or the fingerprint without one; manual-entry lookalikes flagged as possible duplicates). Installment parsing moved from importers to M4-S3. Nubank OFX quirks recorded under *Importers*. M2 also adds, in later migrations, `payee_aliases`, `categorization_rules`, remembered external account IDs and suggestion columns on `import_lines`. |

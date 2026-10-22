@@ -2,7 +2,7 @@
 
 > Project context document. Source of truth for product scope, concepts and phasing.
 > Technology choices live in `docs/technical-decisions.md`.
-> Last updated: 21/10/2026
+> Last updated: 22/10/2026
 
 ## Vision
 
@@ -151,11 +151,11 @@ recorded against `Equity:Opening Balances` (created on demand).
 
 ### 2. Import and categorization
 
-- Import statement files for bank accounts and credit cards. MVP sources:
-  - **Nubank** (checking account and credit card, CSV/OFX)
-  - **Mercado Pago**
-  - **Santander**
-  - **Generic OFX** (any bank that exports OFX)
+- Import statement files for bank accounts and credit cards. **M2 supports OFX only**, through
+  one **generic OFX importer** (any bank that exports OFX). The reference format is the Nubank
+  export (checking account and credit card). Source-specific importers (Nubank CSV, Mercado Pago,
+  Santander) are not in M2; they are reconsidered after real use, if a bank's files need more
+  than the generic importer gives.
 - **Modular importers:** each source is a self-contained module behind a common interface
   (detect + parse into normalized statement lines). Adding a new bank should mean adding one
   module and its test fixtures, with no changes elsewhere.
@@ -273,7 +273,7 @@ own:
 | Milestone | Content | Done when |
 |---|---|---|
 | **M1: Ledger core** | Ledger picker (create/open/switch, optional open password), account tree + guided creation, transaction forms, split view, registers, balances, reconciliation, i18n scaffolding | Can keep the books manually for a month |
-| **M2: Import + categorization** | Importer interface, Nubank + generic OFX first, then Mercado Pago and Santander; review screen, dedup, batches/undo, rules, history suggestions, rule-from-correction | A month of real statements imported with little manual work |
+| **M2: Import + categorization** | Importer interface and generic OFX importer (Nubank account and card as the reference format); review screen, dedup, batches/undo, payees from descriptions, rules, history suggestions, rule-from-correction, to-review list | A month of real statements imported with little manual work |
 | **M3: Sync** | Sync folder config, pull/push, lock, encryption, divergence handling, schema check, backups | Safely moving between two machines |
 | **M4: Cards + recurrences** | Statements by cycle, statement payment, installments, scheduled transactions, recurrence detection, matching on import | Next months' statements and bills are visible ahead of time |
 | **M5: Budgets + dashboards** | Monthly ceilings by tag (optionally narrowed by account), budget vs. realized, all charts, home dashboard | Monthly review done entirely in the app |
@@ -286,8 +286,9 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
   in its statement month (spending is recognized per installment, matching how the bank bills).
   The alternative is to record the whole purchase as a liability on the purchase date (stricter
   accrual). See `technical-decisions.md`. Confirm before M4.
-- **Sample statement files** from Nubank, Mercado Pago and Santander (anonymized) are needed to
-  pin each importer's exact format before M2.
+- ~~Sample statement files for M2~~: resolved on 22/10/2026 for Nubank OFX (anonymized account
+  and card fixtures in `testdata/importers/ofx/`). Mercado Pago and Santander samples are only
+  needed if source-specific importers are brought back after M2.
 - **Importing history from GnuCash:** not planned. Decide whether a one-time import is worth it.
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).
@@ -301,3 +302,4 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 | 20/10/2026 | **Categorization moved from accounts to tags.** Accounts are real things; Income/Expenses are counterparts with few optional subaccounts; tags have a tree and groups (exclusive *Category* group); untagged allowed but flagged; filters combine tags and accounts. |
 | 20/10/2026 | **Multiple independent ledgers** from M1: one database file per ledger, ledger picker, optional UI-only open password, per-ledger optional sync with its own folder and passphrase. Nothing crosses ledgers. |
 | 21/10/2026 | Visual identity resolved: design system "FinancePlus Pomar". |
+| 22/10/2026 | **M2 narrowed to OFX only.** One generic OFX importer with the Nubank export as reference format; Nubank CSV, Mercado Pago and Santander importers left out of M2 and reconsidered after real use. M2 backlog detailed in `backlog.md`. |
