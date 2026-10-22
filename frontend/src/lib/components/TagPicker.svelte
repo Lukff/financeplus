@@ -25,6 +25,11 @@
     emptyText?: string;
     /** Lets the user create a top-level tag from the search text. */
     allowCreate?: boolean;
+    /**
+     * With `allowCreate` and no group to create in (a ledger without custom groups yet), creating
+     * a tag first creates a group with this name, so "other tags" can be created on the fly.
+     */
+    fallbackGroupName?: string;
     hint?: string;
     disabled?: boolean;
     /** Called after the selection changed by the user. */
@@ -39,6 +44,7 @@
     placeholder,
     emptyText = "",
     allowCreate = false,
+    fallbackGroupName,
     hint,
     disabled = false,
     onchange,
@@ -61,10 +67,16 @@
 
   const rows = $derived(pickerRows(groups, query));
   const trimmed = $derived(query.trim());
-  const creates = $derived(
-    allowCreate && trimmed ? groups.filter((g) => !hasTopLevelNamed(g, trimmed)) : [],
+  const creates = $derived<(TagGroupNode | null)[]>(
+    !allowCreate || !trimmed
+      ? []
+      : groups.length
+        ? groups.filter((g) => !hasTopLevelNamed(g, trimmed))
+        : fallbackGroupName
+          ? [null]
+          : [],
   );
-  type Item = { kind: "tag"; id: number } | { kind: "create"; group: TagGroupNode };
+  type Item = { kind: "tag"; id: number } | { kind: "create"; group: TagGroupNode | null };
   const items = $derived<Item[]>([
     ...rows.map((r): Item => ({ kind: "tag", id: r.tag.id })),
     ...creates.map((g): Item => ({ kind: "create", group: g })),
@@ -127,12 +139,13 @@
     }
   }
 
-  async function create(group: TagGroupNode) {
+  async function create(group: TagGroupNode | null) {
     if (busy) return;
     busy = true;
     createError = "";
     try {
-      const id = await TagService.CreateTag({ groupId: group.id, parentId: 0, name: trimmed, colorSlot: 0 });
+      const groupId = group ? group.id : await TagService.CreateGroup(fallbackGroupName ?? "", false);
+      const id = await TagService.CreateTag({ groupId, parentId: 0, name: trimmed, colorSlot: 0 });
       await tagState.refresh();
       pick(id);
       query = "";
@@ -254,7 +267,7 @@
       </div>
 
       <div class="list" role="listbox" id={listId} aria-label={label} aria-multiselectable={multiple || undefined}>
-        {#each items as item, i (item.kind === "tag" ? `t${item.id}` : `c${item.group.id}`)}
+        {#each items as item, i (item.kind === "tag" ? `t${item.id}` : `c${item.group?.id ?? 0}`)}
           {#if item.kind === "tag"}
             {@const row = rows[i]}
             {#if showGroupHeads && (i === 0 || rows[i - 1].group.id !== row.group.id)}
@@ -295,7 +308,7 @@
               onclick={() => choose(item)}
             >
               <Plus class="fp-ico fp-ico--sm" aria-hidden="true" />
-              {#if groups.length > 1}
+              {#if item.group && groups.length > 1}
                 {m.tag_picker_create_in({ name: trimmed, group: groupLabel(item.group, m.tags_category_group()) })}
               {:else}
                 {m.tag_picker_create({ name: trimmed })}

@@ -331,6 +331,7 @@
                     placeholder={m.entry_other_tags_placeholder()}
                     emptyText={m.entry_other_tags_empty()}
                     allowCreate
+                    fallbackGroupName={m.tag_picker_default_group()}
                   />
                 </div>
               {/if}
