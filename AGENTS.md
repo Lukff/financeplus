@@ -20,6 +20,19 @@ budgets, recurrences, credit card statements/installments, dashboards.
   variants.
 - `docs/design-brief.md`: history only (the brief that produced the design system).
 
+**`docs/` is the source of truth and reference for the current state of the project, always.**
+Every significant change is recorded there in the same piece of work that makes it, not later:
+- Shipped or changed behavior, new stories or requested additions, scope changes: update
+  `docs/backlog.md` (story and criteria, checkboxes, and a progress log row with what was verified
+  and what was not).
+- Technology, data model, contracts, conventions, and UX behavior shared across the app (for
+  example a field or component that must behave the same everywhere): update
+  `docs/technical-decisions.md` with a changelog row.
+- Scope, concepts, milestones, open questions: update `docs/project.md`.
+- If code and `docs/` disagree, fix whichever is wrong in the same change; never leave the
+  documents describing something the app no longer does. A change is not done until `docs/` says
+  so. Purely internal refactors with no visible or contractual effect do not need a row.
+
 ## Current phase: M1 (Ledger core)
 
 Follow the M1 stories in `docs/backlog.md` in dependency order. M2 to M5 are outlines: do not
