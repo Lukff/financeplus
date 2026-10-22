@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TagGroupNode, TagNode } from "$bindings";
 import {
   addToSelection, categoryGroup, chipClass, findTag, flattenTags, fold, groupLabel, hasTopLevelNamed, highlight, pickerRows, splitPath,
-  subtreeIds,
+  splitTagIds, subtreeIds,
 } from "./tags";
 
 const tag = (id: number, name: string, over: Partial<TagNode> = {}): TagNode => ({
@@ -90,5 +90,19 @@ describe("selection", () => {
   it("replaces the tag of the same exclusive group, including its subtree", () => {
     expect(addToSelection([categories, custom], [2, 10], 4)).toEqual([10, 4]);
     expect(addToSelection([exclusiveCustom], [20], 21)).toEqual([21]);
+  });
+});
+
+describe("splitTagIds", () => {
+  const leaf = (id: number, groupId: number) => ({ id, groupId, parentId: 0, name: `t${id}`, path: `t${id}`, colorSlot: 0, ownColorSlot: 0, hidden: false, usage: 0, totalUsage: 0, children: [] });
+  const category = { id: 1, name: "Category", kind: "category", exclusive: true, tags: [leaf(10, 1), leaf(11, 1)] } as never;
+
+  it("separates the category tag from the other tags, keeping the order", () => {
+    expect(splitTagIds(category, [20, 10, 21])).toEqual({ categoryIds: [10], otherIds: [20, 21] });
+  });
+
+  it("keeps at most one category and treats everything as other when there is no category group", () => {
+    expect(splitTagIds(category, [10, 11]).categoryIds).toEqual([10]);
+    expect(splitTagIds(undefined, [10, 20])).toEqual({ categoryIds: [], otherIds: [10, 20] });
   });
 });

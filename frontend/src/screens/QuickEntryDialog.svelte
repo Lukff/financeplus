@@ -16,6 +16,7 @@
   import { payeeFields, type PayeeSelection } from "$lib/payees";
   import type { EntryForm } from "$lib/register";
   import { router } from "$lib/router.svelte";
+  import { splitTagIds } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -40,6 +41,12 @@
   let notes = $state("");
   /** The Category tag (at most one id) and the tags of the other groups; transfers take none. */
   let categoryIds = $state<number[]>([]);
+  /** The combined tags picker hands back one list; it is kept as the category plus the other tags. */
+  function setTags(ids: number[]) {
+    const split = splitTagIds(tagState.category, ids);
+    categoryIds = split.categoryIds;
+    otherTagIds = split.otherIds;
+  }
   let otherTagIds = $state<number[]>([]);
   /** The payee: an existing one, or a name typed to be created when the entry is saved. */
   let payee = $state.raw<PayeeSelection>(null);
@@ -139,7 +146,7 @@
     categoryIds = form.categoryTagId ? [form.categoryTagId] : [];
     otherTagIds = [...form.otherTagIds];
     payee = form.payee;
-    moreOpen = otherTagIds.length > 0 || !!form.notes || !!form.time || !!form.payee;
+    moreOpen = !!form.notes || !!form.time || !!form.payee;
   }
 
   // A fresh form each time the dialog opens; while it is open, G, R and T switch the kind.
@@ -346,12 +353,16 @@
 
       {#if taggable}
         <TagPicker
-          label={m.entry_category()}
-          groups={tagState.category ? [tagState.category] : []}
-          bind:selected={categoryIds}
-          placeholder={m.entry_category_placeholder()}
-          emptyText={m.entry_category_empty()}
+          label={m.entry_tags()}
+          groups={tagState.groups}
+          selected={[...categoryIds, ...otherTagIds]}
+          onchange={setTags}
+          multiple
+          groupHeads={false}
+          placeholder={m.entry_tags_placeholder()}
+          emptyText={m.entry_tags_empty()}
           allowCreate
+          fallbackGroupName={m.tag_picker_default_group()}
         />
       {/if}
 
@@ -386,20 +397,6 @@
           </div>
           <TextField label={m.entry_notes()} bind:value={notes} autocomplete="off" />
         </div>
-        {#if taggable}
-          <div class="other-tags">
-            <TagPicker
-              label={m.entry_other_tags()}
-              groups={tagState.others}
-              bind:selected={otherTagIds}
-              multiple
-              placeholder={m.entry_other_tags_placeholder()}
-              emptyText={m.entry_other_tags_empty()}
-              allowCreate
-              fallbackGroupName={m.tag_picker_default_group()}
-            />
-          </div>
-        {/if}
       </details>
 
       {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
@@ -468,9 +465,6 @@
     display: grid;
     grid-template-columns: 150px minmax(0, 1fr);
     gap: var(--space-3);
-    margin-top: var(--space-3);
-  }
-  .other-tags {
     margin-top: var(--space-3);
   }
   .footer {

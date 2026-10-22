@@ -31,7 +31,7 @@ async function save(page: Page) {
 }
 
 async function pickCategory(page: Page, name: string) {
-  await page.getByRole("button", { name: "Categoria", exact: true }).click();
+  await page.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("option", { name, exact: true }).click();
 }
 
@@ -56,9 +56,9 @@ test("categories and subcategories are created, applied to entries, shown and fi
   await pickCategory(page, "Casa");
   await save(page);
   await startExpense(page, "2500", "Cinema");
-  await page.getByRole("button", { name: "Categoria", exact: true }).click();
+  await page.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill("Passeios");
-  await page.getByRole("option", { name: "Criar “Passeios”" }).click();
+  await page.getByRole("option", { name: "Criar “Passeios” em Categorias" }).click();
   await save(page);
   await startExpense(page, "1000", "Balinha");
   await save(page);
@@ -106,7 +106,7 @@ test("an entry opens for edit with its tags and keeps them when saved", async ({
   await startExpense(page, "5000", "Pousada");
   await pickCategory(page, "Casa");
   await page.getByText("Mais detalhes").click();
-  await page.getByRole("button", { name: "Outras tags", exact: true }).click();
+  await page.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("option", { name: "Praia", exact: true }).click();
   await page.keyboard.press("Escape"); // closes the list, not the dialog
   await expect(page.getByRole("dialog", { name: "Novo lançamento" })).toBeVisible();
@@ -134,7 +134,7 @@ test("an entry opens for edit with its tags and keeps them when saved", async ({
 
   // A transfer takes no tags: the fields disappear.
   await page.keyboard.press("t");
-  await expect(page.getByRole("button", { name: "Categoria", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tags", exact: true })).toHaveCount(0);
 });
 
 test("turning a group exclusive is refused while entries have several of its tags", async ({ page }) => {
@@ -149,7 +149,7 @@ test("turning a group exclusive is refused while entries have several of its tag
 
   await startExpense(page, "30000", "Passagens");
   await page.getByText("Mais detalhes").click();
-  await page.getByRole("button", { name: "Outras tags", exact: true }).click();
+  await page.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("option", { name: "Ida", exact: true }).click();
   await page.getByRole("option", { name: "Volta", exact: true }).click();
   await page.keyboard.press("Escape");

@@ -30,6 +30,8 @@
      * a tag first creates a group with this name, so "other tags" can be created on the fly.
      */
     fallbackGroupName?: string;
+    /** Group headings in the list. Defaults to showing them when there is more than one group. */
+    groupHeads?: boolean;
     hint?: string;
     disabled?: boolean;
     /** Called after the selection changed by the user. */
@@ -45,6 +47,7 @@
     emptyText = "",
     allowCreate = false,
     fallbackGroupName,
+    groupHeads,
     hint,
     disabled = false,
     onchange,
@@ -67,14 +70,15 @@
 
   const rows = $derived(pickerRows(groups, query));
   const trimmed = $derived(query.trim());
+  // Where a typed name can be created: any group without it, plus the fallback group when the
+  // ledger has no custom group yet (a `null` group, created on first use).
   const creates = $derived<(TagGroupNode | null)[]>(
     !allowCreate || !trimmed
       ? []
-      : groups.length
-        ? groups.filter((g) => !hasTopLevelNamed(g, trimmed))
-        : fallbackGroupName
-          ? [null]
-          : [],
+      : [
+          ...groups.filter((g) => !hasTopLevelNamed(g, trimmed)),
+          ...(fallbackGroupName && !groups.some((g) => g.kind !== "category") ? [null] : []),
+        ],
   );
   type Item = { kind: "tag"; id: number } | { kind: "create"; group: TagGroupNode | null };
   const items = $derived<Item[]>([
@@ -87,7 +91,7 @@
       return hit ? [hit.tag] : [];
     }),
   );
-  const showGroupHeads = $derived(groups.length > 1);
+  const showGroupHeads = $derived(groupHeads ?? groups.length > 1);
 
   // Keep the highlighted line inside the list after the items change.
   $effect(() => {
@@ -130,9 +134,12 @@
 
   function pick(id: number) {
     if (multiple) {
-      setSelected(selected.includes(id) ? selected.filter((s) => s !== id) : addToSelection(groups, selected, id));
+      const adding = !selected.includes(id);
+      setSelected(adding ? addToSelection(groups, selected, id) : selected.filter((s) => s !== id));
       query = "";
-      input?.focus({ preventScroll: true });
+      // A group that holds only one tag (the categories) is done after one pick.
+      if (adding && findTag(groups, id)?.group.exclusive) hide();
+      else input?.focus({ preventScroll: true });
     } else {
       setSelected([id]);
       hide();
@@ -308,7 +315,13 @@
               onclick={() => choose(item)}
             >
               <Plus class="fp-ico fp-ico--sm" aria-hidden="true" />
-              {#if item.group && groups.length > 1}
+              {#if !item.group && fallbackGroupName}
+                {#if groups.length}
+                  {m.tag_picker_create_in({ name: trimmed, group: fallbackGroupName })}
+                {:else}
+                  {m.tag_picker_create({ name: trimmed })}
+                {/if}
+              {:else if item.group && (groups.length > 1 || creates.length > 1)}
                 {m.tag_picker_create_in({ name: trimmed, group: groupLabel(item.group, m.tags_category_group()) })}
               {:else}
                 {m.tag_picker_create({ name: trimmed })}

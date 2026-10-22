@@ -113,6 +113,21 @@ export function hasTopLevelNamed(group: TagGroupNode, name: string): boolean {
  * The selection after toggling `id` on: a tag of an exclusive group replaces the other tags of
  * that group, since the service would refuse two.
  */
+/**
+ * Splits the ids of one combined "tags" picker back into the category tag and the other tags, in
+ * the order picked. A category tag is one that belongs to `category`.
+ */
+export function splitTagIds(
+  category: TagGroupNode | undefined,
+  ids: readonly number[],
+): { categoryIds: number[]; otherIds: number[] } {
+  const inCategory = new Set(category ? flattenTags(category.tags).map((f) => f.tag.id) : []);
+  return {
+    categoryIds: ids.filter((id) => inCategory.has(id)).slice(0, 1),
+    otherIds: ids.filter((id) => !inCategory.has(id)),
+  };
+}
+
 export function addToSelection(groups: readonly TagGroupNode[], selected: readonly number[], id: number): number[] {
   const hit = findTag(groups, id);
   if (!hit) return [...selected, id];

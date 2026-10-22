@@ -26,6 +26,7 @@
     type HeaderDraft,
     type SplitDraft,
   } from "$lib/splits";
+  import { splitTagIds } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import { txDetails } from "$lib/txDetails.svelte";
@@ -316,20 +317,18 @@
               {#if taggable(d.accountId)}
                 <div class="tags">
                   <TagPicker
-                    label={m.txd_tags_category()}
-                    groups={tagState.category ? [tagState.category] : []}
-                    bind:selected={d.categoryIds}
-                    placeholder={m.entry_category_placeholder()}
-                    emptyText={m.entry_category_empty()}
-                    allowCreate
-                  />
-                  <TagPicker
-                    label={m.txd_tags_other()}
-                    groups={tagState.others}
-                    bind:selected={d.otherTagIds}
+                    label={m.entry_tags()}
+                    groups={tagState.groups}
+                    selected={[...d.categoryIds, ...d.otherTagIds]}
+                    onchange={(ids) => {
+                      const split = splitTagIds(tagState.category, ids);
+                      d.categoryIds = split.categoryIds;
+                      d.otherTagIds = split.otherIds;
+                    }}
                     multiple
-                    placeholder={m.entry_other_tags_placeholder()}
-                    emptyText={m.entry_other_tags_empty()}
+                    groupHeads={false}
+                    placeholder={m.entry_tags_placeholder()}
+                    emptyText={m.entry_tags_empty()}
                     allowCreate
                     fallbackGroupName={m.tag_picker_default_group()}
                   />

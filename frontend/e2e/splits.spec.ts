@@ -27,7 +27,7 @@ const panel = (page: Page, name: string | RegExp) => page.getByRole("dialog", { 
 const part = (page: Page, n: number) => page.getByRole("group", { name: `Parte ${n}`, exact: true });
 
 async function pickCategory(page: Page, n: number, name: string) {
-  await part(page, n).getByRole("button", { name: "Categoria", exact: true }).click();
+  await part(page, n).getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("option", { name, exact: true }).click();
 }
 
