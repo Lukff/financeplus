@@ -677,12 +677,12 @@
               />
             </span>
             <span role="columnheader">{m.register_col_date()}</span>
-            <span role="columnheader">{m.register_col_time()}</span>
+            <span role="columnheader" class="c-time">{m.register_col_time()}</span>
             <span role="columnheader">{m.register_col_description()}</span>
             <span role="columnheader">{m.register_col_category()}</span>
-            <span role="columnheader">{m.register_col_counterpart()}</span>
+            <span role="columnheader" class="c-counter">{m.register_col_counterpart()}</span>
             <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
-            <span role="columnheader" class="fp-num">{m.register_col_balance()}</span>
+            <span role="columnheader" class="fp-num c-balance">{m.register_col_balance()}</span>
             <span role="columnheader" class="fp-sr">{m.register_col_state()}</span>
             <span role="columnheader"></span>
           </div>
@@ -715,11 +715,11 @@
                       }}
                     />
                   </span>
-                  <span role="cell" class="fp-tnum">{formatDate(entry.date)}</span>
-                  <span role="cell" class="fp-muted fp-tnum">{entry.time}</span>
+                  <span role="cell" class="fp-tnum" title={entry.time ? `${formatDate(entry.date)} ${entry.time}` : undefined}>{formatDate(entry.date)}</span>
+                  <span role="cell" class="fp-muted fp-tnum c-time">{entry.time}</span>
                   <span role="cell" class="desc" title={entry.notes || undefined}>
-                    <span class="dtext">{label(entry)}</span>
-                    {#if entry.payee}<span class="fp-muted payee" title={m.register_col_payee()}>{entry.payee.name}</span>{/if}
+                    <span class="dtext" title={label(entry)}>{label(entry)}</span>
+                    {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span>{/if}
                   </span>
                   <span role="cell" class="cats">
                     {#if entry.categoryMultiple}
@@ -736,9 +736,9 @@
                       <span class="fp-chip fp-chip--more" title={(entry.otherTags ?? []).map((t) => t.path).join(", ")}>+{(entry.otherTags?.length ?? 0) - 1}</span>
                     {/if}
                   </span>
-                  <span role="cell" class={entry.multiple ? "fp-muted" : ""}>{counterpartLabel(entry)}</span>
-                  <span role="cell" class={["fp-num fp-amount", amountClass(entry)]}>{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
-                  <span role="cell" class={["fp-num", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
+                  <span role="cell" class={[entry.multiple && "fp-muted", "c-counter"]} title={counterpartLabel(entry)}>{counterpartLabel(entry)}</span>
+                  <span role="cell" class={["fp-num fp-amount", amountClass(entry)]} title="{m.register_col_balance()}: {formatBRL(entry.balance)}">{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
+                  <span role="cell" class={["fp-num c-balance", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
                   <span role="cell" class="state" onclick={(event) => event.stopPropagation()}>
                     {#if entry.reconcileState === "reconciled"}
@@ -827,9 +827,6 @@
     display: flex;
     gap: var(--space-2);
   }
-  .statefilter {
-    width: 170px;
-  }
   .state {
     display: flex;
     justify-content: center;
@@ -839,9 +836,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    /* The list scrolls inside; the page itself does not. */
+    /* The list scrolls inside; the page itself does not. On short windows the page scrolls instead of squeezing the list. */
     height: calc(100vh - 2 * var(--space-4));
-    min-height: 320px;
+    min-height: 540px;
+    /* The columns adapt to the room the screen has (it depends on the sidebar form), not to the window. */
+    container: register / inline-size;
   }
   header {
     display: flex;
@@ -859,16 +858,21 @@
     margin: 0;
   }
   .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    align-items: end;
     gap: var(--space-3);
   }
-  .tagfilter {
-    width: 240px;
+  .filters > :global(:first-child) {
+    grid-column: span 2;
   }
-  .payeefilter {
-    width: 220px;
+  .tagfilter,
+  .payeefilter,
+  .statefilter {
+    min-width: 0;
+  }
+  .filters > :global(button) {
+    justify-self: start;
   }
   .desc {
     display: flex;
@@ -972,5 +976,35 @@
   .center {
     display: flex;
     justify-content: center;
+  }
+  /* Narrower screens drop the least needed columns; their data stays in the details and in tooltips. */
+  @container register (max-width: 999px) {
+    .c-time {
+      display: none;
+    }
+    .scroller {
+      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
+    }
+  }
+  @container register (max-width: 939px) {
+    .c-counter {
+      display: none;
+    }
+    .scroller {
+      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) 120px 120px 40px 100px;
+    }
+  }
+  @container register (max-width: 849px) {
+    .c-balance {
+      display: none;
+    }
+    .scroller {
+      --cols: 28px 92px minmax(130px, 1fr) minmax(90px, 200px) 120px 40px 100px;
+    }
+  }
+  @container register (max-width: 679px) {
+    .scroller {
+      --cols: 28px 92px minmax(100px, 1fr) minmax(80px, 160px) 110px 40px 100px;
+    }
   }
 </style>

@@ -262,7 +262,7 @@
   .groups {
     display: grid;
     gap: var(--space-4);
-    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
     align-items: start;
   }
   .ghead {
@@ -272,7 +272,12 @@
     gap: var(--space-3);
     margin-bottom: var(--space-2);
   }
+  .ghead h2 {
+    min-width: 0;
+  }
   .gtools {
+    flex: none;
+    flex-wrap: nowrap;
     gap: var(--space-1);
   }
   .exclusive {
@@ -315,13 +320,19 @@
   .trow.dim :global(.fp-chip) {
     opacity: 0.6;
   }
+  .trow :global(.fp-chip) {
+    /* long tag names shrink with an ellipsis instead of pushing the usage and actions out */
+    min-width: 0;
+  }
   .usage {
     margin-left: auto;
+    flex: none;
     font-size: 12px;
     white-space: nowrap;
   }
   .actions {
     display: flex;
+    flex: none;
     gap: 2px;
   }
   .center {

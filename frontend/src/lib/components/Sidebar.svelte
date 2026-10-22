@@ -86,6 +86,21 @@
     flex: 0 0 auto;
     overflow-y: auto;
   }
+  /* Full form: narrower windows give the content more room, down to a still readable minimum. */
+  nav:not(.rail) {
+    width: clamp(208px, 24vw, var(--size-sidebar));
+  }
+  /* The shortcut hints are the first thing to go when the sidebar has less room. */
+  @media (max-width: 899px) {
+    nav:not(.rail) :global(.fp-kbd) {
+      display: none;
+    }
+  }
+  /* On short windows the nav scrolls instead of squashing its buttons. */
+  nav > :global(*),
+  .items > :global(*) {
+    flex-shrink: 0;
+  }
   .items {
     display: flex;
     flex-direction: column;

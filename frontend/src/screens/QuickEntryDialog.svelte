@@ -491,4 +491,9 @@
     gap: 2px;
     min-width: 0;
   }
+  @media (max-width: 640px) {
+    .more-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 </style>

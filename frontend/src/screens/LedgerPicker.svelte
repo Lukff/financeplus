@@ -458,7 +458,7 @@
     max-width: 640px;
     height: 100%;
     margin: 0 auto;
-    padding: var(--space-12) var(--space-8) var(--space-8);
+    padding: var(--space-12) clamp(var(--space-4), 5vw, var(--space-8)) var(--space-8);
     overflow: auto;
     display: flex;
     flex-direction: column;
@@ -479,11 +479,12 @@
   .row {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--space-3);
     padding: var(--space-4);
   }
   .info {
-    flex: 1;
+    flex: 1 1 9rem;
     min-width: 0;
     display: flex;
     flex-direction: column;

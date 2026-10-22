@@ -167,7 +167,7 @@
     overflow: auto;
   }
   main.wide {
-    padding: var(--space-8);
+    padding: clamp(var(--space-4), 3vw, var(--space-8));
   }
   main.work {
     padding: var(--space-4);

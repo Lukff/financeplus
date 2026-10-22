@@ -127,7 +127,7 @@
           </div>
           {#each shown as payee (payee.id)}
             <div class="fp-tr fp-tr--body" role="row">
-              <span role="cell" class="pname">{payee.name}</span>
+              <span role="cell" class="pname" title={payee.name}>{payee.name}</span>
               <span role="cell" class="fp-num fp-muted">{uses(payee.uses)}</span>
               <span role="cell" class="actions">
                 <IconButton icon={Pencil} size="sm" label={m.payees_rename_aria({ name: payee.name })} onclick={() => rename(payee)} />

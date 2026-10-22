@@ -294,4 +294,9 @@
     margin: 0;
     font-size: 13px;
   }
+  @media (max-width: 640px) {
+    .cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 </style>

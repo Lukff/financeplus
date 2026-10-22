@@ -187,6 +187,17 @@
   .fp-dialog.fp-dialog--xwide {
     max-width: 760px;
   }
+  /* On short windows the content scrolls and the buttons stay in reach at the foot of the dialog.
+     The negative margins cancel the dialog padding, so nothing moves when it all fits. */
+  .fp-dialog :global(.fp-dialog-actions) {
+    position: sticky;
+    /* sticky insets are measured inside the dialog padding */
+    bottom: -22px;
+    z-index: 2;
+    margin: -6px -22px -22px;
+    padding: 10px 22px 22px;
+    background: var(--surface);
+  }
   .title-row {
     display: flex;
     align-items: center;

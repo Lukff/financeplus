@@ -169,7 +169,7 @@
   .top,
   .lists {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: var(--space-4);
   }
   .networth,
@@ -182,9 +182,10 @@
     gap: var(--space-3);
   }
   .stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: var(--space-4);
+    /* Figures wrap as whole blocks, so big amounts (R$ 1.234.567,89) never spill out of the card. */
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
     margin: 0;
   }
   .stats dd {
