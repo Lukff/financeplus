@@ -7,7 +7,7 @@
   import { errorMessage, payloadOf } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { cleanPayeeName, type PayeeSelection } from "$lib/payees";
-  import { findTag } from "$lib/tags";
+  import { findTag, splitTagIds } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -39,6 +39,12 @@
   let clearCategory = $state(false);
   let addIds = $state<number[]>([]);
   let removeIds = $state<number[]>([]);
+  /** The combined "add tags" picker hands back one list: a category to set plus other tags to add. */
+  function setAdded(ids: number[]) {
+    const split = splitTagIds(tagState.category, ids);
+    categoryIds = split.categoryIds;
+    addIds = split.otherIds;
+  }
   let counterpartId = $state(0);
   let date = $state("");
   let description = $state("");
@@ -168,19 +174,22 @@
   onconfirm={apply}
 >
   <div class="form">
-    <div class="pair">
-      <TagPicker
-        label={m.batch_category()}
-        groups={tagState.category ? [tagState.category] : []}
-        bind:selected={categoryIds}
-        placeholder={m.batch_category_placeholder()}
-        disabled={clearCategory}
-      />
-      <label class="fp-check"><input type="checkbox" bind:checked={clearCategory} />{m.batch_clear_category()}</label>
-    </div>
     <div class="cols">
-      <TagPicker label={m.batch_add_tags()} groups={tagState.others} bind:selected={addIds} multiple placeholder={m.batch_tags_placeholder()} />
-      <TagPicker label={m.batch_remove_tags()} groups={tagState.others} bind:selected={removeIds} multiple placeholder={m.batch_tags_placeholder()} />
+      <TagPicker
+        label={m.batch_add_tags()}
+        groups={tagState.groups}
+        selected={[...categoryIds, ...addIds]}
+        onchange={setAdded}
+        multiple
+        groupHeads={false}
+        placeholder={m.batch_add_tags_placeholder()}
+        allowCreate
+        fallbackGroupName={m.tag_picker_default_group()}
+      />
+      <div class="pair">
+        <TagPicker label={m.batch_remove_tags()} groups={tagState.others} bind:selected={removeIds} multiple placeholder={m.batch_tags_placeholder()} />
+        <label class="fp-check"><input type="checkbox" bind:checked={clearCategory} onchange={() => clearCategory && (categoryIds = [])} />{m.batch_clear_category()}</label>
+      </div>
     </div>
     <Select label={m.batch_counterpart()} options={counterpartOptions} bind:value={counterpartId} hint={m.batch_counterpart_hint()} />
     <div class="cols">

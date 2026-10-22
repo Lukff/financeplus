@@ -547,6 +547,7 @@
   "batch_clear_category": "Tirar a categoria",
   "batch_add_tags": "Adicionar tags",
   "batch_remove_tags": "Tirar tags",
+  "batch_add_tags_placeholder": "Escolher categoria e tags",
   "batch_tags_placeholder": "Nenhuma",
   "batch_counterpart": "Outra conta",
   "batch_counterpart_keep": "Não mexer",

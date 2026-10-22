@@ -127,7 +127,7 @@ test("batch categorize applies one category to all selected rows and clears the 
   await expect(edit.getByRole("button", { name: "Aplicar a 3" })).toBeDisabled();
   await expect(edit).toContainText("Preencha algum campo");
 
-  await edit.getByRole("button", { name: "Categoria", exact: true }).click();
+  await edit.getByRole("button", { name: "Adicionar tags", exact: true }).click();
   await page.getByRole("option", { name: "Casa", exact: true }).click();
   await edit.getByLabel("Descrição").fill("Compras da semana");
   await expect(edit.getByRole("region", { name: "O que vai mudar" })).toContainText("Categoria: Casa");
@@ -188,7 +188,7 @@ test("a batch that cannot apply to every row is refused as a whole, naming the r
   await bar(page).getByRole("button", { name: "Editar" }).click();
 
   const edit = dialog(page);
-  await edit.getByRole("button", { name: "Categoria", exact: true }).click();
+  await edit.getByRole("button", { name: "Adicionar tags", exact: true }).click();
   await page.getByRole("option", { name: "Lazer", exact: true }).click();
   await edit.getByLabel("Descrição").fill("Mudou");
   await edit.getByRole("button", { name: "Aplicar a 2" }).click();
