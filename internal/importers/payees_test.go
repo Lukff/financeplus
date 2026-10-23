@@ -39,6 +39,15 @@ func TestCleanDescription(t *testing.T) {
 		{"mercado pago pix refund", "Estorno Pix enviado Padaria Exemplo Ltda ", importers.Cleaned{Kind: importers.KindRefund, Name: "Padaria Exemplo Ltda"}},
 		{"mercado pago yield has no payee", "Rendimentos ", importers.Cleaned{Kind: importers.KindYield}},
 		{"mercado pago statement payment", "Pagamento de fatura do cartao ", importers.Cleaned{Kind: importers.KindInternal}},
+		{"mercado pago invoice payment", "Pagamento da fatura de fevereiro/2026", importers.Cleaned{Kind: importers.KindInternal}},
+		{"mercado pago card refund", "Estorno Livraria Inventada", importers.Cleaned{Kind: importers.KindRefund, Name: "Livraria Inventada"}},
+		{"mercado pago card devolução", "Devolução Farmácia Exemplo", importers.Cleaned{Kind: importers.KindRefund, Name: "Farmácia Exemplo"}},
+		{"mercado pago card installment", "Loja Teste Eletro Parcela 2 de 6", importers.Cleaned{Kind: importers.KindMerchant, Name: "Loja Teste Eletro"}},
+		{"mercado pago card IOF has no payee", "IOF de compra internacional", importers.Cleaned{Kind: importers.KindIOF}},
+		{"mercado pago card interest", "Juros do rotativo", importers.Cleaned{Kind: importers.KindCharge}},
+		{"mercado pago card late fee", "Multa por atraso", importers.Cleaned{Kind: importers.KindCharge}},
+		{"annual fee", "Anuidade 3 de 12", importers.Cleaned{Kind: importers.KindCharge}},
+		{"a merchant that starts like a charge word", "MULTASHOP UTILIDADES", importers.Cleaned{Kind: importers.KindMerchant, Name: "Multashop Utilidades"}},
 		{"empty", "  ", importers.Cleaned{Kind: importers.KindMerchant}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

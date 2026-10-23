@@ -274,7 +274,28 @@ func FindCreatedImportLinesElsewhere(ctx context.Context, q Querier, accountID i
 	if err != nil {
 		return nil, fmt.Errorf("find import lines elsewhere: %w", err)
 	}
+	return scanElsewhere(rows)
+}
+
+// FindCreatedImportLinesElsewhereByDate returns the lines with the given amount, dated in
+// [from, to], that were imported into an account other than accountID by a batch that was not
+// undone and still point to a transaction, oldest first. Transfer pairs whose files carry no
+// common external ID (a card invoice without FITID) are found with it.
+func FindCreatedImportLinesElsewhereByDate(ctx context.Context, q Querier, accountID, amount int64, from, to string) ([]ImportedElsewhere, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT `+lineColumns+`, b.account_id FROM import_lines l JOIN import_batches b ON b.id = l.batch_id
+		 WHERE l.amount = ? AND l.date BETWEEN ? AND ? AND b.account_id <> ?
+		   AND l.outcome = 'created' AND l.transaction_id IS NOT NULL AND b.undone_at IS NULL
+		 ORDER BY l.id`, amount, from, to, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("find import lines elsewhere by date: %w", err)
+	}
+	return scanElsewhere(rows)
+}
+
+func scanElsewhere(rows *sql.Rows) ([]ImportedElsewhere, error) {
 	defer rows.Close()
+	var err error
 	var out []ImportedElsewhere
 	for rows.Next() {
 		var e ImportedElsewhere

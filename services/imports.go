@@ -47,6 +47,46 @@ type StatementInfo struct {
 	BalanceDate       string `json:"balanceDate"`
 	ExternalAccountID string `json:"externalAccountId"`
 	LineCount         int    `json:"lineCount"`
+	// CardInvoice is the invoice summary of a card invoice file (Mercado Pago PDF); null otherwise.
+	CardInvoice *ImportCardInvoice `json:"cardInvoice"`
+}
+
+// ImportCardInvoice is the summary block of a card invoice, already validated against its lines,
+// shown in the review as information. Amounts are positive raw centavos as printed; dates are
+// YYYY-MM-DD or empty.
+type ImportCardInvoice struct {
+	ClosingDate        string `json:"closingDate"`
+	NextClosingDate    string `json:"nextClosingDate"`
+	DueDate            string `json:"dueDate"`
+	Total              int64  `json:"total"`
+	PreviousTotal      int64  `json:"previousTotal"`
+	PaymentsAndCredits int64  `json:"paymentsAndCredits"`
+	Purchases          int64  `json:"purchases"`
+	Fees               int64  `json:"fees"`
+	Interest           int64  `json:"interest"`
+	LateFees           int64  `json:"lateFees"`
+	// Limits are null when the invoice does not print them.
+	LimitTotal     *int64              `json:"limitTotal"`
+	LimitUsed      *int64              `json:"limitUsed"`
+	LimitAvailable *int64              `json:"limitAvailable"`
+	Cards          []ImportInvoiceCard `json:"cards"`
+	// SummaryOnlyCharges are the summary charges with no line in the file: validated, not imported.
+	SummaryOnlyCharges []ImportInvoiceCharge `json:"summaryOnlyCharges"`
+}
+
+// ImportInvoiceCard is one card section of an invoice.
+type ImportInvoiceCard struct {
+	Last4 string `json:"last4"`
+	// Total is the section's printed total; null when absent.
+	Total     *int64 `json:"total"`
+	LineCount int    `json:"lineCount"`
+}
+
+// ImportInvoiceCharge is a charge of the invoice summary. Kind is "fees" (Tarifas e encargos),
+// "interest" (Juros do mês anterior) or "late_fees" (Multas por atraso).
+type ImportInvoiceCharge struct {
+	Kind   string `json:"kind"`
+	Amount int64  `json:"amount"`
 }
 
 // ImportFile is what Read finds in a file.
@@ -424,8 +464,28 @@ func statementInfo(imp importers.Importer, st importers.Statement) StatementInfo
 		Source: i.SourceID, SourceName: imp.DisplayName(), AccountKind: string(i.AccountKind),
 		Currency: i.Currency, PeriodStart: i.PeriodStart, PeriodEnd: i.PeriodEnd,
 		Balance: i.Balance, BalanceDate: i.BalanceDate, ExternalAccountID: i.ExternalAccountID,
-		LineCount: len(st.Lines),
+		LineCount: len(st.Lines), CardInvoice: cardInvoiceDTO(i.CardInvoice),
 	}
+}
+
+func cardInvoiceDTO(c *importers.CardInvoice) *ImportCardInvoice {
+	if c == nil {
+		return nil
+	}
+	out := &ImportCardInvoice{
+		ClosingDate: c.ClosingDate, NextClosingDate: c.NextClosingDate, DueDate: c.DueDate,
+		Total: c.Total, PreviousTotal: c.PreviousTotal, PaymentsAndCredits: c.PaymentsAndCredits,
+		Purchases: c.Purchases, Fees: c.Fees, Interest: c.Interest, LateFees: c.LateFees,
+		LimitTotal: c.LimitTotal, LimitUsed: c.LimitUsed, LimitAvailable: c.LimitAvailable,
+		Cards: []ImportInvoiceCard{}, SummaryOnlyCharges: []ImportInvoiceCharge{},
+	}
+	for _, card := range c.Cards {
+		out.Cards = append(out.Cards, ImportInvoiceCard{Last4: card.Last4, Total: card.Total, LineCount: card.LineCount})
+	}
+	for _, ch := range c.SummaryOnlyCharges {
+		out.SummaryOnlyCharges = append(out.SummaryOnlyCharges, ImportInvoiceCharge{Kind: ch.Kind, Amount: ch.Amount})
+	}
+	return out
 }
 
 func balanceDTO(b *importers.BalanceCheck) *ImportBalanceCheck {

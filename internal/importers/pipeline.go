@@ -58,8 +58,10 @@ const (
 	// default, the user may force it in.
 	StatusPossibleDuplicate LineStatus = "possible_duplicate"
 	// StatusTransferPair: the same FITID with the opposite amount was imported into another account
-	// (the card payment in both the account and the card file). Created as usual by default; the
-	// user may link it as a transfer instead.
+	// (the card payment in both the account and the card file), or, for files without a common
+	// FITID, an own-money line (cleaning kind internal) with the opposite amount was imported into
+	// another account within PossibleDuplicateDays. Created as usual by default; the user may link
+	// it as a transfer instead.
 	StatusTransferPair LineStatus = "transfer_pair"
 )
 
@@ -714,6 +716,39 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 		for _, c := range cands {
 			txID := c.Line.TransactionID
 			if claimed[txID] {
+				continue
+			}
+			_, ok, err := bookkeeping.TransferCounterpart(ctx, q, txID, accountID, l.Amount)
+			if err != nil {
+				return err
+			}
+			if ok {
+				claimed[txID] = true
+				out[i].Status, out[i].MatchTransactionID, out[i].MatchAccountID = StatusTransferPair, txID, c.AccountID
+				break
+			}
+		}
+	}
+
+	// Transfer pairs without a common FITID (a card invoice has none): an own-money line (cleaning
+	// kind internal, such as the card statement payment) whose opposite amount was imported into
+	// another account within PossibleDuplicateDays, also as an own-money line. The closest date
+	// wins, then the oldest line.
+	for i, l := range lines {
+		if out[i].Status != StatusNew || l.Amount == 0 || CleanDescription(l.Description).Kind != KindInternal {
+			continue
+		}
+		cands, err := db.FindCreatedImportLinesElsewhereByDate(ctx, q, accountID, -l.Amount,
+			shiftDate(l.Date, -PossibleDuplicateDays), shiftDate(l.Date, PossibleDuplicateDays))
+		if err != nil {
+			return err
+		}
+		sort.SliceStable(cands, func(a, b int) bool {
+			return daysBetween(l.Date, cands[a].Line.Date) < daysBetween(l.Date, cands[b].Line.Date)
+		})
+		for _, c := range cands {
+			txID := c.Line.TransactionID
+			if claimed[txID] || CleanDescription(c.Line.Description).Kind != KindInternal {
 				continue
 			}
 			_, ok, err := bookkeeping.TransferCounterpart(ctx, q, txID, accountID, l.Amount)

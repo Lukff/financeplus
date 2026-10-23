@@ -57,6 +57,57 @@ type StatementInfo struct {
 	BankID            string // bank code as in the file, empty when absent
 	BranchID          string // branch code as in the file, empty when absent
 	AccountType       string // account type as in the file (for example CHECKING), empty when absent
+	// CardInvoice is the summary of a card invoice whose file has one (the Mercado Pago invoice
+	// PDF); nil for every other statement. It is information for the review, already validated
+	// against the lines by the importer.
+	CardInvoice *CardInvoice
+}
+
+// Charge kinds of a card invoice summary (CardInvoice.SummaryOnlyCharges).
+const (
+	ChargeFees     = "fees"      // Tarifas e encargos
+	ChargeInterest = "interest"  // Juros do mês anterior
+	ChargeLateFees = "late_fees" // Multas por atraso
+)
+
+// CardInvoice is the summary block of a card invoice. Amounts are centavos as printed (positive;
+// the invoice prints no signs).
+type CardInvoice struct {
+	ClosingDate     string // YYYY-MM-DD, Fechamento da fatura
+	NextClosingDate string // YYYY-MM-DD, Próximo fechamento; empty when absent
+	DueDate         string // YYYY-MM-DD, Vencimento; empty when absent
+	// Total is the amount of this invoice (the summary's Total).
+	Total int64
+	// PreviousTotal is the total of the previous invoice (Total da fatura de <previous month>).
+	PreviousTotal      int64
+	PaymentsAndCredits int64 // Pagamentos e créditos devolvidos
+	Purchases          int64 // Consumos de DD/MM a DD/MM
+	Fees               int64 // Tarifas e encargos
+	Interest           int64 // Juros do mês anterior
+	LateFees           int64 // Multas por atraso
+	// Limits are nil when the invoice does not print them.
+	LimitTotal     *int64
+	LimitUsed      *int64
+	LimitAvailable *int64
+	// Cards are the card sections in file order (physical and virtual cards share an invoice).
+	Cards []InvoiceCard
+	// SummaryOnlyCharges are the non-zero charges of the summary that have no line in the file:
+	// they take part in the total validation but are not imported (never invented as lines).
+	SummaryOnlyCharges []InvoiceCharge
+}
+
+// InvoiceCard is one card section of an invoice.
+type InvoiceCard struct {
+	Last4 string // the last four digits of the card, from "[************NNNN]"
+	// Total is the section's printed total (debits minus credits of its lines); nil when absent.
+	Total     *int64
+	LineCount int
+}
+
+// InvoiceCharge is a charge of the invoice summary.
+type InvoiceCharge struct {
+	Kind   string // ChargeFees, ChargeInterest or ChargeLateFees
+	Amount int64  // centavos, positive
 }
 
 // Statement is the result of parsing one file. Lines keep file order.

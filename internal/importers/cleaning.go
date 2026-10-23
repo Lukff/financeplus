@@ -21,6 +21,7 @@ const (
 	KindRefund        = "refund"
 	KindInternal      = "internal"
 	KindYield         = "yield"
+	KindCharge        = "charge" // a card's own charge (juros, multa, encargos, tarifa, anuidade)
 	KindMerchant      = "merchant"
 )
 
@@ -80,8 +81,15 @@ var cleaningRules = []cleaningRule{
 	rule(KindYield, `Rendimentos`, true),
 	// Movements of the user's own money and the card statement payment: no payee.
 	rule(KindInternal, `(?:Cr[ée]dito em conta|Resgate RDB|Aplica[çc][ãa]o RDB|Pagamento de fatura|Pagamento recebido)`, true),
-	// The card statement payment as the Mercado Pago account statement words it.
+	// The card statement payment as the Mercado Pago account statement and card invoice word it
+	// ("Pagamento de fatura do cartao", "Pagamento da fatura de <mês>/<ano>").
 	rule(KindInternal, `Pagamento d[ae] fatura.*`, true),
+	// Mercado Pago card invoice (PDF): reversals and refunds name the merchant after the word; an IOF
+	// line with no quoted merchant and the card's own charges (juros, multa, encargos, tarifa,
+	// anuidade) name no merchant.
+	rule(KindRefund, `(?:Estorno|Devolu[çc][ãa]o|Reembolso) (?:de |da |do )?(?P<name>.+)`, false),
+	rule(KindIOF, `IOF(?: .*)?`, true),
+	rule(KindCharge, `(?:Juros|Multa|Encargos?|Tarifa|Anuidade)(?: .*)?`, true),
 }
 
 var merchantRule = cleaningRule{Kind: KindMerchant}
@@ -146,7 +154,8 @@ func presentName(s string) string {
 	return s
 }
 
-var installmentSuffix = regexp.MustCompile(`(?i)\s*-\s*parcela\s+\d+\s*/\s*\d+\s*$`)
+// installmentSuffix: " - Parcela 2/5" (Nubank) or " Parcela 2 de 6" (Mercado Pago card invoice).
+var installmentSuffix = regexp.MustCompile(`(?i)\s*(?:-\s*parcela\s+\d+\s*/\s*\d+|-?\s*parcela\s+\d+\s+de\s+\d+)\s*$`)
 
 // titleCase capitalizes the first letter of every run of letters and lowercases the rest, keeping
 // small connecting words ("da", "de") lowercase except at the start.

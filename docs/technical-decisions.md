@@ -59,6 +59,23 @@
   fallback, and no dependency is added.
 - **Text encodings:** stdlib only. UTF-8, Windows-1252 and ISO-8859-1 are decoded by small
   built-in tables (`golang.org/x/text` not needed) *(Accepted 22/10/2026, M2-S2)*.
+- **PDF text extraction: `github.com/ledongthuc/pdf`** *(Accepted 23/10/2026, M2-S13 spike)*,
+  pinned at `v0.0.0-20250511090121-5959a4027728` (May 2025; the newest commit, October 2026, was
+  passed over for one with a longer track record; both gave the same results). Pure Go (a fork of
+  `rsc.io/pdf`), no dependencies of its own, no cgo, no binaries, BSD-3-Clause, works offline on
+  Windows and Linux. It decodes fonts (simple encodings and Type0 / Identity-H with `ToUnicode`)
+  and exposes every glyph with its position (`Page.Content().Text`: X, Y, width, font size), so the
+  importer rebuilds rows by baseline regardless of the content-stream order. Used only in
+  `internal/importers/mercadopago/cardtext.go`; it panics on some malformed input, so the call is
+  wrapped in `recover`. Spike (on the synthetic invoice and, locally only, on the real one): rows
+  rebuilt to `DD/MM <description> R$ <value>` for every movement, all integrity checks passed.
+  Rejected: `pdfcpu` (Apache-2.0, maintained, but no text extraction: `ExtractContent` dumps raw
+  content streams without font decoding or positions, so we would write the text layer
+  ourselves); `rsc.io/pdf` (the unmaintained original); `unidoc/unipdf` (AGPL or commercial
+  license); `gen2brain/go-fitz` and `klippa-app/go-pdfium` (MuPDF/PDFium through cgo or a
+  WebAssembly runtime: heavy, not needed); the `pdftotext` binary (not portable). Finding: the
+  real invoice's space glyph has no `ToUnicode` entry and comes out as U+FFFD, which the row
+  builder reads as a space.
 - **External dependencies only with justification**; each new one is recorded here.
 
 ## Frontend stack
@@ -538,7 +555,12 @@ diverges from the statement. Confirm before M4.
   then oldest, each transaction claimed by one line), so a payment that another account's import
   created and the user already turned into a transfer here is caught too. A transfer pair is a
   line whose `FITID` and opposite amount match a `created` line of another account whose
-  transaction is still a plain two-split posted transaction against Income/Expenses; linking
+  transaction is still a plain two-split posted transaction against Income/Expenses; when no
+  `FITID` pair is found (files with no common `FITID`, such as the Mercado Pago invoice PDF, M2-S13),
+  a line whose description cleans to the `internal` kind (S6; the card statement payment) pairs
+  with a `created` line of another account with the opposite amount, dated within
+  `PossibleDuplicateDays` (3), whose description also cleans to `internal`, under the same
+  two-split condition (closest date, then oldest line); linking
   moves that split to the target account (tags dropped), and the line is recorded `created`
   pointing to the earlier transaction (a linked line is one whose transaction's
   `import_batch_id` is another batch; the undo reverts the link instead of deleting it, see
@@ -711,15 +733,91 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
   a January invoice belongs to the previous year); **no sign on amounts** (direction inferred from
   the description: payments, reversals, "estorno" and "devolução" are credits) and **validated**
   against the invoice total (purchases + charges - payments and credits = total; a mismatch blocks
-  the import); no `FITID` (fingerprint with occurrence index); installments stay in the raw
+  the import; as built, the total also carries the previous invoice's total, see *Card invoice
+  importer as built*); no `FITID` (fingerprint with occurrence index); installments stay in the raw
   description ("Parcela X de Y", parsing is M4-S3); charges (juros, IOF, multa) as lines or
   summary-only are decided and documented by M2-S13.
-- **PDF library** *(Proposed, to be decided by the M2-S13 spike)*: a Go library is required
-  (candidates `ledongthuc/pdf`, `pdfcpu`); the `pdftotext` binary is rejected (not portable). The
-  choice, its justification and the rejected candidates are recorded here, and the library added
-  to the approved dependencies, by the spike.
-- The invoice payment line is linked to the bank-side payment (M2-S12 fixture) with the existing
-  transfer-pair logic of M2-S3.
+- **PDF library** *(Decided 23/10/2026 by the M2-S13 spike)*: `github.com/ledongthuc/pdf`, see
+  *Backend stack* (choice, version, license, rejected candidates).
+- The invoice payment line is linked to the bank-side payment (M2-S12 fixture) with the transfer-pair
+  logic of M2-S3, extended for files with no common `FITID` (see *Import pipeline*).
+
+**Card invoice importer as built (M2-S13, 23/10/2026)**
+- Source `mercadopago-card` (display name "Mercado Pago", same package as the CSV importer), account
+  kind credit card; the S3 wrong-kind rule applies as is.
+- **Layout findings** (from the real invoice, checked locally; no values recorded): every glyph is
+  its own text run (Type0 fonts), the space glyph decodes to U+FFFD, and rows rebuilt by baseline
+  read `DD/MM <description> R$ <value>`. Page 1 holds the summary in two columns; the movements
+  start under "Movimentações na fatura" with a block of payments (no card header) followed by the
+  card sections, each `Cartão Visa [************NNNN]` + `Data Movimentações Valor em R$` repeated on
+  every page it continues on, closed by `Total R$ <value>` (the section's debits minus credits).
+  **"Total da fatura de <month>" in the summary is the previous invoice's total** (the month named
+  is the previous one, the one the payment line pays); the invoice's own total is the summary's
+  `Total R$`. The summary obeys: previous total − Pagamentos e créditos devolvidos + Consumos de
+  DD/MM a DD/MM + Tarifas e encargos + Juros do mês anterior + Multas por atraso = Total.
+  "Fechamento da fatura", "Próximo fechamento" and the limits are on a later page; "Vencimento:"
+  heads every page.
+- **Reading**: rows are grouped by baseline (tolerance 0.35 × font size) and ordered by X, a space
+  is added for a gap wider than 0.25 × font size, U+FFFD reads as a space. A small state machine
+  reads movements only inside movement tables (from a card or column header to the card's
+  `Total`), and the summary total only between "Resumo da fatura" and its `Total`; labelled fields
+  (first occurrence wins) are matched anywhere else, so the rates and a dated hint with an amount
+  in the explanatory text are never lines. `Detect`: 0 for a non-PDF, 95 for both markers ("Resumo
+  da fatura", "Movimentações na fatura") and a card header, 60 for both markers, 10 for any other
+  PDF (also an unreadable one), so `Parse` explains why it cannot read it instead of "unknown
+  format" (it is the only PDF importer).
+- **Dates**: the year is the closing date's, or the year before for a month after the closing
+  month; an impossible day (31/02) is an error. The period runs from "Consumos de DD/MM" (else the
+  first line) to the closing date (or a later line); the statement balance is **minus the summary
+  total at the closing date** (a card's debt is negative). The external account identifier is the
+  first card section's last four digits; every section's lines go into one statement.
+- **Direction rules** (amounts carry no sign), case-insensitive, accents optional; a credit lowers
+  the card's debt (positive amount), everything else is a debit (purchases, installments
+  "Parcela X de Y", IOF, juros, multa, tarifa, anuidade): description starts with `pagamento`
+  (invoice payment, payment received) or `crédito` (issuer credit) or `cancelamento`; or contains
+  the word `estorno`/`estornado(a)`, `devolução` or `reembolso`; or a minus is printed by the
+  amount. The checks below catch a wrong guess (credits must equal "Pagamentos e créditos
+  devolvidos").
+- **Charges decision**: the summary charges (Tarifas e encargos, Juros do mês anterior, Multas por
+  atraso) may or may not have lines (the sample had all three at zero; the IOF of an international
+  purchase is expected as a line). The debit lines beyond "Consumos" must equal the sum of some of
+  the three charges (combinations tried from none to all, fewer charges as lines first): those are
+  ordinary debit lines; the rest are **summary-only**: validated, never invented as lines, and
+  returned as information (`CardInvoice.SummaryOnlyCharges`) for the review. The ledger's card
+  balance then differs from the statement balance by them (and by the previous invoice if it was
+  never imported), which the balance check of the plan shows.
+- **Integrity checks** (all before anything is returned; a failure blocks the import with
+  `mercadopago_card_integrity`, params `check`, `expected`, `found` in centavos, plus `card` for
+  `card_total`), in order: `card_total` (each section's lines, debits − credits, = its printed
+  `Total`), `credits` (credit lines = Pagamentos e créditos devolvidos), `debits` (debit lines =
+  Consumos + the charges that are lines; `expected` is Consumos + all three charges), `summary`
+  (the summary equation above). Zero movements: `import_no_lines`.
+- **Error codes** (params): `mercadopago_card_unreadable` (`reason` = `not_pdf` | `encrypted` |
+  `corrupt`), `mercadopago_card_no_text` (no text layer; no OCR), `mercadopago_card_layout`
+  (`missing` = `markers` | `closing_date` | `total`), `mercadopago_card_invalid_date` (`page`,
+  `row`, `value` for a movement, where `row` is the rebuilt row on the page, top to bottom, from 1;
+  `field` = `closing_date` | `next_closing_date` | `due_date` and `value` for a header date),
+  `mercadopago_card_invalid_amount` (`page`, `row`, `value`), `mercadopago_card_integrity` (above).
+- **Service contract**: `StatementInfo` (from `ImportService.Read` and `Plan`) gains
+  `cardInvoice: ImportCardInvoice | null`, set only for this source: `closingDate`,
+  `nextClosingDate`, `dueDate` (YYYY-MM-DD or empty), `total`, `previousTotal`,
+  `paymentsAndCredits`, `purchases`, `fees`, `interest`, `lateFees` (positive centavos as printed),
+  `limitTotal` / `limitUsed` / `limitAvailable` (centavos or null; the total is used + available
+  when not printed with a value), `cards: {last4, total (centavos or null), lineCount}[]`,
+  `summaryOnlyCharges: {kind: "fees" | "interest" | "late_fees", amount}[]`. Nothing else in the
+  contract changed; the file is still sent as bytes.
+- **Cleaning (S6)**, table lines: `Estorno|Devolução|Reembolso [de|da|do] <name>` (refund,
+  merchant as payee), `IOF ...` without a quoted merchant (kind `iof`, no payee), `Juros|Multa|
+  Encargo(s)|Tarifa|Anuidade ...` (new kind `charge`, no payee); the payment `Pagamento da fatura de
+  <mês>/<ano>` was already `internal` (no payee). The installment suffix removed from a payee name
+  now also covers ` Parcela X de Y`.
+- **Fixtures**: `testdata/importers/mercadopago/card-invoice.pdf` (two cards, payment, refund,
+  devolução, installment, IOF line, summary-only interest, repeated purchase, amount of 1,000 or
+  more, a section continued on the next page, columns drawn as separate blocks, decoys in the
+  explanatory text) and `card-invoice-year-boundary.pdf` (December purchases on a January invoice),
+  written by the generator in `internal/importers/mercadopago/cardfixture_test.go` (minimal PDF
+  writer, Courier, deterministic; `go test ./internal/importers/mercadopago -run
+  TestCardFixturesAreUpToDate -update` rewrites them, and the test fails if they drift).
 
 ## Categorization
 
@@ -974,3 +1072,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **M2-S11 frontend as built (one multi-tag field):** bindings follow *Service contract after M2-S11*; `lib/tags.ts` (`rootId`-based `treeConflict`, `addToSelection`, `swapInSelection`, `firstTreeClash`) replaces the group helpers; `tagState.tree` replaces `groups`; `TagPicker` has no group headings and blocks a second tag of a tree (see *Tags*, "One multi-tag field everywhere"); the Tags screen is a single tree (no group dialog, no switches); the register link flag is `?sem-tags=1`; PT-BR says "tags" and "Sem tags" (no "categoria"); mock bindings enforce `tag_same_tree`, `tag_move_conflicts`, `batch_tag_same_tree`, untagged semantics and the multi-tag history (an entry counts once in the totals). | Requested; completes M2-S11. |
 | 23/10/2026 | **Mercado Pago sources (M2-S12, M2-S13):** Mercado Pago has no OFX, so two source-specific importers join M2 (account statement CSV, card invoice PDF); format findings recorded in *Importers > Mercado Pago sources* (no real values); integrity policy: a broken balance chain or invoice total blocks the import with a typed error; the PDF reading library is to be chosen by an M2-S13 spike (`pdftotext` rejected) and recorded here with the approved dependencies; *Sources in M2* and the Testing note on where real samples live updated. |
 | 23/10/2026 | **Mercado Pago account statement importer built (M2-S12):** source `mercadopago` with its typed error codes and cleaning kinds recorded in *Mercado Pago sources*; the file picker accepts `*.csv`; no new dependency. |
+| 23/10/2026 | **Mercado Pago card invoice importer backend built (M2-S13):** spike chose `github.com/ledongthuc/pdf` (pinned `v0.0.0-20250511090121-5959a4027728`, BSD-3-Clause, pure Go) for positioned PDF text, added to *Backend stack* with the rejected candidates; source `mercadopago-card` with row rebuilding by position, year inference, description-based direction rules, the charges decision (lines when the debit lines account for them, else summary-only information), four blocking integrity checks and typed error codes, all in *Card invoice importer as built*; finding: the summary's "Total da fatura de <month>" is the previous invoice's total; `StatementInfo.CardInvoice` / service `cardInvoice` added; transfer pairs extended to own-money lines without a common `FITID` (*Import pipeline*); cleaning kinds `charge` and card-invoice table lines; generated synthetic PDF fixtures. |

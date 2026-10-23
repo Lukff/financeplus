@@ -1050,63 +1050,106 @@ Mercado Pago offers the invoice only as PDF; the file is text-based (no images, 
 Format findings are in `technical-decisions.md` (*Mercado Pago sources*).
 
 **Acceptance criteria**
-- [ ] **Spike first (library choice).** A PDF reading library in Go is needed (candidates:
+- [x] **Spike first (library choice).** A PDF reading library in Go is needed (candidates:
       `ledongthuc/pdf`, `pdfcpu`; the `pdftotext` binary is **not acceptable**: not portable).
       Pick the one that, on a **synthetic PDF with the same layout**, reproduces one movement per
       line (`DD/MM <description> R$ <value>`) in content order, or exposes positioned text so rows
       can be rebuilt. Record the choice, its justification and the rejected candidates in
       `technical-decisions.md` and in its approved dependencies (AGENTS.md: a dependency needs
       justification and a document update). The other criteria start after this one.
-- [ ] New subpackage `internal/importers/mercadopago` (invoice PDF), registered as its own
+- [x] New subpackage `internal/importers/mercadopago` (invoice PDF), registered as its own
       source, account kind credit card. `Detect` by the PDF signature plus markers of the layout
       (the card header and the "Total da fatura" text). The target account must be a card
       account: the S3 wrong-kind rule applies as is.
-- [ ] Row reconstruction: with raw content-order extraction each movement is one line
+- [x] Row reconstruction: with raw content-order extraction each movement is one line
       `DD/MM <description> R$ <value>`, but default extraction emits the columns (Data |
       Movimentação | Valor em R$) as separate blocks; the parser rebuilds rows by position or by
       content order, and the result must not depend on the block order.
-- [ ] Sections per card: header `Cartão Visa [************NNNN]`; the last 4 digits are the
+- [x] Sections per card: header `Cartão Visa [************NNNN]`; the last 4 digits are the
       **external account identifier**. Physical and virtual cards may share one invoice and map
       to the same account (the lines of every section go into one statement).
-- [ ] Header and summary fields read: Fechamento da fatura, Próximo fechamento, Vencimento,
+- [x] Header and summary fields read: Fechamento da fatura, Próximo fechamento, Vencimento,
       Total da fatura de <month>, Limite total / utilizado / disponível, Resumo da fatura
       (Pagamentos e créditos devolvidos, Juros do mês anterior, Multas por atraso) and the
       per-card totals. The fixed explanatory text about rotativo, IOF and installment rates is
       ignored. Statement period and balance come from the closing date and the total.
-- [ ] **Year inference:** transaction dates have no year; the year comes from the closing date,
+- [x] **Year inference:** transaction dates have no year; the year comes from the closing date,
       and a month after the closing month belongs to the previous year (a December purchase on a
       January invoice). Table-driven tests around the year boundary.
-- [ ] **Direction and validation:** amounts carry no sign in the text. Direction is inferred from
+- [x] **Direction and validation:** amounts carry no sign in the text. Direction is inferred from
       the description (payments such as "Pagamento da fatura de <month>/<year>", reversals,
       "estorno" and "devolução" are credits; the rest are debits), and the result is
       **validated**: purchases + charges - payments and credits must equal "Total da fatura". A
       mismatch **blocks the import** with a typed error naming the totals (the same policy as
       the CSV balance chain in M2-S12); nothing is imported on a guess.
-- [ ] No `FITID` in the file: lines are identified by the fingerprint with the occurrence index
+- [x] No `FITID` in the file: lines are identified by the fingerprint with the occurrence index
       (S1), so identical purchases on the same day do not collapse and a re-import is idempotent.
-- [ ] Installments appear inside the description ("Parcela X de Y"): kept raw; parsing is M4-S3.
-- [ ] **Charges decision** (juros, IOF including international, multa): decide whether they are
+- [x] Installments appear inside the description ("Parcela X de Y"): kept raw; parsing is M4-S3.
+- [x] **Charges decision** (juros, IOF including international, multa): decide whether they are
       lines of the invoice or only summary fields, implement accordingly and document the
       decision in `technical-decisions.md`. Charges that are lines are imported as ordinary
       debit lines; summary-only charges take part in the total validation and are shown in the
       review as information, never invented as lines.
-- [ ] S6 cleaning rules get the invoice wordings (data-driven table lines); the payment line
+- [x] S6 cleaning rules get the invoice wordings (data-driven table lines); the payment line
       yields no payee (own-money movement).
-- [ ] **Payment pair:** the invoice's payment line is linked to the bank-side payment through the
+- [x] **Payment pair:** the invoice's payment line is linked to the bank-side payment through the
       existing S3 transfer-pair logic, exercised in a test with the card-payment-like line of the
       M2-S12 CSV fixture (account side and card side), for the linked and not linked outcomes and
       the undo.
-- [ ] Fixture: a **synthetic PDF generated for the tests** with the same layout (never the real
+- [x] Fixture: a **synthetic PDF generated for the tests** with the same layout (never the real
       invoice), with its generator or a documented way to regenerate it, in
       `testdata/importers/mercadopago/`. Real PDFs stay in the git-ignored `local/`.
 - [ ] Wiring through the registry and `ImportService` (file as bytes); PT-BR messages for the new
       error codes (unreadable PDF, layout not recognized, total mismatch, invalid date or
       amount); mock bindings read a pre-extracted form of the synthetic invoice; Playwright E2E
       importing the fixture (card account, payment linked as a transfer).
-- [ ] Tests: table-driven Go tests on the synthetic PDF (lines, directions, year inference,
+- [x] Tests: table-driven Go tests on the synthetic PDF (lines, directions, year inference,
       total validation failing on a tampered copy, two card sections on one account, installment
       text kept, fingerprints with repeated purchases, idempotent re-import, wrong-kind target)
       and the payment pair test above.
+
+**As built, backend (23/10/2026; the wiring criterion is open: frontend, mocks and E2E remain)**
+- Spike: `github.com/ledongthuc/pdf` (pinned `v0.0.0-20250511090121-5959a4027728`, BSD-3-Clause,
+  pure Go, no dependencies of its own) exposes every glyph with its position; rows are rebuilt by
+  baseline. `pdfcpu` was rejected (no text extraction, only raw content streams); details and other
+  rejected candidates in `technical-decisions.md` (*Backend stack*).
+- Same package `internal/importers/mercadopago` (`card.go`, `cardtext.go`), second importer
+  `mercadopago-card` ("Mercado Pago"), account kind credit card, registered from `init` (the
+  service's existing blank import covers it). `Detect`: 95 (both markers and a card header), 60
+  (both markers), 10 (any other PDF, so `Parse` reports why it cannot read it), 0 (not a PDF).
+- Finding that refines the validation criterion: "Total da fatura de <month>" is the **previous**
+  invoice's total; the checks are, in order, `card_total` (each section's lines = its `Total`),
+  `credits` (credit lines = Pagamentos e créditos devolvidos), `debits` (debit lines = Consumos +
+  the charges that are lines), `summary` (previous total − payments and credits + Consumos +
+  charges = Total). Statement balance = −Total at the closing date.
+- Charges decision: a summary charge is a line when the debit lines beyond Consumos account for it
+  (subset of tarifas, juros, multas), else **summary-only** (validated, not imported, returned in
+  `StatementInfo.CardInvoice.SummaryOnlyCharges` for the review). Direction rules, year rule and
+  all codes are in `technical-decisions.md` (*Card invoice importer as built*).
+- Error codes: `mercadopago_card_unreadable` (reason `not_pdf` | `encrypted` | `corrupt`),
+  `mercadopago_card_no_text`, `mercadopago_card_layout` (missing `markers` | `closing_date` |
+  `total`), `mercadopago_card_invalid_date` (page, row, value; or field, value for a header date),
+  `mercadopago_card_invalid_amount` (page, row, value), `mercadopago_card_integrity` (check,
+  expected, found; card for `card_total`); zero movements give `import_no_lines`.
+- Service contract: `StatementInfo.cardInvoice` (`ImportCardInvoice` or null) with the summary,
+  limits, cards and summary-only charges; nothing else changed.
+- Payment pair: the S3 logic needed a change, since the files share no `FITID`. A line cleaned as
+  `internal` (the invoice payment) now also pairs with an opposite-amount `internal` line imported
+  into another account within 3 days (`db.FindCreatedImportLinesElsewhereByDate`); linked, not
+  linked, undo, both import orders, the date window and a non-payment line are tested.
+- S6: refund (`Estorno|Devolução|Reembolso <name>`), bare `IOF ...` (no payee) and the new kind
+  `charge` (juros, multa, encargos, tarifa, anuidade; no payee); ` Parcela X de Y` is removed from
+  payee names. Not yet ported to `mocks/payeeCleaning.ts` (frontend work).
+- Fixtures `card-invoice.pdf` and `card-invoice-year-boundary.pdf`, generated by
+  `cardfixture_test.go` (`-update` rewrites them; a test fails if they drift).
+- Tests: `card_test.go` (fixture lines and summary, column-block vs row order, year boundary,
+  `inferDate`, direction table, each integrity check on a tampered copy, charges as lines or
+  summary-only, every error code, boilerplate ignored, row builder, `Detect`), cleaning rows in
+  `payees_test.go`, `internal/importers/mercadopago_card_import_test.go` (Plan/Commit, idempotent
+  re-import, wrong kind, payment pair) and `services/import_mercadopago_card_test.go`.
+- Open for the frontend: PT-BR messages for the six codes, review display of `cardInvoice`
+  (summary-only charges as information), the `*.pdf` file picker pattern, mock bindings reading a
+  pre-extracted form of the synthetic invoice, cleaning port to the mocks, Playwright E2E.
 
 **Dependencies:** M2-S1 to M2-S10 and, for the payment pair test, M2-S12.
 
@@ -1211,3 +1254,4 @@ the user locally; no real statement enters the repository (real samples live in 
 | 23/10/2026 | **M2-S11 frontend done (requested change); the story is complete.** Bindings regenerated (`task check`); `lib/tags.ts` (`rootId` helpers: `treeConflict`, `addToSelection`, `swapInSelection`, `firstTreeClash`), `tagState.tree`; `TagPicker` rewritten for one tree with the one-tag-per-tree block and hint; Tags screen as one tree (`TagGroupDialog` removed); QuickEntry, details/split editor, batch edit (add/remove tags only), register ("Tags" column, "Só sem tags", `?sem-tags=1`), Início card, review list ("Adicionar tags", `SetTags`/`SetTagsEach`), rules (tags only), import review (single suggested tag, offer with the chosen tags), undo count `retagged`; `lib/errors.ts` and `pt-BR.json` (no "categoria" left; group and exclusive messages removed). Mock bindings rewritten: tree rule like Go (`tag_same_tree`, `tag_move_conflicts`, `batch_tag_same_tree`, `rule_tag_same_tree`, `review_no_tags`), untagged semantics, rules where the earlier tag of a tree wins, suggestions over a multi-tag history counting a transaction once in the totals. Tests: Vitest for the tree helpers, rules, batch, importing, register, splits, errors and the suggester; Playwright specs updated (tags, tags-edit, splits, batch, home, review, rules, suggestions) with new cases: second tag of a tree blocked in the picker, trees combine, a transaction with several tags shows all of them, batch swap by remove plus add, move conflict, review row with several tags. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...`, `task check` (0 errors, 0 warnings), `task test`, `task e2e` all pass; looked at the Tags screen, the quick-entry tags field, the review line and the A revisar list in the browser on mock bindings. Not verified: the real app (Wails window) with real bindings; no merge-tags operation exists (not in the service contract). |
 | 23/10/2026 | **Mercado Pago sources analysed; M2-S12 and M2-S13 added (requested addition).** Real files from the user (account statement in CSV, XLSX and PDF; credit card invoice in PDF) were inspected locally: Mercado Pago has no OFX, so two source-specific importers were scoped (account statement CSV, card invoice PDF) with acceptance criteria, the integrity-check policy (a broken balance chain or invoice total blocks the import with a typed error), the PDF library spike and the payment-pair test. Format findings recorded in `technical-decisions.md` (*Mercado Pago sources*, with a changelog row); M2 scope paragraph, dependency order and definition of done updated. | Docs only; nothing implemented. Verified: only the formats described, from one account statement and one invoice (no Pix received, bill or card payments, refunds, transfers or amounts of 1,000 or more in the statement; no invoice with international charges or installments checked). The real files stay in `local/samples/` and none of their values are in the repository. |
 | 23/10/2026 | **M2-S12 done (Mercado Pago account statement CSV importer).** New `mercadopago` importer with header detection, the three integrity checks (blocking, typed errors naming the line), S6 cleaning entries, synthetic fixture, mock bindings, PT-BR messages and E2E; see the story's *As built*. | Verified: `gofmt`, `go vet`, `go test ./...`, `task check`, `task test` and `task e2e` pass. The parser was also run **locally only** against a real export in `local/samples/` (detected, parsed, all three checks passed; nothing from it was copied anywhere). Not verified: Pix received, refund and card-payment wordings, amounts of 1,000 or more and CRLF in a real file (presumed, covered by synthetic tests only); the app was not run in the real Wails shell. |
+| 23/10/2026 | **M2-S13 backend done (Mercado Pago card invoice PDF importer); frontend open.** Spike chose `github.com/ledongthuc/pdf` (recorded with the rejected candidates); new `mercadopago-card` importer (row rebuilding by position, year inference, direction rules, charges as lines or summary-only, four blocking integrity checks, typed errors), `StatementInfo.cardInvoice` in the service, transfer pairs extended to own-money lines without a common `FITID`, S6 card-invoice entries, generated synthetic PDF fixtures; see the story's *As built, backend*. | Verified: `gofmt -l .` empty, `go vet ./...` and `go test -count=1 ./...` pass. The parser was also run **locally only** against the real invoice in `local/samples/` (detected with 95, parsed, every integrity check passed, all movements read and the card digits found; nothing from it was copied anywhere, the throwaway test was deleted). Not verified: invoices with non-zero charges, international purchases, refunds, several cards or a year boundary in a real file (synthetic only); the payment pair against a real bank-side file; frontend, mocks, PT-BR messages and E2E not done (next step); `task check`/`task e2e` not run. |
