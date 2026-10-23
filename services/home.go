@@ -8,8 +8,8 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// HomeService answers the Home screen: balances, net worth, the month so far and what still needs
-// a category. It asks the session for the database on every call.
+// HomeService answers the Home screen: balances, net worth, the month so far and what still has
+// no tags. It asks the session for the database on every call.
 type HomeService struct {
 	session *ledgers.Session
 	now     func() time.Time
@@ -42,11 +42,12 @@ type HomeSummaryView struct {
 	Income     int64  `json:"income"`
 	Expenses   int64  `json:"expenses"`
 	Result     int64  `json:"result"`
-	// UncategorizedCount counts entries without a category; UncategorizedAccountId is the real
-	// account with the most of them (0 when none) and UncategorizedInAccount how many.
-	UncategorizedCount     int   `json:"uncategorizedCount"`
-	UncategorizedAccountID int64 `json:"uncategorizedAccountId"`
-	UncategorizedInAccount int   `json:"uncategorizedInAccount"`
+	// UntaggedCount counts transactions with an Income/Expenses split that has no tags (the
+	// to-review list); UntaggedAccountID is the real account with the most untagged splits (0 when
+	// none) and UntaggedInAccount how many.
+	UntaggedCount     int   `json:"untaggedCount"`
+	UntaggedAccountID int64 `json:"untaggedAccountId"`
+	UntaggedInAccount int   `json:"untaggedInAccount"`
 }
 
 func homeAccounts(in []bookkeeping.HomeAccount) []HomeAccountView {
@@ -71,7 +72,7 @@ func (s *HomeService) Summary() (HomeSummaryView, error) {
 		Assets: homeAccounts(h.Assets), Liabilities: homeAccounts(h.Liabilities),
 		AssetsTotal: h.AssetsTotal, LiabilitiesTotal: h.LiabilitiesTotal, NetWorth: h.NetWorth,
 		MonthStart: h.MonthStart, Today: h.Today, Income: h.Income, Expenses: h.Expenses, Result: h.Result,
-		UncategorizedCount: h.UncategorizedCount, UncategorizedAccountID: h.UncategorizedAccountID,
-		UncategorizedInAccount: h.UncategorizedInAccount,
+		UntaggedCount: h.UntaggedCount, UntaggedAccountID: h.UntaggedAccountID,
+		UntaggedInAccount: h.UntaggedInAccount,
 	}, nil
 }

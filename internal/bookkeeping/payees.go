@@ -165,6 +165,10 @@ func DeletePayee(ctx context.Context, conn TxBeginner, id int64) error {
 		if uses > 0 {
 			return ErrPayeeInUse.With("payee_id", id, "uses", uses)
 		}
+		// Aliases pointing at a payee that is going away would match for nothing.
+		if err := db.DeletePayeeAliasesOf(ctx, tx, id); err != nil {
+			return err
+		}
 		return db.DeletePayee(ctx, tx, id)
 	})
 }
@@ -185,6 +189,14 @@ func MergePayees(ctx context.Context, conn TxBeginner, from, into int64) (int, e
 		}
 		var err error
 		if moved, err = db.ReassignPayee(ctx, tx, from, into); err != nil {
+			return err
+		}
+		// What the merged payee was recognized by now leads to the surviving one, and the undo of
+		// an import keeps seeing the payee its lines assigned.
+		if err := db.MovePayeeAliases(ctx, tx, from, into); err != nil {
+			return err
+		}
+		if err := db.RepointImportPayees(ctx, tx, from, into); err != nil {
 			return err
 		}
 		return db.DeletePayee(ctx, tx, from)

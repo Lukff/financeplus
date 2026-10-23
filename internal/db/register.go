@@ -20,11 +20,13 @@ type RegisterFilter struct {
 	TagID *int64
 	// PayeeID keeps transactions of this payee.
 	PayeeID *int64
-	// Uncategorized keeps transactions with an Income/Expenses split lacking a Category tag.
-	Uncategorized bool
+	// Untagged keeps transactions with an Income/Expenses split that has no tags.
+	Untagged bool
 	// Reconcile keeps transactions whose splits on the account are all in this state: "none",
 	// "cleared" or "reconciled" (a mix of states counts as "cleared"). Empty means no filter.
 	Reconcile string
+	// ImportBatchID keeps transactions created by this import batch.
+	ImportBatchID *int64
 }
 
 // reconcileStateExpr is the reconcile state of the register row r on the account ?1: the common
@@ -56,8 +58,8 @@ type RegisterRow struct {
 	CounterpartID   int64
 	CounterpartName string
 	Multiple        bool
-	// Uncategorized is set when an Income/Expenses split of the transaction has no Category tag.
-	Uncategorized bool
+	// Untagged is set when an Income/Expenses split of the transaction has no tags.
+	Untagged bool
 	// ReconcileState is none | cleared | reconciled for the account's splits in the transaction;
 	// ReconcileDate is the latest reconcile date among them, empty when none is reconciled.
 	ReconcileState string
@@ -104,7 +106,7 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 		         WHERE x.transaction_id = r.id AND x.account_id <> ?1),
 		       COALESCE((SELECT MIN(x.account_id) FROM splits x
 		         WHERE x.transaction_id = r.id AND x.account_id <> ?1), 0),
-		       EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND ` + uncategorizedSplit + `),
+		       EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND ` + untaggedSplit + `),
 		       COALESCE(r.payee_id, 0), COALESCE(p.name, ''),
 		       ` + reconcileStateExpr + `,
 		       COALESCE((SELECT MAX(x.reconcile_date) FROM splits x
@@ -126,7 +128,7 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 			others int
 		)
 		if err := rows.Scan(&r.TransactionID, &r.Date, &t, &r.Description, &r.Notes, &r.Amount,
-			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Uncategorized,
+			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Untagged,
 			&r.PayeeID, &r.PayeeName, &r.ReconcileState, &r.ReconcileDate); err != nil {
 			return nil, 0, fmt.Errorf("scan register: %w", err)
 		}
@@ -215,12 +217,16 @@ func registerWhere(f RegisterFilter) (string, []any) {
 		conds = append(conds, "r.payee_id = ?")
 		args = append(args, *f.PayeeID)
 	}
-	if f.Uncategorized {
-		conds = append(conds, `EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND `+uncategorizedSplit+`)`)
+	if f.Untagged {
+		conds = append(conds, `EXISTS (SELECT 1 FROM splits x WHERE x.transaction_id = r.id AND `+untaggedSplit+`)`)
 	}
 	if f.Reconcile != "" {
 		conds = append(conds, reconcileStateExpr+" = ?")
 		args = append(args, f.Reconcile)
+	}
+	if f.ImportBatchID != nil {
+		conds = append(conds, "r.id IN (SELECT x.id FROM transactions x WHERE x.import_batch_id = ?)")
+		args = append(args, *f.ImportBatchID)
 	}
 	if len(conds) == 0 {
 		return "", nil

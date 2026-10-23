@@ -29,15 +29,11 @@ func TestSchemaConstraints(t *testing.T) {
 		exec("posted", `INSERT INTO transactions (date, status) VALUES ('2026-10-20', 'posted')`)
 		exec("forecast", `INSERT INTO transactions (date, status) VALUES ('2026-10-21', 'forecast')`)
 		exec("split", `INSERT INTO splits (transaction_id, account_id, amount) VALUES (?, ?, 1000)`, ids["posted"], ids["bank"])
-		var cat int64
-		c.QueryRowContext(ctx, `SELECT id FROM tag_groups WHERE kind = 'category'`).Scan(&cat)
-		ids["category"] = cat
-		exec("custom", `INSERT INTO tag_groups (name, kind, exclusive) VALUES ('Project', 'custom', 0)`)
-		exec("food", `INSERT INTO tags (group_id, name, color_slot) VALUES (?, 'food', 2)`, cat)
-		exec("rent", `INSERT INTO tags (group_id, name, color_slot) VALUES (?, 'rent', 1)`, cat)
-		exec("trip", `INSERT INTO tags (group_id, name) VALUES (?, 'trip')`, ids["custom"])
-		exec("st", `INSERT INTO split_tags (split_id, tag_id, group_id, exclusive_group) VALUES (?, ?, ?, 1)`,
-			ids["split"], ids["food"], cat)
+		exec("food", `INSERT INTO tags (name, color_slot) VALUES ('food', 2)`)
+		exec("rent", `INSERT INTO tags (name, color_slot) VALUES ('rent', 1)`)
+		exec("trip", `INSERT INTO tags (name) VALUES ('trip')`)
+		exec("snack", `INSERT INTO tags (parent_id, name) VALUES (?, 'snack')`, ids["rent"])
+		exec("st", `INSERT INTO split_tags (split_id, tag_id) VALUES (?, ?)`, ids["split"], ids["food"])
 		return c, ids
 	}
 
@@ -77,21 +73,18 @@ func TestSchemaConstraints(t *testing.T) {
 			func(ids map[string]int64) []any { return []any{ids["bank"]} }},
 		{"delete account with children (RESTRICT)", `DELETE FROM accounts WHERE id = ?`,
 			func(ids map[string]int64) []any { return []any{ids["assets"]} }},
-		{"color slot out of range", `INSERT INTO tags (group_id, name, color_slot) VALUES (?, 'x', 9)`,
-			func(ids map[string]int64) []any { return []any{ids["category"]} }},
-		{"child tag with color slot", `INSERT INTO tags (group_id, parent_id, name, color_slot) VALUES (?, ?, 'x', 3)`,
-			func(ids map[string]int64) []any { return []any{ids["category"], ids["food"]} }},
-		{"child tag in another group", `INSERT INTO tags (group_id, parent_id, name) VALUES (?, ?, 'x')`,
-			func(ids map[string]int64) []any { return []any{ids["custom"], ids["food"]} }},
-		{"duplicate sibling tag", `INSERT INTO tags (group_id, name) VALUES (?, 'FOOD')`,
-			func(ids map[string]int64) []any { return []any{ids["category"]} }},
-		{"second category group", `INSERT INTO tag_groups (name, kind, exclusive) VALUES ('Other', 'category', 1)`, nil},
-		{"non-exclusive category group", `UPDATE tag_groups SET exclusive = 0 WHERE kind = 'category'`, nil},
-		{"two tags of an exclusive group on one split",
-			`INSERT INTO split_tags (split_id, tag_id, group_id, exclusive_group) VALUES (?, ?, ?, 1)`,
-			func(ids map[string]int64) []any { return []any{ids["split"], ids["rent"], ids["category"]} }},
-		{"split tag with wrong group", `INSERT INTO split_tags (split_id, tag_id, group_id, exclusive_group) VALUES (?, ?, ?, 0)`,
-			func(ids map[string]int64) []any { return []any{ids["split"], ids["trip"], ids["category"]} }},
+		{"color slot out of range", `INSERT INTO tags (name, color_slot) VALUES ('x', 9)`, nil},
+		{"child tag with color slot", `INSERT INTO tags (parent_id, name, color_slot) VALUES (?, 'x', 3)`,
+			func(ids map[string]int64) []any { return []any{ids["food"]} }},
+		{"child of a missing tag", `INSERT INTO tags (parent_id, name) VALUES (9999, 'x')`, nil},
+		{"duplicate top-level tag, any case", `INSERT INTO tags (name) VALUES ('FOOD')`, nil},
+		{"blank tag name", `INSERT INTO tags (name) VALUES ('  ')`, nil},
+		{"same tag twice on one split", `INSERT INTO split_tags (split_id, tag_id) VALUES (?, ?)`,
+			func(ids map[string]int64) []any { return []any{ids["split"], ids["food"]} }},
+		{"split tag of a missing tag", `INSERT INTO split_tags (split_id, tag_id) VALUES (?, 9999)`,
+			func(ids map[string]int64) []any { return []any{ids["split"]} }},
+		{"delete tag with children (RESTRICT)", `DELETE FROM tags WHERE id = ?`,
+			func(ids map[string]int64) []any { return []any{ids["rent"]} }},
 		{"delete tag in use (RESTRICT)", `DELETE FROM tags WHERE id = ?`,
 			func(ids map[string]int64) []any { return []any{ids["food"]} }},
 		{"promote forecast with null amount to posted", `UPDATE transactions SET status = 'posted' WHERE id = ?`,
@@ -129,11 +122,12 @@ func TestSchemaConstraints(t *testing.T) {
 			func(ids map[string]int64) []any { return []any{ids["forecast"], ids["bank"]} }},
 		{"same name under different parents", `INSERT INTO accounts (parent_id, name, type) VALUES (?, 'Bank', 'expense')`,
 			func(ids map[string]int64) []any { return []any{ids["expenses"]} }},
-		{"child tag of its parent's group", `INSERT INTO tags (group_id, parent_id, name) VALUES (?, ?, 'market')`,
-			func(ids map[string]int64) []any { return []any{ids["category"], ids["food"]} }},
-		{"several tags of a non-exclusive group on one split",
-			`INSERT INTO split_tags (split_id, tag_id, group_id, exclusive_group) VALUES (?, ?, ?, 0)`,
-			func(ids map[string]int64) []any { return []any{ids["split"], ids["trip"], ids["custom"]} }},
+		{"child tag", `INSERT INTO tags (parent_id, name) VALUES (?, 'market')`,
+			func(ids map[string]int64) []any { return []any{ids["food"]} }},
+		{"same name as a top-level tag under a parent", `INSERT INTO tags (parent_id, name) VALUES (?, 'rent')`,
+			func(ids map[string]int64) []any { return []any{ids["food"]} }},
+		{"several tags on one split", `INSERT INTO split_tags (split_id, tag_id) VALUES (?, ?), (?, ?)`,
+			func(ids map[string]int64) []any { return []any{ids["split"], ids["trip"], ids["split"], ids["rent"]} }},
 		{"reconciled with date", `UPDATE splits SET reconcile_state = 'reconciled', reconcile_date = '2026-10-31' WHERE id = ?`,
 			func(ids map[string]int64) []any { return []any{ids["split"]} }},
 		{"deleting a transaction removes its splits", `DELETE FROM transactions WHERE id = ?`,

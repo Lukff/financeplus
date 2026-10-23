@@ -20,6 +20,21 @@ var version = "dev"
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// pickFile is the native "open file" dialog behind services.FileService, attached to the window in
+// front. It returns "" when the user cancels.
+func pickFile(title, filterName, filterPattern string) (string, error) {
+	app := application.Get()
+	if app == nil {
+		return "", nil
+	}
+	dialog := app.Dialog.OpenFile().SetTitle(title).CanChooseFiles(true).CanChooseDirectories(false).
+		AddFilter(filterName, filterPattern)
+	if w := app.Window.Current(); w != nil {
+		dialog.AttachToWindow(w)
+	}
+	return dialog.PromptForSingleSelection()
+}
+
 func main() {
 	dataDir, err := config.DataDir()
 	if err != nil {
@@ -50,8 +65,12 @@ func main() {
 			application.NewService(services.NewAccountService(session)),
 			application.NewService(services.NewBatchService(session)),
 			application.NewService(services.NewEntryService(session)),
+			application.NewService(services.NewFileService(pickFile)),
+			application.NewService(services.NewImportService(session)),
 			application.NewService(services.NewPayeeService(session)),
 			application.NewService(services.NewRegisterService(session)),
+			application.NewService(services.NewReviewService(session)),
+			application.NewService(services.NewRuleService(session)),
 			application.NewService(services.NewReconcileService(session)),
 			application.NewService(services.NewTagService(session)),
 			application.NewService(services.NewTransactionService(session)),

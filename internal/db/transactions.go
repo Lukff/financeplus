@@ -203,20 +203,18 @@ func ListSplitDetails(ctx context.Context, q Querier, transactionID int64) ([]Sp
 	return out, nil
 }
 
-// SplitTagRef is a tag on a split, with the kind of its group.
+// SplitTagRef is a tag on a split.
 type SplitTagRef struct {
-	SplitID   int64
-	TagID     int64
-	GroupKind string
+	SplitID int64
+	TagID   int64
 }
 
 // ListSplitTagsOfTransaction returns every tag of every split of a transaction.
 func ListSplitTagsOfTransaction(ctx context.Context, q Querier, transactionID int64) ([]SplitTagRef, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT st.split_id, st.tag_id, g.kind
+		`SELECT st.split_id, st.tag_id
 		 FROM split_tags st
 		 JOIN splits s ON s.id = st.split_id
-		 JOIN tag_groups g ON g.id = st.group_id
 		 WHERE s.transaction_id = ? ORDER BY st.split_id, st.tag_id`, transactionID)
 	if err != nil {
 		return nil, fmt.Errorf("list transaction split tags: %w", err)
@@ -225,7 +223,7 @@ func ListSplitTagsOfTransaction(ctx context.Context, q Querier, transactionID in
 	var out []SplitTagRef
 	for rows.Next() {
 		var r SplitTagRef
-		if err := rows.Scan(&r.SplitID, &r.TagID, &r.GroupKind); err != nil {
+		if err := rows.Scan(&r.SplitID, &r.TagID); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

@@ -102,11 +102,10 @@ func ListBatchSplits(ctx context.Context, q Querier, txIDs []int64) ([]BatchSpli
 	return out, err
 }
 
-// BatchSplitTag is a tag on a split (GroupID copied from the tag).
+// BatchSplitTag is a tag on a split.
 type BatchSplitTag struct {
 	SplitID int64
 	TagID   int64
-	GroupID int64
 }
 
 // ListBatchSplitTags returns the tags of every split of the given transactions.
@@ -114,7 +113,7 @@ func ListBatchSplitTags(ctx context.Context, q Querier, txIDs []int64) ([]BatchS
 	var out []BatchSplitTag
 	err := forChunks(txIDs, func(marks string, args []any) error {
 		rows, err := q.QueryContext(ctx,
-			`SELECT st.split_id, st.tag_id, st.group_id
+			`SELECT st.split_id, st.tag_id
 			 FROM split_tags st JOIN splits s ON s.id = st.split_id
 			 WHERE s.transaction_id IN (`+marks+`) ORDER BY st.split_id, st.tag_id`, args...)
 		if err != nil {
@@ -123,7 +122,7 @@ func ListBatchSplitTags(ctx context.Context, q Querier, txIDs []int64) ([]BatchS
 		defer rows.Close()
 		for rows.Next() {
 			var t BatchSplitTag
-			if err := rows.Scan(&t.SplitID, &t.TagID, &t.GroupID); err != nil {
+			if err := rows.Scan(&t.SplitID, &t.TagID); err != nil {
 				return err
 			}
 			out = append(out, t)

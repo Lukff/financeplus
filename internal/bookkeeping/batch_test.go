@@ -15,7 +15,7 @@ import (
 
 type batchFixture struct {
 	*splitFixture
-	who, alice, bob    int64 // exclusive custom group with two tags
+	who, alice, bob    int64 // a tree with two tags (siblings under who)
 	lunch, dinner, bus int64 // expenses from Nubank
 	salary             int64 // income into Nubank
 	move               int64 // transfer Nubank -> Wallet
@@ -26,9 +26,9 @@ func newBatchFixture(t *testing.T) *batchFixture {
 	t.Helper()
 	ctx := context.Background()
 	f := &batchFixture{splitFixture: newSplitFixture(t)}
-	f.who = f.group(t, "Who", true)
-	f.alice = f.tag(t, f.who, 0, "alice")
-	f.bob = f.tag(t, f.who, 0, "bob")
+	f.who = f.tag(t, 0, "Who")
+	f.alice = f.tag(t, f.who, "alice")
+	f.bob = f.tag(t, f.who, "bob")
 	post := func(in EntryInput) int64 {
 		id, err := PostEntry(ctx, f.conn, in)
 		if err != nil {
@@ -37,7 +37,7 @@ func newBatchFixture(t *testing.T) *batchFixture {
 		return id
 	}
 	f.lunch = post(EntryInput{Kind: EntryExpense, Amount: 3000, FromID: f.nubank, ToID: f.foodAcc, Date: "2026-10-10",
-		Description: "Lunch", Tags: &EntryTags{CategoryTagID: f.groceries, OtherTagIDs: []int64{f.work, f.alice}}})
+		Description: "Lunch", TagIDs: []int64{f.groceries, f.work, f.alice}})
 	f.dinner = post(EntryInput{Kind: EntryExpense, Amount: 5000, FromID: f.nubank, ToID: f.foodAcc, Date: "2026-10-11",
 		Description: "Dinner"})
 	f.bus = post(EntryInput{Kind: EntryExpense, Amount: 450, FromID: f.nubank, Date: "2026-10-12", Description: "Bus"})
@@ -88,9 +88,11 @@ func TestBatchUpdateApplies(t *testing.T) {
 		check func(t *testing.T, f *batchFixture)
 	}{
 		{
-			name: "category set replaces the old one on every split and keeps other tags",
+			name: "swapping a tag for another of its tree (remove and add) keeps the other tags",
 			ids:  func(f *batchFixture) []int64 { return []int64{f.lunch, f.dinner} },
-			ch:   func(f *batchFixture) BatchChanges { return BatchChanges{Category: &CategoryChange{TagID: f.clean}} },
+			ch: func(f *batchFixture) BatchChanges {
+				return BatchChanges{AddTagIDs: []int64{f.clean}, RemoveTagIDs: []int64{f.groceries}}
+			},
 			check: func(t *testing.T, f *batchFixture) {
 				if got, want := f.tagsOf(t, f.lunch), sortedIDs(f.clean, f.work, f.alice); !reflect.DeepEqual(got, want) {
 					t.Errorf("lunch tags = %v, want %v", got, want)
@@ -101,15 +103,39 @@ func TestBatchUpdateApplies(t *testing.T) {
 			},
 		},
 		{
-			name: "category clear keeps other tags",
+			name: "swapping siblings of one tree",
+			ids:  func(f *batchFixture) []int64 { return []int64{f.lunch} },
+			ch: func(f *batchFixture) BatchChanges {
+				return BatchChanges{AddTagIDs: []int64{f.bob}, RemoveTagIDs: []int64{f.alice}}
+			},
+			check: func(t *testing.T, f *batchFixture) {
+				if got, want := f.tagsOf(t, f.lunch), sortedIDs(f.groceries, f.work, f.bob); !reflect.DeepEqual(got, want) {
+					t.Errorf("lunch tags = %v, want %v", got, want)
+				}
+			},
+		},
+		{
+			name: "removing a tag keeps the others",
 			ids:  func(f *batchFixture) []int64 { return []int64{f.lunch, f.dinner} },
-			ch:   func(f *batchFixture) BatchChanges { return BatchChanges{Category: &CategoryChange{}} },
+			ch:   func(f *batchFixture) BatchChanges { return BatchChanges{RemoveTagIDs: []int64{f.groceries}} },
 			check: func(t *testing.T, f *batchFixture) {
 				if got, want := f.tagsOf(t, f.lunch), sortedIDs(f.work, f.alice); !reflect.DeepEqual(got, want) {
 					t.Errorf("lunch tags = %v, want %v", got, want)
 				}
 				if got := f.tagsOf(t, f.dinner); len(got) != 0 {
 					t.Errorf("dinner tags = %v", got)
+				}
+			},
+		},
+		{
+			name: "adding many tags of different trees",
+			ids:  func(f *batchFixture) []int64 { return []int64{f.dinner} },
+			ch: func(f *batchFixture) BatchChanges {
+				return BatchChanges{AddTagIDs: []int64{f.groceries, f.trip, f.work, f.bob}}
+			},
+			check: func(t *testing.T, f *batchFixture) {
+				if got, want := f.tagsOf(t, f.dinner), sortedIDs(f.groceries, f.trip, f.work, f.bob); !reflect.DeepEqual(got, want) {
+					t.Errorf("dinner tags = %v, want %v", got, want)
 				}
 			},
 		},
@@ -204,7 +230,7 @@ func TestBatchUpdateApplies(t *testing.T) {
 			ids:  func(f *batchFixture) []int64 { return []int64{f.dinner, f.bus} },
 			ch: func(f *batchFixture) BatchChanges {
 				return BatchChanges{
-					Category: &CategoryChange{TagID: f.food}, AddTagIDs: []int64{f.bob}, Date: &date, Description: &desc,
+					AddTagIDs: []int64{f.food, f.bob}, Date: &date, Description: &desc,
 					Payee:       &PayeeRef{Name: "Cafe"},
 					Counterpart: &CounterpartChange{RegisterAccountID: f.nubank, AccountID: f.homeAcc},
 				}
@@ -276,22 +302,19 @@ func TestBatchUpdateRefusals(t *testing.T) {
 		{"forecast is refused", func(f *batchFixture) []int64 { return []int64{f.lunch, f.forecast} },
 			func(f *batchFixture) BatchChanges { return BatchChanges{Date: &newDate} }, "batch_not_posted",
 			func(f *batchFixture) []int64 { return []int64{f.forecast} }},
-		{"category on a transfer names it", func(f *batchFixture) []int64 { return []int64{f.lunch, f.move, f.dinner} },
+		{"tags on a transfer names it", func(f *batchFixture) []int64 { return []int64{f.lunch, f.move, f.dinner} },
 			func(f *batchFixture) BatchChanges {
-				return BatchChanges{Category: &CategoryChange{TagID: f.food}, Date: &newDate}
+				return BatchChanges{AddTagIDs: []int64{f.trip}, Date: &newDate}
 			}, "batch_tags_not_applicable", func(f *batchFixture) []int64 { return []int64{f.move} }},
-		{"added tag collides with an exclusive group already on the split", func(f *batchFixture) []int64 { return []int64{f.dinner, f.lunch} },
+		{"added sibling collides with a tag of its tree already on the split", func(f *batchFixture) []int64 { return []int64{f.dinner, f.lunch} },
 			func(f *batchFixture) BatchChanges { return BatchChanges{AddTagIDs: []int64{f.bob}} },
-			"batch_tag_exclusive", func(f *batchFixture) []int64 { return []int64{f.lunch} }},
-		{"two tags of one exclusive group in the same change", func(f *batchFixture) []int64 { return []int64{f.dinner} },
-			func(f *batchFixture) BatchChanges { return BatchChanges{AddTagIDs: []int64{f.alice, f.bob}} },
-			"tag_exclusive_violation", nil},
-		{"category must be a category tag", func(f *batchFixture) []int64 { return []int64{f.dinner} },
-			func(f *batchFixture) BatchChanges { return BatchChanges{Category: &CategoryChange{TagID: f.work}} },
-			"tag_not_category", nil},
-		{"added tag must not be a category tag", func(f *batchFixture) []int64 { return []int64{f.dinner} },
+			"batch_tag_same_tree", func(f *batchFixture) []int64 { return []int64{f.lunch} }},
+		{"added parent collides with its child on the split", func(f *batchFixture) []int64 { return []int64{f.lunch, f.dinner} },
 			func(f *batchFixture) BatchChanges { return BatchChanges{AddTagIDs: []int64{f.food}} },
-			"tag_is_category", nil},
+			"batch_tag_same_tree", func(f *batchFixture) []int64 { return []int64{f.lunch} }},
+		{"two tags of one tree in the same change", func(f *batchFixture) []int64 { return []int64{f.dinner} },
+			func(f *batchFixture) BatchChanges { return BatchChanges{AddTagIDs: []int64{f.alice, f.bob}} },
+			"tag_same_tree", nil},
 		{"unknown tag", func(f *batchFixture) []int64 { return []int64{f.dinner} },
 			func(f *batchFixture) BatchChanges { return BatchChanges{AddTagIDs: []int64{9999}} },
 			"tag_not_found", nil},
@@ -377,9 +400,9 @@ func TestBatchUpdateRollsBackWhenOneItemFails(t *testing.T) {
 	f := newBatchFixture(t)
 	before, snap := f.counter(t), f.snapshot(t)
 	date := "2026-01-01"
-	// The transfer cannot be categorized: nothing at all may change, not even the earlier ones.
+	// The transfer cannot take tags: nothing at all may change, not even the earlier ones.
 	_, err := BatchUpdate(ctx, f.conn, []int64{f.lunch, f.dinner, f.bus, f.move}, BatchChanges{
-		Category: &CategoryChange{TagID: f.food}, Date: &date, Payee: &PayeeRef{Name: "Brand new payee"}})
+		AddTagIDs: []int64{f.trip}, Date: &date, Payee: &PayeeRef{Name: "Brand new payee"}})
 	if !errors.Is(err, ErrBatchTagsNotAvailable) {
 		t.Fatalf("err = %v", err)
 	}
@@ -445,7 +468,7 @@ func TestBatchUpdateReconciledNeedsConfirmation(t *testing.T) {
 	}
 	// Editing text and tags of reconciled splits never needs confirmation.
 	d := "Renamed"
-	if _, err := BatchUpdate(ctx, f.conn, []int64{f.dinner}, BatchChanges{Description: &d, Category: &CategoryChange{TagID: f.food}}); err != nil {
+	if _, err := BatchUpdate(ctx, f.conn, []int64{f.dinner}, BatchChanges{Description: &d, AddTagIDs: []int64{f.food}}); err != nil {
 		t.Fatal(err)
 	}
 	ch.ConfirmReconciled = true
@@ -597,7 +620,7 @@ func TestBatchAtTenThousandTransactions(t *testing.T) {
 	before := f.counter(t)
 	d := "2026-01-02"
 	if _, err := BatchUpdate(ctx, f.conn, sel.TransactionIDs, BatchChanges{
-		Category: &CategoryChange{TagID: f.groceries}, AddTagIDs: []int64{f.work}, Date: &d,
+		AddTagIDs: []int64{f.groceries, f.work}, Date: &d,
 		Payee:       &PayeeRef{Name: "Bulk payee"},
 		Counterpart: &CounterpartChange{RegisterAccountID: f.nubank, AccountID: f.homeAcc}}); err != nil {
 		t.Fatal(err)

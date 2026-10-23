@@ -7,37 +7,14 @@ import (
 	"testing"
 
 	"financeplus/internal/db"
+	"financeplus/internal/errs"
 )
 
-func (e *entryFixture) categoryGroup(t *testing.T) int64 {
+func (e *entryFixture) tag(t *testing.T, parent int64, name string) int64 {
 	t.Helper()
-	groups, err := ListTagGroups(context.Background(), e.conn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, g := range groups {
-		if g.Kind == db.TagGroupCategory {
-			return g.ID
-		}
-	}
-	t.Fatal("no category group")
-	return 0
-}
-
-func (e *entryFixture) tag(t *testing.T, group, parent int64, name string) int64 {
-	t.Helper()
-	id, err := CreateTag(context.Background(), e.conn, NewTag{GroupID: group, ParentID: parent, Name: name})
+	id, err := CreateTag(context.Background(), e.conn, NewTag{ParentID: parent, Name: name})
 	if err != nil {
 		t.Fatalf("create tag %q: %v", name, err)
-	}
-	return id
-}
-
-func (e *entryFixture) group(t *testing.T, name string, exclusive bool) int64 {
-	t.Helper()
-	id, err := CreateTagGroup(context.Background(), e.conn, name, exclusive)
-	if err != nil {
-		t.Fatal(err)
 	}
 	return id
 }
@@ -62,26 +39,44 @@ func (e *entryFixture) integrity(t *testing.T) {
 	}
 }
 
+// expenseSplit returns the Expenses split of a transaction.
+func (e *entryFixture) expenseSplit(t *testing.T, txID int64) int64 {
+	t.Helper()
+	var id int64
+	if err := e.conn.QueryRow(`SELECT id FROM splits WHERE transaction_id = ? AND account_id = ?`, txID, e.expenses).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 func isCode(err error, want error) bool { return err != nil && errors.Is(err, want) }
 
-func TestCategoryColorSlotAssignment(t *testing.T) {
+// params returns the params of a domain error (nil when it is not one).
+func params(err error) map[string]any {
+	var de *errs.Error
+	if errors.As(err, &de) {
+		return de.Params
+	}
+	return nil
+}
+
+func TestColorSlotAssignment(t *testing.T) {
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
 
 	// Next free slot, in order.
 	var ids []int64
 	for i := 1; i <= 8; i++ {
-		ids = append(ids, e.tag(t, cat, 0, fmt.Sprintf("T%d", i)))
+		ids = append(ids, e.tag(t, 0, fmt.Sprintf("T%d", i)))
 		if got := e.info(t, ids[i-1]).ColorSlot; got != i {
 			t.Errorf("tag %d slot = %d", i, got)
 		}
 	}
 	// All eight used: the least-used slot repeats, lowest first (cap/wrap behaviour).
-	nine := e.tag(t, cat, 0, "T9")
+	nine := e.tag(t, 0, "T9")
 	if got := e.info(t, nine).ColorSlot; got != 1 {
 		t.Errorf("9th slot = %d, want 1", got)
 	}
-	ten := e.tag(t, cat, 0, "T10")
+	ten := e.tag(t, 0, "T10")
 	if got := e.info(t, ten).ColorSlot; got != 2 {
 		t.Errorf("10th slot = %d, want 2", got)
 	}
@@ -91,16 +86,16 @@ func TestCategoryColorSlotAssignment(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Slots 1 and 2 now have two tags, 3 has none.
-	if got := e.info(t, e.tag(t, cat, 0, "T11")).ColorSlot; got != 3 {
+	if got := e.info(t, e.tag(t, 0, "T11")).ColorSlot; got != 3 {
 		t.Errorf("reused slot = %d, want 3", got)
 	}
 
 	// Explicit slot is honored; invalid is refused.
-	id, err := CreateTag(context.Background(), e.conn, NewTag{GroupID: cat, Name: "Chosen", ColorSlot: 6})
+	id, err := CreateTag(context.Background(), e.conn, NewTag{Name: "Chosen", ColorSlot: 6})
 	if err != nil || e.info(t, id).ColorSlot != 6 {
 		t.Errorf("explicit: %v %+v", err, e.info(t, id))
 	}
-	if _, err := CreateTag(context.Background(), e.conn, NewTag{GroupID: cat, Name: "Bad", ColorSlot: 9}); !isCode(err, ErrTagInvalidColor) {
+	if _, err := CreateTag(context.Background(), e.conn, NewTag{Name: "Bad", ColorSlot: 9}); !isCode(err, ErrTagInvalidColor) {
 		t.Errorf("slot 9: %v", err)
 	}
 }
@@ -108,24 +103,26 @@ func TestCategoryColorSlotAssignment(t *testing.T) {
 func TestColorInheritanceAndMoves(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	food := e.tag(t, cat, 0, "Food")
-	home := e.tag(t, cat, 0, "Home")
-	groceries := e.tag(t, cat, food, "Groceries")
-	organic := e.tag(t, cat, groceries, "Organic")
+	food := e.tag(t, 0, "Food")
+	home := e.tag(t, 0, "Home")
+	groceries := e.tag(t, food, "Groceries")
+	organic := e.tag(t, groceries, "Organic")
 
 	foodSlot, homeSlot := e.info(t, food).ColorSlot, e.info(t, home).ColorSlot
 	if foodSlot == homeSlot || foodSlot == 0 {
 		t.Fatalf("slots %d %d", foodSlot, homeSlot)
 	}
 	gi := e.info(t, groceries)
-	if gi.ColorSlot != foodSlot || gi.OwnColorSlot != 0 || gi.Path != "Food > Groceries" {
+	if gi.ColorSlot != foodSlot || gi.OwnColorSlot != 0 || gi.Path != "Food > Groceries" || gi.RootID != food {
 		t.Errorf("groceries = %+v", gi)
 	}
-	if oi := e.info(t, organic); oi.ColorSlot != foodSlot || oi.Path != "Food > Groceries > Organic" {
+	if oi := e.info(t, organic); oi.ColorSlot != foodSlot || oi.Path != "Food > Groceries > Organic" || oi.RootID != food {
 		t.Errorf("organic = %+v", oi)
 	}
-	if _, err := CreateTag(ctx, e.conn, NewTag{GroupID: cat, ParentID: food, Name: "X", ColorSlot: 2}); !isCode(err, ErrTagColorOnChild) {
+	if fi := e.info(t, food); fi.RootID != food || fi.ParentID != 0 {
+		t.Errorf("food = %+v", fi)
+	}
+	if _, err := CreateTag(ctx, e.conn, NewTag{ParentID: food, Name: "X", ColorSlot: 2}); !isCode(err, ErrTagColorOnChild) {
 		t.Errorf("color on child: %v", err)
 	}
 	if err := SetTagColor(ctx, e.conn, groceries, 4); !isCode(err, ErrTagColorOnChild) {
@@ -138,22 +135,29 @@ func TestColorInheritanceAndMoves(t *testing.T) {
 	if got := e.info(t, organic).ColorSlot; got != 7 {
 		t.Errorf("inherited after change = %d", got)
 	}
-	if err := SetTagColor(ctx, e.conn, food, 0); !isCode(err, ErrTagInvalidColor) {
-		t.Errorf("clear category color: %v", err)
+	// Slot 0 clears the color (the children lose theirs too).
+	if err := SetTagColor(ctx, e.conn, food, 0); err != nil || e.info(t, food).ColorSlot != 0 || e.info(t, organic).ColorSlot != 0 {
+		t.Errorf("clear color: %v", err)
+	}
+	if err := SetTagColor(ctx, e.conn, food, 7); err != nil {
+		t.Fatal(err)
 	}
 
-	// Moving under another parent drops the own color and inherits the new root's.
+	// Moving under another parent drops the own color, inherits the new root's and joins its tree.
 	if err := MoveTag(ctx, e.conn, groceries, home); err != nil {
 		t.Fatal(err)
 	}
-	if gi := e.info(t, groceries); gi.ColorSlot != homeSlot || gi.OwnColorSlot != 0 || gi.ParentID != home {
+	if gi := e.info(t, groceries); gi.ColorSlot != homeSlot || gi.OwnColorSlot != 0 || gi.ParentID != home || gi.RootID != home {
 		t.Errorf("moved = %+v", gi)
 	}
-	// Moving to the top level assigns a color.
+	if oi := e.info(t, organic); oi.RootID != home {
+		t.Errorf("descendant moved along = %+v", oi)
+	}
+	// Moving to the top level assigns a color and makes it a tree of its own.
 	if err := MoveTag(ctx, e.conn, groceries, 0); err != nil {
 		t.Fatal(err)
 	}
-	if gi := e.info(t, groceries); gi.OwnColorSlot == 0 || gi.ParentID != 0 || gi.Path != "Groceries" {
+	if gi := e.info(t, groceries); gi.OwnColorSlot == 0 || gi.ParentID != 0 || gi.Path != "Groceries" || gi.RootID != groceries {
 		t.Errorf("to top = %+v", gi)
 	}
 	// Cycles and self-moves are refused.
@@ -163,56 +167,35 @@ func TestColorInheritanceAndMoves(t *testing.T) {
 	if err := MoveTag(ctx, e.conn, food, food); !isCode(err, ErrTagCycle) {
 		t.Errorf("self: %v", err)
 	}
-	// Other groups cannot be parents.
-	other := e.group(t, "Trip", false)
-	trip := e.tag(t, other, 0, "Rio")
-	if err := MoveTag(ctx, e.conn, food, trip); !isCode(err, ErrTagWrongGroup) {
-		t.Errorf("cross-group move: %v", err)
-	}
-	if _, err := CreateTag(ctx, e.conn, NewTag{GroupID: cat, ParentID: trip, Name: "Z"}); !isCode(err, ErrTagWrongGroup) {
-		t.Errorf("cross-group create: %v", err)
-	}
-	// Custom-group top-level tags are not colored automatically.
-	if i := e.info(t, trip); i.ColorSlot != 0 {
-		t.Errorf("custom tag color = %d", i.ColorSlot)
-	}
-	if err := SetTagColor(ctx, e.conn, trip, 5); err != nil || e.info(t, trip).ColorSlot != 5 {
-		t.Errorf("set custom color: %v", err)
-	}
-	if err := SetTagColor(ctx, e.conn, trip, 0); err != nil || e.info(t, trip).ColorSlot != 0 {
-		t.Errorf("clear custom color: %v", err)
+	if err := MoveTag(ctx, e.conn, food, 9999); !isCode(err, ErrTagNotFound) {
+		t.Errorf("missing parent: %v", err)
 	}
 	e.integrity(t)
 }
 
-func TestTagAndGroupNames(t *testing.T) {
+func TestTagNames(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	food := e.tag(t, cat, 0, "Food")
-	sub := e.tag(t, cat, food, "Snacks")
+	food := e.tag(t, 0, "Food")
+	e.tag(t, food, "Snacks")
 
 	tests := []struct {
 		name string
 		run  func() error
 		want error
 	}{
-		{"empty tag", func() error { _, err := CreateTag(ctx, e.conn, NewTag{GroupID: cat, Name: "  "}); return err }, ErrTagNameEmpty},
-		{"duplicate top-level, any case", func() error { _, err := CreateTag(ctx, e.conn, NewTag{GroupID: cat, Name: "FOOD"}); return err }, ErrTagNameTaken},
+		{"empty tag", func() error { _, err := CreateTag(ctx, e.conn, NewTag{Name: "  "}); return err }, ErrTagNameEmpty},
+		{"duplicate top-level, any case", func() error { _, err := CreateTag(ctx, e.conn, NewTag{Name: "FOOD"}); return err }, ErrTagNameTaken},
 		{"duplicate sibling", func() error {
-			_, err := CreateTag(ctx, e.conn, NewTag{GroupID: cat, ParentID: food, Name: "snacks"})
+			_, err := CreateTag(ctx, e.conn, NewTag{ParentID: food, Name: "snacks"})
 			return err
 		}, ErrTagNameTaken},
-		{"rename to sibling", func() error { return RenameTag(ctx, e.conn, e.tag(t, cat, food, "Lunch"), "Snacks") }, ErrTagNameTaken},
+		{"rename to sibling", func() error { return RenameTag(ctx, e.conn, e.tag(t, food, "Lunch"), "Snacks") }, ErrTagNameTaken},
 		{"rename missing", func() error { return RenameTag(ctx, e.conn, 9999, "x") }, ErrTagNotFound},
-		{"missing group", func() error { _, err := CreateTag(ctx, e.conn, NewTag{GroupID: 9999, Name: "x"}); return err }, ErrTagGroupNotFound},
 		{"missing parent", func() error {
-			_, err := CreateTag(ctx, e.conn, NewTag{GroupID: cat, ParentID: 9999, Name: "x"})
+			_, err := CreateTag(ctx, e.conn, NewTag{ParentID: 9999, Name: "x"})
 			return err
 		}, ErrTagNotFound},
-		{"empty group", func() error { _, err := CreateTagGroup(ctx, e.conn, "", false); return err }, ErrTagGroupNameEmpty},
-		{"duplicate group", func() error { _, err := CreateTagGroup(ctx, e.conn, "category", false); return err }, ErrTagGroupNameTaken},
-		{"rename group to taken", func() error { return RenameTagGroup(ctx, e.conn, e.group(t, "Trips", false), "Category") }, ErrTagGroupNameTaken},
 	}
 	for _, tc := range tests {
 		if err := tc.run(); !isCode(err, tc.want) {
@@ -220,51 +203,47 @@ func TestTagAndGroupNames(t *testing.T) {
 		}
 	}
 	// Same name under different parents is fine.
-	home := e.tag(t, cat, 0, "Home")
-	e.tag(t, cat, home, "Snacks")
-	// Renaming the Category group is allowed and keeps it the category group.
-	if err := RenameTagGroup(ctx, e.conn, cat, "Categorias"); err != nil {
-		t.Fatal(err)
-	}
-	if e.categoryGroup(t) != cat {
-		t.Error("category group lost")
-	}
-	_ = sub
+	home := e.tag(t, 0, "Home")
+	e.tag(t, home, "Snacks")
 	// A move into a parent that already has that name is refused.
-	if err := MoveTag(ctx, e.conn, e.tag(t, cat, home, "Dup"), food); err != nil {
+	if err := MoveTag(ctx, e.conn, e.tag(t, home, "Dup"), food); err != nil {
 		t.Fatal(err)
 	}
-	if err := MoveTag(ctx, e.conn, e.tag(t, cat, home, "Dup"), food); !isCode(err, ErrTagNameTaken) {
+	if err := MoveTag(ctx, e.conn, e.tag(t, home, "Dup"), food); !isCode(err, ErrTagNameTaken) {
 		t.Errorf("move to taken name: %v", err)
+	}
+	// The schema refuses two top-level tags with the same name too.
+	if _, err := e.conn.Exec(`INSERT INTO tags (name) VALUES ('food')`); err == nil {
+		t.Error("schema accepted a duplicate top-level name")
 	}
 }
 
-func TestExclusivityInDomainAndSchema(t *testing.T) {
+func TestOneTagPerTree(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	food := e.tag(t, cat, 0, "Food")
-	home := e.tag(t, cat, 0, "Home")
-	multi := e.group(t, "Context", false)
-	a := e.tag(t, multi, 0, "Work")
-	b := e.tag(t, multi, 0, "Trip")
-	excl := e.group(t, "Who", true)
-	me := e.tag(t, excl, 0, "Me")
-	her := e.tag(t, excl, 0, "Her")
+	food := e.tag(t, 0, "Food")
+	groceries := e.tag(t, food, "Groceries")
+	restaurant := e.tag(t, food, "Restaurant")
+	organic := e.tag(t, groceries, "Organic")
+	home := e.tag(t, 0, "Home")
+	work := e.tag(t, 0, "Work")
+	trip := e.tag(t, 0, "Trip")
+	rio := e.tag(t, trip, "Rio")
 
-	id := e.spend(t, 1000, "2026-10-10", nil, "x")
-	var splitID int64
-	e.conn.QueryRow(`SELECT id FROM splits WHERE transaction_id = ? AND account_id = ?`, id, e.expenses).Scan(&splitID)
+	splitID := e.expenseSplit(t, e.spend(t, 1000, "2026-10-10", nil, "x"))
 
 	tests := []struct {
 		name string
 		tags []int64
 		want error
 	}{
-		{"one category", []int64{food}, nil},
-		{"two categories", []int64{food, home}, ErrTagExclusive},
-		{"category plus non-exclusive pair", []int64{food, a, b}, nil},
-		{"two in exclusive custom group", []int64{me, her}, ErrTagExclusive},
+		{"one tag", []int64{food}, nil},
+		{"many tags of different trees", []int64{groceries, home, work, rio}, nil},
+		{"two roots", []int64{food, home}, nil},
+		{"parent and child", []int64{food, groceries}, ErrTagSameTree},
+		{"siblings", []int64{groceries, restaurant}, ErrTagSameTree},
+		{"cousins deep in the tree", []int64{organic, restaurant}, ErrTagSameTree},
+		{"root and grandchild", []int64{organic, food}, ErrTagSameTree},
 		{"duplicates collapse", []int64{food, food}, nil},
 		{"unknown tag", []int64{food, 9999}, ErrTagNotFound},
 		{"clear", nil, nil},
@@ -275,99 +254,97 @@ func TestExclusivityInDomainAndSchema(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", tc.name, err, tc.want)
 		}
 	}
+	// The refusal names both tags and the tree.
+	err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{work, groceries, restaurant})
+	if p := params(err); p["tag_id"] != restaurant || p["other_tag_id"] != groceries || p["root_tag_id"] != food {
+		t.Errorf("params = %v (%v)", p, err)
+	}
 	if err := ReplaceSplitTags(ctx, e.conn, 99999, []int64{food}); !isCode(err, ErrSplitNotFound) {
 		t.Errorf("missing split: %v", err)
 	}
 	// A refused replace leaves the previous tags in place.
-	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{food, a}); err != nil {
+	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{food, work}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{home, food}); !isCode(err, ErrTagExclusive) {
+	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{organic, food}); !isCode(err, ErrTagSameTree) {
 		t.Fatal(err)
 	}
 	got, _ := db.SplitTagIDs(ctx, e.conn, splitID)
-	if fmt.Sprint(got) != fmt.Sprint([]int64{food, a}) {
+	if fmt.Sprint(got) != fmt.Sprint([]int64{food, work}) {
 		t.Errorf("tags after refused replace = %v", got)
 	}
-
-	// Schema second line: bypass the domain and insert two tags of the exclusive group.
-	_, err := e.conn.Exec(`INSERT INTO split_tags (split_id, tag_id, group_id, exclusive_group) VALUES (?, ?, ?, 1)`, splitID, home, cat)
-	if err == nil {
-		t.Error("schema accepted a second category tag on one split")
-	}
-	// A wrong group_id copy is refused by the composite foreign key.
-	_, err = e.conn.Exec(`INSERT INTO split_tags (split_id, tag_id, group_id, exclusive_group) VALUES (?, ?, ?, 0)`, splitID, b, cat)
-	if err == nil {
-		t.Error("schema accepted a mismatched group_id")
-	}
 	e.integrity(t)
+
+	// The integrity check reports a split that bypassed the domain with two tags of one tree.
+	if _, err := e.conn.Exec(`INSERT INTO split_tags (split_id, tag_id) VALUES (?, ?)`, splitID, organic); err != nil {
+		t.Fatal(err)
+	}
+	issues, err := CheckIntegrity(ctx, e.conn)
+	if err != nil || len(issues) != 1 || issues[0].Code != IssueSplitTagsSameTree || issues[0].ID != splitID {
+		t.Fatalf("integrity = %v %v", issues, err)
+	}
+	// Two trees broken on one split still report the split once per tree.
+	if _, err := e.conn.Exec(`INSERT INTO split_tags (split_id, tag_id) VALUES (?, ?), (?, ?)`, splitID, trip, splitID, rio); err != nil {
+		t.Fatal(err)
+	}
+	if issues, _ := CheckIntegrity(ctx, e.conn); len(issues) == 0 || issues[0].Code != IssueSplitTagsSameTree {
+		t.Fatalf("integrity = %v", issues)
+	}
 }
 
-func TestSetGroupExclusive(t *testing.T) {
+func TestMoveTagIntoAnotherTree(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	g := e.group(t, "Context", false)
-	a := e.tag(t, g, 0, "A")
-	b := e.tag(t, g, 0, "B")
+	food := e.tag(t, 0, "Food")
+	groceries := e.tag(t, food, "Groceries")
+	trip := e.tag(t, 0, "Trip")
+	rio := e.tag(t, trip, "Rio")
+	beach := e.tag(t, rio, "Beach")
+	work := e.tag(t, 0, "Work")
 
-	id := e.spend(t, 1000, "2026-10-10", nil, "x")
-	var splitID int64
-	e.conn.QueryRow(`SELECT id FROM splits WHERE transaction_id = ? AND account_id = ?`, id, e.expenses).Scan(&splitID)
-	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{a, b}); err != nil {
-		t.Fatal(err)
+	s1 := e.expenseSplit(t, e.spend(t, 1000, "2026-10-10", nil, "a"))
+	s2 := e.expenseSplit(t, e.spend(t, 1000, "2026-10-11", nil, "b"))
+	s3 := e.expenseSplit(t, e.spend(t, 1000, "2026-10-12", nil, "c"))
+	for split, tags := range map[int64][]int64{s1: {groceries, beach}, s2: {food, rio}, s3: {beach, work}} {
+		if err := ReplaceSplitTags(ctx, e.conn, split, tags); err != nil {
+			t.Fatal(err)
+		}
 	}
 
-	// Refused while the split carries two tags of the group; nothing changes.
+	// Rio (with Beach) under Food: s1 and s2 would carry two Food tags. Refused with the count.
 	before := e.counter(t)
-	err := SetTagGroupExclusive(ctx, e.conn, g, true)
-	if !isCode(err, ErrTagGroupConflicts) {
-		t.Fatalf("got %v", err)
+	err := MoveTag(ctx, e.conn, rio, groceries)
+	if !isCode(err, ErrTagMoveConflicts) {
+		t.Fatalf("move: %v", err)
 	}
-	var excl int
-	e.conn.QueryRow(`SELECT exclusive FROM tag_groups WHERE id = ?`, g).Scan(&excl)
-	if excl != 0 || e.counter(t) != before {
-		t.Errorf("state changed on refusal: exclusive=%d counter %d->%d", excl, before, e.counter(t))
+	if p := params(err); p["splits"] != 2 || p["tag_id"] != rio || p["parent_id"] != groceries {
+		t.Errorf("params = %v", p)
 	}
-
-	// Remove the conflict, then it works and split_tags is kept in sync.
-	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{a}); err != nil {
+	if e.counter(t) != before || e.info(t, rio).ParentID != trip {
+		t.Error("a refused move changed something")
+	}
+	// Moving inside the same tree, or to the top level, never conflicts.
+	if err := MoveTag(ctx, e.conn, beach, trip); err != nil {
+		t.Errorf("inside the tree: %v", err)
+	}
+	if err := MoveTag(ctx, e.conn, beach, 0); err != nil {
+		t.Errorf("to the top: %v", err)
+	}
+	// Now Beach is its own tree; s1 carries Groceries + Beach, s3 Beach + Work. Moving Work under
+	// Beach conflicts on s3 only.
+	err = MoveTag(ctx, e.conn, work, beach)
+	if p := params(err); !isCode(err, ErrTagMoveConflicts) || p["splits"] != 1 {
+		t.Errorf("work under beach: %v", err)
+	}
+	// Once the conflicting split is fixed the move goes through.
+	if err := ReplaceSplitTags(ctx, e.conn, s3, []int64{beach}); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetTagGroupExclusive(ctx, e.conn, g, true); err != nil {
-		t.Fatal(err)
+	if err := MoveTag(ctx, e.conn, work, beach); err != nil {
+		t.Errorf("after fixing: %v", err)
 	}
-	var flag int
-	e.conn.QueryRow(`SELECT exclusive_group FROM split_tags WHERE split_id = ?`, splitID).Scan(&flag)
-	if flag != 1 {
-		t.Errorf("split_tags.exclusive_group = %d", flag)
-	}
-	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{a, b}); !isCode(err, ErrTagExclusive) {
-		t.Errorf("exclusive not enforced: %v", err)
-	}
-	// And off again.
-	if err := SetTagGroupExclusive(ctx, e.conn, g, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{a, b}); err != nil {
-		t.Errorf("after switching off: %v", err)
-	}
-	// The Category group is always exclusive and cannot be deleted.
-	if err := SetTagGroupExclusive(ctx, e.conn, cat, false); !isCode(err, ErrTagGroupIsCategory) {
-		t.Errorf("category off: %v", err)
-	}
-	if err := DeleteTagGroup(ctx, e.conn, cat); !isCode(err, ErrTagGroupIsCategory) {
-		t.Errorf("delete category: %v", err)
-	}
-	// A group with tags cannot be deleted; an empty one can.
-	if err := DeleteTagGroup(ctx, e.conn, g); !isCode(err, ErrTagGroupNotEmpty) {
-		t.Errorf("delete non-empty: %v", err)
-	}
-	if err := DeleteTagGroup(ctx, e.conn, e.group(t, "Empty", false)); err != nil {
-		t.Errorf("delete empty: %v", err)
-	}
-	if err := SetTagGroupExclusive(ctx, e.conn, 9999, true); !isCode(err, ErrTagGroupNotFound) {
-		t.Errorf("missing group: %v", err)
+	if e.info(t, work).RootID != beach {
+		t.Errorf("work = %+v", e.info(t, work))
 	}
 	e.integrity(t)
 }
@@ -375,14 +352,11 @@ func TestSetGroupExclusive(t *testing.T) {
 func TestDeleteTag(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	food := e.tag(t, cat, 0, "Food")
-	snacks := e.tag(t, cat, food, "Snacks")
-	unused := e.tag(t, cat, 0, "Unused")
+	food := e.tag(t, 0, "Food")
+	snacks := e.tag(t, food, "Snacks")
+	unused := e.tag(t, 0, "Unused")
 
-	id := e.spend(t, 1000, "2026-10-10", nil, "x")
-	var splitID int64
-	e.conn.QueryRow(`SELECT id FROM splits WHERE transaction_id = ? AND account_id = ?`, id, e.expenses).Scan(&splitID)
+	splitID := e.expenseSplit(t, e.spend(t, 1000, "2026-10-10", nil, "x"))
 	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{snacks}); err != nil {
 		t.Fatal(err)
 	}
@@ -403,22 +377,22 @@ func TestDeleteTag(t *testing.T) {
 	if n := e.count(t, "split_tags"); n != 1 {
 		t.Errorf("split_tags = %d after refused delete", n)
 	}
-	// Explicit removal detaches it, and the split becomes uncategorized.
+	// Explicit removal detaches it, and the split is left without tags.
 	if err := DeleteTag(ctx, e.conn, snacks, true); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(t, "split_tags"); n != 0 {
 		t.Errorf("split_tags = %d", n)
 	}
-	if n, _ := UncategorizedCount(ctx, e.conn); n != 1 {
-		t.Errorf("uncategorized = %d", n)
+	if n, _ := UntaggedCount(ctx, e.conn); n != 1 {
+		t.Errorf("untagged = %d", n)
 	}
 	// Now food has no children and no use.
 	if err := DeleteTag(ctx, e.conn, food, false); err != nil {
 		t.Errorf("food: %v", err)
 	}
 	// The schema also refuses deleting a tag in use (RESTRICT).
-	k := e.tag(t, cat, 0, "K")
+	k := e.tag(t, 0, "K")
 	if err := ReplaceSplitTags(ctx, e.conn, splitID, []int64{k}); err != nil {
 		t.Fatal(err)
 	}
@@ -431,11 +405,8 @@ func TestDeleteTag(t *testing.T) {
 func TestHiddenTagStaysApplied(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	food := e.tag(t, cat, 0, "Food")
-	id := e.spend(t, 1000, "2026-10-10", nil, "x")
-	var splitID int64
-	e.conn.QueryRow(`SELECT id FROM splits WHERE transaction_id = ? AND account_id = ?`, id, e.expenses).Scan(&splitID)
+	food := e.tag(t, 0, "Food")
+	splitID := e.expenseSplit(t, e.spend(t, 1000, "2026-10-10", nil, "x"))
 	ReplaceSplitTags(ctx, e.conn, splitID, []int64{food})
 	if err := SetTagHidden(ctx, e.conn, food, true); err != nil {
 		t.Fatal(err)
@@ -454,10 +425,11 @@ func TestHiddenTagStaysApplied(t *testing.T) {
 func TestWritesBumpChangeCounter(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
+	a := e.tag(t, 0, "A")
 	steps := []func() error{
-		func() error { _, err := CreateTagGroup(ctx, e.conn, "G", false); return err },
-		func() error { _, err := CreateTag(ctx, e.conn, NewTag{GroupID: cat, Name: "A"}); return err },
+		func() error { _, err := CreateTag(ctx, e.conn, NewTag{Name: "B"}); return err },
+		func() error { return RenameTag(ctx, e.conn, a, "A2") },
+		func() error { return SetTagColor(ctx, e.conn, a, 3) },
 	}
 	for i, s := range steps {
 		before := e.counter(t)
@@ -473,12 +445,11 @@ func TestWritesBumpChangeCounter(t *testing.T) {
 func TestEntriesWithTags(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	food := e.tag(t, cat, 0, "Food")
-	home := e.tag(t, cat, 0, "Home")
-	ctxGroup := e.group(t, "Context", false)
-	work := e.tag(t, ctxGroup, 0, "Work")
-	trip := e.tag(t, ctxGroup, 0, "Trip")
+	food := e.tag(t, 0, "Food")
+	groceries := e.tag(t, food, "Groceries")
+	home := e.tag(t, 0, "Home")
+	work := e.tag(t, 0, "Work")
+	trip := e.tag(t, 0, "Trip")
 
 	tagsOn := func(txID int64, account int64) []int64 {
 		var split int64
@@ -489,7 +460,7 @@ func TestEntriesWithTags(t *testing.T) {
 
 	// Expense: tags go on the Expenses split, not on the bank split.
 	id, err := PostEntry(ctx, e.conn, EntryInput{Kind: EntryExpense, Amount: 500, FromID: e.nubank, Date: "2026-10-10",
-		Tags: &EntryTags{CategoryTagID: food, OtherTagIDs: []int64{work, trip}}})
+		TagIDs: []int64{food, work, trip}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +473,7 @@ func TestEntriesWithTags(t *testing.T) {
 
 	// Income: tags go on the Income split.
 	inc, err := PostEntry(ctx, e.conn, EntryInput{Kind: EntryIncome, Amount: 900, ToID: e.nubank, Date: "2026-10-10",
-		Tags: &EntryTags{CategoryTagID: home}})
+		TagIDs: []int64{home}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -514,17 +485,16 @@ func TestEntriesWithTags(t *testing.T) {
 	before := e.count(t, "transactions")
 	bad := []struct {
 		name string
-		tags EntryTags
+		tags []int64
 		kind EntryKind
 		want error
 	}{
-		{"transfer", EntryTags{CategoryTagID: food}, EntryTransfer, ErrEntryTagsNotAllowed},
-		{"non-category as category", EntryTags{CategoryTagID: work}, EntryExpense, ErrTagNotCategory},
-		{"category among others", EntryTags{OtherTagIDs: []int64{food}}, EntryExpense, ErrTagIsCategory},
-		{"unknown", EntryTags{CategoryTagID: 9999}, EntryExpense, ErrTagNotFound},
+		{"transfer", []int64{food}, EntryTransfer, ErrEntryTagsNotAllowed},
+		{"two of one tree", []int64{food, groceries}, EntryExpense, ErrTagSameTree},
+		{"unknown", []int64{9999}, EntryExpense, ErrTagNotFound},
 	}
 	for _, tc := range bad {
-		in := EntryInput{Kind: tc.kind, Amount: 100, FromID: e.nubank, Date: "2026-10-10", Tags: &tc.tags}
+		in := EntryInput{Kind: tc.kind, Amount: 100, FromID: e.nubank, Date: "2026-10-10", TagIDs: tc.tags}
 		if tc.kind == EntryTransfer {
 			in.ToID = e.wallet
 		}
@@ -538,34 +508,36 @@ func TestEntriesWithTags(t *testing.T) {
 
 	// Transfer with empty tags is fine.
 	if _, err := PostEntry(ctx, e.conn, EntryInput{Kind: EntryTransfer, Amount: 100, FromID: e.nubank, ToID: e.wallet,
-		Date: "2026-10-10", Tags: &EntryTags{}}); err != nil {
+		Date: "2026-10-10", TagIDs: []int64{}}); err != nil {
 		t.Errorf("transfer with empty tags: %v", err)
 	}
 
-	// Edit: nil Tags keeps them; non-nil replaces; empty clears.
+	// Edit: nil TagIDs keeps them; non-nil replaces; empty clears.
 	edit := EntryInput{Kind: EntryExpense, Amount: 600, FromID: e.nubank, Date: "2026-10-11"}
 	if err := UpdateTransaction(ctx, e.conn, id, edit); err != nil {
 		t.Fatal(err)
 	}
 	if got := tagsOn(id, e.expenses); len(got) != 3 {
-		t.Errorf("tags lost on edit without Tags: %v", got)
+		t.Errorf("tags lost on edit without tags: %v", got)
 	}
-	edit.Tags = &EntryTags{CategoryTagID: home}
+	edit.TagIDs = []int64{home}
 	if err := UpdateTransaction(ctx, e.conn, id, edit); err != nil {
 		t.Fatal(err)
 	}
 	if got := tagsOn(id, e.expenses); len(got) != 1 || got[0] != home {
 		t.Errorf("replaced = %v", got)
 	}
-	// A failing edit leaves the old tags.
-	edit.Tags = &EntryTags{CategoryTagID: 9999}
-	if err := UpdateTransaction(ctx, e.conn, id, edit); !isCode(err, ErrTagNotFound) {
-		t.Errorf("edit with unknown tag: %v", err)
+	// A failing edit leaves the old tags (unknown tag, or two of one tree).
+	for _, tags := range [][]int64{{9999}, {groceries, food}} {
+		edit.TagIDs = tags
+		if err := UpdateTransaction(ctx, e.conn, id, edit); err == nil {
+			t.Errorf("edit with %v accepted", tags)
+		}
+		if got := tagsOn(id, e.expenses); len(got) != 1 {
+			t.Errorf("tags after failed edit = %v", got)
+		}
 	}
-	if got := tagsOn(id, e.expenses); len(got) != 1 {
-		t.Errorf("tags after failed edit = %v", got)
-	}
-	edit.Tags = &EntryTags{}
+	edit.TagIDs = []int64{}
 	if err := UpdateTransaction(ctx, e.conn, id, edit); err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +546,7 @@ func TestEntriesWithTags(t *testing.T) {
 	}
 
 	// Turning a tagged expense into a transfer drops its tags.
-	edit.Tags = &EntryTags{CategoryTagID: food}
+	edit.TagIDs = []int64{food}
 	if err := UpdateTransaction(ctx, e.conn, id, edit); err != nil {
 		t.Fatal(err)
 	}
@@ -594,23 +566,17 @@ func TestEntriesWithTags(t *testing.T) {
 	e.integrity(t)
 }
 
-func TestRegisterTagsFilterAndUncategorized(t *testing.T) {
+func TestRegisterTagsFilterAndUntagged(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.categoryGroup(t)
-	food := e.tag(t, cat, 0, "Food")
-	groceries := e.tag(t, cat, food, "Groceries")
-	organic := e.tag(t, cat, groceries, "Organic")
-	home := e.tag(t, cat, 0, "Home")
-	g := e.group(t, "Context", false)
-	work := e.tag(t, g, 0, "Work")
+	food := e.tag(t, 0, "Food")
+	groceries := e.tag(t, food, "Groceries")
+	organic := e.tag(t, groceries, "Organic")
+	home := e.tag(t, 0, "Home")
+	work := e.tag(t, 0, "Work")
 
-	post := func(date string, amount int64, from int64, cat int64, others ...int64) int64 {
-		var tags *EntryTags
-		if cat != 0 || len(others) > 0 {
-			tags = &EntryTags{CategoryTagID: cat, OtherTagIDs: others}
-		}
-		id, err := PostEntry(ctx, e.conn, EntryInput{Kind: EntryExpense, Amount: amount, FromID: from, Date: date, Tags: tags})
+	post := func(date string, amount int64, from int64, tags ...int64) int64 {
+		id, err := PostEntry(ctx, e.conn, EntryInput{Kind: EntryExpense, Amount: amount, FromID: from, Date: date, TagIDs: tags})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -619,13 +585,13 @@ func TestRegisterTagsFilterAndUncategorized(t *testing.T) {
 	t1 := post("2026-10-02", 1000, e.nubank, groceries, work)
 	t2 := post("2026-10-03", 2000, e.nubank, organic)
 	t3 := post("2026-10-04", 3000, e.nubank, home)
-	t4 := post("2026-10-05", 4000, e.nubank, 0)
+	t4 := post("2026-10-05", 4000, e.nubank)
 	t5 := post("2026-10-06", 5000, e.wallet, food)
-	// A transfer is never uncategorized and has no category.
+	// A transfer is never untagged.
 	if _, err := PostEntry(ctx, e.conn, EntryInput{Kind: EntryTransfer, Amount: 100, FromID: e.nubank, ToID: e.wallet, Date: "2026-10-07"}); err != nil {
 		t.Fatal(err)
 	}
-	// An income without category is uncategorized.
+	// An income without tags is untagged.
 	t6, err := PostEntry(ctx, e.conn, EntryInput{Kind: EntryIncome, Amount: 7000, ToID: e.nubank, Date: "2026-10-08"})
 	if err != nil {
 		t.Fatal(err)
@@ -650,7 +616,7 @@ func TestRegisterTagsFilterAndUncategorized(t *testing.T) {
 	for _, x := range full.Entries {
 		balances[x.TransactionID] = x.Balance
 	}
-	if x := full.Entries[len(full.Entries)-1]; x.CategoryTag != nil || x.Uncategorized {
+	if x := full.Entries[len(full.Entries)-1]; len(x.Tags) != 0 || x.Untagged {
 		t.Errorf("opening balance row = %+v", x)
 	}
 
@@ -662,10 +628,10 @@ func TestRegisterTagsFilterAndUncategorized(t *testing.T) {
 		{"tag with descendants", func(q *RegisterQuery) { q.Filter.TagID = ip(food) }, []int64{t2, t1}},
 		{"leaf tag", func(q *RegisterQuery) { q.Filter.TagID = ip(organic) }, []int64{t2}},
 		{"mid tag", func(q *RegisterQuery) { q.Filter.TagID = ip(groceries) }, []int64{t2, t1}},
-		{"other group tag", func(q *RegisterQuery) { q.Filter.TagID = ip(work) }, []int64{t1}},
+		{"other tree", func(q *RegisterQuery) { q.Filter.TagID = ip(work) }, []int64{t1}},
 		{"tag with no use", func(q *RegisterQuery) { q.Filter.TagID = ip(9999) }, nil},
-		{"uncategorized", func(q *RegisterQuery) { q.Filter.Uncategorized = true }, []int64{t6, t4}},
-		{"tag + text", func(q *RegisterQuery) { q.Filter.TagID = ip(food); q.Filter.AmountMin = ip(1500) }, []int64{t2}},
+		{"untagged", func(q *RegisterQuery) { q.Filter.Untagged = true }, []int64{t6, t4}},
+		{"tag + amount", func(q *RegisterQuery) { q.Filter.TagID = ip(food); q.Filter.AmountMin = ip(1500) }, []int64{t2}},
 	}
 	for _, tc := range tests {
 		q := RegisterQuery{Limit: 100}
@@ -689,30 +655,30 @@ func TestRegisterTagsFilterAndUncategorized(t *testing.T) {
 		t.Errorf("wallet food = %v", ids(p))
 	}
 
-	// Row details.
+	// Row details: every tag, ordered by path.
 	byID := map[int64]RegisterEntry{}
 	for _, x := range full.Entries {
 		byID[x.TransactionID] = x
 	}
 	r1 := byID[t1]
-	if r1.CategoryTag == nil || r1.CategoryTag.Path != "Food > Groceries" || r1.CategoryTag.ColorSlot != e.info(t, food).ColorSlot ||
-		len(r1.OtherTags) != 1 || r1.OtherTags[0].Name != "Work" || r1.Uncategorized {
+	if len(r1.Tags) != 2 || r1.Tags[0].Path != "Food > Groceries" || r1.Tags[0].ColorSlot != e.info(t, food).ColorSlot ||
+		r1.Tags[0].RootID != food || r1.Tags[1].Name != "Work" || r1.Untagged {
 		t.Errorf("row 1 = %+v", r1)
 	}
-	if r4 := byID[t4]; r4.CategoryTag != nil || !r4.Uncategorized || len(r4.OtherTags) != 0 {
+	if r4 := byID[t4]; !r4.Untagged || len(r4.Tags) != 0 {
 		t.Errorf("row 4 = %+v", r4)
 	}
-	if r3 := byID[t3]; r3.CategoryTag == nil || r3.CategoryTag.Name != "Home" || r3.Uncategorized {
+	if r3 := byID[t3]; len(r3.Tags) != 1 || r3.Tags[0].Name != "Home" || r3.Untagged {
 		t.Errorf("row 3 = %+v", r3)
 	}
 
-	// Uncategorized list: expense t4 and income t6, newest first, forecast and transfer excluded.
-	up, err := Uncategorized(ctx, e.conn, 10, 0)
+	// Untagged list: expense t4 and income t6, newest first, forecast and transfer excluded.
+	up, err := Untagged(ctx, e.conn, 10, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if up.Total != 2 || len(up.Items) != 2 || up.Items[0].TransactionID != t6 || up.Items[1].TransactionID != t4 {
-		t.Fatalf("uncategorized = %+v", up)
+		t.Fatalf("untagged = %+v", up)
 	}
 	if it := up.Items[0]; it.Kind != "income" || it.Amount != 7000 || it.AccountID != e.income {
 		t.Errorf("income item = %+v", it)
@@ -720,19 +686,19 @@ func TestRegisterTagsFilterAndUncategorized(t *testing.T) {
 	if it := up.Items[1]; it.Kind != "expense" || it.Amount != 4000 || it.AccountID != e.expenses {
 		t.Errorf("expense item = %+v", it)
 	}
-	if p, _ := Uncategorized(ctx, e.conn, 1, 1); len(p.Items) != 1 || p.Items[0].TransactionID != t4 || p.Total != 2 {
+	if p, _ := Untagged(ctx, e.conn, 1, 1); len(p.Items) != 1 || p.Items[0].TransactionID != t4 || p.Total != 2 {
 		t.Errorf("paged = %+v", p)
 	}
-	if _, err := Uncategorized(ctx, e.conn, 0, 0); !isCode(err, ErrInvalidRegisterPage) {
+	if _, err := Untagged(ctx, e.conn, 0, 0); !isCode(err, ErrInvalidRegisterPage) {
 		t.Errorf("bad page: %v", err)
 	}
 
-	// A non-category tag alone does not categorize; a category tag does.
-	t7 := post("2026-10-09", 100, e.nubank, 0, work)
-	if n, _ := UncategorizedCount(ctx, e.conn); n != 3 {
-		t.Errorf("count = %d, want 3 (work tag is not a category)", n)
+	// Any tag at all takes a transaction out of the untagged ones.
+	post("2026-10-09", 100, e.nubank, work)
+	if n, _ := UntaggedCount(ctx, e.conn); n != 2 {
+		t.Errorf("count = %d, want 2 (a tag of any tree counts)", n)
 	}
-	// Multi-split transaction with two categories shows no single category.
+	// Multi-split transaction: the row lists the tags of every split.
 	multi, err := PostTransaction(ctx, e.conn, TransactionInput{Date: "2026-10-10", Splits: []SplitInput{
 		{AccountID: e.nubank, Amount: Amt(-30000)}, {AccountID: e.expenses, Amount: Amt(25000)}, {AccountID: e.expenses, Amount: Amt(5000)}}})
 	if err != nil {
@@ -746,11 +712,19 @@ func TestRegisterTagsFilterAndUncategorized(t *testing.T) {
 	rows.Scan(&s2)
 	rows.Close()
 	ReplaceSplitTags(ctx, e.conn, s1, []int64{groceries})
-	ReplaceSplitTags(ctx, e.conn, s2, []int64{home})
 	p := e.reg(t, e.nubank, RegisterQuery{Filter: db.RegisterFilter{TagID: ip(home)}})
-	if len(p.Entries) != 2 || !p.Entries[0].CategoryMultiple || p.Entries[0].CategoryTag != nil || p.Entries[0].Uncategorized {
+	if len(p.Entries) != 1 {
+		t.Errorf("home rows = %+v", p.Entries)
+	}
+	// One split tagged, the other not: the transaction is still untagged (to review).
+	p = e.reg(t, e.nubank, RegisterQuery{Filter: db.RegisterFilter{TagID: ip(food)}})
+	if len(p.Entries) != 3 || p.Entries[0].TransactionID != multi || !p.Entries[0].Untagged {
+		t.Errorf("half-tagged multi row = %+v", p.Entries)
+	}
+	ReplaceSplitTags(ctx, e.conn, s2, []int64{home})
+	p = e.reg(t, e.nubank, RegisterQuery{Filter: db.RegisterFilter{TagID: ip(home)}})
+	if len(p.Entries) != 2 || len(p.Entries[0].Tags) != 2 || p.Entries[0].Untagged {
 		t.Errorf("multi row = %+v", p.Entries)
 	}
-	_ = t7
 	e.integrity(t)
 }

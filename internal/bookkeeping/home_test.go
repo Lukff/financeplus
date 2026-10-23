@@ -31,7 +31,7 @@ func TestHomeEmptyLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	if h.NetWorth != 0 || h.AssetsTotal != 0 || h.LiabilitiesTotal != 0 || h.Income != 0 || h.Expenses != 0 ||
-		h.Result != 0 || h.UncategorizedCount != 0 || h.UncategorizedAccountID != 0 {
+		h.Result != 0 || h.UntaggedCount != 0 || h.UntaggedAccountID != 0 {
 		t.Errorf("empty ledger = %+v", h)
 	}
 	if h.Assets == nil || h.Liabilities == nil {
@@ -48,15 +48,15 @@ func TestHomeEmptyLedger(t *testing.T) {
 func TestHomeBalancesNetWorthAndMonthToDate(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	cat := e.tag(t, e.categoryGroup(t), 0, "Food")
+	cat := e.tag(t, 0, "Food")
 
 	e.post(t, EntryInput{Kind: EntryIncome, Amount: 500000, ToID: e.nubank, Date: "2026-10-05", Description: "Salary"})
 	e.post(t, EntryInput{Kind: EntryIncome, Amount: 7000, ToID: e.nubank, Date: "2026-09-30", Description: "Last month"})
 	e.post(t, EntryInput{Kind: EntryIncome, Amount: 9000, ToID: e.nubank, Date: "2026-10-22", Description: "Tomorrow"})
 	e.post(t, EntryInput{Kind: EntryExpense, Amount: 2850, FromID: e.nubank, Date: "2026-10-01", Description: "First day",
-		Tags: &EntryTags{CategoryTagID: cat}})
+		TagIDs: []int64{cat}})
 	e.post(t, EntryInput{Kind: EntryExpense, Amount: 4000, FromID: e.visa, Date: "2026-10-21", Description: "Today on card",
-		Tags: &EntryTags{CategoryTagID: cat}})
+		TagIDs: []int64{cat}})
 	e.post(t, EntryInput{Kind: EntryExpense, Amount: 1111, FromID: e.nubank, Date: "2026-09-30", Description: "Last month spend"})
 	e.post(t, EntryInput{Kind: EntryExpense, Amount: 3333, FromID: e.wallet, Date: "2026-10-23", Description: "Future spend"})
 	e.post(t, EntryInput{Kind: EntryTransfer, Amount: 20000, FromID: e.nubank, ToID: e.wallet, Date: "2026-10-06"})
@@ -101,10 +101,10 @@ func TestHomeBalancesNetWorthAndMonthToDate(t *testing.T) {
 	if h.Income != 500000 || h.Expenses != 6850 || h.Result != 500000-6850 {
 		t.Errorf("month = %d / %d / %d", h.Income, h.Expenses, h.Result)
 	}
-	// Uncategorized (overall, posted): income x3, expenses 1111 and 3333 = 5; forecast excluded.
+	// Untagged (overall, posted): income x3, expenses 1111 and 3333 = 5; forecast excluded.
 	// The salary, last month, tomorrow incomes are on Nubank (3) + 1111 on Nubank = 4; wallet 1.
-	if h.UncategorizedCount != 5 || h.UncategorizedAccountID != e.nubank || h.UncategorizedInAccount != 4 {
-		t.Errorf("uncategorized = %d in %d (%d)", h.UncategorizedCount, h.UncategorizedAccountID, h.UncategorizedInAccount)
+	if h.UntaggedCount != 5 || h.UntaggedAccountID != e.nubank || h.UntaggedInAccount != 4 {
+		t.Errorf("untagged = %d in %d (%d)", h.UntaggedCount, h.UntaggedAccountID, h.UntaggedInAccount)
 	}
 	if issues, _ := CheckIntegrity(ctx, e.conn); len(issues) != 0 {
 		t.Errorf("integrity: %v", issues)

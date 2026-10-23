@@ -42,10 +42,10 @@ type EntryInput struct {
 	Time         *string // HH:MM, optional
 	Description  string
 	Notes        string
-	// Tags are applied to the Income/Expenses split. Nil means no tags on a new entry and
-	// "leave the existing tags alone" on an edit; a non-nil value replaces them (an empty value
-	// clears). Transfers take no tags.
-	Tags *EntryTags
+	// TagIDs are applied to the Income/Expenses split (any number, at most one per tree). Nil
+	// means no tags on a new entry and "leave the existing tags alone" on an edit; a non-nil value
+	// replaces them (an empty slice clears). Transfers take no tags.
+	TagIDs []int64
 	// Payee sets the transaction's payee (see PayeeRef). Nil means no payee on a new entry and
 	// "leave the payee alone" on an edit; a non-nil value replaces it (an empty reference clears).
 	Payee *PayeeRef
@@ -70,7 +70,7 @@ func PostEntry(ctx context.Context, conn TxBeginner, in EntryInput) (int64, erro
 		if err != nil {
 			return err
 		}
-		rows, err := entryTagRows(ctx, tx, in.Kind, tagsOf(in))
+		rows, err := entryTagIDs(ctx, tx, in.Kind, in.TagIDs)
 		if err != nil {
 			return err
 		}
@@ -94,13 +94,6 @@ func PostEntry(ctx context.Context, conn TxBeginner, in EntryInput) (int64, erro
 		return 0, err
 	}
 	return id, nil
-}
-
-func tagsOf(in EntryInput) EntryTags {
-	if in.Tags == nil {
-		return EntryTags{}
-	}
-	return *in.Tags
 }
 
 // taggedSplit is the Income/Expenses split of an entry: the debit for an expense, the credit for

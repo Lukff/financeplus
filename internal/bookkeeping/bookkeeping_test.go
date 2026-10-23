@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"financeplus/internal/db"
@@ -338,19 +339,45 @@ func TestIntegrityDetectsCorruption(t *testing.T) {
 			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, 888, 0), (1, ?, 0)`, f.bank)
 		}, IssueOrphanSplit},
 		{"split tag without split", func(t *testing.T, f *fixture, c *sql.DB) {
-			c.Exec(`INSERT INTO tags (group_id, name) VALUES (1, 'food')`)
-			c.Exec(`INSERT INTO split_tags (split_id, tag_id, group_id, exclusive_group) VALUES (55, 1, 1, 1)`)
+			c.Exec(`INSERT INTO tags (name) VALUES ('food')`)
+			c.Exec(`INSERT INTO split_tags (split_id, tag_id) VALUES (55, 1)`)
 		}, IssueOrphanSplitTag},
 		{"account with missing parent", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO accounts (parent_id, name, type) VALUES (999, 'Lost', 'asset')`)
 		}, IssueOrphanAccount},
-		{"tag with missing group", func(t *testing.T, f *fixture, c *sql.DB) {
-			c.Exec(`INSERT INTO tags (group_id, name) VALUES (42, 'lost')`)
+		{"tag with missing parent", func(t *testing.T, f *fixture, c *sql.DB) {
+			c.Exec(`INSERT INTO tags (parent_id, name) VALUES (42, 'lost')`)
 		}, IssueOrphanTag},
+		{"split with two tags of one tree", func(t *testing.T, f *fixture, c *sql.DB) {
+			c.Exec(`INSERT INTO tags (name) VALUES ('food')`)
+			c.Exec(`INSERT INTO tags (parent_id, name) VALUES (1, 'market')`)
+			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 5), (1, ?, -5)`, f.expenses, f.bank)
+			c.Exec(`INSERT INTO split_tags (split_id, tag_id) VALUES (1, 1), (1, 2)`)
+		}, IssueSplitTagsSameTree},
 		{"transaction with missing payee", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date, payee_id) VALUES ('2026-10-20', 31)`)
 			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 0), (1, ?, 0)`, f.bank, f.expenses)
 		}, IssueOrphanPayee},
+		{"transaction with missing import batch", func(t *testing.T, f *fixture, c *sql.DB) {
+			c.Exec(`INSERT INTO transactions (date, import_batch_id) VALUES ('2026-10-20', 12)`)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 0), (1, ?, 0)`, f.bank, f.expenses)
+		}, IssueOrphanImportBatch},
+		{"import line with missing transaction", func(t *testing.T, f *fixture, c *sql.DB) {
+			c.Exec(`INSERT INTO import_batches (source, file_sha256, account_id) VALUES ('ofx', ?, ?)`, strings.Repeat("a", 64), f.bank)
+			c.Exec(`INSERT INTO import_lines (batch_id, line_no, date, amount, fingerprint, outcome, transaction_id)
+				VALUES (1, 1, '2026-10-20', -500, ?, 'created', 99)`, strings.Repeat("b", 64))
+		}, IssueOrphanImportLine},
+		{"import line with missing batch", func(t *testing.T, f *fixture, c *sql.DB) {
+			c.Exec(`INSERT INTO import_lines (batch_id, line_no, date, amount, fingerprint, outcome)
+				VALUES (7, 1, '2026-10-20', -500, ?, 'duplicate')`, strings.Repeat("b", 64))
+		}, IssueOrphanImportLine},
+		{"transaction of an undone import batch", func(t *testing.T, f *fixture, c *sql.DB) {
+			c.Exec(`INSERT INTO import_batches (source, file_sha256, account_id, undone_at)
+				VALUES ('ofx', ?, ?, '2026-10-22T10:00:00Z')`, strings.Repeat("a", 64), f.bank)
+			c.Exec(`INSERT INTO transactions (date, import_batch_id) VALUES ('2026-10-20', 1)`)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 0), (1, ?, 0)`, f.bank, f.expenses)
+		}, IssueUndoneImportTransaction},
 	}
 
 	for _, tt := range tests {

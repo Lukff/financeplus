@@ -9,13 +9,13 @@ import (
 	"financeplus/internal/errs"
 )
 
-// splitFixture adds the S8 example setup: Expenses subaccounts and category tags
-// food > groceries and home > cleaning.
+// splitFixture adds the S8 example setup: Expenses subaccounts and the tag trees
+// food > groceries, home > cleaning, work and trip.
 type splitFixture struct {
 	*entryFixture
 	foodAcc, homeAcc             int64
 	food, groceries, home, clean int64
-	ctxGroup, work, trip         int64
+	work, trip                   int64
 }
 
 func newSplitFixture(t *testing.T) *splitFixture {
@@ -30,14 +30,12 @@ func newSplitFixture(t *testing.T) *splitFixture {
 		return id
 	}
 	f := &splitFixture{entryFixture: e, foodAcc: sub("Food"), homeAcc: sub("Home")}
-	cat := e.categoryGroup(t)
-	f.food = e.tag(t, cat, 0, "food")
-	f.groceries = e.tag(t, cat, f.food, "groceries")
-	f.home = e.tag(t, cat, 0, "home")
-	f.clean = e.tag(t, cat, f.home, "cleaning")
-	f.ctxGroup = e.group(t, "Context", false)
-	f.work = e.tag(t, f.ctxGroup, 0, "work")
-	f.trip = e.tag(t, f.ctxGroup, 0, "trip")
+	f.food = e.tag(t, 0, "food")
+	f.groceries = e.tag(t, f.food, "groceries")
+	f.home = e.tag(t, 0, "home")
+	f.clean = e.tag(t, f.home, "cleaning")
+	f.work = e.tag(t, 0, "work")
+	f.trip = e.tag(t, 0, "trip")
 	return f
 }
 
@@ -48,8 +46,8 @@ func (f *splitFixture) split300(t *testing.T) int64 {
 		Header: TransactionHeader{Date: "2026-10-20", Description: " Market "},
 		Splits: []SplitEdit{
 			{AccountID: f.nubank, Amount: -30000},
-			{AccountID: f.foodAcc, Amount: 25000, CategoryTagID: f.groceries},
-			{AccountID: f.homeAcc, Amount: 5000, CategoryTagID: f.clean, OtherTagIDs: []int64{f.work}},
+			{AccountID: f.foodAcc, Amount: 25000, TagIDs: []int64{f.groceries}},
+			{AccountID: f.homeAcc, Amount: 5000, TagIDs: []int64{f.clean, f.work}},
 		},
 	})
 	if err != nil {
@@ -71,11 +69,8 @@ func edits(d TransactionDetail) []SplitEdit {
 	var out []SplitEdit
 	for _, s := range d.Splits {
 		e := SplitEdit{ID: s.ID, AccountID: s.AccountID, Amount: *s.Amount, Memo: s.Memo}
-		if s.CategoryTag != nil {
-			e.CategoryTagID = s.CategoryTag.ID
-		}
-		for _, o := range s.OtherTags {
-			e.OtherTagIDs = append(e.OtherTagIDs, o.ID)
+		for _, o := range s.Tags {
+			e.TagIDs = append(e.TagIDs, o.ID)
 		}
 		out = append(out, e)
 	}
@@ -112,14 +107,15 @@ func TestSplitExampleFlowCreateAndRead(t *testing.T) {
 	}
 	bank, food, home := d.Splits[0], d.Splits[1], d.Splits[2]
 	if *bank.Amount != -30000 || bank.AccountPath != "Banks > Nubank" || bank.AccountType != TypeAsset ||
-		bank.CategoryTag != nil || bank.ReconcileState != ReconcileNone {
+		len(bank.Tags) != 0 || bank.ReconcileState != ReconcileNone {
 		t.Errorf("bank split = %+v", bank)
 	}
-	if food.AccountPath != "Expenses > Food" || *food.Amount != 25000 || food.CategoryTag == nil ||
-		food.CategoryTag.Path != "food > groceries" {
-		t.Errorf("food split = %+v cat=%+v", food, food.CategoryTag)
+	if food.AccountPath != "Expenses > Food" || *food.Amount != 25000 || len(food.Tags) != 1 ||
+		food.Tags[0].Path != "food > groceries" {
+		t.Errorf("food split = %+v tags=%+v", food, food.Tags)
 	}
-	if home.CategoryTag.Path != "home > cleaning" || len(home.OtherTags) != 1 || home.OtherTags[0].Name != "work" {
+	// Tags ordered by path.
+	if len(home.Tags) != 2 || home.Tags[0].Path != "home > cleaning" || home.Tags[1].Name != "work" {
 		t.Errorf("home split = %+v", home)
 	}
 	if issues, _ := CheckIntegrity(ctx, f.conn); len(issues) != 0 {
@@ -150,12 +146,10 @@ func TestSplitCreateRefusals(t *testing.T) {
 		{"placeholder", []SplitEdit{{AccountID: f.assetRoot, Amount: -1}, {AccountID: f.foodAcc, Amount: 1}}, ErrPlaceholderAccount, nil},
 		{"closed", []SplitEdit{{AccountID: closed, Amount: -1}, {AccountID: f.foodAcc, Amount: 1}}, ErrAccountClosed, nil},
 		{"unknown account", []SplitEdit{{AccountID: 9999, Amount: -1}, {AccountID: f.foodAcc, Amount: 1}}, ErrAccountNotFound, nil},
-		{"tags on a real account", []SplitEdit{{AccountID: f.nubank, Amount: -1, CategoryTagID: f.food},
+		{"tags on a real account", []SplitEdit{{AccountID: f.nubank, Amount: -1, TagIDs: []int64{f.food}},
 			{AccountID: f.foodAcc, Amount: 1}}, ErrSplitTagsNotAllowed, nil},
-		{"category among the others", []SplitEdit{{AccountID: f.nubank, Amount: -1},
-			{AccountID: f.foodAcc, Amount: 1, CategoryTagID: f.food, OtherTagIDs: []int64{f.groceries}}}, ErrTagIsCategory, nil},
-		{"non-category tag as category", []SplitEdit{{AccountID: f.nubank, Amount: -1},
-			{AccountID: f.foodAcc, Amount: 1, CategoryTagID: f.work}}, ErrTagNotCategory, nil},
+		{"parent and child on one split", []SplitEdit{{AccountID: f.nubank, Amount: -1},
+			{AccountID: f.foodAcc, Amount: 1, TagIDs: []int64{f.food, f.groceries}}}, ErrTagSameTree, nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -190,8 +184,8 @@ func TestSplitUpdateKeepsIdsAndRewrites(t *testing.T) {
 	es := edits(d)
 	es[0].Memo = "card ending 0000"
 	es[1].Amount = 20000 // food 250 -> 200, plus a new 50 split keeps the sum
-	es = append(es, SplitEdit{AccountID: f.foodAcc, Amount: 5000, Memo: "extra", CategoryTagID: f.groceries})
-	es[2].CategoryTagID, es[2].OtherTagIDs = f.home, []int64{f.trip} // retag
+	es = append(es, SplitEdit{AccountID: f.foodAcc, Amount: 5000, Memo: "extra", TagIDs: []int64{f.groceries}})
+	es[2].TagIDs = []int64{f.home, f.trip} // retag
 	h := hdr(d)
 	h.Notes, h.Description = "  edited ", "Market 2"
 	if err := UpdateTransactionSplits(ctx, f.conn, id, SplitsUpdate{Header: h, Splits: es}); err != nil {
@@ -212,10 +206,10 @@ func TestSplitUpdateKeepsIdsAndRewrites(t *testing.T) {
 	if n.Splits[0].Memo != "card ending 0000" || n.Splits[0].ReconcileState != ReconcileCleared {
 		t.Errorf("bank split = %+v", n.Splits[0])
 	}
-	if *n.Splits[1].Amount != 20000 || n.Splits[3].Memo != "extra" || n.Splits[3].CategoryTag.ID != f.groceries {
+	if *n.Splits[1].Amount != 20000 || n.Splits[3].Memo != "extra" || n.Splits[3].Tags[0].ID != f.groceries {
 		t.Errorf("splits = %+v", n.Splits)
 	}
-	if n.Splits[2].CategoryTag.ID != f.home || len(n.Splits[2].OtherTags) != 1 || n.Splits[2].OtherTags[0].ID != f.trip {
+	if len(n.Splits[2].Tags) != 2 || n.Splits[2].Tags[0].ID != f.home || n.Splits[2].Tags[1].ID != f.trip {
 		t.Errorf("retag = %+v", n.Splits[2])
 	}
 	if f.bal(t, f.foodAcc) != 25000 || f.bal(t, f.homeAcc) != 5000 {
@@ -237,7 +231,7 @@ func TestSplitUpdateKeepsIdsAndRewrites(t *testing.T) {
 	}
 	// Clearing tags.
 	es = edits(f.detail(t, id))
-	es[1].CategoryTagID, es[1].OtherTagIDs = 0, nil
+	es[1].TagIDs = nil
 	if err := UpdateTransactionSplits(ctx, f.conn, id, SplitsUpdate{Header: hdr(n), Splits: es}); err != nil {
 		t.Fatal(err)
 	}
@@ -271,15 +265,15 @@ func TestSplitUpdateRefusalsRollBack(t *testing.T) {
 		{"unbalanced", mut(func(es []SplitEdit) []SplitEdit { es[1].Amount = 24000; return es }), ErrUnbalanced, int64(1000)},
 		{"unbalanced the other way", mut(func(es []SplitEdit) []SplitEdit { es[1].Amount = 26500; return es }), ErrUnbalanced, int64(-1500)},
 		{"single split", mut(func(es []SplitEdit) []SplitEdit { return es[:1] }), ErrTooFewSplits, nil},
-		{"category among the others", mut(func(es []SplitEdit) []SplitEdit { es[1].OtherTagIDs = []int64{f.clean}; return es }), ErrTagIsCategory, nil},
-		{"tags on bank split", mut(func(es []SplitEdit) []SplitEdit { es[0].CategoryTagID = f.food; return es }), ErrSplitTagsNotAllowed, nil},
+		{"two of one tree", mut(func(es []SplitEdit) []SplitEdit { es[2].TagIDs = []int64{f.home, f.clean}; return es }), ErrTagSameTree, nil},
+		{"tags on bank split", mut(func(es []SplitEdit) []SplitEdit { es[0].TagIDs = []int64{f.food}; return es }), ErrSplitTagsNotAllowed, nil},
 		{"closed account for new usage", mut(func(es []SplitEdit) []SplitEdit { es[1].AccountID = closed; return es }), ErrAccountClosed, nil},
 		{"placeholder", mut(func(es []SplitEdit) []SplitEdit { es[1].AccountID = f.assetRoot; return es }), ErrPlaceholderAccount, nil},
 		{"foreign split id", mut(func(es []SplitEdit) []SplitEdit { es[1].ID = otherDetail.Splits[1].ID; return es }), ErrSplitNotFound, nil},
 		{"duplicate split id", mut(func(es []SplitEdit) []SplitEdit { es[2].ID = es[1].ID; return es }), ErrDuplicateSplit, nil},
 		{"bad tag on a late split", mut(func(es []SplitEdit) []SplitEdit {
 			es[1].Amount, es[2].Amount = 24000, 6000
-			es[2].CategoryTagID = 99999
+			es[2].TagIDs = []int64{99999}
 			return es
 		}), ErrTagNotFound, nil},
 	}
@@ -316,21 +310,27 @@ func TestSplitUpdateRefusalsRollBack(t *testing.T) {
 	wantCode(t, UpdateTransactionSplits(ctx, f.conn, fc, SplitsUpdate{Header: hdr(d), Splits: edits(d)}), ErrTransactionNotPosted)
 }
 
-func TestSplitTagExclusivity(t *testing.T) {
+func TestSplitTagsOnePerTree(t *testing.T) {
 	f := newSplitFixture(t)
-	solo := f.group(t, "Mood", true)
-	a, b := f.tag(t, solo, 0, "a"), f.tag(t, solo, 0, "b")
+	mood := f.tag(t, 0, "Mood")
+	a, b := f.tag(t, mood, "a"), f.tag(t, mood, "b")
 	id := f.split300(t)
 	d := f.detail(t, id)
 	es := edits(d)
-	es[1].OtherTagIDs = []int64{a, b}
-	wantCode(t, UpdateTransactionSplits(context.Background(), f.conn, id, SplitsUpdate{Header: hdr(d), Splits: es}), ErrTagExclusive)
-	es[1].OtherTagIDs = []int64{a, f.work}
+	// Siblings of one tree are refused; each split is checked on its own.
+	es[1].TagIDs = []int64{f.groceries, a, b}
+	err := UpdateTransactionSplits(context.Background(), f.conn, id, SplitsUpdate{Header: hdr(d), Splits: es})
+	if e := wantCode(t, err, ErrTagSameTree); e.Params["root_tag_id"] != mood {
+		t.Errorf("params = %v", e.Params)
+	}
+	// Many tags of different trees are fine, and another split may carry the same trees.
+	es[1].TagIDs = []int64{f.groceries, a, f.work, f.trip}
+	es[2].TagIDs = []int64{f.clean, b, f.work}
 	if err := UpdateTransactionSplits(context.Background(), f.conn, id, SplitsUpdate{Header: hdr(d), Splits: es}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.detail(t, id).Splits[1].OtherTags; len(got) != 2 {
-		t.Errorf("other tags = %+v", got)
+	if got := f.detail(t, id).Splits[1].Tags; len(got) != 4 {
+		t.Errorf("tags = %+v", got)
 	}
 	f.integrity(t)
 }
@@ -349,7 +349,7 @@ func TestSplitReconciledRequiresConfirmation(t *testing.T) {
 
 	// Memo, tags and header edits need no confirmation and keep the state.
 	es := edits(d)
-	es[1].Memo, es[1].CategoryTagID = "fine", f.food
+	es[1].Memo, es[1].TagIDs = "fine", []int64{f.food}
 	h := hdr(d)
 	h.Description = "renamed"
 	if err := UpdateTransactionSplits(ctx, f.conn, id, SplitsUpdate{Header: h, Splits: es}); err != nil {
@@ -363,7 +363,7 @@ func TestSplitReconciledRequiresConfirmation(t *testing.T) {
 	d = f.detail(t, id)
 	changes := map[string]func([]SplitEdit) []SplitEdit{
 		"amount":  func(es []SplitEdit) []SplitEdit { es[0].Amount, es[1].Amount = -31000, 26000; return es },
-		"account": func(es []SplitEdit) []SplitEdit { es[1].AccountID = f.homeAcc; es[1].CategoryTagID = 0; return es },
+		"account": func(es []SplitEdit) []SplitEdit { es[1].AccountID = f.homeAcc; es[1].TagIDs = nil; return es },
 		// The reconciled bank split goes away; a fresh wallet split replaces it.
 		"removal": func(es []SplitEdit) []SplitEdit {
 			return []SplitEdit{{AccountID: f.wallet, Amount: -30000}, es[1], es[2]}

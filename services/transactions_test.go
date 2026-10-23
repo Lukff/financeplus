@@ -37,17 +37,15 @@ func TestTransactionServiceSplitFlow(t *testing.T) {
 	}
 	foodAcc, homeAcc := sub("Alimentação"), sub("Casa")
 	tags := NewTagService(session)
-	tree, _ := tags.List()
-	cat := tree[0].ID
-	food, _ := tags.CreateTag(NewTagInput{GroupID: cat, Name: "alimentação"})
-	groceries, _ := tags.CreateTag(NewTagInput{GroupID: cat, ParentID: food, Name: "mercado"})
-	home, _ := tags.CreateTag(NewTagInput{GroupID: cat, Name: "casa"})
-	cleaning, _ := tags.CreateTag(NewTagInput{GroupID: cat, ParentID: home, Name: "limpeza"})
+	food, _ := tags.CreateTag(NewTagInput{Name: "alimentação"})
+	groceries, _ := tags.CreateTag(NewTagInput{ParentID: food, Name: "mercado"})
+	home, _ := tags.CreateTag(NewTagInput{Name: "casa"})
+	cleaning, _ := tags.CreateTag(NewTagInput{ParentID: home, Name: "limpeza"})
 
 	in := TransactionInput{Date: "2026-10-20", Time: "10:15", Description: "Mercado", Splits: []SplitInput{
 		{AccountID: bank, Amount: -30000},
-		{AccountID: foodAcc, Amount: 25000, CategoryTagID: &groceries},
-		{AccountID: homeAcc, Amount: 4000, CategoryTagID: &cleaning},
+		{AccountID: foodAcc, Amount: 25000, TagIDs: []int64{groceries}},
+		{AccountID: homeAcc, Amount: 4000, TagIDs: []int64{cleaning}},
 	}}
 	_, err = txs.Create(in)
 	p := ToPayload(err)
@@ -64,9 +62,9 @@ func TestTransactionServiceSplitFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d.SplitCount != 3 || d.Time != "10:15" || d.Splits[0].Side != "credit" || d.Splits[1].Side != "debit" ||
-		*d.Splits[0].Amount != -30000 || d.Splits[1].CategoryTag == nil || d.Splits[1].CategoryTag.Path != "alimentação > mercado" ||
+		*d.Splits[0].Amount != -30000 || len(d.Splits[1].Tags) != 1 || d.Splits[1].Tags[0].Path != "alimentação > mercado" ||
 		d.Splits[2].AccountPath != "Despesas > Casa" && d.Splits[2].AccountPath != "Expenses > Casa" ||
-		d.Splits[0].ReconcileState != "none" || d.Splits[1].OtherTags == nil {
+		d.Splits[0].ReconcileState != "none" || d.Splits[0].Tags == nil {
 		t.Fatalf("detail = %+v", d)
 	}
 
@@ -78,7 +76,7 @@ func TestTransactionServiceSplitFlow(t *testing.T) {
 
 	up := TransactionInput{Date: d.Date, Description: "Mercado e limpeza", Splits: []SplitInput{
 		{ID: d.Splits[0].ID, AccountID: bank, Amount: -30000},
-		{ID: d.Splits[1].ID, AccountID: foodAcc, Amount: 30000, CategoryTagID: &groceries},
+		{ID: d.Splits[1].ID, AccountID: foodAcc, Amount: 30000, TagIDs: []int64{groceries}},
 	}}
 	if err := txs.Update(id, up); err != nil {
 		t.Fatal(err)

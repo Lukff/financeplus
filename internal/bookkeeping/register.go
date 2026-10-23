@@ -46,14 +46,10 @@ type RegisterEntry struct {
 	Balance         int64
 	RawAmount       int64
 	RawBalance      int64
-	// CategoryTag is the transaction's Category tag; nil when it has none or when its splits
-	// carry different ones (CategoryMultiple).
-	CategoryTag      *TagInfo
-	CategoryMultiple bool
-	// OtherTags are the tags from non-Category groups, ordered by path.
-	OtherTags []TagInfo
-	// Uncategorized is set when an Income/Expenses split of the transaction has no Category tag.
-	Uncategorized bool
+	// Tags are the distinct tags on the transaction's splits, ordered by path.
+	Tags []TagInfo
+	// Untagged is set when an Income/Expenses split of the transaction has no tags.
+	Untagged bool
 	// ReconcileState is none, cleared or reconciled for the account's splits in the transaction
 	// (a mix of states reads as cleared); ReconcileDate is the latest reconcile date, if any.
 	ReconcileState string
@@ -100,25 +96,10 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 	if err != nil {
 		return RegisterPage{}, err
 	}
-	type tagSet struct {
-		category []TagInfo
-		others   []TagInfo
-	}
-	byTx := map[int64]*tagSet{}
+	byTx := map[int64][]TagInfo{}
 	for _, t := range txTags {
-		info, ok := idx.Get(t.TagID)
-		if !ok {
-			continue
-		}
-		set := byTx[t.TransactionID]
-		if set == nil {
-			set = &tagSet{}
-			byTx[t.TransactionID] = set
-		}
-		if t.GroupKind == db.TagGroupCategory {
-			set.category = append(set.category, info)
-		} else {
-			set.others = append(set.others, info)
+		if info, ok := idx.Get(t.TagID); ok {
+			byTx[t.TransactionID] = append(byTx[t.TransactionID], info)
 		}
 	}
 	page := RegisterPage{Total: total, Entries: make([]RegisterEntry, 0, len(rows))}
@@ -130,24 +111,16 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 			PayeeID: r.PayeeID, PayeeName: r.PayeeName,
 			SplitCount: r.SplitCount,
 			Amount:     natural(acc.Type, r.Amount), Balance: natural(acc.Type, r.Balance),
-			RawAmount: r.Amount, RawBalance: r.Balance, Uncategorized: r.Uncategorized,
+			RawAmount: r.Amount, RawBalance: r.Balance, Untagged: r.Untagged,
 			ReconcileState: r.ReconcileState,
 		}
 		if r.ReconcileDate != "" {
 			d := r.ReconcileDate
 			entry.ReconcileDate = &d
 		}
-		if set := byTx[r.TransactionID]; set != nil {
-			switch len(set.category) {
-			case 0:
-			case 1:
-				c := set.category[0]
-				entry.CategoryTag = &c
-			default:
-				entry.CategoryMultiple = true
-			}
-			sort.Slice(set.others, func(i, j int) bool { return set.others[i].Path < set.others[j].Path })
-			entry.OtherTags = set.others
+		if tags := byTx[r.TransactionID]; tags != nil {
+			sort.Slice(tags, func(i, j int) bool { return tags[i].Path < tags[j].Path })
+			entry.Tags = tags
 		}
 		page.Entries = append(page.Entries, entry)
 	}
@@ -230,9 +203,9 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 				return err
 			}
 		}
-		var rows []db.SplitTagRow
-		if in.Tags != nil {
-			if rows, err = entryTagRows(ctx, tx, in.Kind, *in.Tags); err != nil {
+		var rows []int64
+		if in.TagIDs != nil {
+			if rows, err = entryTagIDs(ctx, tx, in.Kind, in.TagIDs); err != nil {
 				return err
 			}
 		}
@@ -244,7 +217,7 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 		}
 		tagged := taggedSplit(in.Kind, debit.ID, credit.ID)
 		if tagged == 0 {
-			// A transfer has no category: drop tags left from when it was an expense or income.
+			// A transfer has no tags: drop those left from when it was an expense or income.
 			if err := db.ReplaceSplitTags(ctx, tx, debit.ID, nil); err != nil {
 				return err
 			}
@@ -259,7 +232,7 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 		if err := db.ReplaceSplitTags(ctx, tx, other, nil); err != nil {
 			return err
 		}
-		if in.Tags == nil {
+		if in.TagIDs == nil {
 			return nil
 		}
 		return db.ReplaceSplitTags(ctx, tx, tagged, rows)
@@ -291,8 +264,8 @@ func DeleteTransaction(ctx context.Context, conn TxBeginner, id int64, confirmRe
 	})
 }
 
-// UncategorizedItem is an Income/Expenses split with no Category tag, in natural terms.
-type UncategorizedItem struct {
+// UntaggedItem is an Income/Expenses split with no tags, in natural terms.
+type UntaggedItem struct {
 	TransactionID int64
 	SplitID       int64
 	Date          string
@@ -305,25 +278,25 @@ type UncategorizedItem struct {
 	Amount int64
 }
 
-// UncategorizedPage is a page of uncategorized splits, newest first, and the total count.
-type UncategorizedPage struct {
-	Items []UncategorizedItem
+// UntaggedPage is a page of untagged splits, newest first, and the total count.
+type UntaggedPage struct {
+	Items []UntaggedItem
 	Total int
 }
 
-// Uncategorized lists the Income/Expenses splits of posted transactions that have no Category
-// tag. Forecast entries never count. It feeds the Home summary and the to-review list.
-func Uncategorized(ctx context.Context, q db.Querier, limit, offset int) (UncategorizedPage, error) {
+// Untagged lists the Income/Expenses splits of posted transactions that have no tags. Forecast
+// entries never count.
+func Untagged(ctx context.Context, q db.Querier, limit, offset int) (UntaggedPage, error) {
 	if limit < 1 || limit > MaxRegisterPageSize || offset < 0 {
-		return UncategorizedPage{}, ErrInvalidRegisterPage.With("limit", limit, "offset", offset)
+		return UntaggedPage{}, ErrInvalidRegisterPage.With("limit", limit, "offset", offset)
 	}
-	rows, total, err := db.ListUncategorized(ctx, q, limit, offset)
+	rows, total, err := db.ListUntagged(ctx, q, limit, offset)
 	if err != nil {
-		return UncategorizedPage{}, err
+		return UntaggedPage{}, err
 	}
-	page := UncategorizedPage{Total: total, Items: make([]UncategorizedItem, 0, len(rows))}
+	page := UntaggedPage{Total: total, Items: make([]UntaggedItem, 0, len(rows))}
 	for _, r := range rows {
-		it := UncategorizedItem{
+		it := UntaggedItem{
 			TransactionID: r.TransactionID, SplitID: r.SplitID, Date: r.Date, Time: r.Time,
 			Description: r.Description, AccountID: r.AccountID, Kind: r.AccountType,
 		}
@@ -337,8 +310,8 @@ func Uncategorized(ctx context.Context, q db.Querier, limit, offset int) (Uncate
 	return page, nil
 }
 
-// UncategorizedCount is the number of uncategorized splits.
-func UncategorizedCount(ctx context.Context, q db.Querier) (int, error) {
-	_, total, err := db.ListUncategorized(ctx, q, 1, 0)
-	return total, err
+// UntaggedCount is the number of transactions with an untagged Income/Expenses split: the size of
+// the to-review list (ReviewCount).
+func UntaggedCount(ctx context.Context, q db.Querier) (int, error) {
+	return ReviewCount(ctx, q)
 }

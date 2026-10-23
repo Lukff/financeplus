@@ -36,12 +36,12 @@ type HomeSummary struct {
 	Expenses int64
 	Result   int64
 
-	// UncategorizedCount counts Income/Expenses entries without a category, overall.
-	// UncategorizedAccountID is the real account with the most of them (0 when none) and
-	// UncategorizedInAccount how many it has.
-	UncategorizedCount     int
-	UncategorizedAccountID int64
-	UncategorizedInAccount int
+	// UntaggedCount counts transactions with an Income/Expenses split that has no tags, overall
+	// (the to-review list). UntaggedAccountID is the real account with the most untagged splits
+	// (0 when none) and UntaggedInAccount how many it has.
+	UntaggedCount     int
+	UntaggedAccountID int64
+	UntaggedInAccount int
 }
 
 // Home computes the Home summary in SQL. today is the machine's local date (YYYY-MM-DD), taken
@@ -88,11 +88,11 @@ func Home(ctx context.Context, q db.Querier, today string) (HomeSummary, error) 
 	s.Income, s.Expenses = -income, expenses
 	s.Result = s.Income - s.Expenses
 
-	if s.UncategorizedCount, err = UncategorizedCount(ctx, q); err != nil {
+	if s.UntaggedCount, err = UntaggedCount(ctx, q); err != nil {
 		return HomeSummary{}, err
 	}
-	if s.UncategorizedCount > 0 {
-		if s.UncategorizedAccountID, s.UncategorizedInAccount, err = db.TopUncategorizedAccount(ctx, q); err != nil {
+	if s.UntaggedCount > 0 {
+		if s.UntaggedAccountID, s.UntaggedInAccount, err = db.TopUntaggedAccount(ctx, q); err != nil {
 			return HomeSummary{}, err
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// TagService manages tag groups and tags of the open ledger and lists uncategorized entries.
+// TagService manages the tags (trees of tags) of the open ledger and lists untagged entries.
 type TagService struct {
 	session *ledgers.Session
 }
@@ -20,9 +20,11 @@ func NewTagService(session *ledgers.Session) *TagService {
 
 // TagRef is a tag as shown on a register row or chip.
 type TagRef struct {
-	ID      int64  `json:"id"`
-	GroupID int64  `json:"groupId"`
-	Name    string `json:"name"`
+	ID int64 `json:"id"`
+	// RootID is the top-level ancestor (the tag itself when top-level): the tree. A split takes at
+	// most one tag per tree.
+	RootID int64  `json:"rootId"`
+	Name   string `json:"name"`
 	// Path is the names from the top-level ancestor joined with " > ".
 	Path string `json:"path"`
 	// ColorSlot is the effective slot 1..8 (inherited from the top-level ancestor); 0 = none.
@@ -30,7 +32,7 @@ type TagRef struct {
 }
 
 func tagRef(t bookkeeping.TagInfo) TagRef {
-	return TagRef{ID: t.ID, GroupID: t.GroupID, Name: t.Name, Path: t.Path, ColorSlot: t.ColorSlot}
+	return TagRef{ID: t.ID, RootID: t.RootID, Name: t.Name, Path: t.Path, ColorSlot: t.ColorSlot}
 }
 
 func tagRefs(ts []bookkeeping.TagInfo) []TagRef {
@@ -41,12 +43,12 @@ func tagRefs(ts []bookkeeping.TagInfo) []TagRef {
 	return out
 }
 
-// TagNode is a tag in a group's tree.
+// TagNode is a tag in its tree.
 type TagNode struct {
-	ID      int64 `json:"id"`
-	GroupID int64 `json:"groupId"`
-	// ParentID is 0 for a top-level tag.
+	ID int64 `json:"id"`
+	// ParentID is 0 for a top-level tag; RootID is the tree's top-level tag (itself when top-level).
 	ParentID int64  `json:"parentId"`
+	RootID   int64  `json:"rootId"`
 	Name     string `json:"name"`
 	Path     string `json:"path"`
 	// ColorSlot is the effective slot (inherited by children); OwnColorSlot is the stored one
@@ -60,27 +62,14 @@ type TagNode struct {
 	Children   []TagNode `json:"children"`
 }
 
-// TagGroupNode is a tag group with its tag tree (children sorted by name).
-type TagGroupNode struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	// Kind is "category" (the seeded group) or "custom".
-	Kind      string    `json:"kind"`
-	Exclusive bool      `json:"exclusive"`
-	Tags      []TagNode `json:"tags"`
-}
-
-// List returns every group, Category first, each with its tag tree.
-func (s *TagService) List() ([]TagGroupNode, error) {
+// List returns the tag trees: the top-level tags (sorted by name), each with its children (sorted
+// by name), recursively.
+func (s *TagService) List() ([]TagNode, error) {
 	conn, err := s.session.DB()
 	if err != nil {
 		return nil, err
 	}
 	ctx := context.Background()
-	groups, err := db.ListTagGroups(ctx, conn)
-	if err != nil {
-		return nil, err
-	}
 	tags, err := db.ListTags(ctx, conn)
 	if err != nil {
 		return nil, err
@@ -101,18 +90,20 @@ func (s *TagService) List() ([]TagGroupNode, error) {
 		}
 		children[p] = append(children[p], t)
 	}
-	var build func(parent int64, groupID int64) []TagNode
-	build = func(parent, groupID int64) []TagNode {
+	seen := map[int64]bool{} // a damaged file with a cycle must not recurse forever
+	var build func(parent int64) []TagNode
+	build = func(parent int64) []TagNode {
 		out := []TagNode{}
 		for _, t := range children[parent] {
-			if t.GroupID != groupID {
+			if seen[t.ID] {
 				continue
 			}
+			seen[t.ID] = true
 			info, _ := idx.Get(t.ID)
 			n := TagNode{
-				ID: t.ID, GroupID: t.GroupID, ParentID: info.ParentID, Name: t.Name, Path: info.Path,
+				ID: t.ID, ParentID: info.ParentID, RootID: info.RootID, Name: t.Name, Path: info.Path,
 				ColorSlot: info.ColorSlot, OwnColorSlot: info.OwnColorSlot, Hidden: t.Hidden,
-				Usage: usage[t.ID], Children: build(t.ID, groupID),
+				Usage: usage[t.ID], Children: build(t.ID),
 			}
 			n.TotalUsage = n.Usage
 			for _, c := range n.Children {
@@ -122,71 +113,27 @@ func (s *TagService) List() ([]TagGroupNode, error) {
 		}
 		return out
 	}
-	out := make([]TagGroupNode, 0, len(groups))
-	for _, g := range groups {
-		out = append(out, TagGroupNode{
-			ID: g.ID, Name: g.Name, Kind: g.Kind, Exclusive: g.Exclusive, Tags: build(0, g.ID),
-		})
-	}
-	return out, nil
-}
-
-// CreateGroup adds a custom tag group and returns its id.
-func (s *TagService) CreateGroup(name string, exclusive bool) (int64, error) {
-	conn, err := s.session.DB()
-	if err != nil {
-		return 0, err
-	}
-	return bookkeeping.CreateTagGroup(context.Background(), conn, name, exclusive)
-}
-
-// RenameGroup renames a group.
-func (s *TagService) RenameGroup(id int64, name string) error {
-	conn, err := s.session.DB()
-	if err != nil {
-		return err
-	}
-	return bookkeeping.RenameTagGroup(context.Background(), conn, id, name)
-}
-
-// SetGroupExclusive turns "at most one tag per entry" on or off. Turning it on fails with
-// tag_group_conflicts (params: group_id, splits) while some split has several tags of the group.
-func (s *TagService) SetGroupExclusive(id int64, exclusive bool) error {
-	conn, err := s.session.DB()
-	if err != nil {
-		return err
-	}
-	return bookkeeping.SetTagGroupExclusive(context.Background(), conn, id, exclusive)
-}
-
-// DeleteGroup removes an empty custom group.
-func (s *TagService) DeleteGroup(id int64) error {
-	conn, err := s.session.DB()
-	if err != nil {
-		return err
-	}
-	return bookkeeping.DeleteTagGroup(context.Background(), conn, id)
+	return build(0), nil
 }
 
 // NewTagInput describes a tag to create.
 type NewTagInput struct {
-	GroupID int64 `json:"groupId"`
-	// ParentID is 0 for a top-level tag.
+	// ParentID is 0 for a top-level tag (a new tree).
 	ParentID int64  `json:"parentId"`
 	Name     string `json:"name"`
-	// ColorSlot is 1..8 for a top-level tag, 0 to pick automatically (Category group). Must be
-	// 0 for a child.
+	// ColorSlot is 1..8 for a top-level tag, 0 to pick automatically. Must be 0 for a child.
 	ColorSlot int `json:"colorSlot"`
 }
 
-// CreateTag adds a tag and returns its id.
+// CreateTag adds a tag and returns its id. Top-level names are unique across the ledger and child
+// names among siblings (tag_name_taken).
 func (s *TagService) CreateTag(in NewTagInput) (int64, error) {
 	conn, err := s.session.DB()
 	if err != nil {
 		return 0, err
 	}
 	return bookkeeping.CreateTag(context.Background(), conn, bookkeeping.NewTag{
-		GroupID: in.GroupID, ParentID: in.ParentID, Name: in.Name, ColorSlot: in.ColorSlot,
+		ParentID: in.ParentID, Name: in.Name, ColorSlot: in.ColorSlot,
 	})
 }
 
@@ -199,7 +146,10 @@ func (s *TagService) RenameTag(id int64, name string) error {
 	return bookkeeping.RenameTag(context.Background(), conn, id, name)
 }
 
-// MoveTag re-parents a tag inside its group; parentId 0 makes it top-level.
+// MoveTag re-parents a tag with its subtree; parentId 0 makes it top-level. Moving it into another
+// tree fails with tag_move_conflicts (params: tag_id, parent_id, splits) while some split carries a
+// tag of the moved subtree and a tag of the destination tree; under itself or a descendant fails
+// with tag_cycle.
 func (s *TagService) MoveTag(id, parentID int64) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -208,7 +158,7 @@ func (s *TagService) MoveTag(id, parentID int64) error {
 	return bookkeeping.MoveTag(context.Background(), conn, id, parentID)
 }
 
-// SetTagColor sets the color slot (1..8) of a top-level tag.
+// SetTagColor sets the color slot (1..8) of a top-level tag; 0 clears it.
 func (s *TagService) SetTagColor(id int64, slot int) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -236,8 +186,8 @@ func (s *TagService) DeleteTag(id int64, removeFromSplits bool) error {
 	return bookkeeping.DeleteTag(context.Background(), conn, id, removeFromSplits)
 }
 
-// UncategorizedItem is an Income/Expenses entry without a category.
-type UncategorizedItem struct {
+// UntaggedItem is an Income/Expenses entry without tags.
+type UntaggedItem struct {
 	TransactionID int64  `json:"transactionId"`
 	SplitID       int64  `json:"splitId"`
 	Date          string `json:"date"`
@@ -252,25 +202,25 @@ type UncategorizedItem struct {
 	Amount int64 `json:"amount"`
 }
 
-// UncategorizedPage is a page of uncategorized entries, newest first, and the total count.
-type UncategorizedPage struct {
-	Items []UncategorizedItem `json:"items"`
-	Total int                 `json:"total"`
+// UntaggedPage is a page of untagged entries, newest first, and the total count.
+type UntaggedPage struct {
+	Items []UntaggedItem `json:"items"`
+	Total int            `json:"total"`
 }
 
-// Uncategorized lists posted Income/Expenses splits without a category tag (limit 1..500).
-func (s *TagService) Uncategorized(limit, offset int) (UncategorizedPage, error) {
+// Untagged lists posted Income/Expenses splits without tags (limit 1..500).
+func (s *TagService) Untagged(limit, offset int) (UntaggedPage, error) {
 	conn, err := s.session.DB()
 	if err != nil {
-		return UncategorizedPage{}, err
+		return UntaggedPage{}, err
 	}
-	p, err := bookkeeping.Uncategorized(context.Background(), conn, limit, offset)
+	p, err := bookkeeping.Untagged(context.Background(), conn, limit, offset)
 	if err != nil {
-		return UncategorizedPage{}, err
+		return UntaggedPage{}, err
 	}
-	out := UncategorizedPage{Total: p.Total, Items: make([]UncategorizedItem, 0, len(p.Items))}
+	out := UntaggedPage{Total: p.Total, Items: make([]UntaggedItem, 0, len(p.Items))}
 	for _, it := range p.Items {
-		u := UncategorizedItem{
+		u := UntaggedItem{
 			TransactionID: it.TransactionID, SplitID: it.SplitID, Date: it.Date,
 			Description: it.Description, AccountID: it.AccountID, Kind: it.Kind, Amount: it.Amount,
 		}

@@ -1,0 +1,159 @@
+// Package importers defines the common model of statement imports: the Importer interface that
+// every source implements, the registry sources register themselves in, the normalized
+// StatementLine and StatementInfo they produce, the fingerprint used to deduplicate lines, and the
+// import pipeline (Plan classifies a statement's lines without writing; Commit writes the batch
+// through internal/bookkeeping in one database transaction). It has no Wails imports.
+package importers
+
+import (
+	"fmt"
+	"sort"
+	"sync"
+
+	"financeplus/internal/errs"
+)
+
+// Domain errors of the importers package.
+var (
+	// ErrInvalidImporter: an importer was registered with an empty ID.
+	ErrInvalidImporter = errs.New("importer_invalid")
+	// ErrDuplicateImporter: an importer with the same ID is already registered.
+	ErrDuplicateImporter = errs.New("importer_duplicate_id")
+	// ErrUnknownImporter: no importer is registered with the requested ID.
+	ErrUnknownImporter = errs.New("importer_unknown")
+)
+
+// AccountKind is the kind of account a statement describes.
+type AccountKind string
+
+const (
+	KindBank       AccountKind = "bank"
+	KindCreditCard AccountKind = "credit_card"
+)
+
+// Confidence is how sure Detect is that it can read a file: 0 means no, 100 means certain.
+type Confidence int
+
+// StatementLine is one line of a statement, normalized but not interpreted.
+type StatementLine struct {
+	Date        string // YYYY-MM-DD, the calendar date in the statement's own offset
+	Time        string // HH:MM, empty when the file has none
+	Amount      int64  // signed centavos from the account's perspective (card purchases negative)
+	Description string // exactly as in the file
+	ExternalID  string // FITID or equivalent; empty when absent. Not guaranteed unique
+	Balance     *int64 // running balance after the line, when the file has one
+}
+
+// StatementInfo describes the statement as a whole.
+type StatementInfo struct {
+	SourceID          string
+	AccountKind       AccountKind
+	Currency          string // ISO 4217, for example BRL
+	PeriodStart       string // YYYY-MM-DD, empty when unknown
+	PeriodEnd         string
+	Balance           *int64 // statement balance in centavos
+	BalanceDate       string // YYYY-MM-DD
+	ExternalAccountID string // account identifier as in the file
+	BankID            string // bank code as in the file, empty when absent
+	BranchID          string // branch code as in the file, empty when absent
+	AccountType       string // account type as in the file (for example CHECKING), empty when absent
+}
+
+// Statement is the result of parsing one file. Lines keep file order.
+type Statement struct {
+	Info  StatementInfo
+	Lines []StatementLine
+}
+
+// Importer reads one statement source.
+type Importer interface {
+	// ID is the stable identifier stored in import_batches.source.
+	ID() string
+	// DisplayName is a neutral name of the source (a proper noun, not UI prose).
+	DisplayName() string
+	// AccountKinds lists the account kinds the source can describe.
+	AccountKinds() []AccountKind
+	// Detect inspects the file contents and says how well the importer can read it.
+	Detect(data []byte) Confidence
+	// Parse reads the whole file.
+	Parse(data []byte) (Statement, error)
+}
+
+// Registry holds importers by ID. The zero value is not usable; use NewRegistry.
+type Registry struct {
+	mu   sync.RWMutex
+	byID map[string]Importer
+}
+
+// NewRegistry returns an empty registry.
+func NewRegistry() *Registry {
+	return &Registry{byID: map[string]Importer{}}
+}
+
+// Register adds an importer. An empty or already used ID is refused.
+func (r *Registry) Register(imp Importer) error {
+	id := imp.ID()
+	if id == "" {
+		return ErrInvalidImporter
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.byID[id]; ok {
+		return ErrDuplicateImporter.With("id", id)
+	}
+	r.byID[id] = imp
+	return nil
+}
+
+// Get returns the importer with the given ID.
+func (r *Registry) Get(id string) (Importer, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	imp, ok := r.byID[id]
+	if !ok {
+		return nil, ErrUnknownImporter.With("id", id)
+	}
+	return imp, nil
+}
+
+// List returns every importer ordered by ID, so the order never depends on registration order.
+func (r *Registry) List() []Importer {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]Importer, 0, len(r.byID))
+	for _, imp := range r.byID {
+		out = append(out, imp)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID() < out[j].ID() })
+	return out
+}
+
+// Match is an importer that recognizes a file.
+type Match struct {
+	Importer   Importer
+	Confidence Confidence
+}
+
+// Detect asks every importer about the file and returns those with a confidence above zero,
+// best first (ties broken by ID).
+func (r *Registry) Detect(data []byte) []Match {
+	var out []Match
+	for _, imp := range r.List() {
+		if c := imp.Detect(data); c > 0 {
+			out = append(out, Match{Importer: imp, Confidence: c})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Confidence > out[j].Confidence })
+	return out
+}
+
+// Default is the registry sources add themselves to from init.
+var Default = NewRegistry()
+
+// Register adds an importer to Default and panics on a programming error (empty or duplicate
+// ID), which is what init-time registration wants.
+func Register(imp Importer) {
+	if err := Default.Register(imp); err != nil {
+		panic(fmt.Sprintf("importers: %v", err))
+	}
+}

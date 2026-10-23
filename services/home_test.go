@@ -42,7 +42,7 @@ func TestHomeServiceSummary(t *testing.T) {
 	}
 	if h.NetWorth != 97150 || h.Expenses != 2850 || h.Today != "2026-10-21" || h.MonthStart != "2026-10-01" ||
 		len(h.Assets) != 1 || h.Assets[0].Name != "Nubank" || h.Assets[0].Group != "Bancos" ||
-		h.UncategorizedCount != 1 || h.UncategorizedAccountID != bank {
+		h.UntaggedCount != 1 || h.UntaggedAccountID != bank {
 		t.Errorf("summary = %+v", h)
 	}
 }

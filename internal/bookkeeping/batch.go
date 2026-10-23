@@ -34,12 +34,11 @@ var (
 	ErrBatchNotSimple        = errs.New("batch_not_simple")
 	ErrBatchCounterpartType  = errs.New("batch_counterpart_type")
 	ErrBatchTagsNotAvailable = errs.New("batch_tags_not_applicable")
-	ErrBatchTagExclusive     = errs.New("batch_tag_exclusive")
-	ErrBatchReconciled       = errs.New("batch_reconciled")
+	// ErrBatchTagSameTree: adding the tags would leave a split with two tags of one tree (it
+	// already has another tag of the added tag's tree, which the batch does not remove).
+	ErrBatchTagSameTree = errs.New("batch_tag_same_tree")
+	ErrBatchReconciled  = errs.New("batch_reconciled")
 )
-
-// CategoryChange sets the Category tag of the Income/Expenses split(s); TagID 0 clears it.
-type CategoryChange struct{ TagID int64 }
 
 // CounterpartChange moves the "other side" of simple (two-split) transactions, as seen from the
 // register of RegisterAccountID, to AccountID. The new account must be of the same kind as the
@@ -52,11 +51,9 @@ type CounterpartChange struct {
 
 // BatchChanges are the edits of a batch; every field is optional (nil or empty leaves it alone).
 type BatchChanges struct {
-	// Category sets or (TagID 0) clears the Category tag on each Income/Expenses split.
-	Category *CategoryChange
-	// AddTagIDs and RemoveTagIDs change tags of other groups on the Income/Expenses splits.
-	// Adding a tag to an exclusive group that already has another tag on the split is refused
-	// (ErrBatchTagExclusive).
+	// AddTagIDs and RemoveTagIDs change the tags of the Income/Expenses splits. Adding a tag to a
+	// split that keeps another tag of the same tree is refused (ErrBatchTagSameTree); to replace a
+	// tag by another of its tree, remove the old one in the same batch.
 	AddTagIDs, RemoveTagIDs []int64
 	Counterpart             *CounterpartChange
 	Date                    *string // YYYY-MM-DD
@@ -69,7 +66,7 @@ type BatchChanges struct {
 }
 
 func (c BatchChanges) empty() bool {
-	return c.Category == nil && len(c.AddTagIDs) == 0 && len(c.RemoveTagIDs) == 0 &&
+	return len(c.AddTagIDs) == 0 && len(c.RemoveTagIDs) == 0 &&
 		c.Counterpart == nil && c.Date == nil && c.Description == nil && c.Payee == nil
 }
 
@@ -156,32 +153,6 @@ func loadBatch(ctx context.Context, q db.Querier, ids []int64, withTags bool) (*
 	return bc, nil
 }
 
-type tagMeta struct {
-	group     int64
-	exclusive bool
-	category  bool
-}
-
-func loadTagMeta(ctx context.Context, q db.Querier) (map[int64]tagMeta, error) {
-	tags, err := db.ListTags(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	groups, err := db.ListTagGroups(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	g := make(map[int64]db.TagGroup, len(groups))
-	for _, x := range groups {
-		g[x.ID] = x
-	}
-	out := make(map[int64]tagMeta, len(tags))
-	for _, t := range tags {
-		out[t.ID] = tagMeta{group: t.GroupID, exclusive: g[t.GroupID].Exclusive, category: g[t.GroupID].Kind == db.TagGroupCategory}
-	}
-	return out, nil
-}
-
 func isTaggable(accountType string) bool {
 	return accountType == TypeIncome || accountType == TypeExpense
 }
@@ -198,9 +169,8 @@ func counterpartClass(accountType string) string {
 // transactions processed.
 //
 // Validation covers the whole batch before anything is written: transactions must exist and be
-// posted (forecast entries are refused); tags must exist, the category tag must be a Category
-// tag and the added/removed ones must not, and no exclusive group may end up with two tags on a
-// split; tags are applied to the Income/Expenses splits and a change that needs one is refused on
+// posted (forecast entries are refused); tags must exist, the added ones must not share a tree,
+// and no split may end up with two tags of one tree; tags are applied to the Income/Expenses splits and a change that needs one is refused on
 // transactions without it (a transfer, ErrBatchTagsNotAvailable); a counterpart change needs
 // simple two-split transactions touching the register account (ErrBatchNotSimple), keeps the kind
 // of the other account (ErrBatchCounterpartType), and moving a reconciled split needs
@@ -253,29 +223,30 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 				return err
 			}
 		}
-		bc, err := loadBatch(ctx, tx, ids, ch.Category != nil || len(ch.AddTagIDs) > 0 || len(ch.RemoveTagIDs) > 0)
+		tagging := len(ch.AddTagIDs) > 0 || len(ch.RemoveTagIDs) > 0
+		bc, err := loadBatch(ctx, tx, ids, tagging)
 		if err != nil {
 			return err
 		}
 
 		type tagWrite struct {
 			splitID int64
-			rows    []db.SplitTagRow
+			tagIDs  []int64
 		}
 		type accountMove struct {
 			splitID int64
 			reset   bool
 		}
 		var (
-			tagWrites                                 []tagWrite
-			moves                                     []accountMove
-			noTagSplit, exclusive, notSimple, badType []int64
-			reconciled                                []int64
+			tagWrites                                []tagWrite
+			moves                                    []accountMove
+			noTagSplit, sameTree, notSimple, badType []int64
+			reconciled                               []int64
 		)
 		for _, id := range ids {
 			splits := bc.splits[id]
 
-			if ch.Category != nil || len(ch.AddTagIDs) > 0 || len(ch.RemoveTagIDs) > 0 {
+			if tagging {
 				found := false
 				for _, s := range splits {
 					if !isTaggable(s.AccountType) {
@@ -284,19 +255,14 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 					found = true
 					final, ok := applyTagChanges(bc.tags[s.ID], ch, meta)
 					if !ok {
-						exclusive = append(exclusive, id)
+						sameTree = append(sameTree, id)
 						break
 					}
 					if !sameIDs(bc.tags[s.ID], final) {
-						rows := make([]db.SplitTagRow, len(final))
-						for i, tagID := range final {
-							m := meta[tagID]
-							rows[i] = db.SplitTagRow{TagID: tagID, GroupID: m.group, Exclusive: m.exclusive}
-						}
-						tagWrites = append(tagWrites, tagWrite{s.ID, rows})
+						tagWrites = append(tagWrites, tagWrite{s.ID, final})
 					}
 				}
-				if !found && ((ch.Category != nil && ch.Category.TagID != 0) || len(ch.AddTagIDs) > 0) {
+				if !found && len(ch.AddTagIDs) > 0 {
 					noTagSplit = append(noTagSplit, id)
 				}
 			}
@@ -328,7 +294,7 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 			base *errs.Error
 			ids  []int64
 		}{
-			{ErrBatchTagsNotAvailable, noTagSplit}, {ErrBatchTagExclusive, exclusive},
+			{ErrBatchTagsNotAvailable, noTagSplit}, {ErrBatchTagSameTree, sameTree},
 			{ErrBatchNotSimple, notSimple}, {ErrBatchCounterpartType, badType},
 		} {
 			if len(p.ids) > 0 {
@@ -370,7 +336,7 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 			}
 		}
 		for _, w := range tagWrites {
-			if err := db.ReplaceSplitTags(ctx, tx, w.splitID, w.rows); err != nil {
+			if err := db.ReplaceSplitTags(ctx, tx, w.splitID, w.tagIDs); err != nil {
 				return err
 			}
 		}
@@ -397,41 +363,19 @@ func loadBatchAccount(ctx context.Context, q db.Querier, id int64) (db.Account, 
 	return a, err
 }
 
-// checkBatchTags validates the tag part of the changes against the existing tags.
+// checkBatchTags validates the tag part of the changes against the existing tags: they exist,
+// the added ones do not share a tree (ErrTagSameTree) and no tag is both added and removed.
 func checkBatchTags(ch BatchChanges, meta map[int64]tagMeta) error {
-	if ch.Category != nil && ch.Category.TagID != 0 {
-		m, ok := meta[ch.Category.TagID]
-		if !ok {
-			return tagNotFound(ch.Category.TagID)
-		}
-		if !m.category {
-			return ErrTagNotCategory.With("tag_id", ch.Category.TagID)
-		}
+	if _, err := checkTagSet(ch.AddTagIDs, meta); err != nil {
+		return err
 	}
 	adding := map[int64]bool{}
-	perGroup := map[int64]int{}
 	for _, id := range ch.AddTagIDs {
-		m, ok := meta[id]
-		if !ok {
-			return tagNotFound(id)
-		}
-		if m.category {
-			return ErrTagIsCategory.With("tag_id", id)
-		}
-		if !adding[id] {
-			adding[id] = true
-			if perGroup[m.group]++; m.exclusive && perGroup[m.group] > 1 {
-				return ErrTagExclusive.With("group_id", m.group, "tag_id", id)
-			}
-		}
+		adding[id] = true
 	}
 	for _, id := range ch.RemoveTagIDs {
-		m, ok := meta[id]
-		if !ok {
+		if _, ok := meta[id]; !ok {
 			return tagNotFound(id)
-		}
-		if m.category {
-			return ErrTagIsCategory.With("tag_id", id)
 		}
 		if adding[id] {
 			return ErrBatchTagConflict.With("tag_id", id)
@@ -440,22 +384,12 @@ func checkBatchTags(ch BatchChanges, meta map[int64]tagMeta) error {
 	return nil
 }
 
-// applyTagChanges returns the split's tag ids after the changes, sorted. ok is false when an
-// exclusive group would end up with two tags.
+// applyTagChanges returns the split's tag ids after the changes, sorted. ok is false when a tree
+// would end up with two tags on the split.
 func applyTagChanges(current []int64, ch BatchChanges, meta map[int64]tagMeta) ([]int64, bool) {
 	set := map[int64]bool{}
 	for _, id := range current {
 		set[id] = true
-	}
-	if ch.Category != nil {
-		for id := range set {
-			if meta[id].category {
-				delete(set, id)
-			}
-		}
-		if ch.Category.TagID != 0 {
-			set[ch.Category.TagID] = true
-		}
 	}
 	for _, id := range ch.RemoveTagIDs {
 		delete(set, id)
@@ -464,16 +398,13 @@ func applyTagChanges(current []int64, ch BatchChanges, meta map[int64]tagMeta) (
 		set[id] = true
 	}
 	out := make([]int64, 0, len(set))
-	perGroup := map[int64]int{}
 	for id := range set {
 		out = append(out, id)
-		if m := meta[id]; m.exclusive {
-			if perGroup[m.group]++; perGroup[m.group] > 1 {
-				return nil, false
-			}
-		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	if treeConflict(out, meta) {
+		return nil, false
+	}
 	return out, true
 }
 

@@ -34,10 +34,12 @@ type RegisterQuery struct {
 	TagID *int64 `json:"tagId"`
 	// PayeeID keeps transactions of this payee; null/0 means no filter.
 	PayeeID *int64 `json:"payeeId"`
-	// Uncategorized keeps only transactions with an Income/Expenses split lacking a category.
-	Uncategorized bool `json:"uncategorized"`
+	// Untagged keeps only transactions with an Income/Expenses split that has no tags.
+	Untagged bool `json:"untagged"`
 	// Reconcile keeps entries in this state: "none", "cleared" or "reconciled"; empty is all.
 	Reconcile string `json:"reconcile"`
+	// ImportBatchID keeps transactions created by this import batch; null/0 means no filter.
+	ImportBatchID *int64 `json:"importBatchId"`
 	// Limit is 1..500; Offset is the number of rows to skip from the newest.
 	Limit  int `json:"limit"`
 	Offset int `json:"offset"`
@@ -46,7 +48,7 @@ type RegisterQuery struct {
 // filter converts the query's filters (not the page) to the core filter.
 func (q RegisterQuery) filter() db.RegisterFilter {
 	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax,
-		Uncategorized: q.Uncategorized, Reconcile: q.Reconcile}
+		Untagged: q.Untagged, Reconcile: q.Reconcile}
 	if q.TagID != nil && *q.TagID != 0 {
 		f.TagID = q.TagID
 	}
@@ -58,6 +60,9 @@ func (q RegisterQuery) filter() db.RegisterFilter {
 	}
 	if q.PayeeID != nil && *q.PayeeID != 0 {
 		f.PayeeID = q.PayeeID
+	}
+	if q.ImportBatchID != nil && *q.ImportBatchID != 0 {
+		f.ImportBatchID = q.ImportBatchID
 	}
 	return f
 }
@@ -109,12 +114,10 @@ type RegisterEntry struct {
 	Balance    int64 `json:"balance"`
 	RawAmount  int64 `json:"rawAmount"`
 	RawBalance int64 `json:"rawBalance"`
-	// CategoryTag is null when the transaction has no category or several (CategoryMultiple).
-	CategoryTag      *TagRef  `json:"categoryTag"`
-	CategoryMultiple bool     `json:"categoryMultiple"`
-	OtherTags        []TagRef `json:"otherTags"`
-	// Uncategorized flags an Income/Expenses split without a category tag.
-	Uncategorized bool `json:"uncategorized"`
+	// Tags are the distinct tags on the transaction's splits, ordered by path.
+	Tags []TagRef `json:"tags"`
+	// Untagged flags an Income/Expenses split without tags.
+	Untagged bool `json:"untagged"`
 	// ReconcileState is "none", "cleared" or "reconciled" for the account's splits in the
 	// transaction (a mix reads as cleared); ReconcileDate is YYYY-MM-DD or empty.
 	ReconcileState string `json:"reconcileState"`
@@ -146,18 +149,13 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 			CounterpartID: e.CounterpartID, CounterpartName: e.CounterpartName, Multiple: e.Multiple,
 			SplitCount: e.SplitCount, Amount: e.Amount, Balance: e.Balance,
 			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
-			CategoryMultiple: e.CategoryMultiple, Uncategorized: e.Uncategorized,
-			OtherTags: tagRefs(e.OtherTags), ReconcileState: e.ReconcileState,
+			Untagged: e.Untagged, Tags: tagRefs(e.Tags), ReconcileState: e.ReconcileState,
 		}
 		if e.ReconcileDate != nil {
 			re.ReconcileDate = *e.ReconcileDate
 		}
 		if e.PayeeID != 0 {
 			re.Payee = &Payee{ID: e.PayeeID, Name: e.PayeeName}
-		}
-		if e.CategoryTag != nil {
-			r := tagRef(*e.CategoryTag)
-			re.CategoryTag = &r
 		}
 		if e.Time != nil {
 			re.Time = *e.Time

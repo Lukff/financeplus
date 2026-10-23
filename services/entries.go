@@ -33,12 +33,10 @@ type EntryInput struct {
 	Time        string `json:"time"`
 	Description string `json:"description"`
 	Notes       string `json:"notes"`
-	// CategoryTagID and OtherTagIDs tag the Income/Expenses split. Both omitted/null leaves
-	// existing tags alone on an edit (and tags nothing on create); if either is sent, both
-	// replace the current tags (null/0 category clears it, [] clears the others). Transfers
-	// take no tags.
-	CategoryTagID *int64  `json:"categoryTagId"`
-	OtherTagIDs   []int64 `json:"otherTagIds"`
+	// TagIDs tag the Income/Expenses split (any number, at most one per tree, else
+	// "tag_same_tree"). Omitted/null leaves the existing tags alone on an edit (and tags nothing on
+	// create); an array replaces the current tags ([] clears them). Transfers take no tags.
+	TagIDs []int64 `json:"tagIds"`
 	// PayeeID and PayeeName set the payee: PayeeID picks an existing one; otherwise PayeeName is
 	// reused if a payee with that name exists (ignoring case and accents) or created on the fly.
 	// Both omitted leaves the payee alone on an edit (and none on create); PayeeID 0 with no
@@ -60,12 +58,8 @@ func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
 		t := in.Time
 		e.Time = &t
 	}
-	if in.CategoryTagID != nil || in.OtherTagIDs != nil {
-		et := &bookkeeping.EntryTags{OtherTagIDs: in.OtherTagIDs}
-		if in.CategoryTagID != nil {
-			et.CategoryTagID = *in.CategoryTagID
-		}
-		e.Tags = et
+	if in.TagIDs != nil {
+		e.TagIDs = in.TagIDs
 	}
 	e.Payee = payeeRef(in.PayeeID, in.PayeeName)
 	e.ConfirmReconciled = in.ConfirmReconciled

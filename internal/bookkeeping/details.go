@@ -43,9 +43,8 @@ type SplitDetail struct {
 	// ReconcileState is none, cleared or reconciled; ReconcileDate is set when reconciled.
 	ReconcileState string
 	ReconcileDate  *string
-	// CategoryTag is the split's Category tag; OtherTags are from the other groups, by path.
-	CategoryTag *TagInfo
-	OtherTags   []TagInfo
+	// Tags are the split's tags, ordered by path (at most one per tree).
+	Tags []TagInfo
 }
 
 // TransactionDetail is a full transaction: header and splits ordered by split id.
@@ -111,15 +110,10 @@ func GetTransactionDetail(ctx context.Context, q db.Querier, id int64) (Transact
 		if s == nil || !ok {
 			continue
 		}
-		if t.GroupKind == db.TagGroupCategory {
-			c := info
-			s.CategoryTag = &c
-		} else {
-			s.OtherTags = append(s.OtherTags, info)
-		}
+		s.Tags = append(s.Tags, info)
 	}
 	for i := range d.Splits {
-		o := d.Splits[i].OtherTags
+		o := d.Splits[i].Tags
 		sort.Slice(o, func(a, b int) bool { return o[a].Path < o[b].Path })
 	}
 	return d, nil
@@ -144,11 +138,9 @@ type SplitEdit struct {
 	// Amount is raw centavos, debit positive, credit negative; must not be zero.
 	Amount int64
 	Memo   string
-	// CategoryTagID (0 for none) and OtherTagIDs are the split's complete tag set: they replace
-	// the current tags, so zero values clear them. The category must belong to the Category
-	// group and the others must not. Tags are allowed only on Income/Expenses splits.
-	CategoryTagID int64
-	OtherTagIDs   []int64
+	// TagIDs are the split's complete tag set (at most one per tree): they replace the current
+	// tags, so an empty value clears them. Tags are allowed only on Income/Expenses splits.
+	TagIDs []int64
 }
 
 // SplitsUpdate is a full rewrite of a transaction: header plus the desired splits.
@@ -190,12 +182,12 @@ func prepare(h TransactionHeader, edits []SplitEdit) (TransactionInput, error) {
 	return in, nil
 }
 
-// splitTagRows validates each split's tags: they must resolve (existence, exclusivity) and
+// splitTagRows validates each split's tags: they must resolve (existence, one per tree) and
 // only Income/Expenses splits may carry them.
-func splitTagRows(ctx context.Context, q db.Querier, edits []SplitEdit) ([][]db.SplitTagRow, error) {
-	out := make([][]db.SplitTagRow, len(edits))
+func splitTagRows(ctx context.Context, q db.Querier, edits []SplitEdit) ([][]int64, error) {
+	out := make([][]int64, len(edits))
 	for i, s := range edits {
-		if s.CategoryTagID == 0 && len(s.OtherTagIDs) == 0 {
+		if len(s.TagIDs) == 0 {
 			continue
 		}
 		acc, err := db.GetAccount(ctx, q, s.AccountID)
@@ -205,7 +197,7 @@ func splitTagRows(ctx context.Context, q db.Querier, edits []SplitEdit) ([][]db.
 		if acc.Type != TypeIncome && acc.Type != TypeExpense {
 			return nil, ErrSplitTagsNotAllowed.With("split", i, "account_id", s.AccountID, "type", acc.Type)
 		}
-		rows, err := entryTagRows(ctx, q, EntryExpense, EntryTags{CategoryTagID: s.CategoryTagID, OtherTagIDs: s.OtherTagIDs})
+		rows, err := resolveSplitTags(ctx, q, s.TagIDs)
 		if err != nil {
 			return nil, err
 		}

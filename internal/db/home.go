@@ -81,9 +81,9 @@ func RawTotalByTypeBetween(ctx context.Context, q Querier, accountType, from, to
 	return total, nil
 }
 
-// TopUncategorizedAccount returns the real account (asset or liability) paired with the most
-// uncategorized Income/Expenses splits, and that count; 0, 0 when there are none.
-func TopUncategorizedAccount(ctx context.Context, q Querier) (int64, int, error) {
+// TopUntaggedAccount returns the real account (asset or liability) paired with the most
+// untagged Income/Expenses splits, and that count; 0, 0 when there are none.
+func TopUntaggedAccount(ctx context.Context, q Querier) (int64, int, error) {
 	var (
 		id    int64
 		count int
@@ -93,7 +93,7 @@ func TopUncategorizedAccount(ctx context.Context, q Querier) (int64, int, error)
 		FROM splits x
 		JOIN splits y ON y.transaction_id = x.transaction_id AND y.id <> x.id
 		JOIN accounts b ON b.id = y.account_id AND b.type IN ('asset', 'liability')
-		WHERE `+uncategorizedSplit+`
+		WHERE `+untaggedSplit+`
 		GROUP BY y.account_id
 		ORDER BY n DESC, y.account_id
 		LIMIT 1`).Scan(&id, &count)
@@ -101,7 +101,7 @@ func TopUncategorizedAccount(ctx context.Context, q Querier) (int64, int, error)
 		return 0, 0, nil
 	}
 	if err != nil {
-		return 0, 0, fmt.Errorf("top uncategorized account: %w", err)
+		return 0, 0, fmt.Errorf("top untagged account: %w", err)
 	}
 	return id, count, nil
 }

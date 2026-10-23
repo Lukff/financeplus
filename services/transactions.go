@@ -32,10 +32,10 @@ type SplitDetail struct {
 	Estimated bool   `json:"estimated"`
 	Memo      string `json:"memo"`
 	// ReconcileState is "none", "cleared" or "reconciled"; ReconcileDate is YYYY-MM-DD or empty.
-	ReconcileState string   `json:"reconcileState"`
-	ReconcileDate  string   `json:"reconcileDate"`
-	CategoryTag    *TagRef  `json:"categoryTag"`
-	OtherTags      []TagRef `json:"otherTags"`
+	ReconcileState string `json:"reconcileState"`
+	ReconcileDate  string `json:"reconcileDate"`
+	// Tags are the split's tags, ordered by path (at most one per tree).
+	Tags []TagRef `json:"tags"`
 }
 
 // TransactionDetail is a full transaction.
@@ -63,10 +63,9 @@ type SplitInput struct {
 	// Amount is raw centavos: debit positive, credit negative; never zero.
 	Amount int64  `json:"amount"`
 	Memo   string `json:"memo"`
-	// CategoryTagID (null/0 = none) and OtherTagIDs replace the split's tags. Only
-	// Income/Expenses splits take tags.
-	CategoryTagID *int64  `json:"categoryTagId"`
-	OtherTagIDs   []int64 `json:"otherTagIds"`
+	// TagIDs replace the split's tags (null or [] = none; at most one per tree, else
+	// "tag_same_tree"). Only Income/Expenses splits take tags.
+	TagIDs []int64 `json:"tagIds"`
 }
 
 // TransactionInput is a whole transaction as the details panel sends it.
@@ -102,12 +101,8 @@ func (in TransactionInput) header() bookkeeping.TransactionHeader {
 func (in TransactionInput) edits() []bookkeeping.SplitEdit {
 	out := make([]bookkeeping.SplitEdit, len(in.Splits))
 	for i, s := range in.Splits {
-		e := bookkeeping.SplitEdit{ID: s.ID, AccountID: s.AccountID, Amount: s.Amount, Memo: s.Memo,
-			OtherTagIDs: s.OtherTagIDs}
-		if s.CategoryTagID != nil {
-			e.CategoryTagID = *s.CategoryTagID
-		}
-		out[i] = e
+		out[i] = bookkeeping.SplitEdit{ID: s.ID, AccountID: s.AccountID, Amount: s.Amount, Memo: s.Memo,
+			TagIDs: s.TagIDs}
 	}
 	return out
 }
@@ -128,7 +123,7 @@ func transactionDetail(d bookkeeping.TransactionDetail) TransactionDetail {
 		sd := SplitDetail{
 			ID: s.ID, AccountID: s.AccountID, AccountPath: s.AccountPath, AccountType: s.AccountType,
 			Amount: s.Amount, Estimated: s.Estimated, Memo: s.Memo, ReconcileState: s.ReconcileState,
-			OtherTags: tagRefs(s.OtherTags),
+			Tags: tagRefs(s.Tags),
 		}
 		if s.Amount != nil {
 			sd.Side = "credit"
@@ -138,10 +133,6 @@ func transactionDetail(d bookkeeping.TransactionDetail) TransactionDetail {
 		}
 		if s.ReconcileDate != nil {
 			sd.ReconcileDate = *s.ReconcileDate
-		}
-		if s.CategoryTag != nil {
-			r := tagRef(*s.CategoryTag)
-			sd.CategoryTag = &r
 		}
 		out.Splits = append(out.Splits, sd)
 	}

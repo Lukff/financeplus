@@ -18,11 +18,6 @@ func NewBatchService(session *ledgers.Session) *BatchService {
 	return &BatchService{session: session}
 }
 
-// BatchCategory sets the Category tag of the Income/Expenses splits; TagID 0 clears it.
-type BatchCategory struct {
-	TagID int64 `json:"tagId"`
-}
-
 // BatchCounterpart moves the other side of simple transactions, seen from the register of
 // RegisterAccountID, to AccountID.
 type BatchCounterpart struct {
@@ -32,10 +27,11 @@ type BatchCounterpart struct {
 
 // BatchChangesInput is what to change; every field is optional.
 type BatchChangesInput struct {
-	// Category is null to leave categories alone.
-	Category     *BatchCategory `json:"category"`
-	AddTagIDs    []int64        `json:"addTagIds"`
-	RemoveTagIDs []int64        `json:"removeTagIds"`
+	// AddTagIDs and RemoveTagIDs change the tags of the Income/Expenses splits. An added tag may
+	// not share a tree with another added tag ("tag_same_tree") nor with a tag a split keeps
+	// ("batch_tag_same_tree"); to swap a tag for another of its tree, remove the old one too.
+	AddTagIDs    []int64 `json:"addTagIds"`
+	RemoveTagIDs []int64 `json:"removeTagIds"`
 	// Counterpart is null to leave accounts alone. Only simple (two-split) transactions can take
 	// it, and the new account must be of the same kind as the old one.
 	Counterpart *BatchCounterpart `json:"counterpart"`
@@ -56,9 +52,6 @@ func (in BatchChangesInput) changes() bookkeeping.BatchChanges {
 	ch := bookkeeping.BatchChanges{
 		AddTagIDs: in.AddTagIDs, RemoveTagIDs: in.RemoveTagIDs,
 		Payee: payeeRef(in.PayeeID, in.PayeeName), ConfirmReconciled: in.ConfirmReconciled,
-	}
-	if in.Category != nil {
-		ch.Category = &bookkeeping.CategoryChange{TagID: in.Category.TagID}
 	}
 	if in.Counterpart != nil {
 		ch.Counterpart = &bookkeeping.CounterpartChange{
@@ -83,7 +76,7 @@ type BatchResult struct {
 // Update applies the changes to every listed transaction, or to none: on any problem the call
 // fails and nothing is written. Refusals that name transactions ("batch_not_found",
 // "batch_not_posted", "batch_not_simple", "batch_counterpart_type", "batch_tags_not_applicable",
-// "batch_tag_exclusive", "batch_reconciled") carry the params transaction_ids (ids, at most 50)
+// "batch_tag_same_tree", "batch_reconciled") carry the params transaction_ids (ids, at most 50)
 // and count.
 func (s *BatchService) Update(transactionIDs []int64, in BatchChangesInput) (BatchResult, error) {
 	conn, err := s.session.DB()

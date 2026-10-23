@@ -18,6 +18,12 @@ const (
 	IssueOrphanAccount       = "orphan_account"
 	IssueOrphanTag           = "orphan_tag"
 	IssueOrphanPayee         = "orphan_payee"
+	IssueOrphanImportBatch   = "orphan_import_batch"
+	IssueOrphanImportLine    = "orphan_import_line"
+	// A split carrying two or more tags of one tree (same root ancestor); the id is the split.
+	IssueSplitTagsSameTree = "split_tags_same_tree"
+	// A transaction still created by an import batch that was undone.
+	IssueUndoneImportTransaction = "undone_import_transaction"
 )
 
 // Issue is one integrity problem: what is wrong and the id of the row to look at.
@@ -55,14 +61,32 @@ var integrityChecks = []struct {
 		SELECT id FROM accounts WHERE parent_id IS NOT NULL AND parent_id NOT IN (SELECT id FROM accounts)`},
 	{IssueOrphanTag, `
 		SELECT id FROM tags
-		WHERE group_id NOT IN (SELECT id FROM tag_groups)
-		   OR (parent_id IS NOT NULL AND parent_id NOT IN (SELECT id FROM tags))`},
+		WHERE parent_id IS NOT NULL AND parent_id NOT IN (SELECT id FROM tags)`},
+	{IssueSplitTagsSameTree, `
+		WITH RECURSIVE tree (tag_id, root_id) AS (
+			SELECT id, id FROM tags WHERE parent_id IS NULL
+			UNION ALL
+			SELECT t.id, tree.root_id FROM tags t JOIN tree ON t.parent_id = tree.tag_id
+		)
+		SELECT DISTINCT st.split_id FROM split_tags st JOIN tree ON tree.tag_id = st.tag_id
+		GROUP BY st.split_id, tree.root_id HAVING COUNT(*) > 1`},
 	{IssueOrphanPayee, `
 		SELECT id FROM transactions WHERE payee_id IS NOT NULL AND payee_id NOT IN (SELECT id FROM payees)`},
+	{IssueOrphanImportBatch, `
+		SELECT id FROM transactions
+		WHERE import_batch_id IS NOT NULL AND import_batch_id NOT IN (SELECT id FROM import_batches)`},
+	{IssueOrphanImportLine, `
+		SELECT id FROM import_lines
+		WHERE batch_id NOT IN (SELECT id FROM import_batches)
+		   OR (transaction_id IS NOT NULL AND transaction_id NOT IN (SELECT id FROM transactions))`},
+	{IssueUndoneImportTransaction, `
+		SELECT t.id FROM transactions t JOIN import_batches b ON b.id = t.import_batch_id
+		WHERE b.undone_at IS NOT NULL`},
 }
 
 // CheckIntegrity looks for rows that break the ledger's invariants: unbalanced transactions,
-// splits on placeholder accounts, posted splits without an amount, and orphan rows. An empty
+// splits on placeholder accounts, posted splits without an amount, splits with two tags of one
+// tree, and orphan rows. An empty
 // result means the ledger is sound. It runs in tests, after imports and before sync push.
 func CheckIntegrity(ctx context.Context, q db.Querier) ([]Issue, error) {
 	var issues []Issue

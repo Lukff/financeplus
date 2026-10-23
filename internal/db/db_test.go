@@ -117,13 +117,11 @@ func TestSeed(t *testing.T) {
 		t.Errorf("roots = %d, want %d", got, len(want))
 	}
 
-	var kind string
-	var exclusive bool
-	if err := conn.QueryRowContext(ctx, `SELECT kind, exclusive FROM tag_groups`).Scan(&kind, &exclusive); err != nil {
-		t.Fatal(err)
-	}
-	if kind != "category" || !exclusive {
-		t.Errorf("seed group = %q exclusive=%v", kind, exclusive)
+	// Tags only (00010): no tag groups at all.
+	var groups int
+	conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE name = 'tag_groups'`).Scan(&groups)
+	if groups != 0 {
+		t.Error("tag_groups still exists")
 	}
 	var tags int
 	conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM tags`).Scan(&tags)
