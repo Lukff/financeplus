@@ -13,6 +13,7 @@ import (
 	"financeplus/internal/ledgers"
 
 	// Sources register themselves in importers.Default from init.
+	_ "financeplus/internal/importers/mercadopago"
 	_ "financeplus/internal/importers/ofx"
 )
 

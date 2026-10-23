@@ -34,6 +34,11 @@ func TestCleanDescription(t *testing.T) {
 		{"own money", "Aplicação RDB", importers.Cleaned{Kind: importers.KindInternal}},
 		{"statement payment", "Pagamento de fatura", importers.Cleaned{Kind: importers.KindInternal}},
 		{"payment received on the card", "Pagamento recebido", importers.Cleaned{Kind: importers.KindInternal}},
+		{"mercado pago pix out", "Pix enviado Padaria Exemplo Ltda ", importers.Cleaned{Kind: importers.KindPixOut, Name: "Padaria Exemplo Ltda"}},
+		{"mercado pago pix in", "Pix recebido Maria Teste da Silva ", importers.Cleaned{Kind: importers.KindPixIn, Name: "Maria Teste da Silva"}},
+		{"mercado pago pix refund", "Estorno Pix enviado Padaria Exemplo Ltda ", importers.Cleaned{Kind: importers.KindRefund, Name: "Padaria Exemplo Ltda"}},
+		{"mercado pago yield has no payee", "Rendimentos ", importers.Cleaned{Kind: importers.KindYield}},
+		{"mercado pago statement payment", "Pagamento de fatura do cartao ", importers.Cleaned{Kind: importers.KindInternal}},
 		{"empty", "  ", importers.Cleaned{Kind: importers.KindMerchant}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

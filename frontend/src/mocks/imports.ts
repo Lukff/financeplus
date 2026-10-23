@@ -16,7 +16,8 @@ function fail(code: string, params?: Record<string, unknown>): never {
 const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
 
 const POSSIBLE_DUPLICATE_DAYS = 3;
-const SOURCE = "ofx";
+const OFX = { source: "ofx", sourceName: "OFX" };
+const MERCADO_PAGO = { source: "mercadopago", sourceName: "Mercado Pago" };
 
 interface StatementLine {
   date: string;
@@ -26,6 +27,8 @@ interface StatementLine {
 }
 
 interface Statement {
+  source: string;
+  sourceName: string;
   kind: "bank" | "credit_card";
   currency: string;
   periodStart: string;
@@ -69,13 +72,70 @@ function parseAmount(tag: string, line: number, value: string): number {
   return match![1] === "-" ? -centavos : centavos;
 }
 
-/** Reads the OFX 1.x SGML subset the sample files use; anything else is an unknown format. */
+const MP_SUMMARY = "INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE";
+const MP_MOVEMENTS = "RELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANCE";
+
+/** The Mercado Pago amount: decimal comma, optional dot thousands, optional sign (centavos). */
+function mpAmount(line: number, field: string, value: string): number {
+  const m = /^([+-]?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(value.trim());
+  if (!m || m[2].replace(/\./g, "").length > 15) fail("mercadopago_invalid_amount", { line, field, value });
+  const centavos = Number(m![2].replace(/\./g, "")) * 100 + Number((m![3] ?? "").padEnd(2, "0") || 0);
+  return m![1] === "-" ? -centavos : centavos;
+}
+
+function mpIntegrity(check: string, line: number, expected: number, found: number): never {
+  return fail("mercadopago_integrity", { check, line, expected, found });
+}
+
+/** The Mercado Pago account statement CSV (internal/importers/mercadopago): same checks, same codes. */
+function parseMercadoPago(text: string): Statement {
+  const rows = text.replace(/^\uFEFF/, "").split("\n").map((r) => r.replace(/\r+$/, ""));
+  const row = (i: number) => rows[i] ?? "";
+  if (row(0).trim() !== MP_SUMMARY) fail("mercadopago_invalid_header", { line: 1 });
+  const summary = row(1).split(";");
+  if (summary.length !== 4) fail("mercadopago_invalid_line", { line: 2 });
+  const [initial, credits, debits, final] = ["INITIAL_BALANCE", "CREDITS", "DEBITS", "FINAL_BALANCE"].map((f, i) => mpAmount(2, f, summary[i]));
+  if (row(2).trim() !== "") fail("mercadopago_invalid_line", { line: 3 });
+  if (row(3).trim() !== MP_MOVEMENTS) fail("mercadopago_invalid_header", { line: 4 });
+
+  const lines: StatementLine[] = [];
+  let total = 0;
+  let balance = initial;
+  for (let i = 4; i < rows.length; i++) {
+    if (rows[i].trim() === "") continue;
+    const lineNo = i + 1;
+    const f = rows[i].split(";");
+    if (f.length < 5) fail("mercadopago_invalid_line", { line: lineNo });
+    const n = f.length;
+    const dm = /^(\d{2})-(\d{2})-(\d{4})$/.exec(f[0].trim());
+    const iso = dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : "";
+    const d = new Date(`${iso}T00:00:00Z`);
+    if (!dm || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) fail("mercadopago_invalid_date", { line: lineNo, value: f[0] });
+    const amount = mpAmount(lineNo, "TRANSACTION_NET_AMOUNT", f[n - 2]);
+    const partial = mpAmount(lineNo, "PARTIAL_BALANCE", f[n - 1]);
+    if (partial !== balance + amount) mpIntegrity("balance_chain", lineNo, balance + amount, partial);
+    balance = partial;
+    total += amount;
+    lines.push({ date: iso, amount, description: f.slice(1, n - 3).join(";"), externalId: f[n - 3].trim() });
+  }
+  if (initial + total !== final) mpIntegrity("initial_final", 2, final, initial + total);
+  if (credits + debits !== total) mpIntegrity("credits_debits", 2, total, credits + debits);
+  if (lines.length === 0) fail("import_no_lines");
+  const dates = lines.map((l) => l.date).sort();
+  return {
+    ...MERCADO_PAGO, kind: "bank", currency: "BRL", periodStart: dates[0], periodEnd: dates[dates.length - 1],
+    balance: final, balanceDate: lines[lines.length - 1].date, externalAccountId: "", lines,
+  };
+}
+
+/** Reads the OFX 1.x SGML subset the sample files use or the Mercado Pago CSV; anything else is an unknown format. */
 function parseStatement(data: string | null): Statement {
   const text = decode(toBytes(data));
+  if (text.replace(/^\uFEFF/, "").trimStart().startsWith(MP_SUMMARY)) return parseMercadoPago(text);
   if (!/^\s*(OFXHEADER:|<\?xml|<\?OFX|<OFX>)/i.test(text) || !/<OFX>/i.test(text)) fail("import_unknown_format");
 
   const st: Statement = {
-    kind: "bank", currency: "", periodStart: "", periodEnd: "", balance: null, balanceDate: "",
+    ...OFX, kind: "bank", currency: "", periodStart: "", periodEnd: "", balance: null, balanceDate: "",
     externalAccountId: "", lines: [],
   };
   let statements = 0;
@@ -203,6 +263,8 @@ interface StoredLine {
 
 interface StoredBatch {
   id: number;
+  source: string;
+  sourceName: string;
   accountId: number;
   fileSha256: string;
   fileName: string;
@@ -477,7 +539,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
 
   function statementInfo(st: Statement) {
     return {
-      source: SOURCE, sourceName: "OFX", accountKind: st.kind, currency: st.currency,
+      source: st.source, sourceName: st.sourceName, accountKind: st.kind, currency: st.currency,
       periodStart: st.periodStart, periodEnd: st.periodEnd, balance: st.balance, balanceDate: st.balanceDate,
       externalAccountId: st.externalAccountId, lineCount: st.lines.length,
     };
@@ -516,7 +578,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     Read: async (data: string | null, fileName: string) => {
       const st = parseStatement(data);
       const sha = await hash(toBytes(data));
-      const remembered = st.externalAccountId ? (store().remembered.get(`${SOURCE}|${st.externalAccountId}`) ?? 0) : 0;
+      const remembered = st.externalAccountId ? (store().remembered.get(`${st.source}|${st.externalAccountId}`) ?? 0) : 0;
       const a = remembered ? host.account(remembered) : undefined;
       return structuredClone({
         fileName, fileSha256: sha, statement: statementInfo(st),
@@ -589,7 +651,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       const s = store();
       const { start, end } = period(st);
       const batch: StoredBatch = {
-        id: batchSeq++, accountId: req.accountId, fileSha256: sha, fileName: req.fileName,
+        id: batchSeq++, source: st.source, sourceName: st.sourceName, accountId: req.accountId, fileSha256: sha, fileName: req.fileName,
         createdAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), periodStart: start, periodEnd: end,
         created: 0, duplicate: 0, skipped: 0, undoneAt: "",
       };
@@ -638,7 +700,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         s.lines.push(row);
       });
       [batch.created, batch.duplicate, batch.skipped] = [result.created, result.duplicate, result.skipped];
-      if (st.externalAccountId) s.remembered.set(`${SOURCE}|${st.externalAccountId}`, req.accountId);
+      if (st.externalAccountId) s.remembered.set(`${st.source}|${st.externalAccountId}`, req.accountId);
       const balanceDate = st.balanceDate || period(st).end;
       return ok({ ...result, balance: balanceOf(st, req.accountId, balanceDate, null) });
     },
@@ -701,7 +763,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
 
   function summary(b: StoredBatch) {
     return {
-      id: b.id, createdAt: b.createdAt, source: SOURCE, sourceName: "OFX", fileName: b.fileName, accountId: b.accountId,
+      id: b.id, createdAt: b.createdAt, source: b.source, sourceName: b.sourceName, fileName: b.fileName, accountId: b.accountId,
       accountName: host.accountName(b.accountId), periodStart: b.periodStart, periodEnd: b.periodEnd,
       created: b.created, duplicate: b.duplicate, skipped: b.skipped, undone: !!b.undoneAt, undoneAt: b.undoneAt,
     };

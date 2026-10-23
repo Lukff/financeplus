@@ -134,6 +134,16 @@ const translators: Record<string, Translator> = {
   ofx_multiple_statements: (p) => m.error_ofx_multiple_statements({ line: String(p.line) }),
   ofx_invalid_date: (p) => m.error_ofx_invalid_date({ tag: String(p.tag), line: String(p.line), value: String(p.value) }),
   ofx_invalid_amount: (p) => m.error_ofx_invalid_amount({ tag: String(p.tag), line: String(p.line), value: String(p.value) }),
+  mercadopago_invalid_header: (p) => m.error_mercadopago_invalid_header({ line: String(p.line) }),
+  mercadopago_invalid_line: (p) => m.error_mercadopago_invalid_line({ line: String(p.line) }),
+  mercadopago_invalid_date: (p) => m.error_mercadopago_invalid_date({ line: String(p.line), value: String(p.value) }),
+  mercadopago_invalid_amount: (p) => m.error_mercadopago_invalid_amount({ line: String(p.line), field: String(p.field), value: String(p.value) }),
+  mercadopago_integrity: (p) => {
+    const args = { line: String(p.line), expected: formatBRL(Number(p.expected)), found: formatBRL(Number(p.found)) };
+    if (p.check === "initial_final") return m.error_mercadopago_integrity_initial_final(args);
+    if (p.check === "credits_debits") return m.error_mercadopago_integrity_credits_debits(args);
+    return m.error_mercadopago_integrity_balance_chain(args);
+  },
   rule_not_found: () => m.error_rule_not_found(),
   rule_name_empty: () => m.error_rule_name_empty(),
   rule_name_too_long: (p) => m.error_rule_name_too_long({ max: String(p.max) }),

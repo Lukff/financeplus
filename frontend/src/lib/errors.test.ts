@@ -90,7 +90,8 @@ describe("import errors", () => {
       "import_account_closed", "import_account_kind_mismatch", "import_unsupported_currency", "import_no_lines",
       "import_invalid_line", "import_invalid_decision", "import_plan_stale", "import_transfer_not_eligible",
       "importer_unknown", "ofx_not_ofx", "ofx_unsupported_encoding", "ofx_no_statement", "ofx_multiple_statements",
-      "ofx_invalid_date", "ofx_invalid_amount", "file_too_large", "file_unreadable",
+      "ofx_invalid_date", "ofx_invalid_amount", "mercadopago_invalid_header", "mercadopago_invalid_line",
+      "mercadopago_invalid_date", "mercadopago_invalid_amount", "mercadopago_integrity", "file_too_large", "file_unreadable",
       "import_batch_not_found", "import_batch_already_undone", "import_undo_reconciled", "import_undo_linked_later",
       "import_undo_needs_confirmation", "import_undo_integrity",
       "import_counterpart_same_account", "import_counterpart_not_found", "import_counterpart_not_real",
@@ -100,6 +101,16 @@ describe("import errors", () => {
       const params = { currency: "USD", expected: "BRL", line: 4, field: "amount", tag: "TRNAMT", value: "x", encoding: "UTF-16", max: 20 << 20 };
       expect(errorMessage({ code, params })).not.toBe(fallback);
     }
+  });
+
+  it("names the line and the check of a Mercado Pago integrity failure", () => {
+    const chain = errorMessage({ code: "mercadopago_integrity", params: { check: "balance_chain", line: 9, expected: 150045, found: 150046 } });
+    expect(chain).toContain("linha 9");
+    expect(chain).toMatch(/1\.500,45/);
+    const total = errorMessage({ code: "mercadopago_integrity", params: { check: "initial_final", line: 2, expected: 100, found: 200 } });
+    expect(total).toContain("saldo final");
+    const sums = errorMessage({ code: "mercadopago_integrity", params: { check: "credits_debits", line: 2, expected: 100, found: 200 } });
+    expect(sums).toContain("entradas");
   });
 
   it("names the line of a refused transfer between the user's accounts", () => {

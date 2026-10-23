@@ -20,6 +20,7 @@ const (
 	KindIOFRefund     = "iof_refund"
 	KindRefund        = "refund"
 	KindInternal      = "internal"
+	KindYield         = "yield"
 	KindMerchant      = "merchant"
 )
 
@@ -70,8 +71,17 @@ var cleaningRules = []cleaningRule{
 	rule(KindIOFRefund, `IOF de volta de (?P<name>.+)`, false),
 	rule(KindIOF, `IOF de "(?P<name>.+)"`, false),
 	rule(KindRefund, `Estorno de "(?P<name>.+?)"(?: \(.*\))?`, false),
+	// Mercado Pago account statement: the counterparty follows the movement type. A refund of a Pix
+	// comes first because its text contains the Pix wording.
+	rule(KindRefund, `(?:Estorno|Devolu[çc][ãa]o) (?:de )?Pix (?:enviado|recebido) (?P<name>.+)`, false),
+	rule(KindPixOut, `Pix enviado (?P<name>.+)`, false),
+	rule(KindPixIn, `Pix recebido (?P<name>.+)`, false),
+	// Yield on the balance is the user's own income: no payee.
+	rule(KindYield, `Rendimentos`, true),
 	// Movements of the user's own money and the card statement payment: no payee.
 	rule(KindInternal, `(?:Cr[ée]dito em conta|Resgate RDB|Aplica[çc][ãa]o RDB|Pagamento de fatura|Pagamento recebido)`, true),
+	// The card statement payment as the Mercado Pago account statement words it.
+	rule(KindInternal, `Pagamento d[ae] fatura.*`, true),
 }
 
 var merchantRule = cleaningRule{Kind: KindMerchant}

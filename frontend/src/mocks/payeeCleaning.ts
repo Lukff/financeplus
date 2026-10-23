@@ -24,12 +24,17 @@ const rules: Rule[] = [
   rule("pix_in", `Transfer[êe]ncia recebida pelo Pix - (?<name>.+?) - (?<doc>${DOC}) - (?<bank>.+?)(?: Ag[êe]ncia:.*)?`),
   rule("pix_out", "Transfer[êe]ncia enviada pelo Pix - (?<name>.+)"),
   rule("pix_in", "Transfer[êe]ncia recebida pelo Pix - (?<name>.+)"),
+  rule("refund", "(?:Estorno|Devolu[çc][ãa]o) (?:de )?Pix (?:enviado|recebido) (?<name>.+)"),
+  rule("pix_out", "Pix enviado (?<name>.+)"),
+  rule("pix_in", "Pix recebido (?<name>.+)"),
+  rule("yield", "Rendimentos", true),
   rule("debit_purchase", "Compra no d[ée]bito - (?<name>.+)"),
   rule("boleto", "Pagamento de boleto efetuado - (?<name>.+)"),
   rule("iof_refund", "IOF de volta de (?<name>.+)"),
   rule("iof", 'IOF de "(?<name>.+)"'),
   rule("refund", 'Estorno de "(?<name>.+?)"(?: \\(.*\\))?'),
   rule("internal", "(?:Cr[ée]dito em conta|Resgate RDB|Aplica[çc][ãa]o RDB|Pagamento de fatura|Pagamento recebido)", true),
+  rule("internal", "Pagamento d[ae] fatura.*", true),
 ];
 
 const INSTALLMENT = /\s*-\s*parcela\s+\d+\s*\/\s*\d+\s*$/i;
