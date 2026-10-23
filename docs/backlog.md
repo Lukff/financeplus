@@ -1336,6 +1336,12 @@ the user locally; no real statement enters the repository (real samples live in 
 - Adjust the opening balance from the import review's balance warning: when the statement balance
   and the account balance differ, offer to set the opening balance so they match (follow-up of
   M2-S14; the dialog and `AccountService.SetOpeningBalance` already exist).
+- Evaluate a warning when the user records a transfer (and possibly any entry) dated before the
+  opening balance of one of the accounts involved: today nothing is said, and the entry counts only
+  from its own date, so it can look inconsistent next to the account's balance. To decide: whether
+  it is a blocking error or a dismissible warning, which flows it covers (quick entry, edit, import
+  review, batch edit), and whether it offers to move the opening balance earlier (follow-up of
+  M2-S14).
 
 ---
 
