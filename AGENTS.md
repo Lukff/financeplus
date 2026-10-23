@@ -167,7 +167,8 @@ personal data:
 
 - Real statements (OFX, CSV, XLSX, PDF), ledger databases, snapshots, and backups never enter the
   repo. Keep them out via `.gitignore` (e.g. `local/`, `*.db`, `*.db-wal`, `*.db-shm`, `*.age`,
-  `*.ofx` outside `testdata/`).
+  `*.ofx` outside `testdata/`). Real samples used for format analysis live in `local/samples/`
+  (git-ignored; `*.csv`, `*.xlsx` and `*.pdf` are blocked too, with exceptions under `testdata/`).
 - Fixtures in `testdata/` must be **synthetic or anonymized**: real file structure, invented
   descriptions, amounts, names, account numbers, and IDs.
 - Never mention real account numbers, balances, merchants tied to the dev, or family members'

@@ -512,9 +512,11 @@ diverges from the statement. Confirm before M4.
     optional balance.
 - **Registry**: each source registers itself; the UI lists registered sources. Adding a bank =
   one subpackage + fixtures in `testdata/importers/<source>/` + tests. Nothing else changes.
-- **Sources in M2** *(Decided 22/10/2026)*: only `ofx` (generic), with the Nubank export as the
-  reference format. `nubank` CSV, `mercadopago` and `santander` are out of M2 and return as
-  separate importers only if real files need more than the generic one.
+- **Sources in M2** *(Decided 22/10/2026; extended 23/10/2026)*: `ofx` (generic), with the Nubank
+  export as the reference format, plus two Mercado Pago importers (account statement CSV and card
+  invoice PDF) because Mercado Pago offers no OFX (see *Mercado Pago sources*). `nubank` CSV and
+  `santander` are out of M2 and return as separate importers only if real files need more than
+  the generic one.
 - **Deduplication** *(revised 22/10/2026 after the Nubank samples)*: `FITID` is **not unique**
   in practice, so it is never the sole key. With a `FITID` the key is (account, `FITID`, date,
   amount); without one it is the fingerprint
@@ -658,6 +660,61 @@ structure). What the generic importer must handle:
   where S7 should record rule-assigned tags. Deleting a payee deletes its aliases; merging
   moves them (and the assigned-payee records) to the surviving payee; deleting an alias never
   touches transactions.
+
+### Mercado Pago sources *(findings from real files, 23/10/2026; importers are M2-S12 and M2-S13)*
+
+Mercado Pago does **not** offer OFX. The account statement is exported as CSV, XLSX or PDF
+(Saldos e extratos > Gerar extrato da conta, about 31 days per file per the vendor), and the credit
+card invoice only as PDF. Real samples stay in the git-ignored `local/samples/` (`.gitignore`
+blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are synthetic, in
+`testdata/importers/mercadopago/`. Nothing below is a value from a real file.
+
+**Account statement (CSV, M2-S12)**
+- ASCII, no BOM, `;` separated, LF or CRLF. Line 1 `INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE`,
+  line 2 its values, line 3 empty, line 4
+  `RELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANCE`, then one
+  movement per line.
+- Dates `DD-MM-YYYY`, no time. Decimal comma; `TRANSACTION_NET_AMOUNT` is signed (minus for
+  outflows). No thousands separator was seen, but no value of 1,000 or more was seen either: the
+  parser accepts both `1234,56` and `1.234,56`.
+- `REFERENCE_ID` has 12 to 13 digits and was unique within the sample; global uniqueness is not
+  assumed (the `FITID` lesson of M2-S2): deduplication uses the M2-S3 rules.
+- `TRANSACTION_TYPE` is free text with a trailing space and includes the counterparty name for
+  Pix. Seen: `Rendimentos` and `Pix enviado <name>`. Not seen yet: Pix received, bill or card
+  payments, refunds, transfers, amounts of 1,000 or more (covered by presumption and by tests on
+  the synthetic fixture).
+- No account identifier and no explicit period in the file: period = min and max `RELEASE_DATE`;
+  statement balance = `FINAL_BALANCE` at the last movement date.
+- Integrity checks (a failure **blocks the import** with a typed error naming the line): initial +
+  sum of movements = final; credits + debits = sum; `PARTIAL_BALANCE` chain (first = initial +
+  amount, then previous + amount). Zero movements yields the existing "no transactions" error.
+- The XLSX (every cell stored as text) and the PDF (a rendering) carry the same data as the CSV
+  and are out of scope.
+
+**Credit card invoice (PDF, M2-S13)**
+- Text-based PDF (7 pages in the sample), no images, no OCR. With raw content-order extraction a
+  movement is one line `DD/MM <description> R$ <value>`; default extraction emits the columns as
+  separate blocks, so rows are rebuilt by position or content order.
+- Sections per card: header `Cartão Visa [************NNNN]` (last 4 digits = external account
+  identifier; physical and virtual cards can share an invoice and map to one account), columns
+  Data | Movimentação | Valor em R$.
+- Header and summary fields: Fechamento da fatura, Próximo fechamento, Vencimento, Total da fatura
+  de <month>, Limite total / utilizado / disponível, Resumo da fatura (Pagamentos e créditos
+  devolvidos, Juros do mês anterior, Multas por atraso), per-card totals, and fixed explanatory
+  text about rotativo, IOF and installment rates (ignored).
+- Hard parts: no year on transaction dates (inferred from the closing date; a December purchase on
+  a January invoice belongs to the previous year); **no sign on amounts** (direction inferred from
+  the description: payments, reversals, "estorno" and "devolução" are credits) and **validated**
+  against the invoice total (purchases + charges - payments and credits = total; a mismatch blocks
+  the import); no `FITID` (fingerprint with occurrence index); installments stay in the raw
+  description ("Parcela X de Y", parsing is M4-S3); charges (juros, IOF, multa) as lines or
+  summary-only are decided and documented by M2-S13.
+- **PDF library** *(Proposed, to be decided by the M2-S13 spike)*: a Go library is required
+  (candidates `ledongthuc/pdf`, `pdfcpu`); the `pdftotext` binary is rejected (not portable). The
+  choice, its justification and the rejected candidates are recorded here, and the library added
+  to the approved dependencies, by the spike.
+- The invoice payment line is linked to the bank-side payment (M2-S12 fixture) with the existing
+  transfer-pair logic of M2-S3.
 
 ## Categorization
 
@@ -864,7 +921,9 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 - `go test ./...` with table-driven tests; `go vet ./...` before committing.
 - Ledger invariants covered by tests on every write path, plus the integrity check.
 - Each importer tested against anonymized fixtures (real structure, fake data). No personal
-  data committed.
+  data committed. Real samples (OFX, CSV, XLSX, PDF) live only in the git-ignored
+  `local/samples/`; `.gitignore` blocks `*.csv`, `*.xlsx` and `*.pdf`, with exceptions under
+  `testdata/`.
 - Sync tested with temp directories simulating two machines (pull/push, divergence, stale
   lock, schema mismatch, corrupted/half-written file).
 - **E2E tests with Playwright** *(Decided, from `financemin`)*: the Svelte frontend runs in a
@@ -908,3 +967,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 22/10/2026 | **M2-S10 transfers between own accounts in the import review (requested addition):** migration `00009` (`import_lines.assigned_counterpart_account_id`, `ON DELETE SET NULL`); `ImportCommitRequest.counterparts` `[{index, accountId}]`; two-split transfer written by `PostImported` in the batch's write transaction, no payee/tags/suggestion; new codes `import_counterpart_same_account`, `_not_found`, `_not_real`, `_placeholder`, `_closed`, `_with_category` (params `line`, `account_id`; a payee or tags with an account are refused); no currency check (accounts have no currency); undo compares with the recorded account; the other bank's side is a possible duplicate (no S3 change). Follow-up idea: a rule/alias action proposing the account. |
 | 23/10/2026 | **M2-S11 tags only, one per tree (requested change):** categories, tag groups and exclusive groups removed; every tag is a node of a tree and a split takes at most one tag per tree. Migration `00010` (`NO TRANSACTION`, foreign keys off around an explicit transaction to rebuild `tags` and `split_tags`): drops `tag_groups`, `tags.group_id`, `split_tags.group_id`/`exclusive_group` and the exclusivity index, and `categorization_rules.category_tag_id` (its value joins the rule's tags); keeps tag ids and the `AUTOINCREMENT` high-water mark; no conversion beyond the minimum (duplicate top-level names get " (<group>)"; an owner with two tags of one tree keeps the deepest, then the lowest id). Domain: `checkTagSet` on every tag write path (`tag_same_tree`), `MoveTag` refuses conflicts (`tag_move_conflicts`), integrity issue `split_tags_same_tree`; rules are lists of tags, earlier tag of a tree wins; suggestions give the single most likely tag over a per-split tag history (`db.ListTagHistory`); "uncategorized" is "untagged" everywhere. Service contract changes listed under *Tags*. Supersedes the 20/10/2026 tag-groups row and the 21/10/2026 single-Tags-field row's `categoryTagId`/`otherTagIds` split. Sync and the other areas are unaffected. |
 | 23/10/2026 | **M2-S11 frontend as built (one multi-tag field):** bindings follow *Service contract after M2-S11*; `lib/tags.ts` (`rootId`-based `treeConflict`, `addToSelection`, `swapInSelection`, `firstTreeClash`) replaces the group helpers; `tagState.tree` replaces `groups`; `TagPicker` has no group headings and blocks a second tag of a tree (see *Tags*, "One multi-tag field everywhere"); the Tags screen is a single tree (no group dialog, no switches); the register link flag is `?sem-tags=1`; PT-BR says "tags" and "Sem tags" (no "categoria"); mock bindings enforce `tag_same_tree`, `tag_move_conflicts`, `batch_tag_same_tree`, untagged semantics and the multi-tag history (an entry counts once in the totals). | Requested; completes M2-S11. |
+| 23/10/2026 | **Mercado Pago sources (M2-S12, M2-S13):** Mercado Pago has no OFX, so two source-specific importers join M2 (account statement CSV, card invoice PDF); format findings recorded in *Importers > Mercado Pago sources* (no real values); integrity policy: a broken balance chain or invoice total blocks the import with a typed error; the PDF reading library is to be chosen by an M2-S13 spike (`pdftotext` rejected) and recorded here with the approved dependencies; *Sources in M2* and the Testing note on where real samples live updated. |
