@@ -116,7 +116,8 @@ where it belongs** in the tree and which account type/subtype to use. Examples:
 | Supermarket, restaurants, transport... | No account: a tag (`food > groceries`) | Tag |
 
 Suggestions only propose; the user can place the account anywhere. Opening balances are
-recorded against `Equity:Opening Balances` (created on demand).
+recorded against `Equity:Opening Balances` (created on demand) and can be set, changed or
+removed later from the account (M2-S14).
 
 ### Simple UI over double entry
 

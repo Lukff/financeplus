@@ -19,6 +19,13 @@ describe("errorMessage", () => {
     expect(msg).toContain("R$ 50,00");
   });
 
+  it("translates the opening balance refusals", () => {
+    expect(errorMessage({ code: "opening_balance_reconciled", params: { account_id: 1, transaction_id: 2 } })).toContain("conciliado");
+    for (const code of ["opening_balance_not_allowed", "account_closed", "placeholder_account", "root_account_fixed", "amount_out_of_range"]) {
+      expect(errorMessage({ code })).not.toBe(errorMessage({ code: "never_heard_of_it" }));
+    }
+  });
+
   it("translates the split editing errors", () => {
     for (const code of ["transaction_not_posted", "duplicate_split", "zero_amount_split", "split_tags_not_allowed", "reconciled_split"]) {
       expect(errorMessage({ code })).not.toBe(errorMessage({ code: "never_heard_of_it" }));

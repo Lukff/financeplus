@@ -285,6 +285,56 @@ docs/
   native `<select>` (no searchable combobox yet) and `MoneyInput` takes digits filling from the
   right but has no Saída/Entrada toggle (opening balances are non-negative). Both grow in M1-S5.
 
+### Opening balance adjustment *(Decided, M2-S14)*
+
+- **One mechanism, the creation one.** An account's opening balance is the transaction
+  `CreateAccount` writes: posted, exactly **two splits**, one on the account and one on the Equity
+  account with `subtype = 'opening_balances'`. Nothing marks it otherwise (no flag column, no
+  migration); `db.FindOpeningEntry` finds it by that shape, the earliest by `(date, id)` if the user
+  ever built a second one by hand in the advanced splits editor. Forecast entries are never one.
+- **Contract.** `bookkeeping.GetOpeningBalance` / `AccountService.OpeningBalance(accountId)` →
+  `OpeningBalanceView {accountId, exists, transactionId, amount, date, reconciled, earliestDate,
+  balance}` (amount and balance in natural terms; `earliestDate` is the earliest *other* posted entry,
+  `""` when none). `bookkeeping.SetOpeningBalance` / `AccountService.SetOpeningBalance({accountId,
+  amount, date, openingDescription, openingAccountName})` → `{outcome, transactionId}` with outcome
+  `created | updated | removed | unchanged`. Natural sign as on creation (asset: debit; liability,
+  cards and loans included: credit).
+- **Semantics.** One database transaction, one `change_counter` bump; **none** when nothing changes
+  (the transaction is rolled back). An existing entry is **updated in place** (date in the header,
+  amounts on both splits; description, time, notes kept), never duplicated; without one it is posted
+  exactly as on creation (the opening balances account created on demand with the name the frontend
+  sends); **zero deletes the entry**. An amount change sends a *cleared* account split back to not
+  cleared, like any edit of figures; a date-only change keeps it. The date may be any valid day,
+  later than other entries included: balance as of a date (`db.AccountBalanceOn`) counts the entry
+  only from its date, so the M2-S3 import balance comparison picks up the adjusted value with no
+  change. Future dates are allowed, as on creation.
+- **Guard rails** (typed errors, checked before any write): root `root_account_fixed`; not a real
+  account `opening_balance_not_allowed`; group `placeholder_account`; closed `account_closed`; bad
+  date `invalid_date`; amount beyond `MaxAmount` `amount_out_of_range`; a **reconciled** entry
+  `opening_balance_reconciled` (params `account_id`, `transaction_id`): no confirmation path, since
+  changing a reconciled starting point would silently break the reconciled balance. Reading refuses
+  only roots, missing and non-real accounts.
+- **Not income or spending.** The Equity counterpart keeps it out of "A revisar", the untagged
+  counts, the Home month figures, rules and history suggestions (all of them look at Income/Expenses
+  splits only). New: `db.ListManualCandidates` skips transactions touching the opening balances
+  account, so an opening balance is never offered as a **possible duplicate** of a statement line
+  (same in the mock import backend). Import undo only touches what the batch created or linked, so it
+  never touches the opening entry.
+- **UX.** "Ajustar saldo inicial" from a flag icon button on each open, non-group real account row in
+  Contas (rows without it keep a spacer so amounts stay aligned), from the register header (secondary
+  button) and from a quiet note **inline next to the register's balance** while the account has no
+  opening balance ("· sem saldo inicial. Informar saldo inicial", muted text with a text-link
+  button; no modal, no dismiss state, no extra row, so the windowed list keeps its room; it
+  disappears once set). The
+  dialog shows the current opening balance ("Saldo inicial atual: R$ X em DD/MM/AAAA" or "Esta conta
+  ainda não tem saldo inicial"), a `MoneyInput` (non-negative, natural terms, label by type: "Quanto
+  você tinha / devia nela?"), the date (default: the entry's date, else the day before the earliest
+  entry, else today; pure helpers in `lib/opening.ts`) and a live preview "O saldo atual passa de X
+  para Y" against the account's current balance (every posted entry, as in the tree). Save is
+  disabled while nothing changes; an empty or zero amount on an existing entry asks first in a danger
+  dialog ("Remover o saldo inicial…"). A reconciled entry shows an info note and no editable fields.
+  Enter saves (Dialog convention); focus lands on the amount once the current value is loaded.
+
 ### Entries as built *(M1-S5)*
 
 - `bookkeeping.PostEntry` is the form behind **Gastei, Recebi, Transferi**: a positive amount, a
@@ -1117,3 +1167,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **Tag field creates tags inside a tree:** `TagPicker` parent step, typed paths with `>`/`›`, explicit swap confirmation when the field already holds a tag of the target tree; tags made in the import review persist on cancel; no backend or contract change (uses `TagService.CreateTag`). |
 | 23/10/2026 | **Playwright capped at 4 workers** (`workers` in `frontend/playwright.config.ts`, `PW_WORKERS` overrides it): the default of half the logical cores opened many Chromium instances at once and made the machine hard to use during `task e2e`. No test behavior changed. |
 | 23/10/2026 | **Playwright tracing off by default** (`trace` in `frontend/playwright.config.ts`, `PW_TRACE` turns it on): recording a trace for every test wrote thousands of artifact files under `frontend/test-results/` and slowed the suite (about 63 seconds against about 41 with tracing off). No test behavior changed. |
+| 23/10/2026 | **Opening balance adjustment (M2-S14, requested addition):** `bookkeeping.GetOpeningBalance`/`SetOpeningBalance` and `AccountService.OpeningBalance`/`SetOpeningBalance` reuse the creation model (two-split entry against `Equity` `subtype = 'opening_balances'`, found by shape); update in place, zero removes, no bump when unchanged; new code `opening_balance_reconciled`; `db.ListManualCandidates` no longer offers an opening balance as a possible duplicate; UX entry points (Contas row, register header, quiet register note) and dialog rules in *Opening balance adjustment*. |

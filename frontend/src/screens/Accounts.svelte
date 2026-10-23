@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Flag from "@lucide/svelte/icons/flag";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Wallet from "@lucide/svelte/icons/wallet";
@@ -7,6 +8,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL } from "$lib/format";
+  import { canAdjustOpening } from "$lib/opening";
   import { registerPath } from "$lib/register";
   import { m } from "$lib/paraglide/messages";
   import Button from "$lib/components/Button.svelte";
@@ -14,6 +16,7 @@
   import IconButton from "$lib/components/IconButton.svelte";
   import AccountEditDialog from "./AccountEditDialog.svelte";
   import NewAccountDialog from "./NewAccountDialog.svelte";
+  import OpeningBalanceDialog from "./OpeningBalanceDialog.svelte";
 
   let advanced = $state(false);
   let showHidden = $state(false);
@@ -22,6 +25,8 @@
   let newOpen = $state(false);
   let editOpen = $state(false);
   let editTarget = $state<AccountView | null>(null);
+  let openingOpen = $state(false);
+  let openingTarget = $state<AccountView | null>(null);
 
   $effect(() => {
     accountState.refresh().catch((error) => (loadError = errorMessage(error)));
@@ -56,6 +61,11 @@
   function startEdit(account: AccountView) {
     editTarget = account;
     editOpen = true;
+  }
+
+  function startOpening(account: AccountView) {
+    openingTarget = account;
+    openingOpen = true;
   }
 
   function note(account: AccountView): string {
@@ -124,6 +134,16 @@
                     <span class={["fp-amount", account.placeholder && "fp-muted"]}>
                       {formatBRL(account.placeholder ? account.total : account.balance)}
                     </span>
+                    {#if canAdjustOpening(account)}
+                      <IconButton
+                        icon={Flag}
+                        size="sm"
+                        label={m.opening_adjust_aria({ name: account.name })}
+                        onclick={() => startOpening(account)}
+                      />
+                    {:else}
+                      <span class="iconspace" aria-hidden="true"></span>
+                    {/if}
                     <IconButton
                       icon={Pencil}
                       size="sm"
@@ -143,6 +163,7 @@
 
 <NewAccountDialog bind:open={newOpen} />
 <AccountEditDialog bind:open={editOpen} account={editTarget} />
+<OpeningBalanceDialog bind:open={openingOpen} account={openingTarget} />
 
 <style>
   .screen {
@@ -202,6 +223,9 @@
   }
   .name.group {
     font-weight: 800;
+  }
+  .iconspace {
+    flex: 0 0 var(--size-control-sm);
   }
   .center {
     display: flex;

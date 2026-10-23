@@ -3,6 +3,7 @@
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Circle from "@lucide/svelte/icons/circle";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import Flag from "@lucide/svelte/icons/flag";
   import Info from "@lucide/svelte/icons/info";
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Lock from "@lucide/svelte/icons/lock";
@@ -10,12 +11,13 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { BatchService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
+  import { AccountService, BatchService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
   import type { RegisterEntry, RegisterQuery } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { canAdjustOpening } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import type { PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
@@ -38,6 +40,7 @@
   import TextField from "$lib/components/TextField.svelte";
   import BatchDeleteDialog from "./BatchDeleteDialog.svelte";
   import BatchEditDialog from "./BatchEditDialog.svelte";
+  import OpeningBalanceDialog from "./OpeningBalanceDialog.svelte";
   import ReconcileDialog from "./ReconcileDialog.svelte";
 
   interface Props {
@@ -544,6 +547,33 @@
   }
 
   const unknownAccount = $derived(accountState.loaded && !account);
+
+  // Opening balance (M2-S14): the header action, and a quiet hint while the account has none.
+  let openingOpen = $state(false);
+  /** Whether the account has an opening balance; null while unknown (the hint waits). */
+  let hasOpening = $state<boolean | null>(null);
+  const adjustable = $derived(canAdjustOpening(account));
+
+  $effect(() => {
+    const id = accountId;
+    void quickEntry.saved; // an entry saved, deleted or adjusted may have changed it
+    if (!adjustable) {
+      hasOpening = null;
+      return;
+    }
+    let live = true;
+    AccountService.OpeningBalance(id).then(
+      (view) => {
+        if (live) hasOpening = view.exists;
+      },
+      () => {
+        if (live) hasOpening = null;
+      },
+    );
+    return () => {
+      live = false;
+    };
+  });
 </script>
 
 <section class="screen">
@@ -554,11 +584,21 @@
         <h1 class="text-title-2">{account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
         {#if account}
           <span class="fp-muted">{m.register_balance()} <strong class="fp-amount">{formatBRL(account.balance)}</strong></span>
+          {#if adjustable && hasOpening === false}
+            <!-- Inline, next to the balance: a quiet hint that costs the list no room. -->
+            <span class="fp-muted" data-testid="opening-hint">
+              · {m.opening_register_hint()}
+              <button type="button" class="hintlink" onclick={() => (openingOpen = true)}>{m.opening_register_hint_action()}</button>
+            </span>
+          {/if}
         {/if}
       </div>
     </div>
     {#if account}
       <span class="head-actions">
+        {#if adjustable}
+          <Button variant="secondary" icon={Flag} onclick={() => (openingOpen = true)}>{m.opening_adjust()}</Button>
+        {/if}
         {#if canReconcile}
           <Button variant="secondary" icon={CircleCheck} onclick={() => (reconcileOpen = true)}>{m.reconcile_open()}</Button>
         {/if}
@@ -805,6 +845,8 @@
   onconfirm={confirmDelete}
 />
 
+<OpeningBalanceDialog bind:open={openingOpen} account={account ?? null} />
+
 <ReconcileDialog bind:open={reconcileOpen} {accountId} accountName={account ? displayName(account) : ""} onfinished={() => quickEntry.saved++} />
 
 <Dialog
@@ -826,8 +868,19 @@
 />
 
 <style>
+  .hintlink {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-ink);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
   .head-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
   .state {

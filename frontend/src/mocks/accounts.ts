@@ -297,7 +297,94 @@ export function createAccountBackend(ledgerId: () => string | null) {
       stores.set(ledgerId()!, list.filter((a) => a.id !== id));
       return ok(undefined);
     },
+
+    // Same rules as bookkeeping.GetOpeningBalance / SetOpeningBalance (M2-S14).
+    OpeningBalance: (accountId: number) => {
+      const account = openingAccount(accountId);
+      const entry = openingEntry(account.id);
+      const own = entry?.splits.find((s) => s.accountId === account.id);
+      const earliest = txs()
+        .filter((t) => t !== entry && t.splits.some((s) => s.accountId === account.id))
+        .map((t) => t.date)
+        .sort()[0];
+      return ok({
+        accountId, exists: !!entry, transactionId: entry?.id ?? 0, amount: own ? naturalSign(account.type, own.raw) : 0,
+        date: entry?.date ?? "", reconciled: own?.reconcile === "reconciled", earliestDate: earliest ?? "",
+        balance: naturalSign(account.type, account.raw),
+      });
+    },
+
+    SetOpeningBalance: (input: { accountId: number; amount: number; date: string; openingDescription: string; openingAccountName: string }) => {
+      if (input.amount > MAX_AMOUNT || input.amount < -MAX_AMOUNT) fail("amount_out_of_range", { amount: input.amount });
+      if (input.amount !== 0 && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
+      const account = openingAccount(input.accountId);
+      if (account.placeholder) fail("placeholder_account", { account_id: account.id });
+      if (account.closed) fail("account_closed", { account_id: account.id });
+      const entry = openingEntry(account.id);
+      const debit = account.type === "liability" ? -input.amount : input.amount;
+      if (!entry) {
+        if (input.amount === 0) return ok({ outcome: "unchanged", transactionId: 0 });
+        const list = store();
+        let equity = list.find((a) => a.type === "equity" && a.subtype === "opening_balances");
+        if (!equity) {
+          const equityName = cleanAccountName(input.openingAccountName);
+          const equityRoot = list.find((a) => a.parentId === 0 && a.type === "equity")!;
+          if (nameTaken(list, equityRoot.id, equityName)) fail("account_name_taken", { name: equityName });
+          equity = blank({ id: seq++, parentId: equityRoot.id, name: equityName, type: "equity", subtype: "opening_balances" });
+          list.push(equity);
+        }
+        const tx: MockTx = {
+          id: entrySeq++, date: input.date, time: "", description: input.openingDescription, notes: "", payeeId: 0,
+          splits: [mkSplit(account.id, debit), mkSplit(equity.id, -debit)],
+        };
+        apply(tx, 1);
+        txs().push(tx);
+        return ok({ outcome: "created", transactionId: tx.id });
+      }
+      const own = entry.splits.find((s) => s.accountId === account.id)!;
+      if (own.reconcile === "reconciled") fail("opening_balance_reconciled", { account_id: account.id, transaction_id: entry.id });
+      if (input.amount === 0) {
+        apply(entry, -1);
+        txStores.set(ledgerId()!, txs().filter((t) => t !== entry));
+        return ok({ outcome: "removed", transactionId: 0 });
+      }
+      if (own.raw === debit && entry.date === input.date) return ok({ outcome: "unchanged", transactionId: entry.id });
+      apply(entry, -1);
+      entry.date = input.date;
+      if (own.raw !== debit) {
+        for (const s of entry.splits) {
+          s.raw = s === own ? debit : -debit;
+          s.reconcile = "none";
+          s.reconcileDate = "";
+        }
+      }
+      apply(entry, 1);
+      return ok({ outcome: "updated", transactionId: entry.id });
+    },
   };
+
+  /** A real account whose opening balance can be read or set (bookkeeping.openingAccount). */
+  function openingAccount(id: number): MockAccount {
+    const account = editable(store(), id);
+    if (account.type !== "asset" && account.type !== "liability") fail("opening_balance_not_allowed", { type: account.type });
+    return account;
+  }
+
+  /** The account's opening balance entry: the earliest two-split transaction against the opening balances account. */
+  function openingEntry(accountId: number): MockTx | undefined {
+    const equity = store().find((a) => a.type === "equity" && a.subtype === "opening_balances");
+    if (!equity) return undefined;
+    return txs()
+      .filter((t) => t.splits.length === 2 && t.splits.some((s) => s.accountId === accountId) && t.splits.some((s) => s.accountId === equity.id))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)[0];
+  }
+
+  /** Whether a transaction is an opening balance (touches the opening balances account). */
+  const isOpening = (t: MockTx) =>
+    t.splits.some((s) => {
+      const a = store().find((x) => x.id === s.accountId);
+      return a?.type === "equity" && a.subtype === "opening_balances";
+    });
 
   interface EntryInput extends PayeeInput {
     kind: string;
@@ -1002,9 +1089,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
     account: (id) => store().find((a) => a.id === id),
     balanceOn: (accountId, date) =>
       txs().reduce((sum, t) => (t.date <= date ? sum + t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) : sum), 0),
+    // An opening balance is never a possible duplicate of a statement line (db.ListManualCandidates).
     entriesOf: (accountId) =>
       txs()
-        .filter((t) => t.splits.some((s) => s.accountId === accountId))
+        .filter((t) => t.splits.some((s) => s.accountId === accountId) && !isOpening(t))
         .map((t) => ({ id: t.id, date: t.date, amount: t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) })),
     linkable: (txId, accountId, amount) => {
       const t = txs().find((x) => x.id === txId);

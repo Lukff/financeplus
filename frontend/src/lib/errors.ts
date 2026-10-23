@@ -47,6 +47,7 @@ const translators: Record<string, Translator> = {
   account_balance_not_zero: () => m.error_account_balance_not_zero(),
   account_has_open_children: () => m.error_account_has_open_children(),
   opening_balance_not_allowed: () => m.error_opening_balance_not_allowed(),
+  opening_balance_reconciled: () => m.error_opening_balance_reconciled(),
   unknown_account_kind: () => m.error_unknown_account_kind(),
   unknown_entry_kind: () => m.error_unknown_entry_kind(),
   amount_not_positive: () => m.error_amount_not_positive(),

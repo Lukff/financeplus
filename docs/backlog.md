@@ -1200,6 +1200,57 @@ Format findings are in `technical-decisions.md` (*Mercado Pago sources*).
 
 ---
 
+### M2-S14: Set or adjust an account's opening balance *(requested addition, 23/10/2026)*
+
+**As** the user, **I want** an easy way to set or fix an account's opening balance at any time,
+even when I gave none when creating the account (or it was wrong), **so that** the balance matches
+the bank without inventing a fake income or expense.
+
+**Acceptance criteria**
+- [x] "Ajustar saldo inicial" is reachable from the account row in Contas, from the register header
+      and from a quiet note next to the register balance of an account without an opening
+      balance (it disappears once one is set; no modal, no nagging).
+- [x] The dialog shows the current opening balance (or that there is none), takes the amount with
+      the create dialog's field and sign convention (what you have; what you owe for cards and
+      loans) and a date (default: the entry's date, else the day before the earliest entry, else
+      today; editable), and previews "O saldo atual passa de X para Y".
+- [x] An existing opening entry is updated in place (amount and date, one write, `change_counter`
+      bumped once, no duplicate); without one it is created exactly as account creation does; zero
+      removes it after a confirmation that says so.
+- [x] The entry stays an opening balance (Equity counterpart): not in "A revisar", not income or
+      spending in the Home figures, not seen by rules or suggestions, and never offered as a possible
+      duplicate of a statement line. Works with many entries and imports and with a date later than
+      other entries (balance as of a date stays consistent; forecasts never count).
+- [x] Refusals with typed errors: reconciled entry (`opening_balance_reconciled`), closed account,
+      group, root, account that is not real, invalid date or amount. Future dates follow the create
+      flow (allowed).
+- [x] Import interplay: the M2-S3 balance comparison uses the adjusted value; import undo is not
+      affected by the opening entry (both tested). "Adjust from the import warning" is an idea, not
+      built.
+- [x] Backend: `bookkeeping.GetOpeningBalance`/`SetOpeningBalance`, `AccountService.OpeningBalance`/
+      `SetOpeningBalance`; table-driven Go tests (create, update, date, zero, signs of asset, card and
+      loan, refusals, cleared mark, not income or expense, balance on date, import comparison, undo,
+      duplicates); integrity check green.
+- [x] Frontend: `OpeningBalanceDialog.svelte`, entry points, mock bindings with the same rules,
+      `errors.ts` + `pt-BR.json`, Vitest for `lib/opening.ts`, Playwright E2E on mock bindings (set
+      on an account created without one, change amount, change date, zero removes, both entry
+      points, keyboard only, hint appearing and disappearing, card sign, reconciled refusal).
+
+**As built (23/10/2026)**
+- Reuses the creation model (no schema change): the opening entry is the posted two-split
+  transaction between the account and the Equity account with `subtype = 'opening_balances'`, found
+  by shape (`db.FindOpeningEntry`, earliest by date and id). Contract and UX decisions are in
+  `technical-decisions.md` (*Opening balance adjustment*).
+- `db.ListManualCandidates` (and the mock import backend) skip transactions touching the opening
+  balances account: without it an opening balance with the same date and amount as a statement line
+  showed as a possible duplicate (the new importer test failed before the change).
+- Reconciled entries are refused outright (no "confirm to un-reconcile" path, unlike the register's
+  edit); cleared ones go back to not cleared when the amount changes.
+
+**Dependencies:** M1-S4, M1-S11, M2-S3, M2-S5.
+
+---
+
 ### M2 definition of done
 
 A month of real Nubank statements (checking account and credit card) is imported with the
@@ -1256,6 +1307,9 @@ the user locally; no real statement enters the repository (real samples live in 
 - Opening the source (license choice, contribution guide for importers).
 - A rule or alias action that proposes the other account for recurring transfers between the
   user's own accounts in the import review (follow-up of M2-S10).
+- Adjust the opening balance from the import review's balance warning: when the statement balance
+  and the account balance differ, offer to set the opening balance so they match (follow-up of
+  M2-S14; the dialog and `AccountService.SetOpeningBalance` already exist).
 
 ---
 
@@ -1304,3 +1358,4 @@ the user locally; no real statement enters the repository (real samples live in 
 | 23/10/2026 | **Rule created from the import review now reaches the other lines of the same review (M2-S8 follow-up).** Root cause: the review kept the plan's per-line proposals and nothing re-ran the rules after `RuleService.Create`, so a new rule only counted from the next `Plan`. Fix: `importers.CategorizeLines` and `ImportService.SuggestLines` (rules and history loaded once; answers per line with the tags, the suggestion and the payee a rule sets); `RuleDialog` `onsaved` in `ImportFlow.svelte` calls `linesToReevaluate` (which lines to send) and `applyReevaluation` (merge) from `lib/importing.ts`. Rules: only lines that will be created as ordinary entries (not duplicates, left out, linked or transfers) and are not the source line; tags still equal to the automatic proposal (none, a history suggestion, an older rule) are replaced by the new proposal (a rule's tag replaces an automatic one of the same tree; tags the user chose never change, and a user choice equal to the proposal counts as automatic); a payee the user did not change takes the payee a rule sets, one the user chose stays (decided per field, so a line with an edited payee but automatic tags still gets the tags); eligibility is checked again when the answer arrives. Feedback: a success toast "Regra aplicada em N outras linhas desta importação" (singular/plural), nothing extra when no other line changed (the "Regra criada" toast stands); the offer stays dismissed for the same description. "A revisar" (`Review.svelte`): its rows' suggestions are computed live from rules and history on every list read, so the dialog's `onsaved` now reloads the list and rows pick up the new rule as a suggestion; the rule tags nothing there by itself. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...` (new `services/suggest_lines_test.go`: order and indexes, no rule then rule, tags, suggestion source, rule payee with name, non-matching line, same answer as `SuggestLine`, empty request, no ledger), `task check` (0 errors, 0 warnings), `task test` (Vitest 216: 9 new cases for which lines are sent, precedence, tree replacement, chosen tags kept, payee rule, stale state, no match), `task e2e` (97 Playwright tests, new `rule-reevaluate.spec.ts`: account sample, edited line untouched and count toast, plural count and no repeated offer, no toast without matches). Not verified: the real Wails window against the Go service; the flow was not looked at by eye in the browser pane beyond the E2E run; "A revisar" has no new E2E (reload on `onsaved` only). Open: the rules see the payee a line has when the rule is saved, not the one a rule payee will give it (a payee-condition rule may match only after the payee is applied). |
 | 23/10/2026 | **Page no longer scrolls out of the window (layout bug).** Root cause: visually hidden `.fp-sr` elements (`position: absolute`, no positioned ancestor) inside the scrolling `<main>` anchored to the viewport, so a long review (the card invoice) made the whole document scrollable (measured on the mock bindings: `documentElement.scrollHeight` 712 vs `clientHeight` 600 at 960x600, 946 vs 800 at 640x800 at 1.5x; `window.scrollBy` moved the page; no horizontal document overflow reproduced in Chromium). Fix: `html`/`body` are `overflow: hidden` + `overscroll-behavior: none`, `.shell` is `height: 100%` + `overflow: hidden`, `main` is `position: relative` + `overscroll-behavior: contain`. New `e2e/layout.spec.ts` (five window sizes/scale factors 1280x720@1, 1600x900@1.25, 1920x1080@1.5, 960x600@1, 640x800@1.5): no document/body scroll, `<main>` has no horizontal overflow, `window.scrollBy` is a no-op, the review action stays inside the window, on Início, Contas, Favorecidos, Importar (empty, review, Histórico, Regras) and the Register. Verified: the new E2E fails without the fix at the small sizes and passes with it, plus the full suites. **Not verified:** the real Wails WebView2 window and a touchpad (rubber-band/overscroll was only reasoned from the CSS, not exercised). |
 | 23/10/2026 | **Tag field: create a tag inside a tree (requested change).** `TagPicker` offers "Criar dentro de uma tag…" (parent step with search and paths, any depth) and typed paths (`Casa > Mercado`, missing segments created), with an explicit swap confirmation when the split already has a tag of the target tree; wording in PT-BR, notice after the swap; `lib/tags.ts` pure helpers; messages `tag_picker_*`. Used everywhere the field allows creating (quick entry and edit, details, batch edit, review list, rule dialog, import review lines). | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...`, `task check` (0 errors, 0 warnings), `task test` (new Vitest cases for path parsing, path planning, swap decision), `task e2e` (new `tags-create-inside.spec.ts`: import review line, register edit with swap and Voltar, typed paths, top-level creation, keyboard-only flow; existing specs unchanged); looked at the list and confirmation in the browser on mock bindings. Not verified: the real Wails window with real bindings; the picker on narrow widths beyond the existing layout. |
+| 23/10/2026 | M2-S14 added and done (requested addition): set or adjust an account's opening balance from Contas, the register header and a quiet register note; `bookkeeping.SetOpeningBalance`/`GetOpeningBalance` and `AccountService` methods over the creation model; opening balances no longer offered as possible duplicates of statement lines. | Verified: `go test ./...` (lifecycle, signs, refusals, cleared mark, not income/expense, balance on date, import comparison, undo, duplicates), Vitest (`lib/opening.ts`, errors), Playwright on mock bindings (`e2e/opening-balance.spec.ts`), `task check`; dialog looked at in Chromium on mock bindings. Not verified: the real Wails window. |

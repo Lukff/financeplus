@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { balanceAfter, canAdjustOpening, dayBefore, defaultOpeningDate, openingChange, todayISO, type OpeningState } from "./opening";
+
+const none: OpeningState = { exists: false, amount: 0, date: "", earliestDate: "" };
+const some: OpeningState = { exists: true, amount: 100000, date: "2026-03-04", earliestDate: "2026-03-05" };
+
+describe("dayBefore", () => {
+  it.each([
+    ["2026-03-05", "2026-03-04"],
+    ["2026-03-01", "2026-02-28"],
+    ["2024-03-01", "2024-02-29"],
+    ["2026-01-01", "2025-12-31"],
+  ])("%s → %s", (iso, want) => expect(dayBefore(iso)).toBe(want));
+});
+
+describe("defaultOpeningDate", () => {
+  it("keeps the existing entry's date", () => expect(defaultOpeningDate(some, "2026-10-23")).toBe("2026-03-04"));
+  it("proposes the day before the earliest entry", () =>
+    expect(defaultOpeningDate({ ...none, earliestDate: "2026-01-01" }, "2026-10-23")).toBe("2025-12-31"));
+  it("falls back to today", () => expect(defaultOpeningDate(none, "2026-10-23")).toBe("2026-10-23"));
+});
+
+describe("balanceAfter", () => {
+  it("adds a new opening balance", () => expect(balanceAfter(-5000, none, 100000)).toBe(95000));
+  it("replaces the current one", () => expect(balanceAfter(95000, some, 120000)).toBe(115000));
+  it("removes it", () => expect(balanceAfter(95000, some, 0)).toBe(-5000));
+});
+
+describe("openingChange", () => {
+  it.each<[OpeningState, number, string, string]>([
+    [none, 0, "2026-01-01", "none"],
+    [none, 500, "2026-01-01", "create"],
+    [some, 0, "2026-03-04", "remove"],
+    [some, 100000, "2026-03-04", "none"],
+    [some, 100000, "2026-03-07", "update"],
+    [some, 1, "2026-03-04", "update"],
+  ])("%o %d %s → %s", (state, amount, date, want) => expect(openingChange(state, amount, date)).toBe(want));
+});
+
+describe("canAdjustOpening", () => {
+  const base = { type: "asset", root: false, placeholder: false, closed: false };
+  it("allows open real accounts", () => {
+    expect(canAdjustOpening(base)).toBe(true);
+    expect(canAdjustOpening({ ...base, type: "liability" })).toBe(true);
+  });
+  it("refuses the rest", () => {
+    expect(canAdjustOpening(null)).toBe(false);
+    expect(canAdjustOpening({ ...base, type: "income" })).toBe(false);
+    expect(canAdjustOpening({ ...base, root: true })).toBe(false);
+    expect(canAdjustOpening({ ...base, placeholder: true })).toBe(false);
+    expect(canAdjustOpening({ ...base, closed: true })).toBe(false);
+  });
+});
+
+it("todayISO pads", () => expect(todayISO(new Date(2026, 0, 5))).toBe("2026-01-05"));

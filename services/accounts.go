@@ -127,6 +127,75 @@ func (s *AccountService) Create(in NewAccountInput) (int64, error) {
 	return bookkeeping.CreateAccount(context.Background(), conn, n)
 }
 
+// OpeningBalanceView is an account's opening balance as the adjust dialog shows it (M2-S14).
+type OpeningBalanceView struct {
+	AccountID int64 `json:"accountId"`
+	// Exists is false when the account has no opening balance; transactionId, amount, date and
+	// reconciled are then zero values.
+	Exists        bool  `json:"exists"`
+	TransactionID int64 `json:"transactionId"`
+	// Amount is in centavos, natural terms (what you hold or owe).
+	Amount int64  `json:"amount"`
+	Date   string `json:"date"` // YYYY-MM-DD
+	// Reconciled: the entry is reconciled with a statement and cannot be adjusted.
+	Reconciled bool `json:"reconciled"`
+	// EarliestDate is the date of the earliest other posted entry of the account, "" when none.
+	EarliestDate string `json:"earliestDate"`
+	// Balance is the account's current balance in centavos (natural terms), as in the tree.
+	Balance int64 `json:"balance"`
+}
+
+// OpeningBalance returns the opening balance of a real account, or that it has none.
+func (s *AccountService) OpeningBalance(accountID int64) (OpeningBalanceView, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return OpeningBalanceView{}, err
+	}
+	o, err := bookkeeping.GetOpeningBalance(context.Background(), conn, accountID)
+	if err != nil {
+		return OpeningBalanceView{}, err
+	}
+	return OpeningBalanceView{
+		AccountID: o.AccountID, Exists: o.Exists, TransactionID: o.TransactionID, Amount: o.Amount, Date: o.Date,
+		Reconciled: o.Reconciled, EarliestDate: o.EarliestDate, Balance: o.Balance,
+	}, nil
+}
+
+// OpeningBalanceInput sets an account's opening balance.
+type OpeningBalanceInput struct {
+	AccountID int64 `json:"accountId"`
+	// Amount is in centavos, natural terms; 0 removes the opening balance.
+	Amount int64  `json:"amount"`
+	Date   string `json:"date"` // YYYY-MM-DD
+	// OpeningDescription and OpeningAccountName are used only when the entry (or the opening
+	// balances account) is created, so the frontend supplies them in the user's language.
+	OpeningDescription string `json:"openingDescription"`
+	OpeningAccountName string `json:"openingAccountName"`
+}
+
+// OpeningBalanceResult reports what SetOpeningBalance did.
+type OpeningBalanceResult struct {
+	// Outcome is created | updated | removed | unchanged.
+	Outcome       string `json:"outcome"`
+	TransactionID int64  `json:"transactionId"`
+}
+
+// SetOpeningBalance sets, changes or removes (amount 0) an account's opening balance.
+func (s *AccountService) SetOpeningBalance(in OpeningBalanceInput) (OpeningBalanceResult, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return OpeningBalanceResult{}, err
+	}
+	r, err := bookkeeping.SetOpeningBalance(context.Background(), conn, bookkeeping.OpeningBalanceInput{
+		AccountID: in.AccountID, Amount: in.Amount, Date: in.Date,
+		Description: in.OpeningDescription, OpeningAccountName: in.OpeningAccountName,
+	})
+	if err != nil {
+		return OpeningBalanceResult{}, err
+	}
+	return OpeningBalanceResult{Outcome: r.Outcome, TransactionID: r.TransactionID}, nil
+}
+
 // Rename renames an account. Root accounts are fixed.
 func (s *AccountService) Rename(id int64, name string) error {
 	conn, err := s.session.DB()

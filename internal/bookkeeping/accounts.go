@@ -176,7 +176,10 @@ func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, 
 		if opening == 0 {
 			return nil
 		}
-		return postOpeningBalance(ctx, tx, in, info.typ, id, opening)
+		_, err = postOpeningBalance(ctx, tx, openingText{
+			Date: in.OpeningDate, Description: in.OpeningDescription, AccountName: in.OpeningAccountName,
+		}, info.typ, id, opening)
+		return err
 	})
 	if err != nil {
 		return 0, err
@@ -230,42 +233,57 @@ func resolveParent(ctx context.Context, tx *sql.Tx, in NewAccount, info kindInfo
 	})
 }
 
-// postOpeningBalance records the opening balance of a new account against Equity.
-func postOpeningBalance(ctx context.Context, tx *sql.Tx, in NewAccount, typ string, accountID, natural int64) error {
+// openingText is what an opening balance entry is written with: its date and the user-language
+// texts (the entry's description and the name of the opening balances account, used only when
+// that account is created).
+type openingText struct {
+	Date        string
+	Description string
+	AccountName string
+}
+
+// openingDebit is the raw amount of the account's split for a natural opening balance: an asset
+// holds its balance as a debit, a liability as a credit.
+func openingDebit(typ string, natural int64) int64 {
+	if typ == TypeLiability {
+		return -natural
+	}
+	return natural
+}
+
+// postOpeningBalance records the opening balance of an account against the opening balances
+// account (created on demand) and returns the new transaction id.
+func postOpeningBalance(ctx context.Context, tx *sql.Tx, in openingText, typ string, accountID, natural int64) (int64, error) {
 	equity, found, err := db.FindOpeningAccount(ctx, tx)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !found {
-		name, err := cleanAccountName(in.OpeningAccountName)
+		name, err := cleanAccountName(in.AccountName)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		root, err := db.RootAccountID(ctx, tx, TypeEquity)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		taken, err := db.SiblingNameTaken(ctx, tx, &root, name, 0)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if taken {
-			return ErrAccountNameTaken.With("name", name)
+			return 0, ErrAccountNameTaken.With("name", name)
 		}
 		if equity, err = db.InsertAccount(ctx, tx, db.NewAccountRow{
 			ParentID: &root, Name: name, Type: TypeEquity, Subtype: db.OpeningBalancesSubtype,
 		}); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	// An asset holds its balance as a debit; a liability, as a credit.
-	debit := natural
-	if typ == TypeLiability {
-		debit = -natural
-	}
+	debit := openingDebit(typ, natural)
 	txIn := TransactionInput{
-		Date:        in.OpeningDate,
-		Description: in.OpeningDescription,
+		Date:        in.Date,
+		Description: in.Description,
 		Status:      StatusPosted,
 		Splits: []SplitInput{
 			{AccountID: accountID, Amount: Amt(debit)},
@@ -273,10 +291,9 @@ func postOpeningBalance(ctx context.Context, tx *sql.Tx, in NewAccount, typ stri
 		},
 	}
 	if err := validate(txIn); err != nil {
-		return err
+		return 0, err
 	}
-	_, err = postInTx(ctx, tx, txIn)
-	return err
+	return postInTx(ctx, tx, txIn)
 }
 
 // RenameAccount renames an account. Root accounts are fixed.

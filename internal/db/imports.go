@@ -318,7 +318,9 @@ type ManualCandidate struct {
 
 // ListManualCandidates returns the posted transactions with a split on the account, dated in
 // [from, to], that no 'created' line of an import into that account points to, with their net
-// amount on the account, ordered by date and id. Forecast entries are left out.
+// amount on the account, ordered by date and id. Forecast entries are left out, and so are
+// opening balances (transactions touching the opening balances account): no statement line is
+// one.
 func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from, to string) ([]ManualCandidate, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT t.id, t.date, SUM(s.amount), t.description
@@ -328,6 +330,9 @@ func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from,
 		       SELECT 1 FROM import_lines l JOIN import_batches b ON b.id = l.batch_id
 		       WHERE l.transaction_id = t.id AND l.outcome = 'created' AND b.account_id = ?
 		         AND b.undone_at IS NULL)
+		   AND NOT EXISTS (
+		       SELECT 1 FROM splits o JOIN accounts oa ON oa.id = o.account_id
+		       WHERE o.transaction_id = t.id AND oa.type = 'equity' AND oa.subtype = '`+OpeningBalancesSubtype+`')
 		 GROUP BY t.id
 		 ORDER BY t.date, t.id`, accountID, from, to, accountID)
 	if err != nil {

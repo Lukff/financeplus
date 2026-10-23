@@ -89,3 +89,41 @@ func TestAccountServiceFlowInsideAnOpenLedger(t *testing.T) {
 		t.Errorf("payload = %+v", got)
 	}
 }
+
+func TestAccountServiceOpeningBalance(t *testing.T) {
+	ctx := context.Background()
+	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
+	t.Cleanup(func() { session.Close() })
+	entry, err := session.Manager().Create(ctx, "Ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.Open(ctx, entry.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	svc := NewAccountService(session)
+	card, err := svc.Create(NewAccountInput{Name: "Cartão", Kind: "credit_card", GroupName: "Cartões"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o, err := svc.OpeningBalance(card); err != nil || o.Exists || o.Balance != 0 {
+		t.Fatalf("none yet: %+v %v", o, err)
+	}
+	in := OpeningBalanceInput{AccountID: card, Amount: 45000, Date: "2026-09-30", OpeningDescription: "Saldo inicial", OpeningAccountName: "Saldos iniciais"}
+	r, err := svc.SetOpeningBalance(in)
+	if err != nil || r.Outcome != "created" || r.TransactionID == 0 {
+		t.Fatalf("set: %+v %v", r, err)
+	}
+	o, err := svc.OpeningBalance(card)
+	if err != nil || !o.Exists || o.Amount != 45000 || o.Balance != 45000 || o.Date != "2026-09-30" {
+		t.Fatalf("read: %+v %v", o, err)
+	}
+	in.Amount = 0
+	if r, err := svc.SetOpeningBalance(in); err != nil || r.Outcome != "removed" {
+		t.Fatalf("remove: %+v %v", r, err)
+	}
+	in.Amount, in.Date = 100, "2026-13-01"
+	if _, err := svc.SetOpeningBalance(in); ToPayload(err).Code != "invalid_date" {
+		t.Errorf("bad date payload: %+v", ToPayload(err))
+	}
+}

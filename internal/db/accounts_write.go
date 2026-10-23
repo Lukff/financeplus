@@ -206,3 +206,61 @@ func FindOpeningAccount(ctx context.Context, q Querier) (int64, bool, error) {
 	}
 	return id, true, nil
 }
+
+// OpeningEntry is an account's opening balance as stored: a posted transaction with exactly two
+// splits, one on the account and one on the opening balances account.
+type OpeningEntry struct {
+	TransactionID  int64
+	Date           string
+	Time           *string
+	Description    string
+	Notes          string
+	AccountSplitID int64
+	// Amount is the raw amount of the account's split (debits positive).
+	Amount         int64
+	ReconcileState string // of the account's split
+	EquitySplitID  int64
+}
+
+// FindOpeningEntry returns the opening balance entry of an account against the opening balances
+// account openingID: the earliest (date, id) posted transaction made of exactly those two splits.
+// Forecast entries are never an opening balance.
+func FindOpeningEntry(ctx context.Context, q Querier, accountID, openingID int64) (OpeningEntry, bool, error) {
+	var (
+		e  OpeningEntry
+		tm sql.NullString
+	)
+	err := q.QueryRowContext(ctx,
+		`SELECT t.id, t.date, t.time, t.description, t.notes, a.id, a.amount, a.reconcile_state, o.id
+		 FROM transactions t
+		 JOIN splits a ON a.transaction_id = t.id AND a.account_id = ?
+		 JOIN splits o ON o.transaction_id = t.id AND o.account_id = ?
+		 WHERE t.status = 'posted' AND a.amount IS NOT NULL
+		   AND (SELECT COUNT(*) FROM splits x WHERE x.transaction_id = t.id) = 2
+		 ORDER BY t.date, t.id LIMIT 1`, accountID, openingID).
+		Scan(&e.TransactionID, &e.Date, &tm, &e.Description, &e.Notes, &e.AccountSplitID, &e.Amount,
+			&e.ReconcileState, &e.EquitySplitID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return OpeningEntry{}, false, nil
+	}
+	if err != nil {
+		return OpeningEntry{}, false, fmt.Errorf("find opening entry of account %d: %w", accountID, err)
+	}
+	if tm.Valid {
+		e.Time = &tm.String
+	}
+	return e, true, nil
+}
+
+// EarliestEntryDate returns the date of the account's earliest posted transaction other than
+// exceptTx (0 excludes nothing), or "" when there is none. Forecast entries are left out.
+func EarliestEntryDate(ctx context.Context, q Querier, accountID, exceptTx int64) (string, error) {
+	var d sql.NullString
+	err := q.QueryRowContext(ctx,
+		`SELECT MIN(t.date) FROM transactions t JOIN splits s ON s.transaction_id = t.id
+		 WHERE s.account_id = ? AND t.status = 'posted' AND t.id <> ?`, accountID, exceptTx).Scan(&d)
+	if err != nil {
+		return "", fmt.Errorf("earliest entry of account %d: %w", accountID, err)
+	}
+	return d.String, nil
+}
