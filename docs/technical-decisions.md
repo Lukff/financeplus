@@ -53,11 +53,12 @@
 - **Encryption of sync snapshots: `filippo.io/age`** with a passphrase (scrypt) recipient
   *(Proposed)*. Small, audited, simple API, streams large files. Alternative: stdlib AES-GCM +
   Argon2id from `golang.org/x/crypto`, at the cost of designing the file format ourselves.
-- **OFX parsing: `github.com/aclindsa/ofxgo`** *(Proposed)*, supports OFX 1.x (SGML) and 2.x
-  (XML). Brazilian banks often emit non-conforming OFX (encoding, missing closing tags), so the
-  generic OFX importer pre-normalizes the file and falls back to a tolerant parser if needed.
-- **Text encodings:** `golang.org/x/text/encoding` to read Windows-1252/ISO-8859-1 statement
-  files *(Proposed)*.
+- **OFX parsing: own stdlib tolerant scanner** *(Accepted 22/10/2026, M2-S2; replaces the
+  proposed `aclindsa/ofxgo`)*. One tag tokenizer serves OFX 1.x (SGML) and 2.x (XML): unclosed
+  tags, CRLF/LF, trailing spaces, BOM and vendor extensions (`BALLIST`) need no pre-pass or
+  fallback, and no dependency is added.
+- **Text encodings:** stdlib only. UTF-8, Windows-1252 and ISO-8859-1 are decoded by small
+  built-in tables (`golang.org/x/text` not needed) *(Accepted 22/10/2026, M2-S2)*.
 - **External dependencies only with justification**; each new one is recorded here.
 
 ## Frontend stack
@@ -117,8 +118,8 @@
   `bookkeeping.CheckIntegrity` returns the issues found. Schema v1 additions to the sketch:
   `tag_groups.kind` (`category` | `custom`, the seeded group is found by kind, so renaming it
   is safe), `tags` carry `UNIQUE (id, group_id)` plus a composite foreign key so a child tag
-  is in its parent's group, and the `Assets`, `Liabilities` and `Equity` roots are
-  placeholders. Tables for later milestones (import, schedules, cards, budgets, rules) and
+  is in its parent's group *(both removed by migration `00010`, M2-S11: there are no groups)*,
+  and the `Assets`, `Liabilities` and `Equity` roots are placeholders. Tables for later milestones (import, schedules, cards, budgets, rules) and
   their `transactions` columns arrive in their own migrations.
 - **Mock bindings for browser runs** *(M1-S3)*: the frontend imports the Wails services through the
   `$bindings` alias. `VITE_MOCK_BINDINGS=1` points it at `frontend/src/mocks/services.ts`
@@ -259,7 +260,8 @@ docs/
   splits and no children (no cascade). Names: trimmed, 80 characters, unique among siblings ignoring
   case. All operations run through one `inTx` helper that bumps `change_counter`.
 - **Screen.** Plain view: "O que eu tenho" and "O que eu devo" with the tree inside; advanced mode
-  adds the other roots with their accounting terms and the hint that categories are tags. Hidden and
+  adds the other roots with their accounting terms and the hint that what spending is for is told
+  with tags (worded "categories are tags" before M2-S11). Hidden and
   closed accounts show only with "Mostrar ocultas e encerradas". One edit dialog covers rename, move,
   hide, placeholder, close and a separate delete confirmation.
 - **Two deliberate simplifications of the design system** until a screen needs more: `Select` is a
@@ -322,32 +324,109 @@ docs/
   `Expenses` roots are **not** placeholders: they receive splits directly; subaccounts under them
   are optional and expected to be few.
 
-### Categorization through tags *(Decided)*
+### Tags *(Decided; revised in M2-S11: tags only, one per tree)*
 
-- Accounts model real things; **tags categorize**. Categories are tags in the exclusive
-  *Category* group.
-- **Exclusivity:** for exclusive groups, at most one tag of the group per split. Enforced in the
-  domain layer and in the schema with `split_tags.group_id` (copied from the tag) plus a partial
-  unique index `UNIQUE (split_id, group_id) WHERE exclusive_group = 1`, where
-  `exclusive_group` is also denormalized into `split_tags` and kept in sync by the domain layer
-  when a group's flag changes (changing a group to exclusive is refused while conflicts exist).
-- **Tag tree** stays inside one group (`CHECK`/domain rule: a child has its parent's group).
-  Subtree queries use recursive CTEs (`WITH RECURSIVE`), which are portable SQLite SQL.
+- Accounts model real things; **tags classify**, and nothing else does: there are **no
+  categories, no tag groups and no exclusive groups** (removed in M2-S11, migration `00010`; the
+  earlier model had an exclusive *Category* group plus custom groups).
+- **Tag trees:** a tag may have a parent (`tags.parent_id`); each top-level tag is the **root** of
+  a tree. Subtree queries use recursive CTEs (`WITH RECURSIVE`), which are portable SQLite SQL.
+  Top-level names are unique across the ledger and child names among siblings, ignoring case
+  (`tags_sibling_name` on `(COALESCE(parent_id, 0), name NOCASE)`; `tag_name_taken`).
+- **One tag per tree on a split:** a split carries any number of tags, but at most one per tree
+  (same root ancestor: parent and child, siblings and cousins all conflict); tags of different
+  trees combine freely. Enforced in `internal/bookkeeping` on every write path that sets tags
+  (`checkTagSet` / `resolveSplitTags`: entries create and edit, split editor, `ReplaceSplitTags`,
+  batch edit, import commit, rules apply, the to-review `SetTags`), refused with
+  **`tag_same_tree`** (params `tag_id`, `other_tag_id`, `root_tag_id`). The schema cannot see a
+  tag's root, so it is **not** a constraint: denormalizing the root into `split_tags` would need
+  syncing on every move, so instead the **integrity check** reports any split with two tags of one
+  tree (`split_tags_same_tree`, id = the split). `split_tags` is just `(split_id, tag_id)`
+  (`CASCADE` from the split, `RESTRICT` from the tag).
+- **Moving a tag** (`MoveTag`, with its subtree) into another tree is refused with
+  **`tag_move_conflicts`** (params `tag_id`, `parent_id`, `splits`: how many splits carry a tag of
+  the moved subtree and a tag of the destination tree) until the user fixes those splits; moving
+  inside its tree or to the top level never conflicts. Rules are not checked on a move: their
+  evaluation drops the later tag of a tree (see *Categorization*). An import undo that restores a
+  linked split's previous tags keeps the first (lowest id) of a tree if a move made two of them.
 - **Which splits get tags:** the UI tags the `Income`/`Expenses` side of a transaction; transfers
-  between real accounts normally carry no category. Any split can be tagged in advanced mode.
-- **Color slots:** a new top-level tag of the Category group gets the lowest free slot of 1 to 8
-  among the group's top-level tags; when all eight are taken, the least-used slot (lowest on
-  ties), so colors repeat evenly instead of failing. Top-level tags of custom groups stay
-  uncolored unless the user picks a slot. A tag moved under another parent loses its own slot
-  (it inherits); one moved to the top level gets a slot by the same rule.
-- **Entry tags:** a simple entry's tags go on the `Income`/`Expenses` split (transfers take none;
-  an edit that turns an entry into a transfer drops them). On edit, omitting the tag fields keeps
-  the current tags; sending them replaces all. Deleting a tag in use needs an explicit
-  "remove from splits"; a tag with children cannot be deleted. Hidden tags stay on their splits.
-- **Reports and budgets** aggregate splits on `Income`/`Expenses` accounts by tag. Totals by a
-  non-exclusive group may overlap; the UI says so on those views.
-- **Uncategorized:** splits on `Income`/`Expenses` with no tag from the *Category* group,
-  surfaced by a query used in reports, import review and a to-review list.
+  between real accounts normally carry none. Any split can be tagged in advanced mode.
+- **Color slots:** every new top-level tag gets the lowest free slot of 1 to 8 among the
+  top-level tags (or the one chosen); when all eight are taken, the least-used slot (lowest on
+  ties), so colors repeat evenly instead of failing. Slot 0 clears a top-level tag's color.
+  Children inherit their root's. A tag moved under another parent loses its own slot (it
+  inherits); one moved to the top level gets a slot by the same rule.
+- **Entry tags:** a simple entry's tags (`tagIds`) go on the `Income`/`Expenses` split (transfers
+  take none; an edit that turns an entry into a transfer drops them). On edit, omitting `tagIds`
+  keeps the current tags; sending an array replaces all (`[]` clears). Deleting a tag in use needs
+  an explicit "remove from splits"; a tag with children cannot be deleted. Hidden tags stay on
+  their splits.
+- **Reports and budgets** aggregate splits on `Income`/`Expenses` accounts by tag. Within one tree
+  a split counts once; totals across trees may overlap and the UI says so on those views.
+- **Untagged** (what "uncategorized" used to be): a posted transaction with an `Income`/`Expenses`
+  split that has **no tags at all** (`db.untaggedSplit`). It defines the to-review list, its count
+  (`ReviewCount` = `UntaggedCount`, the Início card) and the register's "Sem tags" filter
+  (`RegisterFilter.Untagged`), so they always agree.
+- **One multi-tag field everywhere (UX, M2-S11).** Wherever tags are edited (quick entry, split
+  editor, register filter, batch edit, to-review list, rule dialog, import review) the app uses the
+  single `TagPicker` component, shown as chips plus an "Adicionar" opener with a search box that
+  can also create a top-level tag from the typed name. With `multiple` it holds any number of
+  tags, **never two of one tree**: the picker compares `rootId` (`lib/tags.ts`: `treeConflict`,
+  `addToSelection`) and shows every tag of an already used tree as disabled (`aria-disabled`,
+  "mesma árvore de <tag>"); choosing one anyway keeps the selection and shows the hint "Só uma
+  tag por árvore: já tem “<caminho>”. Tire-a para escolher outra." (`data-testid`
+  `tag-picker-notice`). To swap a tag for another of its tree the user removes the chip first (in
+  batch edit: "Tirar tags" in the same edit). The backend refusals are translated as well
+  (`tag_same_tree`, `tag_move_conflicts`, `batch_tag_same_tree`, `rule_tag_same_tree`,
+  `review_no_tags`, `import_counterpart_with_payee_or_tags`). The single-valued use (register tag
+  filter, which includes descendants) has no tree rule to apply. A picker inside a dialog stays
+  open after a pick (it is multi-valued): Esc closes the list, not the dialog. The register's
+  "Tags" column and the transaction details list every tag of a transaction; the "Sem tags" chip
+  marks a transaction with an untagged `Income`/`Expenses` split. The to-review list adds tags with
+  "Adicionar tags" plus "Salvar" (one or more per row, or for the selection); accepting a
+  suggestion adds its single tag. The Tags screen is one tree (create a top-level tag, add a
+  subtag, rename, recolor, move, hide, delete); there is no merge operation in the service.
+- **Unaffected by M2-S11:** sync (whole-file snapshots), ledgers, accounts, payees, aliases,
+  reconciliation and the importers' parsing do not know about tags; only the tables above, the
+  rules and the import records changed.
+- **Service contract after M2-S11** (Wails bindings; JSON names):
+  - `TagService`: `List()` returns `TagNode[]`, the top-level tags (by name) with `children`
+    recursively (no groups); `TagRef` and `TagNode` lose `groupId` and gain `rootId`;
+    `NewTagInput` is `{parentId, name, colorSlot}`; `CreateGroup`, `RenameGroup`,
+    `SetGroupExclusive`, `DeleteGroup` are gone; `Uncategorized(limit, offset)` is
+    `Untagged(limit, offset)` returning `UntaggedPage{items: UntaggedItem[], total}`;
+    `SetTagColor(id, 0)` clears a color; `MoveTag` may fail with `tag_move_conflicts`.
+  - `EntryInput`: `categoryTagId` + `otherTagIds` become one `tagIds` (null/omitted = leave alone
+    on edit, array replaces).
+  - `TransactionService`: `SplitDetail.categoryTag` + `otherTags` become `tags: TagRef[]` (by
+    path); `SplitInput.categoryTagId` + `otherTagIds` become `tagIds`.
+  - `RegisterService`: `RegisterEntry.categoryTag`, `categoryMultiple`, `otherTags` become
+    `tags: TagRef[]` (distinct tags of all splits, by path); `uncategorized` becomes `untagged`
+    on the entry and on `RegisterQuery`.
+  - `BatchService`: `BatchChangesInput.category` (and `BatchCategory`) is gone, only
+    `addTagIds` / `removeTagIds` (swap a tag for another of its tree by removing the old one in
+    the same call); `batch_tag_exclusive` is `batch_tag_same_tree`.
+  - `ReviewService`: `SetCategory(ids, tagId)` is `SetTags(ids, tagIds)`; `SetCategories` is
+    `SetTagsEach(assignments)` with `ReviewAssignment{transactionId, tagIds}`; new code
+    `review_no_tags` (param `transaction_id`).
+  - `HomeService`: `uncategorizedCount`, `uncategorizedAccountId`, `uncategorizedInAccount`
+    become `untaggedCount`, `untaggedAccountId`, `untaggedInAccount`.
+  - `RuleService`: `RuleActions` is `{tagIds, payeeId}` (no `categoryTagId`);
+    `RuleApplication.categoryTagId` is gone (all in `tagIds`); `RuleApplyPreview.uncategorized`
+    is `untagged`; `ApplyToUncategorized` is `ApplyToUntagged`; problem `category_tag_missing` and
+    code `rule_category_tag_invalid` are gone; `rule_tag_exclusive` is `rule_tag_same_tree`.
+  - `ImportService`: `ImportRuleProposal.tagIds` no longer puts a category first (rule order);
+    `ImportSuggestion.tagId` is the single most likely tag; `SuggestLine` returns
+    `ImportLineProposals` (was `ImportLineCategories`, same fields);
+    `import_counterpart_with_category` is `import_counterpart_with_payee_or_tags`.
+  - `ImportHistoryService`: the undo preview's `categorized` is `retagged`, and so is the param of
+    `import_undo_needs_confirmation`.
+  - Error codes removed: `tag_group_not_found`, `tag_group_name_empty`, `tag_group_name_taken`,
+    `tag_group_is_category`, `tag_group_conflicts`, `tag_group_not_empty`, `tag_wrong_group`,
+    `tag_exclusive_violation`, `tag_not_category`, `tag_is_category`, `batch_tag_exclusive`,
+    `rule_category_tag_invalid`, `rule_tag_exclusive`. Added: `tag_same_tree`,
+    `tag_move_conflicts`, `batch_tag_same_tree`, `rule_tag_same_tree`, `review_no_tags`, and the
+    integrity issue `split_tags_same_tree`.
 
 ### Database constraints *(Decided, from `finances-core`/`financemin`)*
 
@@ -389,12 +468,12 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
 | `accounts` | Tree (`parent_id`), `type` (asset/liability/income/expense/equity), `subtype` (bank, cash, credit_card, investment, loan, receivable...), placeholder, hidden, closed, card settings (closing/due day) |
 | `transactions` | Date, description, `payee_id`, notes, `status` (posted / forecast), `import_batch_id`, `schedule_id`, `installment_plan_id`, `statement_id` |
 | `splits` | `transaction_id`, `account_id`, `amount`, `currency`, memo, reconcile state + date |
-| `tag_groups` | Name, `exclusive` flag, sort order. Seeded with an exclusive *Category* group |
-| `tags` | `group_id`, `parent_id` (tree within the same group), name, `color_slot` (1 to 8, top-level tags only; children inherit), icon, hidden |
-| `split_tags` | `split_id`, `tag_id`, `group_id` (denormalized to enforce exclusivity) |
+| `tags` | `parent_id` (trees; `RESTRICT`), name (unique among siblings, top level included, ignoring case), `color_slot` (1 to 8, top-level tags only; children inherit), icon, hidden. No groups since migration `00010` |
+| `split_tags` | `split_id` (`CASCADE`), `tag_id` (`RESTRICT`); at most one tag per tree per split, enforced in the domain and reported by the integrity check |
 | `payees` | Normalized counterparties, with aliases from raw statement descriptions. Names are unique ignoring case and accents; the check runs in Go (`internal/textfold`) because SQLite's `NOCASE` and `LIKE` fold only ASCII, so the unique `NOCASE` index is only the second line of defense |
-| `import_batches`, `import_lines` | Each import, the raw normalized lines, fingerprint, outcome (created / matched / duplicate / skipped) |
-| `categorization_rules` | Conditions (field, operator, value), actions (category tag, other tags, payee, optional counterpart account), priority, enabled |
+| `import_batches`, `import_lines` | Each import, the raw normalized lines, fingerprint, outcome (created / duplicate / skipped); `import_lines.assigned_payee_id` is the payee and `import_line_tags` the tags the import gave the created transaction (the undo compares against them, so neither counts as a later edit); `suggested_tag_id` (`ON DELETE SET NULL`), `suggestion_source` (`rule` / `payee` / `history`) and `suggestion_confidence` (`high` / `low`) record the tag suggested for a created line (migration `00008`, for the to-review list); `assigned_counterpart_account_id` (`ON DELETE SET NULL`, migration `00009`) is the other account of a line the review made a transfer between the user's own accounts |
+| `payee_aliases` | Text pattern (stored normalized), `match_type` (`equals` / `starts_with` / `contains`), `payee_id` (`RESTRICT`), optional `created_from_batch_id`; unique on (pattern, match type) |
+| `categorization_rules`, `categorization_rule_tags` | One row per rule (migration `00007`): name, `priority` (1 first, kept dense), `enabled`, `continue_matching`; optional conditions as columns, ANDed: `description_op` (`contains` / `starts_with` / `equals`) + `description_value`, `payee_id`, `amount_min` / `amount_max` (absolute centavos, inclusive), `direction` (`in` / `out`), `account_id` (the line's real account); actions: the tags in `categorization_rule_tags` (at most one per tree) and `set_payee_id` (`category_tag_id` was dropped by migration `00010`, its value moved into the rule's tags). The tag, payee and account references have **no foreign key** on purpose: deleting them is never blocked by a rule and never drops it; the rule is shown as broken and skipped (ids are `AUTOINCREMENT`, never reused). The counterpart-account action is not built (not needed so far) |
 | `scheduled_transactions` | Template splits + recurrence rule, next due date, end condition |
 | `card_statements` | Card account, period start/end, closing date, due date, status, payment transaction |
 | `installment_plans` | Original purchase, total, count, first statement |
@@ -444,6 +523,88 @@ diverges from the statement. Confirm before M4.
   identical legitimate charges, and the fingerprint is stored on every `import_lines` row. A line
   with no exact match but a manual transaction in the same account (same amount, date within 3
   days) is a *possible duplicate*, skipped by default.
+- **Import pipeline** *(Decided, M2-S3)*: `importers.Plan` only reads; `importers.Commit` writes
+  through `bookkeeping.WriteImport` (one DB transaction, one `change_counter` bump; transactions
+  only via `PostImported` / `LinkTransfer`) and re-plans inside it, refusing with
+  `import_plan_stale` if any line's classification changed. Line statuses: `new` (default
+  create), `duplicate` (never created), `possible_duplicate` (default skip, may be forced),
+  `transfer_pair` (default create, may be linked or skipped). Exact duplicates compare with the
+  account's `import_lines` whose outcome is `created`: lines sharing a (`FITID`, date, amount) key
+  are matched by their occurrence in the file (the n-th is a duplicate only if the account has
+  n+1 of them); lines without `FITID` by fingerprint. "Manual" for possible duplicates means *not
+  created by an import into this account* (posted only, net amount on the account, closest date
+  then oldest, each transaction claimed by one line), so a payment that another account's import
+  created and the user already turned into a transfer here is caught too. A transfer pair is a
+  line whose `FITID` and opposite amount match a `created` line of another account whose
+  transaction is still a plain two-split posted transaction against Income/Expenses; linking
+  moves that split to the target account (tags dropped), and the line is recorded `created`
+  pointing to the earlier transaction (a linked line is one whose transaction's
+  `import_batch_id` is another batch; the undo reverts the link instead of deleting it, see
+  *Import undo*). Skipped
+  possible duplicates keep a link to the entry they looked like. The balance check is raw
+  centavos (the statement's own sign for banks and cards) on `DTASOF`, projected in `Plan` and
+  measured in `Commit`; information only. Target accounts must be real, open, non-placeholder;
+  bank statements expect an asset of subtype `bank`/`savings`, card statements a liability of
+  subtype `credit_card`, otherwise `import_account_kind_mismatch` unless confirmed. Only `BRL`
+  statements (or no currency) are accepted.
+- **Remembered external account** *(M2-S3, migration `00004`)*: `import_account_refs (source,
+  account_id, external_account_id, updated_at)`, one row per source and account, upserted on
+  every commit; the suggestion is the newest account with the file's identifier, unless closed
+  or placeholder. `ON DELETE CASCADE` from accounts: it is a hint, not history.
+- **Import service** *(M2-S3)*: `ImportService.Read(data, fileName)` (detect, parse, suggest the
+  account), `Plan(ImportRequest)` and `Commit(ImportCommitRequest)`, file passed as bytes
+  (base64 in JSON) with every call; stateless, like reconciliation. Decisions are
+  `{index, action}` with actions `create` / `skip` / `link`. New error codes:
+  `import_unknown_format`, `import_account_not_found`, `import_account_not_real`,
+  `import_account_placeholder`, `import_account_closed`, `import_account_kind_mismatch`,
+  `import_unsupported_currency`, `import_no_lines`, `import_invalid_line`,
+  `import_invalid_decision`, `import_plan_stale`, `import_transfer_not_eligible` (and, with
+  M2-S10, the `import_counterpart_*` codes below).
+- **Import undo** *(Decided, M2-S5, migration `00005`)*: a batch is undone once, as a whole, by
+  `bookkeeping.UndoImport` (one write transaction, one `change_counter` bump): the transactions
+  with its `import_batch_id` are deleted, the transfer links it made are reverted (the moved split
+  goes back to the account and tags recorded in `import_line_links` / `import_line_link_tags` at
+  link time, or to the Income/Expenses root without tags when there is no record), its lines stay
+  with their outcomes and lose their transaction link, and `import_batches.undone_at` is set.
+  Deduplication, transfer pairs, manual candidates and the same-file note ignore lines of undone
+  batches, so the same file imports again. Refused when a split of the batch (or the moved split
+  of a link) is reconciled (`import_undo_reconciled`), or while a later active batch linked one of
+  its transactions (`import_undo_linked_later`); warns, and needs `confirm`, when transactions were
+  edited (header, amount or parts differ from the line), retagged (tags other than those the
+  import gave, param `retagged`; it was `categorized` before M2-S11), turned into a
+  transfer (other side on a real account other than the one the import chose, see below) or a
+  link changed since
+  (`import_undo_needs_confirmation`, counts as params). `ImportService.Undo` checks the refusals
+  first, then writes the snapshot (`Session.Snapshot`, see *Backups*), then undoes; the integrity
+  check runs inside the write transaction and any new issue rolls it back
+  (`import_undo_integrity`). Payees, tags and rules are never removed. Integrity issue
+  `undone_import_transaction` flags a transaction left in an undone batch. Service: `History`,
+  `Batch(id)`, `UndoPreview(id)`, `Undo({batchId, confirm})`.
+- **Transfers between the user's own accounts in the review** *(Decided, M2-S10, requested
+  addition; migration `00009`)*: `ImportCommitRequest.counterparts` is `[{index, accountId}]`
+  (`importers.CounterpartChoices` / `WithCounterparts`). A created line with one gets, through
+  `ImportWriter.PostImported` (`ImportedLine.CounterpartAccountID`), a posted two-split transfer:
+  the line's signed amount on the target account and the opposite on the chosen account (money
+  came from it when positive, went to it when negative), no payee, no tags, and no recorded
+  suggestion; same write transaction and single `change_counter` bump as the batch, outcome
+  `created`, and the account recorded in `import_lines.assigned_counterpart_account_id`
+  (`ON DELETE SET NULL`). `bookkeeping.CheckCounterpart` refuses the target account itself, a
+  missing, non-real (not asset/liability), placeholder or closed account
+  (`import_counterpart_same_account`, `_not_found`, `_not_real`, `_placeholder`, `_closed`);
+  a payee (an id or a non-blank name) or tags for the same line are **refused**
+  (`import_counterpart_with_payee_or_tags`; `import_counterpart_with_category` before M2-S11),
+  never silently dropped; all carry `line` (from 1) and
+  `account_id`. Lines that are not created ignore the choice, like payees and tags. Accounts have
+  no currency column (BRL only), so there is no currency check yet; it belongs with multi-currency.
+  The undo treats the recorded account as the import's own: another real account on that side
+  counts as transferred, an Income/Expenses part as edited. The other bank's statement imported
+  later finds the movement as a *possible duplicate* (the transfer is not an import into that
+  account), skipped by default; `link` does not apply (no Income/Expenses side to move). The
+  reverse order (the other bank first) is not detected. The review lists, for the picker, the
+  accounts of the transfer form (open, visible, non-placeholder assets and liabilities, never the
+  target), labelled "Veio de" / "Foi para"; while a line has an account, its payee, tags,
+  "remember", suggestion and rule offer are hidden and not sent, and removing the account brings
+  them back. Follow-up idea (not built): a rule or alias action that proposes the account.
 - **Installment markers** ("Parcela 3/10") are kept in the raw description in M2 and parsed in
   M4-S3 (the importer is generic, so no per-source parsing).
 
@@ -474,17 +635,115 @@ structure). What the generic importer must handle:
   linking both sides as a transfer; the others forbid trusting `FITID` alone.
 - **Identical repeated lines** (three tolls of 5,40) exist; they must not collapse.
 - Interpreting the memo (payee, document, bank) belongs to M2-S6, not to the parser.
+- **Payees from the description** *(M2-S6, as built)*: `importers.CleanDescription` reads a raw
+  description with an ordered, data-driven table of regular expressions (`cleaningRules` in
+  `internal/importers/cleaning.go`; supporting another wording is adding a line): the debit and
+  boleto prefixes are stripped, a Pix memo yields counterparty name, **masked** document and bank
+  (a document the file gives in full is dropped), `IOF de "X"`, `IOF de volta de X` and
+  `Estorno de "X"` yield X, the installment suffix goes away, an all-caps name becomes title
+  case, and own-money movements (Resgate RDB, Pagamento de fatura...) yield no name. The raw
+  description is never altered. `Plan` proposes a payee per line: (1) the best matching alias,
+  else (2) the payee that already has the cleaned name (`existing`), else (3) a `new` payee with
+  that name; `PlannedLine.Payee` carries source, payee, the pattern "remember" would save and the
+  Pix bank and masked document. Aliases are compared with `bookkeeping.MatchKey` (the fingerprint
+  normalization plus removal of the installment suffix) against the raw description **and** the
+  cleaned name, so one alias covers a purchase, its installments, its IOF and its refund. Overlaps
+  resolve deterministically: `equals`, then `starts_with`, then `contains`; then the longer
+  pattern; then the older alias (`importers.ResolveAlias`). Proposals are suggestions:
+  `Commit` applies only the `PayeeChoices` it receives (existing payee by id, or a name that
+  reuses or creates the payee), and with `Remember` saves an `equals` alias on the cleaned name
+  (an existing alias of the same text is pointed at the new payee). Only lines that are created
+  get a payee. `import_lines.assigned_payee_id` records it, so the undo's "edited since import"
+  check (`planUndo`) counts only a payee that differs from the assigned one; the same field is
+  where S7 should record rule-assigned tags. Deleting a payee deletes its aliases; merging
+  moves them (and the assigned-payee records) to the surviving payee; deleting an alias never
+  touches transactions.
 
 ## Categorization
 
-- **Rules engine:** ordered rules, first match wins (with an option to continue for
-  non-exclusive tags). Conditions over description, payee, amount range, account; actions set
-  the category tag, other tags, payee and, rarely, an `Income`/`Expenses` subaccount.
-- **History suggestions:** normalized description tokens and payee aliases matched against
-  tagged history (frequency-weighted), suggesting the category tag first. Pure Go, local,
-  deterministic.
-- **Rule from correction:** on recategorization during import review, the UI offers a rule
-  prefilled from the line (editable before saving).
+- **Rules engine** *(Decided, built in M2-S7; tags only since M2-S11)*: pure Go in
+  `internal/categorize` (no database, no Wails, deterministic). A rule's action is a **list of
+  tags** (at most one per tree, validated on save: `rule_tag_same_tree` with `tag_id`,
+  `other_tag_id`, `root_tag_id`; a missing tag is `rule_tag_invalid`) plus an optional payee;
+  there is no category field. Rules run in priority order (ties by id); disabled and broken rules
+  are skipped; every condition a rule sets must hold and a rule with no condition never matches.
+  The first matching rule wins and stops, unless it is a **continue** rule, which may only add
+  tags (no payee; `rule_continue_not_allowed`) and lets later rules add more. A result never
+  holds two tags of one tree: when a tag of a tree that already has one comes along (from a later
+  rule, or later in the same rule's list), the **earlier tag wins** and the later one is dropped
+  (`Result.TagIDs`, with `TagRuleIDs` naming the rule of each). Broken rules are unchanged: a
+  deleted tag, payee or account makes the rule broken (`tag_missing`, `payee_missing`,
+  `set_payee_missing`, `account_missing`; `category_tag_missing` no longer exists). The payee
+  comes from the first rule that sets one. Text conditions fold case, accents and spaces (`internal/textfold`: "Cafe" matches
+  "Café") and hold when they hold on the raw description **or** its cleaned name
+  (`importers.CleanDescription`, passed into `internal/bookkeeping` as a function so the
+  dependency stays one way). The payee condition sees the payee an alias or an existing name
+  proposes. Direction: `in` is a positive amount from the account's perspective, `out` a
+  negative one; zero has no direction.
+- **Rules in the import:** `Plan` evaluates the rules for every line (`PlannedLine.Rules`); a
+  rule's payee replaces the alias/name proposal (source `rule`). The tags are proposals: `Commit`
+  writes only the tags it receives (`WithTags`, per line), on the counterpart split, and records
+  them in `import_line_tags`. The review shows them with "Regra: <names>" until edited.
+  *(M2-S8)* Changing a line's payee in the review runs the rules **and** the history again for that
+  line with the new payee (`ImportService.SuggestLine`, `importers.CategorizeLine`), so a payee
+  condition and the payee's history follow the change; a rule's own payee action is then not
+  applied (the user's choice stands), and the line's tags follow the new proposal only while the
+  user has not edited them.
+- **Apply to the untagged:** `PreviewApplyRules` / `ApplyRules` run the enabled rules over
+  posted transactions with exactly one `Income`/`Expenses` split and no tags (transactions
+  with several such splits are left to the user). Batch-edit semantics: the preview lists what
+  changes; the apply re-evaluates inside one write transaction (one `change_counter` bump) and
+  leaves alone anything tagged meanwhile. It only adds tags (never a second tag of a tree) and
+  sets the payee only when the transaction has none. `ApplyPreview.Untagged` (was
+  `Uncategorized`) is the number of untagged transactions looked at.
+- **Rule preview:** `PreviewRule` counts the posted transactions (one `Income`/`Expenses` split)
+  that the conditions match, whatever their tags, and lists the newest 10.
+- **History suggestions** *(Decided, built in M2-S8; tags only since M2-S11)*:
+  `categorize.Suggester` (pure Go, local, deterministic: no clock, no randomness, no map-order
+  dependence) suggests **the single most likely tag** per line (`Suggestion.TagID`) from the first
+  source that has evidence, a lower source never overruling a higher one: (1) the **first tag the
+  rules give** (`rule`, always high, `RuleID` the rule of that tag); (2) the tag the payee's
+  transactions carry most often in the history (`payee`; ties: the tag used most recently, by
+  history order, then the lower id); (3) token similarity of the description against the history
+  (`history`). History = `db.ListTagHistory`: every tag on the `Income`/`Expenses` splits of posted
+  transactions, oldest first, grouped per split into `HistoryEntry{TagIDs}` (forecasts never
+  count; deleted tags are ignored, and a split left without tags too). A past transaction with
+  several tags (of different trees) counts once for each of its tags and **once** in the totals
+  the shares are taken against, so a tag on every transaction of a payee has a 100% share even
+  when some of them carry other tags; for single-tag histories this is exactly the M2-S8
+  behavior. Descriptions are compared by their **cleaned name** when they have one
+  (`importers.CleanDescription`, passed in as `bookkeeping.Texts`; the Pix and debit boilerplate
+  would make all transfers look alike), else raw. Tokens (`categorize.Tokens`): `textfold` folding
+  (case, accents, spaces), split on non letters/digits, without numbers, one-letter pieces and
+  Portuguese function words. Similarity is a weighted Jaccard index with IDF weights
+  `ln(1 + docs/df)` over distinct token sets; each similar past transaction adds its similarity
+  to the score of each of its tags (frequency-weighted); ties: score, then supporting count, then most
+  recent, then lower tag id. Tokens in more than 50 distinct descriptions **and** more than 5% of
+  them do not bring candidates on their own (they still weigh), which keeps large histories fast.
+  **Thresholds** (constants in `suggest.go`, each pinned by a test): evidence needs similarity
+  ≥ 0.5; `high` needs at least 3 supporting transactions (`HighMinSupport`) and at least 80% of
+  the evidence (`HighMinShare`; count for the payee, score for the description), and for the
+  description source the 3 must be near-equal (similarity ≥ 0.8); anything else with evidence is
+  `low` (one example, conflicting history, lookalikes). `importers.Plan` gives each line its
+  `Suggestion` (with the payee the line ends up with, a rule's payee included); `Commit` records
+  on each created line the suggestion for the payee it really got (`import_lines.suggested_*`).
+  The review pre-fills `high` ones (tags marked "Sugerida") and shows `low` ones apart
+  ("Sugestão" + "Usar"); ignored, the line stays untagged. Accepted suggestions are sent as
+  the line's tags, so they land in `import_line_tags` and the undo does not count them as a later
+  retagging. Performance: `BenchmarkPlanSuggestions` (`internal/importers`) plans a 500-line
+  statement over 50 000 synthetic tagged transactions (`internal/categorize/synth`) in about
+  0.27 s on the dev machine (the whole `Plan`, history read from SQLite included);
+  `BenchmarkSuggest500Over50k` measures the pure part (about 0.1 s). Not a CI gate.
+- **Rule from correction** *(Decided, built in M2-S8; with tags since M2-S11)*: in the review,
+  choosing tags that differ from the ones the line had and from the proposed ones, or accepting a
+  low suggestion,
+  shows a non-blocking offer under the line ("Sempre colocar X em “nome”?", Criar regra / Agora
+  não). "Criar regra" opens the rule dialog prefilled: name and "contém" text from the cleaned
+  name (the raw description when there is none), the chosen tags, and the line's payee as the
+  payee action when it already exists; everything stays editable and the rule is created through
+  `RuleService.Create`. "Agora não" (or creating the rule) stops the offer for the same
+  description (folded) until the review ends; removing tags or putting the proposal back
+  offers nothing. The new rule applies from the next plan (the open review is not re-planned).
 
 ## Recurrence rules *(Decided: semantics from `finances-core`; Proposed: storage)*
 
@@ -596,7 +855,9 @@ remote snapshot is unrecoverable (local databases remain readable), and the UI s
 
 Automatic `VACUUM INTO` copies per ledger in `<appdata>/financeplus/backups/<ledger_id>/` before every pull-replace,
 before migrations, before import-batch undo, and once per day of use, keeping a rolling window
-(e.g. last 30). Restore available from settings.
+(e.g. last 30). Restore available from settings. *As built (M2-S5):* `ledgers.Session.Snapshot(kind)`
+writes `<UTC timestamp with ms>-<kind>.db` and keeps the newest 30 of that kind (other files, such
+as a deleted ledger's final backup, are never pruned); the import undo uses kind `before-undo`.
 
 ## Testing
 
@@ -633,5 +894,17 @@ before migrations, before import-batch undo, and once per day of use, keeping a 
 | 21/10/2026 | **M1-S9 batch edit:** no schema change. `bookkeeping.BatchUpdate`/`BatchDelete` validate the whole batch before writing and refuse it as a whole with typed errors that carry `transaction_ids` and `count` (policy: refuse, never skip); batch reads (`db/batch.go`) load headers, splits and tags in chunks of 500 ids, so 10,000 rows stay fast. `SelectRegister` returns every id and the natural total of a register filter for "select all filtered". |
 | 21/10/2026 | **M1-S11 reconciliation:** no schema change (`splits.reconcile_state` / `reconcile_date` already existed). Reconcile sessions are **stateless**: `ReconcileStart` only reads and returns candidates; `ReconcileFinish` receives the marked split ids and revalidates everything inside the one write transaction. Rationale: no session table to migrate, sync or clean up, and a stale client cannot reconcile something that changed meanwhile. Statement balances and candidate amounts use the account's natural sign. Editing the account or amount of a reconciled split, or deleting its transaction, needs `confirmReconciled` on every path (simple edit, details editor, single delete, batch). |
 | 21/10/2026 | **M1-S13 open password:** decision accepted. Argon2id (64 MiB, t=3, p=2, 16-byte salt, 32-byte key) in PHC format in `meta.open_password_hash`; `golang.org/x/crypto` v0.58.0 added (argon2 only); generic `ledger_password_invalid` after a fixed 500 ms pause; `locked` derived from `meta` on each list through a read-only open, not stored in the registry. |
-| 21/10/2026 | **Entry forms use one Tags field:** categories and other tags are picked in a single `TagPicker` (no group heading); the UI splits the selection into `categoryTagId` (one tag of the Category group) and `otherTagIds`, so the service contract and schema are unchanged. When no custom tag group exists, creating a tag from the picker first creates a group named "Outras tags". The same component and behaviour apply wherever tags are edited (quick entry, split editor, batch edit). | Requested; keeps one tag-editing behaviour across the app. |
+| 21/10/2026 | **Entry forms use one Tags field:** categories and other tags are picked in a single `TagPicker` (no group heading); the UI splits the selection into `categoryTagId` (one tag of the Category group) and `otherTagIds`, so the service contract and schema are unchanged. When no custom tag group exists, creating a tag from the picker first creates a group named "Outras tags". The same component and behaviour apply wherever tags are edited (quick entry, split editor, batch edit). | Requested; keeps one tag-editing behaviour across the app. *Superseded by M2-S11: no category/other split, no group "Outras tags"; the field sends one `tagIds` list.* |
 | 22/10/2026 | **M2 importers decision:** OFX only, generic importer, Nubank export as reference. Deduplication revised: `FITID` is never the sole key (key = account + `FITID` + date + amount, or the fingerprint without one; manual-entry lookalikes flagged as possible duplicates). Installment parsing moved from importers to M4-S3. Nubank OFX quirks recorded under *Importers*. M2 also adds, in later migrations, `payee_aliases`, `categorization_rules`, remembered external account IDs and suggestion columns on `import_lines`. |
+| 22/10/2026 | **M2-S1 import schema as built** (migration `00003`): `import_lines.outcome` is `created` / `duplicate` / `skipped` (the earlier `matched` is dropped; matching a manual transaction is a *possible duplicate*, handled in S3 by outcome plus link). `import_lines.transaction_id` is `ON DELETE SET NULL` (deleting or undoing a transaction keeps the import record), while `transactions.import_batch_id` and `import_lines.batch_id` are `ON DELETE RESTRICT`. `transactions.import_batch_id` did not exist in `00001` and was added by `00003`. Fingerprint v1: sha256 of `fp1`, account id, date, amount, occurrence index and normalized description (trim, collapse whitespace, lowercase; accents kept) joined by NUL, stored as 64 hex chars; changing it would break deduplication of existing ledgers. Import writes in `internal/db` take a `db.Tx` (satisfied by `*sql.Tx` only). Integrity check adds `orphan_import_batch` and `orphan_import_line`. |
+| 22/10/2026 | **M2-S2 OFX parser as built:** stdlib-only scanner in `internal/importers/ofx` (no `ofxgo`, no `x/text`; see *Stack*). Encoding: BOM stripped; OFX 1.x from `ENCODING`/`CHARSET` (explicit UTF-8 wins, `1252` and `ISO-8859-1` decoded by tables, `NONE`/absent = UTF-8 with Windows-1252 fallback when invalid); OFX 2.x from the XML declaration; UTF-16 and other charsets are refused. Dates keep the calendar date as written (the `[offset:TZ]` bracket is validated, never applied); `Time` is set only when not midnight. Amounts parse from decimal strings (`.` or `,`) to centavos, no floats. Description is `MEMO`, else `NAME`, verbatim. Error codes (params `tag`, `line`, `value`): `ofx_not_ofx`, `ofx_unsupported_encoding`, `ofx_no_statement` (also when no transactions), `ofx_invalid_date`, `ofx_invalid_amount`, `ofx_multiple_statements` (more than one statement per file is refused rather than dropping money). `importers.StatementInfo` gained `BankID`, `BranchID`, `AccountType`. |
+| 22/10/2026 | **M2-S3 import pipeline as built:** `importers.Plan`/`Commit` with statuses `new`/`duplicate`/`possible_duplicate`/`transfer_pair` (a fourth status beyond the story's three); `Commit` takes the connection instead of an open transaction, writes through the new `bookkeeping.WriteImport` (`PostImported`, `LinkTransfer`) and re-plans inside it (`import_plan_stale`). Possible duplicates are checked against transactions *not created by an import into this account* (wider than "manual": it also catches a payment already turned into a transfer by hand). Linked transfer lines are recorded `created` pointing to the earlier transaction. Migration `00004`: `import_account_refs` (cascade from accounts) and an index on `import_lines.external_id`. `services.ImportService` (`Read`, `Plan`, `Commit`, file as bytes) and twelve `import_*` error codes. See *Importers*. |
+| 22/10/2026 | **M2-S4 import screen as built (shared UX and contracts):** (1) **Files reach Go as bytes**: a dropped file is read in the webview (HTML5 drag and drop, Wails `EnableFileDrop` off) and sent base64 to `ImportService`; the native dialog goes through `FileService.PickStatement(title, filterName, pattern)` whose dialog function is injected from `main.go` (`services/` keeps no Wails import; titles and filter names come from the frontend's i18n), returning `{chosen, name, data}`, with `file_too_large` (20 MB) and `file_unreadable`. (2) `RegisterQuery.importBatchId` / `db.RegisterFilter.ImportBatchID` filter a register to one batch; the register link is `#/contas/<id>?importacao=<batch>`. (3) Import review conventions: lines newest first; badges reuse existing variants (Nova = accent, Duplicada = default, Possível duplicada = warning, Pagamento já importado and Vira transferência = info); an excluded line shows its amount muted; a duplicate's checkbox is disabled and unchecked; a target account of the wrong kind needs an explicit confirmation (`confirmKind`). (4) The Importar tab is part of the hash (`?aba=historico` / `regras`). (5) The Wails bindings under `frontend/bindings/` are generated and git-ignored: `task check` regenerates them (`wails3 generate bindings`). (6) Frontend mock bindings follow the Go services; the mock `FileService` reads `window.__mockPickedFile`. |
+| 22/10/2026 | **M2-S5 import history and undo as built:** migration `00005` (`import_batches.undone_at`, `import_line_links`, `import_line_link_tags`); `ImportWriter.LinkTransfer` returns the pre-link state, recorded per line; `bookkeeping.PreviewUndo` / `CheckUndo` / `UndoImport`; dedup and pair queries ignore undone batches; integrity issue `undone_import_transaction`; `ledgers.Session.Snapshot` (VACUUM INTO, rolling 30 per kind); `ImportService.History` / `Batch` / `UndoPreview` / `Undo`; error codes `import_batch_not_found`, `import_batch_already_undone`, `import_undo_reconciled`, `import_undo_linked_later` (beyond the story: a later link blocks the undo), `import_undo_needs_confirmation`, `import_undo_integrity`. History URL `#/importar?aba=historico&lote=<id>`; outcome badges reuse existing variants (Criada = accent, Virou transferência = info, Duplicada, Deixada de fora and Desfeita = default). See *Importers* and *Backups*. |
+| 22/10/2026 | **M2-S6 payees from the raw description as built:** migration `00006` (`payee_aliases`, `import_lines.assigned_payee_id`); `importers.CleanDescription` (data table of regexes, masked document only), `ResolveAlias` (deterministic overlap order), payee proposals in `Plan`, `PayeeChoices` / `WithPayees` in `Commit` (`Commit` takes variadic options, so existing callers are unchanged); `bookkeeping.MatchKey`, alias CRUD and `ImportWriter.ResolvePayee` / `RememberAlias`; `PayeeService.ListAliases` / `CreateAlias` / `UpdateAlias` / `DeleteAlias`; `ImportPlanLine.payee` and `ImportCommitRequest.payees`. **UX shared by the review and the Favorecidos screen:** a payee shown with its origin badge (Lembrado = alias, Já cadastrado, Novo, Escolhido), changed with the same payee field as the register, and "Lembrar para próximas importações" on by default for new payees; aliases are listed under the payees as "Reconhecimento nas importações". Undo compatibility: `planUndo` compares a transaction's payee with `import_lines.assigned_payee_id` instead of treating any payee as an edit. |
+| 22/10/2026 | **M2-S7 categorization rules as built:** migration `00007` (`categorization_rules` with conditions and actions as columns, `categorization_rule_tags`, `import_line_tags`); references to tags, payees and accounts without foreign keys so a deletion leaves the rule broken (listed with its problems, skipped) instead of blocked or dropped. New pure package `internal/categorize` (evaluation, broken-rule problems, `MayContinue`); rule CRUD, ordering, preview and apply-to-uncategorized in `internal/bookkeeping/rules.go`; `importers.Plan` proposes tags and a rule payee per line, `Commit` takes `WithTags` and records them so the undo's "categorized" count ignores tags given by the import (compares with `import_line_tags`); `services.RuleService`; `ImportPlanLine.rules`, `ImportCommitRequest.tags`, payee source `rule`. The counterpart-account action of the original sketch is not built. |
+| 22/10/2026 | **M2-S8 history suggestions and rule from correction as built:** migration `00008` (`import_lines.suggested_tag_id` with `ON DELETE SET NULL`, `suggestion_source`, `suggestion_confidence`); `categorize.Suggester` / `Suggestion` / `Tokens` / `SuggestionText` with explicit thresholds (`HighMinSupport` 3, `HighMinShare` 0.8, `MinSimilarity` 0.5, `HighMinSimilarity` 0.8, common-token cutoff), test-only generator `internal/categorize/synth`; `db.ListCategoryHistory`; `bookkeeping.LoadCategorizer` (rules + history, cleaned names through `Texts`); `PlannedLine.Suggestion`, `importers.CategorizeLine`, `Commit` records the suggestion for the final payee; `ImportService.SuggestLine`, `ImportPlanLine.suggestion` / `cleanedName`. **Resolves the S7 open point:** a payee change in the review now re-runs the rules and the history for that line (a rule's payee action is not applied over the user's choice). `RuleDialog` takes an `initial` form for the rule offered from a correction. No new error codes and no new dependency. |
+| 22/10/2026 | **M2-S9 to-review list as built:** no migration. The list is **per transaction** (not per split): `db.ListToReview` selects posted transactions with an Income/Expenses split lacking a Category tag (the `uncategorizedSplit` fragment of the uncategorized definition), newest first, with filters on a touched account, `transactions.import_batch_id` and date; `bookkeeping.UncategorizedCount` is now the transaction count (`ReviewCount`), so Início, the list and the register's "Sem categoria" filter agree. **Suggestion sources for a to-review item:** the suggestion recorded on the import line that created the transaction counts only when `low`; a recorded `high` one was pre-filled in the review, so an item still uncategorized had it cleared on purpose and it is not offered again, and any recorded suggestion settles the question (no live lookup for that item); items with none recorded (manual entries, older imports, deleted suggested tag) get a live `Categorizer.Categorize` over the transaction as it is now (`LoadCategorizer` once per page, same rules and history as the import review, any confidence). **Write path:** `bookkeeping.SetCategories` (one DB transaction, one `change_counter` bump) puts the Category tag on every uncategorized Income/Expenses part of each transaction, skips one categorized meanwhile, and refuses unknown or non-posted transactions and unknown or non-Category tags before writing; the services are `ReviewService.SetCategory` (one tag for many) and `SetCategories` (one tag per transaction, for accepting several suggestions). **Shared UX:** the rule-from-correction prompt is the component `RuleOffer.svelte`, used by the import review and the list (after a batch it is offered only when all rows read the same cleaned name). The list is the fourth tab of Importar (`?aba=revisar`, filters `conta`, `importacao`, `de`, `ate`), its count shown on the tab. |
+| 22/10/2026 | **M2-S10 transfers between own accounts in the import review (requested addition):** migration `00009` (`import_lines.assigned_counterpart_account_id`, `ON DELETE SET NULL`); `ImportCommitRequest.counterparts` `[{index, accountId}]`; two-split transfer written by `PostImported` in the batch's write transaction, no payee/tags/suggestion; new codes `import_counterpart_same_account`, `_not_found`, `_not_real`, `_placeholder`, `_closed`, `_with_category` (params `line`, `account_id`; a payee or tags with an account are refused); no currency check (accounts have no currency); undo compares with the recorded account; the other bank's side is a possible duplicate (no S3 change). Follow-up idea: a rule/alias action proposing the account. |
+| 23/10/2026 | **M2-S11 tags only, one per tree (requested change):** categories, tag groups and exclusive groups removed; every tag is a node of a tree and a split takes at most one tag per tree. Migration `00010` (`NO TRANSACTION`, foreign keys off around an explicit transaction to rebuild `tags` and `split_tags`): drops `tag_groups`, `tags.group_id`, `split_tags.group_id`/`exclusive_group` and the exclusivity index, and `categorization_rules.category_tag_id` (its value joins the rule's tags); keeps tag ids and the `AUTOINCREMENT` high-water mark; no conversion beyond the minimum (duplicate top-level names get " (<group>)"; an owner with two tags of one tree keeps the deepest, then the lowest id). Domain: `checkTagSet` on every tag write path (`tag_same_tree`), `MoveTag` refuses conflicts (`tag_move_conflicts`), integrity issue `split_tags_same_tree`; rules are lists of tags, earlier tag of a tree wins; suggestions give the single most likely tag over a per-split tag history (`db.ListTagHistory`); "uncategorized" is "untagged" everywhere. Service contract changes listed under *Tags*. Supersedes the 20/10/2026 tag-groups row and the 21/10/2026 single-Tags-field row's `categoryTagId`/`otherTagIds` split. Sync and the other areas are unaffected. |
+| 23/10/2026 | **M2-S11 frontend as built (one multi-tag field):** bindings follow *Service contract after M2-S11*; `lib/tags.ts` (`rootId`-based `treeConflict`, `addToSelection`, `swapInSelection`, `firstTreeClash`) replaces the group helpers; `tagState.tree` replaces `groups`; `TagPicker` has no group headings and blocks a second tag of a tree (see *Tags*, "One multi-tag field everywhere"); the Tags screen is a single tree (no group dialog, no switches); the register link flag is `?sem-tags=1`; PT-BR says "tags" and "Sem tags" (no "categoria"); mock bindings enforce `tag_same_tree`, `tag_move_conflicts`, `batch_tag_same_tree`, untagged semantics and the multi-tag history (an entry counts once in the totals). | Requested; completes M2-S11. |

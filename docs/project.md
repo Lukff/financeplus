@@ -27,7 +27,7 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
    from the splits.
 2. Day-to-day entry and review are faster and clearer than in GnuCash.
 3. Importing bank and credit card statements is the main input path, with deduplication and
-   automatic categorization that improves with use.
+   automatic tagging that improves with use.
 4. Planning: monthly budgets, recurring transactions, credit card statements and installments,
    and a projected cash flow.
 5. Visual insight through dashboards and charts.
@@ -74,18 +74,20 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
   income comes from `Income`. By default these two roots receive splits directly. A **few
   subaccounts** are allowed when they represent something real (e.g. `Income:Salary Company X`,
   `Income:Rent apartment`), never as a category tree.
-- **Tags do the categorization.** They answer "what was it for". Tags are attached at **split
-  level** and are central to the app:
-  - **Tag tree:** tags can be nested (`food > groceries`, `food > restaurants`); reports and
-    budgets on a tag include its descendants.
-  - **Tag groups:** every tag belongs to a group (e.g. *Category*, *Project*, *Person*). A
-    group can be **exclusive**: a split has at most one tag from it. This keeps totals by
-    category from counting the same spending twice, while free groups allow overlapping labels
-    (`trip-chile-2026` on top of `food > restaurants`). Pie/breakdown charts use one group at a
-    time.
-  - The book starts with an exclusive **Category** group (with no tags) that the user fills.
-  - **Untagged is allowed but flagged:** an expense/income split without a Category tag shows as
-    "Uncategorized" in reports and is highlighted in import review and in a to-review list.
+- **Tags do the classification, and there is nothing else** (no categories, no tag groups:
+  M2-S11). They answer "what was it for". Tags are attached at **split level** and are central to
+  the app:
+  - **Tag trees:** tags can be nested (`food > groceries`, `food > restaurants`); each top-level
+    tag starts a tree. Reports and budgets on a tag include its descendants.
+  - **One tag per tree on a split:** a split carries any number of tags, but at most one of each
+    tree (never `food` and `food > groceries`, nor `food > groceries` and `food > restaurants`).
+    Tags of different trees combine freely (`trip-chile-2026` on top of `food > restaurants`).
+    So totals inside one tree never count the same spending twice; a breakdown chart uses one tree
+    (or a few trees, with the overlap made explicit).
+  - The book starts with no tags; the user creates the trees.
+  - **Untagged is allowed but flagged:** an expense/income split without any tag needs review: it
+    is highlighted in the import review, in the to-review list, the register's "Sem tags" filter
+    and the Home card.
   - **Filters combine tags and accounts** (e.g. `food > *` paid with the Santander card in
     the last 3 months), across registers, reports and budgets.
 - A **transaction** has a date, description, optional payee and notes, and two or more
@@ -96,8 +98,8 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
 ### Starting chart of accounts
 
 The book starts with **only the five root accounts**. The user builds the structure around
-real things (bank accounts, cards, wallets, loans, income sources). Categories are built as
-tags (see above).
+real things (bank accounts, cards, wallets, loans, income sources). What spending is for is
+told with tags (see above).
 
 When creating an account, the app asks **what it is** (checking account, savings, cash/wallet,
 credit card, investment, loan, receivable, income source...) and **suggests
@@ -111,7 +113,7 @@ where it belongs** in the tree and which account type/subtype to use. Examples:
 | CDB / investment fund | `Assets:Investments:<name>` | Asset / investment |
 | Car loan | `Liabilities:Loans:<name>` | Liability / loan |
 | Salary from an employer (optional) | `Income:Salary <employer>` | Income |
-| Supermarket, restaurants, transport... | No account: a tag in the *Category* group (`food > groceries`) | Tag |
+| Supermarket, restaurants, transport... | No account: a tag (`food > groceries`) | Tag |
 
 Suggestions only propose; the user can place the account anywhere. Opening balances are
 recorded against `Equity:Opening Balances` (created on demand).
@@ -126,8 +128,8 @@ recorded against `Equity:Opening Balances` (created on demand).
 - The double-entry view (all splits, with debit/credit or signed amounts per account) is
   **hidden by default but always available** in the transaction details panel, where splits
   can also be edited (advanced mode: split a purchase into several `Expenses` splits with
-  different category tags, etc.).
-- In the simple forms the **category tag** is a first-class field next to from → to; in an
+  different tags, etc.).
+- In the simple forms the **tags** field is a first-class field next to from → to; in an
   Expense form the "to" side defaults to `Expenses` and is hidden unless subaccounts exist.
 - Amounts are shown with natural signs for each account type (an expense shows as a positive
   spend; a card balance shows as amount owed).
@@ -142,14 +144,14 @@ recorded against `Equity:Opening Balances` (created on demand).
 - Account registers (list of transactions per account) with running balance, search and
   filters (date range, amount, text, tag, reconciliation state).
 - **Multi-selection in registers:** the **total of the selected transactions** is shown, and
-  a **batch edit** can change account, category tag, date, description and payee, and add or
-  remove tags, on all selected transactions at once (essential after an import).
+  a **batch edit** can change account, date, description and payee, and add or remove tags, on
+  all selected transactions at once (essential after an import).
 - Optional **time** on transactions, used only to order entries within the same day (filled
   automatically when the statement provides it).
 - Reconciliation against a statement balance.
 - Payees (normalized merchant/counterparty names).
 
-### 2. Import and categorization
+### 2. Import and tagging
 
 - Import statement files for bank accounts and credit cards. **M2 supports OFX only**, through
   one **generic OFX importer** (any bank that exports OFX). The reference format is the Nubank
@@ -160,16 +162,16 @@ recorded against `Equity:Opening Balances` (created on demand).
   (detect + parse into normalized statement lines). Adding a new bank should mean adding one
   module and its test fixtures, with no changes elsewhere.
 - Import flow: choose file → source auto-detected (overridable) → choose target account →
-  **review screen** with each line's proposed category tag, other tags, payee, duplicate status and
+  **review screen** with each line's proposed tags, payee, duplicate status and
   matches with scheduled/forecast entries → confirm.
 - **Deduplication** across imports (overlapping statement periods are common).
 - Every import is recorded as an **import batch** and can be undone as a whole.
-- **Automatic categorization**, in this order:
-  1. **Explicit rules** (e.g. description contains `UBER` → category `transport > ride apps`,
-     payee "Uber", extra tag `work` optional), editable, with priority.
-  2. **Suggestions from history** (similar descriptions/payees already tagged), using
-     local matching only. No external AI service.
-  3. When the user corrects a category during review, the app **offers to create a rule**
+- **Automatic tagging**, in this order:
+  1. **Explicit rules** (e.g. description contains `UBER` → tags `transport > ride apps` and,
+     optionally, `work`; payee "Uber"), editable, with priority.
+  2. **Suggestions from history** (the single most likely tag, from similar descriptions/payees
+     already tagged), using local matching only. No external AI service.
+  3. When the user corrects a tag during review, the app **offers to create a rule**
      from that correction.
 
 ### 3. Credit cards
@@ -209,8 +211,8 @@ recorded against `Equity:Opening Balances` (created on demand).
 
 ### 5. Budgets
 
-- **Monthly ceilings** per **tag** (including its descendants), in any group: per category
-  (`food`), per project (`trip-chile-2026`). Optionally narrowed by account (e.g. `food` on the
+- **Monthly ceilings** per **tag** (including its descendants), in any tree: `food`,
+  `trip-chile-2026`. Optionally narrowed by account (e.g. `food` on the
   Santander card) using the same filter model as reports.
 - Realized vs. planned per month, with progress indicators and overspending alerts in the UI.
 - Copy last month's budget / set a default that repeats.
@@ -220,9 +222,9 @@ recorded against `Equity:Opening Balances` (created on demand).
 ### 6. Dashboards and charts
 
 All MVP views:
-- **Spending by category** (Category tag group), per month, with drill-down through the tag
-  tree.
-- **Spending by tag** in any group (projects, people...), with the overlap rule made explicit.
+- **Spending by tag tree** (the top-level tags of one or more trees chosen by the user, e.g.
+  `food`, `home`, `transport`), per month, with drill-down through the tree. Within one tree a
+  split counts once; across trees the overlap is made explicit.
 - All views accept the combined tag + account filters.
 - **Budget vs. realized**, current month and history.
 - **Net worth** (assets minus liabilities) over time.
@@ -273,7 +275,7 @@ own:
 | Milestone | Content | Done when |
 |---|---|---|
 | **M1: Ledger core** | Ledger picker (create/open/switch, optional open password), account tree + guided creation, transaction forms, split view, registers, balances, reconciliation, i18n scaffolding | Can keep the books manually for a month |
-| **M2: Import + categorization** | Importer interface and generic OFX importer (Nubank account and card as the reference format); review screen, dedup, batches/undo, payees from descriptions, rules, history suggestions, rule-from-correction, to-review list | A month of real statements imported with little manual work |
+| **M2: Import + tagging** | Importer interface and generic OFX importer (Nubank account and card as the reference format); review screen, dedup, batches/undo, payees from descriptions, rules, history suggestions, rule-from-correction, to-review list | A month of real statements imported with little manual work |
 | **M3: Sync** | Sync folder config, pull/push, lock, encryption, divergence handling, schema check, backups | Safely moving between two machines |
 | **M4: Cards + recurrences** | Statements by cycle, statement payment, installments, scheduled transactions, recurrence detection, matching on import | Next months' statements and bills are visible ahead of time |
 | **M5: Budgets + dashboards** | Monthly ceilings by tag (optionally narrowed by account), budget vs. realized, all charts, home dashboard | Monthly review done entirely in the app |
@@ -303,3 +305,4 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 | 20/10/2026 | **Multiple independent ledgers** from M1: one database file per ledger, ledger picker, optional UI-only open password, per-ledger optional sync with its own folder and passphrase. Nothing crosses ledgers. |
 | 21/10/2026 | Visual identity resolved: design system "FinancePlus Pomar". |
 | 22/10/2026 | **M2 narrowed to OFX only.** One generic OFX importer with the Nubank export as reference format; Nubank CSV, Mercado Pago and Santander importers left out of M2 and reconsidered after real use. M2 backlog detailed in `backlog.md`. |
+| 23/10/2026 | **Tags only, one per tree** (M2-S11). The category concept, tag groups and exclusive groups are removed: everything is a tag; tags form trees; a split takes any number of tags but at most one per tree. "Uncategorized" becomes "has no tags". Replaces the 20/10/2026 groups/Category model. |

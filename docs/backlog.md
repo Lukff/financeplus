@@ -64,7 +64,7 @@ following stories have a base to build on.
       enums, posted splits have amounts); account FKs with `ON DELETE RESTRICT`.
 - [x] `meta` stores `ledger_id` (UUID) and display name.
 - [x] Seed: the five root accounts (Assets, Liabilities, Income, Expenses, Equity) and the
-      exclusive *Category* tag group (no tags).
+      exclusive *Category* tag group (no tags). *(No groups since M2-S11.)*
 - [x] `internal/bookkeeping` writes transactions only through a function that validates balance
       (sum of splits = 0), placeholder rules and amounts in minor units, inside one DB
       transaction, and increments `meta.change_counter`.
@@ -115,7 +115,7 @@ reality without me having to know accounting.
       close (refused with non-zero balance).
 - [x] Delete only for accounts without splits; otherwise a clear message (no cascade).
 - [x] Root accounts cannot be renamed, moved or deleted.
-- [x] `Income`/`Expenses` subaccounts allowed; the UI hints that categories are tags.
+- [x] `Income`/`Expenses` subaccounts allowed; the UI hints that spending kinds are tags (worded "categories are tags" before M2-S11).
 
 **Dependencies:** M1-S3.
 
@@ -155,7 +155,7 @@ reality without me having to know accounting.
 
 **Acceptance criteria**
 - [x] Register per account: date, time, description, counterpart account, category tag,
-      amount (natural sign), running balance. *The category tag column arrives with M1-S7.*
+      amount (natural sign), running balance. *The category tag column arrives with M1-S7* (it is the "Tags" column since M2-S11).
 - [x] Order by `date`, `time` (nulls last), `id`; newest first with correct running balance.
 - [x] Filters: date range, text (description/notes), amount range.
 - [x] Edit (opens the same simple form when the transaction has two splits) and delete with
@@ -167,6 +167,8 @@ reality without me having to know accounting.
 ---
 
 ### M1-S7: Tags and categories
+
+> *Superseded in part by **M2-S11** (23/10/2026, tags only, one per tree): there are no categories, tag groups or exclusive groups any more; a split takes any number of tags, at most one per tree; "Uncategorized" is now "no tags" ("Sem tags"). The criteria below are kept as history of what was built then.*
 
 **As** the user, **I want** to create my categories and other tags and apply them to entries,
 **so that** I know what my money was spent on.
@@ -211,6 +213,8 @@ I can split a purchase into several categories or fix complex entries.
 ---
 
 ### M1-S9: Multi-selection and batch edit
+
+> *Superseded in part by **M2-S11** (23/10/2026, tags only, one per tree): the batch edit no longer has a category field: tags are only added and removed (swapping a tag for another of its tree is a remove plus an add). The criteria below are kept as history of what was built then.*
 
 **As** the user, **I want** to select several transactions to see their total and edit them
 together, **so that** fixing many entries (especially after imports) is quick.
@@ -265,7 +269,7 @@ situation at a glance.
 - [x] Balance per real account (grouped by Assets/Liabilities) and **net worth** (assets minus
       liabilities), computed in SQL from splits.
 - [x] Month-to-date income and expenses totals; count of Uncategorized entries with a link to
-      them.
+      them *(since M2-S11: entries without tags, "Sem tags")*.
 - [x] Quick entry buttons (Expense, Income, Transfer).
 
 **Dependencies:** M1-S7.
@@ -342,7 +346,9 @@ history suggestions and rule-from-correction stories were merged (S8). Installme
 ("Parcela 3/10") are not parsed in M2: the raw description is kept, and parsing moves to M4-S3.
 
 Dependency order: S1 → S2 → S3 → S4 → S5 and S6; S6 → S7 → S8 → S9. The first usable cut is
-S1 to S5 (import, deduplicate, undo); S6 to S9 add categorization on top.
+S1 to S5 (import, deduplicate, undo); S6 to S9 add categorization on top. S10 (transfers between
+the user's own accounts in the review) is a requested addition on top of S4, S5 and S9. S11 (tags
+only, one per tree) is a requested model change over M1-S7 and S7 to S9.
 
 ### M2-S1: Import foundations
 
@@ -350,30 +356,30 @@ S1 to S5 (import, deduplicate, undo); S6 to S9 add categorization on top.
 batches, **so that** every import is recorded, traceable and reversible.
 
 **Acceptance criteria**
-- [ ] `internal/importers` defines the `Importer` interface (`ID`, `DisplayName`, `AccountKinds`,
+- [x] `internal/importers` defines the `Importer` interface (`ID`, `DisplayName`, `AccountKinds`,
       `Detect`, `Parse`), the registry (sources register themselves; listing is ordered and
       deterministic) and the normalized types `StatementLine` and `StatementInfo`, with no Wails
       imports.
-- [ ] `StatementLine`: posted date (and optional time), signed amount in `int64` centavos from the
+- [x] `StatementLine`: posted date (and optional time), signed amount in `int64` centavos from the
       account's perspective, raw description exactly as in the file, optional external ID
       (`FITID`), optional balance. `StatementInfo`: source ID, account kind (bank / credit
       card), currency, period start and end, statement balance and its date, external account
       identifier (as in the file).
-- [ ] Schema migration (new goose migration, existing ones untouched) adds `import_batches` and
+- [x] Schema migration (new goose migration, existing ones untouched) adds `import_batches` and
       `import_lines` per `technical-decisions.md`: the batch records the source, file name, file
       SHA-256, target account, statement period, counts per outcome and creation time; each line
       keeps the normalized fields, the fingerprint and its outcome (`created`, `duplicate`,
       `skipped`), and links to the created transaction. `transactions.import_batch_id` already
       exists and is wired to the batch with `ON DELETE RESTRICT`.
-- [ ] Fingerprint function in `internal/importers`: `sha256(account, date, amount, normalized
+- [x] Fingerprint function in `internal/importers`: `sha256(account, date, amount, normalized
       description, occurrence index)`, where the occurrence index counts identical
       (date, amount, description) lines within the same file, in file order. Normalization
       (trim, collapse whitespace, case-fold) is covered by table-driven tests.
-- [ ] Repository functions in `internal/db` to create a batch, add its lines and read them
+- [x] Repository functions in `internal/db` to create a batch, add its lines and read them
       back, taking an `execer`/`querier`; nothing is written outside a DB transaction.
-- [ ] Integrity check also flags transactions whose `import_batch_id` points to a missing batch
+- [x] Integrity check also flags transactions whose `import_batch_id` points to a missing batch
       and lines pointing to a missing transaction; covered by tests.
-- [ ] Tests: registry (duplicate IDs refused, deterministic order), fingerprint (identical lines on
+- [x] Tests: registry (duplicate IDs refused, deterministic order), fingerprint (identical lines on
       the same day get different indexes, stable across runs), migration up on an existing M1
       ledger without losing data.
 
@@ -387,37 +393,37 @@ batches, **so that** every import is recorded, traceable and reversible.
 reviewed and imported.
 
 **Acceptance criteria**
-- [ ] `internal/importers/ofx` registers the `ofx` importer. `Detect` recognizes OFX 1.x (SGML,
+- [x] `internal/importers/ofx` registers the `ofx` importer. `Detect` recognizes OFX 1.x (SGML,
       with `OFXHEADER`) and 2.x (XML) from the first bytes, regardless of extension, and returns a
       confidence.
-- [ ] Pre-normalization before parsing: byte-order mark removed; encoding taken from the header
+- [x] Pre-normalization before parsing: byte-order mark removed; encoding taken from the header
       (`ENCODING` / `CHARSET`), with `UTF-8`, `USASCII` + `1252`, Windows-1252 and ISO-8859-1
       supported (and UTF-8 assumed when the header says nothing, falling back to Windows-1252 if
       the bytes are not valid UTF-8); line endings (LF, CRLF) and trailing spaces tolerated;
-      tags without closing tags (SGML) closed. If `ofxgo` still rejects the file, a tolerant
-      tag scanner extracts the statement transactions instead; a file that yields no
+      tags without closing tags (SGML) closed. There is no `ofxgo`: the tolerant
+      tag scanner is the only parser (stdlib, see technical-decisions) and extracts the statement transactions instead; a file that yields no
       transactions is refused with a typed error.
-- [ ] Bank statements (`STMTRS`) and credit card statements (`CCSTMTRS`) are both parsed. The
+- [x] Bank statements (`STMTRS`) and credit card statements (`CCSTMTRS`) are both parsed. The
       account kind comes from the message set; `StatementInfo` carries `BANKID` / `BRANCHID` /
       `ACCTID` / `ACCTTYPE` when present (the card export has no `BANKID`, and its `ACCTID` is a
       UUID), `CURDEF`, `DTSTART` / `DTEND` and `LEDGERBAL`.
-- [ ] Dates in `YYYYMMDDHHMMSS[-3:BRT]` and `YYYYMMDD` forms are read as calendar dates in the
+- [x] Dates in `YYYYMMDDHHMMSS[-3:BRT]` and `YYYYMMDD` forms are read as calendar dates in the
       statement's own offset (no timezone shift moves a transaction to another day); amounts are
       parsed from decimal strings to centavos without floats, in the sign convention of the
       account (card purchases are negative).
-- [ ] `StatementLine` per `STMTTRN`: `TRNAMT`, `DTPOSTED`, `FITID`, and `MEMO` (or `NAME` when
+- [x] `StatementLine` per `STMTTRN`: `TRNAMT`, `DTPOSTED`, `FITID`, and `MEMO` (or `NAME` when
       there is no memo) kept **verbatim** as the raw description. Memo structure (payee,
       document, bank) is not interpreted in this story. Lines keep file order; the importer
       does **not** assume ascending or descending date order.
-- [ ] `FITID` is **not assumed unique** within a file: the sample card file repeats the `FITID` of
+- [x] `FITID` is **not assumed unique** within a file: the sample card file repeats the `FITID` of
       the main purchase on its IOF lines and on a refund. The parser keeps every line and
       exposes the external ID as-is; deduplication (M2-S3) must not rely on it alone.
-- [ ] Vendor extensions that are not part of the standard are ignored without error (for example
+- [x] Vendor extensions that are not part of the standard are ignored without error (for example
       the Nubank `BALLIST` block).
-- [ ] Malformed input yields typed errors with stable codes (not an OFX file, unsupported
+- [x] Malformed input yields typed errors with stable codes (not an OFX file, unsupported
       encoding, no statement found, invalid date, invalid amount) carrying the line or tag in
       `params`; the Go core returns no user-facing text.
-- [ ] Table-driven tests against `testdata/importers/ofx/nubank-account.ofx` (22 lines, UTF-8,
+- [x] Table-driven tests against `testdata/importers/ofx/nubank-account.ofx` (22 lines, UTF-8,
       with accents and `•` in the memos) and `nubank-card.ofx` (43 lines, ASCII/CP1252,
       descending order, negative balance, repeated FITIDs), plus small synthetic fixtures for:
       OFX 2.x (XML), Windows-1252 bytes, CRLF, BOM, missing closing tags, a missing
@@ -434,46 +440,52 @@ reviewed and imported.
 **so that** overlapping statements never double-count anything.
 
 **Acceptance criteria**
-- [ ] `internal/importers` exposes `Plan(querier, targetAccount, info, lines)`, which classifies
+- [x] `internal/importers` exposes `Plan(querier, targetAccount, info, lines)`, which classifies
       each line without writing anything: `new`, `duplicate` (already imported into this
       account) or `possible_duplicate` (see below), with the matching transaction when there is
-      one. `Commit(tx, plan, decisions)` writes the batch.
-- [ ] **Exact duplicate** (against `import_lines` of the same account whose outcome was
+      one. `Commit(tx, plan, decisions)` writes the batch. *As built:* `Plan(ctx, querier,
+      PlanInput{AccountID, Statement, FileName, FileSHA256, ConfirmKind})` adds a fourth status,
+      `transfer_pair`; `Commit(ctx, conn, plan, decisions)` takes the connection (the write
+      transaction is opened by `bookkeeping.WriteImport`) and re-plans inside it, refusing with
+      `import_plan_stale` if any line's classification changed.
+- [x] **Exact duplicate** (against `import_lines` of the same account whose outcome was
       `created`): with a `FITID`, the key is (`FITID`, date, amount); without one, the S1
       fingerprint. `FITID` alone is **never** the key: in the Nubank card sample the IOF lines and
       a refund repeat the `FITID` of another purchase. Lines identical in every field (the three
       5,40 tolls) are told apart by the occurrence index, so re-importing the same file marks all
       of them `duplicate`, and importing a file that has one more identical line than before
       marks only that one `new`.
-- [ ] **Overlapping periods**: importing a statement that overlaps a previous one yields only the
+- [x] **Overlapping periods**: importing a statement that overlaps a previous one yields only the
       lines outside the overlap as `new`; a golden test imports the two sample files, then a
       second file built from them with a shifted period.
-- [ ] **Possible duplicate of a manual entry**: a line with no exact match but with a posted
+- [x] **Possible duplicate of a manual entry**: a line with no exact match but with a posted
       transaction in the same account, not created by an import, with the same amount and a
       date within 3 days is flagged `possible_duplicate`; it is **skipped by default** and the
       user may force it in.
-- [ ] **Possible transfer pair**: a line whose `FITID` and absolute amount equal a line already
+- [x] **Possible transfer pair**: a line whose `FITID` and absolute amount equal a line already
       imported into **another** account, with the opposite sign (the card payment is in both the
       account and the card file), is flagged. Confirming with "link as transfer" turns the
       earlier transaction into a transfer between the two accounts instead of creating a second
       transaction; without it, the line is imported as usual. No transfer is created silently.
-- [ ] `Commit` creates, for each included `new` line, a posted transaction through
+- [x] `Commit` creates, for each included `new` line, a posted transaction through
       `internal/bookkeeping` with two splits: the target account (signed amount) and the
       counterpart root account (`Income` for positive, `Expenses` for negative amounts), no tags,
       description equal to the raw description, `import_batch_id` set. Everything (batch, lines,
       transactions, `meta.change_counter`) is one DB transaction: any failure leaves the ledger
       untouched. The integrity check runs at the end of the tests for every path.
-- [ ] Lines are recorded in `import_lines` with their outcome (`created`, `duplicate`,
+- [x] Lines are recorded in `import_lines` with their outcome (`created`, `duplicate`,
       `skipped`); duplicates and skipped lines stay recorded so the history shows what was in the
       file.
-- [ ] The statement balance (`LEDGERBAL`) is compared with the account balance on its date and
+- [x] The statement balance (`LEDGERBAL`) is compared with the account balance on its date and
       the difference is returned as information; it never blocks the import.
-- [ ] The external account identifier from the file is remembered per source and target account
+- [x] The external account identifier from the file is remembered per source and target account
       (small table via a new migration), so the next file for the same account suggests it.
-- [ ] A `services/` adapter exposes `Plan` and `Commit` to the frontend (file passed as bytes
+- [x] A `services/` adapter exposes `Plan` and `Commit` to the frontend (file passed as bytes
       plus name; errors as `{code, params}`); mock bindings in the frontend implement the same
-      rules against an in-memory ledger.
-- [ ] Tests: the cases above table-driven; a target account of the wrong kind (card file into a
+      rules against an in-memory ledger. *As built:* `ImportService.Read` / `Plan` / `Commit` in
+      Go; the frontend mock bindings (`frontend/src/mocks/imports.ts`) and the PT-BR messages for
+      the new error codes were done in M2-S4, the first frontend consumer.
+- [x] Tests: the cases above table-driven; a target account of the wrong kind (card file into a
       bank account) is refused with a typed error unless the caller confirms; a closed or
       placeholder target account is refused.
 
@@ -487,28 +499,40 @@ reviewed and imported.
 confirming, **so that** I stay in control of what enters my books.
 
 **Acceptance criteria**
-- [ ] The Importar screen (today a placeholder) has the tabs **Importar**, **Histórico** (S5) and
+- [x] The Importar screen (today a placeholder) has the tabs **Importar**, **Histórico** (S5) and
       **Regras** (S7), the last two placeholders until their stories. Shortcuts and rail
       behavior unchanged.
-- [ ] Flow: choose the file (native dialog opened by the Wails shell, or drag and drop) → source
+- [x] Flow: choose the file (native dialog opened by the Wails shell, or drag and drop) → source
       auto-detected and shown (overridable once there are more sources) → target account picker
       (suggested from the remembered external ID; only open, non-placeholder accounts of the
-      right kind, with a warning on kind mismatch) → review → confirm.
-- [ ] Review table: date, description, amount (design system rules for signs and colors), status
+      right kind, with a warning on kind mismatch) → review → confirm. *As built:* the picker
+      lists the accounts of the right kind first and the other open real accounts apart under
+      "Outro tipo de conta"; choosing one of those shows the warning and needs "Importar mesmo
+      assim" (`confirmKind`). The source is shown, not yet selectable (there is only OFX).
+- [x] Review table: date, description, amount (design system rules for signs and colors), status
       badge (`Nova`, `Duplicada`, `Possível duplicada`, `Pagamento já importado`) using existing
       badge variants only, and an include checkbox. Duplicates start unchecked and locked;
       possible duplicates start unchecked and can be forced in; "link as transfer" is offered on
       transfer pairs.
-- [ ] Summary above the table: counts per status, total in and out of the lines that will be
+- [x] Summary above the table: counts per status, total in and out of the lines that will be
       created, statement period, and the balance check from S3 (difference shown as information).
-- [ ] Selecting rows supports the same total and keyboard behavior as the register; select all /
-      none new lines; filter by status; lines sorted by date regardless of the file's order.
-- [ ] Confirm creates the batch through S3 and goes to the target account's register filtered to
-      that batch, with a toast ("N lançamentos importados") that links to the history.
-- [ ] A file that cannot be read (S2 errors) shows the translated message with the code's
+- [x] Selecting rows supports the same total and keyboard behavior as the register; select all /
+      none new lines; filter by status; lines sorted by date (newest first, like the register) regardless of the file's order. *As
+      built:* clicking a row selects it (the include checkbox is a separate control); the
+      selection bar totals the selected lines and can include or leave them out; "Marcar todas
+      as novas" / "Desmarcar todas as novas" act on the `new` lines.
+- [x] Confirm creates the batch through S3 and goes to the target account's register filtered to
+      that batch, with a toast ("N lançamentos importados") that links to the history. *As
+      built:* `RegisterQuery` / `db.RegisterFilter` gained `ImportBatchID`; the register link is
+      `#/contas/<id>?importacao=<batch>` and shows a "Ver todos" note to drop the filter; the toast
+      links to `#/importar?aba=historico`.
+- [x] A file that cannot be read (S2 errors) shows the translated message with the code's
       params (for example the offending tag), and never a blank screen.
-- [ ] All text in PT-BR through i18n; no accounting terms; Svelte 5 runes only.
-- [ ] Playwright E2E on mock bindings: import the account sample, import it again (all
+- [x] All text in PT-BR through i18n; no accounting terms; Svelte 5 runes only.
+- [x] *(moved from S3)* The frontend mock bindings implement `ImportService` (`Read`, `Plan`,
+      `Commit`) with the S3 rules against the in-memory ledger, and `errors.ts` translates the
+      `import_*` codes.
+- [x] Playwright E2E on mock bindings: import the account sample, import it again (all
       duplicates), import the card sample, link the card payment as a transfer, cancel mid-way,
       invalid file. Layout checked at 960x600 and with the responsive spec's sizes.
 
@@ -522,23 +546,38 @@ confirming, **so that** I stay in control of what enters my books.
 never forces me to clean up line by line.
 
 **Acceptance criteria**
-- [ ] The **Histórico** tab lists batches (newest first): date, source, file name, target
+- [x] The **Histórico** tab lists batches (newest first): date, source, file name, target
       account, statement period, counts (created, duplicate, skipped); opening a batch shows its
-      lines with outcomes and links to the created transactions.
-- [ ] Undo of a whole batch: first a `VACUUM INTO` snapshot in the local backups folder (the
+      lines with outcomes and links to the created transactions. *As built:* a batch opens at
+      `#/importar?aba=historico&lote=<id>` (the import toast links there); lines are newest first
+      with the badges Criada / Virou transferência / Duplicada / Deixada de fora; a created line
+      links to the account's register filtered to the batch (a linked one to the plain register,
+      since its transaction belongs to the other batch); there is no single-transaction route yet.
+- [x] Undo of a whole batch: first a `VACUUM INTO` snapshot in the local backups folder (the
       mechanism and rolling window from `technical-decisions.md`), then deletion of the batch's
       transactions and lines through `internal/bookkeeping` in one DB transaction, then the
-      integrity check; any failure restores the previous state.
-- [ ] Undo is **refused** when any of the batch's transactions was reconciled, and **warns**
+      integrity check; any failure restores the previous state. *As built:* refusals are checked
+      before the snapshot (`<dataDir>/backups/<ledger_id>/<UTC stamp>-before-undo.db`, newest 30
+      kept); the lines are kept as the record (not deleted) and lose their transaction link; the
+      integrity check runs inside the write transaction and any issue that was not there before
+      rolls it back (`import_undo_integrity`).
+- [x] Undo is **refused** when any of the batch's transactions was reconciled, and **warns**
       (with counts) when some were edited, categorized or selected into a transfer after the
       import, letting the user confirm. A transaction that was linked as a transfer in S3 is
       returned to its previous form (the earlier transaction's original counterpart is restored).
-- [ ] A batch can be undone only once; its record stays in the history as `desfeito`, with the
+      *As built:* also refused while a later, active import linked one of this batch's
+      transactions as a transfer (`import_undo_linked_later`: undo that one first); "edited" means
+      date, time, description, payee, notes, amount or parts differ from the line, "categorized"
+      any tag, "selected into a transfer" the other side on a real account; a linked transfer
+      changed since the link is left as it is (counted, needs confirmation). The pre-link account
+      and tags are recorded at link time (migration `00005`); links without that record go back to
+      the Income/Expenses root without tags.
+- [x] A batch can be undone only once; its record stays in the history as `desfeito`, with the
       line outcomes, so deduplication later treats those lines as new again.
-- [ ] Re-importing the same file after an undo imports it again (tested).
-- [ ] Payees, tags and rules created during the import are **not** removed by the undo (stated
+- [x] Re-importing the same file after an undo imports it again (tested).
+- [x] Payees, tags and rules created during the import are **not** removed by the undo (stated
       in the confirmation dialog).
-- [ ] Tests: undo restores balances and the change counter semantics; refusal cases; undo after
+- [x] Tests: undo restores balances and the change counter semantics; refusal cases; undo after
       a transfer link; E2E on mock bindings for the history and the undo dialog.
 
 **Dependencies:** M2-S4.
@@ -552,26 +591,42 @@ never forces me to clean up line by line.
 match.
 
 **Acceptance criteria**
-- [ ] `payee_aliases` table (new migration): normalized pattern, match type (`equals`,
+- [x] `payee_aliases` table (new migration): normalized pattern, match type (`equals`,
       `starts_with`, `contains`), payee, created-from-batch reference optional. Same normalization
       as the fingerprint plus removal of the installment suffix ("- Parcela 2/6") for matching
-      only; the stored description stays raw.
-- [ ] Description cleaning for **display and alias suggestion**, data-driven (a list of prefix and
+      only; the stored description stays raw. *As built:* migration `00006` (unique on pattern and
+      match type; `import_lines.assigned_payee_id` is added by the same migration);
+      `bookkeeping.MatchKey` is the normalization.
+- [x] Description cleaning for **display and alias suggestion**, data-driven (a list of prefix and
       structure patterns, tested on the fixtures): strips "Compra no débito - ", reads the Pix
       memo ("Transferência enviada/recebida pelo Pix - NOME - documento - banco ...") into
       counterparty name, masked document and bank, and keeps the rest as is. The raw memo is
       never altered or lost, and the masked document is the only identifier kept (full documents
-      from other formats are not stored).
-- [ ] During review, each line shows the payee proposed by (1) an alias, otherwise (2) the cleaned
+      from other formats are not stored). *As built:* `importers.CleanDescription`, a table of
+      regular expressions (`cleaningRules`); it also reads the boleto prefix, `IOF de "X"`,
+      `IOF de volta de X` and `Estorno de "X"` (all give X), removes the installment suffix, turns
+      all-caps names into title case and gives no name to own-money lines (Resgate RDB, Pagamento
+      de fatura, Crédito em conta, Pagamento recebido). The masked document and the bank are
+      shown on the line and not stored.
+- [x] During review, each line shows the payee proposed by (1) an alias, otherwise (2) the cleaned
       counterparty/merchant name as a suggestion to create; the user can change it, pick an
-      existing payee, or leave it empty.
-- [ ] "Lembrar para próximas importações" (on by default for new payees) creates the alias on
+      existing payee, or leave it empty. *As built:* the proposal is `alias`, `existing` (a payee
+      already has the cleaned name) or `new`; aliases are compared with the raw description and
+      the cleaned name, so one alias covers a purchase, its installments, its IOF and its refund.
+      The payee is shown with a badge (Lembrado, Já cadastrado, Novo, Escolhido) and changed with
+      the register's payee field; only lines that are created get a payee, and linked or left-out
+      lines show none.
+- [x] "Lembrar para próximas importações" (on by default for new payees) creates the alias on
       confirm; without it only this line gets the payee.
-- [ ] Aliases are listed and editable in the Favorecidos screen (M1-S10): add, change match type,
-      delete; deleting an alias never changes past transactions.
-- [ ] Two aliases matching the same line resolve deterministically (most specific first, then
-      older); covered by tests.
-- [ ] Tests on both Nubank fixtures: Pix in and out, debit purchases, card merchants with
+- [x] Aliases are listed and editable in the Favorecidos screen (M1-S10): add, change match type,
+      delete; deleting an alias never changes past transactions. *As built:* a
+      "Reconhecimento nas importações" section under the payees (text, match type, payee; create,
+      edit in a dialog, delete with confirmation). Deleting a payee deletes its aliases; merging
+      payees moves them to the surviving one.
+- [x] Two aliases matching the same line resolve deterministically (most specific first, then
+      older); covered by tests. *As built:* `equals` > `starts_with` > `contains`, then the longer
+      pattern, then the lower id (`importers.ResolveAlias`, tested with shuffled input).
+- [x] Tests on both Nubank fixtures: Pix in and out, debit purchases, card merchants with
       installment suffix, IOF lines ("IOF de \"X\"" stays attached to X's payee), refunds.
       E2E on mock bindings: create, reuse and delete an alias from the review.
 
@@ -581,31 +636,51 @@ match.
 
 ### M2-S7: Categorization rules engine and rules screen
 
+> *Superseded in part by **M2-S11** (23/10/2026, tags only, one per tree): a rule's action is a list of tags (no category field); continue rules may add any tags; on a tree conflict the earlier tag wins; "apply to the uncategorized" is "apply to the untagged". The criteria below are kept as history of what was built then.*
+
 **As** the user, **I want** to define rules that categorize imported lines automatically,
 **so that** repeat spending needs no manual work.
 
 **Acceptance criteria**
-- [ ] `categorization_rules` table (new migration) per `technical-decisions.md`: conditions over
+- [x] `categorization_rules` table (new migration) per `technical-decisions.md`: conditions over
       description (`contains`, `starts_with`, `equals`), payee, absolute amount range, direction
       (in/out) and target account; actions: category tag, other tags, payee; name, priority,
-      enabled.
-- [ ] `internal/categorize` evaluates rules in priority order against a line plus its payee:
+      enabled. *As built:* migration `00007` (`categorization_rules`, `categorization_rule_tags`,
+      `import_line_tags`); the tag, payee and account references carry no foreign key, so a
+      deletion leaves the rule broken instead of blocked or dropped.
+- [x] `internal/categorize` evaluates rules in priority order against a line plus its payee:
       first matching rule that sets the category wins; rules with only non-exclusive tags
       actions can set `continue` to let later rules add more. Pure Go with no Wails imports;
       deterministic; the exclusive-group rule of the *Category* group is respected (a rule can
-      never produce two category tags).
-- [ ] Rules are applied in the review (S4): each line shows the tags the rules propose, marked as
+      never produce two category tags). *As built:* the first matching rule stops the evaluation
+      unless it is a continue rule (only tags of non-exclusive groups, no category, no payee:
+      validated on save); in any exclusive group the earlier tag stays and a later one is
+      dropped; the payee comes from the first rule that sets one. Text conditions match the raw
+      description or its cleaned name; the payee condition sees the alias/name proposal.
+- [x] Rules are applied in the review (S4): each line shows the tags the rules propose, marked as
       coming from a rule (with the rule's name), editable before confirming. Applied tags are
-      written at split level on the counterpart split, through `internal/bookkeeping`.
-- [ ] **Regras** tab: list with priority reordering (keyboard and buttons), enable/disable, create
+      written at split level on the counterpart split, through `internal/bookkeeping`. *As
+      built:* "Regra: <nomes>" next to the chips until the tags are changed ("Escolhidas"); the
+      single Tags field of the app (`TagPicker`) edits them; a rule's payee shows the badge
+      "Regra". `Commit` writes only the tags it is sent (`WithTags`) and records them in
+      `import_line_tags`, so the undo does not count them as a later categorization (the S5/S6
+      compatibility note).
+- [x] **Regras** tab: list with priority reordering (keyboard and buttons), enable/disable, create
       and edit in a dialog (conditions, actions, name), duplicate, delete (past transactions
       keep their tags), and a live preview that lists how many existing transactions and which
-      last 10 lines would match.
-- [ ] "Aplicar às sem categoria": runs the enabled rules over existing uncategorized splits and
-      shows the result before applying (batch edit semantics, one DB transaction).
-- [ ] Rules whose tag, payee or account was deleted are shown as broken and skipped, not
-      silently dropped.
-- [ ] Tests: priority, first-match, `continue`, exclusive group conflicts, equals/contains
+      last 10 lines would match. *As built:* up/down buttons and Alt+↑/↓ on the focused rule
+      (↑/↓ move the focus, Enter edits; the new position is announced); a switch per rule;
+      duplicate goes right after the original as "<nome> (cópia)"; the preview counts posted
+      transactions with one Income/Expenses part, whatever their category.
+- [x] "Aplicar às sem categoria": runs the enabled rules over existing uncategorized splits and
+      shows the result before applying (batch edit semantics, one DB transaction). *As built:*
+      transactions with exactly one Income/Expenses part; only tags are added (an exclusive
+      group's existing tag is kept) and the payee is set only when there is none; the apply
+      re-evaluates inside the write and skips what was categorized meanwhile.
+- [x] Rules whose tag, payee or account was deleted are shown as broken and skipped, not
+      silently dropped. *As built:* badge "Quebrada" and the reason (a categoria, uma tag, o
+      favorecido, a conta); the rule can be edited back into shape.
+- [x] Tests: priority, first-match, `continue`, exclusive group conflicts, equals/contains
       case and accent folding (pt-BR: "Cafe" matches "Café"), amount ranges and direction, broken
       rules; E2E on mock bindings for create, reorder and apply.
 
@@ -615,28 +690,50 @@ match.
 
 ### M2-S8: History suggestions and rule from correction
 
+> *Superseded in part by **M2-S11** (23/10/2026, tags only, one per tree): the suggestion is the single most likely tag (the rules' first tag, else the payee's or the description's history over every tag of Income/Expenses splits); the rule from correction carries the chosen tags. The criteria below are kept as history of what was built then.*
+
 **As** the user, **I want** the app to suggest a category from what I did before and to offer a
 rule when I correct it, **so that** it gets better with use without sending anything anywhere.
 
 **Acceptance criteria**
-- [ ] `internal/categorize` suggests the category tag for a line from tagged history, in this
+- [x] `internal/categorize` suggests the category tag for a line from tagged history, in this
       order: (1) rules (S7), (2) the payee's most frequent category, (3) token similarity of the
       normalized description against tagged history, frequency-weighted. Local and
-      deterministic; no network, no external AI service.
-- [ ] Each suggestion carries a confidence (`high`, `low`) from explicit, tested thresholds
+      deterministic; no network, no external AI service. *As built:* `categorize.Suggester`; the
+      first source with evidence decides (a low payee suggestion is not overruled by the
+      description); the description source compares the **cleaned name** when there is one (the
+      Pix wording made every transfer look alike), weighted Jaccard with IDF weights; ties go to
+      the category used most recently. The history is every Category-tagged Income/Expenses split
+      of a posted transaction (`db.ListCategoryHistory`). Changing a line's payee in the review
+      runs the rules and the history again for it (`ImportService.SuggestLine`), which closes the
+      S7 open point; a rule's payee action is then not applied over the user's choice.
+- [x] Each suggestion carries a confidence (`high`, `low`) from explicit, tested thresholds
       (number of supporting transactions and share of agreement). `high` is pre-filled in the
       review; `low` is shown as a suggestion the user accepts with one click, and is left
-      uncategorized if ignored.
-- [ ] Persisted suggestions: `import_lines` gains the suggested category and confidence (new
-      migration), so S9 can list the ones the user did not resolve.
-- [ ] **Rule from correction**: when the user changes a line's category (or accepts a low
+      uncategorized if ignored. *As built:* high = at least 3 supporting transactions and 80% of
+      the evidence (for the description, 3 near-equal ones, similarity >= 0.8); evidence needs
+      similarity >= 0.5. Pre-filled tags carry the badge "Sugerida" (tooltip "3 de 3 lançamentos
+      deste favorecido..."); a low one shows "Sugestão" + the tag + "Usar" while the line has no
+      category; accepting replaces nothing but a category.
+- [x] Persisted suggestions: `import_lines` gains the suggested category and confidence (new
+      migration), so S9 can list the ones the user did not resolve. *As built:* migration
+      `00008` (`suggested_tag_id` with `ON DELETE SET NULL`, `suggestion_source`,
+      `suggestion_confidence`), recorded on created lines for the payee the line really got.
+- [x] **Rule from correction**: when the user changes a line's category (or accepts a low
       suggestion) in the review, a non-blocking prompt offers to create a rule, prefilled from
       the line (description condition from the cleaned name, the chosen tag, the payee) and
       editable before saving; dismissing it does not ask again for the same description in the
-      same review.
-- [ ] Performance: suggestions for a 500-line file over a history of 50 000 transactions in under
+      same review. *As built:* the offer sits under the line ("Sempre colocar X em “nome”?",
+      Criar regra / Agora não); the rule dialog opens with name and "contém" text from the
+      cleaned name, the category, and the payee as the payee action when it already exists.
+      Removing the category or going back to the proposal offers nothing. The open review is not
+      re-planned with the new rule.
+- [x] Performance: suggestions for a 500-line file over a history of 50 000 transactions in under
       one second on the dev machine (benchmark kept in the tests, not a pass/fail gate in CI).
-- [ ] Tests: ordering of the sources, ties, accent and case folding, history with only one
+      *As built:* `BenchmarkPlanSuggestions` (whole `Plan` over a SQLite ledger with 50 000
+      synthetic categorized transactions): about 0.27 s; `BenchmarkSuggest500Over50k` (pure
+      part): about 0.1 s.
+- [x] Tests: ordering of the sources, ties, accent and case folding, history with only one
       example (low), conflicting history (low), exclusive group respected; E2E on mock bindings
       for accepting a suggestion and creating a rule from a correction.
 
@@ -646,33 +743,209 @@ rule when I correct it, **so that** it gets better with use without sending anyt
 
 ### M2-S9: "To review" list
 
+> *Superseded in part by **M2-S11** (23/10/2026, tags only, one per tree): the list (and its count, the Início card and the register filter) is posted transactions with an Income/Expenses split that has no tags at all; a transaction with only, say, a "work" tag no longer appears; accepting or picking writes tags through `SetTags`. The criteria below are kept as history of what was built then.*
+
 **As** the user, **I want** a list of what still needs my attention after an import, **so that**
 nothing stays uncategorized by accident.
 
 **Acceptance criteria**
-- [ ] A **A revisar** list shows posted transactions with a split on `Income`/`Expenses` and no
+- [x] A **A revisar** list shows posted transactions with a split on `Income`/`Expenses` and no
       tag from the *Category* group (the uncategorized query from `technical-decisions.md`),
       newest first, with the unresolved low-confidence suggestion from S8 next to each one when
-      there is one.
-- [ ] Per row: accept the suggestion, pick a category, or open the transaction details; multi
+      there is one. *As built:* a fourth tab of Importar (`#/importar?aba=revisar`, with the count
+      on the tab). One row per **transaction** (a transaction with two uncategorized parts counts
+      once; its amount is the sum of those parts, money out negative), `db.ListToReview` /
+      `bookkeeping.ReviewList` / `ReviewService`. Suggestions: (1) the one recorded on the import
+      line that created the transaction, offered only when `low` (a recorded `high` one was
+      pre-filled, so a transaction still uncategorized had it cleared on purpose and it is not
+      offered again; having a recorded suggestion settles it, the history is not consulted);
+      (2) otherwise (manual entries, imports before there was history, a deleted suggested tag)
+      the same rules and history are run **live** over the transaction as it is now
+      (`Categorizer.Categorize`, once per page), any confidence. The row says why ("Sugerida
+      quando o lançamento foi importado", the S8 payee/history texts, "Uma regra coloca esta
+      categoria").
+- [x] Per row: accept the suggestion, pick a category, or open the transaction details; multi
       selection with the batch-edit behavior of M1-S9 (set the category for all selected).
-- [ ] Filters by account, import batch and period; the count is shown in the list header.
-- [ ] Início (M1-S12) shows the number of items to review with a link to the list, hidden when
+      *As built:* "Usar" accepts, "Escolher categoria" opens the single category picker (it can
+      create the category), "Detalhes" opens the details dialog (a saved edit reloads the list);
+      selection like the register (click, Shift, Space, arrows, Ctrl+A, Esc, checkboxes, total in
+      the bar); the bar offers "Usar as sugestões (N)" (each selected row with its own suggestion,
+      one write) and "Escolher categoria" for all. Writes go through `bookkeeping.SetCategories`:
+      one DB transaction, one `change_counter` bump, the tag goes on the uncategorized
+      Income/Expenses parts only, a transaction categorized meanwhile is skipped, and unknown or
+      non-Category tags and non-posted transactions are refused before anything is written.
+      "Selecionar os N" selects the whole filtered list beyond the loaded 100 rows.
+- [x] Filters by account, import batch and period; the count is shown in the list header.
+      *As built:* account (real accounts), import (active batches) and De/Até dates, "Limpar
+      filtros"; the header reads "N lançamentos para revisar" and, with filters, "N de M (com os
+      filtros)". Links can open it filtered (`conta`, `importacao`, `de`, `ate`; `reviewPath`).
+- [x] Início (M1-S12) shows the number of items to review with a link to the list, hidden when
       zero; the register offers the same filter ("Sem categoria") if it does not exist yet.
-- [ ] Accepting or choosing a category offers the rule-from-correction prompt of S8.
-- [ ] Forecast entries never appear (they do not count in realized figures).
-- [ ] Tests: the query against ledgers with splits of mixed states, forecast exclusion, count
+      *As built:* the "Sem categoria" card of Início gets the primary link "Revisar agora" (hidden
+      when the count is zero, where the card keeps saying "Tudo categorizado"); the older link to
+      the register of the account with the most entries stays beside it. The register's "Só sem
+      categoria" filter already existed (M1-S7). The Início count is now of transactions
+      (`UncategorizedCount` = `ReviewCount`), so it always equals the list.
+- [x] Accepting or choosing a category offers the rule-from-correction prompt of S8. *As built:*
+      the prompt is now the shared `RuleOffer.svelte` (also used by the import review), shown
+      above the list because the corrected row leaves it; it appears after one row is accepted or
+      picked, and after a batch only when every row reads the same (same cleaned name), so the
+      rule means what the user did; "Agora não" and "Criar regra" stop it for that description
+      until the screen is left.
+- [x] Forecast entries never appear (they do not count in realized figures). *As built:* the
+      query requires `status = 'posted'`; tested, and `SetCategories` refuses forecasts.
+- [x] Tests: the query against ledgers with splits of mixed states, forecast exclusion, count
       matching the list; E2E on mock bindings for accepting, batch categorizing and the Início
-      link.
+      link. *As built:* `bookkeeping/review_test.go` (mixed states: categorized, uncategorized,
+      transfer, only a non-category tag, two-part transaction, forecast; count = list = Início =
+      register filter; each filter and paging; recorded low / recorded high / live suggestions;
+      `SetCategories` all-or-none, skip, counter), `services/review_test.go`, `lib/review.test.ts`,
+      `e2e/review.spec.ts` (Início link hidden then shown, accept with the rule offer, pick on one
+      row, filters, Ctrl+A, batch suggestions, batch category).
 
 **Dependencies:** M2-S8.
+
+---
+
+### M2-S10: Transfers between my own accounts in the import review *(requested addition, 22/10/2026)*
+
+**As** the user, **I want** to say, on a line of the import review, that the money came from or went
+to another of my own accounts (a Pix from one of my banks to another, which the statement shows as
+"Transferência recebida pelo Pix - <my own name> - <other bank>"), **so that** it becomes a transfer
+between my accounts instead of an income or expense with a payee named after me.
+
+Requested while reviewing the import screen, after S1 to S9 were built.
+
+**Acceptance criteria**
+- [x] Each line that will be created offers "Transferência de outra conta" (money in) or
+      "Transferência para outra conta" (money out). It opens a picker labelled like the transfer
+      form, **Veio de** for money in and **Foi para** for money out, listing the same accounts the
+      transfer form lists (open, visible, non-placeholder assets and liabilities, grouped "O que eu
+      tenho" / "O que eu devo"), never the target account itself. *As built:* the choice shows
+      "Veio de: <conta>" with a "Transferência" badge, "Trocar" and "Não é transferência", and a
+      hint that the line has no payee and no tags (no category since M2-S11); the summary counts the transfers.
+- [x] Choosing an account hides and does not send the line's payee, tags, "Lembrar para próximas
+      importações", the history suggestion and the rule-from-correction offer; "Não é
+      transferência" (or "Cancelar" before picking) brings back what the line had. Rules and
+      suggestions never put a payee or category over the chosen account (nothing is recomputed
+      for the line, and nothing of it is sent).
+- [x] Commit creates a balanced two-split transfer between the target account and the chosen one
+      (the line's signed amount on the target, the opposite on the other account), in the same
+      single write transaction as the rest of the batch, one `change_counter` bump, outcome
+      `created`, no payee, no tags, no recorded suggestion; the chosen account is recorded on the
+      import line (migration `00009`, `import_lines.assigned_counterpart_account_id`).
+- [x] Refusals are typed and name the line and the account: the target account itself
+      (`import_counterpart_same_account`), missing (`import_counterpart_not_found`), not an asset
+      or liability (`import_counterpart_not_real`), a group (`import_counterpart_placeholder`),
+      closed (`import_counterpart_closed`), or combined with a payee or tags on the same line
+      (`import_counterpart_with_category`, renamed `import_counterpart_with_payee_or_tags` in M2-S11; refused rather than ignored); nothing is written. Lines
+      that are not created ignore the choice, like payees and tags. *Currency:* accounts carry no
+      currency yet (the ledger is BRL only), so there is no currency mismatch to refuse.
+- [x] Importing the other bank's statement afterwards does not create the movement again: its line
+      is a **possible duplicate** of the transfer (S3: the transfer did not come from an import
+      into that account; same amount, date within 3 days), skipped by default. Verified with both
+      sides imported (Go and E2E); the S3 logic needed no change. The `link` action does not
+      apply (the transfer has no Income/Expenses side to move).
+- [x] Undo (S5) deletes such a transfer cleanly, and the "changed since the import" check compares
+      with what the import assigned: the chosen account is not a later transfer; moving that side
+      to yet another account counts as transferred, turning it into an income or expense counts
+      as edited.
+- [x] Transfers never count as income or expense and never appear in **A revisar** (S9); the
+      integrity check passes.
+- [x] Tests: `internal/importers/counterpart_test.go` (both directions, header and tags, recorded
+      line, change counter, re-import, skipped line, income/expense totals, to-review list, the
+      other bank's file, undo untouched / moved / made an income, every refusal with its line and
+      account), `services/import_counterpart_test.go` (the Nubank sample plus the synthetic
+      `testdata/importers/ofx/other-bank-account.ofx`, register of the other account, undo
+      preview), `lib/importing.test.ts`, `lib/errors.test.ts`, and `e2e/import-counterpart.spec.ts`
+      on mock bindings (choose the account on the Pix line, undo and redo the choice, confirm, both
+      registers show the transfer, the other bank's file leaves its side out; "Foi para" on money
+      out and cancelling before picking).
+
+*Follow-up idea (not built):* a rule or alias action that proposes the other account
+automatically for recurring transfers between the user's own accounts (for example "description
+contains MARIA TESTE DA SILVA and the bank is BANCO EXEMPLO → transfer with Banco Exemplo"), so the
+review starts with the choice made, as payees and categories already do. Also open: when the
+other bank's file was imported **first** (its side already an income or expense there), choosing
+the account on the second file still creates a new transfer; the user then has two movements on
+the other account and must delete the first by hand. Linking it instead (like `link` for card
+payments) needs a way to find it without a shared FITID.
+
+**Dependencies:** M2-S4, M2-S5, M2-S9.
+
+---
+
+### M2-S11: Tags only, one per tree *(requested change, 23/10/2026)*
+
+**As** the user, **I want** one simple idea, tags (in trees), instead of categories, tags and
+exclusive tag groups, **so that** classifying spending is not confusing.
+
+The user decided (binding): categories and exclusive tag groups are removed; everything is a tag;
+a tag may have a parent; a split carries any number of tags, except that two tags of the same
+tree (same root ancestor: the whole tree, not only the direct line) never go together; tags of
+different trees combine freely. "Uncategorized" becomes "has no tags". No data-preserving
+migration (no real ledger in use), only the minimum so existing data does not break the rule.
+
+**Acceptance criteria**
+- [x] Migration `00010` drops `tag_groups`, `tags.group_id`, `split_tags.group_id` /
+      `exclusive_group` (and the exclusivity index) and `categorization_rules.category_tag_id`
+      (its value joins the rule's tags). No earlier migration is edited. Minimum clean-up only: a
+      later duplicate top-level name gets " (<group name>)"; a split, import line record, import
+      link record or rule with two tags of one tree keeps the deepest, then the lowest id. Tag ids
+      and the `AUTOINCREMENT` high-water mark survive (rules and import records point at ids
+      without foreign keys).
+- [x] Domain rule "at most one tag per tree per split" in `internal/bookkeeping`, validated first,
+      with the typed error `tag_same_tree` (params `tag_id`, `other_tag_id`, `root_tag_id`) on
+      every write path that sets tags: entry create and edit, split editor (create and update),
+      `ReplaceSplitTags`, batch edit (`batch_tag_same_tree` naming the transactions when an added
+      tag meets a kept tag of its tree), import commit, rules apply, to-review `SetTags`.
+- [x] Moving a tag into another tree is refused while splits would end up with two tags of one
+      tree (`tag_move_conflicts`, params `tag_id`, `parent_id`, `splits`); moves inside a tree or to
+      the top level always work.
+- [x] Integrity check reports splits with two tags of one tree (`split_tags_same_tree`).
+- [x] Rules: actions are a list of tags (at most one per tree, `rule_tag_same_tree` on save) and a
+      payee; priority order, first match stops unless continue (continue rules add tags, no payee);
+      on a tree conflict the earlier tag wins and the later one is dropped; broken-rule semantics
+      unchanged (`category_tag_missing` gone, a deleted tag is `tag_missing`).
+- [x] Suggestions: the single most likely tag per line, same sources and thresholds (rules' first
+      tag, payee history, description similarity), history = the tags of posted Income/Expenses
+      splits; a transaction with several tags counts once in the totals. `import_lines.suggested_*`
+      unchanged.
+- [x] "No tags" semantics for the to-review list, its count, the Início card (`untaggedCount`...)
+      and the register filter (`untagged`); accept-suggestion, pick tags and batch flows write
+      through `SetTags` / `SetTagsEach` (one or more tags per transaction).
+- [x] Import: tags recorded in `import_line_tags` still drive the undo's comparison (count renamed
+      `retagged`); an undo restoring a linked split's tags keeps one per tree.
+- [x] Service contract documented in `technical-decisions.md` (*Tags*, "Service contract after
+      M2-S11") for the frontend.
+- [x] Tests (Go): one-per-tree refusals on each write path, siblings and cousins refused,
+      different trees allowed, many tags per split, move conflicts, integrity check, rules conflict
+      resolution, no-tags review semantics, suggestions over multi-tag history, migration `00010`
+      on a ledger built with 00001-00009 holding groups, a category rule and conflicting splits.
+- [x] Frontend: Tags screen without groups (one tree list), one multi-tag field everywhere
+      sending `tagIds`, pickers that block a second tag of a tree (`rootId` on every
+      `TagRef`/`TagNode`), batch edit without category, review "Adicionar tags", rules dialog with
+      tags only, PT-BR messages for the new codes, mocks and E2E updated. *As built:*
+      `TagPicker` takes the tag tree (default `tagState.tree`), disables the rows of an already
+      used tree ("mesma árvore de X", `aria-disabled`) and shows "Só uma tag por árvore: já tem
+      “X”" when one is chosen anyway; to swap, the user removes the old chip (batch edit: "Tirar
+      tags" in the same edit). Tags screen: one card with the tree, create, subtag, rename, color
+      (including "Sem cor"), move, hide, delete; **no merge** (the service has none). Register:
+      "Tags" column shows every tag plus "Sem tags", filter "Só sem tags" (`?sem-tags=1`). Início
+      card "Sem tags". Review list: "Adicionar tags" + "Salvar" per row, "Adicionar tags" for the
+      selection, "Usar" adds the suggested tag, the rule offer carries the chosen tags. Rules: tags
+      only, continue allowed with any tags and no payee. Import review: one tag field, a low
+      suggestion is offered while the line has no tag of its tree. Mock bindings (`mocks/*`) and
+      `lib/errors.ts` follow the new contract; dead messages removed.
+
+**Dependencies:** M1-S7, M2-S7, M2-S8, M2-S9.
 
 ---
 
 ### M2 definition of done
 
 A month of real Nubank statements (checking account and credit card) is imported with the
-generic OFX importer, with no double-counting on overlapping files, most lines categorized by
+generic OFX importer, with no double-counting on overlapping files, most lines tagged by
 rules or suggestions, the rest in the to-review list, and any import undoable as a whole.
 Verification with real files is done by the user locally; no real statement enters the
 repository.
@@ -705,8 +978,8 @@ repository.
 - **M5-S1:** LayerChart setup (Svelte 5 compatible) and shared chart components.
 - **M5-S2:** Monthly budgets by tag (optional account filter), copy/repeat.
 - **M5-S3:** Budget vs. realized view (current month and history).
-- **M5-S4:** Spending by category with tag-tree drill-down.
-- **M5-S5:** Spending by tag (any group), with overlap notice.
+- **M5-S4:** Spending by tag tree (chosen trees) with drill-down.
+- **M5-S5:** Spending by tag across trees, with overlap notice.
 - **M5-S6:** Net worth over time.
 - **M5-S7:** Projected cash flow (scheduled, statements, installments).
 - **M5-S8:** Home dashboard with selected charts and budget status.
@@ -721,6 +994,8 @@ repository.
 - Multi-currency UI.
 - Investments with securities, quantities and prices.
 - Opening the source (license choice, contribution guide for importers).
+- A rule or alias action that proposes the other account for recurring transfers between the
+  user's own accounts in the import review (follow-up of M2-S10).
 
 ---
 
@@ -750,3 +1025,15 @@ repository.
 | 21/10/2026 | M1-S15 done (added to M1 on request): general responsiveness audit with a throwaway script on bundled Chromium (about 50 screens and dialog states at 10 sizes between 360x800 and 1600x800 plus 1024x500, 640x400 and 800x500, light and dark at 640 and 1024, sidebar full and rail). Found and fixed: dialog buttons pushed off-screen on short windows (quick entry save, split editor, new account, batch edit, reconcile) with a sticky action bar in `Dialog.svelte`; sidebar buttons squashed to 20 px on short windows (nav now scrolls) and a full sidebar that never narrowed (now 208 to 236 px, shortcut hints hidden below 900 px); register clipped Saldo and the row actions at the 960 px minimum window (columns now follow the screen width with container queries: drop Hora, Outra conta, then Saldo, whose value moves to the amount tooltip), filter bar rebuilt as a grid, list keeps a 540 px minimum height and the page scrolls instead of squeezing it, full text in tooltips for cut descriptions, payees and counterparts; Início figures spilling out of the card with R$ 1.234.567,89 (flex wrap); Tags tree rows clipped by long tag names, group header wrapping and 380 px grids forcing sideways scroll; Contas toolbar overflowing at 640 px; ledger picker rows overlapping at 360 px; fixed-column dialog forms stacking below 640 px. `e2e/responsive.spec.ts` added. Left on purpose: below about 480 px the content area is under 300 px (the real minimum window is 960x600, so 360 and 480 are stand-ins), where long names in Contas still wrap per word and Tags still scrolls 14 px; a field focused by Tab can sit under the sticky dialog buttons (a `scroll-padding` fix closed the payee popup in e2e, so it was reverted); the register filter bar still takes up to three rows at 960 px. Not checked in a live Wails window. | Playwright runs only on bundled Chromium, one worker. |
 | 21/10/2026 | M1-S7 follow-up (requested): fixed "Outras tags" not offering to create a tag in a ledger without custom tag groups (the picker had no group to create in; it now creates a group named "Outras tags" on first use), then merged the separate Category and "Outras tags" fields into **one Tags field** in the quick entry (create and edit), the split editor and batch edit ("Adicionar tags"; "Tirar tags" and "Tirar a categoria" stay separate because the backend treats clearing the category as its own change). `TagPicker` gained `groupHeads`, `fallbackGroupName` and closes after a pick from an exclusive group; `splitTagIds` splits the combined selection back into `categoryTagId` + `otherTagIds`, so no backend or schema change. | One shared behaviour across the app, as asked. Register tag filter keeps its own selector (it filters, it does not edit). Verified with Vitest (154) and Playwright (53, `e2e/tags-edit.spec.ts` new) against mocks, not in a live Wails window. |
 | 22/10/2026 | **M2 re-scoped to OFX only and fully detailed (S1 to S9).** Source-specific importers (Nubank CSV, Mercado Pago, Santander) dropped from M2 and reopened only if real files need them; import flow split into pipeline (S3) and screen (S4); suggestions and rule-from-correction merged (S8); installment parsing moved to M4-S3. Anonymized Nubank account and card fixtures added in `testdata/importers/ofx/`; format findings recorded in `technical-decisions.md`. M1-S15 live-window check ticked (confirmed by the user). | Docs only; nothing implemented yet. M1-S1 still lacks the Linux build check. |
+| 22/10/2026 | **M2-S1 import foundations done.** New `internal/importers` (`Importer` interface, registry with ordered `List` and `Detect`, `StatementLine`, `StatementInfo`, `Statement`, `NormalizeDescription`, `Fingerprint`, `Fingerprints` with the in-file occurrence index; fingerprint value pinned in a test). Migration `00003_import.sql`: `import_batches`, `import_lines` and `transactions.import_batch_id` (it did not exist yet, added here with `ON DELETE RESTRICT`). `internal/db/imports.go`: insert/list/get/find functions; writes take a `db.Tx` (a `*sql.Tx` only), so nothing is written outside a DB transaction by construction. Integrity check gained `orphan_import_batch` and `orphan_import_line`. | Verified: `go vet ./...` and `go test ./...` pass, including registry, fingerprint, constraints, rollback, integrity corruption cases and migration of a version-2 ledger with data. Not verified: no importer implementation yet (S2), so the registry is only exercised with stubs; no frontend touched. |
+| 22/10/2026 | **M2-S2 OFX parser done.** `internal/importers/ofx` (stdlib tolerant scanner, registers `ofx`; `ofxgo` and `x/text` dropped, recorded in technical-decisions). Detect by first bytes with confidence; encodings, SGML/XML, bank and card statements, dates, centavos, verbatim memo, repeated FITIDs kept, vendor blocks ignored, six typed error codes with `tag`/`line`/`value`. `StatementInfo` gained `BankID`, `BranchID`, `AccountType`. | Verified: `go vet ./...` and `go test ./...` pass; table-driven tests on both Nubank samples (22 lines/total 647.40; 43 lines/total -1,483.90, 38 distinct FITIDs, balances, periods, first/last) plus synthetic cases (XML 2.x, cp1252 and latin1 bytes, CRLF, BOM, unclosed tags, no DTSTART, invalid amount/date, FITID repeats, UTF-16, multiple statements). Not verified: real exports from other banks (Mercado Pago, Santander); the importer is registered by import of the package, but nothing imports it yet (S3/S4 wire it in); no frontend. |
+| 22/10/2026 | **M2-S3 import pipeline done (Go side).** `importers.Plan` / `Commit` (`internal/importers/pipeline.go`): statuses `new`, `duplicate`, `possible_duplicate`, `transfer_pair`; exact duplicates against the account's `created` import lines, by (`FITID`, date, amount) counted per occurrence in the file, or by fingerprint without a `FITID`; possible duplicates against posted transactions of the account not created by an import into it (same amount, ±3 days, closest first, each claimed once; forecasts ignored), skipped by default; transfer pairs by `FITID` and opposite amount in another account, linkable (the earlier transaction's Income/Expenses split moves to the target account, tags dropped). `Commit` re-plans inside one write transaction (`bookkeeping.WriteImport`, with `PostImported` and `LinkTransfer`), records every line with its outcome, sets `import_batch_id`, remembers the external account ID, and returns the balance check. Migration `00004` (`import_account_refs`, index on `import_lines.external_id`). `services.ImportService` (`Read`, `Plan`, `Commit`, file as bytes; blank import of the `ofx` package) registered in `main.go`. | Verified: `go vet ./...` and `go test ./...` pass; table-driven tests cover sample import and idempotent re-import, occurrence index with and without repeated `FITID`s, the overlapping-period golden test on both samples, possible duplicates (±3/4 days, sign, forecast, force in), transfer pairs (linked and not, and a payment already turned into a transfer), wrong-kind/closed/placeholder/non-real/missing targets, atomic rollback on a failing line, invalid decisions and stale plans; integrity check at the end of every test. Not done: frontend mock bindings and PT-BR messages for the `import_*` codes (moved to S4); not run in the app window. |
+| 22/10/2026 | **M2-S4 import flow and review screen done.** Importar screen with tabs Importar / Histórico / Regras (the last two placeholders; the tab lives in `?aba=` so the toast can link to it; the flow stays mounted across tabs). Flow in `ImportFlow.svelte`: drop or native dialog (new `services.FileService.PickStatement`, the dialog itself injected from `main.go` so `services/` has no Wails import; the webview's HTML5 drop gives the bytes, `EnableFileDrop` stays off) → `ImportService.Read` → target account (suggested from the remembered ID, right-kind accounts first, other kinds behind a confirmation) → `Plan` → review (summary with counts per status as filters, in/out totals of what will be created, period, balance check as information, same-file note; table newest first with include checkbox, status badges `Nova` / `Duplicada` / `Possível duplicada` / `Pagamento já importado`, duplicates locked, "Vincular como transferência" on transfer pairs, row selection with total and register keyboard behavior, narrow layout as small cards via a container query) → `Commit` → register filtered to the batch (`RegisterQuery.ImportBatchID`, `?importacao=`), toast with a link to the history. `errors.ts` translates all `import_*`, `importer_*`, `ofx_*` and `file_*` codes (PT-BR messages; params such as tag, line and value shown). Mock bindings: `ImportService` (OFX reader plus the S3 rules, in `mocks/imports.ts`) and `FileService` (reads `window.__mockPickedFile`). Pure helpers in `lib/importing.ts`. Wails bindings are generated, not committed (`frontend/bindings/` is git-ignored): `task check` runs `wails3 generate bindings`. | Verified: `task check`, `task test` (167 Vitest tests, new ones for `importing.ts`, the import errors and the batch register link), `task e2e` (63 Playwright tests on bundled Chromium, 10 new in `import.spec.ts`: account sample, same file again (all duplicates, locked), card sample with the payment linked as a transfer and not linked, possible duplicate forced in, row selection and bulk actions, cancel, native-dialog path, unreadable and broken files with the offending tag and value, no account of the right kind, 960x600 / 640 / 1024 / 1440 without sideways overflow), `go vet ./...`, `go test ./...` (new `files_test.go` and a register-by-batch check), and the screen checked visually in the browser on the mock bindings at 960x600, 1440x800 and 640x800. Not verified: the native file dialog and the real WebView2 drag and drop inside the Wails window (only the mock hook and synthetic drop events), and the screen against the real Go service in a running app. Not done by design: undo and history (S5), payees from the description (S6), rules (S7). |
+| 22/10/2026 | **M2-S5 import history and undo done.** Migration `00005_import_undo.sql`: `import_batches.undone_at`, `import_line_links` (moved split and its previous account) and `import_line_link_tags` (its previous tags), written by `importers.Commit` when a line is linked (`ImportWriter.LinkTransfer` now returns the pre-link state). `bookkeeping.PreviewUndo` / `CheckUndo` / `UndoImport` (`internal/bookkeeping/import_undo.go`): one write transaction that deletes the batch's transactions, reverts its transfer links (account and tags back, reconcile state reset), clears the lines' transaction links, marks the batch undone and bumps `change_counter` once, with the integrity check before commit; refusals `import_batch_not_found`, `import_batch_already_undone`, `import_undo_linked_later`, `import_undo_reconciled`, `import_undo_needs_confirmation` (counts edited / categorized / transferred / link_changed), `import_undo_integrity`. Dedup queries, transfer-pair lookup, manual candidates and the same-file note ignore undone batches; new integrity issue `undone_import_transaction`. `ledgers.Session.Snapshot(kind)` (VACUUM INTO into the backups folder, rolling window of 30 per kind). `ImportService.History` / `Batch` / `UndoPreview` / `Undo` (refusals checked, then snapshot, then undo). Frontend: Histórico tab (`ImportHistory.svelte`: list, batch detail with line outcomes and register links) and `ImportUndoDialog.svelte` (what is deleted and reverted, blocked reasons with a link to the later import, changed-entries list with an "Entendi" checkbox, the payees/tags/rules note); mock bindings mirror the rules; `errors.ts` translates the new codes; the import toast opens the new batch. | Verified: `go vet ./...`, `go test -count=1 ./...` (new `internal/importers/undo_test.go`: balances and counter restored, once only, missing batch, re-import after undo, reconciled refusal with no write, warnings and confirmation, link revert with and without a recorded link, later-link refusal, changed and reconciled links; `services/import_history_test.go` with the snapshot file and no snapshot on refusal; `ledgers/snapshot_test.go` rolling window; integrity case), `task check`, `task test` (Vitest 172), `task e2e` (69 Playwright tests, 6 new in `import-history.spec.ts`; the import e2e helpers moved to `e2e/helpers.ts`), and the tab looked at in the browser on mock bindings (list, batch, dialog, undone state at 800x600). Not verified: undo against the real Go service in a running Wails window, and restoring from the snapshot (restore is M3-S7). "Edited" is a field comparison with the line, so when S6/S7 set payees or categories during the import the comparison must account for them. |
+| 22/10/2026 | **M2-S6 payees from the raw description done.** Migration `00006_payee_aliases.sql` (`payee_aliases`, `import_lines.assigned_payee_id`). `internal/importers`: `CleanDescription` (data table of regexes, masked document only), `ResolveAlias` (deterministic overlap order), a payee proposal on every `PlannedLine`, `PayeeChoices` / `WithPayees` for `Commit` (variadic option, existing callers unchanged; `Remember` saves an `equals` alias on the cleaned name, or repoints the existing one). `bookkeeping`: `MatchKey`, alias CRUD, `ImportWriter.ResolvePayee` / `RememberAlias`, payee delete/merge now handle aliases and the assigned-payee records; **`planUndo` now compares the transaction's payee with `import_lines.assigned_payee_id`, so a payee given by the import no longer counts as an edit** (the compatibility note from S5; S7 should record rule-assigned categories the same way). Services: `PayeeService.ListAliases` / `CreateAlias` / `UpdateAlias` / `DeleteAlias`, `ImportPlanLine.payee`, `ImportCommitRequest.payees`. Frontend: payee line with origin badge, `PayeeField` to change it and the remember checkbox in the review (`ImportFlow.svelte`, helpers in `importing.ts`); alias list and `PayeeAliasDialog.svelte` in Favorecidos; mock bindings port the cleaning and alias rules (`mocks/payeeCleaning.ts`); `errors.ts` translates the `payee_alias_*` codes. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...` (new: `internal/importers/payees_test.go` with the cleaning table, shuffled alias overlaps, proposals on both Nubank fixtures, commit with and without remember, alias repoint, out-of-range choice, undo preview after payees assigned / changed / removed / merged; `bookkeeping/payee_aliases_test.go`; `services` end-to-end), `task check`, `task test` (Vitest), `task e2e` (73 Playwright tests, 4 new in `payee-aliases.spec.ts`: proposals on both samples, create / reuse / edit / delete an alias from the review and Favorecidos, no remember, empty payee), and the review looked at in the browser on mock bindings (1100x900). Not verified: the cleaning rules against real Nubank exports beyond the two synthetic samples, other banks' wordings, and the flow in a running Wails window. Open: the payee column makes review rows taller (about 3 lines), which is fine for 43 lines but a compact mode may be wanted for long statements. |
+| 22/10/2026 | **M2-S7 categorization rules engine and rules screen done.** Migration `00007` (`categorization_rules`, `categorization_rule_tags`, `import_line_tags`; tag/payee/account references without foreign keys so deletions leave rules broken). New pure package `internal/categorize` (`Matches`, `Evaluate`, `Problems`, `MayContinue`). `internal/bookkeeping/rules.go`: rule CRUD with typed `rule_*` errors, `MoveRule` / `DuplicateRule` / `SetRuleEnabled` (priorities kept 1..N), `PreviewRule`, `PreviewApplyRules` / `ApplyRules` (one write transaction), `ImportWriter.PostImported` writes the line's tags on the counterpart split; `planUndo` compares the transaction's tags with `import_line_tags`. `importers.Plan` proposes tags and a rule payee per line, `Commit` takes `WithTags`; `importers.RuleTexts` gives the cleaned name to the rules. `services.RuleService` (List, Create, Update, Duplicate, Delete, SetEnabled, Move, Preview, PreviewApply, ApplyToUncategorized), registered in `main.go`; `ImportPlanLine.rules`, `ImportCommitRequest.tags`, payee source `rule`. Frontend: Regras tab (`Rules.svelte`, `RuleDialog.svelte` with live preview, `RulesApplyDialog.svelte`), tags per line in the review (`ImportFlow.svelte`), helpers `lib/rules.ts` and in `lib/importing.ts`, mock bindings (`mocks/rules.ts`, wired into the mock ledger and imports), `errors.ts` translations for the `rule_*` codes. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...` (new `internal/categorize/categorize_test.go`: matching table with case/accent folding, priority and ties, first match, continue, exclusive conflicts with shuffled rules, broken rules, determinism; `bookkeeping/rules_test.go`: validation codes, ordering/duplicate/delete, broken after deleting tag/payee/account, preview, apply with change counter once and integrity; `importers/rules_test.go`: proposals on the Nubank account sample, rule payee, commit with tags and undo not warning until tags change, invalid tags refused with nothing written; `services/rules_test.go`), `task check`, `task test` (Vitest 185), `task e2e` (77 Playwright tests, 4 new in `rules.spec.ts`: create and review proposal with an edit, reorder by buttons and Alt+arrows / disable / duplicate / delete / edit, preview and apply to uncategorized, broken rule after deleting its tag), and the Regras tab and rule dialog looked at in the browser on mock bindings (1024x768). Not verified: the flow against the real Go service in a running Wails window; rules are evaluated at plan time with the proposed payee, so changing a line's payee in the review does not re-run the rules (open point for S8); the counterpart-account action of the original sketch is not built. |
+| 22/10/2026 | **M2-S8 history suggestions and rule from correction done.** Migration `00008_import_suggestions.sql` (`import_lines.suggested_tag_id`, `suggestion_source`, `suggestion_confidence`). `internal/categorize/suggest.go`: `Suggester` (rules, then the payee's history, then token similarity of the cleaned name, frequency-weighted), `Tokens`, `SuggestionText`, explicit thresholds; `internal/categorize/synth` (deterministic synthetic history and lines, invented names only). `db.ListCategoryHistory`, `bookkeeping.LoadCategorizer`; `importers.Plan` gives each line a `Suggestion`, `Commit` records it for the payee the line really got, `importers.CategorizeLine`. Services: `ImportPlanLine.suggestion` / `cleanedName`, `ImportService.SuggestLine`. Frontend: high suggestions pre-filled with the badge "Sugerida", low ones offered with "Usar", a payee change re-runs rules and history for the line, the rule offer after a correction ("Criar regra" opens `RuleDialog` with the new `initial` form; "Agora não" stops it for that description), helpers in `lib/importing.ts`, mock port `mocks/suggestions.ts` wired into the mock imports. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...` (new `categorize/suggest_test.go`: tokens, source order, payee thresholds 1/2/3 and 80%, ties by recency, case and accent folding, lookalikes low, common tokens, Category group only, cleaned names, determinism; `importers/suggestions_test.go`: source order on the card sample, suggestions recorded with the final payee, accepted suggestions do not make the undo warn, deleting the tag clears them, `CategorizeLine` follows the payee; `services/suggestions_test.go`), benchmarks run by hand (`BenchmarkPlanSuggestions` about 0.27 s for 500 lines over 50 000 transactions, `BenchmarkSuggest500Over50k` about 0.1 s), `task check`, `task test` (Vitest 192, new helper and mock-parity tests), `task e2e` (78 Playwright tests, new `e2e/suggestions.spec.ts`: offer dismissed and not repeated, high pre-filled, low accepted, rule created from the prefilled dialog, payee change re-suggests), and the review and rule dialog looked at in the browser on mock bindings (1100x900). Not verified: suggestion quality on real statements (only synthetic history), and the flow in a running Wails window against the Go service. Open: the review is not re-planned after a rule is created from it; the offer names one category, so a rule with other tags must be edited in the dialog. |
+| 22/10/2026 | **M2-S9 "To review" list done; with it all nine M2 stories (S1 to S9) are built.** `db.ListToReview` / `ListToReviewIDs` (one row per posted transaction with an uncategorized Income/Expenses part; filters account, import batch, period; recorded suggestion joined from `import_lines`), `bookkeeping.ReviewList` (recorded low suggestion, else live rules and history), `ReviewCount` (now also `UncategorizedCount`, so Início, the list and the register filter agree), `SetCategories` (one write transaction, uncategorized parts only, all-or-none validation). `services.ReviewService` (List, SelectAll, Count, SetCategory, SetCategories), registered in `main.go`; no migration. Frontend: the **A revisar** tab of Importar (`Review.svelte`, helpers `lib/review.ts`, tab count in `lib/review.svelte.ts`), the rule prompt extracted to `RuleOffer.svelte` and shared with `ImportFlow.svelte`, the "Revisar agora" link on the Início card, mock bindings (`mocks/review.ts`, plus `recorded` / `suggestFor` from the import mock). No new error codes (the batch and tag ones already translate). | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...` (new `bookkeeping/review_test.go`, `services/review_test.go`), `task check` (0 errors), `task test` (Vitest 199, new `lib/review.test.ts`), `task e2e` (81 on bundled Chromium, new `e2e/review.spec.ts`), and the list and the Início card looked at in the browser on mock bindings (wide and 700 px). Not verified: no live Wails window, no real statements; the list over a very large uncategorized history was not benchmarked (the page query is paged and indexed on the transaction, the live suggestions load the history once per page). **M2 definition of done still needs the user's check with a month of real Nubank statements, locally.** |
+| 22/10/2026 | **M2-S10 transfers between my own accounts in the import review done (requested addition).** Migration `00009` (`import_lines.assigned_counterpart_account_id`, `ON DELETE SET NULL`). `bookkeeping.ImportedLine.CounterpartAccountID` / `CheckCounterpart` and six `import_counterpart_*` errors; `importers.CounterpartChoices` / `WithCounterparts` (two-split transfer in the same write transaction, no payee, no tags, no suggestion, recorded on the line); undo compares with the recorded account; `ImportCommitRequest.counterparts` (`{index, accountId}`). Review: "Transferência de/para outra conta" per line, picker "Veio de" / "Foi para" with the transfer form's accounts, payee/tags/remember/suggestion/rule offer hidden and not sent while chosen, summary line; mock bindings, `errors.ts`, PT-BR messages. Synthetic fixture `testdata/importers/ofx/other-bank-account.ofx`. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...`, `task check`, `task test`, `task e2e` (83 tests) pass; the review line looked at in a browser on mock bindings (960+ wide and 375 wide). The other bank's side is recognized by the existing possible-duplicate rule (no S3 change). Not verified: the Wails app with real statements; the reverse order (other bank imported first) is a documented gap; the rule/alias follow-up is not built. |
+| 23/10/2026 | **M2-S11 tags only, one per tree: backend and docs done (requested change).** Migration `00010_tags_only.sql` (`NO TRANSACTION`, foreign keys off around an explicit transaction to rebuild `tags` and `split_tags`; drops `tag_groups`, the group columns and `categorization_rules.category_tag_id`; minimum clean-up of names and same-tree pairs). `bookkeeping`: `checkTagSet` / `tag_same_tree` on every tag write path, `MoveTag` refuses cross-tree conflicts (`tag_move_conflicts`), integrity issue `split_tags_same_tree`, `SetTags` replaces `SetCategories` (`review_no_tags`), `Untagged`/`UntaggedCount`, batch edit without category (`batch_tag_same_tree`), rules as tag lists (`rule_tag_same_tree`), undo count `retagged`; `categorize`: `TagFact{RootID}`, earlier tag of a tree wins, `Suggestion.TagID` over a per-split history (`db.ListTagHistory`); services renamed per *Tags* in `technical-decisions.md`; AGENTS.md domain rules and `project.md` concepts rewritten. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...` all pass, including the new tests (one-per-tree refusals on entries, splits, batch, import commit, rules save/apply and review; siblings and cousins; move conflicts; integrity; multi-tag suggestions; migration from a version-9 ledger with groups and conflicting splits, ids and sequence kept, foreign keys back on). Not done here: the frontend (bindings, screens, mocks, i18n, E2E) is stale until the follow-up; `task check`, Vitest and Playwright were not run. Not verified with a real ledger (none in use). |
+| 23/10/2026 | **M2-S11 frontend done (requested change); the story is complete.** Bindings regenerated (`task check`); `lib/tags.ts` (`rootId` helpers: `treeConflict`, `addToSelection`, `swapInSelection`, `firstTreeClash`), `tagState.tree`; `TagPicker` rewritten for one tree with the one-tag-per-tree block and hint; Tags screen as one tree (`TagGroupDialog` removed); QuickEntry, details/split editor, batch edit (add/remove tags only), register ("Tags" column, "Só sem tags", `?sem-tags=1`), Início card, review list ("Adicionar tags", `SetTags`/`SetTagsEach`), rules (tags only), import review (single suggested tag, offer with the chosen tags), undo count `retagged`; `lib/errors.ts` and `pt-BR.json` (no "categoria" left; group and exclusive messages removed). Mock bindings rewritten: tree rule like Go (`tag_same_tree`, `tag_move_conflicts`, `batch_tag_same_tree`, `rule_tag_same_tree`, `review_no_tags`), untagged semantics, rules where the earlier tag of a tree wins, suggestions over a multi-tag history counting a transaction once in the totals. Tests: Vitest for the tree helpers, rules, batch, importing, register, splits, errors and the suggester; Playwright specs updated (tags, tags-edit, splits, batch, home, review, rules, suggestions) with new cases: second tag of a tree blocked in the picker, trees combine, a transaction with several tags shows all of them, batch swap by remove plus add, move conflict, review row with several tags. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...`, `task check` (0 errors, 0 warnings), `task test`, `task e2e` all pass; looked at the Tags screen, the quick-entry tags field, the review line and the A revisar list in the browser on mock bindings. Not verified: the real app (Wails window) with real bindings; no merge-tags operation exists (not in the service contract). |

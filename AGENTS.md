@@ -6,7 +6,7 @@ FinancePlus: a **personal** finance desktop app (1 dev, no server of its own) wi
 **double-entry bookkeeping** underneath (GnuCash-like rigor) and an interface made for people who
 are not accountants. Runs locally; multiple **independent ledgers** (one SQLite file each);
 optional per-ledger sync to a cloud-synced folder (encrypted snapshot, one machine at a time);
-statement import (Nubank, Mercado Pago, Santander, generic OFX); categorization through **tags**;
+statement import (Nubank, Mercado Pago, Santander, generic OFX); classification through **tags**;
 budgets, recurrences, credit card statements/installments, dashboards.
 
 **Sources of truth** (read before deciding anything):
@@ -45,12 +45,17 @@ either. Update the story checkboxes and add a progress log row when a story is d
 
 - **Accounts are real things** (bank accounts, cards, wallets, investments, loans). `Income` and
   `Expenses` are counterpart accounts that receive splits directly, with few optional
-  subaccounts. **Categories are tags**, never accounts.
+  subaccounts. Classification is done **only with tags**, never accounts: there are no
+  categories, no tag groups and no exclusive groups (removed in M2-S11).
 - Every transaction has **two or more splits summing to zero** (debits positive, credits
   negative). All writes go through `internal/bookkeeping`, inside one DB transaction, which
   validates balance and increments `meta.change_counter`.
 - **Money is `int64` centavos** in Go and `INTEGER` in SQL. Never floats. The frontend formats.
-- Tags live at **split level**; exclusive tag groups allow at most one tag per split.
+- Tags live at **split level** and form **trees** (`parent_id`). A split takes any number of tags
+  but **at most one per tree** (same root ancestor: parent and child, siblings or cousins of one
+  tree never go together); tags of different trees combine freely. "Uncategorized" does not
+  exist: what needs review is a posted transaction with an `Income`/`Expenses` split that has
+  **no tags**.
 - **Ledgers never mix**: no `ledger_id` columns, no cross-ledger queries, no global `*sql.DB`;
   services get the open database from the session holder.
 - **No cascading deletes** of accounts with history (`ON DELETE RESTRICT`).
