@@ -43,6 +43,9 @@ func (Importer) AccountKinds() []importers.AccountKind {
 	return []importers.AccountKind{importers.KindBank, importers.KindCreditCard}
 }
 
+// Extensions: OFX statements usually end in .ofx; some banks use the .qfx variant of the format.
+func (Importer) Extensions() []string { return []string{"ofx", "qfx"} }
+
 // Detect looks at the first bytes only, regardless of the file extension: OFX 1.x starts with
 // the OFXHEADER line, OFX 2.x with an XML declaration and an <?OFX ...?> instruction.
 func (Importer) Detect(data []byte) importers.Confidence {

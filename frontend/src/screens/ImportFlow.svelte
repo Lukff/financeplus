@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Download from "@lucide/svelte/icons/download";
   import FileUp from "@lucide/svelte/icons/file-up";
@@ -9,13 +9,13 @@
   import Search from "@lucide/svelte/icons/search";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
-  import type { ImportFile, ImportPlan, ImportPlanLine } from "$bindings";
+  import type { ImportFile, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import {
-    STATEMENT_PATTERN,
+    acceptedExtensions,
     applyReevaluation,
     canInclude,
     canLink,
@@ -26,6 +26,7 @@
     decisionsFor,
     defaultActions,
     displayOrder,
+    extensionsLabel,
     fileToBase64,
     historyPath,
     initialPayeeChoices,
@@ -47,6 +48,7 @@
     ruleText,
     sameSet,
     selectedTotal,
+    statementPattern,
     summarize,
     tagsFor,
     tagsKind,
@@ -77,12 +79,24 @@
   import Select from "$lib/components/Select.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
+  import ImportSourcesDialog from "./ImportSourcesDialog.svelte";
   import RuleDialog from "./RuleDialog.svelte";
   import RuleOffer from "./RuleOffer.svelte";
 
   type Step = "pick" | "account" | "review";
 
   const count = new Intl.NumberFormat("pt-BR");
+
+  /** The registered sources: the accepted types, the picker filter and the details list all come from here. */
+  let sources = $state.raw<ImportSource[]>([]);
+  let sourcesOpen = $state(false);
+  const formats = $derived(extensionsLabel(acceptedExtensions(sources)));
+  const pattern = $derived(statementPattern(sources) || "*.*");
+  onMount(() => {
+    ImportService.Sources()
+      .then((list) => (sources = list ?? []))
+      .catch(() => {});
+  });
 
   let step = $state<Step>("pick");
   let reading = $state(false);
@@ -172,7 +186,7 @@
   async function chooseWithDialog() {
     pickingDialog = true;
     try {
-      const picked = await FileService.PickStatement(m.imp_dialog_title(), m.imp_dialog_filter(), STATEMENT_PATTERN);
+      const picked = await FileService.PickStatement(m.imp_dialog_title(), m.imp_dialog_filter({ formats }), pattern);
       if (picked.chosen) await load(picked.name, picked.data ?? "");
     } catch (error) {
       readError = { file: "", message: errorMessage(error) };
@@ -638,11 +652,15 @@
         <EmptyState
           icon={dragging ? Download : FileUp}
           title={dragging ? m.imp_drop_active() : m.imp_drop_title()}
-          text={m.imp_drop_text()}
-          actions={[{ label: m.imp_pick(), variant: "primary", onclick: chooseWithDialog }]}
+          text={formats ? m.imp_drop_text({ formats }) : undefined}
+          actions={[
+            { label: m.imp_pick(), variant: "primary", onclick: chooseWithDialog },
+            { label: m.imp_formats_details(), variant: "ghost", onclick: () => (sourcesOpen = true) },
+          ]}
         />
       {/if}
     </div>
+    <ImportSourcesDialog bind:open={sourcesOpen} {sources} />
     {#if readError}
       <div class="fp-hint fp-hint--error problem" role="alert" data-testid="read-error">
         <TriangleAlert class="fp-ico" aria-hidden="true" />

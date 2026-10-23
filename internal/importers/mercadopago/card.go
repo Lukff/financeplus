@@ -65,6 +65,9 @@ func (CardImporter) AccountKinds() []importers.AccountKind {
 	return []importers.AccountKind{importers.KindCreditCard}
 }
 
+// Extensions: the invoice is a PDF with a text layer.
+func (CardImporter) Extensions() []string { return []string{"pdf"} }
+
 // Markers of the layout, checked by Detect and Parse.
 const (
 	markerSummary   = "Resumo da fatura"

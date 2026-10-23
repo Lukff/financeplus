@@ -630,6 +630,14 @@ diverges from the statement. Confirm before M4.
   invoice PDF) because Mercado Pago offers no OFX (see *Mercado Pago sources*). `nubank` CSV and
   `santander` are out of M2 and return as separate importers only if real files need more than
   the generic one.
+- **Supported formats come from the registry** *(23/10/2026)*: every `Importer` also declares
+  its `Extensions()` (lower case, no dot), and `Registry.Sources()` / `ImportService.Sources()`
+  return the registered sources ordered by ID (ID, neutral name, extensions, account kinds). The
+  import screen builds from that list its accepted-types line (`Formatos aceitos: OFX, QFX, CSV e
+  PDF.`), the file picker filter and the "Ver detalhes" list of supported formats, so a new importer
+  appears without editing a list in the UI. The friendly names and where-to-get-it tips of the
+  shipped sources are PT-BR messages keyed by source ID (`imp_source_<id>_*`); an ID without
+  messages falls back to its neutral name and shows no tip.
 - **Deduplication** *(revised 22/10/2026 after the Nubank samples)*: `FITID` is **not unique**
   in practice, so it is never the sole key. With a `FITID` the key is (account, `FITID`, date,
   amount); without one it is the fingerprint
@@ -1197,3 +1205,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **Opening balance adjustment (M2-S14, requested addition):** `bookkeeping.GetOpeningBalance`/`SetOpeningBalance` and `AccountService.OpeningBalance`/`SetOpeningBalance` reuse the creation model (two-split entry against `Equity` `subtype = 'opening_balances'`, found by shape); update in place, zero removes, no bump when unchanged; new code `opening_balance_reconciled`; `db.ListManualCandidates` no longer offers an opening balance as a possible duplicate; UX entry points (Contas row, register header, quiet register note) and dialog rules in *Opening balance adjustment*. |
 | 23/10/2026 | **Negative opening balance (M2-S14 extension, revised):** explicit direction choice instead of a typed minus: new `OpeningDirection` component in both opening-balance dialogs, `toNatural`/`fromNatural` in `lib/opening.ts`; `MoneyInput` stays digits-only (the `allowNegative` mode and `parseSignedMoney`/`formatSignedField` were removed); no core or contract change (service keeps the signed natural amount), Go tests kept. |
 | 23/10/2026 | Opening balance dialogs: a negative balance gets a presentation-only negative tone (`MoneyInput` `tone`/`toneNote`, `OpeningDirection` selected-state emphasis, colored preview amounts); input stays digits-only. |
+| 23/10/2026 | **Import screen lists the supported formats from the registry:** `Importer.Extensions()`, `Registry.Sources()` and `ImportService.Sources()`; the drop zone shows only the accepted types and a "Ver detalhes" dialog lists every source with its file types, the kind of account it imports and a short tip; the picker pattern and filter come from the same list. Additive change, no migration. |

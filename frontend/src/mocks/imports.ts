@@ -672,6 +672,14 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
   }
 
   const ImportService = {
+    // The same three sources the Go registry lists (services/import_sources_test.go), ordered by ID.
+    Sources: async () =>
+      ok([
+        { id: "mercadopago", name: "Mercado Pago", extensions: ["csv"], accountKinds: ["bank"] },
+        { id: "mercadopago-card", name: "Mercado Pago", extensions: ["pdf"], accountKinds: ["credit_card"] },
+        { id: "ofx", name: "OFX", extensions: ["ofx", "qfx"], accountKinds: ["bank", "credit_card"] },
+      ]),
+
     Read: async (data: string | null, fileName: string) => {
       const st = parseStatement(data);
       const sha = await hash(toBytes(data));

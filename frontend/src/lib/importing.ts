@@ -1,7 +1,7 @@
 // Pure helpers of the import screen: file bytes, target account choice, the review table's
 // actions, filters and totals. No Svelte and no bindings calls, so they are cheap to unit test.
 
-import type { AccountView, ImportLineCounterpart, ImportLineDecision, ImportLinePayee, ImportLineTags, ImportPlanLine, TagNode } from "$bindings";
+import type { AccountView, ImportLineCounterpart, ImportLineDecision, ImportLinePayee, ImportLineTags, ImportPlanLine, ImportSource, TagNode } from "$bindings";
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
 import { addToSelection, findTag, treeConflict } from "./tags";
@@ -11,8 +11,28 @@ export type LineAction = "create" | "skip" | "link";
 export type StatusFilter = "all" | LineStatus;
 export type AccountKind = "bank" | "credit_card";
 
-/** The file name pattern the picker dialog and the dropzone accept. */
-export const STATEMENT_PATTERN = "*.ofx;*.qfx;*.csv;*.pdf";
+/** The order accepted extensions are shown in; any other extension follows alphabetically. */
+const EXTENSION_ORDER = ["ofx", "qfx", "csv", "pdf"];
+
+/** Every extension the registered sources read, without repeats, in a stable display order. */
+export function acceptedExtensions(sources: readonly Pick<ImportSource, "extensions">[]): string[] {
+  const all = new Set<string>();
+  for (const s of sources) for (const e of s.extensions ?? []) all.add(e.toLowerCase().replace(/^\./, ""));
+  const rank = (e: string) => (EXTENSION_ORDER.includes(e) ? EXTENSION_ORDER.indexOf(e) : EXTENSION_ORDER.length);
+  return [...all].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+/** The file name pattern of the picker dialog (`*.ofx;*.csv`), built from the sources. */
+export function statementPattern(sources: readonly Pick<ImportSource, "extensions">[]): string {
+  return acceptedExtensions(sources)
+    .map((e) => `*.${e}`)
+    .join(";");
+}
+
+/** The accepted types as one phrase in pt-BR: `OFX, QFX, CSV e PDF`. */
+export function extensionsLabel(extensions: readonly string[]): string {
+  return new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(extensions.map((e) => e.toUpperCase()));
+}
 
 /** Wails sends a Go []byte as base64 text. */
 export function bytesToBase64(bytes: Uint8Array): string {

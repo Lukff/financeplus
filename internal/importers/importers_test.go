@@ -9,11 +9,13 @@ import (
 type stub struct {
 	id         string
 	confidence Confidence
+	exts       []string
 }
 
 func (s stub) ID() string                      { return s.id }
 func (s stub) DisplayName() string             { return s.id }
 func (s stub) AccountKinds() []AccountKind     { return []AccountKind{KindBank} }
+func (s stub) Extensions() []string            { return s.exts }
 func (s stub) Detect([]byte) Confidence        { return s.confidence }
 func (s stub) Parse([]byte) (Statement, error) { return Statement{}, nil }
 
@@ -63,7 +65,7 @@ func TestRegistryListIsOrderedByID(t *testing.T) {
 
 func TestRegistryGetAndDetect(t *testing.T) {
 	r := NewRegistry()
-	for _, s := range []stub{{"low", 20}, {"none", 0}, {"high", 90}, {"also-low", 20}} {
+	for _, s := range []stub{{id: "low", confidence: 20}, {id: "none"}, {id: "high", confidence: 90}, {id: "also-low", confidence: 20}} {
 		if err := r.Register(s); err != nil {
 			t.Fatal(err)
 		}
@@ -193,4 +195,41 @@ func TestFingerprintsOccurrenceIndex(t *testing.T) {
 	if other := Fingerprints(8, lines); other[0] == got[0] {
 		t.Error("same fingerprint for another account")
 	}
+}
+
+func TestRegistrySourcesNormalizesExtensionsAndOrdersByID(t *testing.T) {
+	r := NewRegistry()
+	for _, s := range []stub{
+		{id: "b", exts: []string{".CSV", "csv", " pdf ", ""}},
+		{id: "a", exts: []string{"OFX", "qfx"}},
+	} {
+		if err := r.Register(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := r.Sources()
+	if len(got) != 2 || got[0].ID != "a" || got[1].ID != "b" {
+		t.Fatalf("sources = %+v, want a then b", got)
+	}
+	if want := []string{"ofx", "qfx"}; !equalStrings(got[0].Extensions, want) {
+		t.Errorf("a extensions = %v, want %v", got[0].Extensions, want)
+	}
+	if want := []string{"csv", "pdf"}; !equalStrings(got[1].Extensions, want) {
+		t.Errorf("b extensions = %v, want %v (lower case, no dot, no repeats, no empty)", got[1].Extensions, want)
+	}
+	if len(got[0].AccountKinds) != 1 || got[0].AccountKinds[0] != KindBank {
+		t.Errorf("account kinds = %v", got[0].AccountKinds)
+	}
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }

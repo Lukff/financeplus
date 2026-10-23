@@ -64,6 +64,9 @@ func (Importer) AccountKinds() []importers.AccountKind {
 	return []importers.AccountKind{importers.KindBank}
 }
 
+// Extensions: the statement is exported as CSV (the XLSX and PDF copies are not read).
+func (Importer) Extensions() []string { return []string{"csv"} }
+
 // Detect looks at the first lines only, regardless of the extension: the summary header on line 1
 // (80), plus the movements header on line 4 (95).
 func (Importer) Detect(data []byte) importers.Confidence {

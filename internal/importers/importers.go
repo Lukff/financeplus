@@ -8,6 +8,7 @@ package importers
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 
 	"financeplus/internal/errs"
@@ -124,6 +125,9 @@ type Importer interface {
 	DisplayName() string
 	// AccountKinds lists the account kinds the source can describe.
 	AccountKinds() []AccountKind
+	// Extensions lists the file extensions the source reads, lower case and without the dot (for
+	// example "ofx"). They feed the file picker filter and the list of supported formats.
+	Extensions() []string
 	// Detect inspects the file contents and says how well the importer can read it.
 	Detect(data []byte) Confidence
 	// Parse reads the whole file.
@@ -176,6 +180,46 @@ func (r *Registry) List() []Importer {
 		out = append(out, imp)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID() < out[j].ID() })
+	return out
+}
+
+// SourceInfo describes a registered source for the UI: what it reads and where it imports.
+type SourceInfo struct {
+	ID          string
+	DisplayName string
+	// Extensions are lower case, without the dot, without repeats, in the importer's own order.
+	Extensions   []string
+	AccountKinds []AccountKind
+}
+
+// Sources describes every registered importer, ordered by ID like List, so the UI never keeps its
+// own copy of what is supported.
+func (r *Registry) Sources() []SourceInfo {
+	imps := r.List()
+	out := make([]SourceInfo, 0, len(imps))
+	for _, imp := range imps {
+		out = append(out, SourceInfo{
+			ID:           imp.ID(),
+			DisplayName:  imp.DisplayName(),
+			Extensions:   normalizeExtensions(imp.Extensions()),
+			AccountKinds: append([]AccountKind(nil), imp.AccountKinds()...),
+		})
+	}
+	return out
+}
+
+// normalizeExtensions lower-cases, strips a leading dot and drops empty and repeated entries.
+func normalizeExtensions(exts []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(exts))
+	for _, e := range exts {
+		e = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(e), "."))
+		if e == "" || seen[e] {
+			continue
+		}
+		seen[e] = true
+		out = append(out, e)
+	}
 	return out
 }
 

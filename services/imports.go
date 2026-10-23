@@ -331,6 +331,34 @@ type ImportResult struct {
 	Balance *ImportBalanceCheck `json:"balance"`
 }
 
+// ImportSource describes a supported statement source for the import screen.
+type ImportSource struct {
+	// ID is the stable source identifier (the same as StatementInfo.Source).
+	ID string `json:"id"`
+	// Name is the source's neutral name (a proper noun); the UI adds its own texts by ID.
+	Name string `json:"name"`
+	// Extensions are lower case, without the dot (for example "ofx").
+	Extensions []string `json:"extensions"`
+	// AccountKinds are "bank" and/or "credit_card".
+	AccountKinds []string `json:"accountKinds"`
+}
+
+// Sources lists every registered statement source, ordered by ID. The import screen builds its
+// accepted-formats line, the file picker filter and the list of supported formats from it, so a
+// new importer shows up without touching the UI's own lists.
+func (s *ImportService) Sources() []ImportSource {
+	infos := s.registry.Sources()
+	out := make([]ImportSource, 0, len(infos))
+	for _, info := range infos {
+		kinds := make([]string, 0, len(info.AccountKinds))
+		for _, k := range info.AccountKinds {
+			kinds = append(kinds, string(k))
+		}
+		out = append(out, ImportSource{ID: info.ID, Name: info.DisplayName, Extensions: info.Extensions, AccountKinds: kinds})
+	}
+	return out
+}
+
 // Read detects the file's source, parses it and suggests the target account. Nothing is written.
 // It fails with "import_unknown_format" when no source recognizes the file, or with the source's
 // own error codes (for example "ofx_invalid_amount" with tag, line and value).
