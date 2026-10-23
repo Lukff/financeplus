@@ -85,28 +85,3 @@ const countFormat = new Intl.NumberFormat("pt-BR");
 export function formatCount(n: number): string {
   return countFormat.format(n);
 }
-
-/** A money field's content: the amount in centavos (null while empty) and whether it is negative. */
-export interface SignedMoney {
-  value: number | null;
-  negative: boolean;
-}
-
-/**
- * Like {@link centavosFromDigits} for the fields that accept a negative amount (the opening
- * balance): every minus typed or pasted ("-" or "−") flips the sign, so the key toggles it. A sign
- * with no digits yet reads as 0, negative (the field then shows "−0,00" and keeps the sign).
- */
-export function parseSignedMoney(text: string): SignedMoney {
-  const negative = (text.match(/[-−]/g)?.length ?? 0) % 2 === 1;
-  const magnitude = centavosFromDigits(text);
-  if (magnitude === null) return { value: negative ? 0 : null, negative };
-  return { value: negative && magnitude !== 0 ? -magnitude : magnitude, negative };
-}
-
-/** The text a signed money field shows: "" when empty, "−1.250,00" when negative (also for zero). */
-export function formatSignedField(value: number | null, negative: boolean): string {
-  if (value === null) return "";
-  const body = formatBRL(Math.abs(value), { symbol: false });
-  return negative ? `${MINUS}${body}` : body;
-}

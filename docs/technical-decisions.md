@@ -327,22 +327,27 @@ docs/
   button; no modal, no dismiss state, no extra row, so the windowed list keeps its room; it
   disappears once set). The
   dialog shows the current opening balance ("Saldo inicial atual: R$ X em DD/MM/AAAA" or "Esta conta
-  ainda não tem saldo inicial"), a `MoneyInput` with `allowNegative` (natural terms, may be negative, label by type: "Quanto
+  ainda não tem saldo inicial"), a digits-only `MoneyInput` plus a direction choice (natural terms, may be negative, label by type: "Quanto
   você tinha / devia nela?"), the date (default: the entry's date, else the day before the earliest
   entry, else today; pure helpers in `lib/opening.ts`) and a live preview "O saldo atual passa de X
   para Y" against the account's current balance (every posted entry, as in the tree). Save is
   disabled while nothing changes; an empty or zero amount on an existing entry asks first in a danger
   dialog ("Remover o saldo inicial…"). A reconciled entry shows an info note and no editable fields.
   Enter saves (Dialog convention); focus lands on the amount once the current value is loaded.
-- **Negative opening balance** (shared-field behavior). `MoneyInput` is digits-only everywhere
-  except with the opt-in `allowNegative` prop, which only `OpeningBalanceDialog` and the opening
-  field of `NewAccountDialog` set. With it: each `-` (or U+2212) typed or pasted flips the sign
-  (`parseSignedMoney` in `lib/format.ts`), the field shows `−1.250,00` (`formatSignedField`; a sign
-  typed before any digit shows `−0,00` and is kept), digits keep filling from the right, and a
-  Positivo / Negativo `fp-segment` group ("Sinal do valor") sits under the field. Natural terms: for
-  an asset negative means overdrawn; for a card or loan positive is what was owed and negative is a
-  credit in the user's favor. The Go core already accepted `[-MaxAmount, MaxAmount]`; signs per type
-  are unchanged (`openingDebit`). Zero still removes the entry.
+- **Negative opening balance** (explicit direction, never a typed minus). Amounts in the app are
+  always typed as positive digits and the direction is an explicit choice (like "Gastei / Recebi /
+  Transferi"), so `MoneyInput` stays digits-only everywhere (a typed or pasted minus is dropped)
+  and has no signed mode. The two opening-balance dialogs (`NewAccountDialog`,
+  `OpeningBalanceDialog`) show, once the amount is not empty or zero, an `OpeningDirection` field
+  (`fp-segment` group "A conta começou:" plus a hint): asset accounts "Com saldo" (default) / "No
+  vermelho", cards and loans "Devendo" (default) / "Com crédito a meu favor". The dialog converts
+  with `toNatural(magnitude, direction)` (`lib/opening.ts`) to the signed natural amount the
+  service takes, and `fromNatural` splits a stored value back into magnitude + direction when the
+  adjust dialog opens; emptying the amount resets the choice to the default. The service and
+  bookkeeping contract is unchanged: natural terms, asset positive = balance, card/loan positive =
+  owed; storage stays two balanced splits, a negative amount being the same entry with origin and
+  destination swapped (`openingDebit`). The Go core already accepted `[-MaxAmount, MaxAmount]`.
+  Zero (or empty) has no direction and still removes an existing entry after confirmation.
 
 ### Entries as built *(M1-S5)*
 
@@ -1177,4 +1182,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **Playwright capped at 4 workers** (`workers` in `frontend/playwright.config.ts`, `PW_WORKERS` overrides it): the default of half the logical cores opened many Chromium instances at once and made the machine hard to use during `task e2e`. No test behavior changed. |
 | 23/10/2026 | **Playwright tracing off by default** (`trace` in `frontend/playwright.config.ts`, `PW_TRACE` turns it on): recording a trace for every test wrote thousands of artifact files under `frontend/test-results/` and slowed the suite (about 63 seconds against about 41 with tracing off). No test behavior changed. |
 | 23/10/2026 | **Opening balance adjustment (M2-S14, requested addition):** `bookkeeping.GetOpeningBalance`/`SetOpeningBalance` and `AccountService.OpeningBalance`/`SetOpeningBalance` reuse the creation model (two-split entry against `Equity` `subtype = 'opening_balances'`, found by shape); update in place, zero removes, no bump when unchanged; new code `opening_balance_reconciled`; `db.ListManualCandidates` no longer offers an opening balance as a possible duplicate; UX entry points (Contas row, register header, quiet register note) and dialog rules in *Opening balance adjustment*. |
-| 23/10/2026 | **Negative opening balance (M2-S14 extension):** `MoneyInput` gains the opt-in `allowNegative` (sign key plus Positivo/Negativo control, U+2212 display), used only by the opening-balance dialogs; helpers `parseSignedMoney`/`formatSignedField` in `lib/format.ts`; no core or contract change (range already symmetric), tests added. |
+| 23/10/2026 | **Negative opening balance (M2-S14 extension, revised):** explicit direction choice instead of a typed minus: new `OpeningDirection` component in both opening-balance dialogs, `toNatural`/`fromNatural` in `lib/opening.ts`; `MoneyInput` stays digits-only (the `allowNegative` mode and `parseSignedMoney`/`formatSignedField` were removed); no core or contract change (service keeps the signed natural amount), Go tests kept. |

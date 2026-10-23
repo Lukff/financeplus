@@ -7,12 +7,13 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
-  import { balanceAfter, defaultOpeningDate, openingChange, todayISO } from "$lib/opening";
+  import { balanceAfter, defaultOpeningDate, fromNatural, openingChange, toNatural, todayISO, type OpeningDirection } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import OpeningDirectionField from "$lib/components/OpeningDirection.svelte";
 
   interface Props {
     open: boolean;
@@ -27,7 +28,9 @@
   const AMOUNT_ID = "opening-adjust-amount";
 
   let current = $state<OpeningBalanceView | null>(null);
+  // The amount is typed as positive digits; the direction is its own choice (natural = signed).
   let amount = $state<number | null>(null);
+  let direction = $state<OpeningDirection>("usual");
   let date = $state(todayISO());
   let formError = $state("");
   let removeOpen = $state(false);
@@ -42,7 +45,9 @@
       (view) => {
         if (account?.id !== id) return;
         current = view;
-        amount = view.exists ? view.amount : null;
+        const split = view.exists ? fromNatural(view.amount) : null;
+        amount = split ? split.magnitude : null;
+        direction = split ? split.direction : "usual";
         date = defaultOpeningDate(view, todayISO());
         // The fields appear only now, after the Dialog placed its first focus: move it to the amount.
         tick().then(() => document.getElementById(AMOUNT_ID)?.focus());
@@ -53,7 +58,12 @@
 
   const name = $derived(account ? displayName(account) : "");
   const liability = $derived(account?.type === "liability");
-  const next = $derived(amount ?? 0);
+  const next = $derived(toNatural(amount, direction));
+
+  // Zero has no direction: emptying the amount puts the choice back to the usual one.
+  $effect(() => {
+    if (!amount) direction = "usual";
+  });
   const change = $derived(current ? openingChange(current, next, date) : "none");
   const after = $derived(current ? balanceAfter(current.balance, current, next) : 0);
   const locked = $derived(!!current?.reconciled);
@@ -115,8 +125,7 @@
       <div class="fields">
         <MoneyInput
           label={liability ? m.opening_amount_liability() : m.opening_amount_asset()}
-          hint={[liability ? m.opening_sign_hint_liability() : m.opening_sign_hint_asset(), current.exists ? m.opening_zero_hint() : ""].filter(Boolean).join(" ")}
-          allowNegative
+          hint={current.exists ? m.opening_zero_hint() : undefined}
           bind:value={amount}
           id={AMOUNT_ID}
         />
@@ -125,6 +134,9 @@
           <div class="fp-control"><input id="opening-adjust-date" class="fp-input" type="date" bind:value={date} /></div>
         </div>
       </div>
+      {#if amount}
+        <OpeningDirectionField {liability} bind:value={direction} id="opening-adjust-direction" />
+      {/if}
       <p class="line" role="status" data-testid="opening-preview">
         {#if change === "none"}
           {m.opening_preview_same({ amount: formatBRL(current.balance) })}

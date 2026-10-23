@@ -4,10 +4,12 @@
   import { groupName, kinds, pathLabel, rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
+  import { toNatural, type OpeningDirection } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import OpeningDirectionField from "$lib/components/OpeningDirection.svelte";
   import Select from "$lib/components/Select.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
@@ -19,6 +21,7 @@
   let name = $state("");
   let parentId = $state(SUGGESTED);
   let opening = $state<number | null>(null);
+  let openingDirection = $state<OpeningDirection>("usual");
   let openingDate = $state(today());
   let nameError = $state("");
   let formError = $state("");
@@ -34,10 +37,16 @@
     name = "";
     parentId = SUGGESTED;
     opening = null;
+    openingDirection = "usual";
     openingDate = today();
     nameError = "";
     formError = "";
     accountState.refresh().catch(() => {});
+  });
+
+  // Zero has no direction: emptying the amount puts the choice back to the usual one.
+  $effect(() => {
+    if (!opening) openingDirection = "usual";
   });
 
   // The Go core proposes where the account goes; the user can accept or pick another parent.
@@ -83,7 +92,7 @@
         kind,
         parentId,
         groupName: suggestion?.groupKey ? groupName(suggestion.groupKey) : "",
-        openingBalance: canOpen ? (opening ?? 0) : 0,
+        openingBalance: canOpen ? toNatural(opening, openingDirection) : 0,
         openingDate,
         openingDescription: m.account_opening_description(),
         openingAccountName: m.account_opening_account_name(),
@@ -136,18 +145,22 @@
   {/if}
 
   {#if canOpen}
-    <div class="opening">
-      <MoneyInput
-        label={kindInfo.type === "liability" ? m.account_new_opening_liability() : m.account_new_opening_asset()}
-        hint={`${m.account_new_opening_hint()} ${kindInfo.type === "liability" ? m.opening_sign_hint_liability() : m.opening_sign_hint_asset()}`}
-        allowNegative
-        bind:value={opening}
-      />
+    <div class="opening-block">
+      <div class="opening">
+        <MoneyInput
+          label={kindInfo.type === "liability" ? m.account_new_opening_liability() : m.account_new_opening_asset()}
+          hint={m.account_new_opening_hint()}
+          bind:value={opening}
+        />
+        {#if opening}
+          <div class="fp-field date">
+            <label class="fp-label" for="opening-date">{m.account_new_opening_date()}</label>
+            <div class="fp-control"><input id="opening-date" class="fp-input" type="date" bind:value={openingDate} /></div>
+          </div>
+        {/if}
+      </div>
       {#if opening}
-        <div class="fp-field date">
-          <label class="fp-label" for="opening-date">{m.account_new_opening_date()}</label>
-          <div class="fp-control"><input id="opening-date" class="fp-input" type="date" bind:value={openingDate} /></div>
-        </div>
+        <OpeningDirectionField liability={kindInfo.type === "liability"} bind:value={openingDirection} id="opening-direction" />
       {/if}
     </div>
   {/if}
@@ -187,6 +200,11 @@
     background: var(--accent-soft);
     color: var(--accent-ink);
     font-weight: 700;
+  }
+  .opening-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
   }
   .opening {
     display: grid;

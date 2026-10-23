@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceAfter, canAdjustOpening, dayBefore, defaultOpeningDate, openingChange, todayISO, type OpeningState } from "./opening";
+import { balanceAfter, canAdjustOpening, dayBefore, defaultOpeningDate, fromNatural, openingChange, toNatural, todayISO, type OpeningState } from "./opening";
 
 const none: OpeningState = { exists: false, amount: 0, date: "", earliestDate: "" };
 const some: OpeningState = { exists: true, amount: 100000, date: "2026-03-04", earliestDate: "2026-03-05" };
@@ -69,4 +69,30 @@ describe("opening helpers with negative amounts", () => {
     expect(openingChange(overdrawn, -20000, "2026-03-05")).toBe("update");
   });
   it("zero still removes an overdrawn opening balance", () => expect(openingChange(overdrawn, 0, "2026-03-04")).toBe("remove"));
+});
+
+describe("toNatural / fromNatural", () => {
+  it.each([
+    [null, "usual", 0],
+    [null, "unusual", 0],
+    [0, "unusual", 0],
+    [5000, "usual", 5000],
+    [5000, "unusual", -5000],
+  ] as const)("toNatural(%s, %s) = %s", (magnitude, direction, want) => {
+    expect(toNatural(magnitude, direction)).toBe(want);
+    expect(Object.is(toNatural(magnitude, direction), -0)).toBe(false);
+  });
+  it.each([
+    [5000, 5000, "usual"],
+    [-5000, 5000, "unusual"],
+    [0, 0, "usual"],
+  ] as const)("fromNatural(%s)", (natural, magnitude, direction) => {
+    expect(fromNatural(natural)).toEqual({ magnitude, direction });
+  });
+  it("round-trips", () => {
+    for (const n of [-99999999, -1, 1, 250000]) {
+      const { magnitude, direction } = fromNatural(n);
+      expect(toNatural(magnitude, direction)).toBe(n);
+    }
+  });
 });

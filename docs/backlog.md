@@ -1242,23 +1242,25 @@ the bank without inventing a fake income or expense.
       (positive = what was owed, negative = credit). Natural terms; asset holds it as a debit,
       liability as a credit, so the raw splits are `-x` / `+x` for a negative asset and `+x` / `-x`
       for a negative card or loan.
-- [x] `MoneyInput` has an opt-in `allowNegative` prop used only by the two opening-balance dialogs:
-      typing `-` toggles the sign, the field shows U+2212 (`−1.250,00`), digits still fill from the
-      right, and a compact Positivo / Negativo control (design system `fp-segment`, group "Sinal do
-      valor") sits under the field for people who do not know the key. Every other money field stays
-      digits-only.
-- [x] Hints by type (asset: negative means it started overdrawn; card/loan: positive is what was
-      owed, negative is credit); the preview, the "nothing changed" detection, zero-removes and the
-      create flow (which now sends negative values) work with negatives.
+- [x] The amount stays positive digits (`MoneyInput` is digits-only everywhere; a typed minus is
+      dropped) and the direction is an explicit choice, in the two opening-balance dialogs only:
+      `fp-segment` group "A conta começou:", asset accounts "Com saldo" / "No vermelho", cards and
+      loans "Devendo" / "Com crédito a meu favor", default the usual one, hidden while the amount is
+      empty or zero. The dialog converts to the signed natural amount for the service; the adjust
+      dialog opens on the magnitude with the direction preselected. Storage and the service contract
+      are unchanged (origin and destination swapped for a negative amount).
+- [x] One-line hint under the direction control explains the unusual option ("No vermelho": started
+      below zero; "Com crédito a meu favor": overpaid); the preview, the "nothing changed" detection,
+      zero-removes and the create flow work with the converted signed amount.
 - [x] Go: no change needed in the core (range check was already symmetric); new table-driven tests
       for asset, investment, card and loan (creation, adjustment across zero, same value unchanged,
       late create, zero removes, raw signs, `AccountBalanceOn`, integrity, limits on the negative
       side) and an importer test of the balance comparison with a negative opening balance. The mock
       `Create` gained the same range check as the core.
-- [x] Tests: Vitest (`parseSignedMoney`, `formatSignedField`, opening helpers with negatives);
-      Playwright `e2e/opening-balance-negative.spec.ts` (sign control on creation, `-` key and
-      keyboard-only adjustment, zero removing a negative one, card credit preview, other money fields
-      still reject a minus).
+- [x] Tests: Vitest (`toNatural`/`fromNatural`, opening helpers with negatives); Playwright
+      `e2e/opening-balance-negative.spec.ts` (create "No vermelho", adjust to negative and back,
+      keyboard-only flow through amount and direction, card credit preview, control absent for
+      empty/zero, a typed minus rejected everywhere).
 
 **As built (23/10/2026)**
 - Reuses the creation model (no schema change): the opening entry is the posted two-split
@@ -1383,4 +1385,5 @@ the user locally; no real statement enters the repository (real samples live in 
 | 23/10/2026 | **Page no longer scrolls out of the window (layout bug).** Root cause: visually hidden `.fp-sr` elements (`position: absolute`, no positioned ancestor) inside the scrolling `<main>` anchored to the viewport, so a long review (the card invoice) made the whole document scrollable (measured on the mock bindings: `documentElement.scrollHeight` 712 vs `clientHeight` 600 at 960x600, 946 vs 800 at 640x800 at 1.5x; `window.scrollBy` moved the page; no horizontal document overflow reproduced in Chromium). Fix: `html`/`body` are `overflow: hidden` + `overscroll-behavior: none`, `.shell` is `height: 100%` + `overflow: hidden`, `main` is `position: relative` + `overscroll-behavior: contain`. New `e2e/layout.spec.ts` (five window sizes/scale factors 1280x720@1, 1600x900@1.25, 1920x1080@1.5, 960x600@1, 640x800@1.5): no document/body scroll, `<main>` has no horizontal overflow, `window.scrollBy` is a no-op, the review action stays inside the window, on Início, Contas, Favorecidos, Importar (empty, review, Histórico, Regras) and the Register. Verified: the new E2E fails without the fix at the small sizes and passes with it, plus the full suites. **Not verified:** the real Wails WebView2 window and a touchpad (rubber-band/overscroll was only reasoned from the CSS, not exercised). |
 | 23/10/2026 | **Tag field: create a tag inside a tree (requested change).** `TagPicker` offers "Criar dentro de uma tag…" (parent step with search and paths, any depth) and typed paths (`Casa > Mercado`, missing segments created), with an explicit swap confirmation when the split already has a tag of the target tree; wording in PT-BR, notice after the swap; `lib/tags.ts` pure helpers; messages `tag_picker_*`. Used everywhere the field allows creating (quick entry and edit, details, batch edit, review list, rule dialog, import review lines). | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...`, `task check` (0 errors, 0 warnings), `task test` (new Vitest cases for path parsing, path planning, swap decision), `task e2e` (new `tags-create-inside.spec.ts`: import review line, register edit with swap and Voltar, typed paths, top-level creation, keyboard-only flow; existing specs unchanged); looked at the list and confirmation in the browser on mock bindings. Not verified: the real Wails window with real bindings; the picker on narrow widths beyond the existing layout. |
 | 23/10/2026 | M2-S14 added and done (requested addition): set or adjust an account's opening balance from Contas, the register header and a quiet register note; `bookkeeping.SetOpeningBalance`/`GetOpeningBalance` and `AccountService` methods over the creation model; opening balances no longer offered as possible duplicates of statement lines. | Verified: `go test ./...` (lifecycle, signs, refusals, cleared mark, not income/expense, balance on date, import comparison, undo, duplicates), Vitest (`lib/opening.ts`, errors), Playwright on mock bindings (`e2e/opening-balance.spec.ts`), `task check`; dialog looked at in Chromium on mock bindings. Not verified: the real Wails window. |
-| 23/10/2026 | M2-S14 extended (requested addition): the opening balance accepts negative values (overdrawn account, card or loan credit) when creating and when adjusting; `MoneyInput` `allowNegative` (`-` key plus Positivo/Negativo control) used only by the two opening-balance dialogs. | Verified: `go test ./...` (new negative tests for asset, investment, card, loan; import comparison), `go vet`, `gofmt`, Vitest, `task check` (0 errors, 0 warnings), Playwright on mock bindings (`e2e/opening-balance-negative.spec.ts` plus the whole suite); dialog looked at in Chromium on mock bindings. Not verified: the real Wails window. |
+| 23/10/2026 | M2-S14 extended (requested addition): the opening balance accepts negative values (overdrawn account, card or loan credit) when creating and when adjusting; first built with a signed `MoneyInput` (superseded by the next row). | Verified: `go test ./...` (new negative tests for asset, investment, card, loan; import comparison), `go vet`, `gofmt`, Vitest, `task check` (0 errors, 0 warnings), Playwright on mock bindings (`e2e/opening-balance-negative.spec.ts` plus the whole suite); dialog looked at in Chromium on mock bindings. Not verified: the real Wails window. |
+| 23/10/2026 | M2-S14 negative opening balance reworked (user decision): no minus typing; an explicit direction choice ("Com saldo"/"No vermelho", "Devendo"/"Com crédito a meu favor") in both dialogs, `MoneyInput` back to digits-only, `toNatural`/`fromNatural` helpers; service contract and Go tests unchanged. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...`, `task check` (0 errors, 0 warnings), `task test`, `task e2e` (rewritten `opening-balance-negative.spec.ts` plus the whole suite); adjust dialog looked at in Chromium on mock bindings. Not verified: the real Wails window; narrow widths beyond the existing layout. |

@@ -54,3 +54,21 @@ export function canAdjustOpening(account: Pick<AccountView, "type" | "root" | "p
   if (!account) return false;
   return (account.type === "asset" || account.type === "liability") && !account.root && !account.placeholder && !account.closed;
 }
+
+/**
+ * Which way an opening balance goes. Amounts are typed as positive digits and the direction is an
+ * explicit choice: "usual" is the account holding a balance (or a card/loan being owed), "unusual"
+ * is an account that started below zero (or a card/loan with a credit in the user's favor).
+ */
+export type OpeningDirection = "usual" | "unusual";
+
+/** The signed natural amount the Go service takes, from the typed magnitude and the direction. */
+export function toNatural(magnitude: number | null, direction: OpeningDirection): number {
+  if (!magnitude) return 0; // empty or zero: no direction, nothing to store
+  return direction === "unusual" ? -magnitude : magnitude;
+}
+
+/** The inverse of {@link toNatural}: the typed magnitude and the direction of a stored amount. */
+export function fromNatural(natural: number): { magnitude: number; direction: OpeningDirection } {
+  return natural < 0 ? { magnitude: -natural, direction: "unusual" } : { magnitude: natural, direction: "usual" };
+}
