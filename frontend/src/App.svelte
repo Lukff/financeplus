@@ -162,12 +162,17 @@
 <style>
   .shell {
     display: flex;
-    height: 100vh;
+    height: 100%;
+    overflow: hidden;
   }
   main {
     flex: 1;
     min-width: 0;
     overflow: auto;
+    overscroll-behavior: contain;
+    /* Containing block for absolutely positioned descendants (the visually hidden .fp-sr inputs):
+       without it they anchor to the viewport and make the whole document scrollable. */
+    position: relative;
   }
   main.wide {
     padding: clamp(var(--space-4), 3vw, var(--space-8));

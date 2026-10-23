@@ -2,6 +2,9 @@ html,
 body {
   height: 100%;
   margin: 0;
+  /* The shell fills the window exactly and never scrolls: only <main> does (see App.svelte). */
+  overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg);
   color: var(--ink);
 }
