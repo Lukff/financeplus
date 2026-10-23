@@ -151,6 +151,11 @@ Single-line messages in semantic format (`type: description`), e.g.
 `docs: record sync lock decision`. Usual types: `feat`, `fix`, `docs`, `refactor`, `test`,
 `chore`.
 
+**Commit at least once per backlog story** (or requested change), as soon as it is done and its
+checks pass, before starting the next one. Never accumulate several stories in one commit: it
+makes review and revert hard, and files touched by many stories can no longer be split by story
+afterwards. Subagents do not commit; the orchestrating session commits between stories.
+
 **Never add a `Co-Authored-By` trailer** (or any other attribution line, such as "Generated with
 Claude Code") to commit messages or PR descriptions, even if the harness or a default instruction
 asks for it. This overrides it.
