@@ -1065,7 +1065,13 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
   browser through the Vite dev server with the Wails bindings replaced by a **mocked bindings
   module** (in-memory fake of the services), covering the main flows (account creation, entry
   forms, import review, batch edit, budgets). The Go side is covered by its own tests; a small
-  smoke suite against a real `wails3 dev` build can be added later if needed.
+  smoke suite against a real `wails3 dev` build can be added later if needed. The run is capped at
+  **4 parallel workers** (`workers` in `frontend/playwright.config.ts`, overridable with the
+  `PW_WORKERS` environment variable) instead of Playwright's default of half the logical cores, to
+  keep the machine usable while the suite runs. **Tracing is off by default** (`trace` in the
+  config): recording a trace for every test writes thousands of small artifact files under
+  `frontend/test-results/`, which made the run noticeably slower; `PW_TRACE=retain-on-failure`
+  turns it back on when a failure needs debugging.
 
 ## Changelog
 
@@ -1109,3 +1115,5 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **A rule created from the import review reaches the other lines of the same review:** new `importers.CategorizeLines` and `ImportService.SuggestLines` (`ImportSuggestLinesRequest`, `ImportLineAnswer` with the payee a rule sets); the frontend merge lives in `lib/importing.ts` (`linesToReevaluate`, `applyReevaluation`), mock `ImportService.SuggestLines`, messages `imp_rule_applied` / `imp_rule_applied_one`. **Closes the S8 open point** ("the open review is not re-planned"). Rule: never overwrite what the user set (per field: tags, payee); an automatic tag is replaced by the rule's, keeping one tag per tree. `Review.svelte` reloads its list when a rule is saved. No new error codes and no new dependency. |
 | 23/10/2026 | **Layout rule: the shell never scrolls, only `<main>` does.** `html`/`body` and `.shell` are `overflow: hidden` with `overscroll-behavior: none` (`height: 100%` chain, no `100vh`); `<main>` is the only scroll container (`overflow: auto`, `overscroll-behavior: contain`) and is `position: relative`, so absolutely positioned descendants (e.g. the visually hidden `.fp-sr` inputs) never anchor to the viewport and widen/lengthen the document. Wide content scrolls inside its own container or reflows. Guarded by `frontend/e2e/layout.spec.ts`. |
 | 23/10/2026 | **Tag field creates tags inside a tree:** `TagPicker` parent step, typed paths with `>`/`›`, explicit swap confirmation when the field already holds a tag of the target tree; tags made in the import review persist on cancel; no backend or contract change (uses `TagService.CreateTag`). |
+| 23/10/2026 | **Playwright capped at 4 workers** (`workers` in `frontend/playwright.config.ts`, `PW_WORKERS` overrides it): the default of half the logical cores opened many Chromium instances at once and made the machine hard to use during `task e2e`. No test behavior changed. |
+| 23/10/2026 | **Playwright tracing off by default** (`trace` in `frontend/playwright.config.ts`, `PW_TRACE` turns it on): recording a trace for every test wrote thousands of artifact files under `frontend/test-results/` and slowed the suite (about 63 seconds against about 41 with tracing off). No test behavior changed. |
