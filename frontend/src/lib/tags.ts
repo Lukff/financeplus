@@ -76,7 +76,7 @@ export interface PickerRow {
  * name or path match, flat (depth 0), keeping the tree order. Hidden tags never show.
  */
 export function pickerRows(tree: readonly TagNode[], query: string): PickerRow[] {
-  const q = fold(query.trim());
+  const q = fold(searchText(query));
   const rows: PickerRow[] = [];
   for (const { tag, depth } of flattenTags(tree)) {
     if (tag.hidden) continue;
@@ -125,4 +125,84 @@ export function firstTreeClash(tree: readonly TagNode[], ids: readonly number[])
     kept.push(id);
   }
   return undefined;
+}
+
+// ---------- creating a tag inside a tree, from the picker ----------
+
+/** The separator of a tag path as the core builds it ("Casa > Mercado"). */
+export const PATH_SEP = " > ";
+
+/** A typed path split into its names: "Casa > Mercado", "Casa › Mercado" or "Casa>Mercado". */
+export interface TypedPath {
+  /** The trimmed names, in order; empty names are kept so the caller can tell the path is unfinished. */
+  names: string[];
+  /** Two or more names, none of them empty: something the picker can create. */
+  complete: boolean;
+}
+
+/** Splits the typed text on `>` or `›`. A text without a separator is a single name. */
+export function parseTypedPath(text: string): TypedPath {
+  const names = text.split(/[>›]/u).map((n) => n.trim().replace(/\s+/g, " "));
+  return { names, complete: names.length >= 2 && names.every((n) => n !== "") };
+}
+
+/**
+ * The search text with its separators written the way paths are stored, so typing "casa>mer" or
+ * "casa › " finds "Casa > Mercado" and its children.
+ */
+export function searchText(query: string): string {
+  const typed = parseTypedPath(query);
+  if (typed.names.length < 2) return query.trim();
+  return typed.names.join(PATH_SEP).trimStart();
+}
+
+/** The child of `parent` (or the top-level tag when `parent` is undefined) named `name`, ignoring case and accents. */
+export function childNamed(tree: readonly TagNode[], parent: TagNode | undefined, name: string): TagNode | undefined {
+  const q = fold(name.trim());
+  return (parent ? (parent.children ?? []) : tree).find((t) => fold(t.name) === q);
+}
+
+/** What typing a path would do: the deepest tag that exists already and the names still to create below it. */
+export interface PathPlan {
+  /** The existing tag the new ones go inside; undefined when the first name is itself new (a new tree). */
+  parent: TagNode | undefined;
+  /** Names to create, in order, each inside the previous one. Empty when the whole path exists. */
+  create: string[];
+  /** The tag at the end of the path when it exists already. */
+  existing: TagNode | undefined;
+}
+
+/** Walks `names` down the trees as far as they exist (ignoring case and accents). */
+export function planPath(tree: readonly TagNode[], names: readonly string[]): PathPlan {
+  let parent: TagNode | undefined;
+  for (let i = 0; i < names.length; i++) {
+    const hit = childNamed(tree, parent, names[i]);
+    if (!hit) return { parent, create: names.slice(i), existing: undefined };
+    parent = hit;
+  }
+  return { parent: undefined, create: [], existing: parent };
+}
+
+/** The tag a new tag goes inside, if the selection already has a tag of that tree: it will be replaced. */
+export interface CreationSwap {
+  /** The chosen tag that leaves the selection. */
+  old: TagNode;
+  /** True when the new tag is inside `old` (or `old` is its parent): the new one is just more specific. */
+  moreSpecific: boolean;
+}
+
+/**
+ * A new tag inside `parent` joins the tree of `parent`, and a split holds one tag per tree, so a
+ * chosen tag of that tree has to make room. No parent means a new tree: nothing to replace.
+ */
+export function creationSwap(tree: readonly TagNode[], selected: readonly number[], parent: TagNode | undefined): CreationSwap | undefined {
+  if (!parent) return undefined;
+  const old = flattenTags(tree).find((f) => f.tag.rootId === parent.rootId && selected.includes(f.tag.id))?.tag;
+  if (!old) return undefined;
+  return { old, moreSpecific: parent.path === old.path || parent.path.startsWith(old.path + PATH_SEP) };
+}
+
+/** The path the new tags will have. */
+export function newPath(parent: TagNode | undefined, names: readonly string[]): string {
+  return [...(parent ? [parent.path] : []), ...names].join(PATH_SEP);
 }

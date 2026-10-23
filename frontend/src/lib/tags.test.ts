@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
 import {
-  addToSelection, chipClass, findTag, firstTreeClash, flattenTags, fold, hasTopLevelNamed, highlight, pickerRows, splitPath,
+  addToSelection, childNamed, chipClass, creationSwap, findTag, newPath, parseTypedPath, planPath, searchText, firstTreeClash, flattenTags, fold, hasTopLevelNamed, highlight, pickerRows, splitPath,
   subtreeIds, swapInSelection, treeConflict,
 } from "./tags";
 
@@ -100,5 +100,68 @@ describe("one tag per tree", () => {
   it("names the first clash of a list", () => {
     expect(firstTreeClash(tree, [3, 4, 10])).toBeUndefined();
     expect(firstTreeClash(tree, [3, 4, 6])?.map((t) => t.id)).toEqual([3, 6]);
+  });
+});
+
+describe("typing a path to create a tag", () => {
+  it("splits the text on > or ›, trimming and collapsing spaces", () => {
+    expect(parseTypedPath("Casa")).toEqual({ names: ["Casa"], complete: false });
+    expect(parseTypedPath(" Casa >  Mercado  ")).toEqual({ names: ["Casa", "Mercado"], complete: true });
+    expect(parseTypedPath("Casa›Mercado>Feira  nova")).toEqual({ names: ["Casa", "Mercado", "Feira nova"], complete: true });
+  });
+  it("is not complete while a name is still missing", () => {
+    expect(parseTypedPath("Casa > ").complete).toBe(false);
+    expect(parseTypedPath("Casa > > Feira").complete).toBe(false);
+    expect(parseTypedPath("> Feira").complete).toBe(false);
+  });
+  it("searches with the stored separator, so a path finds the children of a tag", () => {
+    expect(searchText("  casa>mer ")).toBe("casa > mer");
+    expect(searchText("casa > ")).toBe("casa > ");
+    expect(searchText(" Casa ")).toBe("Casa");
+    expect(pickerRows(tree, "casa>mer").map((r) => r.tag.name)).toEqual(["Mercado", "Feira"]);
+    expect(pickerRows(tree, "casa › ").map((r) => r.tag.name)).toEqual(["Aluguel", "Mercado", "Feira"]);
+  });
+  it("finds a child by name ignoring case and accents", () => {
+    expect(childNamed(tree, undefined, "LAZER")?.id).toBe(4);
+    expect(childNamed(tree, casa, " mercado ")?.id).toBe(3);
+    expect(childNamed(tree, casa, "Feira")).toBeUndefined();
+    expect(childNamed(tree, mercado, "feira")?.id).toBe(6);
+  });
+  it("plans the names that are missing below the deepest existing tag", () => {
+    expect(planPath(tree, ["casa", "Mercado", "Padaria"])).toMatchObject({ parent: { id: 3 }, create: ["Padaria"] });
+    expect(planPath(tree, ["Casa", "Reforma", "Pintura"])).toMatchObject({ parent: { id: 2 }, create: ["Reforma", "Pintura"] });
+    expect(planPath(tree, ["Estudos", "Cursos"])).toMatchObject({ parent: undefined, create: ["Estudos", "Cursos"] });
+  });
+  it("plans nothing when the whole path exists, naming the tag", () => {
+    const plan = planPath(tree, ["Casa", "Mercado", "Feira"]);
+    expect(plan.create).toEqual([]);
+    expect(plan.existing?.id).toBe(6);
+  });
+  it("builds the path the new tags will have", () => {
+    expect(newPath(mercado, ["Padaria"])).toBe("Casa > Mercado > Padaria");
+    expect(newPath(undefined, ["Estudos", "Cursos"])).toBe("Estudos > Cursos");
+  });
+});
+
+describe("a new tag takes the place of the chosen tag of its tree", () => {
+  it("finds nothing to replace for a new tree or an untouched tree", () => {
+    expect(creationSwap(tree, [3], undefined)).toBeUndefined();
+    expect(creationSwap(tree, [4], casa)).toBeUndefined();
+    expect(creationSwap(tree, [], casa)).toBeUndefined();
+  });
+  it("replaces the parent itself or an ancestor, as a more specific tag", () => {
+    expect(creationSwap(tree, [2], casa)).toMatchObject({ old: { id: 2 }, moreSpecific: true });
+    expect(creationSwap(tree, [2], mercado)).toMatchObject({ old: { id: 2 }, moreSpecific: true });
+    expect(creationSwap(tree, [3], mercado)).toMatchObject({ old: { id: 3 }, moreSpecific: true });
+  });
+  it("replaces an unrelated tag of the same tree and says so", () => {
+    expect(creationSwap(tree, [7], mercado)).toMatchObject({ old: { id: 7 }, moreSpecific: false });
+    expect(creationSwap(tree, [6], casa)).toMatchObject({ old: { id: 6 }, moreSpecific: false }); // a descendant is not an ancestor
+  });
+  it("the swapped selection ends with the new tag and keeps the other trees", () => {
+    const created = tag(30, "Padaria", { parentId: 3, rootId: 2, path: "Casa > Mercado > Padaria", ownColorSlot: 0 });
+    const next = [{ ...casa, children: [aluguel, { ...mercado, children: [feira, created] }] }, lazer, secreta, viagem];
+    expect(swapInSelection(next, [7, 4], 30)).toEqual([4, 30]);
+    expect(swapInSelection(next, [4], 30)).toEqual([4, 30]);
   });
 });

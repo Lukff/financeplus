@@ -387,7 +387,7 @@ docs/
 - **One multi-tag field everywhere (UX, M2-S11).** Wherever tags are edited (quick entry, split
   editor, register filter, batch edit, to-review list, rule dialog, import review) the app uses the
   single `TagPicker` component, shown as chips plus an "Adicionar" opener with a search box that
-  can also create a top-level tag from the typed name. With `multiple` it holds any number of
+  can also create tags from the typed name (see "Creating a tag inside a tree" below). With `multiple` it holds any number of
   tags, **never two of one tree**: the picker compares `rootId` (`lib/tags.ts`: `treeConflict`,
   `addToSelection`) and shows every tag of an already used tree as disabled (`aria-disabled`,
   "mesma árvore de <tag>"); choosing one anyway keeps the selection and shows the hint "Só uma
@@ -403,6 +403,25 @@ docs/
   "Adicionar tags" plus "Salvar" (one or more per row, or for the selection); accepting a
   suggestion adds its single tag. The Tags screen is one tree (create a top-level tag, add a
   subtag, rename, recolor, move, hide, delete); there is no merge operation in the service.
+- **Creating a tag inside a tree (UX, same field).** Where the picker has `allowCreate`, text that
+  matches no tag offers "Criar “X”" (top-level) and "Criar dentro de uma tag…". The latter is a
+  second step in the same popover: pick the parent from the tree (search by name or path, shows the
+  path, any depth, a parent that already has a child with that name is disabled). Typing a path
+  with `>` or `›` (`Casa > Mercado`, `casa>mercado`) offers one create line; segments that exist are
+  reused (case and accent insensitive) and the missing ones are created, each inside the previous
+  one (decision: create missing parents instead of refusing; the line says how many tags will be
+  made). A complete path that exists, or one with an empty segment, offers no create line. The tree
+  rule decides the rest: if the field already holds a tag of the target tree (parent, ancestor,
+  sibling, descendant), the pick opens an explicit confirmation ("Trocar e criar" / "Voltar", Esc
+  goes back, focus on the confirm button) stating that the chosen tag leaves and the new one takes
+  its place; no tag is dropped silently, and a notice repeats it afterwards. Without a conflict it
+  creates at once. Creation happens only on that explicit choice (never while typing), through
+  `TagService.CreateTag` (`parentId`, `name`, `colorSlot: 0`); top-level tags get the automatic
+  color, subtags inherit. A multi-name path is created one tag at a time; if one fails the earlier
+  ones stay (they are valid tags) and the typed error is shown. The new tag is selected in the field
+  that opened the picker; tags created in the import review persist if the import is cancelled.
+  Pure rules in `lib/tags.ts` (`parseTypedPath`, `planPath`, `childNamed`, `creationSwap`);
+  one component, so every screen behaves the same. No service or Go change.
 - **Unaffected by M2-S11:** sync (whole-file snapshots), ledgers, accounts, payees, aliases,
   reconciliation and the importers' parsing do not know about tags; only the tables above, the
   rules and the import records changed.
@@ -1089,3 +1108,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **Mercado Pago card invoice importer wired in the frontend (M2-S13):** `*.pdf` joins the statement file pattern; the review shows the invoice summary (closing, due, total, per-card lines) with the summary-only charges as an informative note that never creates lines; mocks read the synthetic invoice (they cannot parse a PDF) and emulate the file-level errors and the summary integrity check only. |
 | 23/10/2026 | **A rule created from the import review reaches the other lines of the same review:** new `importers.CategorizeLines` and `ImportService.SuggestLines` (`ImportSuggestLinesRequest`, `ImportLineAnswer` with the payee a rule sets); the frontend merge lives in `lib/importing.ts` (`linesToReevaluate`, `applyReevaluation`), mock `ImportService.SuggestLines`, messages `imp_rule_applied` / `imp_rule_applied_one`. **Closes the S8 open point** ("the open review is not re-planned"). Rule: never overwrite what the user set (per field: tags, payee); an automatic tag is replaced by the rule's, keeping one tag per tree. `Review.svelte` reloads its list when a rule is saved. No new error codes and no new dependency. |
 | 23/10/2026 | **Layout rule: the shell never scrolls, only `<main>` does.** `html`/`body` and `.shell` are `overflow: hidden` with `overscroll-behavior: none` (`height: 100%` chain, no `100vh`); `<main>` is the only scroll container (`overflow: auto`, `overscroll-behavior: contain`) and is `position: relative`, so absolutely positioned descendants (e.g. the visually hidden `.fp-sr` inputs) never anchor to the viewport and widen/lengthen the document. Wide content scrolls inside its own container or reflows. Guarded by `frontend/e2e/layout.spec.ts`. |
+| 23/10/2026 | **Tag field creates tags inside a tree:** `TagPicker` parent step, typed paths with `>`/`›`, explicit swap confirmation when the field already holds a tag of the target tree; tags made in the import review persist on cancel; no backend or contract change (uses `TagService.CreateTag`). |

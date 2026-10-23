@@ -8,8 +8,13 @@
   import type { TagNode } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
-  import { addToSelection, findTag, hasTopLevelNamed, highlight, pickerRows, slotColor, treeConflict } from "$lib/tags";
+  import {
+    addToSelection, childNamed, creationSwap, findTag, flattenTags, hasTopLevelNamed, highlight, newPath, parseTypedPath, pickerRows,
+    planPath, searchText, slotColor, swapInSelection, treeConflict,
+  } from "$lib/tags";
+  import type { PathPlan } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
+  import Button from "./Button.svelte";
   import TagChip from "./TagChip.svelte";
 
   interface Props {
@@ -26,7 +31,10 @@
     placeholder: string;
     /** Shown in the list when there is nothing to pick or create. */
     emptyText?: string;
-    /** Lets the user create a top-level tag from the search text. */
+    /**
+     * Lets the user create a tag from the search text: a top-level tag, a subtag inside a tag chosen
+     * from the trees, or a path typed with ">" ("Casa > Mercado").
+     */
     allowCreate?: boolean;
     hint?: string;
     disabled?: boolean;
@@ -57,6 +65,14 @@
   let active = $state(0);
   let createError = $state("");
   let busy = $state(false);
+  // Creating a tag inside a tree takes up to three steps in the same list: "list" (search and pick),
+  // "parent" (choose the tag it goes inside) and "confirm" (only when it replaces a chosen tag).
+  type Step = "list" | "parent" | "confirm";
+  let step = $state<Step>("list");
+  /** The name typed before choosing the parent, and the creation waiting for the confirmation. */
+  let pendingName = $state("");
+  let pending = $state<PathPlan | null>(null);
+  let confirmFrom = $state<"list" | "parent">("list");
   let root = $state<HTMLElement>();
   let trigger = $state<HTMLButtonElement>();
   let input = $state<HTMLInputElement>();
@@ -65,7 +81,22 @@
   const list = $derived(tags ?? tagState.tree);
   const rows = $derived(pickerRows(list, query));
   const trimmed = $derived(query.trim());
-  const canCreate = $derived(allowCreate && !!trimmed && !hasTopLevelNamed(list, trimmed));
+  const searchQuery = $derived(searchText(query));
+  const typed = $derived(parseTypedPath(query));
+  // What the "Criar" line of the list does. A typed path creates the names that do not exist yet,
+  // each inside the previous one; a single name is a new top-level tag ("dentro de uma tag…" offers the rest).
+  const createPlan = $derived.by<PathPlan | undefined>(() => {
+    if (!allowCreate || step !== "list" || !trimmed) return undefined;
+    if (typed.names.length >= 2) {
+      if (!typed.complete) return undefined;
+      const plan = planPath(list, typed.names);
+      return plan.create.length ? plan : undefined;
+    }
+    return hasTopLevelNamed(list, trimmed) ? undefined : { parent: undefined, create: [trimmed], existing: undefined };
+  });
+  const canCreateIn = $derived(
+    allowCreate && step === "list" && !!trimmed && typed.names.length === 1 && flattenTags(list).some((f) => !f.tag.hidden),
+  );
   // The already picked tag that blocks a row (multiple pickers only), by tag id.
   const blockedBy = $derived(
     new Map(
@@ -77,8 +108,18 @@
         : [],
     ),
   );
-  type Item = { kind: "tag"; id: number } | { kind: "create" };
-  const items = $derived<Item[]>([...rows.map((r): Item => ({ kind: "tag", id: r.tag.id })), ...(canCreate ? [{ kind: "create" } as Item] : [])]);
+  type Item = { kind: "tag" | "parent"; id: number } | { kind: "create"; plan: PathPlan } | { kind: "createIn" };
+  const items = $derived<Item[]>(
+    step === "confirm"
+      ? []
+      : step === "parent"
+        ? rows.map((r): Item => ({ kind: "parent", id: r.tag.id }))
+        : [
+            ...rows.map((r): Item => ({ kind: "tag", id: r.tag.id })),
+            ...(createPlan ? [{ kind: "create", plan: createPlan } as Item] : []),
+            ...(canCreateIn ? [{ kind: "createIn" } as Item] : []),
+          ],
+  );
   const chips = $derived(selected.flatMap((id) => findTag(tagState.tree, id) ?? findTag(list, id) ?? []));
   let notice = $state("");
 
@@ -105,6 +146,8 @@
     active = 0;
     createError = "";
     notice = "";
+    step = "list";
+    pending = null;
     place();
     open = true;
     await tick();
@@ -114,6 +157,8 @@
   function hide(refocus = true) {
     if (!open) return;
     open = false;
+    step = "list";
+    pending = null;
     if (refocus) trigger?.focus();
   }
 
@@ -140,26 +185,101 @@
     }
   }
 
-  async function create() {
+  /** Creates the plan's tags (each inside the previous one) and selects the last, replacing a chosen tag of its tree. */
+  async function runCreate(plan: PathPlan) {
     if (busy) return;
     busy = true;
     createError = "";
+    const swap = multiple ? creationSwap(list, selected, plan.parent) : undefined;
+    let parentId = plan.parent?.id ?? 0;
+    let created = 0;
     try {
-      const id = await TagService.CreateTag({ parentId: 0, name: trimmed, colorSlot: 0 });
-      await tagState.refresh();
-      pick(id);
-      query = "";
+      for (const name of plan.create) {
+        parentId = await TagService.CreateTag({ parentId, name, colorSlot: 0 });
+        created++;
+      }
     } catch (error) {
       createError = errorMessage(error);
-    } finally {
-      busy = false;
     }
+    try {
+      if (created) await tagState.refresh();
+    } catch (error) {
+      createError = errorMessage(error);
+    }
+    busy = false;
+    if (created < plan.create.length) {
+      // Nothing is selected after a partial failure; the tags that were made are in the list already.
+      if (step === "confirm") step = confirmFrom;
+      await tick();
+      input?.focus({ preventScroll: true });
+      return;
+    }
+    const made = findTag(tagState.tree, parentId);
+    const next = multiple ? swapInSelection(tagState.tree, selected, parentId) : [parentId];
+    notice = swap && made ? m.tag_picker_swapped({ old: swap.old.path, tag: made.path }) : "";
+    setSelected(next);
+    step = "list";
+    pending = null;
+    query = "";
+    active = 0;
+    if (!multiple) {
+      hide();
+      return;
+    }
+    await tick();
+    input?.focus({ preventScroll: true });
+  }
+
+  /** Asks for the confirmation when the new tag replaces a chosen one; otherwise creates it right away. */
+  function requestCreate(plan: PathPlan, from: "list" | "parent") {
+    if (multiple && creationSwap(list, selected, plan.parent)) {
+      pending = plan;
+      confirmFrom = from;
+      step = "confirm";
+      tick().then(() => root?.querySelector<HTMLElement>("[data-confirm-button]")?.focus({ preventScroll: true }));
+    } else {
+      runCreate(plan);
+    }
+  }
+
+  async function startParentStep() {
+    pendingName = trimmed;
+    step = "parent";
+    query = "";
+    active = 0;
+    createError = "";
+    notice = "";
+    await tick();
+    input?.focus({ preventScroll: true });
+  }
+
+  async function backTo(target: Step) {
+    createError = "";
+    notice = "";
+    if (target === "list" && step === "parent") query = pendingName;
+    step = target;
+    active = 0;
+    await tick();
+    input?.focus({ preventScroll: true });
+  }
+
+  function chooseParent(id: number) {
+    const parent = findTag(list, id);
+    if (!parent) return;
+    if (childNamed(list, parent, pendingName)) {
+      notice = m.tag_picker_parent_taken_hint({ name: pendingName, parent: parent.path });
+      return;
+    }
+    notice = "";
+    requestCreate({ parent, create: [pendingName], existing: undefined }, "parent");
   }
 
   function choose(item: Item | undefined) {
     if (!item) return;
     if (item.kind === "tag") pick(item.id);
-    else create();
+    else if (item.kind === "parent") chooseParent(item.id);
+    else if (item.kind === "createIn") startParentStep();
+    else if (item.kind === "create") requestCreate(item.plan, "list");
   }
 
   function remove(id: number) {
@@ -177,8 +297,9 @@
       choose(items[active]);
     } else if (event.key === "Escape") {
       event.preventDefault();
-      event.stopPropagation(); // closes the list, not the dialog around it
-      hide();
+      event.stopPropagation(); // closes the list (or goes one step back), not the dialog around it
+      if (step === "parent") backTo("list");
+      else hide();
     } else if (event.key === "Tab") {
       hide(false);
     }
@@ -208,6 +329,21 @@
       window.removeEventListener("resize", place);
     };
   });
+
+  const swapText = $derived.by(() => {
+    if (step !== "confirm" || !pending) return "";
+    const swap = creationSwap(list, selected, pending.parent);
+    if (!swap) return "";
+    const tag = newPath(pending.parent, pending.create);
+    return swap.moreSpecific ? m.tag_picker_swap_specific({ old: swap.old.path, tag }) : m.tag_picker_swap_other({ old: swap.old.path, tag });
+  });
+
+  function onConfirmKeydown(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    backTo(confirmFrom);
+  }
 
   const openerText = $derived(chips.length ? (multiple ? m.tag_picker_add() : m.tag_picker_change()) : placeholder);
 </script>
@@ -243,84 +379,133 @@
       style:left="{pop.left}px"
       style:width="{pop.width}px"
     >
-      <div class="fp-control fp-control--sm">
-        <Search class="fp-ico" aria-hidden="true" />
-        <input
-          bind:this={input}
-          bind:value={query}
-          class="fp-input"
-          type="text"
-          role="combobox"
-          aria-label={m.tag_picker_search()}
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={items.length ? optionId(active) : undefined}
-          aria-autocomplete="list"
-          autocomplete="off"
-          placeholder={m.tag_picker_search_placeholder()}
-          oninput={() => {
-            active = 0;
-            createError = "";
-            notice = "";
-          }}
-          {onkeydown}
-        />
-      </div>
-
-      <div class="list" role="listbox" id={listId} aria-label={label} aria-multiselectable={multiple || undefined}>
-        {#each items as item, i (item.kind === "tag" ? `t${item.id}` : "create")}
-          {#if item.kind === "tag"}
-            {@const row = rows[i]}
-            {@const parts = highlight(row.tag.name, query)}
-            {@const isSelected = selected.includes(row.tag.id)}
-            {@const blocker = blockedBy.get(row.tag.id)}
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <div
-              id={optionId(i)}
-              role="option"
-              tabindex="-1"
-              aria-selected={isSelected}
-              aria-disabled={blocker ? "true" : undefined}
-              class={["fp-option", i === active && "fp-option--active", blocker && "blocked"]}
-              style:padding-left="{10 + row.depth * 18}px"
-              onmousedown={(event) => event.preventDefault()}
-              onmousemove={() => (active = i)}
-              onclick={() => choose(item)}
-            >
-              <span class="dot" style:background={slotColor(row.tag.colorSlot)} aria-hidden="true"></span>
-              <span class="name">{parts.before}{#if parts.match}<mark>{parts.match}</mark>{/if}{parts.after}</span>
-              {#if blocker}
-                <span class="fp-option-end path">{m.tag_picker_same_tree_end({ tag: blocker.name })}</span>
-              {:else if trimmed && row.tag.path !== row.tag.name}
-                <span class="fp-option-end path">{row.tag.path.slice(0, row.tag.path.length - row.tag.name.length - 3)}</span>
-              {:else if isSelected}
-                <Check class="fp-ico fp-ico--sm fp-option-end" aria-hidden="true" />
-              {/if}
-            </div>
-          {:else}
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <div
-              id={optionId(i)}
-              role="option"
-              tabindex="-1"
-              aria-selected="false"
-              class={["fp-option", "fp-option--create", i === active && "fp-option--active"]}
-              onmousedown={(event) => event.preventDefault()}
-              onmousemove={() => (active = i)}
-              onclick={() => choose(item)}
-            >
-              <Plus class="fp-ico fp-ico--sm" aria-hidden="true" />
-              {m.tag_picker_create({ name: trimmed })}
-            </div>
-          {/if}
-        {/each}
-        {#if !items.length}
-          <p class="fp-muted empty">{trimmed || !emptyText ? m.tag_picker_none() : emptyText}</p>
+      {#if step === "confirm" && pending}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+        <div class="confirm" role="group" aria-label={m.tag_picker_confirm_title()} data-testid="tag-picker-confirm" onkeydown={onConfirmKeydown}>
+          <p class="line">{m.tag_picker_confirm_create({ tag: newPath(pending.parent, pending.create) })}</p>
+          <p class="fp-hint swap" data-testid="tag-picker-swap">{swapText}</p>
+          <div class="actions">
+            <Button variant="primary" size="sm" data-confirm-button disabled={busy} onclick={() => pending && runCreate(pending)}>
+              {m.tag_picker_confirm_swap()}
+            </Button>
+            <Button variant="quiet" size="sm" onclick={() => backTo(confirmFrom)}>{m.tag_picker_confirm_back()}</Button>
+          </div>
+        </div>
+      {:else}
+        {#if step === "parent"}
+          <p class="fp-hint head" data-testid="tag-picker-parent-title">{m.tag_picker_parent_title({ name: pendingName })}</p>
         {/if}
-      </div>
+        <div class="fp-control fp-control--sm">
+          <Search class="fp-ico" aria-hidden="true" />
+          <input
+            bind:this={input}
+            bind:value={query}
+            class="fp-input"
+            type="text"
+            role="combobox"
+            aria-label={step === "parent" ? m.tag_picker_parent_search() : m.tag_picker_search()}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={items.length ? optionId(active) : undefined}
+            aria-autocomplete="list"
+            autocomplete="off"
+            placeholder={m.tag_picker_search_placeholder()}
+            oninput={() => {
+              active = 0;
+              createError = "";
+              notice = "";
+            }}
+            {onkeydown}
+          />
+        </div>
+
+        <div
+          class="list"
+          role="listbox"
+          id={listId}
+          aria-label={step === "parent" ? m.tag_picker_parent_search() : label}
+          aria-multiselectable={multiple && step === "list" ? true : undefined}
+        >
+          {#each items as item, i (item.kind === "tag" || item.kind === "parent" ? `${item.kind}${item.id}` : item.kind)}
+            {#if item.kind === "tag" || item.kind === "parent"}
+              {@const row = rows[i]}
+              {@const parts = highlight(row.tag.name, searchQuery)}
+              {@const isSelected = item.kind === "tag" && selected.includes(row.tag.id)}
+              {@const blocker = item.kind === "tag" ? blockedBy.get(row.tag.id) : undefined}
+              {@const taken = item.kind === "parent" && !!childNamed(list, row.tag, pendingName)}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <div
+                id={optionId(i)}
+                role="option"
+                tabindex="-1"
+                aria-selected={isSelected}
+                aria-disabled={blocker || taken ? "true" : undefined}
+                class={["fp-option", i === active && "fp-option--active", (blocker || taken) && "blocked"]}
+                style:padding-left="{10 + row.depth * 18}px"
+                onmousedown={(event) => event.preventDefault()}
+                onmousemove={() => (active = i)}
+                onclick={() => choose(item)}
+              >
+                <span class="dot" style:background={slotColor(row.tag.colorSlot)} aria-hidden="true"></span>
+                <span class="name">{parts.before}{#if parts.match}<mark>{parts.match}</mark>{/if}{parts.after}</span>
+                {#if blocker}
+                  <span class="fp-option-end path">{m.tag_picker_same_tree_end({ tag: blocker.name })}</span>
+                {:else if taken}
+                  <span class="fp-option-end path">{m.tag_picker_parent_taken({ name: pendingName })}</span>
+                {:else if trimmed && row.tag.path !== row.tag.name}
+                  <span class="fp-option-end path">{row.tag.path.slice(0, row.tag.path.length - row.tag.name.length - 3)}</span>
+                {:else if isSelected}
+                  <Check class="fp-ico fp-ico--sm fp-option-end" aria-hidden="true" />
+                {/if}
+              </div>
+            {:else if item.kind === "create"}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <div
+                id={optionId(i)}
+                role="option"
+                tabindex="-1"
+                aria-selected="false"
+                class={["fp-option", "fp-option--create", i === active && "fp-option--active"]}
+                onmousedown={(event) => event.preventDefault()}
+                onmousemove={() => (active = i)}
+                onclick={() => choose(item)}
+              >
+                <Plus class="fp-ico fp-ico--sm" aria-hidden="true" />
+                <span class="name">{m.tag_picker_create({ name: newPath(item.plan.parent, item.plan.create) })}</span>
+                <span class="fp-option-end path">
+                  {item.plan.create.length > 1
+                    ? m.tag_picker_create_end_many({ count: item.plan.create.length })
+                    : item.plan.parent
+                      ? m.tag_picker_create_end_inside({ parent: item.plan.parent.path })
+                      : m.tag_picker_create_end_main()}
+                </span>
+              </div>
+            {:else}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <div
+                id={optionId(i)}
+                role="option"
+                tabindex="-1"
+                aria-selected="false"
+                class={["fp-option", "fp-option--create", i === active && "fp-option--active"]}
+                onmousedown={(event) => event.preventDefault()}
+                onmousemove={() => (active = i)}
+                onclick={() => choose(item)}
+              >
+                <Plus class="fp-ico fp-ico--sm" aria-hidden="true" />
+                <span class="name">{m.tag_picker_create_in()}</span>
+                <span class="fp-option-end path">“{trimmed}”</span>
+              </div>
+            {/if}
+          {/each}
+          {#if !items.length}
+            <p class="fp-muted empty">{trimmed || !emptyText ? m.tag_picker_none() : emptyText}</p>
+          {/if}
+        </div>
+      {/if}
       {#if notice}<p class="fp-hint notice" role="status" data-testid="tag-picker-notice">{notice}</p>{/if}
       {#if createError}<p class="fp-hint fp-hint--error err" role="alert">{createError}</p>{/if}
-      <div class="fp-listfoot"><span>{m.tag_picker_keys()}</span></div>
+      <div class="fp-listfoot"><span>{step === "confirm" ? m.tag_picker_keys_confirm() : step === "parent" ? m.tag_picker_keys_parent() : m.tag_picker_keys()}</span></div>
     </div>
   {/if}
 </div>
@@ -412,5 +597,27 @@
   .err {
     margin: 0;
     padding: 0 10px;
+  }
+  .head {
+    margin: 0;
+    padding: 6px 10px 0;
+    font-weight: 600;
+  }
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+  }
+  .confirm .line {
+    margin: 0;
+    font-weight: 600;
+  }
+  .confirm .swap {
+    margin: 0;
+  }
+  .confirm .actions {
+    display: flex;
+    gap: 8px;
   }
 </style>
