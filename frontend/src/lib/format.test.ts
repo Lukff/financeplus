@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate } from "./format";
+import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatSignedField, parseSignedMoney, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate } from "./format";
 
 const nb = " ";
 
@@ -68,5 +68,41 @@ describe("centavosFromDigits", () => {
 
   it("clamps to the core limit", () => {
     expect(centavosFromDigits("9".repeat(20))).toBe(MAX_CENTAVOS);
+  });
+});
+
+describe("parseSignedMoney", () => {
+  it.each([
+    ["", null, false],
+    ["1234", 1234, false],
+    ["-1234", -1234, true],
+    ["−1.250,00", -125000, true],
+    ["1.250,00-", -125000, true], // the minus key typed after the digits
+    ["−1.250,00-", 125000, false], // typed on a negative field: back to positive
+    ["-", 0, true], // a sign before any digit
+    ["−-", null, false],
+    ["−0,00", 0, true],
+    ["-0", 0, true],
+    ["R$ -50,00", -5000, true],
+  ])("reads %j", (text, value, negative) => {
+    const parsed = parseSignedMoney(text);
+    expect(parsed).toEqual({ value, negative });
+    expect(Object.is(parsed.value, -0)).toBe(false);
+  });
+
+  it("clamps to the core limit on both sides", () => {
+    expect(parseSignedMoney("-" + "9".repeat(20)).value).toBe(-MAX_CENTAVOS);
+  });
+});
+
+describe("formatSignedField", () => {
+  it.each([
+    [null, false, ""],
+    [0, false, "0,00"],
+    [0, true, "−0,00"],
+    [125000, false, "1.250,00"],
+    [-125000, true, "−1.250,00"],
+  ])("shows %s (negative %s) as %j", (value, negative, expected) => {
+    expect(formatSignedField(value, negative)).toBe(expected);
   });
 });

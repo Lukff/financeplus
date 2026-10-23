@@ -115,7 +115,8 @@
       <div class="fields">
         <MoneyInput
           label={liability ? m.opening_amount_liability() : m.opening_amount_asset()}
-          hint={current.exists ? m.opening_zero_hint() : undefined}
+          hint={[liability ? m.opening_sign_hint_liability() : m.opening_sign_hint_asset(), current.exists ? m.opening_zero_hint() : ""].filter(Boolean).join(" ")}
+          allowNegative
           bind:value={amount}
           id={AMOUNT_ID}
         />

@@ -200,6 +200,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (input.openingBalance !== 0 && info.type !== "asset" && info.type !== "liability") {
         fail("opening_balance_not_allowed", { type: info.type });
       }
+      if (input.openingBalance > MAX_AMOUNT || input.openingBalance < -MAX_AMOUNT) fail("amount_out_of_range");
       if (input.openingBalance !== 0 && !/^\d{4}-\d{2}-\d{2}$/.test(input.openingDate)) {
         fail("invalid_date", { date: input.openingDate });
       }

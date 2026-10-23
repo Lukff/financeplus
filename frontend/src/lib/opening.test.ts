@@ -53,3 +53,20 @@ describe("canAdjustOpening", () => {
 });
 
 it("todayISO pads", () => expect(todayISO(new Date(2026, 0, 5))).toBe("2026-01-05"));
+
+describe("opening helpers with negative amounts", () => {
+  const overdrawn: OpeningState = { exists: true, amount: -20000, date: "2026-03-04", earliestDate: "" };
+
+  it("balanceAfter swaps the old (negative) opening for the new one", () => {
+    expect(balanceAfter(-15000, overdrawn, 5000)).toBe(10000); // -150 - (-200) + 50
+    expect(balanceAfter(-15000, overdrawn, -30000)).toBe(-25000);
+    expect(balanceAfter(0, none, -4000)).toBe(-4000);
+  });
+  it("a negative amount creates, updates and is detected as unchanged", () => {
+    expect(openingChange(none, -4000, "2026-01-01")).toBe("create");
+    expect(openingChange(overdrawn, -10000, "2026-03-04")).toBe("update");
+    expect(openingChange(overdrawn, -20000, "2026-03-04")).toBe("none");
+    expect(openingChange(overdrawn, -20000, "2026-03-05")).toBe("update");
+  });
+  it("zero still removes an overdrawn opening balance", () => expect(openingChange(overdrawn, 0, "2026-03-04")).toBe("remove"));
+});

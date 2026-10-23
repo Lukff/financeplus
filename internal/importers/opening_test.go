@@ -94,3 +94,21 @@ func TestUndoAndDuplicatesLeaveTheOpeningBalanceAlone(t *testing.T) {
 		t.Errorf("balance %d", b)
 	}
 }
+
+// An overdrawn opening balance (negative) takes part in the comparison like any other.
+func TestImportBalanceCheckWithANegativeOpeningBalance(t *testing.T) {
+	l := newLedger(t)
+	st := withBalance(bankStatement(
+		line("2026-05-10", -3000, "Padaria", "N1"),
+		line("2026-05-12", 10000, "Pix recebido", "N2"),
+	), -13000, "2026-05-31")
+	l.setOpening(l.checking, -20000, "2026-05-01")
+	p := l.plan(l.checking, st)
+	if p.Balance == nil || p.Balance.LedgerBalance != -20000+7000 || p.Balance.Difference != 0 {
+		t.Fatalf("negative opening: %+v", p.Balance)
+	}
+	l.setOpening(l.checking, -10000, "2026-05-01")
+	if p = l.plan(l.checking, st); p.Balance.LedgerBalance != -3000 || p.Balance.Difference != -10000 {
+		t.Fatalf("adjusted: %+v", p.Balance)
+	}
+}

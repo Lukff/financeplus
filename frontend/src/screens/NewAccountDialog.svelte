@@ -83,7 +83,7 @@
         kind,
         parentId,
         groupName: suggestion?.groupKey ? groupName(suggestion.groupKey) : "",
-        openingBalance: canOpen && opening ? opening : 0,
+        openingBalance: canOpen ? (opening ?? 0) : 0,
         openingDate,
         openingDescription: m.account_opening_description(),
         openingAccountName: m.account_opening_account_name(),
@@ -139,7 +139,8 @@
     <div class="opening">
       <MoneyInput
         label={kindInfo.type === "liability" ? m.account_new_opening_liability() : m.account_new_opening_asset()}
-        hint={m.account_new_opening_hint()}
+        hint={`${m.account_new_opening_hint()} ${kindInfo.type === "liability" ? m.opening_sign_hint_liability() : m.opening_sign_hint_asset()}`}
+        allowNegative
         bind:value={opening}
       />
       {#if opening}
