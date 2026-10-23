@@ -1342,6 +1342,12 @@ the user locally; no real statement enters the repository (real samples live in 
   it is a blocking error or a dismissible warning, which flows it covers (quick entry, edit, import
   review, batch edit), and whether it offers to move the opening balance earlier (follow-up of
   M2-S14).
+- Create accounts without leaving the import: from the target-account picker before the review
+  (when no account of the right kind exists, or none fits) and from the own-account transfer picker
+  on a review line (M2-S10). To decide: reuse the guided account-creation dialog with the kind
+  preselected from the file (bank or card) and, if the source gives one, the external account
+  identifier remembered for the new account; where the new account lands in the tree; and how the
+  review keeps its state while the dialog is open (follow-up of M2-S4 and M2-S10).
 
 ---
 
