@@ -903,7 +903,20 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
   payee action when it already exists; everything stays editable and the rule is created through
   `RuleService.Create`. "Agora não" (or creating the rule) stops the offer for the same
   description (folded) until the review ends; removing tags or putting the proposal back
-  offers nothing. The new rule applies from the next plan (the open review is not re-planned).
+  offers nothing. Once the rule is saved the **other lines of the open review are evaluated
+  again** with the whole rule set (`ImportService.SuggestLines`: `importers.CategorizeLines`, rules
+  and history loaded once, one answer per line with the tags, the suggestion and the payee a rule
+  sets). The merge is pure (`applyReevaluation` in `lib/importing.ts`) and never overwrites the
+  user's work: only lines that will be created as ordinary entries (not duplicates, left out,
+  linked or transfers) and are not the line the rule came from are sent; tags equal to the
+  automatic proposal (none, a history suggestion, an older rule) are replaced by the new one (a
+  rule's tag replaces an automatic tag of the same tree, so there is still at most one per tree);
+  tags the user chose stay; an unchanged payee takes the payee a rule sets, a chosen one stays
+  (decided per field); eligibility is checked again when the answer arrives. A toast says how many
+  other lines changed ("Regra aplicada em N outras linhas desta importação"); with none it stays
+  quiet (the "Regra criada" toast stands). In "A revisar" the rows' suggestions are live (rules and
+  history on every read), so saving a rule there only reloads the list; the rule tags nothing by
+  itself.
 
 ## Recurrence rules *(Decided: semantics from `finances-core`; Proposed: storage)*
 
@@ -1074,3 +1087,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **Mercado Pago account statement importer built (M2-S12):** source `mercadopago` with its typed error codes and cleaning kinds recorded in *Mercado Pago sources*; the file picker accepts `*.csv`; no new dependency. |
 | 23/10/2026 | **Mercado Pago card invoice importer backend built (M2-S13):** spike chose `github.com/ledongthuc/pdf` (pinned `v0.0.0-20250511090121-5959a4027728`, BSD-3-Clause, pure Go) for positioned PDF text, added to *Backend stack* with the rejected candidates; source `mercadopago-card` with row rebuilding by position, year inference, description-based direction rules, the charges decision (lines when the debit lines account for them, else summary-only information), four blocking integrity checks and typed error codes, all in *Card invoice importer as built*; finding: the summary's "Total da fatura de <month>" is the previous invoice's total; `StatementInfo.CardInvoice` / service `cardInvoice` added; transfer pairs extended to own-money lines without a common `FITID` (*Import pipeline*); cleaning kinds `charge` and card-invoice table lines; generated synthetic PDF fixtures. |
 | 23/10/2026 | **Mercado Pago card invoice importer wired in the frontend (M2-S13):** `*.pdf` joins the statement file pattern; the review shows the invoice summary (closing, due, total, per-card lines) with the summary-only charges as an informative note that never creates lines; mocks read the synthetic invoice (they cannot parse a PDF) and emulate the file-level errors and the summary integrity check only. |
+| 23/10/2026 | **A rule created from the import review reaches the other lines of the same review:** new `importers.CategorizeLines` and `ImportService.SuggestLines` (`ImportSuggestLinesRequest`, `ImportLineAnswer` with the payee a rule sets); the frontend merge lives in `lib/importing.ts` (`linesToReevaluate`, `applyReevaluation`), mock `ImportService.SuggestLines`, messages `imp_rule_applied` / `imp_rule_applied_one`. **Closes the S8 open point** ("the open review is not re-planned"). Rule: never overwrite what the user set (per field: tags, payee); an automatic tag is replaced by the rule's, keeping one tag per tree. `Review.svelte` reloads its list when a rule is saved. No new error codes and no new dependency. |

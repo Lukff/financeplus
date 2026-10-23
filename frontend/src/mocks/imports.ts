@@ -809,6 +809,22 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       return ok({ rules: ruleProposal(res), suggestion: cat.suggest(res, req.description, req.payeeId) });
     },
 
+    SuggestLines: (req: { accountId: number; lines: { index: number; description: string; amount: number; payeeId: number }[] }) => {
+      store();
+      const cat = categorizer();
+      const book = host.payees.book();
+      return ok(
+        (req.lines ?? []).map((l) => {
+          const res = cat.evaluate(req.accountId, l.description, l.amount, l.payeeId);
+          const rulePayee = res.payeeId ? book.payees.find((p) => p.id === res.payeeId) : undefined;
+          const payee = rulePayee
+            ? { source: "rule", payeeId: rulePayee.id, name: rulePayee.name, aliasId: 0, ruleId: res.payeeRuleId, ruleName: host.rules.ruleName(res.payeeRuleId), aliasPattern: "", maskedDocument: "", bank: "" }
+            : { source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: "", maskedDocument: "", bank: "" };
+          return { index: l.index, rules: ruleProposal(res), suggestion: cat.suggest(res, l.description, l.payeeId), payee };
+        }),
+      );
+    },
+
     History: () => ok([...store().batches].reverse().map(summary)),
 
     Batch: (id: number) => {

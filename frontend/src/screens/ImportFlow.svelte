@@ -16,6 +16,7 @@
   import { formatBRL, formatDate } from "$lib/format";
   import {
     STATEMENT_PATTERN,
+    applyReevaluation,
     canInclude,
     canLink,
     correctsTags,
@@ -32,6 +33,7 @@
     isIncluded,
     isTransfer,
     kindMatches,
+    linesToReevaluate,
     matchesFilter,
     offerKey,
     offeredSuggestion,
@@ -57,6 +59,7 @@
     type Categorization,
     type LineAction,
     type PayeeChoice,
+    type ReviewState,
     type StatusFilter,
   } from "$lib/importing";
   import { m } from "$lib/paraglide/messages";
@@ -112,6 +115,8 @@
   let offer = $state.raw<{ index: number; tagIds: number[] } | null>(null);
   let declined = $state.raw<Set<string>>(new Set());
   let ruleOpen = $state(false);
+  /** The line the open rule dialog was offered from (-1 for none): it keeps what the user set when the rule is saved. */
+  let ruleSource = -1;
   let ruleInitial = $state.raw<RuleForm | null>(null);
   let filter = $state<StatusFilter>("all");
   let selection = $state.raw<SelectionState>(emptySelection);
@@ -462,10 +467,46 @@
 
   function createRule(line: ImportPlanLine, tagIds: number[]) {
     ruleInitial = ruleFormFromLine(line, tagIds, payeeChoices[line.index]?.selection);
+    ruleSource = line.index;
     declined = new Set([...declined, offerKey(line)]);
     offer = null;
     ruleOpen = true;
   }
+
+  /**
+   * The rule was saved: the other lines of this review are evaluated again with the full rule set,
+   * so the new rule reaches the ones it matches. Only lines that still carry an automatic proposal
+   * change (see applyReevaluation); the line it came from and anything the user decided stay.
+   */
+  async function reevaluateAfterRule() {
+    const source = ruleSource;
+    ruleSource = -1;
+    if (!plan || source < 0) return;
+    const state = reviewState();
+    const targets = linesToReevaluate(state, source);
+    if (targets.length === 0) return;
+    try {
+      const answers = await ImportService.SuggestLines({
+        accountId: Number(accountId),
+        lines: targets.map(({ line, payeeId }) => ({ index: line.index, description: line.description, amount: line.amount, payeeId })),
+      });
+      if (!plan) return; // the review was left meanwhile
+      const result = applyReevaluation(reviewState(), answers ?? [], source);
+      categories = result.categories;
+      tagChoices = result.tagChoices;
+      payeeChoices = result.payeeChoices;
+      if (result.updated.length > 0) {
+        const payees = result.payees;
+        plan = { ...plan, lines: (plan.lines ?? []).map((l) => (payees[l.index] ? { ...l, payee: payees[l.index] } : l)) };
+        const n = result.updated.length;
+        toasts.push({ title: n === 1 ? m.imp_rule_applied_one() : m.imp_rule_applied({ count: count.format(n) }), tone: "success" });
+      }
+    } catch {
+      // The review keeps what it had; the rule is saved and applies from the next plan.
+    }
+  }
+
+  const reviewState = (): ReviewState => ({ lines, actions, counterparts, tagChoices, payeeChoices, categories });
 
   function selectNew(included: boolean) {
     actions = withIncluded(actions, lines, lines.filter((l) => l.status === "new").map((l) => l.index), included);
@@ -981,7 +1022,7 @@
   {/if}
 </div>
 
-<RuleDialog bind:open={ruleOpen} initial={ruleInitial} />
+<RuleDialog bind:open={ruleOpen} initial={ruleInitial} onsaved={reevaluateAfterRule} />
 
 <style>
   .flow {

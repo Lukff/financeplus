@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AccountView, ImportPlanLine, TagNode } from "$bindings";
 import {
+  applyReevaluation,
+  linesToReevaluate,
+  type LineAnswer,
+  type ReviewState,
   batchIdFromPath,
   bytesToBase64,
   decisionsFor,
@@ -365,5 +369,108 @@ describe("transfers between the user's own accounts", () => {
     expect(counterpartsFor(lines, actions, undone)).toEqual([]);
     expect(payeesFor(lines, actions, payees, undone).map((p) => p.index)).toEqual([0, 1]);
     expect(tagsFor(lines, actions, tags, undone)).toEqual([{ index: 0, tagIds: [9] }]);
+  });
+});
+
+describe("re-evaluating the review after a rule is created from it", () => {
+  const ruleAnswer = (index: number, tagId: number, payee?: { id: number; name: string }): LineAnswer => ({
+    index,
+    rules: { tagIds: [tagId], rules: [{ id: 99, name: "Nova" }] },
+    suggestion: suggested({ tagId, source: "rule", confidence: "high", ruleId: 99, ruleName: "Nova" }),
+    payee: payee
+      ? { source: "rule", payeeId: payee.id, name: payee.name, ruleId: 99, ruleName: "Nova" }
+      : { source: "", payeeId: 0, name: "", ruleId: 0, ruleName: "" },
+  });
+  const history = (tagId: number) => suggested({ tagId, source: "history", confidence: "high", support: 3, total: 3 });
+  const state = (lines: ImportPlanLine[], over: Partial<ReviewState> = {}): ReviewState => ({
+    lines,
+    actions: defaultActions(lines),
+    counterparts: {},
+    tagChoices: initialTagChoices(lines),
+    payeeChoices: initialPayeeChoices(lines),
+    categories: {},
+    ...over,
+  });
+
+  it("picks only lines that will be created as ordinary entries and keep something automatic", () => {
+    const lines = [line(0, {}), line(1, {}), dup(2), possible(3), line(4, {}), line(5, {}), pair(6)];
+    const s = state(lines, { actions: { ...defaultActions(lines), 1: "skip" }, counterparts: { 4: 12 } });
+    // 0 is the line the rule came from, 1 is left out, 2 duplicate, 3 skipped by default, 4 a transfer.
+    expect(linesToReevaluate(s, 0).map((t) => t.line.index)).toEqual([5, 6]);
+  });
+
+  it("leaves out lines the user edited in both tags and payee", () => {
+    const lines = [line(0, {}), line(1, {}), line(2, {}), line(3, {})];
+    const s = state(lines, {
+      tagChoices: { 0: [], 1: [8], 2: [8], 3: [] },
+      payeeChoices: { ...initialPayeeChoices(lines), 2: { selection: { id: 4, name: "Outro" }, remember: false } },
+    });
+    // 1: tags edited, payee automatic -> still sent; 2: both edited -> out; 3: untouched.
+    expect(linesToReevaluate(s, 0).map((t) => t.line.index)).toEqual([1, 3]);
+  });
+
+  it("sends the payee the line holds now", () => {
+    const lines = [line(0, {}), line(1, { payee: proposal({ source: "existing", payeeId: 5, name: "Padaria" }) })];
+    expect(linesToReevaluate(state(lines), 0)).toEqual([{ line: lines[1], payeeId: 5 }]);
+  });
+
+  it("gives automatic lines the rule's tags and keeps what the user chose", () => {
+    const lines = [line(0, {}), line(1, {}), line(2, {}), line(3, {})];
+    const s = state(lines, { tagChoices: { 0: [7], 1: [], 2: [11], 3: [] } });
+    const r = applyReevaluation(s, [ruleAnswer(0, 7), ruleAnswer(1, 7), ruleAnswer(2, 7), ruleAnswer(3, 7)], 0);
+    expect(r.tagChoices).toEqual({ 0: [7], 1: [7], 2: [11], 3: [7] });
+    expect(r.updated).toEqual([1, 3]);
+    expect(r.categories[1].rules.rules).toEqual([{ id: 99, name: "Nova" }]);
+    expect(tagsKind(r.categories[1], r.tagChoices[1])).toBe("rule");
+    // The line the rule came from and the one the user tagged differently keep their own tags and marks.
+    expect(r.categories[0]).toBeUndefined();
+    expect(r.categories[2]).toBeUndefined();
+    expect(tagsKind(lines[2], r.tagChoices[2])).toBe("changed");
+  });
+
+  it("replaces an automatic suggestion or older rule tag in the same tree, never a chosen one", () => {
+    const suggestedLine = line(1, { suggestion: history(5) }); // history tag 5, tree T
+    const olderRule = line(2, { rules: { tagIds: [5], tagRuleIds: [1], rules: [{ id: 1, name: "Antiga" }] }, suggestion: suggested({ tagId: 5, source: "rule", confidence: "high", ruleId: 1 }) });
+    const chosen = line(3, { suggestion: history(5) });
+    const lines = [line(0, {}), suggestedLine, olderRule, chosen];
+    const s = state(lines, { tagChoices: { 0: [6], 1: [5], 2: [5], 3: [6] } });
+    // The new rule's tag 6 is in the same tree as 5: the core answers with 6 alone for every line.
+    const r = applyReevaluation(s, [ruleAnswer(1, 6), ruleAnswer(2, 6), ruleAnswer(3, 6)], 0);
+    expect(r.tagChoices[1]).toEqual([6]);
+    expect(r.tagChoices[2]).toEqual([6]);
+    expect(r.tagChoices[3]).toEqual([6]); // already 6, edited by the user: unchanged
+    expect(r.updated).toEqual([1, 2]);
+  });
+
+  it("applies the rule's payee only to a payee the user left alone", () => {
+    const lines = [line(0, {}), line(1, { payee: proposal({ source: "new", name: "Padaria Sol", aliasPattern: "padaria sol" }) }), line(2, {})];
+    const s = state(lines, { payeeChoices: { ...initialPayeeChoices(lines), 2: { selection: { id: 9, name: "Minha escolha" }, remember: false } } });
+    const sol = { id: 4, name: "Padaria Sol" };
+    const r = applyReevaluation(s, [ruleAnswer(1, 7, sol), ruleAnswer(2, 7, sol)], 0);
+    expect(r.payeeChoices[1]).toEqual({ selection: sol, remember: false });
+    expect(r.payees[1]).toMatchObject({ source: "rule", payeeId: 4, name: "Padaria Sol", ruleName: "Nova", aliasPattern: "padaria sol" });
+    expect(r.payeeChoices[2].selection).toEqual({ id: 9, name: "Minha escolha" });
+    expect(r.payees[2]).toBeUndefined();
+    expect(r.tagChoices[2]).toEqual([7]); // tags were still automatic there
+    expect(r.updated).toEqual([1, 2]);
+  });
+
+  it("re-checks the state it is given, so edits made while the call ran win", () => {
+    const lines = [line(0, {}), line(1, {})];
+    const sent = state(lines);
+    expect(linesToReevaluate(sent, 0)).toHaveLength(1);
+    const now = state(lines, { tagChoices: { 0: [], 1: [3] }, actions: { 0: "create", 1: "skip" } });
+    expect(applyReevaluation(now, [ruleAnswer(1, 7)], 0).updated).toEqual([]);
+    expect(applyReevaluation(state(lines, { tagChoices: { 0: [], 1: [3] } }), [ruleAnswer(1, 7)], 0).tagChoices[1]).toEqual([3]);
+  });
+
+  it("changes nothing when the rule matches no other line", () => {
+    const lines = [line(0, {}), line(1, {})];
+    const none = ruleAnswer(1, 0);
+    none.rules = noRules;
+    none.suggestion = noSuggestion;
+    const r = applyReevaluation(state(lines), [none], 0);
+    expect(r.updated).toEqual([]);
+    expect(r.categories).toEqual({});
   });
 });

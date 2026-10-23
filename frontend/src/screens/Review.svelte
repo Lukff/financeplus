@@ -487,7 +487,8 @@
   />
 </Dialog>
 
-<RuleDialog bind:open={ruleOpen} initial={ruleInitial} />
+<!-- A new rule changes the live suggestions of the rows (rules come first), so the list is read again. It tags nothing by itself. -->
+<RuleDialog bind:open={ruleOpen} initial={ruleInitial} onsaved={() => load(Math.max(PAGE_SIZE, entries.length))} />
 
 <style>
   .review {

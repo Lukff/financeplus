@@ -535,6 +535,29 @@ func CategorizeLine(ctx context.Context, q db.Querier, accountID int64, l Statem
 	return LineProposals{Rules: res, Suggestion: sugg}, nil
 }
 
+// LineToCategorize is one statement line of a CategorizeLines call with the payee the review holds
+// for it (0 for none or a payee that does not exist yet).
+type LineToCategorize struct {
+	Line    StatementLine
+	PayeeID int64
+}
+
+// CategorizeLines is CategorizeLine for several lines of one review, loading the rules and the
+// history once. The review calls it after a rule is created from it, to re-evaluate the lines the
+// user has not decided. The result is in the order of the input. Nothing is written.
+func CategorizeLines(ctx context.Context, q db.Querier, accountID int64, lines []LineToCategorize) ([]LineProposals, error) {
+	cat, err := bookkeeping.LoadCategorizer(ctx, q, RuleTexts)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]LineProposals, len(lines))
+	for i, l := range lines {
+		res, sugg := cat.Categorize(ruleLine(accountID, l.Line, l.PayeeID))
+		out[i] = LineProposals{Rules: res, Suggestion: sugg}
+	}
+	return out, nil
+}
+
 // RuleTexts gives the cleaned name of a raw description, for evaluating rules on existing
 // transactions the same way as on statement lines (bookkeeping.Texts).
 func RuleTexts(description string) []string {

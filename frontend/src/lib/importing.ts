@@ -330,6 +330,106 @@ export function tagsFor(
   return out;
 }
 
+// ---------- re-evaluating the review after a rule is created from it ----------
+
+/** What SuggestLines answers for one line: the rules, the history and the payee a rule sets. */
+export interface LineAnswer extends Categorization {
+  index: number;
+  payee: Pick<ImportPlanLine["payee"], "source" | "payeeId" | "name" | "ruleId" | "ruleName">;
+}
+
+/** The state of the review that decides which lines a new rule may reach. */
+export interface ReviewState {
+  lines: readonly ImportPlanLine[];
+  actions: Record<number, LineAction>;
+  counterparts: Record<number, number>;
+  tagChoices: Record<number, number[]>;
+  payeeChoices: Record<number, PayeeChoice>;
+  /** What SuggestLine / SuggestLines answered since the plan, by line index (the plan's own proposal otherwise). */
+  categories: Record<number, Categorization>;
+}
+
+const proposalOf = (state: ReviewState, line: ImportPlanLine): Categorization => state.categories[line.index] ?? line;
+
+/** Whether the line is one the new rule may reach at all: it will be created, as an ordinary (non-transfer) entry. */
+function reachable(state: ReviewState, line: ImportPlanLine, exceptIndex: number): boolean {
+  return line.index !== exceptIndex && line.status !== "duplicate" && state.actions[line.index] === "create" && !isTransfer(state.counterparts, line.index);
+}
+
+/** The tags are still exactly the automatic proposal (rules, or a high suggestion): the user has not edited them. */
+const tagsAreAutomatic = (state: ReviewState, line: ImportPlanLine) => sameSet(state.tagChoices[line.index] ?? [], proposedTags(proposalOf(state, line)));
+
+/** The payee is still the one the plan proposed (or a rule gave): the user has not changed it. */
+function payeeIsAutomatic(state: ReviewState, line: ImportPlanLine): boolean {
+  const start = initialPayeeChoices([line])[line.index].selection;
+  const now = state.payeeChoices[line.index]?.selection ?? null;
+  return (start?.id ?? -1) === (now?.id ?? -1) && (start?.name ?? "") === (now?.name ?? "");
+}
+
+/**
+ * The lines to send to SuggestLines after a rule was created from the review: those that will be
+ * created as ordinary entries (not duplicates, left out, linked or transfers), are not the line the
+ * rule came from, and still carry an automatic tag proposal or an automatic payee. A line the user
+ * edited in both is left out, since nothing could change in it.
+ */
+export function linesToReevaluate(state: ReviewState, exceptIndex: number): { line: ImportPlanLine; payeeId: number }[] {
+  const out: { line: ImportPlanLine; payeeId: number }[] = [];
+  for (const line of state.lines) {
+    if (!reachable(state, line, exceptIndex)) continue;
+    if (!tagsAreAutomatic(state, line) && !payeeIsAutomatic(state, line)) continue;
+    out.push({ line, payeeId: Math.max(0, state.payeeChoices[line.index]?.selection?.id ?? 0) });
+  }
+  return out;
+}
+
+export interface Reevaluation {
+  categories: Record<number, Categorization>;
+  tagChoices: Record<number, number[]>;
+  payeeChoices: Record<number, PayeeChoice>;
+  /** The payee proposal of the lines a rule gave a payee, to replace the plan's in the lines shown. */
+  payees: Record<number, ImportPlanLine["payee"]>;
+  /** The lines whose tags or payee changed. */
+  updated: number[];
+}
+
+/**
+ * Applies the answers of SuggestLines to the review without touching the user's work. The
+ * eligibility is checked again against the state as it is now (the user may have kept editing while
+ * the call was running). Per line: automatic tags become the new proposal (a rule replaces a
+ * history suggestion or an older rule's tag, so there is still at most one tag per tree), tags the
+ * user chose stay; an unchanged payee takes the payee a rule sets, a payee the user chose stays.
+ */
+export function applyReevaluation(state: ReviewState, answers: readonly LineAnswer[], exceptIndex: number): Reevaluation {
+  const out: Reevaluation = { categories: { ...state.categories }, tagChoices: { ...state.tagChoices }, payeeChoices: { ...state.payeeChoices }, payees: {}, updated: [] };
+  const byIndex = new Map(state.lines.map((l) => [l.index, l]));
+  for (const a of answers) {
+    const line = byIndex.get(a.index);
+    if (!line || !reachable(state, line, exceptIndex)) continue;
+    let changed = false;
+    if (tagsAreAutomatic(state, line)) {
+      const before = state.tagChoices[line.index] ?? [];
+      const next = proposedTags(a);
+      const rulesChanged = (a.rules.rules ?? []).map((r) => r.id).join() !== (proposalOf(state, line).rules.rules ?? []).map((r) => r.id).join();
+      if (!sameSet(before, next) || rulesChanged) out.categories[line.index] = { rules: a.rules, suggestion: a.suggestion };
+      if (!sameSet(before, next)) {
+        out.tagChoices[line.index] = next;
+        changed = true;
+      }
+    }
+    const rulePayee = a.payee;
+    if (rulePayee.source === "rule" && rulePayee.payeeId > 0 && payeeIsAutomatic(state, line)) {
+      const current = state.payeeChoices[line.index]?.selection;
+      if (current?.id !== rulePayee.payeeId) {
+        out.payeeChoices[line.index] = { selection: { id: rulePayee.payeeId, name: rulePayee.name }, remember: false };
+        out.payees[line.index] = { ...line.payee, source: "rule", payeeId: rulePayee.payeeId, name: rulePayee.name, aliasId: 0, ruleId: rulePayee.ruleId, ruleName: rulePayee.ruleName };
+        changed = true;
+      }
+    }
+    if (changed) out.updated.push(line.index);
+  }
+  return out;
+}
+
 // ---------- transfers between the user's own accounts ----------
 
 /**

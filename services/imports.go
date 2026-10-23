@@ -259,6 +259,32 @@ type ImportLineProposals struct {
 	Suggestion ImportSuggestion   `json:"suggestion"`
 }
 
+// ImportSuggestLine is one line of the review sent to SuggestLines with the payee the review holds.
+type ImportSuggestLine struct {
+	// Index is the line's index in the plan, echoed back in the answer.
+	Index       int    `json:"index"`
+	Description string `json:"description"`
+	Amount      int64  `json:"amount"`
+	// PayeeID is the payee the line has in the review, 0 for none or a payee that does not exist yet.
+	PayeeID int64 `json:"payeeId"`
+}
+
+// ImportSuggestLinesRequest asks for the rules and the history of several lines of one review.
+type ImportSuggestLinesRequest struct {
+	AccountID int64               `json:"accountId"`
+	Lines     []ImportSuggestLine `json:"lines"`
+}
+
+// ImportLineAnswer is what the rules and the history give one line of a SuggestLines call.
+type ImportLineAnswer struct {
+	Index      int                `json:"index"`
+	Rules      ImportRuleProposal `json:"rules"`
+	Suggestion ImportSuggestion   `json:"suggestion"`
+	// Payee is the payee a rule sets for the line (Source "rule", the rule's id and name); its
+	// Source is "" when no rule sets one.
+	Payee ImportPayeeProposal `json:"payee"`
+}
+
 // ImportCounts is the number of lines per status.
 type ImportCounts struct {
 	New               int `json:"new"`
@@ -427,6 +453,48 @@ func (s *ImportService) SuggestLine(req ImportSuggestRequest) (ImportLineProposa
 		Rules:      ruleProposal(c.Rules, names),
 		Suggestion: suggestionDTO(c.Suggestion, names),
 	}, nil
+}
+
+// SuggestLines is SuggestLine for several lines of one review at once, with the rules and the
+// history loaded once. The review calls it after a rule is created from it, with the lines it may
+// still change, so the new rule reaches the lines it matches. Unlike SuggestLine it also reports
+// the payee a rule sets, which the review applies only to a line whose payee the user left alone.
+// The answers come in the order of the request. Nothing is written.
+func (s *ImportService) SuggestLines(req ImportSuggestLinesRequest) ([]ImportLineAnswer, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	ctx := context.Background()
+	in := make([]importers.LineToCategorize, len(req.Lines))
+	for i, l := range req.Lines {
+		in[i] = importers.LineToCategorize{Line: importers.StatementLine{Description: l.Description, Amount: l.Amount}, PayeeID: l.PayeeID}
+	}
+	res, err := importers.CategorizeLines(ctx, conn, req.AccountID, in)
+	if err != nil {
+		return nil, err
+	}
+	names, err := listRuleNames(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	payees, err := db.ListPayees(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	payeeNames := make(map[int64]string, len(payees))
+	for _, p := range payees {
+		payeeNames[p.ID] = p.Name
+	}
+	out := make([]ImportLineAnswer, len(res))
+	for i, c := range res {
+		a := ImportLineAnswer{Index: req.Lines[i].Index, Rules: ruleProposal(c.Rules, names), Suggestion: suggestionDTO(c.Suggestion, names)}
+		if name, ok := payeeNames[c.Rules.PayeeID]; ok && c.Rules.PayeeID != 0 {
+			a.Payee = ImportPayeeProposal{Source: "rule", PayeeID: c.Rules.PayeeID, Name: name, RuleID: c.Rules.PayeeRuleID, RuleName: names[c.Rules.PayeeRuleID]}
+		}
+		out[i] = a
+	}
+	return out, nil
 }
 
 // parse picks the most confident source and reads the file with it.

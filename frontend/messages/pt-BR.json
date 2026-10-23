@@ -920,6 +920,8 @@
   "imp_rule_offer": "Sempre colocar {tag} em “{text}”?",
   "imp_rule_offer_create": "Criar regra",
   "imp_rule_offer_dismiss": "Agora não",
+  "imp_rule_applied": "Regra aplicada em {count} outras linhas desta importação",
+  "imp_rule_applied_one": "Regra aplicada em 1 outra linha desta importação",
   "rules_intro": "As regras preenchem as tags e o favorecido das linhas importadas. Elas são testadas de cima para baixo: a primeira que combina decide, a não ser que esteja marcada para continuar.",
   "rules_new": "Nova regra",
   "rules_apply": "Aplicar aos sem tags",
