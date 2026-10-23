@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 
 /** Opens the app and enters the preselected ledger ("Pessoal" in the mock data). */
@@ -30,7 +31,7 @@ export function accountRow(page: Page, name: string) {
 /** Opens the register of an account from the Accounts screen. */
 export async function openRegister(page: Page, name: string) {
   await goTo(page, "Contas");
-  await page.getByRole("link", { name: `Abrir o extrato de ${name}` }).click();
+  await page.getByRole("link", { name: `Abrir o extrato de ${name}`, exact: true }).click();
   await expect(page.getByRole("heading", { name: `Extrato de ${name}` })).toBeVisible();
 }
 
@@ -51,4 +52,43 @@ export async function reconcileAll(page: Page, statementDigits: string) {
   await dialog.getByRole("button", { name: "Marcar todos" }).click();
   await dialog.getByRole("button", { name: "Concluir conciliação" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+// ---------- import screen (synthetic Nubank OFX samples of testdata/importers/ofx) ----------
+
+export const sample = (name: string) => readFileSync(new URL(`../../testdata/importers/ofx/${name}`, import.meta.url));
+export const ACCOUNT = "nubank-account.ofx";
+export const CARD = "nubank-card.ofx";
+
+/** Drops a file on the import screen, like dragging it from the file manager. */
+export async function dropFile(page: Page, name: string, content: Buffer | string) {
+  const b64 = Buffer.from(content).toString("base64");
+  const transfer = await page.evaluateHandle(
+    ({ name, b64 }) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name));
+      return dt;
+    },
+    { name, b64 },
+  );
+  await page.locator(".flow").dispatchEvent("drop", { dataTransfer: transfer });
+}
+
+export async function createCard(page: Page, name: string) {
+  await goTo(page, "Contas");
+  await page.getByRole("button", { name: "Nova conta" }).first().click();
+  await page.getByRole("button", { name: "Cartão de crédito" }).click();
+  await page.getByLabel("Nome da conta").fill(name);
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+/** Drops the file, picks the target account and opens the review. */
+export async function review(page: Page, file: string, account: string) {
+  await goTo(page, "Importar");
+  await dropFile(page, file, sample(file));
+  await expect(page.getByTestId("file-name")).toHaveText(file);
+  await page.getByLabel("Em qual conta entra?").selectOption({ label: account });
+  await page.getByRole("button", { name: "Revisar lançamentos" }).click();
+  await expect(page.getByRole("heading", { name: "Revisar antes de importar" })).toBeVisible();
 }

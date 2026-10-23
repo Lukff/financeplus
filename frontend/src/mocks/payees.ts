@@ -4,6 +4,7 @@
 // carry a payee so it can count usage and re-point them.
 
 import { MAX_PAYEE_NAME, cleanPayeeName, foldName } from "../lib/payees";
+import { matchKey, type MockAlias } from "./payeeCleaning";
 
 interface MockPayee {
   id: number;
@@ -18,6 +19,18 @@ export interface PayeeCarrier {
 interface Store {
   payees: MockPayee[];
   seq: number;
+  aliases: MockAlias[];
+  aliasSeq: number;
+}
+
+const MAX_PATTERN = 200;
+const MATCH_TYPES = ["equals", "starts_with", "contains"] as const;
+
+/** The editable part of an alias, as the service receives it. */
+interface AliasInput {
+  pattern: string;
+  matchType: string;
+  payeeId: number;
 }
 
 /** The payee fields of a service input. */
@@ -40,7 +53,7 @@ export function createPayeeBackend(ledgerId: () => string | null, carriers: () =
     const id = ledgerId();
     if (!id) fail("no_ledger_open");
     let s = stores.get(id);
-    if (!s) stores.set(id, (s = { payees: [], seq: 1 }));
+    if (!s) stores.set(id, (s = { payees: [], seq: 1, aliases: [], aliasSeq: 1 }));
     return s;
   }
 
@@ -74,6 +87,24 @@ export function createPayeeBackend(ledgerId: () => string | null, carriers: () =
     store().payees.push(created);
     return created.id;
   }
+
+  const mergeListeners: ((from: number, into: number) => void)[] = [];
+
+  function checkAlias(input: AliasInput): { pattern: string; matchType: MockAlias["matchType"] } {
+    if (!(MATCH_TYPES as readonly string[]).includes(input.matchType)) fail("payee_alias_match_invalid", { match_type: input.matchType });
+    const pattern = matchKey(input.pattern);
+    if (!pattern) fail("payee_alias_pattern_empty");
+    if ([...pattern].length > MAX_PATTERN) fail("payee_alias_pattern_too_long", { max: MAX_PATTERN });
+    return { pattern, matchType: input.matchType as MockAlias["matchType"] };
+  }
+
+  const aliasItem = (a: MockAlias) => ({
+    id: a.id, pattern: a.pattern, matchType: a.matchType, payeeId: a.payeeId,
+    payeeName: store().payees.find((p) => p.id === a.payeeId)?.name ?? "", createdFromBatchId: a.createdFromBatchId,
+  });
+  const findAlias = (id: number) => store().aliases.find((a) => a.id === id) ?? fail("payee_alias_not_found", { alias_id: id });
+  const clash = (pattern: string, matchType: string, exceptId = 0) =>
+    store().aliases.find((a) => a.id !== exceptId && a.pattern === pattern && a.matchType === matchType);
 
   const service = {
     List: () => ok([...store().payees].sort(byName).map(item)),
@@ -113,6 +144,7 @@ export function createPayeeBackend(ledgerId: () => string | null, carriers: () =
       const n = uses(id);
       if (n > 0) fail("payee_in_use", { payee_id: id, uses: n });
       const s = store();
+      s.aliases = s.aliases.filter((a) => a.payeeId !== id);
       s.payees = s.payees.filter((p) => p.id !== id);
       return ok(undefined);
     },
@@ -129,13 +161,59 @@ export function createPayeeBackend(ledgerId: () => string | null, carriers: () =
         }
       }
       const s = store();
+      for (const a of s.aliases) if (a.payeeId === fromId) a.payeeId = intoId;
+      mergeListeners.forEach((listen) => listen(fromId, intoId));
       s.payees = s.payees.filter((p) => p.id !== fromId);
       return ok({ moved });
+    },
+
+    ListAliases: () => ok([...store().aliases].sort((a, b) => a.id - b.id).map(aliasItem)),
+
+    CreateAlias: (input: AliasInput) => {
+      const { pattern, matchType } = checkAlias(input);
+      find(input.payeeId);
+      const dup = clash(pattern, matchType);
+      if (dup) fail("payee_alias_exists", { pattern, match_type: matchType, alias_id: dup.id });
+      const created: MockAlias = { id: store().aliasSeq++, pattern, matchType, payeeId: input.payeeId, createdFromBatchId: 0 };
+      store().aliases.push(created);
+      return ok(aliasItem(created));
+    },
+
+    UpdateAlias: (id: number, input: AliasInput) => {
+      const alias = findAlias(id);
+      const { pattern, matchType } = checkAlias(input);
+      find(input.payeeId);
+      const dup = clash(pattern, matchType, id);
+      if (dup) fail("payee_alias_exists", { pattern, match_type: matchType, alias_id: dup.id });
+      Object.assign(alias, { pattern, matchType, payeeId: input.payeeId });
+      return ok(aliasItem(alias));
+    },
+
+    DeleteAlias: (id: number) => {
+      findAlias(id);
+      const s = store();
+      s.aliases = s.aliases.filter((a) => a.id !== id);
+      return ok(undefined);
     },
   };
 
   /** The payee as a register line or the details panel shows it, or null for none. */
   const ref = (id: number) => (id ? { id, name: find(id).name } : null);
 
-  return { service, resolve, ref };
+  /** What the import proposals read: the payees and aliases of the open ledger. */
+  const book = () => ({ payees: store().payees.map((p) => ({ ...p })), aliases: store().aliases.map((a) => ({ ...a })) });
+
+  /**
+   * Remembers that text matching `pattern` (an equals alias) belongs to the payee: points the alias
+   * that already has it at the payee, else creates one noting the batch.
+   */
+  function remember(batchId: number, pattern: string, payeeId: number) {
+    const key = matchKey(pattern);
+    if (!key || [...key].length > MAX_PATTERN) return;
+    const existing = clash(key, "equals");
+    if (existing) existing.payeeId = payeeId;
+    else store().aliases.push({ id: store().aliasSeq++, pattern: key, matchType: "equals", payeeId, createdFromBatchId: batchId });
+  }
+
+  return { service, resolve, ref, book, remember, onMerge: (listen: (from: number, into: number) => void) => void mergeListeners.push(listen) };
 }

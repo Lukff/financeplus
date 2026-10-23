@@ -3,10 +3,10 @@
   import Check from "@lucide/svelte/icons/check";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { TagService } from "$bindings";
-  import type { TagGroupNode, TagNode } from "$bindings";
+  import type { TagNode } from "$bindings";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
-  import { COLOR_SLOTS, flattenTags, slotColor, subtreeIds } from "$lib/tags";
+  import { COLOR_SLOTS, findTag, flattenTags, slotColor, subtreeIds } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
@@ -15,8 +15,6 @@
 
   interface Props {
     open: boolean;
-    /** The group the tag belongs to (create) or lives in (edit). */
-    group: TagGroupNode | null;
     /** Set to edit this tag; otherwise a tag is created. */
     tag?: TagNode | null;
     /** Create mode: the parent of the new tag (0 = top level). */
@@ -25,7 +23,7 @@
     ondelete?: (tag: TagNode) => void;
   }
 
-  let { open = $bindable(), group, tag = null, parentId = 0, ondelete }: Props = $props();
+  let { open = $bindable(), tag = null, parentId = 0, ondelete }: Props = $props();
 
   let name = $state("");
   let parent = $state(0);
@@ -35,19 +33,17 @@
   let nameError = $state("");
   let formError = $state("");
 
-  const isCategory = $derived(group?.kind === "category");
   const topLevel = $derived(parent === 0);
-  const parentTag = $derived(
-    !tag && parentId && group ? flattenTags(group.tags).find((f) => f.tag.id === parentId)?.tag : undefined,
-  );
+  const parentTag = $derived(!tag && parentId ? findTag(tagState.tree, parentId) : undefined);
 
-  // Where an existing tag can move: anywhere in its group except under itself.
+  // Where an existing tag can move: anywhere except under itself. Moving it into another tree is
+  // refused by the core while a split would end up with two tags of that tree.
   const parentOptions = $derived.by(() => {
-    if (!tag || !group) return [];
+    if (!tag) return [];
     const blocked = new Set(subtreeIds(tag));
     return [
       { value: 0, label: m.tags_tag_no_parent() },
-      ...flattenTags(group.tags)
+      ...flattenTags(tagState.tree)
         .filter((f) => !blocked.has(f.tag.id))
         .map((f) => ({ value: f.tag.id, label: `${"  ".repeat(f.depth)}${f.tag.name}` })),
     ];
@@ -74,7 +70,6 @@
   }
 
   async function save(): Promise<boolean> {
-    if (!group) return false;
     nameError = formError = "";
     const clean = name.trim();
     if (!clean) {
@@ -85,11 +80,10 @@
       if (tag) {
         if (clean !== tag.name) await TagService.RenameTag(tag.id, clean);
         if (parent !== tag.parentId) await TagService.MoveTag(tag.id, parent);
-        // The category group always has a color, so "automatic" is not something to send.
-        if (topLevel && colorTouched && !(isCategory && color === 0)) await TagService.SetTagColor(tag.id, color);
+        if (topLevel && colorTouched) await TagService.SetTagColor(tag.id, color);
         if (hidden !== tag.hidden) await TagService.SetTagHidden(tag.id, hidden);
       } else {
-        await TagService.CreateTag({ groupId: group.id, parentId, name: clean, colorSlot: parentId === 0 ? color : 0 });
+        await TagService.CreateTag({ parentId, name: clean, colorSlot: parentId === 0 ? color : 0 });
       }
       return true;
     } catch (error) {
@@ -106,7 +100,7 @@
     colorTouched = true;
   }
 
-  const colorNone = $derived(isCategory ? m.tags_color_auto() : m.tags_color_none());
+  const colorNone = $derived(tag ? m.tags_color_none() : m.tags_color_auto());
 </script>
 
 <Dialog

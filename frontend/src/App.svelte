@@ -16,6 +16,7 @@
   import Accounts from "./screens/Accounts.svelte";
   import DevComponents from "./screens/DevComponents.svelte";
   import Home from "./screens/Home.svelte";
+  import Import from "./screens/Import.svelte";
   import LedgerPicker from "./screens/LedgerPicker.svelte";
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
@@ -129,7 +130,7 @@
         {#if registerId !== null}
           <!-- A new link (another filter) opens a fresh register. -->
           {#key router.path}
-            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUncategorized={registerLink.uncategorized} initialPayeeId={registerLink.payeeId} />
+            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} />
           {/key}
         {:else}
           <Accounts />
@@ -138,6 +139,8 @@
         <Tags />
       {:else if route?.id === "payees"}
         <Payees />
+      {:else if route?.id === "import"}
+        <Import />
       {:else if route?.id === "settings"}
         <Settings />
       {:else if route}

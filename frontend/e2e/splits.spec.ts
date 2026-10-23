@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createChecking, goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
 
-async function newTag(page: Page, group: string, name: string) {
-  await page.getByRole("region", { name: group }).getByRole("button", { name: /Nova tag/ }).click();
+async function newTag(page: Page, name: string) {
+  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
   await page.getByLabel("Nome da tag").fill(name);
   await page.getByRole("button", { name: "Criar tag" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -26,19 +26,20 @@ async function spend(page: Page, digits: string, description: string) {
 const panel = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
 const part = (page: Page, n: number) => page.getByRole("group", { name: `Parte ${n}`, exact: true });
 
-async function pickCategory(page: Page, n: number, name: string) {
+async function pickTag(page: Page, n: number, name: string) {
   await part(page, n).getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("option", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
 }
 
-/** A ledger with Nubank (R$ 1.000,00), two categories with a subtag each and a R$ 300,00 expense. */
+/** A ledger with Nubank (R$ 1.000,00), two tags with a subtag each and a R$ 300,00 expense. */
 async function setup(page: Page) {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Tags");
-  await newTag(page, "Categorias", "Comida");
+  await newTag(page, "Comida");
   await newSubtag(page, "Comida", "Mercado");
-  await newTag(page, "Categorias", "Casa");
+  await newTag(page, "Casa");
   await newSubtag(page, "Casa", "Limpeza");
   await spend(page, "30000", "Compras do mês");
   await openRegister(page, "Nubank");
@@ -70,7 +71,7 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   await part(page, 1).getByLabel("Valor").fill("25000");
   await expect(remaining).toContainText("Falta R$ 50,00 de débito para fechar");
   await expect(save).toBeDisabled();
-  await pickCategory(page, 1, "Mercado");
+  await pickTag(page, 1, "Mercado");
 
   await part(page, 2).getByLabel("Valor").fill("2000");
   await expect(remaining).toContainText("Falta R$ 30,00 de débito para fechar");
@@ -78,12 +79,13 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   await part(page, 2).getByLabel("Valor").fill("5000");
   await expect(remaining).toContainText("Fechado");
   await expect(save).toBeEnabled();
-  await pickCategory(page, 2, "Limpeza");
+  await pickTag(page, 2, "Limpeza");
   await save.click();
   await expect(editor).toBeHidden();
 
-  // The register reloads: one line, two categories, the balance is unchanged.
-  await expect(registerRow(page, "Compras do mês")).toContainText("Várias categorias");
+  // The register reloads: one line showing the tags of both parts, the balance is unchanged.
+  await expect(registerRow(page, "Compras do mês")).toContainText("Mercado");
+  await expect(registerRow(page, "Compras do mês")).toContainText("Limpeza");
   await expect(registerRow(page, "Compras do mês")).toContainText("−300,00");
   await expect(page.getByText(/Saldo/).first()).toContainText("R$ 700,00");
 

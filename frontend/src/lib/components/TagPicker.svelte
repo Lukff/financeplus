@@ -5,18 +5,21 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import { TagService } from "$bindings";
-  import type { TagGroupNode } from "$bindings";
+  import type { TagNode } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
-  import { addToSelection, findTag, groupLabel, hasTopLevelNamed, highlight, pickerRows, slotColor } from "$lib/tags";
+  import { addToSelection, findTag, hasTopLevelNamed, highlight, pickerRows, slotColor, treeConflict } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import TagChip from "./TagChip.svelte";
 
   interface Props {
     label: string;
-    /** The groups whose tags can be picked, in the order they are listed. */
-    groups: readonly TagGroupNode[];
-    /** Ids of the picked tags. A single picker holds at most one. */
+    /** The tag trees that can be picked from; defaults to every tag of the open ledger. */
+    tags?: readonly TagNode[];
+    /**
+     * Ids of the picked tags. A single picker holds at most one. A multiple picker holds any
+     * number, but never two tags of one tree: the second one is blocked with a hint.
+     */
     selected?: number[];
     multiple?: boolean;
     /** Shown on the opener while nothing is picked. */
@@ -25,13 +28,6 @@
     emptyText?: string;
     /** Lets the user create a top-level tag from the search text. */
     allowCreate?: boolean;
-    /**
-     * With `allowCreate` and no group to create in (a ledger without custom groups yet), creating
-     * a tag first creates a group with this name, so "other tags" can be created on the fly.
-     */
-    fallbackGroupName?: string;
-    /** Group headings in the list. Defaults to showing them when there is more than one group. */
-    groupHeads?: boolean;
     hint?: string;
     disabled?: boolean;
     /** Called after the selection changed by the user. */
@@ -40,14 +36,12 @@
 
   let {
     label,
-    groups,
+    tags,
     selected = $bindable([]),
     multiple = false,
     placeholder,
     emptyText = "",
     allowCreate = false,
-    fallbackGroupName,
-    groupHeads,
     hint,
     disabled = false,
     onchange,
@@ -68,30 +62,25 @@
   let input = $state<HTMLInputElement>();
   let pop = $state<{ top?: number; bottom?: number; left: number; width: number }>({ left: 0, width: 280 });
 
-  const rows = $derived(pickerRows(groups, query));
+  const list = $derived(tags ?? tagState.tree);
+  const rows = $derived(pickerRows(list, query));
   const trimmed = $derived(query.trim());
-  // Where a typed name can be created: any group without it, plus the fallback group when the
-  // ledger has no custom group yet (a `null` group, created on first use).
-  const creates = $derived<(TagGroupNode | null)[]>(
-    !allowCreate || !trimmed
-      ? []
-      : [
-          ...groups.filter((g) => !hasTopLevelNamed(g, trimmed)),
-          ...(fallbackGroupName && !groups.some((g) => g.kind !== "category") ? [null] : []),
-        ],
+  const canCreate = $derived(allowCreate && !!trimmed && !hasTopLevelNamed(list, trimmed));
+  // The already picked tag that blocks a row (multiple pickers only), by tag id.
+  const blockedBy = $derived(
+    new Map(
+      multiple
+        ? rows.flatMap((r) => {
+            const other = selected.includes(r.tag.id) ? undefined : treeConflict(list, selected, r.tag.id);
+            return other ? [[r.tag.id, other] as const] : [];
+          })
+        : [],
+    ),
   );
-  type Item = { kind: "tag"; id: number } | { kind: "create"; group: TagGroupNode | null };
-  const items = $derived<Item[]>([
-    ...rows.map((r): Item => ({ kind: "tag", id: r.tag.id })),
-    ...creates.map((g): Item => ({ kind: "create", group: g })),
-  ]);
-  const chips = $derived(
-    selected.flatMap((id) => {
-      const hit = findTag(tagState.groups, id) ?? findTag(groups, id);
-      return hit ? [hit.tag] : [];
-    }),
-  );
-  const showGroupHeads = $derived(groupHeads ?? groups.length > 1);
+  type Item = { kind: "tag"; id: number } | { kind: "create" };
+  const items = $derived<Item[]>([...rows.map((r): Item => ({ kind: "tag", id: r.tag.id })), ...(canCreate ? [{ kind: "create" } as Item] : [])]);
+  const chips = $derived(selected.flatMap((id) => findTag(tagState.tree, id) ?? findTag(list, id) ?? []));
+  let notice = $state("");
 
   // Keep the highlighted line inside the list after the items change.
   $effect(() => {
@@ -115,6 +104,7 @@
     query = "";
     active = 0;
     createError = "";
+    notice = "";
     place();
     open = true;
     await tick();
@@ -135,24 +125,27 @@
   function pick(id: number) {
     if (multiple) {
       const adding = !selected.includes(id);
-      setSelected(adding ? addToSelection(groups, selected, id) : selected.filter((s) => s !== id));
+      const blocker = adding ? treeConflict(list, selected, id) : undefined;
+      if (blocker) {
+        notice = m.tag_picker_same_tree({ tag: blocker.path });
+        return;
+      }
+      notice = "";
+      setSelected(adding ? addToSelection(list, selected, id) : selected.filter((s) => s !== id));
       query = "";
-      // A group that holds only one tag (the categories) is done after one pick.
-      if (adding && findTag(groups, id)?.group.exclusive) hide();
-      else input?.focus({ preventScroll: true });
+      input?.focus({ preventScroll: true });
     } else {
       setSelected([id]);
       hide();
     }
   }
 
-  async function create(group: TagGroupNode | null) {
+  async function create() {
     if (busy) return;
     busy = true;
     createError = "";
     try {
-      const groupId = group ? group.id : await TagService.CreateGroup(fallbackGroupName ?? "", false);
-      const id = await TagService.CreateTag({ groupId, parentId: 0, name: trimmed, colorSlot: 0 });
+      const id = await TagService.CreateTag({ parentId: 0, name: trimmed, colorSlot: 0 });
       await tagState.refresh();
       pick(id);
       query = "";
@@ -166,7 +159,7 @@
   function choose(item: Item | undefined) {
     if (!item) return;
     if (item.kind === "tag") pick(item.id);
-    else create(item.group);
+    else create();
   }
 
   function remove(id: number) {
@@ -268,27 +261,27 @@
           oninput={() => {
             active = 0;
             createError = "";
+            notice = "";
           }}
           {onkeydown}
         />
       </div>
 
       <div class="list" role="listbox" id={listId} aria-label={label} aria-multiselectable={multiple || undefined}>
-        {#each items as item, i (item.kind === "tag" ? `t${item.id}` : `c${item.group?.id ?? 0}`)}
+        {#each items as item, i (item.kind === "tag" ? `t${item.id}` : "create")}
           {#if item.kind === "tag"}
             {@const row = rows[i]}
-            {#if showGroupHeads && (i === 0 || rows[i - 1].group.id !== row.group.id)}
-              <div class="fp-listhead" role="presentation">{groupLabel(row.group, m.tags_category_group())}</div>
-            {/if}
             {@const parts = highlight(row.tag.name, query)}
             {@const isSelected = selected.includes(row.tag.id)}
+            {@const blocker = blockedBy.get(row.tag.id)}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div
               id={optionId(i)}
               role="option"
               tabindex="-1"
               aria-selected={isSelected}
-              class={["fp-option", i === active && "fp-option--active"]}
+              aria-disabled={blocker ? "true" : undefined}
+              class={["fp-option", i === active && "fp-option--active", blocker && "blocked"]}
               style:padding-left="{10 + row.depth * 18}px"
               onmousedown={(event) => event.preventDefault()}
               onmousemove={() => (active = i)}
@@ -296,7 +289,9 @@
             >
               <span class="dot" style:background={slotColor(row.tag.colorSlot)} aria-hidden="true"></span>
               <span class="name">{parts.before}{#if parts.match}<mark>{parts.match}</mark>{/if}{parts.after}</span>
-              {#if trimmed && row.tag.path !== row.tag.name}
+              {#if blocker}
+                <span class="fp-option-end path">{m.tag_picker_same_tree_end({ tag: blocker.name })}</span>
+              {:else if trimmed && row.tag.path !== row.tag.name}
                 <span class="fp-option-end path">{row.tag.path.slice(0, row.tag.path.length - row.tag.name.length - 3)}</span>
               {:else if isSelected}
                 <Check class="fp-ico fp-ico--sm fp-option-end" aria-hidden="true" />
@@ -315,17 +310,7 @@
               onclick={() => choose(item)}
             >
               <Plus class="fp-ico fp-ico--sm" aria-hidden="true" />
-              {#if !item.group && fallbackGroupName}
-                {#if groups.length}
-                  {m.tag_picker_create_in({ name: trimmed, group: fallbackGroupName })}
-                {:else}
-                  {m.tag_picker_create({ name: trimmed })}
-                {/if}
-              {:else if item.group && (groups.length > 1 || creates.length > 1)}
-                {m.tag_picker_create_in({ name: trimmed, group: groupLabel(item.group, m.tags_category_group()) })}
-              {:else}
-                {m.tag_picker_create({ name: trimmed })}
-              {/if}
+              {m.tag_picker_create({ name: trimmed })}
             </div>
           {/if}
         {/each}
@@ -333,6 +318,7 @@
           <p class="fp-muted empty">{trimmed || !emptyText ? m.tag_picker_none() : emptyText}</p>
         {/if}
       </div>
+      {#if notice}<p class="fp-hint notice" role="status" data-testid="tag-picker-notice">{notice}</p>{/if}
       {#if createError}<p class="fp-hint fp-hint--error err" role="alert">{createError}</p>{/if}
       <div class="fp-listfoot"><span>{m.tag_picker_keys()}</span></div>
     </div>
@@ -406,6 +392,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .blocked {
+    color: var(--ink-muted);
+  }
+  .blocked .name,
+  .blocked .dot {
+    opacity: 0.55;
+  }
+  .notice {
+    margin: 0;
+    padding: 0 10px;
   }
   .empty {
     margin: 0;

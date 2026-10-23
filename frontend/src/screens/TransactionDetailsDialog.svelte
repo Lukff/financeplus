@@ -26,7 +26,6 @@
     type HeaderDraft,
     type SplitDraft,
   } from "$lib/splits";
-  import { splitTagIds } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import { txDetails } from "$lib/txDetails.svelte";
@@ -231,12 +230,11 @@
                   <span class="fp-muted">—</span>
                 {/if}
               </div>
-              {#if s.memo || s.categoryTag || (s.otherTags?.length ?? 0) > 0 || s.reconcileState !== "none" || s.estimated}
+              {#if s.memo || (s.tags?.length ?? 0) > 0 || s.reconcileState !== "none" || s.estimated}
                 <div class="meta">
                   {#if s.memo}<span class="fp-muted memo">{s.memo}</span>{/if}
-                  {#if s.categoryTag}<TagChip tag={s.categoryTag} />{/if}
-                  {#each s.otherTags ?? [] as tag (tag.id)}
-                    <TagChip {tag} showParent={false} />
+                  {#each s.tags ?? [] as tag (tag.id)}
+                    <TagChip {tag} />
                   {/each}
                   {#if s.reconcileState === "reconciled"}
                     <span class="fp-badge fp-badge--positive">{m.txd_reconciled()}</span>
@@ -318,19 +316,11 @@
                 <div class="tags">
                   <TagPicker
                     label={m.entry_tags()}
-                    groups={tagState.groups}
-                    selected={[...d.categoryIds, ...d.otherTagIds]}
-                    onchange={(ids) => {
-                      const split = splitTagIds(tagState.category, ids);
-                      d.categoryIds = split.categoryIds;
-                      d.otherTagIds = split.otherIds;
-                    }}
+                    bind:selected={d.tagIds}
                     multiple
-                    groupHeads={false}
                     placeholder={m.entry_tags_placeholder()}
                     emptyText={m.entry_tags_empty()}
                     allowCreate
-                    fallbackGroupName={m.tag_picker_default_group()}
                   />
                 </div>
               {/if}

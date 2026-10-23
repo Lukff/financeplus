@@ -63,19 +63,19 @@ test("balances, net worth and the month so far follow the entries", async ({ pag
   await expect(page.getByTestId("net-worth")).toContainText("2.630,00");
 });
 
-test("the uncategorized card links to the register filtered by what is missing a category", async ({ page }) => {
+test("the untagged card links to the register filtered by what has no tags", async ({ page }) => {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Início");
-  const card = page.getByTestId("uncategorized-card");
-  await expect(card).toContainText("Tudo categorizado");
+  const card = page.getByTestId("untagged-card");
+  await expect(card).toContainText("Tudo com tags");
 
   await spend(page, "5000", "Feira");
   await spend(page, "1000", "Balinha");
-  await expect(card).toContainText("2 lançamentos sem categoria");
+  await expect(card).toContainText("2 lançamentos sem tags");
 
   await card.getByRole("link", { name: /Ver 2 em Nubank/ }).click();
-  await expect(page).toHaveURL(/#\/contas\/\d+\?sem-categoria=1$/);
-  await expect(page.getByLabel("Só sem categoria")).toBeChecked();
+  await expect(page).toHaveURL(/#\/contas\/\d+\?sem-tags=1$/);
+  await expect(page.getByLabel("Só sem tags")).toBeChecked();
   await expect(registerRow(page, "Balinha")).toBeVisible();
 });

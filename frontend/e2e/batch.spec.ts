@@ -12,8 +12,8 @@ async function spend(page: Page, digits: string, description: string) {
   await expect(dialog(page)).toBeHidden();
 }
 
-async function newTag(page: Page, group: string, name: string) {
-  await page.getByRole("region", { name: group }).getByRole("button", { name: /Nova tag/ }).click();
+async function newTag(page: Page, name: string) {
+  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
   await page.getByLabel("Nome da tag").fill(name);
   await page.getByRole("button", { name: "Criar tag" }).click();
   await expect(dialog(page)).toBeHidden();
@@ -24,8 +24,8 @@ async function setup(page: Page) {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Tags");
-  await newTag(page, "Categorias", "Casa");
-  await newTag(page, "Categorias", "Lazer");
+  await newTag(page, "Casa");
+  await newTag(page, "Lazer");
   await spend(page, "5000", "Almoço");
   await spend(page, "1250", "Café");
   await spend(page, "20000", "Mercado");
@@ -116,7 +116,7 @@ test("keyboard: space selects, shift+arrow extends, Esc clears, Delete asks to d
   await expect(page.getByTestId("batch-count")).toHaveText("6 selecionados");
 });
 
-test("batch categorize applies one category to all selected rows and clears the selection", async ({ page }) => {
+test("batch tagging adds tags to all selected rows and clears the selection", async ({ page }) => {
   await setup(page);
   await check(page, "Padaria").click();
   await check(page, "Mercado").click({ modifiers: ["Shift"] });
@@ -130,7 +130,7 @@ test("batch categorize applies one category to all selected rows and clears the 
   await edit.getByRole("button", { name: "Adicionar tags", exact: true }).click();
   await page.getByRole("option", { name: "Casa", exact: true }).click();
   await edit.getByLabel("Descrição").fill("Compras da semana");
-  await expect(edit.getByRole("region", { name: "O que vai mudar" })).toContainText("Categoria: Casa");
+  await expect(edit.getByRole("region", { name: "O que vai mudar" })).toContainText("Adicionar tags: Casa");
   await expect(edit.getByRole("region", { name: "O que vai mudar" })).toContainText("Descrição: Compras da semana");
   await edit.getByRole("button", { name: "Aplicar a 3" }).click();
 
@@ -140,8 +140,8 @@ test("batch categorize applies one category to all selected rows and clears the 
   const rows = registerRow(page, "Compras da semana");
   await expect(rows).toHaveCount(3);
   for (let i = 0; i < 3; i++) await expect(rows.nth(i)).toContainText("Casa");
-  // The untouched rows keep their text and stay uncategorized; balances do not change.
-  await expect(registerRow(page, "Café")).toContainText("Sem categoria");
+  // The untouched rows keep their text and stay untagged; balances do not change.
+  await expect(registerRow(page, "Café")).toContainText("Sem tags");
   await expect(page.getByText(/Saldo/).first()).toContainText("R$ 699,50");
 });
 
@@ -195,7 +195,7 @@ test("a batch that cannot apply to every row is refused as a whole, naming the r
 
   const alert = edit.getByRole("alert");
   await expect(alert).toContainText("Nada foi alterado");
-  await expect(alert).toContainText("Transferências não aceitam categoria nem tags: 1");
+  await expect(alert).toContainText("Transferências não aceitam tags: 1");
   await expect(alert).toContainText("Dinheiro vivo");
   // All or nothing: the padaria was not renamed either.
   await edit.getByRole("button", { name: "Tirar da seleção" }).click();
@@ -281,4 +281,43 @@ test("with 10,000 entries, select all filtered totals every row and one batch ed
   await page.getByRole("checkbox", { name: "Selecionar todos os lançamentos filtrados" }).click();
   await expect(page.getByTestId("batch-count")).toHaveText("10.000 selecionados");
   await expect(page.getByTestId("batch-total")).toContainText("−R$ 10.000,00");
+});
+
+test("a tag of a tree a row already has is refused as a whole; swapping it (remove plus add) works", async ({ page }) => {
+  await setup(page);
+  await goTo(page, "Tags");
+  await page.getByRole("button", { name: "Adicionar uma subtag em Casa" }).click();
+  await page.getByLabel("Nome da tag").fill("Mercado");
+  await page.getByRole("button", { name: "Criar tag" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await openRegister(page, "Nubank");
+
+  // Padaria gets Casa first (a different tree from Lazer).
+  await check(page, "Padaria").click();
+  await bar(page).getByRole("button", { name: "Editar" }).click();
+  await dialog(page).getByRole("button", { name: "Adicionar tags", exact: true }).click();
+  await page.getByRole("option", { name: "Casa", exact: true }).click();
+  await dialog(page).getByRole("button", { name: /^Aplicar a 1/ }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(registerRow(page, "Padaria")).toContainText("Casa");
+
+  // Adding another tag of the Casa tree to Padaria and Uber is refused for Padaria, nothing changes.
+  await check(page, "Padaria").click();
+  await check(page, "Uber").click();
+  await bar(page).getByRole("button", { name: "Editar" }).click();
+  const edit = dialog(page);
+  await edit.getByRole("button", { name: "Adicionar tags", exact: true }).click();
+  await page.getByRole("option", { name: "Mercado", exact: true }).click();
+  await edit.getByLabel("Descrição").fill("Mudou");
+  await edit.getByRole("button", { name: "Aplicar a 2" }).click();
+  await expect(edit.getByRole("alert")).toContainText("Lançamentos que já têm outra tag da mesma árvore");
+  await expect(edit.getByRole("alert")).toContainText("Padaria");
+
+  // Swapping: take Casa off and put Mercado on in the same edit (Uber has neither: the remove is a no-op).
+  await edit.getByRole("button", { name: "Tirar tags", exact: true }).click();
+  await page.getByRole("option", { name: "Casa", exact: true }).click();
+  await edit.getByRole("button", { name: "Aplicar a 2" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(registerRow(page, "Mudou")).toHaveCount(2);
+  for (let i = 0; i < 2; i++) await expect(registerRow(page, "Mudou").nth(i)).toContainText("Mercado");
 });

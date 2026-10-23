@@ -1,24 +1,19 @@
 import { TagService } from "$bindings";
-import type { TagGroupNode } from "$bindings";
+import type { TagNode } from "$bindings";
 
-/** The tag groups and trees of the open ledger, mirrored from Go after each change. */
+/** The tag trees of the open ledger (top-level tags with children), mirrored from Go after each change. */
 class TagState {
-  groups = $state.raw<TagGroupNode[]>([]);
+  tree = $state.raw<TagNode[]>([]);
   loaded = $state(false);
-
-  /** The seeded group of categories. */
-  category = $derived(this.groups.find((g) => g.kind === "category"));
-  /** Every other group (the "other tags" of an entry). */
-  others = $derived(this.groups.filter((g) => g.kind !== "category"));
 
   /** Forgets everything: called when the open ledger changes so nothing of the old one shows. */
   reset() {
-    this.groups = [];
+    this.tree = [];
     this.loaded = false;
   }
 
   async refresh() {
-    this.groups = (await TagService.List()) ?? [];
+    this.tree = (await TagService.List()) ?? [];
     this.loaded = true;
   }
 }

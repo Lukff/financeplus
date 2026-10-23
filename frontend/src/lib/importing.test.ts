@@ -1,0 +1,369 @@
+import { describe, expect, it } from "vitest";
+import type { AccountView, ImportPlanLine, TagNode } from "$bindings";
+import {
+  batchIdFromPath,
+  bytesToBase64,
+  decisionsFor,
+  defaultActions,
+  displayOrder,
+  historyPath,
+  initialPayeeChoices,
+  correctsTags,
+  counterpartAccounts,
+  counterpartDirection,
+  counterpartsFor,
+  initialTagChoices,
+  kindMatches,
+  lineRegisterPath,
+  lineResult,
+  matchesFilter,
+  offerKey,
+  offeredSuggestion,
+  offersRemember,
+  payeeKind,
+  payeesFor,
+  prefilledSuggestion,
+  proposedTags,
+  resultBadgeClass,
+  ruleFormFromLine,
+  ruleNames,
+  ruleText,
+  selectedTotal,
+  summarize,
+  tagsFor,
+  tagsKind,
+  targetAccounts,
+  undoState,
+  withSuggested,
+  withCounterpart,
+  withIncluded,
+  withPayee,
+  withRemember,
+} from "./importing";
+import { registerPath } from "./register";
+
+describe("import history helpers", () => {
+  it("round-trips the batch in the history path", () => {
+    expect(historyPath()).toBe("/importar?aba=historico");
+    expect(historyPath(7)).toBe("/importar?aba=historico&lote=7");
+    expect(batchIdFromPath(historyPath(7))).toBe(7);
+    expect(batchIdFromPath("/importar?aba=historico")).toBe(0);
+    expect(batchIdFromPath("/importar?aba=historico&lote=x")).toBe(0);
+  });
+
+  it("names what each past line turned into", () => {
+    expect(lineResult({ outcome: "created", linked: false })).toBe("created");
+    expect(lineResult({ outcome: "created", linked: true })).toBe("linked");
+    expect(lineResult({ outcome: "duplicate", linked: false })).toBe("duplicate");
+    expect(lineResult({ outcome: "skipped", linked: false })).toBe("skipped");
+    expect(resultBadgeClass("created")).toBe("fp-badge fp-badge--accent");
+    expect(resultBadgeClass("linked")).toBe("fp-badge fp-badge--info");
+    expect(resultBadgeClass("skipped")).toBe("fp-badge");
+  });
+
+  it("links created lines to the register, nothing after an undo", () => {
+    const batch = { id: 3, accountId: 12, undone: false };
+    expect(lineRegisterPath(batch, { outcome: "created", linked: false, transactionId: 9 }, registerPath)).toBe("/contas/12?importacao=3");
+    expect(lineRegisterPath(batch, { outcome: "created", linked: true, transactionId: 9 }, registerPath)).toBe("/contas/12");
+    expect(lineRegisterPath(batch, { outcome: "skipped", linked: false, transactionId: 9 }, registerPath)).toBe("");
+    expect(lineRegisterPath(batch, { outcome: "created", linked: false, transactionId: 0 }, registerPath)).toBe("");
+    expect(lineRegisterPath({ ...batch, undone: true }, { outcome: "created", linked: false, transactionId: 9 }, registerPath)).toBe("");
+  });
+
+  it("asks for the extra confirmation only when something changed", () => {
+    expect(undoState({ blocked: true, needsConfirmation: false }, true)).toEqual({ allowed: false, confirm: false });
+    expect(undoState({ blocked: false, needsConfirmation: false }, false)).toEqual({ allowed: true, confirm: false });
+    expect(undoState({ blocked: false, needsConfirmation: true }, false)).toEqual({ allowed: false, confirm: false });
+    expect(undoState({ blocked: false, needsConfirmation: true }, true)).toEqual({ allowed: true, confirm: true });
+  });
+});
+
+const account = (over: Partial<AccountView>): AccountView => ({
+  id: 1, parentId: 10, name: "Conta", type: "asset", subtype: "bank", placeholder: false, hidden: false,
+  closed: false, root: false, depth: 2, balance: 0, total: 0, ...over,
+});
+
+const none: ImportPlanLine["payee"] = { source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: "", maskedDocument: "", bank: "" };
+const noRules: ImportPlanLine["rules"] = { tagIds: [], tagRuleIds: [], rules: [] };
+const noSuggestion: ImportPlanLine["suggestion"] = { tagId: 0, source: "", confidence: "", ruleId: 0, ruleName: "", support: 0, total: 0 };
+const suggested = (over: Partial<ImportPlanLine["suggestion"]>): ImportPlanLine["suggestion"] => ({ ...noSuggestion, ...over });
+const proposal = (over: Partial<ImportPlanLine["payee"]>): ImportPlanLine["payee"] => ({ ...none, ...over });
+
+const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => ({
+  index, date: "2026-03-10", time: "", amount: -1000, description: `Linha ${index}`, externalId: "", status: "new",
+  defaultAction: "create", allowedActions: ["create", "skip"], matchTransactionId: 0, matchAccountId: 0, payee: none, rules: noRules,
+  suggestion: noSuggestion, cleanedName: "", ...over,
+});
+
+const dup = (index: number) => line(index, { status: "duplicate", defaultAction: "", allowedActions: ["skip"] });
+const possible = (index: number) => line(index, { status: "possible_duplicate", defaultAction: "skip", allowedActions: ["skip", "create"] });
+const pair = (index: number) => line(index, { status: "transfer_pair", amount: 74230, allowedActions: ["create", "link", "skip"] });
+
+describe("bytesToBase64", () => {
+  it("round-trips bytes beyond one chunk", () => {
+    const bytes = Uint8Array.from({ length: 70_000 }, (_, i) => i % 256);
+    const back = Uint8Array.from(atob(bytesToBase64(bytes)), (c) => c.charCodeAt(0));
+    expect(back).toEqual(bytes);
+  });
+});
+
+describe("target accounts", () => {
+  const accounts = [
+    account({ id: 1, name: "Raiz", root: true, placeholder: true, parentId: 0 }),
+    account({ id: 2, name: "Corrente" }),
+    account({ id: 3, name: "Poupança", subtype: "savings" }),
+    account({ id: 4, name: "Cartão", type: "liability", subtype: "credit_card" }),
+    account({ id: 5, name: "Carteira", subtype: "cash" }),
+    account({ id: 6, name: "Antiga", closed: true }),
+    account({ id: 7, name: "Grupo", placeholder: true }),
+    account({ id: 8, name: "Despesas", type: "expense", subtype: "" }),
+  ];
+
+  it("lists open real accounts of the right kind first", () => {
+    const bank = targetAccounts(accounts, "bank");
+    expect(bank.matching.map((a) => a.id)).toEqual([2, 3]);
+    expect(bank.other.map((a) => a.id)).toEqual([4, 5]);
+    const card = targetAccounts(accounts, "credit_card");
+    expect(card.matching.map((a) => a.id)).toEqual([4]);
+  });
+
+  it("matches kinds the way the core does", () => {
+    expect(kindMatches("bank", account({ subtype: "credit_card", type: "liability" }))).toBe(false);
+    expect(kindMatches("credit_card", account({ type: "liability", subtype: "credit_card" }))).toBe(true);
+  });
+});
+
+describe("review actions", () => {
+  const lines = [line(0, { date: "2026-03-02" }), dup(1), possible(2), pair(3), line(4, { date: "2026-03-20", amount: 500 })];
+
+  it("sorts newest first and keeps file order within a day", () => {
+    expect(displayOrder(lines)).toEqual([4, 1, 2, 3, 0]);
+  });
+
+  it("starts with the plan's defaults, duplicates locked out", () => {
+    expect(defaultActions(lines)).toEqual({ 0: "create", 1: "skip", 2: "skip", 3: "create", 4: "create" });
+  });
+
+  it("includes and excludes only what each status allows", () => {
+    const start = defaultActions(lines);
+    expect(withIncluded(start, lines, [1, 2], true)).toMatchObject({ 1: "skip", 2: "create" });
+    expect(withIncluded(start, lines, [0, 3], false)).toMatchObject({ 0: "skip", 3: "skip" });
+  });
+
+  it("sends decisions only for lines that differ from the default", () => {
+    const actions = { ...defaultActions(lines), 2: "create" as const, 3: "link" as const, 0: "create" as const };
+    expect(decisionsFor(lines, actions)).toEqual([
+      { index: 2, action: "create" },
+      { index: 3, action: "link" },
+    ]);
+  });
+
+  it("summarizes what will be created", () => {
+    const actions = { ...defaultActions(lines), 3: "link" as const };
+    expect(summarize(lines, actions)).toEqual({ create: 2, transfer: 0, link: 1, skip: 2, inflow: 500, outflow: -1000 });
+  });
+
+  it("filters by status and totals a selection", () => {
+    expect(lines.filter((l) => matchesFilter(l, "duplicate")).map((l) => l.index)).toEqual([1]);
+    expect(lines.filter((l) => matchesFilter(l, "all"))).toHaveLength(5);
+    expect(selectedTotal(lines, new Set([0, 4]))).toBe(-500);
+  });
+});
+
+describe("payees in the review", () => {
+  const lines = [
+    line(0, { payee: proposal({ source: "alias", payeeId: 7, name: "Amazon", aliasId: 3, aliasPattern: "amazon" }) }),
+    line(1, { payee: proposal({ source: "existing", payeeId: 8, name: "Padaria", aliasPattern: "padaria" }) }),
+    line(2, { payee: proposal({ source: "new", name: "Cafe Exemplo", aliasPattern: "cafe exemplo" }) }),
+    line(3, {}), // nothing to propose (own money)
+  ];
+
+  it("starts from the proposals: new payees are remembered by default, the rest are not", () => {
+    const c = initialPayeeChoices(lines);
+    expect(c[0]).toEqual({ selection: { id: 7, name: "Amazon" }, remember: false });
+    expect(c[1]).toEqual({ selection: { id: 8, name: "Padaria" }, remember: false });
+    expect(c[2]).toEqual({ selection: { id: 0, name: "Cafe Exemplo" }, remember: true });
+    expect(c[3]).toEqual({ selection: null, remember: false });
+    expect(payeeKind(lines[0].payee, c[0])).toBe("alias");
+    expect(payeeKind(lines[1].payee, c[1])).toBe("existing");
+    expect(payeeKind(lines[2].payee, c[2])).toBe("new");
+    expect(payeeKind(lines[3].payee, c[3])).toBeNull();
+  });
+
+  it("follows the kind of choice when the payee changes, keeping the user's own toggle while typing a name", () => {
+    let c = initialPayeeChoices(lines);
+    c = withPayee(c, 0, { id: 9, name: "Outro" });
+    expect(c[0].remember).toBe(false);
+    expect(payeeKind(lines[0].payee, c[0])).toBe("changed");
+    c = withPayee(c, 0, { id: 0, name: "Loja Nova" });
+    expect(c[0].remember).toBe(true);
+    c = withRemember(c, 0, false);
+    c = withPayee(c, 0, { id: 0, name: "Loja Nova 2" });
+    expect(c[0].remember).toBe(false);
+    c = withPayee(c, 0, null);
+    expect(c[0]).toEqual({ selection: null, remember: false });
+    expect(withRemember(c, 99, true)).toBe(c);
+  });
+
+  it("offers to remember only when there is a payee, a name and it is not what the alias already gives", () => {
+    const c = initialPayeeChoices(lines);
+    expect(offersRemember(lines[0].payee, c[0])).toBe(false); // already from the alias
+    expect(offersRemember(lines[0].payee, withPayee(c, 0, { id: 9, name: "Outro" })[0])).toBe(true);
+    expect(offersRemember(lines[1].payee, c[1])).toBe(true);
+    expect(offersRemember(lines[2].payee, c[2])).toBe(true);
+    expect(offersRemember(lines[3].payee, c[3])).toBe(false);
+    expect(offersRemember(lines[2].payee, withPayee(c, 2, null)[2])).toBe(false);
+  });
+
+  it("sends the payee only for lines that will be created", () => {
+    const c = initialPayeeChoices(lines);
+    const actions = { 0: "create", 1: "skip", 2: "create", 3: "create" } as const;
+    expect(payeesFor(lines, actions, c)).toEqual([
+      { index: 0, payeeId: 7, payeeName: "", remember: false },
+      { index: 2, payeeId: 0, payeeName: "Cafe Exemplo", remember: true },
+    ]);
+    const typed = withPayee(c, 2, { id: 0, name: "  Cafe   Novo " });
+    expect(payeesFor(lines, { ...actions }, typed).find((x) => x.index === 2)).toEqual({ index: 2, payeeId: 0, payeeName: "Cafe Novo", remember: true });
+    // A linked line keeps the payee of the transaction it points to: nothing is sent.
+    expect(payeesFor(lines, { 0: "link", 1: "skip", 2: "skip", 3: "skip" }, c)).toEqual([]);
+  });
+});
+
+describe("tags proposed by the rules", () => {
+  const ruled = (index: number, tagIds: number[], names: string[]) =>
+    line(index, { rules: { tagIds, tagRuleIds: tagIds.map(() => 1), rules: names.map((name, i) => ({ id: i + 1, name })) } });
+
+  it("starts from the proposal and marks where the tags come from", () => {
+    const lines = [ruled(0, [5, 9], ["Mercado", "Saídas"]), ruled(1, [], [])];
+    const c = initialTagChoices(lines);
+    expect(c).toEqual({ 0: [5, 9], 1: [] });
+    expect(tagsKind(lines[0], c[0])).toBe("rule");
+    expect(tagsKind(lines[0], [9, 5])).toBe("rule");
+    expect(tagsKind(lines[0], [5])).toBe("changed");
+    expect(tagsKind(lines[0], [])).toBe("changed");
+    expect(tagsKind(lines[1], c[1])).toBeNull();
+    expect(tagsKind(lines[1], [3])).toBe("changed");
+    expect(ruleNames(lines[0].rules)).toEqual(["Mercado", "Saídas"]);
+  });
+
+  it("sends tags only for created lines that have some", () => {
+    const lines = [ruled(0, [5], ["A"]), ruled(1, [6], ["B"]), ruled(2, [], [])];
+    const actions = { 0: "create", 1: "skip", 2: "create" } as const;
+    expect(tagsFor(lines, actions, { 0: [5, 7], 1: [6], 2: [] })).toEqual([{ index: 0, tagIds: [5, 7] }]);
+  });
+
+  it("pre-fills a high suggestion, never a low one, and never over a rule's tags", () => {
+    const high = line(0, { suggestion: suggested({ tagId: 6, source: "payee", confidence: "high", support: 3, total: 3 }) });
+    const low = line(1, { suggestion: suggested({ tagId: 7, source: "history", confidence: "low", support: 1, total: 1 }) });
+    const withRule = ruled(2, [9], ["Saídas"]);
+    withRule.suggestion = suggested({ tagId: 9, source: "rule", confidence: "high", ruleId: 1 });
+    const ruleTag = ruled(3, [5], ["Mercado"]);
+    ruleTag.suggestion = suggested({ tagId: 5, source: "rule", confidence: "high", ruleId: 1 });
+    expect(initialTagChoices([high, low, withRule, ruleTag])).toEqual({ 0: [6], 1: [], 2: [9], 3: [5] });
+    expect(prefilledSuggestion(high)).toBe(6);
+    expect(prefilledSuggestion(low)).toBe(0);
+    expect(prefilledSuggestion(ruleTag)).toBe(0);
+    expect(tagsKind(high, [6])).toBe("suggested");
+    expect(tagsKind(withRule, [9])).toBe("rule");
+    expect(tagsKind(high, [7])).toBe("changed");
+    expect(proposedTags(undefined)).toEqual([]);
+  });
+
+  // Trees: 5 and 6 are in one tree (5 is the root), 7 and 9 are roots of their own.
+  const tn = (id: number, rootId: number): TagNode => ({
+    id, parentId: id === rootId ? 0 : rootId, rootId, name: `t${id}`, path: `t${id}`, colorSlot: 0, ownColorSlot: 0, hidden: false, usage: 0, totalUsage: 0, children: [],
+  });
+  const tree = [{ ...tn(5, 5), children: [tn(6, 5)] }, tn(7, 7), tn(9, 9)];
+
+  it("offers a low suggestion while it fits, and accepting never doubles a tree", () => {
+    const low = line(1, { suggestion: suggested({ tagId: 7, source: "history", confidence: "low", support: 1, total: 1 }) });
+    const high = line(0, { suggestion: suggested({ tagId: 6, source: "payee", confidence: "high" }) });
+    expect(offeredSuggestion(low, [], tree)).toBe(7);
+    expect(offeredSuggestion(low, [9], tree)).toBe(7); // other trees combine
+    expect(offeredSuggestion(low, [7], tree)).toBe(0); // already chosen
+    expect(offeredSuggestion(high, [], tree)).toBe(0);
+    const sameTree = line(2, { suggestion: suggested({ tagId: 6, source: "history", confidence: "low" }) });
+    expect(offeredSuggestion(sameTree, [5], tree)).toBe(0); // the tree is taken
+    expect(offeredSuggestion(low, [], [tn(5, 5)])).toBe(0); // the tag is gone
+    expect(withSuggested([9], 7, tree)).toEqual([9, 7]);
+    expect(withSuggested([5], 6, tree)).toEqual([5]);
+  });
+
+  it("offers a rule only when the tags are corrected", () => {
+    const high = line(0, { suggestion: suggested({ tagId: 6, source: "payee", confidence: "high" }) });
+    // Changing the proposed tag, or adding a tag where there was none, is a correction.
+    expect(correctsTags(high, [6], [7])).toBe(true);
+    expect(correctsTags(line(1, {}), [], [5])).toBe(true);
+    expect(correctsTags(high, [6], [6, 9])).toBe(true);
+    // Removing it, or putting the proposal back, is not.
+    expect(correctsTags(high, [6], [])).toBe(false);
+    expect(correctsTags(high, [7], [6])).toBe(false);
+    // The same tag again (re-picked) is no new correction.
+    expect(correctsTags(high, [7], [7])).toBe(false);
+  });
+
+  it("prefills the rule from the cleaned name, the chosen tags and the payee", () => {
+    const pix = line(0, { description: "Transferência enviada pelo Pix - JOAO EXEMPLO - •••.123.456-•• - BANCO", cleanedName: "Joao Exemplo" });
+    const form = ruleFormFromLine(pix, [6, 9], { id: 4, name: "João Exemplo" });
+    expect(form).toMatchObject({ name: "Joao Exemplo", descriptionOp: "contains", description: "Joao Exemplo", tagIds: [6, 9], setPayee: { id: 4, name: "João Exemplo" }, enabled: true });
+    // A payee that does not exist yet cannot be named by a rule.
+    expect(ruleFormFromLine(pix, [6], { id: 0, name: "Novo" }).setPayee).toBeNull();
+    // Without a cleaned name the raw description is used, and the key ignores case and accents.
+    const raw = line(1, { description: "  Pagamento   de Boleto ", cleanedName: "" });
+    expect(ruleText(raw)).toBe("Pagamento de Boleto");
+    expect(offerKey(line(2, { cleanedName: "Café Exemplo" }))).toBe(offerKey(line(3, { cleanedName: "CAFE EXEMPLO" })));
+    expect(ruleFormFromLine(line(4, { cleanedName: "x".repeat(300) }), [6], null).name).toHaveLength(80);
+  });
+
+  it("labels a payee set by a rule", () => {
+    const p = proposal({ source: "rule", payeeId: 4, name: "Escola", ruleId: 2, ruleName: "Escola" });
+    const c = initialPayeeChoices([line(0, { payee: p })]);
+    expect(c[0].selection).toEqual({ id: 4, name: "Escola" });
+    expect(payeeKind(p, c[0])).toBe("rule");
+  });
+});
+
+describe("transfers between the user's own accounts", () => {
+  const accounts = [
+    account({ id: 1, name: "Raiz", root: true, placeholder: true, parentId: 0 }),
+    account({ id: 2, name: "Nubank" }),
+    account({ id: 3, name: "Banco Exemplo" }),
+    account({ id: 4, name: "Cartão", type: "liability", subtype: "credit_card" }),
+    account({ id: 5, name: "Antiga", closed: true }),
+    account({ id: 6, name: "Grupo", placeholder: true }),
+    account({ id: 7, name: "Escondida", hidden: true }),
+    account({ id: 8, name: "Despesas", type: "expense", subtype: "" }),
+  ];
+
+  it("offers the other open, visible real accounts, never the target", () => {
+    expect(counterpartAccounts(accounts, 2).map((a) => a.id)).toEqual([3, 4]);
+  });
+
+  it("follows the sign of the line: money in came from it, money out went to it", () => {
+    expect(counterpartDirection(320000)).toBe("from");
+    expect(counterpartDirection(-5000)).toBe("to");
+    expect(counterpartDirection(0)).toBe("to");
+  });
+
+  const lines = [
+    line(0, { amount: 320000, payee: proposal({ source: "new", name: "Maria", aliasPattern: "maria" }), rules: { tagIds: [9], tagRuleIds: [1], rules: [] } }),
+    line(1, { payee: proposal({ source: "new", name: "Padaria", aliasPattern: "padaria" }) }),
+    possible(2),
+  ];
+
+  it("sends the account and drops the payee and tags of a transfer, and brings them back when undone", () => {
+    const actions = defaultActions(lines);
+    const payees = initialPayeeChoices(lines);
+    const tags = initialTagChoices(lines);
+    const chosen = withCounterpart(withCounterpart({}, 0, 3), 2, 3);
+    expect(counterpartsFor(lines, actions, chosen)).toEqual([{ index: 0, accountId: 3 }]); // line 2 is left out
+    expect(payeesFor(lines, actions, payees, chosen).map((p) => p.index)).toEqual([1]);
+    expect(tagsFor(lines, actions, tags, chosen)).toEqual([]);
+    expect(summarize(lines, actions, chosen)).toMatchObject({ create: 2, transfer: 1 });
+
+    const undone = withCounterpart(chosen, 0, 0);
+    expect(counterpartsFor(lines, actions, undone)).toEqual([]);
+    expect(payeesFor(lines, actions, payees, undone).map((p) => p.index)).toEqual([0, 1]);
+    expect(tagsFor(lines, actions, tags, undone)).toEqual([{ index: 0, tagIds: [9] }]);
+  });
+});

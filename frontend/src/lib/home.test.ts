@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { HomeAccountView } from "$bindings";
-import { hasNoAccounts, resultTone, uncategorizedAccount, uncategorizedLink } from "./home";
+import { hasNoAccounts, resultTone, untaggedAccount, untaggedLink } from "./home";
 
 const acc = (id: number, name: string): HomeAccountView => ({ id, name, group: "", subtype: "", balance: 0 });
 
-describe("uncategorizedLink", () => {
+describe("untaggedLink", () => {
   it("opens the register of the account with the most entries, filtered", () => {
-    expect(uncategorizedLink({ uncategorizedCount: 5, uncategorizedAccountId: 7 })).toBe("/contas/7?sem-categoria=1");
+    expect(untaggedLink({ untaggedCount: 5, untaggedAccountId: 7 })).toBe("/contas/7?sem-tags=1");
   });
 
-  it("has no link when nothing is uncategorized or no account is known", () => {
-    expect(uncategorizedLink({ uncategorizedCount: 0, uncategorizedAccountId: 0 })).toBeNull();
-    expect(uncategorizedLink({ uncategorizedCount: 3, uncategorizedAccountId: 0 })).toBeNull();
+  it("has no link when nothing is untagged or no account is known", () => {
+    expect(untaggedLink({ untaggedCount: 0, untaggedAccountId: 0 })).toBeNull();
+    expect(untaggedLink({ untaggedCount: 3, untaggedAccountId: 0 })).toBeNull();
   });
 });
 
-describe("uncategorizedAccount", () => {
+describe("untaggedAccount", () => {
   it("finds the account among assets and liabilities", () => {
-    const summary = { assets: [acc(1, "Nubank")], liabilities: [acc(2, "Visa")], uncategorizedAccountId: 2 };
-    expect(uncategorizedAccount(summary)?.name).toBe("Visa");
-    expect(uncategorizedAccount({ ...summary, uncategorizedAccountId: 9 })).toBeUndefined();
+    const summary = { assets: [acc(1, "Nubank")], liabilities: [acc(2, "Visa")], untaggedAccountId: 2 };
+    expect(untaggedAccount(summary)?.name).toBe("Visa");
+    expect(untaggedAccount({ ...summary, untaggedAccountId: 9 })).toBeUndefined();
   });
 });
 

@@ -1,0 +1,99 @@
+<script lang="ts">
+  import { m } from "$lib/paraglide/messages";
+  import { quickEntry } from "$lib/quickEntry.svelte";
+  import { REVIEW_QUERY } from "$lib/review";
+  import { reviewState } from "$lib/review.svelte";
+  import { router } from "$lib/router.svelte";
+  import { batchIdFromPath } from "$lib/importing";
+  import ImportFlow from "./ImportFlow.svelte";
+  import ImportHistory from "./ImportHistory.svelte";
+  import Review from "./Review.svelte";
+  import Rules from "./Rules.svelte";
+
+  type Tab = "import" | "review" | "history" | "rules";
+
+  const tabs: { id: Tab; query: string; label: () => string }[] = [
+    { id: "import", query: "", label: () => m.imp_tab_import() },
+    { id: "review", query: REVIEW_QUERY, label: () => (reviewState.count > 0 ? m.imp_tab_review_n({ count: String(reviewState.count) }) : m.imp_tab_review()) },
+    { id: "history", query: "historico", label: () => m.imp_tab_history() },
+    { id: "rules", query: "regras", label: () => m.imp_tab_rules() },
+  ];
+
+  // The tab lives in the URL (`#/importar?aba=historico`) so a toast can link straight to it.
+  const tab = $derived<Tab>(
+    tabs.find((t) => t.query && new URLSearchParams(router.path.split("?")[1] ?? "").get("aba") === t.query)?.id ?? "import",
+  );
+
+  // The count on the tab follows the ledger: on open, after any saved entry and whenever the list reloads.
+  $effect(() => {
+    void quickEntry.saved;
+    reviewState.refresh().catch(() => {});
+  });
+
+  const batchId = $derived(batchIdFromPath(router.path));
+
+  function open(next: (typeof tabs)[number]) {
+    router.go(next.query ? `/importar?aba=${next.query}` : "/importar");
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const at = tabs.findIndex((t) => t.id === tab);
+    const next = tabs[(at + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    open(next);
+    queueMicrotask(() => document.getElementById(`imp-tab-${next.id}`)?.focus());
+  }
+</script>
+
+<section class="screen">
+  <h1 class="text-title-2">{m.nav_import()}</h1>
+
+  <div class="fp-tabs" role="tablist" aria-label={m.imp_tabs_label()}>
+    {#each tabs as t (t.id)}
+      <button
+        type="button"
+        class="fp-tab"
+        role="tab"
+        id="imp-tab-{t.id}"
+        aria-selected={tab === t.id}
+        aria-controls="imp-panel-{t.id}"
+        tabindex={tab === t.id ? 0 : -1}
+        onclick={() => open(t)}
+        {onkeydown}>{t.label()}</button
+      >
+    {/each}
+  </div>
+
+  <!-- The import flow stays mounted while another tab is open, so a review in progress is not lost. -->
+  <div role="tabpanel" id="imp-panel-import" aria-labelledby="imp-tab-import" hidden={tab !== "import"}>
+    <ImportFlow />
+  </div>
+  {#if tab === "review"}
+    <div role="tabpanel" id="imp-panel-review" aria-labelledby="imp-tab-review">
+      <!-- A new link (other filters) opens a fresh list. -->
+      {#key router.path}
+        <Review />
+      {/key}
+    </div>
+  {:else if tab === "history"}
+    <div role="tabpanel" id="imp-panel-history" aria-labelledby="imp-tab-history">
+      <ImportHistory {batchId} />
+    </div>
+  {:else if tab === "rules"}
+    <div role="tabpanel" id="imp-panel-rules" aria-labelledby="imp-tab-rules">
+      <Rules />
+    </div>
+  {/if}
+</section>
+
+<style>
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  h1 {
+    margin: 0;
+  }
+</style>

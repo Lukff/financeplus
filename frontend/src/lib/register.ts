@@ -6,22 +6,25 @@ import type { EntryKind } from "./quickEntry.svelte";
 
 export const REGISTER_PREFIX = "/contas/";
 
-/** Filters a register link can open with (the Home summary links to "uncategorized"). */
+/** Filters a register link can open with (the Home summary links to "untagged"). */
 export interface RegisterLink {
   /** Shows the entries with this tag or one of its descendants. */
   tagId?: number;
-  /** Shows only the entries without a category. */
-  uncategorized?: boolean;
+  /** Shows only the entries without tags. */
+  untagged?: boolean;
   /** Shows only the entries of this payee. */
   payeeId?: number;
+  /** Shows only the entries created by this import batch (the import screen links here). */
+  batchId?: number;
 }
 
-/** The hash path of an account's register, optionally with filters (`?tag=12`, `?sem-categoria=1`). */
+/** The hash path of an account's register, optionally with filters (`?tag=12`, `?sem-tags=1`). */
 export function registerPath(accountId: number, link: RegisterLink = {}): string {
   const params = new URLSearchParams();
-  if (link.uncategorized) params.set("sem-categoria", "1");
+  if (link.untagged) params.set("sem-tags", "1");
   else if (link.tagId) params.set("tag", String(link.tagId));
   if (link.payeeId) params.set("favorecido", String(link.payeeId));
+  if (link.batchId) params.set("importacao", String(link.batchId));
   const query = params.toString();
   return `${REGISTER_PREFIX}${accountId}${query ? `?${query}` : ""}`;
 }
@@ -31,13 +34,15 @@ export function registerLinkFromPath(path: string): RegisterLink {
   const params = new URLSearchParams(path.split("?")[1] ?? "");
   const link: RegisterLink = {};
   const id = (value: string | null) => (value !== null && /^[0-9]+$/.test(value) && Number(value) > 0 ? Number(value) : undefined);
-  if (params.get("sem-categoria") === "1") link.uncategorized = true;
+  if (params.get("sem-tags") === "1") link.untagged = true;
   else {
     const tagId = id(params.get("tag"));
     if (tagId) link.tagId = tagId;
   }
   const payeeId = id(params.get("favorecido"));
   if (payeeId) link.payeeId = payeeId;
+  const batchId = id(params.get("importacao"));
+  if (batchId) link.batchId = batchId;
   return link;
 }
 
@@ -60,9 +65,8 @@ export interface EntryForm {
   time: string;
   description: string;
   notes: string;
-  /** The Category tag (0 for none) and the other tags; always sent together on an edit. */
-  categoryTagId: number;
-  otherTagIds: number[];
+  /** The tags; always sent on an edit (an empty list clears them). */
+  tagIds: number[];
   /** The payee (id > 0), or null for none. */
   payee: PayeeSelection;
 }
@@ -83,8 +87,7 @@ export interface EntryLine {
   time: string;
   description: string;
   notes: string;
-  categoryTag?: { id: number } | null;
-  otherTags?: { id: number }[] | null;
+  tags?: { id: number }[] | null;
   payee?: { id: number; name: string } | null;
 }
 
@@ -118,8 +121,7 @@ export function entryToForm(line: EntryLine, account: AccountRef, counterpart: A
     time: line.time,
     description: line.description,
     notes: line.notes,
-    categoryTagId: kind === "transfer" ? 0 : (line.categoryTag?.id ?? 0),
-    otherTagIds: kind === "transfer" ? [] : (line.otherTags ?? []).map((t) => t.id),
+    tagIds: kind === "transfer" ? [] : (line.tags ?? []).map((t) => t.id),
     payee: line.payee ? { id: line.payee.id, name: line.payee.name } : null,
   };
 }

@@ -121,8 +121,25 @@ export const LedgerService = {
 };
 
 const backend = createAccountBackend(() => current?.id ?? null);
-export const { AccountService, BatchService, EntryService, HomeService, PayeeService, ReconcileService, RegisterService, TagService, TransactionService } = backend;
+export const { AccountService, BatchService, EntryService, HomeService, ImportService, PayeeService, ReconcileService, RegisterService, ReviewService, RuleService, TagService, TransactionService } = backend;
 
 export const AppService = {
   Version: () => ok("mock"),
+};
+
+interface PickedFile {
+  chosen: boolean;
+  name: string;
+  data: string | null;
+}
+
+/**
+ * The native "open file" dialog has no browser counterpart: tests (or a developer in the console)
+ * set `window.__mockPickedFile` to what the dialog should return; unset means the user cancelled.
+ */
+export const FileService = {
+  PickStatement: (_title: string, _filterName: string, _filterPattern: string) => {
+    const picked = (globalThis as { __mockPickedFile?: PickedFile }).__mockPickedFile;
+    return ok<PickedFile>(picked ?? { chosen: false, name: "", data: "" });
+  },
 };

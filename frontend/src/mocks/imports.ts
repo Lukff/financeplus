@@ -1,0 +1,792 @@
+// A small in-memory port of the import rules: the OFX reading (internal/importers/ofx), the
+// pipeline's classification (internal/importers/pipeline.go) and ImportService (services/imports.go),
+// enough to run the import screen in a plain browser. The file arrives as base64, like Wails sends
+// a Go []byte, and is parsed again on every call.
+
+import { cleanDescription, matchKey, resolveAlias } from "./payeeCleaning";
+import type { createPayeeBackend } from "./payees";
+import type { createRuleBackend, RuleResult } from "./rules";
+import { createSuggester, type HistoryEntry, type Suggestion } from "./suggestions";
+
+/** A rejected call as Wails delivers it: an Error whose `cause` is the {code, params} payload. */
+function fail(code: string, params?: Record<string, unknown>): never {
+  throw Object.assign(new Error(code), { name: "RuntimeError", cause: { code, params } });
+}
+
+const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
+
+const POSSIBLE_DUPLICATE_DAYS = 3;
+const SOURCE = "ofx";
+
+interface StatementLine {
+  date: string;
+  amount: number;
+  description: string;
+  externalId: string;
+}
+
+interface Statement {
+  kind: "bank" | "credit_card";
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+  balance: number | null;
+  balanceDate: string;
+  externalAccountId: string;
+  lines: StatementLine[];
+}
+
+// ---------- reading ----------
+
+function decode(bytes: Uint8Array): string {
+  let start = 0;
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) start = 3;
+  const body = bytes.subarray(start);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(body);
+  } catch {
+    return new TextDecoder("windows-1252").decode(body);
+  }
+}
+
+function toBytes(data: string | null): Uint8Array {
+  const binary = atob(data ?? "");
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+function parseDate(tag: string, line: number, value: string): string {
+  const match = /^(\d{4})(\d{2})(\d{2})/.exec(value);
+  const iso = match ? `${match[1]}-${match[2]}-${match[3]}` : "";
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (!match || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) fail("ofx_invalid_date", { tag, line, value });
+  return iso;
+}
+
+function parseAmount(tag: string, line: number, value: string): number {
+  const match = /^([+-]?)(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  if (!match) fail("ofx_invalid_amount", { tag, line, value });
+  const centavos = Number(match![2]) * 100 + Number((match![3] ?? "").padEnd(2, "0") || 0);
+  return match![1] === "-" ? -centavos : centavos;
+}
+
+/** Reads the OFX 1.x SGML subset the sample files use; anything else is an unknown format. */
+function parseStatement(data: string | null): Statement {
+  const text = decode(toBytes(data));
+  if (!/^\s*(OFXHEADER:|<\?xml|<\?OFX|<OFX>)/i.test(text) || !/<OFX>/i.test(text)) fail("import_unknown_format");
+
+  const st: Statement = {
+    kind: "bank", currency: "", periodStart: "", periodEnd: "", balance: null, balanceDate: "",
+    externalAccountId: "", lines: [],
+  };
+  let statements = 0;
+  let current: (Partial<StatementLine> & { open: boolean }) | null = null;
+  let ledgerBal = false;
+  const rows = text.split(/\r\n|\r|\n/);
+  rows.forEach((row, i) => {
+    const lineNo = i + 1;
+    for (const m of row.matchAll(/<(\/?)([A-Za-z0-9.]+)>([^<]*)/g)) {
+      const closing = m[1] === "/";
+      const tag = m[2].toUpperCase();
+      const value = m[3].trim();
+      if (tag === "STMTRS" || tag === "CCSTMTRS") {
+        if (!closing && ++statements > 1) fail("ofx_multiple_statements", { tag, line: lineNo });
+        if (!closing) st.kind = tag === "CCSTMTRS" ? "credit_card" : "bank";
+      } else if (tag === "STMTTRN") {
+        if (closing) {
+          if (current) {
+            st.lines.push({
+              date: current.date ?? "", amount: current.amount ?? 0,
+              description: current.description ?? "", externalId: current.externalId ?? "",
+            });
+          }
+          current = null;
+        } else current = { open: true };
+      } else if (tag === "LEDGERBAL") ledgerBal = !closing;
+      else if (closing || value === "") continue;
+      else if (current) {
+        if (tag === "DTPOSTED") current.date = parseDate(tag, lineNo, value);
+        else if (tag === "TRNAMT") current.amount = parseAmount(tag, lineNo, value);
+        else if (tag === "FITID") current.externalId = value;
+        else if (tag === "MEMO") current.description = value;
+        else if (tag === "NAME" && !current.description) current.description = value;
+      } else if (ledgerBal) {
+        if (tag === "BALAMT") st.balance = parseAmount(tag, lineNo, value);
+        else if (tag === "DTASOF") st.balanceDate = parseDate(tag, lineNo, value);
+      } else if (tag === "CURDEF") st.currency = value;
+      else if (tag === "ACCTID") st.externalAccountId = value;
+      else if (tag === "DTSTART") st.periodStart = parseDate(tag, lineNo, value);
+      else if (tag === "DTEND") st.periodEnd = parseDate(tag, lineNo, value);
+    }
+  });
+  if (statements === 0) fail("ofx_no_statement");
+  return st;
+}
+
+// ---------- pipeline ----------
+
+type Status = "new" | "duplicate" | "possible_duplicate" | "transfer_pair";
+type Action = "create" | "skip" | "link";
+
+const allowed: Record<Status, Action[]> = {
+  new: ["create", "skip"],
+  duplicate: ["skip"],
+  possible_duplicate: ["skip", "create"],
+  transfer_pair: ["create", "link", "skip"],
+};
+
+interface PlannedLine {
+  index: number;
+  date: string;
+  time: string;
+  amount: number;
+  description: string;
+  externalId: string;
+  status: Status;
+  defaultAction: string;
+  allowedActions: Action[];
+  matchTransactionId: number;
+  matchAccountId: number;
+  fingerprint: string;
+  payee: PayeeProposal;
+  rules: RuleProposal;
+  suggestion: Suggestion;
+  cleanedName: string;
+}
+
+interface RuleProposal {
+  tagIds: number[];
+  tagRuleIds: number[];
+  rules: { id: number; name: string }[];
+}
+
+interface PayeeProposal {
+  source: "" | "rule" | "alias" | "existing" | "new";
+  payeeId: number;
+  name: string;
+  aliasId: number;
+  ruleId: number;
+  ruleName: string;
+  aliasPattern: string;
+  maskedDocument: string;
+  bank: string;
+}
+
+interface BalanceCheck {
+  date: string;
+  statementBalance: number;
+  ledgerBalance: number;
+  difference: number;
+}
+
+interface StoredLine {
+  batchId: number;
+  accountId: number;
+  lineNo: number;
+  date: string;
+  amount: number;
+  description: string;
+  externalId: string;
+  fingerprint: string;
+  outcome: "created" | "duplicate" | "skipped";
+  transactionId: number;
+  /** The payee the import gave the transaction (0 when none); the undo does not count it as an edit. */
+  assignedPayeeId: number;
+  /** The tags the import gave the transaction; the undo does not count them as a re-tagging. */
+  assignedTagIds: number[];
+  /** The other account the review chose, which made the line a transfer (import_lines.assigned_counterpart_account_id); 0 when none. */
+  assignedCounterpartId: number;
+  /** The tag suggested when the line was imported (import_lines.suggested_tag_id and friends). */
+  suggestion?: Pick<Suggestion, "tagId" | "source" | "confidence">;
+  /** Where the split moved by a transfer link was before (the undo puts it back). */
+  link?: LinkRecord;
+}
+
+interface StoredBatch {
+  id: number;
+  accountId: number;
+  fileSha256: string;
+  fileName: string;
+  createdAt: string;
+  periodStart: string;
+  periodEnd: string;
+  created: number;
+  duplicate: number;
+  skipped: number;
+  /** Empty while the batch is active. */
+  undoneAt: string;
+}
+
+export interface LinkRecord {
+  splitId: number;
+  previousAccountId: number;
+  previousTagIds: number[];
+}
+
+/** A transaction as the undo inspects it. */
+export interface HostTransaction {
+  date: string;
+  time: string;
+  description: string;
+  notes: string;
+  payeeId: number;
+  importBatchId: number;
+  splits: { id: number; accountId: number; accountType: string; raw: number; reconciled: boolean; tagIds: number[] }[];
+}
+
+interface LedgerImports {
+  batches: StoredBatch[];
+  lines: StoredLine[];
+  /** "source|external id" -> account id. */
+  remembered: Map<string, number>;
+}
+
+/** What the import rules need from the mock ledger (implemented next to the accounts store). */
+export interface ImportHost {
+  /** The payees and aliases of the open ledger (./payees). */
+  payees: Pick<ReturnType<typeof createPayeeBackend>, "book" | "resolve" | "remember" | "onMerge">;
+  /** The tagging rules of the open ledger (./rules). */
+  rules: Pick<ReturnType<typeof createRuleBackend>, "evaluate" | "ruleName">;
+  account(id: number): { id: number; type: string; subtype: string; placeholder: boolean; closed: boolean } | undefined;
+  /** Raw balance (debits positive) of the account over transactions dated on or before `date`. */
+  balanceOn(accountId: number, date: string): number;
+  /** Transactions touching the account: id, date, and the account's raw net amount. */
+  entriesOf(accountId: number): { id: number; date: string; amount: number }[];
+  /** Whether the transaction is two splits, `amount` on Income/Expenses and `-amount` on a real account other than `accountId`. */
+  linkable(txId: number, accountId: number, amount: number): boolean;
+  /**
+   * Posts a transaction for an imported line, against Income/Expenses, or against `counterpartId`
+   * (another real account: a transfer, no payee, no tags) when set; returns its id.
+   */
+  post(
+    batchId: number,
+    accountId: number,
+    line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[]; counterpartId?: number },
+  ): number;
+  /** Moves the Income/Expenses split of the transaction to the account (a transfer); returns where it was. */
+  link(txId: number, accountId: number, amount: number): LinkRecord;
+  /** The transaction, or undefined when it is gone. */
+  transaction(txId: number): HostTransaction | undefined;
+  /** Deletes a transaction (its tags and payee stay in the ledger). */
+  remove(txId: number): void;
+  /** Puts a linked split back on its previous account with its previous tags. */
+  unlink(txId: number, splitId: number, accountId: number, tagIds: number[]): void;
+  /** The id of the Income or Expenses root. */
+  rootId(type: "income" | "expense"): number;
+  /** The account's display name. */
+  accountName(id: number): string;
+  /** Refuses tags that do not exist or put two tags of one tree on a split (like the core). */
+  checkTags(tagIds: number[]): void;
+  /** The tagged Income/Expenses splits of the ledger with their tags, oldest first (db.ListTagHistory). */
+  history(): HistoryEntry[];
+}
+
+const hash = async (bytes: Uint8Array): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+function daysBetween(a: string, b: string): number {
+  return Math.abs(Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000));
+}
+
+interface PayeeDecision {
+  index: number;
+  payeeId: number;
+  payeeName: string;
+  remember: boolean;
+}
+
+const foldName = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+interface ReqBase {
+  data: string | null;
+  fileName: string;
+  accountId: number;
+  confirmKind: boolean;
+}
+
+export function createImportBackend(ledgerId: () => string | null, host: ImportHost) {
+  const stores = new Map<string, LedgerImports>();
+  let batchSeq = 1;
+  // Merging payees makes the lines that assigned the old one say the surviving one.
+  host.payees.onMerge((from, into) => {
+    for (const s of stores.values()) for (const l of s.lines) if (l.assignedPayeeId === from) l.assignedPayeeId = into;
+  });
+
+  function store(): LedgerImports {
+    const id = ledgerId();
+    if (!id) fail("no_ledger_open");
+    let s = stores.get(id);
+    if (!s) stores.set(id, (s = { batches: [], lines: [], remembered: new Map() }));
+    return s;
+  }
+
+  function checkTarget(st: Statement, req: ReqBase): boolean {
+    const a = host.account(req.accountId);
+    if (!a) fail("import_account_not_found", { account_id: req.accountId });
+    if (a!.type !== "asset" && a!.type !== "liability") fail("import_account_not_real", { account_id: a!.id, type: a!.type });
+    if (a!.placeholder) fail("import_account_placeholder", { account_id: a!.id });
+    if (a!.closed) fail("import_account_closed", { account_id: a!.id });
+    const matches =
+      st.kind === "bank"
+        ? a!.type === "asset" && (a!.subtype === "bank" || a!.subtype === "savings")
+        : a!.type === "liability" && a!.subtype === "credit_card";
+    if (matches) return false;
+    if (!req.confirmKind) {
+      fail("import_account_kind_mismatch", { account_id: a!.id, statement_kind: st.kind, account_type: a!.type, account_subtype: a!.subtype });
+    }
+    return true;
+  }
+
+  function classify(accountId: number, st: Statement): PlannedLine[] {
+    const { lines: stored } = store();
+    const active = new Set(store().batches.filter((b) => !b.undoneAt).map((b) => b.id));
+    const created = stored.filter((l) => l.accountId === accountId && l.outcome === "created" && active.has(l.batchId));
+    const seenFp = new Map<string, number>();
+    const out: PlannedLine[] = st.lines.map((l, index) => {
+      const key = `${l.date}|${l.amount}|${normalize(l.description)}`;
+      const occ = seenFp.get(key) ?? 0;
+      seenFp.set(key, occ + 1);
+      return {
+        index, date: l.date, time: "", amount: l.amount, description: l.description, externalId: l.externalId,
+        status: "new", defaultAction: "", allowedActions: [], matchTransactionId: 0, matchAccountId: 0,
+        fingerprint: `${accountId}|${key}|${occ}`,
+        payee: { source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: "", maskedDocument: "", bank: "" },
+        rules: { tagIds: [], tagRuleIds: [], rules: [] },
+        suggestion: { tagId: 0, source: "", confidence: "", ruleId: 0, ruleName: "", support: 0, total: 0 },
+        cleanedName: "",
+      };
+    });
+
+    // Exact duplicates: (FITID, date, amount) counted by occurrence, or the fingerprint without a FITID.
+    const seenFit = new Map<string, number>();
+    for (const l of out) {
+      if (l.externalId) {
+        const k = `${l.externalId}|${l.date}|${l.amount}`;
+        const occ = seenFit.get(k) ?? 0;
+        seenFit.set(k, occ + 1);
+        const prev = created.filter((c) => c.externalId === l.externalId && c.date === l.date && c.amount === l.amount);
+        if (occ < prev.length) [l.status, l.matchTransactionId] = ["duplicate", prev[occ].transactionId];
+      } else {
+        const prev = created.find((c) => c.fingerprint === l.fingerprint);
+        if (prev) [l.status, l.matchTransactionId] = ["duplicate", prev.transactionId];
+      }
+    }
+
+    // Transfer pairs: same FITID, opposite amount, imported into another account.
+    const claimed = new Set<number>();
+    for (const l of out) {
+      if (l.status !== "new" || !l.externalId || l.amount === 0) continue;
+      const others = stored.filter(
+        (c) =>
+          c.accountId !== accountId && c.outcome === "created" && active.has(c.batchId) && c.transactionId !== 0 &&
+          c.externalId === l.externalId && c.amount === -l.amount,
+      );
+      for (const c of others.sort((x, y) => x.transactionId - y.transactionId)) {
+        if (claimed.has(c.transactionId) || !host.linkable(c.transactionId, accountId, l.amount)) continue;
+        claimed.add(c.transactionId);
+        [l.status, l.matchTransactionId, l.matchAccountId] = ["transfer_pair", c.transactionId, c.accountId];
+        break;
+      }
+    }
+
+    // Possible duplicates of manual entries: same amount, date within three days.
+    const importedHere = new Set(created.map((c) => c.transactionId));
+    const manual = host.entriesOf(accountId).filter((e) => !importedHere.has(e.id));
+    for (const l of out) {
+      if (l.status !== "new") continue;
+      let best = 0;
+      let bestDiff = POSSIBLE_DUPLICATE_DAYS + 1;
+      for (const e of manual) {
+        if (e.amount !== l.amount || claimed.has(e.id)) continue;
+        const diff = daysBetween(l.date, e.date);
+        if (diff <= POSSIBLE_DUPLICATE_DAYS && (diff < bestDiff || (diff === bestDiff && e.id < best))) [best, bestDiff] = [e.id, diff];
+      }
+      if (best) {
+        claimed.add(best);
+        [l.status, l.matchTransactionId] = ["possible_duplicate", best];
+      }
+    }
+
+    const book = host.payees.book();
+    const cat = categorizer();
+    for (const l of out) {
+      l.allowedActions = l.status === "duplicate" ? ["skip"] : [...allowed[l.status]];
+      l.defaultAction = l.status === "duplicate" ? "" : allowed[l.status][0];
+      l.payee = propose(book, l.description);
+      l.cleanedName = cleanDescription(l.description).name;
+      const res = cat.evaluate(accountId, l.description, l.amount, l.payee.payeeId);
+      l.rules = ruleProposal(res);
+      const rulePayee = res.payeeId ? book.payees.find((p) => p.id === res.payeeId) : undefined;
+      if (rulePayee) {
+        l.payee = { ...l.payee, source: "rule", payeeId: rulePayee.id, name: rulePayee.name, aliasId: 0, ruleId: res.payeeRuleId, ruleName: host.rules.ruleName(res.payeeRuleId) };
+      }
+      l.suggestion = cat.suggest(res, l.description, l.payee.payeeId);
+    }
+    return out;
+  }
+
+  /** The rules and the history as importers.Plan loads them (bookkeeping.LoadCategorizer). */
+  function categorizer() {
+    // The history is compared by cleaned names, like the lines (categorize.SuggestionText).
+    const text = (description: string) => cleanDescription(description).name || description;
+    const suggester = createSuggester(host.history().map((h) => ({ ...h, description: text(h.description) })));
+    return {
+      evaluate: (accountId: number, description: string, amount: number, payeeId: number) => {
+        const cleaned = cleanDescription(description).name;
+        return host.rules.evaluate({ description, texts: cleaned ? [cleaned] : [], payeeId, amount, accountId });
+      },
+      suggest: (res: RuleResult, description: string, payeeId: number): Suggestion => {
+        const s = suggester.suggest(res, { description: text(description), payeeId });
+        return { ...s, ruleName: s.ruleId ? host.rules.ruleName(s.ruleId) : "" };
+      },
+    };
+  }
+
+  function ruleProposal(res: RuleResult): RuleProposal {
+    return {
+      tagIds: [...res.tagIds],
+      tagRuleIds: [...res.tagRuleIds],
+      rules: res.ruleIds.map((id) => ({ id, name: host.rules.ruleName(id) })),
+    };
+  }
+
+  /** The payee proposed for a raw description: an alias first, else the cleaned name (existing or new), else none. */
+  function propose(book: ReturnType<ImportHost["payees"]["book"]>, description: string): PayeeProposal {
+    const cleaned = cleanDescription(description);
+    const nameKey = cleaned.name ? matchKey(cleaned.name) : "";
+    const out: PayeeProposal = {
+      source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: nameKey,
+      maskedDocument: cleaned.maskedDocument, bank: cleaned.bank,
+    };
+    const alias = resolveAlias(book.aliases, matchKey(description), nameKey);
+    const aliased = alias && book.payees.find((p) => p.id === alias.payeeId);
+    if (alias && aliased) return { ...out, source: "alias", payeeId: aliased.id, name: aliased.name, aliasId: alias.id };
+    if (!cleaned.name) return out;
+    const same = book.payees.find((p) => foldName(p.name) === foldName(cleaned.name));
+    if (same) return { ...out, source: "existing", payeeId: same.id, name: same.name };
+    return { ...out, source: "new", name: cleaned.name };
+  }
+
+  function counts(lines: PlannedLine[]) {
+    const n = (s: Status) => lines.filter((l) => l.status === s).length;
+    return { new: n("new"), duplicate: n("duplicate"), possibleDuplicate: n("possible_duplicate"), transferPair: n("transfer_pair") };
+  }
+
+  function statementInfo(st: Statement) {
+    return {
+      source: SOURCE, sourceName: "OFX", accountKind: st.kind, currency: st.currency,
+      periodStart: st.periodStart, periodEnd: st.periodEnd, balance: st.balance, balanceDate: st.balanceDate,
+      externalAccountId: st.externalAccountId, lineCount: st.lines.length,
+    };
+  }
+
+  const period = (st: Statement) => {
+    const dates = st.lines.map((l) => l.date).sort();
+    return { start: st.periodStart || dates[0] || "", end: st.periodEnd || dates[dates.length - 1] || "" };
+  };
+
+  function balanceOf(st: Statement, accountId: number, date: string, projected: PlannedLine[] | null): BalanceCheck | null {
+    if (st.balance === null) return null;
+    let ledger = host.balanceOn(accountId, date);
+    if (projected) {
+      for (const l of projected) if ((l.defaultAction === "create" || l.defaultAction === "link") && l.date <= date) ledger += l.amount;
+    }
+    return { date, statementBalance: st.balance, ledgerBalance: ledger, difference: st.balance - ledger };
+  }
+
+  function plan(req: ReqBase, st: Statement, sha: string) {
+    const mismatch = checkTarget(st, req);
+    if (st.lines.length === 0) fail("import_no_lines");
+    if (st.currency && st.currency !== "BRL") fail("import_unsupported_currency", { currency: st.currency, expected: "BRL" });
+    const lines = classify(req.accountId, st);
+    const { start, end } = period(st);
+    const sameFile = store().batches.filter((b) => b.accountId === req.accountId && b.fileSha256 === sha && !b.undoneAt).pop();
+    return {
+      fileName: req.fileName, fileSha256: sha, accountId: req.accountId, statement: statementInfo(st),
+      kindMismatch: mismatch, periodStart: start, periodEnd: end,
+      lines: lines.map(({ fingerprint: _fp, ...l }) => l), _lines: lines, counts: counts(lines),
+      balance: balanceOf(st, req.accountId, st.balanceDate || end, lines), sameFileBatchId: sameFile?.id ?? 0,
+    };
+  }
+
+  const ImportService = {
+    Read: async (data: string | null, fileName: string) => {
+      const st = parseStatement(data);
+      const sha = await hash(toBytes(data));
+      const remembered = st.externalAccountId ? (store().remembered.get(`${SOURCE}|${st.externalAccountId}`) ?? 0) : 0;
+      const a = remembered ? host.account(remembered) : undefined;
+      return structuredClone({
+        fileName, fileSha256: sha, statement: statementInfo(st),
+        suggestedAccountId: a && !a.closed && !a.placeholder ? remembered : 0,
+      });
+    },
+
+    Plan: async (req: ReqBase) => {
+      const st = parseStatement(req.data);
+      const { _lines, ...out } = plan(req, st, await hash(toBytes(req.data)));
+      return ok(out);
+    },
+
+    Commit: async (
+      req: ReqBase & {
+        decisions: { index: number; action: string }[] | null;
+        payees?: PayeeDecision[] | null;
+        tags?: { index: number; tagIds: number[] | null }[] | null;
+        counterparts?: { index: number; accountId: number }[] | null;
+      },
+    ) => {
+      const st = parseStatement(req.data);
+      const sha = await hash(toBytes(req.data));
+      const planned = plan(req, st, sha)._lines;
+      const actions = planned.map((l) => l.defaultAction as Action);
+      const decisions = [...(req.decisions ?? [])].sort((a, b) => a.index - b.index);
+      for (const d of decisions) {
+        const line = planned[d.index];
+        if (!line) fail("import_invalid_decision", { line: d.index + 1, status: "", action: d.action });
+        if (!line.allowedActions.includes(d.action as Action)) {
+          fail("import_invalid_decision", { line: d.index + 1, status: line.status, action: d.action });
+        }
+        actions[d.index] = d.action as Action;
+      }
+      const choices = new Map<number, PayeeDecision>();
+      for (const c of req.payees ?? []) {
+        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "payee" });
+        choices.set(c.index, c);
+      }
+      const cat = categorizer();
+      const tagChoices = new Map<number, number[]>();
+      for (const c of req.tags ?? []) {
+        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "tags" });
+        const ids = [...new Set(c.tagIds ?? [])];
+        host.checkTags(ids);
+        tagChoices.set(c.index, ids);
+      }
+      const counterparts = new Map<number, number>();
+      for (const c of req.counterparts ?? []) {
+        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "counterpart" });
+        if (c.accountId) counterparts.set(c.index, c.accountId);
+      }
+      // Like bookkeeping.CheckCounterpart and the pipeline: only lines that are created are checked, all before writing.
+      planned.forEach((l, i) => {
+        const cp = counterparts.get(i);
+        if (!cp || l.status === "duplicate" || actions[i] !== "create") return;
+        const line = i + 1;
+        const choice = choices.get(i);
+        if ((choice && (choice.payeeId || choice.payeeName.trim())) || (tagChoices.get(i) ?? []).length > 0) {
+          fail("import_counterpart_with_payee_or_tags", { line, account_id: cp });
+        }
+        if (cp === req.accountId) fail("import_counterpart_same_account", { line, account_id: cp });
+        const a = host.account(cp);
+        if (!a) fail("import_counterpart_not_found", { line, account_id: cp });
+        if (a!.type !== "asset" && a!.type !== "liability") fail("import_counterpart_not_real", { line, account_id: cp, type: a!.type });
+        if (a!.placeholder) fail("import_counterpart_placeholder", { line, account_id: cp });
+        if (a!.closed) fail("import_counterpart_closed", { line, account_id: cp });
+      });
+
+      const s = store();
+      const { start, end } = period(st);
+      const batch: StoredBatch = {
+        id: batchSeq++, accountId: req.accountId, fileSha256: sha, fileName: req.fileName,
+        createdAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), periodStart: start, periodEnd: end,
+        created: 0, duplicate: 0, skipped: 0, undoneAt: "",
+      };
+      s.batches.push(batch);
+      const result = { batchId: batch.id, created: 0, linked: 0, duplicate: 0, skipped: 0, transactionIds: [] as number[] };
+      planned.forEach((l, i) => {
+        const row: StoredLine = {
+          batchId: batch.id, accountId: req.accountId, lineNo: i + 1, date: l.date, amount: l.amount,
+          description: l.description, externalId: l.externalId, fingerprint: l.fingerprint, outcome: "skipped", transactionId: 0,
+          assignedPayeeId: 0, assignedTagIds: [], assignedCounterpartId: 0,
+        };
+        if (l.status === "duplicate") {
+          result.duplicate++;
+          [row.outcome, row.transactionId] = ["duplicate", l.matchTransactionId];
+        } else if (actions[i] === "skip") {
+          result.skipped++;
+          if (l.status === "possible_duplicate") row.transactionId = l.matchTransactionId;
+        } else if (actions[i] === "link") {
+          row.link = host.link(l.matchTransactionId, req.accountId, l.amount);
+          result.linked++;
+          result.created++;
+          [row.outcome, row.transactionId] = ["created", l.matchTransactionId];
+        } else if (counterparts.has(i)) {
+          // A transfer between the user's own accounts: no payee, no tags, no suggestion.
+          row.assignedCounterpartId = counterparts.get(i)!;
+          const id = host.post(batch.id, req.accountId, {
+            date: l.date, amount: l.amount, description: l.description, payeeId: 0, tagIds: [], counterpartId: row.assignedCounterpartId,
+          });
+          result.created++;
+          result.transactionIds.push(id);
+          [row.outcome, row.transactionId] = ["created", id];
+        } else {
+          const choice = choices.get(i);
+          const payeeId = choice ? (host.payees.resolve({ payeeId: choice.payeeId || null, payeeName: choice.payeeName }) ?? 0) : 0;
+          if (payeeId && choice!.remember && l.payee.aliasPattern) host.payees.remember(batch.id, l.payee.aliasPattern, payeeId);
+          row.assignedPayeeId = payeeId;
+          row.assignedTagIds = tagChoices.get(i) ?? [];
+          // Recorded for the payee the line really gets (the review may have changed it).
+          const s = cat.suggest(cat.evaluate(req.accountId, l.description, l.amount, payeeId), l.description, payeeId);
+          row.suggestion = { tagId: s.tagId, source: s.source, confidence: s.confidence };
+          const id = host.post(batch.id, req.accountId, { date: l.date, amount: l.amount, description: l.description, payeeId, tagIds: row.assignedTagIds });
+          result.created++;
+          result.transactionIds.push(id);
+          [row.outcome, row.transactionId] = ["created", id];
+        }
+        s.lines.push(row);
+      });
+      [batch.created, batch.duplicate, batch.skipped] = [result.created, result.duplicate, result.skipped];
+      if (st.externalAccountId) s.remembered.set(`${SOURCE}|${st.externalAccountId}`, req.accountId);
+      const balanceDate = st.balanceDate || period(st).end;
+      return ok({ ...result, balance: balanceOf(st, req.accountId, balanceDate, null) });
+    },
+
+    SuggestLine: (req: { accountId: number; description: string; amount: number; payeeId: number }) => {
+      store();
+      const cat = categorizer();
+      const res = cat.evaluate(req.accountId, req.description, req.amount, req.payeeId);
+      return ok({ rules: ruleProposal(res), suggestion: cat.suggest(res, req.description, req.payeeId) });
+    },
+
+    History: () => ok([...store().batches].reverse().map(summary)),
+
+    Batch: (id: number) => {
+      const b = batch(id);
+      const lines = store()
+        .lines.filter((l) => l.batchId === id)
+        .map((l) => ({
+          lineNo: l.lineNo, date: l.date, time: "", amount: l.amount, description: l.description, outcome: l.outcome,
+          transactionId: l.transactionId,
+          linked: !!l.link || (l.outcome === "created" && l.transactionId !== 0 && host.transaction(l.transactionId)?.importBatchId !== id),
+        }));
+      return ok({ batch: summary(b), lines });
+    },
+
+    UndoPreview: (id: number) => {
+      const p = planUndo(id);
+      return ok({
+        batchId: id, delete: p.created.length, unlink: p.revert.length, reconciled: p.reconciled, edited: p.edited,
+        retagged: p.retagged, transferred: p.transferred, linkChanged: p.linkChanged, laterBatchIds: p.later,
+        blocked: p.reconciled > 0 || p.later.length > 0, needsConfirmation: needsConfirmation(p),
+      });
+    },
+
+    Undo: (req: { batchId: number; confirm: boolean }) => {
+      const p = planUndo(req.batchId);
+      if (p.later.length) fail("import_undo_linked_later", { batch_id: p.later[0], count: p.later.length });
+      if (p.reconciled) fail("import_undo_reconciled", { count: p.reconciled });
+      if (needsConfirmation(p) && !req.confirm) {
+        fail("import_undo_needs_confirmation", {
+          edited: p.edited, retagged: p.retagged, transferred: p.transferred, link_changed: p.linkChanged,
+        });
+      }
+      // The Go service writes a VACUUM INTO snapshot to the backups folder here; the mock has no files.
+      for (const id of p.created) host.remove(id);
+      const s = store();
+      for (const r of p.revert) host.unlink(r.txId, r.splitId, r.accountId, r.tagIds);
+      // The batch's lines drop their links; others pointing to a deleted transaction too (ON DELETE SET NULL).
+      for (const l of s.lines) {
+        if (l.batchId === req.batchId || (l.transactionId && !host.transaction(l.transactionId))) l.transactionId = 0;
+      }
+      p.batch.undoneAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+      return ok({ deleted: p.created.length, unlinked: p.revert.length, leftAsIs: p.linkChanged });
+    },
+  };
+
+  function batch(id: number): StoredBatch {
+    return store().batches.find((b) => b.id === id) ?? fail("import_batch_not_found", { batch_id: id });
+  }
+
+  function summary(b: StoredBatch) {
+    return {
+      id: b.id, createdAt: b.createdAt, source: SOURCE, sourceName: "OFX", fileName: b.fileName, accountId: b.accountId,
+      accountName: host.accountName(b.accountId), periodStart: b.periodStart, periodEnd: b.periodEnd,
+      created: b.created, duplicate: b.duplicate, skipped: b.skipped, undone: !!b.undoneAt, undoneAt: b.undoneAt,
+    };
+  }
+
+  type UndoPlan = ReturnType<typeof planUndo>;
+  const needsConfirmation = (p: UndoPlan) => p.edited + p.retagged + p.transferred + p.linkChanged > 0;
+
+  /** The same inspection as bookkeeping.planUndo (internal/bookkeeping/import_undo.go). */
+  function planUndo(id: number) {
+    const b = batch(id);
+    if (b.undoneAt) fail("import_batch_already_undone", { batch_id: id });
+    const s = store();
+    const active = new Set(s.batches.filter((x) => !x.undoneAt).map((x) => x.id));
+    const lines = s.lines.filter((l) => l.batchId === id);
+    const created = lines
+      .filter((l) => l.outcome === "created" && l.transactionId && host.transaction(l.transactionId)?.importBatchId === id)
+      .map((l) => l.transactionId);
+    const later = [
+      ...new Set(
+        s.lines
+          .filter((l) => l.batchId !== id && active.has(l.batchId) && l.outcome === "created" && created.includes(l.transactionId))
+          .map((l) => l.batchId),
+      ),
+    ].sort((x, y) => x - y);
+    const p = {
+      batch: b, created, later, reconciled: 0, edited: 0, retagged: 0, transferred: 0, linkChanged: 0,
+      revert: [] as { txId: number; splitId: number; accountId: number; tagIds: number[] }[],
+    };
+    for (const l of lines) {
+      if (l.outcome !== "created" || !l.transactionId) continue;
+      const t = host.transaction(l.transactionId);
+      if (!t) continue;
+      if (t.importBatchId === id) {
+        const real = (x: { accountType: string }) => x.accountType === "asset" || x.accountType === "liability";
+        // The other account the import itself chose is not a later transfer.
+        const cp = l.assignedCounterpartId;
+        if (t.splits.some((x) => x.reconciled)) p.reconciled++;
+        if (t.splits.some((x) => x.accountId !== b.accountId && real(x) && x.accountId !== cp)) p.transferred++;
+        const tagsNow = [...new Set(t.splits.flatMap((x) => x.tagIds))].sort((x, y) => x - y);
+        const given = [...l.assignedTagIds].sort((x, y) => x - y);
+        if (tagsNow.length !== given.length || tagsNow.some((x, i) => x !== given[i])) p.retagged++;
+        const root = host.rootId(l.amount > 0 ? "income" : "expense");
+        const edited =
+          t.date !== l.date || t.time !== "" || t.description !== l.description || t.payeeId !== l.assignedPayeeId || t.notes !== "" ||
+          t.splits.length !== 2 ||
+          t.splits.some((x) =>
+            x.accountId === b.accountId
+              ? x.raw !== l.amount
+              : cp && x.accountId === cp
+                ? x.raw !== -l.amount
+                : !real(x) && (cp !== 0 || x.accountId !== root),
+          );
+        if (edited) p.edited++;
+        continue;
+      }
+      // A transfer link: put the moved split back unless it changed since.
+      const moved = t.splits.find(
+        (x) => x.accountId === b.accountId && x.raw === l.amount && (!l.link || x.id === l.link.splitId),
+      );
+      if (!moved || t.splits.length !== 2) {
+        p.linkChanged++;
+        continue;
+      }
+      if (moved.reconciled) {
+        p.reconciled++;
+        continue;
+      }
+      const back = l.link?.previousAccountId || host.rootId(l.amount < 0 ? "income" : "expense");
+      p.revert.push({ txId: l.transactionId, splitId: moved.id, accountId: back, tagIds: l.link?.previousTagIds ?? [] });
+    }
+    return p;
+  }
+
+  /** The suggestion the import recorded for the line that created the transaction (import_lines.suggested_tag_id), if any. */
+  function recorded(txId: number): Pick<Suggestion, "tagId" | "source" | "confidence"> | undefined {
+    if (!ledgerId()) return undefined;
+    return store().lines.find((l) => l.outcome === "created" && l.transactionId === txId && l.suggestion && l.suggestion.tagId > 0)?.suggestion;
+  }
+
+  /** The rules and the history run over an existing transaction, as the to-review list does for the ones without a recorded suggestion. */
+  function suggestFor(line: { accountId: number; description: string; amount: number; payeeId: number }): Suggestion {
+    const cat = categorizer();
+    return cat.suggest(cat.evaluate(line.accountId, line.description, line.amount, line.payeeId), line.description, line.payeeId);
+  }
+
+  return { ImportService, recorded, suggestFor };
+}

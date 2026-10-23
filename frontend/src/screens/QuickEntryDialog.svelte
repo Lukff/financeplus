@@ -16,7 +16,6 @@
   import { payeeFields, type PayeeSelection } from "$lib/payees";
   import type { EntryForm } from "$lib/register";
   import { router } from "$lib/router.svelte";
-  import { splitTagIds } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -39,15 +38,8 @@
   let otherDate = $state(isoDate(0));
   let time = $state("");
   let notes = $state("");
-  /** The Category tag (at most one id) and the tags of the other groups; transfers take none. */
-  let categoryIds = $state<number[]>([]);
-  /** The combined tags picker hands back one list; it is kept as the category plus the other tags. */
-  function setTags(ids: number[]) {
-    const split = splitTagIds(tagState.category, ids);
-    categoryIds = split.categoryIds;
-    otherTagIds = split.otherIds;
-  }
-  let otherTagIds = $state<number[]>([]);
+  /** The tags of the entry (never two of one tree); transfers take none. */
+  let tagIds = $state<number[]>([]);
   /** The payee: an existing one, or a name typed to be created when the entry is saved. */
   let payee = $state.raw<PayeeSelection>(null);
   let moreOpen = $state(false);
@@ -101,7 +93,7 @@
 
   const taggable = $derived(kind !== "transfer");
   const dirty = $derived(
-    (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || categoryIds.length > 0 || otherTagIds.length > 0 || payee !== null,
+    (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || tagIds.length > 0 || payee !== null,
   );
 
   /** Starts a form of the given kind, picking the accounts the user used last when they still exist. */
@@ -143,8 +135,7 @@
     const choice = ([0, 1, 2] as const).find((d) => isoDate(d) === form.date);
     dateChoice = choice === 0 ? "today" : choice === 1 ? "yesterday" : choice === 2 ? "before" : "other";
     otherDate = form.date;
-    categoryIds = form.categoryTagId ? [form.categoryTagId] : [];
-    otherTagIds = [...form.otherTagIds];
+    tagIds = [...form.tagIds];
     payee = form.payee;
     moreOpen = !!form.notes || !!form.time || !!form.payee;
   }
@@ -167,8 +158,7 @@
         description = "";
         notes = "";
         time = "";
-        categoryIds = [];
-        otherTagIds = [];
+        tagIds = [];
         payee = null;
         moreOpen = false;
         tagState.refresh().catch(() => {});
@@ -227,11 +217,10 @@
     }
     saving = true;
     try {
-      // An edit always sends both tag fields (omitting both would keep the old tags). Transfers take none.
+      // An edit always sends the tags (omitting them would keep the old ones; an empty list clears them). Transfers take none.
       const input = {
         kind, amount, fromId, toId, date, time, description, notes,
-        categoryTagId: taggable ? (categoryIds[0] ?? null) : null,
-        otherTagIds: taggable ? otherTagIds : null,
+        tagIds: taggable ? tagIds : null,
         ...payeeFields(payee, !!editing),
         confirmReconciled,
       };
@@ -259,8 +248,7 @@
         description = "";
         notes = "";
         time = "";
-        categoryIds = [];
-        otherTagIds = [];
+        tagIds = [];
         payee = null;
         await tick();
         document.querySelector<HTMLInputElement>("[data-quick-entry] [data-autofocus]")?.focus();
@@ -354,15 +342,11 @@
       {#if taggable}
         <TagPicker
           label={m.entry_tags()}
-          groups={tagState.groups}
-          selected={[...categoryIds, ...otherTagIds]}
-          onchange={setTags}
+          bind:selected={tagIds}
           multiple
-          groupHeads={false}
           placeholder={m.entry_tags_placeholder()}
           emptyText={m.entry_tags_empty()}
           allowCreate
-          fallbackGroupName={m.tag_picker_default_group()}
         />
       {/if}
 

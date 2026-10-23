@@ -7,7 +7,7 @@
   import { errorMessage, payloadOf } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { cleanPayeeName, type PayeeSelection } from "$lib/payees";
-  import { findTag, splitTagIds } from "$lib/tags";
+  import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -35,16 +35,8 @@
 
   let { open = $bindable(), accountId, ids, describe, onapplied, onexclude }: Props = $props();
 
-  let categoryIds = $state<number[]>([]);
-  let clearCategory = $state(false);
   let addIds = $state<number[]>([]);
   let removeIds = $state<number[]>([]);
-  /** The combined "add tags" picker hands back one list: a category to set plus other tags to add. */
-  function setAdded(ids: number[]) {
-    const split = splitTagIds(tagState.category, ids);
-    categoryIds = split.categoryIds;
-    addIds = split.otherIds;
-  }
   let counterpartId = $state(0);
   let date = $state("");
   let description = $state("");
@@ -67,8 +59,6 @@
     if (!open) return;
     untrack(() => {
       const blank = emptyBatchForm();
-      categoryIds = [];
-      clearCategory = blank.clearCategory;
       addIds = [];
       removeIds = [];
       counterpartId = blank.counterpartId;
@@ -83,8 +73,6 @@
   });
 
   const current = $derived<BatchForm>({
-    categoryTagId: categoryIds[0] ?? 0,
-    clearCategory,
     addTagIds: addIds,
     removeTagIds: removeIds,
     counterpartId,
@@ -102,15 +90,13 @@
       .map((a) => ({ value: a.id, label: pathLabel(accountState.list, a.id), group: rootLabel(a.type) })),
   ]);
 
-  const tagName = (id: number) => findTag(tagState.groups, id)?.tag.path ?? String(id);
+  const tagName = (id: number) => findTag(tagState.tree, id)?.path ?? String(id);
   const accountName = (id: number) => pathLabel(accountState.list, id);
 
   /** What will change, one line per field the user filled. */
   const preview = $derived.by(() => {
     const f = current;
     const lines: string[] = [];
-    if (f.clearCategory) lines.push(m.batch_preview_category_clear());
-    else if (f.categoryTagId > 0) lines.push(m.batch_preview_category({ name: tagName(f.categoryTagId) }));
     if (f.addTagIds.length) lines.push(m.batch_preview_add_tags({ tags: f.addTagIds.map(tagName).join(", ") }));
     if (f.removeTagIds.length) lines.push(m.batch_preview_remove_tags({ tags: f.removeTagIds.map(tagName).join(", ") }));
     if (f.counterpartId > 0) lines.push(m.batch_preview_counterpart({ name: accountName(f.counterpartId) }));
@@ -177,19 +163,13 @@
     <div class="cols">
       <TagPicker
         label={m.batch_add_tags()}
-        groups={tagState.groups}
-        selected={[...categoryIds, ...addIds]}
-        onchange={setAdded}
+        bind:selected={addIds}
         multiple
-        groupHeads={false}
         placeholder={m.batch_add_tags_placeholder()}
+        hint={m.batch_add_tags_hint()}
         allowCreate
-        fallbackGroupName={m.tag_picker_default_group()}
       />
-      <div class="pair">
-        <TagPicker label={m.batch_remove_tags()} groups={tagState.others} bind:selected={removeIds} multiple placeholder={m.batch_tags_placeholder()} />
-        <label class="fp-check"><input type="checkbox" bind:checked={clearCategory} onchange={() => clearCategory && (categoryIds = [])} />{m.batch_clear_category()}</label>
-      </div>
+      <TagPicker label={m.batch_remove_tags()} bind:selected={removeIds} multiple placeholder={m.batch_tags_placeholder()} />
     </div>
     <Select label={m.batch_counterpart()} options={counterpartOptions} bind:value={counterpartId} hint={m.batch_counterpart_hint()} />
     <div class="cols">

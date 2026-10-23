@@ -19,9 +19,8 @@ export interface SplitDraft {
   amount: number | null;
   side: Side;
   memo: string;
-  /** The Category tag (at most one id) and the tags of the other groups. */
-  categoryIds: number[];
-  otherTagIds: number[];
+  /** The tags of the split (never two of one tree). */
+  tagIds: number[];
   reconcileState: string;
 }
 
@@ -49,8 +48,7 @@ export function draftFromSplit(s: SplitDetail): SplitDraft {
     amount: s.amount === null ? null : Math.abs(raw),
     side: raw < 0 ? "credit" : "debit",
     memo: s.memo,
-    categoryIds: s.categoryTag ? [s.categoryTag.id] : [],
-    otherTagIds: (s.otherTags ?? []).map((t) => t.id),
+    tagIds: (s.tags ?? []).map((t) => t.id),
     reconcileState: s.reconcileState,
   };
 }
@@ -61,7 +59,7 @@ export function draftsFromDetail(detail: TransactionDetail): SplitDraft[] {
 
 /** An empty new split on `accountId` (0 = not chosen yet). */
 export function blankDraft(accountId = 0, side: Side = "debit"): SplitDraft {
-  return { key: nextKey(), id: 0, accountId, amount: null, side, memo: "", categoryIds: [], otherTagIds: [], reconcileState: "none" };
+  return { key: nextKey(), id: 0, accountId, amount: null, side, memo: "", tagIds: [], reconcileState: "none" };
 }
 
 /** The raw amount of a draft: debit positive, credit negative, 0 while empty. */
@@ -137,8 +135,7 @@ export function buildInput(
         accountId: d.accountId,
         amount: signedAmount(d),
         memo: d.memo.trim(),
-        categoryTagId: tags ? (d.categoryIds[0] ?? null) : null,
-        otherTagIds: tags ? [...d.otherTagIds] : [],
+        tagIds: tags ? [...d.tagIds] : [],
       };
     }),
   };
@@ -179,8 +176,7 @@ export function sameDrafts(a: readonly SplitDraft[], b: readonly SplitDraft[]): 
       d.amount === o.amount &&
       d.side === o.side &&
       d.memo === o.memo &&
-      d.categoryIds.join() === o.categoryIds.join() &&
-      d.otherTagIds.join() === o.otherTagIds.join()
+      d.tagIds.join() === o.tagIds.join()
     );
   });
 }

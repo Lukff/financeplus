@@ -6,10 +6,7 @@ import { payeeFields, type PayeeSelection } from "./payees";
 
 /** What the batch edit dialog holds. Every field starts as "leave it alone". */
 export interface BatchForm {
-  /** The Category tag to set (0 for none picked). */
-  categoryTagId: number;
-  /** Takes the category off instead. Wins over categoryTagId. */
-  clearCategory: boolean;
+  /** Tags to add (never two of one tree; swapping a tag for another of its tree is a remove plus an add). */
   addTagIds: number[];
   removeTagIds: number[];
   /** The account to move the other side to (0 for none picked). */
@@ -24,8 +21,6 @@ export interface BatchForm {
 
 export function emptyBatchForm(): BatchForm {
   return {
-    categoryTagId: 0,
-    clearCategory: false,
     addTagIds: [],
     removeTagIds: [],
     counterpartId: 0,
@@ -39,8 +34,6 @@ export function emptyBatchForm(): BatchForm {
 /** Whether the form changes anything at all. */
 export function hasBatchChanges(form: BatchForm): boolean {
   return (
-    form.categoryTagId > 0 ||
-    form.clearCategory ||
     form.addTagIds.length > 0 ||
     form.removeTagIds.length > 0 ||
     form.counterpartId > 0 ||
@@ -55,7 +48,6 @@ export function hasBatchChanges(form: BatchForm): boolean {
 export function batchInput(form: BatchForm, registerAccountId: number, confirmReconciled = false): BatchChangesInput {
   const payee = form.clearPayee ? { payeeId: 0, payeeName: "" } : form.payee ? payeeFields(form.payee, false) : { payeeId: null, payeeName: "" };
   return {
-    category: form.clearCategory ? { tagId: 0 } : form.categoryTagId > 0 ? { tagId: form.categoryTagId } : null,
     addTagIds: form.addTagIds,
     removeTagIds: form.removeTagIds,
     counterpart: form.counterpartId > 0 ? { registerAccountId, accountId: form.counterpartId } : null,

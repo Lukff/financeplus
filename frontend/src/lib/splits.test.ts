@@ -19,7 +19,7 @@ const draft = (over: Partial<SplitDraft>): SplitDraft => ({ ...blankDraft(1), ..
 function split(over: Partial<SplitDetail>): SplitDetail {
   return {
     id: 1, accountId: 1, accountPath: "", accountType: "asset", amount: 0, side: "debit", estimated: false, memo: "",
-    reconcileState: "none", reconcileDate: "", categoryTag: null, otherTags: null, ...over,
+    reconcileState: "none", reconcileDate: "", tags: null, ...over,
   };
 }
 
@@ -28,7 +28,7 @@ function detail(splits: SplitDetail[], status = "posted"): TransactionDetail {
 }
 
 const expense = detail([
-  split({ id: 10, accountId: 5, accountType: "expense", amount: 30000, side: "debit", categoryTag: { id: 3, groupId: 1, name: "Mercado", path: "Casa > Mercado", colorSlot: 1 } }),
+  split({ id: 10, accountId: 5, accountType: "expense", amount: 30000, side: "debit", tags: [{ id: 3, rootId: 2, name: "Mercado", path: "Casa > Mercado", colorSlot: 1 }, { id: 8, rootId: 8, name: "Viagem", path: "Viagem", colorSlot: 2 }] }),
   split({ id: 11, accountId: 2, accountType: "asset", amount: -30000, side: "credit" }),
 ]);
 
@@ -71,13 +71,13 @@ describe("drafts and input", () => {
   it("reads the sides from the signs", () => {
     const ds = draftsFromDetail(expense);
     expect(ds.map((d) => [d.side, d.amount])).toEqual([["debit", 30000], ["credit", 30000]]);
-    expect(ds[0].categoryIds).toEqual([3]);
+    expect(ds[0].tagIds).toEqual([3, 8]);
     expect(signedAmount(ds[1])).toBe(-30000);
   });
 
   it("builds signed amounts and sends tags only for Income/Expenses accounts", () => {
     const ds = draftsFromDetail(expense);
-    ds[1].otherTagIds = [9]; // never sent: the account takes no tags
+    ds[1].tagIds = [9]; // never sent: the account takes no tags
     const input = buildInput(
       { date: "2026-10-20", time: "", description: "  Mercado ", notes: "" },
       ds,
@@ -88,8 +88,8 @@ describe("drafts and input", () => {
     expect(input.confirmReconciled).toBe(true);
     expect(input).toMatchObject({ payeeId: 0, payeeName: "" }); // no payee selected: clears it
     expect(input.splits).toEqual([
-      { id: 10, accountId: 5, amount: 30000, memo: "", categoryTagId: 3, otherTagIds: [] },
-      { id: 11, accountId: 2, amount: -30000, memo: "", categoryTagId: null, otherTagIds: [] },
+      { id: 10, accountId: 5, amount: 30000, memo: "", tagIds: [3, 8] },
+      { id: 11, accountId: 2, amount: -30000, memo: "", tagIds: [] },
     ]);
   });
 

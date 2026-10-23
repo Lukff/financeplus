@@ -7,8 +7,6 @@ describe("hasBatchChanges", () => {
     expect(hasBatchChanges({ ...emptyBatchForm(), description: "   " })).toBe(false);
   });
   it.each([
-    { categoryTagId: 3 },
-    { clearCategory: true },
     { addTagIds: [1] },
     { removeTagIds: [1] },
     { counterpartId: 9 },
@@ -24,17 +22,16 @@ describe("hasBatchChanges", () => {
 describe("batchInput", () => {
   it("sends nothing for an untouched form", () => {
     expect(batchInput(emptyBatchForm(), 7)).toEqual({
-      category: null, addTagIds: [], removeTagIds: [], counterpart: null, date: "", description: "",
+      addTagIds: [], removeTagIds: [], counterpart: null, date: "", description: "",
       payeeId: null, payeeName: "", confirmReconciled: false,
     });
   });
-  it("sets category, counterpart (relative to the register), trimmed text and an existing payee", () => {
+  it("sets tags, counterpart (relative to the register), trimmed text and an existing payee", () => {
     const input = batchInput(
-      { ...emptyBatchForm(), categoryTagId: 5, counterpartId: 12, date: "2026-10-02", description: "  Feira ", payee: { id: 4, name: "X" }, addTagIds: [8] },
+      { ...emptyBatchForm(), counterpartId: 12, date: "2026-10-02", description: "  Feira ", payee: { id: 4, name: "X" }, addTagIds: [8] },
       7,
       true,
     );
-    expect(input.category).toEqual({ tagId: 5 });
     expect(input.counterpart).toEqual({ registerAccountId: 7, accountId: 12 });
     expect(input.description).toBe("Feira");
     expect(input).toMatchObject({ payeeId: 4, payeeName: "", addTagIds: [8], confirmReconciled: true });
@@ -42,7 +39,6 @@ describe("batchInput", () => {
   it("creates a payee by name and clears with id 0; clearing wins", () => {
     expect(batchInput({ ...emptyBatchForm(), payee: { id: 0, name: "  Casa  da Maria " } }, 1)).toMatchObject({ payeeId: null, payeeName: "Casa da Maria" });
     expect(batchInput({ ...emptyBatchForm(), clearPayee: true, payee: { id: 4, name: "X" } }, 1)).toMatchObject({ payeeId: 0, payeeName: "" });
-    expect(batchInput({ ...emptyBatchForm(), clearCategory: true, categoryTagId: 5 }, 1).category).toEqual({ tagId: 0 });
   });
 });
 

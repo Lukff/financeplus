@@ -44,13 +44,15 @@
     accountId: number;
     /** Open with this tag (and its descendants) filtered, e.g. from a link. */
     initialTagId?: number;
-    /** Open showing only the entries without a category, e.g. from the Home summary. */
-    initialUncategorized?: boolean;
+    /** Open showing only the entries without tags, e.g. from the Home summary. */
+    initialUntagged?: boolean;
     /** Open showing only the entries of this payee, e.g. from a link. */
     initialPayeeId?: number;
+    /** Open showing only the entries created by this import batch, e.g. after an import. */
+    initialBatchId?: number;
   }
 
-  let { accountId, initialTagId, initialUncategorized = false, initialPayeeId }: Props = $props();
+  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId }: Props = $props();
 
   const HEAD = 30; // px; the sticky header row of the list
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
@@ -64,12 +66,15 @@
   let debouncedText = $state("");
   let amountMin = $state<number | null>(null);
   let amountMax = $state<number | null>(null);
-  let tagIds = $state<number[]>(untrack(() => (initialTagId && !initialUncategorized ? [initialTagId] : [])));
-  let onlyUncategorized = $state(untrack(() => initialUncategorized));
+  let tagIds = $state<number[]>(untrack(() => (initialTagId && !initialUntagged ? [initialTagId] : [])));
+  let onlyUntagged = $state(untrack(() => initialUntagged));
   /** "" for all, or none | cleared | reconciled. */
   let reconcileFilter = $state<string | number>("");
   /** Only an existing payee filters; a link carries just the id, so the name is looked up below. */
   let payeeFilter = $state.raw<PayeeSelection>(untrack(() => (initialPayeeId ? { id: initialPayeeId, name: "" } : null)));
+
+  /** Only the entries of one import batch; set by a link, cleared with the other filters. */
+  let batchFilter = $state<number | null>(untrack(() => initialBatchId ?? null));
 
   $effect(() => {
     const wanted = untrack(() => payeeFilter);
@@ -94,10 +99,10 @@
   });
 
   const filtered = $derived(
-    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUncategorized || !!payeeFilter || reconcileFilter !== "",
+    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUntagged || !!payeeFilter || reconcileFilter !== "" || batchFilter !== null,
   );
   const filterKey = $derived(
-    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUncategorized, payeeFilter?.id ?? 0, reconcileFilter]),
+    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUntagged, payeeFilter?.id ?? 0, reconcileFilter, batchFilter]),
   );
 
   // The windowed list: pages of PAGE rows are fetched when they come into view.
@@ -124,10 +129,11 @@
       text: debouncedText,
       amountMin,
       amountMax,
-      tagId: onlyUncategorized ? null : (tagIds[0] ?? null),
-      uncategorized: onlyUncategorized,
+      tagId: onlyUntagged ? null : (tagIds[0] ?? null),
+      untagged: onlyUntagged,
       payeeId: payeeFilter?.id ?? null,
       reconcile: String(reconcileFilter),
+      importBatchId: batchFilter,
       limit,
       offset,
     };
@@ -531,9 +537,10 @@
     dateFrom = dateTo = text = debouncedText = "";
     amountMin = amountMax = null;
     tagIds = [];
-    onlyUncategorized = false;
+    onlyUntagged = false;
     payeeFilter = null;
     reconcileFilter = "";
+    batchFilter = null;
   }
 
   const unknownAccount = $derived(accountState.loaded && !account);
@@ -563,6 +570,12 @@
   {#if unknownAccount}
     <p class="fp-hint fp-hint--error" role="alert">{m.register_not_found()}</p>
   {:else}
+    {#if batchFilter !== null}
+      <p class="fp-muted importnote" data-testid="import-filter">
+        {m.register_filter_import()}
+        <Button variant="quiet" size="sm" onclick={() => (batchFilter = null)}>{m.register_filter_import_clear()}</Button>
+      </p>
+    {/if}
     <div class="filters">
       <TextField
         label={m.register_filter_text()}
@@ -585,10 +598,9 @@
       <div class="tagfilter">
         <TagPicker
           label={m.register_filter_tag()}
-          groups={tagState.groups}
           bind:selected={tagIds}
           placeholder={m.register_filter_tag_placeholder()}
-          disabled={onlyUncategorized}
+          disabled={onlyUntagged}
         />
       </div>
       <div class="payeefilter">
@@ -597,7 +609,7 @@
       <div class="statefilter">
         <Select label={m.register_filter_reconcile()} options={reconcileOptions} bind:value={reconcileFilter} />
       </div>
-      <label class="fp-check only"><input type="checkbox" bind:checked={onlyUncategorized} onchange={() => (tagIds = [])} />{m.register_filter_uncategorized()}</label>
+      <label class="fp-check only"><input type="checkbox" bind:checked={onlyUntagged} onchange={() => (tagIds = [])} />{m.register_filter_untagged()}</label>
       {#if filtered}
         <Button variant="quiet" icon={ListFilter} onclick={clearFilters}>{m.register_filter_clear()}</Button>
       {/if}
@@ -679,7 +691,7 @@
             <span role="columnheader">{m.register_col_date()}</span>
             <span role="columnheader" class="c-time">{m.register_col_time()}</span>
             <span role="columnheader">{m.register_col_description()}</span>
-            <span role="columnheader">{m.register_col_category()}</span>
+            <span role="columnheader">{m.register_col_tags()}</span>
             <span role="columnheader" class="c-counter">{m.register_col_counterpart()}</span>
             <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
             <span role="columnheader" class="fp-num c-balance">{m.register_col_balance()}</span>
@@ -722,19 +734,10 @@
                     {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span>{/if}
                   </span>
                   <span role="cell" class="cats">
-                    {#if entry.categoryMultiple}
-                      <span class="fp-chip fp-chip--more">{m.register_categories_multiple()}</span>
-                    {:else if entry.categoryTag}
-                      <TagChip tag={entry.categoryTag} />
-                    {:else if entry.uncategorized}
-                      <span class="fp-chip fp-chip--empty">{m.register_uncategorized()}</span>
-                    {/if}
-                    {#each (entry.otherTags ?? []).slice(0, 1) as tag (tag.id)}
-                      <TagChip {tag} showParent={false} />
+                    {#each entry.tags ?? [] as tag (tag.id)}
+                      <TagChip {tag} />
                     {/each}
-                    {#if (entry.otherTags?.length ?? 0) > 1}
-                      <span class="fp-chip fp-chip--more" title={(entry.otherTags ?? []).map((t) => t.path).join(", ")}>+{(entry.otherTags?.length ?? 0) - 1}</span>
-                    {/if}
+                    {#if entry.untagged}<span class="fp-chip fp-chip--empty">{m.register_untagged()}</span>{/if}
                   </span>
                   <span role="cell" class={[entry.multiple && "fp-muted", "c-counter"]} title={counterpartLabel(entry)}>{counterpartLabel(entry)}</span>
                   <span role="cell" class={["fp-num fp-amount", amountClass(entry)]} title="{m.register_col_balance()}: {formatBRL(entry.balance)}">{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
@@ -865,6 +868,12 @@
   }
   .filters > :global(:first-child) {
     grid-column: span 2;
+  }
+  .importnote {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
   }
   .tagfilter,
   .payeefilter,

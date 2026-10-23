@@ -1,12 +1,13 @@
 <script lang="ts">
   import Combine from "@lucide/svelte/icons/combine";
+  import ScanText from "@lucide/svelte/icons/scan-text";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Store from "@lucide/svelte/icons/store";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { PayeeService } from "$bindings";
-  import type { PayeeItem } from "$bindings";
+  import type { PayeeAlias, PayeeItem } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { filterPayees } from "$lib/payees";
@@ -17,17 +18,19 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import TextField from "$lib/components/TextField.svelte";
+  import PayeeAliasDialog from "./PayeeAliasDialog.svelte";
   import PayeeDialog from "./PayeeDialog.svelte";
   import PayeeMergeDialog from "./PayeeMergeDialog.svelte";
 
   let payees = $state.raw<PayeeItem[]>([]);
+  let aliases = $state.raw<PayeeAlias[]>([]);
   let loaded = $state(false);
   let loadError = $state("");
   let query = $state("");
 
   async function load() {
     try {
-      payees = (await PayeeService.List()) ?? [];
+      [payees, aliases] = await Promise.all([PayeeService.List().then((l) => l ?? []), PayeeService.ListAliases().then((l) => l ?? [])]);
       loadError = "";
     } catch (error) {
       loadError = errorMessage(error);
@@ -66,6 +69,42 @@
   function remove(p: PayeeItem) {
     deleteTarget = p;
     deleteOpen = true;
+  }
+
+  let aliasOpen = $state(false);
+  let aliasTarget = $state<PayeeAlias | null>(null);
+  let aliasDeleteOpen = $state(false);
+  let aliasDeleteTarget = $state<PayeeAlias | null>(null);
+
+  const matchLabel = (type: string) =>
+    type === "starts_with" ? m.payees_alias_match_starts_with() : type === "contains" ? m.payees_alias_match_contains() : m.payees_alias_match_equals();
+
+  function newAlias() {
+    aliasTarget = null;
+    aliasOpen = true;
+  }
+  function editAlias(a: PayeeAlias) {
+    aliasTarget = a;
+    aliasOpen = true;
+  }
+  function removeAlias(a: PayeeAlias) {
+    aliasDeleteTarget = a;
+    aliasDeleteOpen = true;
+  }
+
+  async function confirmDeleteAlias(): Promise<boolean> {
+    const alias = aliasDeleteTarget;
+    if (!alias) return false;
+    try {
+      await PayeeService.DeleteAlias(alias.id);
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+      await load();
+      return false;
+    }
+    await load();
+    toasts.push({ title: m.payees_alias_deleted(), tone: "success" });
+    return true;
   }
 
   async function confirmDelete(): Promise<boolean> {
@@ -139,11 +178,61 @@
         </div>
       </div>
     {/if}
+
+    <section class="aliases" aria-labelledby="aliases-title" data-testid="aliases">
+      <header>
+        <h2 id="aliases-title" class="text-title-3">{m.payees_alias_title()}</h2>
+        <Button icon={Plus} onclick={newAlias}>{m.payees_alias_new()}</Button>
+      </header>
+      <p class="fp-muted intro">{m.payees_alias_intro()}</p>
+      {#if aliases.length === 0}
+        <div class="fp-card center">
+          <EmptyState
+            icon={ScanText}
+            tone="neutral"
+            title={m.payees_alias_empty_title()}
+            text={m.payees_alias_empty_text()}
+            actions={[{ label: m.payees_alias_new(), onclick: newAlias }]}
+          />
+        </div>
+      {:else}
+        <div class="fp-card list aliaslist">
+          <div class="fp-table" role="table" aria-label={m.payees_alias_list_label()}>
+            <div class="fp-tr fp-tr--head head" role="row">
+              <span role="columnheader">{m.payees_alias_col_payee()}</span>
+              <span role="columnheader">{m.payees_alias_col_match()}</span>
+              <span role="columnheader">{m.payees_alias_col_text()}</span>
+              <span role="columnheader"></span>
+            </div>
+            {#each aliases as alias (alias.id)}
+              <div class="fp-tr fp-tr--body" role="row" data-alias={alias.id}>
+                <span role="cell" class="pname" title={alias.payeeName}>{alias.payeeName}</span>
+                <span role="cell" class="fp-muted">{matchLabel(alias.matchType)}</span>
+                <span role="cell" class="pname" title={alias.pattern}>{alias.pattern}</span>
+                <span role="cell" class="actions">
+                  <IconButton icon={Pencil} size="sm" label={m.payees_alias_edit_aria({ text: alias.pattern })} onclick={() => editAlias(alias)} />
+                  <IconButton icon={Trash2} size="sm" label={m.payees_alias_delete_aria({ text: alias.pattern })} onclick={() => removeAlias(alias)} />
+                </span>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
+    </section>
   {/if}
 </section>
 
 <PayeeDialog bind:open={editOpen} payee={editTarget} onsaved={load} />
 <PayeeMergeDialog bind:open={mergeOpen} from={mergeTarget} {payees} onmerged={load} />
+<PayeeAliasDialog bind:open={aliasOpen} alias={aliasTarget} onsaved={load} />
+<Dialog
+  bind:open={aliasDeleteOpen}
+  tone="danger"
+  title={m.payees_alias_delete_title({ text: aliasDeleteTarget?.pattern ?? "" })}
+  description={m.payees_alias_delete_text({ payee: aliasDeleteTarget?.payeeName ?? "" })}
+  confirmLabel={m.payees_alias_delete_confirm()}
+  onconfirm={confirmDeleteAlias}
+/>
 
 {#if deleteTarget && deleteTarget.uses > 0}
   <!-- A payee that transactions use cannot be deleted: an informational dialog explains the way out. -->
@@ -168,7 +257,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    max-width: 760px;
   }
   header {
     display: flex;
@@ -208,5 +296,17 @@
   .center {
     display: flex;
     justify-content: center;
+  }
+  .aliases {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+  .aliases header h2 {
+    margin: 0;
+  }
+  .aliaslist {
+    --cols: minmax(0, 1fr) 120px minmax(0, 1fr) 80px;
   }
 </style>

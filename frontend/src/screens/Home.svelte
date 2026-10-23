@@ -8,10 +8,11 @@
   import { accountIcon } from "$lib/accounts";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatCount, formatMonthLong } from "$lib/format";
-  import { hasNoAccounts, resultTone, uncategorizedAccount, uncategorizedLink } from "$lib/home";
+  import { hasNoAccounts, resultTone, untaggedAccount, untaggedLink } from "$lib/home";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
+  import { reviewPath } from "$lib/review";
   import { router } from "$lib/router.svelte";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -32,8 +33,8 @@
   });
 
   const tone = $derived(summary ? resultTone(summary.result) : "flat");
-  const uncatLink = $derived(summary ? uncategorizedLink(summary) : null);
-  const uncatAccount = $derived(summary ? uncategorizedAccount(summary) : undefined);
+  const untaggedHref = $derived(summary ? untaggedLink(summary) : null);
+  const untaggedAcc = $derived(summary ? untaggedAccount(summary) : undefined);
 </script>
 
 <section class="screen">
@@ -42,7 +43,7 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.home_load_failed()} {loadError}</p>
   {:else if summary && hasNoAccounts(summary)}
-    <div class="fp-card">
+    <div class="fp-card center">
       <EmptyState
         icon={Wallet}
         title={m.home_empty_title()}
@@ -122,21 +123,24 @@
       {@render accountList(m.home_owe_title(), summary.liabilities ?? [], summary.liabilitiesTotal, m.home_owe_empty())}
     </div>
 
-    <div class="fp-card uncat" data-testid="uncategorized-card">
-      <h2 class="fp-card-title">{m.home_uncat_title()}</h2>
-      {#if summary.uncategorizedCount > 0}
+    <div class="fp-card untagged" data-testid="untagged-card">
+      <h2 class="fp-card-title">{m.home_untagged_title()}</h2>
+      {#if summary.untaggedCount > 0}
         <p class="count">
-          {summary.uncategorizedCount === 1 ? m.home_uncat_one() : m.home_uncat_many({ count: formatCount(summary.uncategorizedCount) })}
+          {summary.untaggedCount === 1 ? m.home_untagged_one() : m.home_untagged_many({ count: formatCount(summary.untaggedCount) })}
         </p>
-        <p class="fp-muted">{m.home_uncat_text()}</p>
-        {#if uncatLink && uncatAccount}
-          <a class="fp-btn fp-btn--soft" href={`#${uncatLink}`}>
-            {m.home_uncat_link({ count: formatCount(summary.uncategorizedInAccount), name: uncatAccount.name })}
-          </a>
-        {/if}
+        <p class="fp-muted">{m.home_untagged_text()}</p>
+        <div class="links">
+          <a class="fp-btn fp-btn--primary" href={`#${reviewPath()}`} data-testid="review-link">{m.home_untagged_review()}</a>
+          {#if untaggedHref && untaggedAcc}
+            <a class="fp-btn fp-btn--soft" href={`#${untaggedHref}`}>
+              {m.home_untagged_link({ count: formatCount(summary.untaggedInAccount), name: untaggedAcc.name })}
+            </a>
+          {/if}
+        </div>
       {:else}
-        <p class="count">{m.home_uncat_none()}</p>
-        <p class="fp-muted">{m.home_uncat_none_text()}</p>
+        <p class="count">{m.home_untagged_none()}</p>
+        <p class="fp-muted">{m.home_untagged_none_text()}</p>
       {/if}
     </div>
 
@@ -158,6 +162,10 @@
 </section>
 
 <style>
+  .center {
+    display: flex;
+    justify-content: center;
+  }
   .screen {
     display: flex;
     flex-direction: column;
@@ -175,7 +183,7 @@
   .networth,
   .month,
   .list-card,
-  .uncat,
+  .untagged,
   .quick {
     display: flex;
     flex-direction: column;
@@ -213,8 +221,12 @@
     margin: 0;
     font-weight: 700;
   }
-  .uncat a {
-    align-self: flex-start;
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .untagged a {
     text-decoration: none;
   }
   p {

@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createChecking, goTo, openLedger, openRegister, registerRow } from "./helpers";
 
-/** The card of a tag group on the Tags screen. */
-const groupCard = (page: Page, name: string) => page.getByRole("region", { name });
+/** The list of tags on the Tags screen. */
+const tagList = (page: Page) => page.getByRole("region", { name: "Tags", exact: true });
 
-async function newTag(page: Page, group: string, name: string) {
-  await groupCard(page, group).getByRole("button", { name: /Nova tag/ }).click();
+async function newTag(page: Page, name: string) {
+  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
   await page.getByLabel("Nome da tag").fill(name);
   await page.getByRole("button", { name: "Criar tag" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -30,35 +30,45 @@ async function save(page: Page) {
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-async function pickCategory(page: Page, name: string) {
+/** Opens the tags field of the quick entry. */
+async function openTags(page: Page) {
   await page.getByRole("button", { name: "Tags", exact: true }).click();
-  await page.getByRole("option", { name, exact: true }).click();
 }
 
-test("categories and subcategories are created, applied to entries, shown and filtered with descendants", async ({ page }) => {
+/** Picks tags in the open list, one after the other (the list stays open). */
+async function pickTags(page: Page, ...names: string[]) {
+  for (const name of names) await page.getByRole("option", { name, exact: true }).click();
+}
+
+test("tags and subtags are created, applied to entries, shown and filtered with descendants", async ({ page }) => {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
 
   await goTo(page, "Tags");
-  await newTag(page, "Categorias", "Casa");
+  await newTag(page, "Casa");
   await newSubtag(page, "Casa", "Mercado");
-  await newTag(page, "Categorias", "Lazer");
-  // New top-level categories take the next free color slot; the child inherits its parent's.
+  await newTag(page, "Lazer");
+  // New top-level tags take the next free color slot; the child inherits its parent's.
   await expect(page.locator(".fp-chip--t1", { hasText: "Casa" })).toBeVisible();
   await expect(page.locator(".fp-chip--t2", { hasText: "Lazer" })).toBeVisible();
   await expect(page.locator(".fp-chip--t1", { hasText: "Mercado" })).toBeVisible();
 
-  // An expense in the subcategory, one in the parent, one with a category created on the fly, one without.
+  // An expense in the subtag, one in the parent, one with a tag created on the fly, one without.
   await startExpense(page, "5000", "Feira");
-  await pickCategory(page, "Mercado");
+  await openTags(page);
+  await pickTags(page, "Mercado");
+  await page.keyboard.press("Escape");
   await save(page);
   await startExpense(page, "90000", "Aluguel");
-  await pickCategory(page, "Casa");
+  await openTags(page);
+  await pickTags(page, "Casa");
+  await page.keyboard.press("Escape");
   await save(page);
   await startExpense(page, "2500", "Cinema");
-  await page.getByRole("button", { name: "Tags", exact: true }).click();
+  await openTags(page);
   await page.getByRole("combobox", { name: "Procurar tag" }).fill("Passeios");
-  await page.getByRole("option", { name: "Criar “Passeios” em Categorias" }).click();
+  await page.getByRole("option", { name: "Criar “Passeios”" }).click();
+  await page.keyboard.press("Escape");
   await save(page);
   await startExpense(page, "1000", "Balinha");
   await save(page);
@@ -67,8 +77,8 @@ test("categories and subcategories are created, applied to entries, shown and fi
   await expect(registerRow(page, "Feira")).toContainText(/Casa\s*›\s*Mercado/);
   await expect(registerRow(page, "Aluguel")).toContainText("Casa");
   await expect(registerRow(page, "Cinema")).toContainText("Passeios");
-  await expect(registerRow(page, "Balinha")).toContainText("Sem categoria");
-  await expect(registerRow(page, "Feira")).not.toContainText("Sem categoria");
+  await expect(registerRow(page, "Balinha")).toContainText("Sem tags");
+  await expect(registerRow(page, "Feira")).not.toContainText("Sem tags");
   await expect(page.locator(".fp-chip--empty")).toHaveCount(1);
 
   // The tag filter includes descendants and combines with the account.
@@ -85,29 +95,76 @@ test("categories and subcategories are created, applied to entries, shown and fi
   await expect(registerRow(page, "Feira")).toBeVisible();
   await expect(registerRow(page, "Aluguel")).toHaveCount(0);
 
-  // Only the entries without a category.
+  // Only the entries without tags.
   await page.getByRole("button", { name: "Limpar filtros" }).first().click();
-  await page.getByLabel("Só sem categoria").check();
+  await page.getByLabel("Só sem tags").check();
   await expect(registerRow(page, "Balinha")).toBeVisible();
   await expect(registerRow(page, "Feira")).toHaveCount(0);
   await expect(page.getByText("1 lançamento", { exact: true })).toBeVisible();
+});
+
+test("a second tag of a tree already chosen is blocked in the picker, tags of other trees combine", async ({ page }) => {
+  await openLedger(page);
+  await createChecking(page, "Nubank", "100000");
+  await goTo(page, "Tags");
+  await newTag(page, "Casa");
+  await newSubtag(page, "Casa", "Mercado");
+  await newSubtag(page, "Casa", "Aluguel");
+  await newTag(page, "Viagem");
+  await newTag(page, "Trabalho");
+
+  await startExpense(page, "5000", "Pousada");
+  await openTags(page);
+  await pickTags(page, "Mercado");
+
+  // The rest of the Casa tree (parent and sibling) is blocked, with a hint; other trees are not.
+  const casa = page.getByRole("option", { name: /^Casa/ });
+  const aluguel = page.getByRole("option", { name: /^Aluguel/ });
+  await expect(casa).toHaveAttribute("aria-disabled", "true");
+  await expect(aluguel).toHaveAttribute("aria-disabled", "true");
+  await expect(aluguel).toContainText("mesma árvore de Mercado");
+  await expect(page.getByRole("option", { name: "Viagem", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+
+  await aluguel.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
+  await expect(page.getByTestId("tag-picker-notice")).toContainText("Só uma tag por árvore: já tem “Casa > Mercado”");
+  await expect(page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Aluguel" })).toHaveCount(0);
+
+  // Tags of different trees combine.
+  await pickTags(page, "Viagem", "Trabalho");
+  await page.keyboard.press("Escape");
+  const dialog = page.getByRole("dialog", { name: "Novo lançamento" });
+  for (const name of ["Mercado", "Viagem", "Trabalho"]) await expect(dialog.locator(".fp-chip", { hasText: name })).toBeVisible();
+  await save(page);
+
+  // A transaction with several tags shows them all in the register.
+  await openRegister(page, "Nubank");
+  const row = registerRow(page, "Pousada");
+  await expect(row).toContainText(/Casa\s*›\s*Mercado/);
+  await expect(row).toContainText("Viagem");
+  await expect(row).toContainText("Trabalho");
+  await expect(row).not.toContainText("Sem tags");
+
+  // Taking the tag off frees its tree again.
+  await page.getByRole("button", { name: "Editar o lançamento Pousada" }).click();
+  await page.getByRole("button", { name: "Tirar a tag Mercado" }).click();
+  await openTags(page);
+  await pickTags(page, "Aluguel");
+  await page.keyboard.press("Escape");
+  await save(page);
+  await expect(registerRow(page, "Pousada")).toContainText(/Casa\s*›\s*Aluguel/);
+  await expect(registerRow(page, "Pousada")).not.toContainText("Mercado");
 });
 
 test("an entry opens for edit with its tags and keeps them when saved", async ({ page }) => {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Tags");
-  await newTag(page, "Categorias", "Casa");
-  await page.getByRole("button", { name: "Novo grupo" }).click();
-  await page.getByLabel("Nome do grupo").fill("Viagem");
-  await page.getByRole("button", { name: "Criar grupo" }).click();
-  await newTag(page, "Viagem", "Praia");
+  await newTag(page, "Casa");
+  await newTag(page, "Praia");
 
   await startExpense(page, "5000", "Pousada");
-  await pickCategory(page, "Casa");
-  await page.getByText("Mais detalhes").click();
-  await page.getByRole("button", { name: "Tags", exact: true }).click();
-  await page.getByRole("option", { name: "Praia", exact: true }).click();
+  await openTags(page);
+  await pickTags(page, "Casa", "Praia");
   await page.keyboard.press("Escape"); // closes the list, not the dialog
   await expect(page.getByRole("dialog", { name: "Novo lançamento" })).toBeVisible();
   await save(page);
@@ -125,62 +182,78 @@ test("an entry opens for edit with its tags and keeps them when saved", async ({
   await expect(registerRow(page, "Pousada")).toContainText("Casa");
   await expect(registerRow(page, "Pousada")).toContainText("Praia");
 
-  // Removing the category on edit clears it.
+  // Removing a tag on edit clears it; removing the last one leaves the entry without tags.
   await page.getByRole("button", { name: "Editar o lançamento Pousada" }).click();
   await page.getByRole("button", { name: "Tirar a tag Casa" }).click();
   await save(page);
-  await expect(registerRow(page, "Pousada")).toContainText("Sem categoria");
+  await expect(registerRow(page, "Pousada")).not.toContainText("Casa");
   await expect(registerRow(page, "Pousada")).toContainText("Praia");
+  await page.getByRole("button", { name: "Editar o lançamento Pousada" }).click();
+  await page.getByRole("button", { name: "Tirar a tag Praia" }).click();
+  await save(page);
+  await expect(registerRow(page, "Pousada")).toContainText("Sem tags");
 
-  // A transfer takes no tags: the fields disappear.
+  // A transfer takes no tags: the field disappears.
   await page.keyboard.press("t");
   await expect(page.getByRole("button", { name: "Tags", exact: true })).toHaveCount(0);
 });
 
-test("turning a group exclusive is refused while entries have several of its tags", async ({ page }) => {
+test("the Tags screen has no groups or categories", async ({ page }) => {
+  await openLedger(page);
+  await goTo(page, "Tags");
+  await expect(page.getByRole("heading", { name: "Nenhuma tag ainda" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Novo grupo" })).toHaveCount(0);
+  await expect(page.getByText(/categoria/i)).toHaveCount(0);
+  await newTag(page, "Casa");
+  await expect(tagList(page)).toContainText("Casa");
+  await expect(page.getByRole("switch")).toHaveCount(0);
+});
+
+test("moving a tag into a tree is refused while a transaction would get two tags of that tree", async ({ page }) => {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Tags");
-  await page.getByRole("button", { name: "Novo grupo" }).click();
-  await page.getByLabel("Nome do grupo").fill("Viagem");
-  await page.getByRole("button", { name: "Criar grupo" }).click();
-  await newTag(page, "Viagem", "Ida");
-  await newTag(page, "Viagem", "Volta");
+  await newTag(page, "Casa");
+  await newTag(page, "Viagem");
+  await newTag(page, "Praia");
 
-  await startExpense(page, "30000", "Passagens");
-  await page.getByText("Mais detalhes").click();
-  await page.getByRole("button", { name: "Tags", exact: true }).click();
-  await page.getByRole("option", { name: "Ida", exact: true }).click();
-  await page.getByRole("option", { name: "Volta", exact: true }).click();
+  await startExpense(page, "5000", "Pousada");
+  await openTags(page);
+  await pickTags(page, "Casa", "Praia");
   await page.keyboard.press("Escape");
   await save(page);
 
   await goTo(page, "Tags");
-  const toggle = page.getByRole("switch", { name: "Só uma tag por lançamento no grupo Viagem" });
-  await toggle.click();
-  await expect(groupCard(page, "Viagem").getByRole("alert")).toContainText("ainda há lançamentos com mais de uma tag dele (1)");
-  await expect(toggle).not.toBeChecked();
+  await page.getByRole("button", { name: "Editar a tag Praia" }).click();
+  await page.getByLabel("Dentro de").selectOption({ label: "Casa" });
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("dialog")).toContainText("1 lançamentos ficariam com duas tags da mesma árvore");
 
-  // The category group is always exclusive.
-  await expect(page.getByRole("switch", { name: "Só uma tag por lançamento no grupo Categorias" })).toBeChecked();
+  // Into a tree no transaction mixes with it works.
+  await page.getByLabel("Dentro de").selectOption({ label: "Viagem" });
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(tagList(page).locator("li li", { hasText: "Praia" })).toBeVisible();
 });
 
 test("deleting a tag in use asks to remove it from the entries; the color can be changed", async ({ page }) => {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Tags");
-  await newTag(page, "Categorias", "Lazer");
-  await newTag(page, "Categorias", "Casa");
+  await newTag(page, "Lazer");
+  await newTag(page, "Casa");
   await newSubtag(page, "Casa", "Mercado");
 
   await startExpense(page, "2500", "Cinema");
-  await pickCategory(page, "Lazer");
+  await openTags(page);
+  await pickTags(page, "Lazer");
+  await page.keyboard.press("Escape");
   await save(page);
 
   await goTo(page, "Tags");
-  await expect(groupCard(page, "Categorias")).toContainText("1 lançamento");
+  await expect(tagList(page)).toContainText("1 lançamento");
 
-  // Changing the color of a top-level category.
+  // Changing the color of a top-level tag.
   await page.getByRole("button", { name: "Editar a tag Lazer" }).click();
   await page.getByRole("radio", { name: "Cor 5" }).click();
   await page.getByRole("button", { name: "Salvar" }).click();
@@ -202,24 +275,26 @@ test("deleting a tag in use asks to remove it from the entries; the color can be
   await expect(page.getByRole("button", { name: "Editar a tag Lazer" })).toHaveCount(0);
 
   await openRegister(page, "Nubank");
-  await expect(registerRow(page, "Cinema")).toContainText("Sem categoria");
+  await expect(registerRow(page, "Cinema")).toContainText("Sem tags");
 });
 
-test("a link with the uncategorized flag opens the register already filtered", async ({ page }) => {
+test("a link with the untagged flag opens the register already filtered", async ({ page }) => {
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Tags");
-  await newTag(page, "Categorias", "Casa");
+  await newTag(page, "Casa");
   await startExpense(page, "5000", "Feira");
-  await pickCategory(page, "Casa");
+  await openTags(page);
+  await pickTags(page, "Casa");
+  await page.keyboard.press("Escape");
   await save(page);
   await startExpense(page, "1000", "Balinha");
   await save(page);
 
   await openRegister(page, "Nubank");
   const hash = new URL(page.url()).hash; // #/contas/<id>
-  await page.evaluate((h) => (window.location.hash = h), `${hash}?sem-categoria=1`);
-  await expect(page.getByLabel("Só sem categoria")).toBeChecked();
+  await page.evaluate((h) => (window.location.hash = h), `${hash}?sem-tags=1`);
+  await expect(page.getByLabel("Só sem tags")).toBeChecked();
   await expect(registerRow(page, "Balinha")).toBeVisible();
   await expect(registerRow(page, "Feira")).toHaveCount(0);
 });

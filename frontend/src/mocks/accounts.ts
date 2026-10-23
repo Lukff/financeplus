@@ -3,6 +3,9 @@
 
 import { foldName } from "../lib/payees";
 import { createPayeeBackend, type PayeeInput } from "./payees";
+import { createImportBackend } from "./imports";
+import { createReviewBackend } from "./review";
+import { createRuleBackend } from "./rules";
 import { createTagBackend } from "./tags";
 
 type AccountType = "asset" | "liability" | "income" | "expense" | "equity";
@@ -31,6 +34,8 @@ interface MockTx {
   payeeId: number;
   /** Raw amounts, debits positive; they sum to zero. */
   splits: MockSplit[];
+  /** The import batch that created the transaction, when one did. */
+  importBatchId?: number;
 }
 
 interface MockSplit {
@@ -50,8 +55,7 @@ interface SplitInput {
   accountId: number;
   amount: number;
   memo: string;
-  categoryTagId?: number | null;
-  otherTagIds?: number[] | null;
+  tagIds?: number[] | null;
 }
 
 interface TransactionInput extends PayeeInput {
@@ -306,12 +310,19 @@ export function createAccountBackend(ledgerId: () => string | null) {
     notes: string;
     /** Edit only: allows changing the account or amount of reconciled splits. */
     confirmReconciled?: boolean;
-    /** Both null/omitted: tags untouched on an edit. Either sent: both replace the current tags. */
-    categoryTagId?: number | null;
-    otherTagIds?: number[] | null;
+    /** Null/omitted: tags untouched on an edit. An array (even empty) replaces the current tags. */
+    tagIds?: number[] | null;
   }
 
-  const tagsGiven = (input: EntryInput) => (input.categoryTagId ?? null) !== null || (input.otherTagIds ?? null) !== null;
+  const tagsGiven = (input: EntryInput) => (input.tagIds ?? null) !== null;
+
+  /** Validates the tags of a simple entry like entryTagRows does and returns the ids to store. */
+  function entryTagIds(kind: string, tagIds: number[] | null): number[] {
+    const ids = tagIds ?? [];
+    if (ids.length === 0) return [];
+    if (kind === "transfer") fail("entry_tags_not_allowed", { kind });
+    return tags.checkSet(ids);
+  }
 
   /** The two splits of an entry; the Income/Expenses one carries the tags (transfers carry none). */
   function entrySplits(input: EntryInput, from: MockAccount, to: MockAccount, tagIds: number[]): MockTx["splits"] {
@@ -373,7 +384,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
   const EntryService = {
     Create: (input: EntryInput) => {
       const { from, to } = resolveEntry(input);
-      const tagIds = tags.entryTagIds(input.kind, input.categoryTagId ?? null, input.otherTagIds ?? null);
+      const tagIds = entryTagIds(input.kind, input.tagIds ?? null);
       const payeeId = payees.resolve(input) ?? 0;
       const tx: MockTx = {
         id: entrySeq++, date: input.date, time: input.time, description: input.description, notes: input.notes,
@@ -400,10 +411,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
     amountMax: number | null;
     /** Includes the tag's descendants. */
     tagId?: number | null;
-    uncategorized?: boolean;
+    untagged?: boolean;
     payeeId?: number | null;
     /** "", none, cleared or reconciled. */
     reconcile?: string;
+    /** Only the transactions created by this import batch. */
+    importBatchId?: number | null;
     limit: number;
     offset: number;
   }
@@ -429,15 +442,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
           const other = others.length === 1 ? byId(list, others[0].accountId) : undefined;
           // Tags live on the Income/Expenses splits; a transfer or an opening balance shows none.
           const taggedSplits = t.splits.filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type));
-          const described = tags.describe([...new Set(taggedSplits.flatMap((s) => s.tagIds))]);
-          const categoryIds = [...new Set(described.category.map((c) => c.id))];
-          const uncategorized = taggedSplits.some((s) => !s.tagIds.some((id) => tags.isCategory(id)));
+          const untagged = taggedSplits.some((s) => s.tagIds.length === 0);
           return {
-            categoryTag: categoryIds.length === 1 ? described.category[0] : null,
-            categoryMultiple: categoryIds.length > 1,
-            otherTags: described.others,
-            uncategorized,
+            tags: tags.refs([...new Set(taggedSplits.flatMap((s) => s.tagIds))]),
+            untagged,
             tagIds: t.splits.flatMap((s) => s.tagIds),
+            importBatchId: t.importBatchId ?? 0,
             payee: payees.ref(t.payeeId),
             transactionId: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes,
             counterpartId: other?.id ?? 0, counterpartName: other?.name ?? "", multiple: others.length > 1,
@@ -456,10 +466,11 @@ export function createAccountBackend(ledgerId: () => string | null) {
             (q.amountMin === null || Math.abs(e.amount) >= q.amountMin) &&
             (q.amountMax === null || Math.abs(e.amount) <= q.amountMax) &&
             (!q.tagId || e.tagIds.some((id) => wanted.includes(id))) &&
-            (!q.uncategorized || e.uncategorized) &&
-            (!q.reconcile || e.reconcileState === q.reconcile),
+            (!q.untagged || e.untagged) &&
+            (!q.reconcile || e.reconcileState === q.reconcile) &&
+            (!q.importBatchId || e.importBatchId === q.importBatchId),
         )
-        .map(({ tagIds: _tagIds, ...entry }) => entry);
+        .map(({ tagIds: _tagIds, importBatchId: _batch, ...entry }) => entry);
       return all;
   }
 
@@ -483,7 +494,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       // Omitting both tag fields keeps the tags of the Income/Expenses split; sending either replaces them.
       const kept = tx.splits.find((s) => ["income", "expense"].includes(byId(store(), s.accountId).type))?.tagIds ?? [];
       const tagIds = tagsGiven(input)
-        ? tags.entryTagIds(input.kind, input.categoryTagId ?? null, input.otherTagIds ?? null)
+        ? entryTagIds(input.kind, input.tagIds ?? null)
         : input.kind === "transfer"
           ? []
           : kept;
@@ -542,7 +553,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
   }
 
   interface BatchInput extends PayeeInput {
-    category: { tagId: number } | null;
     addTagIds: number[] | null;
     removeTagIds: number[] | null;
     counterpart: { registerAccountId: number; accountId: number } | null;
@@ -551,24 +561,15 @@ export function createAccountBackend(ledgerId: () => string | null) {
     confirmReconciled: boolean;
   }
 
-  /** The split tag ids after the changes; null when an exclusive group would get two tags. */
+  /** The split tag ids after the changes; null when a tree would get two tags on the split. */
   function applyTags(current: number[], input: BatchInput): number[] | null {
-    let set = [...current];
-    if (input.category) {
-      set = set.filter((id) => !tags.meta(id).category);
-      if (input.category.tagId) set.push(input.category.tagId);
-    }
-    set = set.filter((id) => !(input.removeTagIds ?? []).includes(id));
+    const set = current.filter((id) => !(input.removeTagIds ?? []).includes(id));
     for (const id of input.addTagIds ?? []) if (!set.includes(id)) set.push(id);
-    const seen = new Set<number>();
-    for (const id of set) {
-      const meta = tags.meta(id);
-      if (meta.exclusive) {
-        if (seen.has(meta.groupId)) return null;
-        seen.add(meta.groupId);
-      }
+    try {
+      return tags.checkSet(set);
+    } catch {
+      return null;
     }
-    return set.sort((a, b) => a - b);
   }
 
   const BatchService = {
@@ -577,7 +578,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const add = input.addTagIds ?? [];
       const remove = input.removeTagIds ?? [];
       const hasPayee = (input.payeeId ?? null) !== null || !!(input.payeeName ?? "");
-      if (!input.category && !add.length && !remove.length && !input.counterpart && !input.date && !input.description && !hasPayee) fail("batch_no_changes");
+      if (!add.length && !remove.length && !input.counterpart && !input.date && !input.description && !hasPayee) fail("batch_no_changes");
       if (input.date && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
       if (input.description && !input.description.trim()) fail("description_empty");
       if (input.counterpart && input.counterpart.accountId === input.counterpart.registerAccountId) {
@@ -585,16 +586,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
       }
 
       // Tag checks (the order mirrors checkBatchTags).
-      if (input.category?.tagId && !tags.meta(input.category.tagId).category) fail("tag_not_category", { tag_id: input.category.tagId });
-      const perGroup = new Map<number, number>();
-      for (const id of new Set(add)) {
-        const meta = tags.meta(id);
-        if (meta.category) fail("tag_is_category", { tag_id: id });
-        perGroup.set(meta.groupId, (perGroup.get(meta.groupId) ?? 0) + 1);
-        if (meta.exclusive && perGroup.get(meta.groupId)! > 1) fail("tag_exclusive_violation", { group_id: meta.groupId, tag_id: id });
-      }
+      tags.checkSet(add);
       for (const id of remove) {
-        if (tags.meta(id).category) fail("tag_is_category", { tag_id: id });
+        tags.ref(id); // fails with tag_not_found
         if (add.includes(id)) fail("batch_tag_conflict", { tag_id: id });
       }
 
@@ -607,9 +601,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
         byId(list, input.counterpart.registerAccountId);
       }
 
-      const tagChange = !!input.category || add.length > 0 || remove.length > 0;
+      const tagChange = add.length > 0 || remove.length > 0;
       const noTagSplit: number[] = [];
-      const exclusive: number[] = [];
+      const sameTree: number[] = [];
       const notSimple: number[] = [];
       const badType: number[] = [];
       const reconciled: number[] = [];
@@ -621,12 +615,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
           for (const s of own) {
             const final = applyTags(s.tagIds, input);
             if (!final) {
-              exclusive.push(tx.id);
+              sameTree.push(tx.id);
               break;
             }
             tagWrites.push([s, final]);
           }
-          if (!own.length && ((input.category?.tagId ?? 0) > 0 || add.length > 0)) noTagSplit.push(tx.id);
+          if (!own.length && add.length > 0) noTagSplit.push(tx.id);
         }
         if (input.counterpart && target) {
           const reg = tx.splits.find((s) => s.accountId === input.counterpart!.registerAccountId);
@@ -640,7 +634,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         }
       }
       if (noTagSplit.length) refuse("batch_tags_not_applicable", noTagSplit);
-      if (exclusive.length) refuse("batch_tag_exclusive", exclusive);
+      if (sameTree.length) refuse("batch_tag_same_tree", sameTree);
       if (notSimple.length) refuse("batch_not_simple", notSimple);
       if (badType.length) refuse("batch_counterpart_type", badType);
       if (reconciled.length && !input.confirmReconciled) refuse("batch_reconciled", reconciled);
@@ -691,7 +685,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   const TagService = {
     ...tags.service,
-    Uncategorized: (limit: number, offset: number) => {
+    Untagged: (limit: number, offset: number) => {
       if (limit < 1 || limit > 500 || offset < 0) fail("invalid_register_page", { limit, offset });
       const list = store();
       const items = txs()
@@ -700,7 +694,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .reverse()
         .flatMap((t) =>
           t.splits
-            .filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type) && !s.tagIds.some((id) => tags.isCategory(id)))
+            .filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type) && s.tagIds.length === 0)
             .map((s) => ({
               transactionId: t.id, splitId: s.id, date: t.date, time: t.time, description: t.description,
               accountId: s.accountId, kind: byId(list, s.accountId).type === "expense" ? "expense" : "income", amount: Math.abs(s.raw),
@@ -747,9 +741,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
     const out = given.map((s) => {
       const account = byId(list, s.accountId);
-      const wantsTags = !!s.categoryTagId || (s.otherTagIds?.length ?? 0) > 0;
+      const wantsTags = (s.tagIds?.length ?? 0) > 0;
       if (wantsTags && !["income", "expense"].includes(account.type)) fail("split_tags_not_allowed", { account_id: account.id });
-      const tagIds = wantsTags ? tags.entryTagIds("expense", s.categoryTagId ?? null, s.otherTagIds ?? null) : [];
+      const tagIds = wantsTags ? tags.checkSet(s.tagIds!) : [];
       const previous = existing.find((e) => e.id === s.id);
       const changed = !previous || previous.accountId !== s.accountId || previous.raw !== s.amount;
       return {
@@ -778,12 +772,11 @@ export function createAccountBackend(ledgerId: () => string | null) {
         splitCount: tx.splits.length,
         splits: tx.splits.map((s) => {
           const account = byId(list, s.accountId);
-          const described = tags.describe(s.tagIds);
           return {
             id: s.id, accountId: s.accountId, accountPath: accountPath(list, s.accountId), accountType: account.type,
             amount: s.raw, side: s.raw > 0 ? "debit" : "credit", estimated: false, memo: s.memo,
             reconcileState: s.reconcile, reconcileDate: s.reconcile === "reconciled" ? (s.reconcileDate ?? "") : "",
-            categoryTag: described.category[0] ?? null, otherTags: described.others,
+            tags: tags.refs(s.tagIds),
           };
         }),
       });
@@ -926,15 +919,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
       let income = 0;
       let expenses = 0;
       const perAccount = new Map<number, number>();
-      let uncategorizedCount = 0;
+      let untaggedCount = 0;
       for (const t of txs()) {
         const inMonth = t.date >= monthStart && t.date <= today;
+        let counted = false; // the count is of transactions, like the to-review list
         for (const s of t.splits) {
           const type = byId(list, s.accountId).type;
           if (inMonth && type === "income") income -= s.raw;
           if (inMonth && type === "expense") expenses += s.raw;
-          if ((type === "income" || type === "expense") && !s.tagIds.some((id) => tags.isCategory(id))) {
-            uncategorizedCount++;
+          if ((type === "income" || type === "expense") && s.tagIds.length === 0) {
+            if (!counted) untaggedCount++;
+            counted = true;
             for (const o of t.splits) {
               if (o !== s && real(byId(list, o.accountId).type)) perAccount.set(o.accountId, (perAccount.get(o.accountId) ?? 0) + 1);
             }
@@ -948,12 +943,201 @@ export function createAccountBackend(ledgerId: () => string | null) {
       return ok({
         assets, liabilities, assetsTotal, liabilitiesTotal, netWorth: assetsTotal - liabilitiesTotal,
         monthStart, today, income, expenses, result: income - expenses,
-        uncategorizedCount, uncategorizedAccountId: top, uncategorizedInAccount: topCount,
+        untaggedCount, untaggedAccountId: top, untaggedInAccount: topCount,
       });
     },
   };
 
   const PayeeService = payees.service;
 
-  return { AccountService, BatchService, EntryService, HomeService, PayeeService, RegisterService, ReconcileService, TagService, TransactionService };
+  const isTaggable = (type: string) => type === "income" || type === "expense";
+  const isReal = (type: string) => type === "asset" || type === "liability";
+
+  // The tagging rules (./rules) read the ledger's tags, payees and accounts and run over
+  // the transactions with one Income/Expenses split.
+  const rules = createRuleBackend(ledgerId, {
+    tag: (id) => {
+      try {
+        return { rootId: tags.rootOf(id) };
+      } catch {
+        return undefined;
+      }
+    },
+    payeeName: (id) => {
+      if (!id) return undefined;
+      try {
+        return payees.ref(id)?.name;
+      } catch {
+        return undefined;
+      }
+    },
+    accountType: (id) => store().find((a) => a.id === id)?.type,
+    candidates: () => {
+      const list = store();
+      return txs()
+        .map((t) => {
+          const types = t.splits.map((s) => byId(list, s.accountId).type);
+          const taggable = t.splits.filter((_, i) => isTaggable(types[i]));
+          const real = t.splits.filter((_, i) => isReal(types[i]));
+          if (taggable.length !== 1) return null;
+          return {
+            txId: t.id, date: t.date, time: t.time, description: t.description, payeeId: t.payeeId,
+            amount: -taggable[0].raw, accountId: real.length === 1 ? real[0].accountId : 0, split: taggable[0],
+          };
+        })
+        .filter((c): c is NonNullable<typeof c> => c !== null)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || b.txId - a.txId);
+    },
+    setPayee: (txId, payeeId) => {
+      const t = txs().find((x) => x.id === txId);
+      if (t) t.payeeId = payeeId;
+    },
+  });
+  const { RuleService } = rules;
+
+  // The import rules (./imports) read and write the mock ledger through this small host.
+  const { ImportService, recorded, suggestFor } = createImportBackend(ledgerId, {
+    payees,
+    rules,
+    account: (id) => store().find((a) => a.id === id),
+    balanceOn: (accountId, date) =>
+      txs().reduce((sum, t) => (t.date <= date ? sum + t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) : sum), 0),
+    entriesOf: (accountId) =>
+      txs()
+        .filter((t) => t.splits.some((s) => s.accountId === accountId))
+        .map((t) => ({ id: t.id, date: t.date, amount: t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) })),
+    linkable: (txId, accountId, amount) => {
+      const t = txs().find((x) => x.id === txId);
+      if (!t || t.splits.length !== 2) return false;
+      const list = store();
+      return t.splits.some((s, i) => {
+        const other = t.splits[1 - i];
+        const own = byId(list, s.accountId);
+        const real = byId(list, other.accountId);
+        return s.raw === amount && other.raw === -amount && (own.type === "income" || own.type === "expense") &&
+          (real.type === "asset" || real.type === "liability") && real.id !== accountId;
+      });
+    },
+    post: (batchId, accountId, line) => {
+      const list = store();
+      const type = line.amount >= 0 ? "income" : "expense";
+      const counterpart = line.counterpartId ? byId(list, line.counterpartId) : list.find((a) => a.parentId === 0 && a.type === type)!;
+      const tx: MockTx = {
+        id: entrySeq++, date: line.date, time: "", description: line.description, notes: "", payeeId: line.payeeId,
+        splits: [mkSplit(accountId, line.amount), mkSplit(counterpart.id, -line.amount, [...line.tagIds])], importBatchId: batchId,
+      };
+      apply(tx, 1);
+      txs().push(tx);
+      return tx.id;
+    },
+    link: (txId, accountId, amount) => {
+      const list = store();
+      const t = txs().find((x) => x.id === txId) ?? fail("import_transfer_not_eligible", { transaction_id: txId, account_id: accountId });
+      const split = t.splits.find((s) => s.raw === amount && ["income", "expense"].includes(byId(list, s.accountId).type));
+      if (!split) fail("import_transfer_not_eligible", { transaction_id: txId, account_id: accountId });
+      const before = { splitId: split!.id, previousAccountId: split!.accountId, previousTagIds: [...split!.tagIds] };
+      apply(t, -1);
+      split!.accountId = accountId;
+      split!.tagIds = [];
+      split!.reconcile = "none";
+      apply(t, 1);
+      return before;
+    },
+    transaction: (txId) => {
+      const t = txs().find((x) => x.id === txId);
+      if (!t) return undefined;
+      const list = store();
+      return {
+        date: t.date, time: t.time, description: t.description, notes: t.notes, payeeId: t.payeeId,
+        importBatchId: t.importBatchId ?? 0,
+        splits: t.splits.map((s) => ({
+          id: s.id, accountId: s.accountId, accountType: byId(list, s.accountId).type, raw: s.raw,
+          reconciled: s.reconcile === "reconciled", tagIds: [...s.tagIds],
+        })),
+      };
+    },
+    remove: (txId) => {
+      const list = txs();
+      const at = list.findIndex((x) => x.id === txId);
+      if (at < 0) return;
+      apply(list[at], -1);
+      list.splice(at, 1);
+    },
+    unlink: (txId, splitId, accountId, tagIds) => {
+      const t = txs().find((x) => x.id === txId);
+      const split = t?.splits.find((s) => s.id === splitId);
+      if (!t || !split) return;
+      const account = store().find((a) => a.id === accountId);
+      const back = account && !account.placeholder ? account.id : store().find((a) => a.parentId === 0 && a.type === (split.raw < 0 ? "income" : "expense"))!.id;
+      apply(t, -1);
+      split.accountId = back;
+      split.tagIds = tagIds.filter((id) => {
+        try {
+          return !!tags.ref(id); // tags deleted since the link are not restored
+        } catch {
+          return false;
+        }
+      });
+      split.reconcile = "none";
+      apply(t, 1);
+    },
+    rootId: (type) => store().find((a) => a.parentId === 0 && a.type === type)!.id,
+    accountName: (id) => store().find((a) => a.id === id)?.name ?? "",
+    history: () => {
+      const list = store();
+      const exists = (id: number) => {
+        try {
+          return !!tags.ref(id);
+        } catch {
+          return false;
+        }
+      };
+      return [...txs()]
+        .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.id - b.id)
+        .flatMap((t) =>
+          t.splits
+            .filter((s) => isTaggable(byId(list, s.accountId).type))
+            .map((s) => ({ description: t.description, payeeId: t.payeeId, tagIds: s.tagIds.filter(exists) }))
+            .filter((h) => h.tagIds.length > 0),
+        );
+    },
+    checkTags: (tagIds) => {
+      tags.checkSet(tagIds); // fails with tag_not_found / tag_same_tree
+    },
+  });
+
+  // The to-review list (./review) reads the same transactions and asks the import mock for suggestions.
+  const { ReviewService } = createReviewBackend({
+    transactions: () =>
+      txs().map((t) => ({
+        id: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes, payeeId: t.payeeId, importBatchId: t.importBatchId,
+        splits: t.splits.map((s) => ({ id: s.id, accountId: s.accountId, accountType: byId(store(), s.accountId).type, raw: s.raw, tagIds: s.tagIds })),
+      })),
+    accountPath: (id) => {
+      const list = store();
+      const names: string[] = [];
+      for (let a = list.find((x) => x.id === id); a; a = list.find((x) => x.id === a!.parentId)) {
+        if (a.parentId === 0 && a.placeholder && names.length > 0) break;
+        names.unshift(a.name);
+      }
+      return names.join(' > ');
+    },
+    payee: (id) => payees.ref(id),
+    tagRef: (id) => {
+      try {
+        return tags.ref(id);
+      } catch {
+        return undefined;
+      }
+    },
+    checkTags: (tagIds) => tags.checkSet(tagIds),
+    recorded,
+    suggest: suggestFor,
+    setSplitTags: (txId, splitId, tagIds) => {
+      const split = txs().find((t) => t.id === txId)?.splits.find((s) => s.id === splitId);
+      if (split) split.tagIds = tagIds;
+    },
+  });
+
+  return { AccountService, BatchService, EntryService, HomeService, ImportService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }
