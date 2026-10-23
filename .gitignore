@@ -8,6 +8,14 @@ local/
 *.qfx
 !testdata/**/*.ofx
 !testdata/**/*.qfx
+# Real statements in other formats (CSV, XLSX, PDF) stay out; synthetic fixtures live in testdata/
+*.csv
+*.xlsx
+*.xls
+*.pdf
+!testdata/**/*.csv
+!testdata/**/*.xlsx
+!testdata/**/*.pdf
 
 # Build output and dependencies
 build/bin/
