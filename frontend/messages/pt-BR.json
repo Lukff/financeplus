@@ -203,6 +203,8 @@
   "opening_direction_liability_minus": "Com crédito a meu favor",
   "opening_direction_hint_asset": "“No vermelho” é quando a conta já começou abaixo de zero.",
   "opening_direction_hint_liability": "“Com crédito a meu favor” é quando você pagou a mais e a conta tem saldo a seu favor.",
+  "opening_negative_note": "Valor negativo: a conta começa no vermelho.",
+  "opening_negative_note_liability": "Valor negativo: você começa com crédito a seu favor.",
   "opening_zero_hint": "Deixe em zero para remover o saldo inicial.",
   "opening_preview": "O saldo atual passa de {from} para {to}.",
   "opening_preview_same": "O saldo atual continua {amount}.",

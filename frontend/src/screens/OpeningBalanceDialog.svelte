@@ -7,7 +7,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
-  import { balanceAfter, defaultOpeningDate, fromNatural, openingChange, toNatural, todayISO, type OpeningDirection } from "$lib/opening";
+  import { balanceAfter, defaultOpeningDate, previewParts, fromNatural, openingChange, toNatural, todayISO, type OpeningDirection } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -26,6 +26,10 @@
   let { open = $bindable(), account, onsaved }: Props = $props();
 
   const AMOUNT_ID = "opening-adjust-amount";
+  // Placeholders swapped for the amounts after the message is translated (see previewParts).
+  const AMOUNT_MARK = "amount";
+  const FROM_MARK = "from";
+  const TO_MARK = "to";
 
   let current = $state<OpeningBalanceView | null>(null);
   // The amount is typed as positive digits; the direction is its own choice (natural = signed).
@@ -128,6 +132,8 @@
           hint={current.exists ? m.opening_zero_hint() : undefined}
           bind:value={amount}
           id={AMOUNT_ID}
+          tone={amount && direction === "unusual" ? "negative" : undefined}
+          toneNote={liability ? m.opening_negative_note_liability() : m.opening_negative_note()}
         />
         <div class="fp-field date">
           <label class="fp-label" for="opening-adjust-date">{m.account_new_opening_date()}</label>
@@ -139,9 +145,13 @@
       {/if}
       <p class="line" role="status" data-testid="opening-preview">
         {#if change === "none"}
-          {m.opening_preview_same({ amount: formatBRL(current.balance) })}
+          {#each previewParts(m.opening_preview_same({ amount: AMOUNT_MARK }), { [AMOUNT_MARK]: current.balance }) as part}
+            {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}>{formatBRL(part)}</span>{/if}
+          {/each}
         {:else}
-          {m.opening_preview({ from: formatBRL(current.balance), to: formatBRL(after) })}
+          {#each previewParts(m.opening_preview({ from: FROM_MARK, to: TO_MARK }), { [FROM_MARK]: current.balance, [TO_MARK]: after }) as part}
+            {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}>{formatBRL(part)}</span>{/if}
+          {/each}
         {/if}
       </p>
     {/if}
@@ -163,6 +173,10 @@
 <style>
   .line {
     margin: 0;
+  }
+  .neg {
+    color: var(--negative);
+    font-weight: 700;
   }
   .fields {
     display: grid;

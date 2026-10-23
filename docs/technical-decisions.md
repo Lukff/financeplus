@@ -348,6 +348,19 @@ docs/
   owed; storage stays two balanced splits, a negative amount being the same entry with origin and
   destination swapped (`openingDebit`). The Go core already accepted `[-MaxAmount, MaxAmount]`.
   Zero (or empty) has no direction and still removes an existing entry after confirmation.
+- **Negative tone is presentation only** *(M2-S14)*. When the chosen direction yields a negative
+  balance (asset "No vermelho", card/loan "Com crédito a meu favor": the app shows the stored
+  natural amount, so the unusual option is the one that ends below zero), the two opening dialogs
+  pass `tone="negative"` and a PT-BR `toneNote` to `MoneyInput`, and the unusual option of
+  `OpeningDirection` gets the negative color on `--negative-soft` with a negative inset border. The
+  tone only recolors the control (`data-tone="negative"`, `--negative` text and prefix on
+  `--negative-soft`) and shows the prefix as `−R$` (U+2212); the input value stays the positive
+  digits, no other `MoneyInput` changes, and the note is a visually hidden description linked by
+  `aria-describedby` (color is never the only signal; the option text stays). The live preview
+  colors any negative amount (`previewParts` in `lib/opening.ts` swaps markers in the translated
+  message). Deliberate use of `--negative` outside alerts: the token usage says it does not paint
+  ordinary expenses, and the Contas/Home balances stay in ink; this state is the unusual case the
+  user asked to make unmistakable.
 
 ### Entries as built *(M1-S5)*
 
@@ -1183,3 +1196,4 @@ as a deleted ledger's final backup, are never pruned); the import undo uses kind
 | 23/10/2026 | **Playwright tracing off by default** (`trace` in `frontend/playwright.config.ts`, `PW_TRACE` turns it on): recording a trace for every test wrote thousands of artifact files under `frontend/test-results/` and slowed the suite (about 63 seconds against about 41 with tracing off). No test behavior changed. |
 | 23/10/2026 | **Opening balance adjustment (M2-S14, requested addition):** `bookkeeping.GetOpeningBalance`/`SetOpeningBalance` and `AccountService.OpeningBalance`/`SetOpeningBalance` reuse the creation model (two-split entry against `Equity` `subtype = 'opening_balances'`, found by shape); update in place, zero removes, no bump when unchanged; new code `opening_balance_reconciled`; `db.ListManualCandidates` no longer offers an opening balance as a possible duplicate; UX entry points (Contas row, register header, quiet register note) and dialog rules in *Opening balance adjustment*. |
 | 23/10/2026 | **Negative opening balance (M2-S14 extension, revised):** explicit direction choice instead of a typed minus: new `OpeningDirection` component in both opening-balance dialogs, `toNatural`/`fromNatural` in `lib/opening.ts`; `MoneyInput` stays digits-only (the `allowNegative` mode and `parseSignedMoney`/`formatSignedField` were removed); no core or contract change (service keeps the signed natural amount), Go tests kept. |
+| 23/10/2026 | Opening balance dialogs: a negative balance gets a presentation-only negative tone (`MoneyInput` `tone`/`toneNote`, `OpeningDirection` selected-state emphasis, colored preview amounts); input stays digits-only. |

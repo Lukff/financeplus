@@ -151,6 +151,8 @@
           label={kindInfo.type === "liability" ? m.account_new_opening_liability() : m.account_new_opening_asset()}
           hint={m.account_new_opening_hint()}
           bind:value={opening}
+          tone={opening && openingDirection === "unusual" ? "negative" : undefined}
+          toneNote={kindInfo.type === "liability" ? m.opening_negative_note_liability() : m.opening_negative_note()}
         />
         {#if opening}
           <div class="fp-field date">

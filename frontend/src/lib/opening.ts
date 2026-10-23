@@ -72,3 +72,17 @@ export function toNatural(magnitude: number | null, direction: OpeningDirection)
 export function fromNatural(natural: number): { magnitude: number; direction: OpeningDirection } {
   return natural < 0 ? { magnitude: -natural, direction: "unusual" } : { magnitude: natural, direction: "usual" };
 }
+
+/**
+ * Splits a translated message that carries marker strings into plain text and amounts, so the
+ * caller can style each amount (a negative one in the negative color) without translating pieces.
+ */
+export function previewParts(message: string, amounts: Record<string, number>): Array<string | number> {
+  const marks = Object.keys(amounts);
+  if (marks.length === 0) return [message];
+  const escaped = marks.map((mark) => mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return message
+    .split(new RegExp(`(${escaped})`))
+    .filter((part) => part !== "")
+    .map((part) => (part in amounts ? amounts[part] : part));
+}

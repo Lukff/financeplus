@@ -22,7 +22,7 @@
     <button type="button" aria-pressed={value === "usual"} onclick={() => (value = "usual")}>
       {liability ? m.opening_direction_liability_plus() : m.opening_direction_asset_plus()}
     </button>
-    <button type="button" aria-pressed={value === "unusual"} onclick={() => (value = "unusual")}>
+    <button type="button" class="unusual" aria-pressed={value === "unusual"} onclick={() => (value = "unusual")}>
       {liability ? m.opening_direction_liability_minus() : m.opening_direction_asset_minus()}
     </button>
   </div>
@@ -38,6 +38,12 @@
   .group {
     width: fit-content;
     max-width: 100%;
+  }
+  /* The unusual choice (below zero) stands out when selected: negative color on its soft fill. */
+  .group button.unusual[aria-pressed="true"] {
+    background: var(--negative-soft);
+    color: var(--negative);
+    box-shadow: inset 0 0 0 1.5px var(--negative);
   }
   .group button {
     padding: 0 var(--space-4);

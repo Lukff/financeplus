@@ -143,3 +143,81 @@ test("money fields stay digits-only and reject a typed minus", async ({ page }) 
   await page.keyboard.press("-");
   await expect(amount).toHaveValue("15,00");
 });
+
+// Presentation of the negative state: color is never the only signal (minus sign, option text and
+// a screen-reader description stay), and it is a stable hook (data-tone) rather than a pixel color.
+test("a negative opening balance shows the negative tone, in both themes, and clears with the direction", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
+  page.on("pageerror", (err) => errors.push(err.message));
+
+  await openLedger(page);
+  await createChecking(page, "Itaú", "10000");
+  await createCard(page, "Elo");
+
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await adjustFromAccounts(page, "Itaú");
+    const dialog = openingDialog(page, "Itaú");
+    const amount = dialog.getByLabel("Quanto você tinha nela?");
+    const control = amount.locator("..");
+    const direction = dialog.getByRole("group", { name: "A conta começou:" });
+
+    await expect(control).not.toHaveAttribute("data-tone", "negative");
+    await expect(control).toContainText("R$");
+    await expect(control).not.toContainText("−R$");
+    await expect(amount).not.toHaveAccessibleDescription(/Valor negativo/);
+
+    await direction.getByRole("button", { name: "No vermelho" }).click();
+    await expect(control).toHaveAttribute("data-tone", "negative");
+    await expect(control).toContainText("−R$");
+    await expect(amount).toHaveValue("100,00"); // still the positive digits
+    await expect(amount).toHaveAccessibleDescription(/Valor negativo: a conta começa no vermelho/);
+    await expect(dialog.getByTestId("opening-preview").locator(".neg")).toHaveText("−R$ 100,00");
+
+    await direction.getByRole("button", { name: "Com saldo" }).click();
+    await expect(control).not.toHaveAttribute("data-tone", "negative");
+    await expect(dialog.getByTestId("opening-preview").locator(".neg")).toHaveCount(0);
+    await direction.getByRole("button", { name: "No vermelho" }).click();
+    await expect(control).toHaveAttribute("data-tone", "negative");
+    await amount.fill("");
+    await expect(direction).toHaveCount(0);
+    await expect(control).not.toHaveAttribute("data-tone", "negative");
+    await amount.fill("5000");
+    await expect(control).not.toHaveAttribute("data-tone", "negative"); // back to the default direction
+    await direction.getByRole("button", { name: "No vermelho" }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+
+  // Card: a credit in the user's favor is the unusual choice and gets the same tone.
+  await adjustFromAccounts(page, "Elo");
+  const card = openingDialog(page, "Elo");
+  const owed = card.getByLabel("Quanto você devia nela?");
+  await owed.fill("30000");
+  await expect(owed).not.toHaveAccessibleDescription(/Valor negativo/);
+  await card.getByRole("group", { name: "A conta começou:" }).getByRole("button", { name: "Com crédito a meu favor" }).click();
+  await expect(owed.locator("..")).toHaveAttribute("data-tone", "negative");
+  await expect(owed).toHaveAccessibleDescription(/Valor negativo: você começa com crédito a seu favor/);
+  await page.keyboard.press("Escape");
+
+  // Create dialog.
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await goTo(page, "Contas");
+    await page.getByRole("button", { name: "Nova conta" }).first().click();
+    const create = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });
+    await create.getByLabel("Nome da conta").fill(`Nova ${scheme}`);
+    const value = create.getByLabel(/Quanto você tem nela hoje/);
+    await value.fill("125000");
+    const field = value.locator("..");
+    await expect(field).not.toHaveAttribute("data-tone", "negative");
+    await create.getByRole("group", { name: "A conta começou:" }).getByRole("button", { name: "No vermelho" }).click();
+    await expect(field).toHaveAttribute("data-tone", "negative");
+    await expect(field).toContainText("−R$");
+    await expect(value).toHaveAccessibleDescription(/Valor negativo/);
+    await page.keyboard.press("Escape");
+    await expect(create).toBeHidden();
+  }
+  expect(errors).toEqual([]);
+});
