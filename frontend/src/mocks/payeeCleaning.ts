@@ -35,9 +35,16 @@ const rules: Rule[] = [
   rule("refund", 'Estorno de "(?<name>.+?)"(?: \\(.*\\))?'),
   rule("internal", "(?:Cr[ée]dito em conta|Resgate RDB|Aplica[çc][ãa]o RDB|Pagamento de fatura|Pagamento recebido)", true),
   rule("internal", "Pagamento d[ae] fatura.*", true),
+  // Mercado Pago card invoice (PDF): refunds name the merchant after the word; a bare IOF line and the
+  // card's own charges name no merchant.
+  rule("refund", "(?:Estorno|Devolu[çc][ãa]o|Reembolso) (?:de |da |do )?(?<name>.+)"),
+  rule("iof", "IOF(?: .*)?", true),
+  rule("charge", "(?:Juros|Multa|Encargos?|Tarifa|Anuidade)(?: .*)?", true),
 ];
 
 const INSTALLMENT = /\s*-\s*parcela\s+\d+\s*\/\s*\d+\s*$/i;
+// The suffix removed from a payee name: also " Parcela X de Y" of the card invoice (the alias match key keeps INSTALLMENT).
+const NAME_INSTALLMENT = /\s*(?:-\s*parcela\s+\d+\s*\/\s*\d+|-?\s*parcela\s+\d+\s+de\s+\d+)\s*$/i;
 const SMALL_WORDS = new Set(["da", "das", "de", "do", "dos", "e"]);
 const MAX_NAME = 120;
 
@@ -59,7 +66,7 @@ function titleCase(s: string): string {
 }
 
 function presentName(raw: string): string {
-  let s = collapse(raw).replace(INSTALLMENT, "").trim();
+  let s = collapse(raw).replace(NAME_INSTALLMENT, "").trim();
   if (s && s === s.toUpperCase() && s !== s.toLowerCase()) s = titleCase(s);
   const chars = [...s];
   return chars.length > MAX_NAME ? chars.slice(0, MAX_NAME).join("").trim() : s;

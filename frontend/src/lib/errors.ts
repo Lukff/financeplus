@@ -144,6 +144,29 @@ const translators: Record<string, Translator> = {
     if (p.check === "credits_debits") return m.error_mercadopago_integrity_credits_debits(args);
     return m.error_mercadopago_integrity_balance_chain(args);
   },
+  mercadopago_card_unreadable: (p) => {
+    if (p.reason === "encrypted") return m.error_mercadopago_card_unreadable_encrypted();
+    if (p.reason === "corrupt") return m.error_mercadopago_card_unreadable_corrupt();
+    return m.error_mercadopago_card_unreadable_not_pdf();
+  },
+  mercadopago_card_no_text: () => m.error_mercadopago_card_no_text(),
+  mercadopago_card_layout: (p) => {
+    if (p.missing === "closing_date") return m.error_mercadopago_card_layout_closing_date();
+    if (p.missing === "total") return m.error_mercadopago_card_layout_total();
+    return m.error_mercadopago_card_layout_markers();
+  },
+  mercadopago_card_invalid_date: (p) =>
+    p.field !== undefined
+      ? m.error_mercadopago_card_invalid_date_field({ value: String(p.value) })
+      : m.error_mercadopago_card_invalid_date_row({ page: String(p.page), row: String(p.row), value: String(p.value) }),
+  mercadopago_card_invalid_amount: (p) => m.error_mercadopago_card_invalid_amount({ page: String(p.page), row: String(p.row), value: String(p.value) }),
+  mercadopago_card_integrity: (p) => {
+    const args = { card: String(p.card ?? ""), expected: formatBRL(Number(p.expected)), found: formatBRL(Number(p.found)) };
+    if (p.check === "card_total") return m.error_mercadopago_card_integrity_card_total(args);
+    if (p.check === "credits") return m.error_mercadopago_card_integrity_credits(args);
+    if (p.check === "debits") return m.error_mercadopago_card_integrity_debits(args);
+    return m.error_mercadopago_card_integrity_summary(args);
+  },
   rule_not_found: () => m.error_rule_not_found(),
   rule_name_empty: () => m.error_rule_name_empty(),
   rule_name_too_long: (p) => m.error_rule_name_too_long({ max: String(p.max) }),

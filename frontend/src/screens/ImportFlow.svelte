@@ -206,6 +206,12 @@
   // ---------- target account ----------
 
   const kind = $derived(file?.info.statement.accountKind ?? "bank");
+
+  function chargeLabel(chargeKind: string): string {
+    if (chargeKind === "interest") return m.imp_invoice_only_interest();
+    if (chargeKind === "late_fees") return m.imp_invoice_only_late_fees();
+    return m.imp_invoice_only_fees();
+  }
   const targets = $derived(targetAccounts(accountState.list, kind));
   const chosen = $derived(accountState.list.find((a) => a.id === Number(accountId)));
   const mismatch = $derived(!!chosen && !kindMatches(kind, chosen));
@@ -700,6 +706,42 @@
       {/if}
     </div>
 
+    {#if plan.statement.cardInvoice}
+      {@const inv = plan.statement.cardInvoice}
+      <div class="fp-card summary invoice" data-testid="invoice-summary">
+        <h2 class="fp-card-title">{m.imp_invoice_title()}</h2>
+        <dl class="facts">
+          {#if inv.closingDate}<div><dt class="fp-card-label">{m.imp_invoice_closing()}</dt><dd data-testid="invoice-closing">{formatDate(inv.closingDate)}</dd></div>{/if}
+          {#if inv.dueDate}<div><dt class="fp-card-label">{m.imp_invoice_due()}</dt><dd data-testid="invoice-due">{formatDate(inv.dueDate)}</dd></div>{/if}
+          <div><dt class="fp-card-label">{m.imp_invoice_total()}</dt><dd class="fp-amount" data-testid="invoice-total">{formatBRL(inv.total)}</dd></div>
+          <div><dt class="fp-card-label">{m.imp_invoice_previous()}</dt><dd class="fp-amount" data-testid="invoice-previous">{formatBRL(inv.previousTotal)}</dd></div>
+        </dl>
+        {#if inv.cards?.length}
+          <ul class="invoice-cards" aria-label={m.imp_invoice_cards()} data-testid="invoice-cards">
+            {#each inv.cards as card (card.last4)}
+              <li class="fp-muted">
+                {m.imp_invoice_card({ last4: card.last4 })}: {card.lineCount === 1 ? m.imp_invoice_card_lines_one() : m.imp_invoice_card_lines({ count: count.format(card.lineCount) })}{#if card.total !== null}, {formatBRL(card.total)}{/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if inv.summaryOnlyCharges?.length}
+          <div class="note note--info" role="status" data-testid="invoice-summary-only">
+            <Info class="fp-ico" aria-hidden="true" />
+            <div>
+              <p><strong>{m.imp_invoice_only_title()}</strong></p>
+              <p>{m.imp_invoice_only_text()}</p>
+              <ul class="invoice-charges">
+                {#each inv.summaryOnlyCharges as charge (charge.kind)}
+                  <li data-testid="invoice-charge-{charge.kind}">{chargeLabel(charge.kind)}: {formatBRL(charge.amount)}</li>
+                {/each}
+              </ul>
+            </div>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
     <div class="toolbar">
       <div class="fp-tabs" role="tablist" aria-label={m.imp_filter_label()}>
         {#each filters as f (f.id)}
@@ -1031,6 +1073,20 @@
     flex-wrap: wrap;
     padding: var(--space-2) 0;
     background: var(--bg);
+  }
+  .invoice {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .invoice-cards,
+  .invoice-charges {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .invoice-charges {
+    font-weight: 700;
   }
   .summary .line {
     margin: var(--space-2) 0 0;

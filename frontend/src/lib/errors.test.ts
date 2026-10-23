@@ -113,6 +113,36 @@ describe("import errors", () => {
     expect(sums).toContain("entradas");
   });
 
+  it("translates the Mercado Pago card invoice codes with their parameters", () => {
+    for (const reason of ["not_pdf", "encrypted", "corrupt"]) {
+      expect(errorMessage({ code: "mercadopago_card_unreadable", params: { reason } })).not.toBe(fallback);
+    }
+    expect(errorMessage({ code: "mercadopago_card_unreadable", params: { reason: "encrypted" } })).toContain("senha");
+    expect(errorMessage({ code: "mercadopago_card_no_text" })).toContain("texto");
+    for (const missing of ["markers", "closing_date", "total"]) {
+      expect(errorMessage({ code: "mercadopago_card_layout", params: { missing } })).not.toBe(fallback);
+    }
+    expect(errorMessage({ code: "mercadopago_card_layout", params: { missing: "total" } })).toContain("total da fatura");
+    const row = errorMessage({ code: "mercadopago_card_invalid_date", params: { page: 2, row: 5, value: "31/02" } });
+    expect(row).toContain("linha 5");
+    expect(row).toContain("página 2");
+    expect(row).toContain("31/02");
+    expect(errorMessage({ code: "mercadopago_card_invalid_date", params: { field: "due_date", value: "99/99/2026" } })).toContain("99/99/2026");
+    expect(errorMessage({ code: "mercadopago_card_invalid_amount", params: { page: 1, row: 3, value: "12,x" } })).toContain("12,x");
+  });
+
+  it("names the check and the amounts of a Mercado Pago card invoice integrity failure", () => {
+    const card = errorMessage({ code: "mercadopago_card_integrity", params: { check: "card_total", card: "4821", expected: 52050, found: 52060 } });
+    expect(card).toContain("final 4821");
+    expect(card).toMatch(/520,50/);
+    expect(card).toMatch(/520,60/);
+    expect(errorMessage({ code: "mercadopago_card_integrity", params: { check: "credits", expected: 73400, found: 73500 } })).toContain("créditos");
+    expect(errorMessage({ code: "mercadopago_card_integrity", params: { check: "debits", expected: 190685, found: 190000 } })).toContain("compras");
+    const summary = errorMessage({ code: "mercadopago_card_integrity", params: { check: "summary", expected: 182760, found: 182750 } });
+    expect(summary).toContain("resumo da fatura");
+    expect(summary).toMatch(/1\.827,60/);
+  });
+
   it("names the line of a refused transfer between the user's accounts", () => {
     expect(errorMessage({ code: "import_counterpart_closed", params: { line: 7, account_id: 3 } })).toContain("7");
   });

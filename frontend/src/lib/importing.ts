@@ -12,7 +12,7 @@ export type StatusFilter = "all" | LineStatus;
 export type AccountKind = "bank" | "credit_card";
 
 /** The file name pattern the picker dialog and the dropzone accept. */
-export const STATEMENT_PATTERN = "*.ofx;*.qfx;*.csv";
+export const STATEMENT_PATTERN = "*.ofx;*.qfx;*.csv;*.pdf";
 
 /** Wails sends a Go []byte as base64 text. */
 export function bytesToBase64(bytes: Uint8Array): string {

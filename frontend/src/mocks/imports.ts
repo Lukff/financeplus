@@ -18,6 +18,7 @@ const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
 const POSSIBLE_DUPLICATE_DAYS = 3;
 const OFX = { source: "ofx", sourceName: "OFX" };
 const MERCADO_PAGO = { source: "mercadopago", sourceName: "Mercado Pago" };
+const MERCADO_PAGO_CARD = { source: "mercadopago-card", sourceName: "Mercado Pago" };
 
 interface StatementLine {
   date: string;
@@ -37,6 +38,26 @@ interface Statement {
   balanceDate: string;
   externalAccountId: string;
   lines: StatementLine[];
+  /** Set only by the card invoice importer (StatementInfo.CardInvoice). */
+  cardInvoice?: CardInvoice;
+}
+
+interface CardInvoice {
+  closingDate: string;
+  nextClosingDate: string;
+  dueDate: string;
+  total: number;
+  previousTotal: number;
+  paymentsAndCredits: number;
+  purchases: number;
+  fees: number;
+  interest: number;
+  lateFees: number;
+  limitTotal: number | null;
+  limitUsed: number | null;
+  limitAvailable: number | null;
+  cards: { last4: string; total: number | null; lineCount: number }[];
+  summaryOnlyCharges: { kind: "fees" | "interest" | "late_fees"; amount: number }[];
 }
 
 // ---------- reading ----------
@@ -128,9 +149,65 @@ function parseMercadoPago(text: string): Statement {
   };
 }
 
-/** Reads the OFX 1.x SGML subset the sample files use or the Mercado Pago CSV; anything else is an unknown format. */
+/**
+ * The Mercado Pago card invoice (PDF). The browser cannot parse a PDF here, so the mock recognises
+ * the synthetic invoice of testdata/importers/mercadopago/card-invoice.pdf by the text of its
+ * content stream and returns what the Go importer yields for it (card_test.go, TestCardParseFixture).
+ * It emulates the file-level errors and the summary integrity check only: the printed total of the
+ * summary must equal the one the fixture's lines give.
+ */
+const CARD_FIXTURE_TOTAL = 182750;
+
+function parseMercadoPagoCard(bytes: Uint8Array): Statement {
+  // Octal escapes of PDF strings (a backslash and 347 is "ç") are decoded; the fixture is written in WinAnsi.
+  const text = new TextDecoder("windows-1252").decode(bytes).replace(/\\([0-7]{3})/g, (_, o: string) => String.fromCharCode(parseInt(o, 8)));
+  if (text.includes("/Encrypt")) fail("mercadopago_card_unreadable", { reason: "encrypted" });
+  if (!text.includes("%%EOF")) fail("mercadopago_card_unreadable", { reason: "corrupt" });
+  if (!text.includes("BT")) fail("mercadopago_card_no_text");
+  if (!text.includes("Resumo da fatura") || !text.includes("Movimentações na fatura")) fail("mercadopago_card_layout", { missing: "markers" });
+  const printed = /Total R\$ (\d{1,3}(?:\.\d{3})*,\d{2})/.exec(text.slice(text.indexOf("Resumo da fatura")));
+  if (!printed) fail("mercadopago_card_layout", { missing: "total" });
+  const total = Number(printed![1].replace(/\./g, "").replace(",", ""));
+  if (total !== CARD_FIXTURE_TOTAL) fail("mercadopago_card_integrity", { check: "summary", expected: total, found: CARD_FIXTURE_TOTAL });
+
+  const move = (date: string, amount: number, description: string): StatementLine => ({ date, amount, description, externalId: "" });
+  return {
+    ...MERCADO_PAGO_CARD, kind: "credit_card", currency: "BRL", periodStart: "2026-02-28", periodEnd: "2026-03-27",
+    balance: -CARD_FIXTURE_TOTAL, balanceDate: "2026-03-27", externalAccountId: "4821",
+    lines: [
+      move("2026-03-15", 65000, "Pagamento da fatura de fevereiro/2026"),
+      move("2026-02-28", -15230, "Mercado Exemplo Ltda"),
+      move("2026-03-02", -20000, "Posto Ficticio Avenida"),
+      move("2026-03-05", -8990, "Loja Teste Eletro Parcela 2 de 6"),
+      move("2026-03-09", -1850, "Cafeteria Modelo"),
+      move("2026-03-09", -1850, "Cafeteria Modelo"),
+      move("2026-03-12", -7400, "Livraria Inventada"),
+      move("2026-03-14", 7400, "Estorno Livraria Inventada"),
+      move("2026-03-20", -3990, "Streaming Exemplo"),
+      move("2026-03-21", -140, "IOF de compra internacional"),
+      move("2026-03-03", -125000, "Assinatura Nuvem Fictícia"),
+      move("2026-03-18", -6375, "Farmácia Exemplo"),
+      move("2026-03-22", 1000, "Devolução Farmácia Exemplo"),
+    ],
+    cardInvoice: {
+      closingDate: "2026-03-27", nextClosingDate: "2026-04-27", dueDate: "2026-04-06",
+      total: CARD_FIXTURE_TOTAL, previousTotal: 65000, paymentsAndCredits: 73400, purchases: 190685,
+      fees: 140, interest: 325, lateFees: 0,
+      limitTotal: 500000, limitUsed: 182750, limitAvailable: 317250,
+      cards: [
+        { last4: "4821", total: 52050, lineCount: 9 },
+        { last4: "7305", total: 130375, lineCount: 3 },
+      ],
+      summaryOnlyCharges: [{ kind: "interest", amount: 325 }],
+    },
+  };
+}
+
+/** Reads the OFX 1.x SGML subset the sample files use, the Mercado Pago CSV or card invoice PDF; anything else is an unknown format. */
 function parseStatement(data: string | null): Statement {
-  const text = decode(toBytes(data));
+  const bytes = toBytes(data);
+  if (String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") return parseMercadoPagoCard(bytes);
+  const text = decode(bytes);
   if (text.replace(/^\uFEFF/, "").trimStart().startsWith(MP_SUMMARY)) return parseMercadoPago(text);
   if (!/^\s*(OFXHEADER:|<\?xml|<\?OFX|<OFX>)/i.test(text) || !/<OFX>/i.test(text)) fail("import_unknown_format");
 
@@ -454,6 +531,26 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       }
     }
 
+    // The card invoice's payment has no FITID in common with the bank side: an own-money ("internal")
+    // line pairs with the opposite-amount internal line imported elsewhere within three days.
+    for (const l of out) {
+      if (l.status !== "new" || l.externalId || l.amount === 0 || cleanDescription(l.description).kind !== "internal") continue;
+      const others = stored
+        .filter(
+          (c) =>
+            c.accountId !== accountId && c.outcome === "created" && active.has(c.batchId) && c.transactionId !== 0 &&
+            c.amount === -l.amount && cleanDescription(c.description).kind === "internal" &&
+            daysBetween(c.date, l.date) <= POSSIBLE_DUPLICATE_DAYS,
+        )
+        .sort((x, y) => daysBetween(x.date, l.date) - daysBetween(y.date, l.date) || x.transactionId - y.transactionId);
+      for (const c of others) {
+        if (claimed.has(c.transactionId) || !host.linkable(c.transactionId, accountId, l.amount)) continue;
+        claimed.add(c.transactionId);
+        [l.status, l.matchTransactionId, l.matchAccountId] = ["transfer_pair", c.transactionId, c.accountId];
+        break;
+      }
+    }
+
     // Possible duplicates of manual entries: same amount, date within three days.
     const importedHere = new Set(created.map((c) => c.transactionId));
     const manual = host.entriesOf(accountId).filter((e) => !importedHere.has(e.id));
@@ -541,7 +638,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     return {
       source: st.source, sourceName: st.sourceName, accountKind: st.kind, currency: st.currency,
       periodStart: st.periodStart, periodEnd: st.periodEnd, balance: st.balance, balanceDate: st.balanceDate,
-      externalAccountId: st.externalAccountId, lineCount: st.lines.length,
+      externalAccountId: st.externalAccountId, lineCount: st.lines.length, cardInvoice: st.cardInvoice ?? null,
     };
   }
 
