@@ -562,3 +562,10 @@ func TestCleanTmpRemovesLeftoversOfACrash(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func removeAll(t *testing.T, path string) {
+	t.Helper()
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+}

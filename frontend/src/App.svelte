@@ -2,6 +2,9 @@
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
+  import { AppService } from "$bindings";
+  import { onQuitRequested } from "$lib/appClose";
+  import { closeGuard } from "$lib/closeGuard.svelte";
   import { accountIdFromPath, registerLinkFromPath } from "$lib/register";
   import { routes } from "$lib/routes";
   import { router } from "$lib/router.svelte";
@@ -11,6 +14,7 @@
   import { syncStatus } from "$lib/sync.svelte";
   import { initTheme } from "$lib/theme.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import CloseGuardDialog from "./screens/CloseGuardDialog.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
   import ToastHost from "$lib/components/ToastHost.svelte";
@@ -53,6 +57,10 @@
     void router.path;
     if (ledgerState.current) void syncStatus.refresh();
   });
+
+  // The window's close button: the Go shell hands the request over, and the app quits once the
+  // user has decided what to do about unsent changes.
+  $effect(() => onQuitRequested(() => void closeGuard.request(() => AppService.Quit())));
 
   // Screen shortcuts only make sense inside an open ledger; the picker has no screens.
   const inLedger = (run: () => void) => () => {
@@ -116,7 +124,7 @@
 
   async function switchLedger() {
     try {
-      await ledgerState.close();
+      await closeGuard.request(() => ledgerState.close());
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
     }
@@ -179,6 +187,9 @@
 {#if ledgerState.current}
   <QuickEntryDialog />
   <TransactionDetailsDialog />
+{/if}
+{#if ledgerState.current}
+  <CloseGuardDialog />
 {/if}
 <ShortcutsDialog bind:open={helpOpen} />
 <ToastHost />

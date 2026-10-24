@@ -150,6 +150,11 @@ export function createSyncBackend(
         return ok(undefined);
       },
       Status: () => ok(status(configs.get(open()))),
+      ShouldAskOnClose: () => {
+        const id = currentId();
+        const c = id ? configs.get(id) : undefined;
+        return ok(!!c && c.askOnClose && (!c.syncedHere || c.localChanges > 0));
+      },
       VaultAvailable: () => ok(true),
       // The folder name picks what the real folder would hold.
       AddFromFolder: (folder: string, passphrase: string, remember = false) => {

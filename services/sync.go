@@ -68,6 +68,13 @@ func (s *SyncService) Configure(folder string) (SyncStatus, error) {
 	return s.Status()
 }
 
+// ShouldAskOnClose says whether closing the open livro (closing it, switching to another or
+// quitting) should ask to send first: sync is on, "Perguntar ao fechar" is on and the livro changed
+// since the last send or receive here, or was never sent from here.
+func (s *SyncService) ShouldAskOnClose() (bool, error) {
+	return s.syncer.AskOnClose(context.Background())
+}
+
 // Disable turns sync off for the open ledger. The folder and its file stay where they are.
 func (s *SyncService) Disable() error {
 	return s.syncer.Disable(context.Background())

@@ -144,6 +144,12 @@ export const { AccountService, BatchService, EntryService, HomeService, ImportSe
 
 export const AppService = {
   Version: () => ok("mock"),
+  /** Counts the quits so a test can tell the app was asked to end. */
+  Quit: () => {
+    const g = globalThis as { __mockQuits?: number };
+    g.__mockQuits = (g.__mockQuits ?? 0) + 1;
+    return ok(undefined);
+  },
 };
 
 interface PickedFile {

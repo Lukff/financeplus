@@ -6,13 +6,21 @@ import (
 	"embed"
 	"log"
 	"log/slog"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"financeplus/internal/config"
 	"financeplus/internal/ledgers"
 	"financeplus/services"
 )
+
+// closingEvent asks the frontend to run its close checks; it answers with AppService.Quit.
+const closingEvent = "financeplus:closing"
+
+// closeRetryWindow is how soon a second close request closes the window without asking.
+const closeRetryWindow = 3 * time.Second
 
 // Set at build time with -ldflags "-X main.version=...".
 var version = "dev"
@@ -79,7 +87,7 @@ func main() {
 		// Failed service calls reach the frontend as {code, params} (see services/errors.go).
 		MarshalError: services.MarshalError,
 		Services: []application.Service{
-			application.NewService(services.NewAppService(version)),
+			application.NewService(services.NewAppService(version, func() { application.Get().Quit() })),
 			application.NewService(services.NewHomeService(session)),
 			application.NewService(services.NewLedgerService(session)),
 			application.NewService(services.NewAccountService(session)),
@@ -105,7 +113,7 @@ func main() {
 		},
 	})
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "FinancePlus",
 		Width:     1280,
 		Height:    800,
@@ -114,6 +122,19 @@ func main() {
 		// The design system's light `bg`, so the window does not flash dark before the theme loads.
 		BackgroundColour: application.NewRGB(245, 243, 250),
 		URL:              "/",
+	})
+
+	// Closing the window does not close it: the frontend is asked first (a livro with unsent changes
+	// asks whether to send) and ends the app with AppService.Quit. If the frontend does not answer,
+	// asking to close a second time within a few seconds closes the window anyway.
+	var lastCloseRequest time.Time
+	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if !lastCloseRequest.IsZero() && time.Since(lastCloseRequest) < closeRetryWindow {
+			return // the second request: let the window close
+		}
+		lastCloseRequest = time.Now()
+		e.Cancel()
+		app.Event.Emit(closingEvent)
 	})
 
 	if err := app.Run(); err != nil {

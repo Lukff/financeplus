@@ -1311,5 +1311,9 @@
   "sync_add_done": "Livro “{name}” adicionado.",
   "sync_add_open_existing": "Abrir o livro",
   "error_sync_ledger_already_here": "O livro “{ledger_name}” já está neste computador. Abra-o na lista de livros. Nada foi alterado.",
-  "sync_add_no_ledger": "Não há um livro nesta pasta. Escolha a pasta de sincronização onde o livro foi enviado por outro computador. Nada foi alterado."
+  "sync_add_no_ledger": "Não há um livro nesta pasta. Escolha a pasta de sincronização onde o livro foi enviado por outro computador. Nada foi alterado.",
+  "sync_close_title": "Enviar as alterações deste livro para a pasta antes de fechar?",
+  "sync_close_text": "Este livro tem alterações que ainda não foram enviadas. Se você fechar sem enviar, o outro computador não as terá até você enviar.",
+  "sync_close_without_sending": "Fechar sem enviar",
+  "sync_close_anyway": "Fechar mesmo assim"
 }

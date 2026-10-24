@@ -11,6 +11,8 @@ const mockBindings = process.env.VITE_MOCK_BINDINGS === "1";
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Lets code that listens to Wails events use a DOM event instead when the bindings are mocked.
+  define: { __MOCK_BINDINGS__: JSON.stringify(mockBindings) },
   resolve: {
     alias: [
       { find: "$lib", replacement: fileURLToPath(new URL("./src/lib", import.meta.url)) },
