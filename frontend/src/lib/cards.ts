@@ -85,3 +85,9 @@ export function statementsPath(accountId: number): string {
 export function isStatementsPath(path: string): boolean {
   return new URLSearchParams(path.split("?")[1] ?? "").get("aba") === "faturas";
 }
+
+/** "abril de 2026" for a closing month "2026-04". */
+export function monthLabel(month: string): string {
+  const [y, mo] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(y, mo - 1, 1));
+}

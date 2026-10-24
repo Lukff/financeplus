@@ -1,7 +1,7 @@
 // A small in-memory port of the Go account rules (internal/bookkeeping/accounts.go), enough to run
 // the Accounts screen in a plain browser. One account tree per ledger, like the real thing.
 
-import { addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
+import { addDays, addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
 import { foldName } from "../lib/payees";
 import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
@@ -1307,12 +1307,108 @@ export function createAccountBackend(ledgerId: () => string | null) {
       month, start, end, due: cardDue(cal, month), state: end >= today ? "open" : "closed",
       total: -inside.reduce((sum, x) => sum + x.raw, 0), forecast: 0, forecastCount: 0, forecastUnknown: 0,
       postedCount: inside.length,
+      ...paymentFields(accountId, month, -inside.reduce((sum, x) => sum + x.raw, 0)),
       bankClosing: statedClosing && statedClosing !== computed ? statedClosing : "",
       daysLeft: Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000),
     };
   }
 
+  // Links of payments to statements, per ledger. A link whose transaction was deleted is ignored,
+  // like the real table's CASCADE.
+  const payLinks = new Map<string, { cardId: number; month: string; txId: number }[]>();
+  function links() {
+    const id = ledgerId();
+    if (!id) fail("no_ledger_open");
+    const live = (payLinks.get(id) ?? []).filter((l) => txs().some((t) => t.id === l.txId));
+    payLinks.set(id, live);
+    return live;
+  }
+  const cardSplit = (accountId: number, txId: number) => txs().find((t) => t.id === txId)?.splits.find((s) => s.accountId === accountId);
+
+  function paymentFields(accountId: number, month: string, total: number) {
+    const mine = links().filter((l) => l.cardId === accountId && l.month === month);
+    const paid = mine.reduce((sum, l) => sum + (cardSplit(accountId, l.txId)?.raw ?? 0), 0);
+    return {
+      paid, paidCount: mine.length, remaining: total - paid,
+      paymentState: mine.length === 0 ? "" : paid >= total ? "paid" : "partial",
+    };
+  }
+
+  const paymentView = (accountId: number, txId: number) => {
+    const t = txs().find((x) => x.id === txId)!;
+    return { transactionId: t.id, date: t.date, description: t.description, amount: cardSplit(accountId, txId)!.raw };
+  };
+
+  function checkMonth(month: string) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail("statement_not_found", { month });
+  }
+
+  function requireCard(accountId: number) {
+    const a = store().find((x) => x.id === accountId);
+    if (!a || a.subtype !== "credit_card") fail("card_not_a_card", { account_id: accountId });
+    return a;
+  }
+
   const CardService = {
+    Pay: (input: { cardId: number; month: string; fromId: number; date: string; amount: number; description: string }) => {
+      if (input.amount <= 0) fail("amount_not_positive", { amount: input.amount });
+      checkMonth(input.month);
+      requireCard(input.cardId);
+      const from = store().find((x) => x.id === input.fromId) ?? fail("account_not_found", { account_id: input.fromId });
+      if (from.type !== "asset") fail("statement_payment_account_invalid", { account_id: input.fromId });
+      return EntryService.Create({
+        kind: "transfer", amount: input.amount, fromId: input.fromId, toId: input.cardId, date: input.date, time: "",
+        description: input.description, notes: "",
+      } as unknown as EntryInput).then((txId) => {
+        links().push({ cardId: input.cardId, month: input.month, txId });
+        return txId;
+      });
+    },
+
+    StatementPayments: (accountId: number, month: string) => {
+      cardCalendar(accountId);
+      return ok(
+        links()
+          .filter((l) => l.cardId === accountId && l.month === month)
+          .map((l) => paymentView(accountId, l.txId))
+          .sort((a, b) => a.date.localeCompare(b.date) || a.transactionId - b.transactionId),
+      );
+    },
+
+    SuggestedPayments: (accountId: number, month: string) => {
+      const cal = cardCalendar(accountId);
+      const from = cardClosing(cal, month);
+      const until = addDays(cardDue(cal, month), 45);
+      const list = store();
+      const type = (id: number) => list.find((a) => a.id === id)?.type;
+      const linked = new Set(links().map((l) => l.txId));
+      return ok(
+        cardTransactions(accountId)
+          .filter((x) => !x.spending && x.raw > 0 && x.tx.date >= from && x.tx.date <= until && !linked.has(x.tx.id))
+          .filter((x) => x.tx.splits.some((s) => s.accountId !== accountId && type(s.accountId) === "asset"))
+          .sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.tx.id - b.tx.id)
+          .map((x) => paymentView(accountId, x.tx.id)),
+      );
+    },
+
+    LinkPayment: (accountId: number, month: string, txId: number) => {
+      checkMonth(month);
+      requireCard(accountId);
+      if (links().some((l) => l.txId === txId)) fail("statement_payment_linked_already", { transaction_id: txId });
+      const isPayment = cardTransactions(accountId).some((x) => x.tx.id === txId && !x.spending && x.raw > 0);
+      if (!isPayment) fail("statement_payment_not_a_payment", { transaction_id: txId });
+      links().push({ cardId: accountId, month, txId });
+      return ok(undefined);
+    },
+
+    UnlinkPayment: (txId: number) => {
+      const list = links();
+      const at = list.findIndex((l) => l.txId === txId);
+      if (at < 0) fail("statement_payment_not_linked", { transaction_id: txId });
+      list.splice(at, 1);
+      return ok(undefined);
+    },
+
     Statements: (accountId: number) => {
       const cal = cardCalendar(accountId);
       const today = todayIso();

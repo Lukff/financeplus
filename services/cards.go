@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"financeplus/internal/bookkeeping"
 	"financeplus/internal/cards"
 	"financeplus/internal/ledgers"
 )
@@ -33,6 +34,12 @@ type StatementView struct {
 	ForecastCount   int    `json:"forecastCount"`
 	ForecastUnknown int    `json:"forecastUnknown"`
 	PostedCount     int    `json:"postedCount"`
+	// Paid is what the linked payments add up to and Remaining is Total - Paid (negative: the
+	// payments went over). PaymentState is "" | partial | paid.
+	Paid         int64  `json:"paid"`
+	PaidCount    int    `json:"paidCount"`
+	Remaining    int64  `json:"remaining"`
+	PaymentState string `json:"paymentState"`
 	// BankClosing is the closing date an imported invoice stated when it differs from the
 	// computed one; empty otherwise.
 	BankClosing string `json:"bankClosing"`
@@ -56,6 +63,7 @@ func statementView(s cards.Statement, today time.Time) StatementView {
 		Month: s.Month, Start: s.Start, End: s.End, Due: s.Due, State: s.State, Total: s.Total,
 		Forecast: s.Forecast, ForecastCount: s.ForecastCount, ForecastUnknown: s.ForecastUnknown,
 		PostedCount: s.PostedCount, BankClosing: s.BankClosing,
+		Paid: s.Paid, PaidCount: s.PaidCount, Remaining: s.Remaining, PaymentState: s.PaymentState,
 	}
 	if end, err := time.Parse("2006-01-02", s.End); err == nil {
 		v.DaysLeft = int(end.Sub(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)).Hours() / 24)
@@ -120,4 +128,91 @@ func (s *CardService) StatementRows(accountID int64, month string) ([]StatementR
 		}
 	}
 	return out, nil
+}
+
+// PaymentView is a transfer linked to, or suggested for, a fatura. Amount is positive.
+type PaymentView struct {
+	TransactionID int64  `json:"transactionId"`
+	Date          string `json:"date"`
+	Description   string `json:"description"`
+	Amount        int64  `json:"amount"`
+}
+
+func paymentViews(in []cards.Payment) []PaymentView {
+	out := make([]PaymentView, len(in))
+	for i, p := range in {
+		out[i] = PaymentView{TransactionID: p.TransactionID, Date: p.Date, Description: p.Description, Amount: p.Amount}
+	}
+	return out
+}
+
+// PayStatementInput is the payment of a fatura.
+type PayStatementInput struct {
+	CardID int64 `json:"cardId"`
+	// Month is the fatura's closing month, YYYY-MM.
+	Month string `json:"month"`
+	// FromID is the bank account the money leaves.
+	FromID int64  `json:"fromId"`
+	Date   string `json:"date"` // YYYY-MM-DD
+	// Amount is in centavos: the remaining total for a full payment, less for a partial one.
+	Amount int64 `json:"amount"`
+	// Description is shown in the registers, so the frontend supplies it in the user's language.
+	Description string `json:"description"`
+}
+
+// Pay posts the payment of a fatura as a transfer from a bank account to the card and links it to
+// the fatura. It returns the transaction id.
+func (s *CardService) Pay(in PayStatementInput) (int64, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return 0, err
+	}
+	return bookkeeping.PayStatement(context.Background(), conn, bookkeeping.PayStatementInput{
+		CardID: in.CardID, Month: in.Month, FromID: in.FromID, Date: in.Date, Amount: in.Amount, Description: in.Description,
+	})
+}
+
+// StatementPayments lists the payments linked to a fatura, oldest first.
+func (s *CardService) StatementPayments(accountID int64, month string) ([]PaymentView, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	pays, err := cards.StatementPayments(context.Background(), conn, accountID, month)
+	if err != nil {
+		return nil, err
+	}
+	return paymentViews(pays), nil
+}
+
+// SuggestedPayments lists transfers into the card that could be attached to a fatura. Nothing is
+// linked by asking.
+func (s *CardService) SuggestedPayments(accountID int64, month string) ([]PaymentView, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	pays, err := cards.SuggestedPayments(context.Background(), conn, accountID, month)
+	if err != nil {
+		return nil, err
+	}
+	return paymentViews(pays), nil
+}
+
+// LinkPayment attaches an existing transfer into the card to a fatura.
+func (s *CardService) LinkPayment(accountID int64, month string, transactionID int64) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	return bookkeeping.LinkStatementPayment(context.Background(), conn, accountID, month, transactionID)
+}
+
+// UnlinkPayment detaches a payment from its fatura; the transfer stays.
+func (s *CardService) UnlinkPayment(transactionID int64) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	return bookkeeping.UnlinkStatementPayment(context.Background(), conn, transactionID)
 }

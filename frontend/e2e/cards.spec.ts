@@ -128,3 +128,99 @@ test("the Home shows the open fatura of a card that has its days", async ({ page
   await expect(line).toContainText("Fatura aberta: R$ 59,90");
   await expect(line).toContainText("17/04/2026");
 });
+
+// ---------- paying a fatura (M4-S2) ----------
+
+async function transferTo(page: Page, digits: string, description: string, from: string, to: string, date: string) {
+  await goTo(page, "Início");
+  await page.getByRole("button", { name: /^Transferi/ }).click();
+  await page.getByLabel("Quanto").fill(digits);
+  await page.getByLabel("Descrição").fill(description);
+  await page.getByLabel("Saiu de").selectOption({ label: from });
+  await page.getByLabel("Foi para").selectOption({ label: to });
+  await page.getByRole("button", { name: "Outra data" }).click();
+  await page.getByLabel("Escolha a data").fill(date);
+  await page.getByRole("button", { name: /^Salvar/ }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+async function setup(page: Page) {
+  await openLedger(page);
+  await createChecking(page, "Nubank", "500000");
+  await createCard(page, "Visa", "10", "17");
+  await spendOn(page, "10000", "Mercado", "Visa", "2026-03-05");
+  await spendOn(page, "2500", "Padaria", "Visa", "2026-03-09");
+  await openStatements(page, "Visa");
+  await page.getByTestId("statement-2026-03").getByRole("button").first().click();
+  return page.getByTestId("statement-2026-03");
+}
+
+test("paying a fatura in full marks it as paga", async ({ page }) => {
+  const march = await setup(page);
+  await march.getByRole("button", { name: /^Pagar a fatura de/ }).click();
+  const dialog = page.getByRole("dialog", { name: /^Pagar a fatura de/ });
+  // The remaining total comes filled in; the due date (17 March) is already past, so the date is today.
+  await expect(dialog.getByLabel("Valor pago")).toHaveValue("125,00");
+  await expect(dialog.getByLabel("Data do pagamento")).toHaveValue(TODAY);
+  await dialog.getByRole("button", { name: "Pagar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await expect(page.getByTestId("payment-state-2026-03")).toHaveText("Paga");
+  await expect(page.getByTestId("payments-2026-03")).toContainText("125,00");
+  // The total of the fatura does not include the payment.
+  await expect(page.getByTestId("statement-total-2026-03")).toContainText("125,00");
+});
+
+test("a partial payment leaves the rest to pay, and a second one finishes it", async ({ page }) => {
+  const march = await setup(page);
+  await march.getByRole("button", { name: /^Pagar a fatura de/ }).click();
+  let dialog = page.getByRole("dialog", { name: /^Pagar a fatura de/ });
+  await dialog.getByLabel("Valor pago").fill("4000");
+  await dialog.getByRole("button", { name: "Pagar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByTestId("payment-state-2026-03")).toHaveText("Paga em parte");
+  await expect(page.getByTestId("remaining-2026-03")).toContainText("Falta R$ 85,00");
+
+  await march.getByRole("button", { name: /^Pagar a fatura de/ }).click();
+  dialog = page.getByRole("dialog", { name: /^Pagar a fatura de/ });
+  await expect(dialog.getByLabel("Valor pago")).toHaveValue("85,00");
+  await dialog.getByRole("button", { name: "Pagar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByTestId("payment-state-2026-03")).toHaveText("Paga");
+});
+
+test("paying more than the total warns about the credit and keeps the surplus visible", async ({ page }) => {
+  const march = await setup(page);
+  await march.getByRole("button", { name: /^Pagar a fatura de/ }).click();
+  const dialog = page.getByRole("dialog", { name: /^Pagar a fatura de/ });
+  await dialog.getByLabel("Valor pago").fill("15000");
+  await expect(dialog.getByRole("status")).toContainText("crédito no cartão");
+  await dialog.getByRole("button", { name: "Pagar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByTestId("remaining-2026-03")).toContainText("Crédito de R$ 25,00");
+});
+
+test("an existing transfer is suggested and linked only when the user chooses, and it can be unlinked", async ({ page }) => {
+  const march = await setup(page);
+  await transferTo(page, "12500", "Pix para o cartão", "Nubank", "Visa", "2026-03-16");
+  await openStatements(page, "Visa");
+  await page.getByTestId("statement-2026-03").getByRole("button").first().click();
+
+  // Nothing is linked by itself.
+  await expect(page.getByTestId("payment-state-2026-03")).toHaveCount(0);
+  await march.getByRole("button", { name: "Vincular um pagamento já registrado" }).click();
+  const suggestions = page.getByTestId("suggestions-2026-03");
+  await expect(suggestions).toContainText("Pix para o cartão");
+  await suggestions.getByRole("button", { name: /^Vincular o pagamento de/ }).click();
+
+  await expect(page.getByTestId("payment-state-2026-03")).toHaveText("Paga");
+  await expect(page.getByTestId("payments-2026-03")).toContainText("Pix para o cartão");
+
+  await page.getByTestId("payments-2026-03").getByRole("button", { name: /^Desvincular o pagamento de/ }).click();
+  await expect(page.getByTestId("payment-state-2026-03")).toHaveCount(0);
+  // The transfer is still there: the card's register keeps it.
+  await goTo(page, "Contas");
+  await page.getByRole("link", { name: "Abrir o extrato de Visa", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Pix para o cartão" })).toBeVisible();
+});
+

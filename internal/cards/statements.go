@@ -16,6 +16,16 @@ const (
 	StateClosed = "closed"
 )
 
+// Payment states of a statement.
+const (
+	PaymentPartial = "partial"
+	PaymentPaid    = "paid"
+)
+
+// PaymentWindowDays is how long after its due date a transfer into the card is still suggested as
+// the payment of a statement.
+const PaymentWindowDays = 45
+
 // FutureMonths is how many statements after the open one get a preview.
 const FutureMonths = 12
 
@@ -36,6 +46,13 @@ type Statement struct {
 	ForecastCount   int
 	ForecastUnknown int
 	PostedCount     int
+	// Paid is what the linked payments add up to; Remaining is Total - Paid (negative when the
+	// payments went over, a credit on the card). PaymentState is "" with no payment, "partial" when
+	// they cover less than Total and "paid" when they cover it all.
+	Paid         int64
+	PaidCount    int
+	Remaining    int64
+	PaymentState string
 	// BankClosing is the closing date an imported invoice stated when it differs from the one the
 	// card's closing day computes; empty otherwise.
 	BankClosing string
@@ -79,7 +96,7 @@ func LoadCalendar(ctx context.Context, q db.Querier, accountID int64) (Calendar,
 	return c, nil
 }
 
-func (c Calendar) build(ctx context.Context, q db.Querier, accountID int64, month, today string) (Statement, error) {
+func (c Calendar) build(ctx context.Context, q db.Querier, accountID int64, month, today string, paid map[string]db.StatementPaid) (Statement, error) {
 	start, end := c.Period(month)
 	t, err := db.CardPeriodTotals(ctx, q, accountID, start, end)
 	if err != nil {
@@ -96,6 +113,15 @@ func (c Calendar) build(ctx context.Context, q db.Querier, accountID int64, mont
 	if end >= today {
 		st.State = StateOpen
 	}
+	p := paid[month]
+	st.Paid, st.PaidCount, st.Remaining = p.Amount, p.Count, st.Total-p.Amount
+	switch {
+	case p.Count == 0:
+	case p.Amount >= st.Total:
+		st.PaymentState = PaymentPaid
+	default:
+		st.PaymentState = PaymentPartial
+	}
 	if a, ok := c.Actual[month]; ok && a.Closing != "" {
 		y, m := parseMonth(month)
 		if computed := dayIn(y, m, c.Settings.ClosingDay); computed != a.Closing {
@@ -111,7 +137,11 @@ func StatementFor(ctx context.Context, q db.Querier, accountID int64, month, tod
 	if err != nil {
 		return Statement{}, err
 	}
-	return c.build(ctx, q, accountID, month, today)
+	paid, err := db.ListStatementPaid(ctx, q, accountID)
+	if err != nil {
+		return Statement{}, err
+	}
+	return c.build(ctx, q, accountID, month, today, paid)
 }
 
 // OpenStatement returns just the open statement of a card as of `today`, for places that do not
@@ -125,7 +155,11 @@ func OpenStatement(ctx context.Context, q db.Querier, accountID int64, today str
 	if err != nil {
 		return Statement{}, err
 	}
-	st, err := c.build(ctx, q, accountID, month, today)
+	paid, err := db.ListStatementPaid(ctx, q, accountID)
+	if err != nil {
+		return Statement{}, err
+	}
+	st, err := c.build(ctx, q, accountID, month, today, paid)
 	st.State = StateOpen
 	return st, err
 }
@@ -140,9 +174,13 @@ func StatementsOverview(ctx context.Context, q db.Querier, accountID int64, toda
 	if err != nil {
 		return Overview{}, err
 	}
+	paid, err := db.ListStatementPaid(ctx, q, accountID)
+	if err != nil {
+		return Overview{}, err
+	}
 	// The statement of today is open even if a stated closing date moved it earlier than today.
 	ov := Overview{AccountID: accountID, Settings: c.Settings, TodayMonth: openMonth}
-	if ov.Open, err = c.build(ctx, q, accountID, openMonth, today); err != nil {
+	if ov.Open, err = c.build(ctx, q, accountID, openMonth, today, paid); err != nil {
 		return Overview{}, err
 	}
 	ov.Open.State = StateOpen
@@ -161,7 +199,7 @@ func StatementsOverview(ctx context.Context, q db.Querier, accountID int64, toda
 		if start, _ := c.Period(m); start > last {
 			break
 		}
-		st, err := c.build(ctx, q, accountID, m, today)
+		st, err := c.build(ctx, q, accountID, m, today, paid)
 		if err != nil {
 			return Overview{}, err
 		}
@@ -176,7 +214,7 @@ func StatementsOverview(ctx context.Context, q db.Querier, accountID int64, toda
 		return Overview{}, err
 	}
 	for m := AddMonths(openMonth, -1); m >= firstMonth; m = AddMonths(m, -1) {
-		st, err := c.build(ctx, q, accountID, m, today)
+		st, err := c.build(ctx, q, accountID, m, today, paid)
 		if err != nil {
 			return Overview{}, err
 		}
@@ -223,6 +261,55 @@ func StatementRows(ctx context.Context, q db.Querier, accountID int64, month str
 			r.Amount = &v
 		}
 		out[i] = r
+	}
+	return out, nil
+}
+
+// Payment is a transfer linked to (or suggested for) a statement. Amount is positive.
+type Payment struct {
+	TransactionID int64
+	Date          string
+	Description   string
+	Amount        int64
+}
+
+// StatementPayments lists the payments linked to a statement, oldest first. They can be dated after
+// the statement's closing date, so they are not among its rows.
+func StatementPayments(ctx context.Context, q db.Querier, accountID int64, month string) ([]Payment, error) {
+	if _, err := LoadCalendar(ctx, q, accountID); err != nil {
+		return nil, err
+	}
+	items, err := db.ListLinkedPayments(ctx, q, accountID, month)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Payment, len(items))
+	for i, it := range items {
+		out[i] = Payment{TransactionID: it.TransactionID, Date: it.Date, Description: it.Description, Amount: it.Amount}
+	}
+	return out, nil
+}
+
+// SuggestedPayments lists the transfers into the card, not linked to any statement, dated between
+// the statement's closing date and PaymentWindowDays after its due date. Nothing is linked by it.
+func SuggestedPayments(ctx context.Context, q db.Querier, accountID int64, month string) ([]Payment, error) {
+	c, err := LoadCalendar(ctx, q, accountID)
+	if err != nil {
+		return nil, err
+	}
+	until, err := AddDays(c.Due(month), PaymentWindowDays)
+	if err != nil {
+		return nil, err
+	}
+	items, err := db.ListPaymentCandidates(ctx, q, accountID, c.Closing(month), until)
+	if err != nil {
+		return nil, err
+	}
+	out := []Payment{}
+	for _, it := range items {
+		if it.LinkedMonth == "" {
+			out = append(out, Payment{TransactionID: it.TransactionID, Date: it.Date, Description: it.Description, Amount: it.Amount})
+		}
 	}
 	return out, nil
 }

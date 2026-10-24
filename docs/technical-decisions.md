@@ -618,6 +618,19 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
 - The Go core never reads the clock: services pass today's date (`CardService`, `HomeService` use an
   injectable `now`), and the mock bindings read `window.__mockToday` when set.
 
+### Card statement payments as built *(M4-S2)*
+
+- `card_statement_payments` links a transfer into the card to the statement (card and closing month)
+  it pays: one row per transaction (`transaction_id` unique), several rows per statement for partial
+  payments; deleting the transfer removes its row. A payment is an ordinary transfer, so it never
+  counts in any statement's total and it can be dated after the statement's closing date (it is
+  listed with the statement it pays, not with the cycle it falls in).
+- A statement's `PaymentState` is `paid` when the linked payments cover its total, `partial` when
+  they cover less (`Remaining` is what is left); paying more is allowed and shows as a credit
+  (`Remaining` negative). Nothing links on its own: the transfers that look like a payment (a
+  positive split on the card, no Income/Expenses split, from an asset account, dated from the closing
+  date to 45 days after the due date) are only suggested, and the user links them.
+
 ### Forecast entries *(Proposed)*
 
 Scheduled and installment occurrences are stored as transactions with `status = 'forecast'`.
@@ -1391,3 +1404,4 @@ daily backups in M3.
 | 24/10/2026 | **Installment anticipation modeled (M4-S3, M4-S7):** each anticipated installment stays its own transaction at full value, dated the anticipation day (it moves from the future fatura to the current one); the bank's discount is a separate credit linked to the plan (`Despesa` counterpart, plan tags and payee), shown as "Desconto obtido"; imports match installments by marker with no date window. |
 | 24/10/2026 | **Recurrence engine built (M4-S4):** `internal/schedule`, see *Recurrence rules* (as built). |
 | 24/10/2026 | **Card statements built (M4-S1):** `card_statements` (migration `00011`), `internal/cards`, card days on accounts, `CardService`; see *Card statements as built*. |
+| 24/10/2026 | **Card statement payments built (M4-S2):** `card_statement_payments` (migration `00012`), `bookkeeping.PayStatement`, link and unlink, payment state on the statement; see *Card statement payments as built*. |

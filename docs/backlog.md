@@ -532,7 +532,8 @@ outside the advanced splits section. Every failure says what happened, whether a
 what to do next.
 
 **Typed errors (stable codes, params):** `card_not_a_card`, `card_cycle_missing` (card has no
-closing or due day), `statement_not_found`, `statement_payment_account_invalid`,
+closing or due day), `statement_not_found`, `statement_payment_account_invalid`, `statement_payment_not_a_payment`,
+`statement_payment_linked_already`, `statement_payment_not_linked`,
 `installment_count_invalid` (`min`, `max`), `installment_amount_invalid`,
 `installment_plan_not_found`, `installment_plan_invalid_selection`, `installment_plan_has_posted` (realized installments cannot be
 rewritten), `rule_invalid` (`field`), `rule_unsupported_combination` (every N days with a month
@@ -608,21 +609,21 @@ moving a transaction to another fatura by hand, statement export.
 card's debt and my bank balance both move in one step and I know which faturas are settled.
 
 **Acceptance criteria**
-- [ ] "Pagar fatura" on a closed (or open) fatura: from account (asset, default the last used for
+- [x] "Pagar fatura" on a closed (or open) fatura: from account (asset, default the last used for
       this card), date (default the due date, or today when past), amount (default the fatura's
       remaining total, editable for partial or rounded payments). It posts a transfer *Saiu de* the
       bank account *Foi para* the card, with no tags, linked in `card_statements`
       (`payment_transaction_id`, one row per link so several payments can attach to one fatura).
-- [ ] A fatura is **paga** when its linked payments cover its total; less leaves it "paga em parte"
+- [x] A fatura is **paga** when its linked payments cover its total; less leaves it "paga em parte"
       with the remainder shown; more is allowed (credit on the card) with a notice.
-- [ ] **Existing card payments link, not duplicate:** a transfer into the card account (from M2's
+- [x] **Existing card payments link, not duplicate:** a transfer into the card account (from M2's
       "link as transfer" or typed by hand) can be attached to a fatura from its screen; the fatura
       suggests transfers into the card dated between its closing and 45 days after its due date.
       Nothing links silently.
-- [ ] Unlink removes only the link; the transfer stays. Deleting a linked transfer clears the link
+- [x] Unlink removes only the link; the transfer stays. Deleting a linked transfer clears the link
       through the normal delete path.
-- [ ] The payment shows in the card's register as usual and never counts in any fatura's total.
-- [ ] Go tests: pay in full, partial, over, two payments, unlink, delete of a linked transfer,
+- [x] The payment shows in the card's register as usual and never counts in any fatura's total.
+- [x] Go tests: pay in full, partial, over, two payments, unlink, delete of a linked transfer,
       payment never in totals, invariants (two splits sum to zero, `change_counter` once). Mock
       bindings and Playwright: pay in full, partial, link an existing transfer, unlink.
 
@@ -1045,3 +1046,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 24/10/2026 | **M4-S4 recurrence engine done.** `internal/schedule`: typed `Rule` (day part any / list / every N days / weekdays / nth weekdays; month part all / list / every N months), validation with `rule_invalid` (field) and `rule_unsupported_combination`, `Between(after, through)` and `Next(after)` over `YYYY-MM-DD` strings, end condition (`Start`, `Until`, `Count`), anchors for the interval parts, JSON with unknown fields refused, and the textual `dia mês` form with round-trip. The finances-core catalog is ported case by case (including the cases that were `todo` there, values checked by hand) plus leap day, `-1`, five-Friday months, anchors in the future and end after N across a year change. | Go tests only (`go test ./internal/schedule`); no schema or UI in this story. |
 | 24/10/2026 | **T1 recorded:** a technical task to strengthen the validation pipeline (static analysis, complexity, security, project-invariant checks, one `task verify`). Not detailed or started. | Docs only. |
 | 24/10/2026 | **M4-S1 card settings and statements done (not yet checked in the real window).** Migration `00011` (`card_statements`: only the dates an invoice stated), `internal/cards` (pure cycle math: closing day clamped to the month, a purchase on the closing day stays in that statement, due date = first due day after the closing, stated dates win and shift the neighbors; `StatementsOverview`, `OpenStatement`, `StatementRows`), card days in account create/edit (`bookkeeping.SetCardSettings`, `NewAccount.ClosingDay/DueDay`), `CardService` (`Statements`, `StatementRows`), Home line with the open fatura, the Faturas screen with a dialog to set the days, and `importers.Commit` recording the closing and due dates of an imported card invoice. Totals count only card splits whose transaction has an Income/Expenses split, so payments never count; forecasts are kept apart. Cycle rules checked against the Mercado Pago invoice fixtures (periods and due dates); the Nubank OFX has no closing date to check. | Go tests (cycle table, derived membership, totals, forecast apart, stated dates, services end to end, Home line, invoice import), Vitest for the mock cycle port, Playwright on mock bindings (`cards.spec.ts`). Not checked: the real Wails window, and forecast rows (no producer until M4-S3/S6). |
+| 24/10/2026 | **M4-S2 statement payment done (not yet checked in the real window).** Migration `00012` (`card_statement_payments`: one row per linked transfer, `transaction_id` unique, `ON DELETE CASCADE` from the transaction), `bookkeeping.PayStatement` (a transfer from an asset account to the card plus the link, one DB transaction, one `change_counter` bump), `LinkStatementPayment` / `UnlinkStatementPayment`, `cards` (`Paid`, `PaidCount`, `Remaining`, `PaymentState` partial or paid, `StatementPayments`, `SuggestedPayments` from the closing date to 45 days after the due date), `CardService` (`Pay`, `LinkPayment`, `UnlinkPayment`, `StatementPayments`, `SuggestedPayments`), the Pagar fatura dialog (default amount the remaining total, default date the due date or today when past, last account remembered per card in `localStorage`), paid and partial badges with what is left or the credit, the linked payments with Desvincular and the suggestions with Vincular. | Go tests (full, partial, over, two payments, link, unlink, delete of a linked transfer, refusals, invariants, services), Playwright on mock bindings. Not checked: the real Wails window. |

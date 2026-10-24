@@ -5,18 +5,21 @@
   import CreditCard from "@lucide/svelte/icons/credit-card";
   import Settings2 from "@lucide/svelte/icons/settings-2";
   import { CardService } from "$bindings";
-  import type { StatementRowView, StatementsView, StatementView } from "$bindings";
+  import type { PaymentView, StatementRowView, StatementsView, StatementView } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
+  import { addDays, monthLabel } from "$lib/cards";
   import { registerPath } from "$lib/register";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { router } from "$lib/router.svelte";
+  import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import CardDaysDialog from "./CardDaysDialog.svelte";
+  import PayStatementDialog from "./PayStatementDialog.svelte";
 
   let { accountId }: { accountId: number } = $props();
 
@@ -29,6 +32,14 @@
   // Rows of the statements the user opened, by closing month.
   let expanded = $state<Record<string, boolean>>({});
   let rows = $state<Record<string, StatementRowView[]>>({});
+  // Payments linked to each opened statement, and the transfers suggested for one when the user asks.
+  let payments = $state<Record<string, PaymentView[]>>({});
+  let suggestions = $state<Record<string, PaymentView[] | undefined>>({});
+  let payOpen = $state(false);
+  let payFor = $state<StatementView | null>(null);
+
+  // The service answers the days left; the date of "today" follows from it.
+  const today = $derived(view ? addDays(view.open.end, -view.open.daysLeft) : "");
 
   async function load() {
     error = "";
@@ -37,6 +48,8 @@
       view = await CardService.Statements(accountId);
       expanded = {};
       rows = {};
+      payments = {};
+      suggestions = {};
       // The open statement starts expanded: it is what the user came to see.
       await toggle(view.open.month, true);
     } catch (e) {
@@ -49,12 +62,59 @@
   async function toggle(month: string, force?: boolean) {
     const next = force ?? !expanded[month];
     expanded[month] = next;
-    if (next && !rows[month]) {
-      try {
-        rows[month] = (await CardService.StatementRows(accountId, month)) ?? [];
-      } catch (e) {
-        error = errorMessage(e);
-      }
+    if (next && !rows[month]) await loadDetails(month);
+  }
+
+  async function loadDetails(month: string) {
+    try {
+      rows[month] = (await CardService.StatementRows(accountId, month)) ?? [];
+      payments[month] = (await CardService.StatementPayments(accountId, month)) ?? [];
+    } catch (e) {
+      error = errorMessage(e);
+    }
+  }
+
+  /** Reloads the overview and keeps the opened statements open, with fresh details. */
+  async function refresh() {
+    const openMonths = Object.keys(expanded).filter((k) => expanded[k]);
+    await load();
+    for (const month of openMonths) {
+      expanded[month] = true;
+      await loadDetails(month);
+    }
+  }
+
+  function startPay(s: StatementView) {
+    payFor = s;
+    payOpen = true;
+  }
+
+  async function showSuggestions(month: string) {
+    try {
+      suggestions[month] = (await CardService.SuggestedPayments(accountId, month)) ?? [];
+    } catch (e) {
+      error = errorMessage(e);
+    }
+  }
+
+  async function link(month: string, p: PaymentView) {
+    try {
+      await CardService.LinkPayment(accountId, month, p.transactionId);
+      toasts.push({ title: m.cards_toast_linked(), tone: "success" });
+      suggestions[month] = undefined;
+      await refresh();
+    } catch (e) {
+      error = errorMessage(e);
+    }
+  }
+
+  async function unlink(p: PaymentView) {
+    try {
+      await CardService.UnlinkPayment(p.transactionId);
+      toasts.push({ title: m.cards_toast_unlinked(), tone: "success" });
+      await refresh();
+    } catch (e) {
+      error = errorMessage(e);
     }
   }
 
@@ -67,11 +127,6 @@
     if (s.daysLeft <= 0) return m.cards_days_left_zero();
     if (s.daysLeft === 1) return m.cards_days_left_one();
     return m.cards_days_left_many({ count: String(s.daysLeft) });
-  }
-
-  function monthLabel(month: string): string {
-    const [y, mo] = month.split("-").map(Number);
-    return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(y, mo - 1, 1));
   }
 </script>
 
@@ -96,14 +151,58 @@
           <span class="fp-muted forecast">{m.cards_forecast_unknown({ count: String(s.forecastUnknown) })}</span>
         {/if}
       </span>
-      <span class={["fp-badge", s.state === "open" ? "fp-badge--accent" : ""]}>
-        {s.state === "open" ? m.cards_state_open() : m.cards_state_closed()}
+      <span class="badges">
+        <span class={["fp-badge", s.state === "open" ? "fp-badge--accent" : ""]}>
+          {s.state === "open" ? m.cards_state_open() : m.cards_state_closed()}
+        </span>
+        {#if s.paymentState === "paid"}
+          <span class="fp-badge fp-badge--positive" data-testid="payment-state-{s.month}">{m.cards_state_paid()}</span>
+        {:else if s.paymentState === "partial"}
+          <span class="fp-badge fp-badge--warning" data-testid="payment-state-{s.month}">{m.cards_state_partial()}</span>
+        {/if}
+        {#if s.paymentState === "partial"}
+          <span class="fp-muted forecast" data-testid="remaining-{s.month}">{m.cards_remaining({ amount: formatBRL(s.remaining) })}</span>
+        {:else if s.paymentState === "paid" && s.remaining < 0}
+          <span class="fp-muted forecast" data-testid="remaining-{s.month}">{m.cards_credit({ amount: formatBRL(-s.remaining) })}</span>
+        {/if}
       </span>
     </button>
     {#if s.bankClosing}
       <p class="fp-hint note">{m.cards_bank_closing({ date: formatDate(s.bankClosing) })}</p>
     {/if}
     {#if expanded[s.month]}
+      <div class="tools">
+        <Button variant="secondary" onclick={() => startPay(s)} aria-label={m.cards_pay_title({ month: monthLabel(s.month) })}>{m.cards_pay_button()}</Button>
+        <Button variant="ghost" onclick={() => showSuggestions(s.month)}>{m.cards_payment_link()}</Button>
+      </div>
+      {#if suggestions[s.month]}
+        <div class="pay-list" data-testid="suggestions-{s.month}">
+          <h3 class="text-title-3">{m.cards_payment_suggest_title()}</h3>
+          {#each suggestions[s.month] ?? [] as p (p.transactionId)}
+            <div class="pay-row">
+              <span class="fp-num">{formatDate(p.date)}</span>
+              <span>{p.description}</span>
+              <span class="fp-num fp-amount">{formatBRL(p.amount)}</span>
+              <Button variant="secondary" onclick={() => link(s.month, p)} aria-label={m.cards_payment_link_aria({ date: formatDate(p.date) })}>{m.cards_payment_link_action()}</Button>
+            </div>
+          {:else}
+            <p class="fp-muted">{m.cards_payment_suggest_empty()}</p>
+          {/each}
+        </div>
+      {/if}
+      {#if (payments[s.month] ?? []).length}
+        <div class="pay-list" data-testid="payments-{s.month}">
+          <h3 class="text-title-3">{m.cards_payments_title()}</h3>
+          {#each payments[s.month] ?? [] as p (p.transactionId)}
+            <div class="pay-row">
+              <span class="fp-num">{formatDate(p.date)}</span>
+              <span>{p.description}</span>
+              <span class="fp-num fp-amount">{formatBRL(p.amount)}</span>
+              <Button variant="ghost" onclick={() => unlink(p)} aria-label={m.cards_payment_unlink_aria({ date: formatDate(p.date) })}>{m.cards_payment_unlink()}</Button>
+            </div>
+          {/each}
+        </div>
+      {/if}
       <div class="rows" role="table" aria-label={monthLabel(s.month)}>
         {#each rows[s.month] ?? [] as r (r.transactionId)}
           <div class={["row", r.forecast && "is-forecast"]} role="row">
@@ -169,6 +268,8 @@
   {/if}
 </section>
 
+<PayStatementDialog bind:open={payOpen} {accountId} statement={payFor} {today} onpaid={refresh} />
+
 <CardDaysDialog bind:open={daysOpen} {accountId} closingDay={view?.closingDay ?? account?.closingDay ?? 0} dueDay={view?.dueDay ?? account?.dueDay ?? 0} onsaved={load} />
 
 <style>
@@ -233,6 +334,32 @@
   }
   .note {
     margin: 0 var(--space-4) var(--space-3);
+  }
+  .badges {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .tools {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+  .pay-list {
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+  .pay-list h3 {
+    margin: 0 0 var(--space-2);
+  }
+  .pay-row {
+    display: grid;
+    grid-template-columns: 90px 1fr auto auto;
+    gap: var(--space-3);
+    align-items: center;
+    padding: 4px 0;
   }
   .rows {
     border-top: 1px solid var(--line);

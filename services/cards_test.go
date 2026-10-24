@@ -124,3 +124,57 @@ func TestHomeShowsTheOpenStatementOfACard(t *testing.T) {
 		t.Fatalf("liabilities: %+v", sum.Liabilities)
 	}
 }
+
+func TestCardServicePaysAStatement(t *testing.T) {
+	ctx := context.Background()
+	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
+	t.Cleanup(func() { session.Close() })
+	entry, err := session.Manager().Create(ctx, "Ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.Open(ctx, entry.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	accounts, entries, svc := NewAccountService(session), NewEntryService(session), NewCardService(session)
+	svc.now = func() time.Time { return time.Date(2026, 4, 12, 9, 0, 0, 0, time.UTC) }
+	card, _ := accounts.Create(NewAccountInput{Name: "Cartão", Kind: "credit_card", GroupName: "Cartões", ClosingDay: 10, DueDay: 17})
+	bank, _ := accounts.Create(NewAccountInput{Name: "Banco", Kind: "checking", GroupName: "Bancos"})
+	if _, err := entries.Create(EntryInput{Kind: "expense", Amount: 8000, FromID: card, Date: "2026-04-02", Description: "Mercado"}); err != nil {
+		t.Fatal(err)
+	}
+
+	v, _ := svc.Statements(card)
+	closed := v.Closed
+	if len(closed) != 1 || closed[0].Month != "2026-04" || closed[0].Remaining != 8000 || closed[0].PaymentState != "" {
+		t.Fatalf("closed: %+v", closed)
+	}
+	id, err := svc.Pay(PayStatementInput{CardID: card, Month: "2026-04", FromID: bank, Date: "2026-04-17", Amount: 3000, Description: "Pagamento da fatura"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ = svc.Statements(card)
+	if got := v.Closed[0]; got.PaymentState != "partial" || got.Paid != 3000 || got.Remaining != 5000 || got.PaidCount != 1 {
+		t.Fatalf("partial: %+v", got)
+	}
+	pays, err := svc.StatementPayments(card, "2026-04")
+	if err != nil || len(pays) != 1 || pays[0].TransactionID != id || pays[0].Amount != 3000 {
+		t.Fatalf("payments: %+v %v", pays, err)
+	}
+	if err := svc.UnlinkPayment(id); err != nil {
+		t.Fatal(err)
+	}
+	sug, err := svc.SuggestedPayments(card, "2026-04")
+	if err != nil || len(sug) != 1 || sug[0].TransactionID != id {
+		t.Fatalf("suggestions: %+v %v", sug, err)
+	}
+	if err := svc.LinkPayment(card, "2026-04", id); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.LinkPayment(card, "2026-04", id); ToPayload(err).Code != "statement_payment_linked_already" {
+		t.Fatalf("relink: %v", err)
+	}
+	if _, err := svc.Pay(PayStatementInput{CardID: card, Month: "2026-04", FromID: card, Date: "2026-04-17", Amount: 1, Description: "x"}); ToPayload(err).Code != "statement_payment_account_invalid" {
+		t.Fatalf("from card: %v", err)
+	}
+}
