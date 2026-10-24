@@ -26,6 +26,16 @@
       {/each}
     </div>
   </div>
+
+  <div class="fp-card block">
+    <div class="head">
+      <h2 class="text-title-3">{m.sync_title()}</h2>
+      <p class="hint">{m.settings_sync_hint()}</p>
+    </div>
+    <div>
+      <a class="fp-btn fp-btn--secondary" href="#/sincronizacao" data-testid="settings-sync-link">{m.settings_sync_open()}</a>
+    </div>
+  </div>
 </section>
 
 <style>

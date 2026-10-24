@@ -142,3 +142,11 @@ test("the chip is an icon in the collapsed sidebar and keeps its name", async ({
   await expect(chip(page)).toHaveAccessibleName(/Sincronização: Ainda não enviado/);
   await expect(chip(page)).toHaveText("");
 });
+
+test("Settings has an entry to the sync screen even while sync is off", async ({ page }) => {
+  await openLedger(page);
+  await page.getByRole("link", { name: "Configurações" }).click();
+  await page.getByTestId("settings-sync-link").click();
+  await expect(page.getByRole("heading", { name: "Sincronização", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("sync-off")).toBeVisible();
+});

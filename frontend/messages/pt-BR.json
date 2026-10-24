@@ -1166,6 +1166,8 @@
   "register_untagged": "Sem tags",
   "register_filter_untagged": "Só sem tags",
   "sync_title": "Sincronização",
+  "settings_sync_hint": "Leve este livro a outro computador por uma pasta que o seu programa de nuvem mantém em dia.",
+  "settings_sync_open": "Abrir a sincronização",
   "sync_intro": "A pasta de sincronização é mantida em dia pelo seu programa de nuvem. O livro em si fica neste computador; na pasta vai uma cópia protegida por uma frase-senha. Nada acontece até você apertar Receber ou Enviar.",
   "sync_off_title": "Sincronização desligada",
   "sync_off_hint": "Escolha a pasta que o seu programa de nuvem mantém em dia para levar este livro a outro computador.",
