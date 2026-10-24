@@ -669,17 +669,30 @@ installment in its future fatura, **so that** I know my commitments months ahead
       amount paid so far and left. Editing future installments (amount, tags, payee) applies to one
       or to "esta e as próximas"; changing the count or total regenerates only the forecast
       installments (`installment_plan_has_posted` blocks touching realized ones).
+- [ ] **Antecipar parcelas** (user decision 24/10/2026, modeled on how Nubank bills it, see
+      `technical-decisions.md`): action on the plan, pick the remaining installments (any of them,
+      the form suggests the last ones), the date of the anticipation and the **discount** the bank
+      gave (0 allowed). Each chosen installment becomes **posted at its full value, dated the
+      anticipation day**, so it leaves the future faturas and lands in the fatura of that date (its
+      `n` and the "3 de 10" badge stay). The discount is **its own transaction**, a credit on the
+      card against *Despesa* with the plan's tags and payee, same date, linked to the plan
+      (`installment_plan_id`, flagged as the plan's discount; it has no `n`). The plan shows
+      "Desconto obtido" (sum of its discounts) and "Antecipada em <data>" on the installments.
+      Irreversible like the bank's: undoing is the ordinary delete of those transactions, which
+      puts nothing back (the user can regenerate forecasts with the plan edit). Several
+      anticipations of one plan are allowed. Refused (`installment_plan_invalid_selection`) for
+      installments already posted.
 - [ ] "Cancelar parcelas restantes": deletes the remaining forecast installments, keeps the realized
       ones and marks the plan ended. A refund of a realized installment is an ordinary refund.
 - [ ] S1 previews include the forecast installments; the register shows them as "Previsto" with the
       "3 de 10" badge. Forecast dates are recomputed when the card's closing or due day changes.
-- [ ] Go tests: total split with remainder, dates across a year change and short months, first
+- [ ] Go tests: anticipation (full values moved to the date's fatura, discount linked, zero discount, two anticipations, posted ones refused), total split with remainder, dates across a year change and short months, first
       posted or forecast by date, regenerate, cancel, edit this and following, integrity (each
       plan's installments sum to its total), no forecast in balances. Mock bindings and Playwright:
-      create (total and per installment), see previews, open the plan from a badge and the details panel, group imported installments, detach one, edit the following, cancel.
+      create (total and per installment), see previews, open the plan from a badge and the details panel, group imported installments, detach one, edit the following, cancel, anticipate two of four installments with a discount (installments leave the future faturas, discount shown in the plan).
 
-**Out of scope:** matching the imported installment to its forecast (S7), advance payment of
-installments, interest-bearing installments (the user records the extra cost as an expense), plans
+**Out of scope:** matching the imported installment to its forecast (S7), prepaying a whole
+fatura, interest-bearing installments (the user records the extra cost as an expense), plans
 across two cards.
 
 **Dependencies:** M4-S1.
@@ -794,9 +807,11 @@ cash-flow charts (M5-S7).
 **Acceptance criteria**
 - [ ] In `importers.Plan`, a new line (not a duplicate) is matched against the **forecasts of the
       same account** by: same direction; date inside a window (default ±7 days from the forecast
-      date, ±3 for installments); amount equal, or inside a tolerance (default 10%) for estimated
-      ones, any for "a definir"; payee equal (also through the alias-resolved payee). Installments
-      also match by the parsed marker (S3): same card, same count and `n`. Defaults are my call.
+      date) for schedule forecasts; amount equal, or inside a tolerance (default 10%) for
+      estimated ones, any for "a definir"; payee equal (also through the alias-resolved payee).
+      **Installment forecasts match by the parsed marker (S3), with no date window**: same card, same
+      count, same `n`, same payee and the same amount, because an anticipated installment arrives
+      months before its forecast date. Defaults are my call.
 - [ ] Result: a `match_forecast` status with the best candidate and a confidence (`high`: payee,
       amount and date agree; `low`: otherwise); with several equal candidates the review lists them.
       **Never silent:** the review shows "Parece ser: <nome>, <data>, R$ X" with "Usar a previsão"
@@ -808,18 +823,32 @@ cash-flow charts (M5-S7).
 - [ ] Undo of a batch (M2-S5) **demotes** a promoted forecast back to forecast with its original
       date, amount and state if it was not edited afterwards; otherwise the existing "edited
       afterwards" refusal applies. The undo preview counts them.
+- [ ] **Anticipation on import** (format in `technical-decisions.md`, fixture
+      `nubank-card-anticipation.ofx`): a matched installment dated far from its forecast is still
+      promoted; the promoted transaction takes the line's date, so it moves out of the future fatura
+      and into the current one, and the review labels it "Antecipada" when the gap to the forecast
+      date is over 7 days. A line "Desconto Antecipação <loja>" (credit, no marker; recognized by
+      the text and the credit sign) is proposed as the plan's **discount** (S3): counterpart
+      *Despesa* with the plan's tags and payee, never as income. The plan is suggested by the
+      merchant name (the name may be truncated: prefix comparison on the cleaned names) and the
+      same-day anticipated installments; with several candidate plans (same merchant, same day)
+      the review lists them to choose, never guessing. Without any candidate it stays an ordinary
+      credit the user can assign. The discount is linked to the plan on commit and counts in
+      "Desconto obtido".
 - [ ] Unmatched **overdue** forecasts are listed in the review summary and marked "Atrasado"; the
       import never deletes them.
 - [ ] An installment line with no forecast (the plan was never registered) offers "Criar
       parcelamento" from the marker: the remaining N − n installments as forecasts (S3), the current
       one posted.
 - [ ] Go tests: matching table (window and tolerance edges, direction, payee through alias,
-      installment marker, two candidates), promote, never twice, undo and demote, refusal when
+      installment marker, two candidates), the anticipation fixture (installments promoted months
+      before their forecast date, discounts proposed per plan, two same-merchant plans left to
+      the user, truncated merchant name, no discount candidate), promote, never twice, undo and demote, refusal when
       edited afterwards, overdue list, a two-month cycle (a schedule realized by import, the next one
       still forecast). Mock bindings and Playwright: match accepted, match refused, choose among two,
-      create parcelamento from a marker, undo.
+      create parcelamento from a marker, anticipation with discount linked to a plan, undo.
 
-**Out of scope:** accepting matches without a review, learning matching weights, matches across
+**Out of scope:** accepting matches without a review, computing or checking the bank's discount, learning matching weights, matches across
 accounts.
 
 **Dependencies:** M4-S3, M4-S6, M2-S3 to M2-S5.
@@ -975,3 +1004,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 24/10/2026 | **M3 checked by the user across two computers (partial).** The user ran the app on a second computer (Linux) and reported that syncing worked correctly in both directions (Enviar on one, Receber on the other). The user did not list which other flows were exercised, so this does not say that the both-changed choice, restoring a backup, ask-on-close (including the window-close interception), the OS password vault on either system or a half-synced file were checked in the real windows. The M3 definition of done stays open until those are. The run also implies the app builds and starts on Linux, which was the open M1-S1 criterion; it was not recorded here as closed because the user did not say how it was built. | Reported by the user, 24/10/2026. |
 | 24/10/2026 | **M3 manual checks by the user, second pass (Windows and Linux, real windows).** Reported working: the "Mudou nos dois lados" choice; restoring a backup (including keeping the replaced state as a copy); ask-on-close, including the window-close button; remembering the frase-senha in the OS vault, on both computers (the general flows only). | Reported by the user, 24/10/2026. **Still open:** the detailed vault checks (forgetting it, the frase-senha changed on the other computer, a computer without a vault, restoring a folder backup with its frase-senha) which the user will run later, and a file that arrives half-synced from a real cloud folder. The M3 definition of done stays open until those are reported. |
 | 24/10/2026 | **M4 detailed (S1 to S8) with acceptance criteria.** User decision: each installment is its own transaction in the fatura it is billed in. Builder's calls recorded in the story text (closing-day rule, 12-month forecast horizon, matching windows and tolerance, Carnival setting, `statement_id` dropped in favor of date-derived membership). | Docs only; nothing built or verified. |
+| 24/10/2026 | **M4-S3 and M4-S7 updated for anticipated installments (user decision):** installments stay one transaction each, at full value on the anticipation date; the discount is a separate credit linked to the plan; imports match installments by marker without a date window and propose the discount per plan. Fixture `nubank-card-anticipation.ofx` added earlier. | Docs only; nothing built or verified. |
