@@ -239,3 +239,45 @@ func TestAddedNameThatClashesGetsASuffixInsideTheFileToo(t *testing.T) {
 		t.Fatalf("third = %+v, %v", third, err)
 	}
 }
+
+func TestAddingBackALedgerDeletedHere(t *testing.T) {
+	ctx := context.Background()
+	a, folder := setup(t)
+	a.rename("Ana (apagada)")
+	a.mustSend(pass)
+	id := a.ledger.ID
+	if err := a.session.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.session.Delete(ctx, id, "Ana (apagada)"); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := addTo(a, folder, pass, false)
+	if err != nil {
+		t.Fatalf("adding back the deleted ledger: %v", err)
+	}
+	if entry.ID != id || entry.Name != "Ana (apagada)" {
+		t.Errorf("entry = %+v", entry)
+	}
+}
+
+func TestConfigureTellsWhetherTheFoldersLedgerIsHere(t *testing.T) {
+	ctx := context.Background()
+	a, folder := setup(t)
+	a.mustSend(pass)
+	b := newMachine(t)
+	b.openLedger("Bia")
+	// The folder holds a livro that is not on this computer (b has never seen it).
+	folderB := t.TempDir()
+	deliver(t, folder, folderB, a)
+	err := b.syncer.Configure(ctx, folderB)
+	wantCode(t, err, ErrFolderOtherLedger)
+	if e, _ := errs.As(err); e.Params["ledger_id"] != a.ledger.ID || e.Params["registered_here"] != false {
+		t.Errorf("params = %v", e.Params)
+	}
+	// Once it is here, the folder is that livro's and the refusal says so.
+	if _, err := addTo(b, folderB, pass, false); err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, b.syncer.Configure(ctx, folderB), ErrFolderUsedByLedger)
+}

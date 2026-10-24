@@ -37,6 +37,11 @@
       return;
     }
     if (!picked) return; // cancelled
+    await begin(picked);
+  }
+
+  /** Same as start() for a folder that is already chosen (for example one the sync screen turned down). */
+  export async function begin(picked: string) {
     try {
       await SyncService.AddFromFolder(picked, "", false);
     } catch (cause) {

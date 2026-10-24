@@ -12,6 +12,7 @@
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
+  import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
   import SyncChangeDialog from "./SyncChangeDialog.svelte";
   import SyncSendDialog from "./SyncSendDialog.svelte";
 
@@ -20,6 +21,10 @@
   let sendOpen = $state(false);
   let receiveOpen = $state(false);
   let changeOpen = $state(false);
+  // A folder that holds a livro this computer does not have (say, one that was deleted): offer to bring it in.
+  let offerFolder = $state("");
+  let offerOpen = $state(false);
+  let addFlow = $state<AddFromFolderFlow>();
   // The remembered frase-senha was refused: the dialog asks again and says it may have been changed.
   let reask = $state(false);
 
@@ -89,7 +94,17 @@
     try {
       const folder = await FileService.PickFolder(m.sync_pick_title());
       if (!folder) return; // cancelled
-      await SyncService.Configure(folder);
+      try {
+        await SyncService.Configure(folder);
+      } catch (error) {
+        const p = payloadOf(error);
+        if (p?.code === "sync_folder_other_ledger" && p.params?.registered_here === false) {
+          offerFolder = folder;
+          offerOpen = true;
+          return;
+        }
+        throw error;
+      }
       toasts.push({ title: m.sync_configured_toast(), tone: "success" });
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
@@ -210,6 +225,18 @@
 <SyncSendDialog bind:open={receiveOpen} mode="receive" creating={false} missing={false} {reask} />
 <SyncSendDialog bind:open={sendOpen} {creating} missing={status?.state === "remote_missing"} {reask} />
 <SyncChangeDialog bind:open={changeOpen} />
+<AddFromFolderFlow
+  bind:this={addFlow}
+  onadded={(ledger) => toasts.push({ title: m.sync_offer_added({ name: ledger.name }), tone: "success", timeout: 10000 })}
+  onopen={() => {}}
+/>
+<Dialog
+  bind:open={offerOpen}
+  title={m.sync_offer_title()}
+  description={m.sync_offer_text()}
+  confirmLabel={m.sync_offer_confirm()}
+  onconfirm={() => void addFlow?.begin(offerFolder)}
+/>
 
 <Dialog
   bind:open={disableOpen}

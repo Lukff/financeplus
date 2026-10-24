@@ -1315,5 +1315,9 @@
   "sync_close_title": "Enviar as alterações deste livro para a pasta antes de fechar?",
   "sync_close_text": "Este livro tem alterações que ainda não foram enviadas. Se você fechar sem enviar, o outro computador não as terá até você enviar.",
   "sync_close_without_sending": "Fechar sem enviar",
-  "sync_close_anyway": "Fechar mesmo assim"
+  "sync_close_anyway": "Fechar mesmo assim",
+  "sync_offer_title": "Essa pasta guarda um livro que não está neste computador",
+  "sync_offer_text": "A pasta tem a cópia de um livro que não existe aqui, talvez um que você excluiu. Quer trazê-lo para este computador a partir da pasta? Ele será copiado e continuará ligado a essa pasta. O livro que está aberto agora não muda.",
+  "sync_offer_confirm": "Trazer o livro",
+  "sync_offer_added": "Livro “{name}” trazido da pasta. Ele está na lista de livros."
 }

@@ -90,3 +90,22 @@ test("a name already used here gets a number", async ({ page }) => {
   await dialog.getByRole("button", { name: "Adicionar" }).click();
   await expect(nav(page)).toContainText("Livro da pasta (2)");
 });
+
+test("a folder with a deleted livro's copy offers to bring it back from the sync screen", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.evaluate(() => (window.location.hash = "/sincronizacao"));
+  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/livro-excluido"));
+  await page.getByRole("button", { name: "Escolher a pasta…" }).click();
+
+  const offer = page.getByRole("dialog", { name: "Essa pasta guarda um livro que não está neste computador" });
+  await offer.getByRole("button", { name: "Trazer o livro" }).click();
+  const pass = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
+  await pass.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await pass.getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "trazido da pasta" })).toBeVisible();
+  // Still in the livro that was open; the new one is in the picker.
+  await expect(nav(page)).toContainText("Pessoal");
+  await nav(page).getByRole("button", { name: /Trocar de livro/ }).click();
+  await expect(page.getByRole("button", { name: /Abrir o livro Livro da pasta/ })).toBeVisible();
+});

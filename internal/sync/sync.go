@@ -263,10 +263,19 @@ func validateFolder(ctx context.Context, m *ledgers.Manager, ledgerID, folder st
 		}
 	}
 	if rejectOthers {
-		switch n := len(otherLedgerFiles(files, ledgerID)); {
-		case n == 1:
-			return "", ErrFolderOtherLedger
-		case n > 1:
+		switch others := otherLedgerFiles(files, ledgerID); {
+		case len(others) == 1:
+			// Say whose file it is and whether that livro is on this computer: a file of a livro
+			// that is not here (say, one that was deleted) can be brought in instead.
+			id := strings.ToLower(strings.TrimSuffix(others[0], FileExt))
+			here := false
+			if list, err := m.List(ctx); err == nil {
+				for _, e := range list {
+					here = here || e.ID == id
+				}
+			}
+			return "", ErrFolderOtherLedger.With("ledger_id", id, "registered_here", here)
+		case len(others) > 1:
 			return "", ErrFolderSeveralLedger
 		}
 	}

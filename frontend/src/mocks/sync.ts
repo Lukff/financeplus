@@ -62,7 +62,8 @@ function validate(folder: string): { remote: Config["remote"] } {
   if (!f || f === "/sync/inexistente") fail("sync_folder_unavailable");
   if (f.startsWith("/dados")) fail("sync_folder_inside_data");
   if (f === "/sync/outro-livro") fail("sync_folder_used_by_ledger", { ledger_name: "Família" });
-  if (f === "/sync/arquivo-de-outro") fail("sync_folder_other_ledger");
+  if (f === "/sync/arquivo-de-outro") fail("sync_folder_other_ledger", { ledger_id: "mock-other", registered_here: true });
+  if (f === "/sync/livro-excluido") fail("sync_folder_other_ledger", { ledger_id: "mock-gone", registered_here: false });
   if (f === "/sync/varios") fail("sync_folder_several_ledgers");
   if (f === "/sync/somente-leitura") fail("sync_folder_not_writable");
   return { remote: f === "/sync/meu" ? "different" : "none" };
@@ -172,6 +173,7 @@ export function createSyncBackend(
           case "/nuvem/ja-aqui":
             fail("sync_ledger_already_here", { ledger_name: "Família", ledger_id: "mock-2" });
             break;
+          case "/sync/livro-excluido":
           case "/nuvem/livro":
           case "/nuvem/incompleto":
           case "/nuvem/versao-nova":
