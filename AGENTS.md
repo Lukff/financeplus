@@ -5,7 +5,7 @@
 FinancePlus: a **personal** finance desktop app (1 dev, no server of its own) with
 **double-entry bookkeeping** underneath (GnuCash-like rigor) and an interface made for people who
 are not accountants. Runs locally; multiple **independent ledgers** (one SQLite file each);
-optional per-ledger sync to a cloud-synced folder (encrypted snapshot, one machine at a time);
+optional per-ledger sync to a cloud-synced folder (one encrypted file, sent and received manually);
 statement import (Nubank, Mercado Pago, Santander, generic OFX); classification through **tags**;
 budgets, recurrences, credit card statements/installments, dashboards.
 
@@ -80,7 +80,7 @@ internal/schedule/    # recurrence rules, holidays, forecasts, detection, matchi
 internal/cards/       # statement cycles, installments
 internal/budget/      # budgets, realized vs. planned
 internal/reports/     # report queries for dashboards
-internal/sync/        # pull/push, lock, manifest, encryption, divergence
+internal/sync/        # send/receive of one encrypted file, state, encryption, both-changed choice
 internal/config/      # machine-local config (paths, machine id, keyring)
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures

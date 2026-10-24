@@ -46,13 +46,17 @@
 - **Migrations: `pressly/goose`** *(Decided, from the reference project)*, SQL files embedded
   with `embed.FS`, applied on open.
 - **Logging:** stdlib `log/slog`, to a file in the local app data folder.
-- **Hashing:** stdlib `crypto/sha256` (sync manifest, import fingerprints).
+- **Hashing:** stdlib `crypto/sha256` (identity of the encrypted sync file, import fingerprints).
 - **Credentials / secrets:** `zalando/go-keyring` for the optional remembered sync passphrase,
   one entry per ledger (keyed by ledger ID). Never stored in plain text, never in the sync folder.
+  *(Approved; added to `go.mod`, pinned, in M3-S5.)*
 - **Ledger open password hashing:** Argon2id from `golang.org/x/crypto/argon2` *(Accepted 21/10/2026, M1-S13)*; only the `argon2` package is used (module `golang.org/x/crypto` v0.58.0). Parameters in *Open password as built* below.
-- **Encryption of sync snapshots: `filippo.io/age`** with a passphrase (scrypt) recipient
-  *(Proposed)*. Small, audited, simple API, streams large files. Alternative: stdlib AES-GCM +
-  Argon2id from `golang.org/x/crypto`, at the cost of designing the file format ourselves.
+- **Encryption of the sync file: `filippo.io/age`** with a passphrase (scrypt) recipient
+  *(Approved 24/10/2026; added to `go.mod`, pinned, in M3-S2)*. Justification: pure Go (no cgo, so
+  the Windows and Linux builds stay simple), small and audited, a stable documented file format,
+  streaming, and **authenticated** encryption, so a truncated or tampered file fails to decrypt
+  (that is how a half-synced file is detected). Rejected: stdlib AES-GCM + Argon2id, which would
+  mean designing and maintaining our own file format and chunking (own crypto).
 - **OFX parsing: own stdlib tolerant scanner** *(Accepted 22/10/2026, M2-S2; replaces the
   proposed `aclindsa/ofxgo`)*. One tag tokenizer serves OFX 1.x (SGML) and 2.x (XML): unclosed
   tags, CRLF/LF, trailing spaces, BOM and vendor extensions (`BALLIST`) need no pre-pass or
@@ -166,7 +170,7 @@ internal/schedule/    # scheduled transactions, recurrence detection, forecast m
 internal/cards/       # statement cycles, installments
 internal/budget/      # budgets and realized-vs-planned computation
 internal/reports/     # report queries feeding dashboards (series, aggregates)
-internal/sync/        # pull/push, lock, manifest, encryption, divergence detection
+internal/sync/        # send/receive of the encrypted file, change detection, both-changed choice
 internal/ledgers/     # ledger registry: create/open/rename/delete, open password, add from sync folder
 internal/config/      # machine-local config (paths, machine id, keyring)
 services/             # thin adapters exposing the core to Wails bindings
@@ -184,8 +188,8 @@ docs/
 - **Registry:** machine-local `<appdata>/financeplus/ledgers.json` lists the known ledgers
   (ID, name, file, optional sync folder, last opened, sync state). It is a cache of what is on
   this machine: if lost, it can be rebuilt by scanning the `ledgers/` folder.
-- **One ledger open at a time.** Switching closes the current connection (after the optional
-  push prompt) and opens the other. Wails services receive the open database from a single
+- **One ledger open at a time.** Switching closes the current connection (after the
+  ask-on-close prompt of a synced ledger, see *Sync*) and opens the other. Wails services receive the open database from a single
   session holder, never a global `*sql.DB`.
 - **Delete** a ledger: a final backup is written to the backups folder, then the file and its
   registry entry are removed; its keyring entry is cleared.
@@ -413,7 +417,7 @@ docs/
   transaction **sum to zero**. Natural signs for display are computed per account type.
 - SQLite cannot enforce a cross-row sum constraint, so the invariant is enforced in
   `internal/bookkeeping` (every write goes through it, inside a DB transaction) and checked by an
-  **integrity check** routine (run in tests, after imports and before push).
+  **integrity check** routine (run in tests, after imports and on a received sync copy before it replaces the local ledger).
 - Placeholder accounts reject splits. Root accounts are fixed (five types). The `Income` and
   `Expenses` roots are **not** placeholders: they receive splits directly; subaccounts under them
   are optional and expected to be few.
@@ -1053,149 +1057,214 @@ Group posted transactions by payee (or normalized description), look for regular
 variable bills), require at least 3 occurrences. Results are suggestions; the user confirms to
 create a scheduled transaction and link past occurrences.
 
-## Sync
+## Sync *(Decided 24/10/2026: manual send and receive of one encrypted file; replaces the lock and manifest design)*
 
-### Locations *(Decided: local database is authoritative while running)*
+Stories and acceptance criteria: `backlog.md`, *M3: Sync*.
 
-- **Sync is per ledger and optional** *(Decided)*. Everything below applies to one ledger and
-  its own sync folder; ledgers never share a folder.
-- **Local database** in the machine-local data folder (`config.DataDir()`, see *Ledger mechanics
-  as built*), e.g. `<dataDir>/ledgers/<ledger_id>.db`. **Never inside a sync folder.** A sync
-  folder inside the data folder, or containing it, is refused.
-- **Sync folder** configured per ledger by the user (a folder kept in sync by a cloud client).
-  The app only reads/writes files there; no cloud provider APIs. A cloud client may expose a file
-  before it is complete and may deliver files in any order, so nothing read from the folder is
-  trusted before its size and hash match the manifest.
-- Machine-local config (sync folder paths, machine ID, window state) stays out of the
-  databases, in `ledgers.json` / app config. Machine identity: `<dataDir>/machine.json`
-  (`machineId` UUID created once, editable `machineName`).
+### Model
 
-### Local sync state and change detection *(Proposed, refined 23/10/2026)*
+- **Sync is per ledger and optional.** Everything below applies to one ledger and its own sync
+  folder; ledgers never share a folder.
+- **Execution is local.** The app always works on the local database in the data folder
+  (`config.DataDir()`, see *Ledger mechanics as built*), `<dataDir>/ledgers/<ledger_id>.db`.
+  **Never inside a sync folder**; a sync folder inside the data folder, or containing it, is refused.
+- **Sync is a copy** of the whole ledger between that database and **one encrypted file** in a
+  folder that a cloud client keeps in sync. The app only reads and writes files there: no provider
+  API, no network code. A cloud client may expose a file before it is complete and deliver files in
+  any order; the authenticated encryption is what detects that.
+- **Two user-triggered actions only:** **Receber** (folder → local) and **Enviar** (local → folder).
+  The only prompt the app raises by itself is the ask-on-close dialog; opening a ledger only shows
+  its state.
 
-Per ledger and per machine, in that ledger's `ledgers.json` entry (**not** in the ledger's `meta`,
-so a snapshot never carries one machine's state to another): `folder`, `enabled`, `syncedSha256`,
-`syncedGeneration`, `syncedChangeCounter`, `lastSyncAt`. `syncedSha256` is the hash of the
-encrypted file this machine last pushed or pulled; `syncedChangeCounter` is read from that
-snapshot file itself (not from the live database, which may be written during a push).
-
-- **Local changed** ⇔ `meta.change_counter != syncedChangeCounter`.
-- **Remote changed** ⇔ the manifest's `sha256 != syncedSha256`. The hash is the identity of a
-  remote version: age encrypts with a fresh file key every time, so two pushes never share a hash,
-  even two machines pushing the same generation (a generation-only comparison would miss that).
-  `generation` is kept for display and ordering only.
-- **Timestamps never decide** (`pushed_at`, `acquired_at`, file times are display only), so clock
-  skew between machines is harmless.
-- No sync record on this machine (never synced here, registry rebuilt) with a manifest of the same
-  ledger counts as both changed: the user chooses (open question SQ9 in `project.md`).
-- `change_counter` stays monotonic per machine: a pull sets it to the pulled file's value (and
-  `syncedChangeCounter` to the same), a restore sets it to the previous local value + 1.
-
-### Files in the sync folder *(Proposed, refined 23/10/2026)*
+### Files in the sync folder
 
 ```
 <sync folder>/
-  manifest.json                              # metadata, written last
-  financeplus-<generation>-<machine8>.db.age # encrypted snapshot named by the manifest (current)
-  financeplus-<generation-1>-<machine8>.db.age # previous one, kept
-  lock.json                                  # current session holder (advisory)
+  <ledger_id>.fpl.age          # the ledger, encrypted with age (the only file the app relies on)
+  <ledger_id>.fpl.age.<random>.partial   # transient, during a send
 ```
 
-`manifest.json`: `format_version`, `ledger_id`, `schema_version`, `generation` (incremented on each
-push), `file` (snapshot file name), `size` and `sha256` of the encrypted file, `pushed_at`,
-`machine_id`, `machine_name`, and the summary used by the divergence screen (ledger name,
-transaction count, last transaction date). Whether the ledger name and the summary stay in clear
-text or are encrypted inside the manifest is open question SQ2 (recommended: encrypted). A
-snapshot file per push (instead of renaming over one fixed `financeplus.db.age`) means an
-interrupted push never leaves a manifest pointing at a half-replaced file: until the new manifest
-lands, the previous manifest and its file stay valid. The machine part of the name keeps two
-machines that push the same generation from writing the same file. Files the app does not know
-(including a cloud client's conflicted copies) are ignored.
+- The name is the ledger's UUID: the file identifies its ledger without the passphrase, the name
+  stays stable when the ledger is renamed, and nothing readable (not even the ledger name) is in
+  clear text. The age header carries only the scrypt stanza.
+- A ledger's folder holds exactly one such file. Other files are ignored (a cloud client's
+  conflicted copies, notes). A `*.fpl.age` named for another UUID marks the folder as another
+  ledger's: configuring or syncing this ledger there is refused (`sync_folder_other_ledger`), and
+  "Adicionar de uma pasta" is the way to get that ledger.
+- No manifest and no lock file.
 
-### Push
+### Per-machine sync state
 
-Preconditions, checked before writing anything: folder reachable; manifest absent, or readable
-with the same `ledger_id`, a known `format_version` and a `schema_version` not newer than the app;
-**remote unchanged** since this machine's last sync (otherwise pull or divergence: a push never
-overwrites a version this machine has not seen); the lock absent or held by this machine; the
-integrity check without issues.
+Per ledger and per machine, in that ledger's `ledgers.json` entry (**never** in the ledger's `meta`,
+so a snapshot never carries one machine's state to another):
 
-1. Snapshot with **`VACUUM INTO`** to a temp file in `<dataDir>/tmp/` (never copy the live database
-   file; plaintext never goes inside the sync folder; temp files are removed on every path and on
-   the next start after a crash).
-2. Encrypt with age, streaming, to `<file>.partial` inside the sync folder while hashing; sync and
-   close it, then **rename** it to its final name and re-read it to verify size and hash.
-3. Write `manifest.json` last (temp + rename) with `generation + 1`, `file`, `size` and the hash.
-4. Record the local sync state (above). Remove snapshot files older than the previous one and this
-   machine's own `.partial` leftovers (never another machine's). The lock is kept while the ledger
-   stays open and released on close.
+| Field | Meaning |
+|---|---|
+| `folder` | the sync folder path on this machine |
+| `askOnClose` | "Perguntar ao fechar", default `true` |
+| `syncedRemoteHash` | SHA-256 of the whole encrypted file as this machine last sent or received it; empty if never synced here |
+| `syncedChangeCounter` | `meta.change_counter` of the snapshot that was sent or received (read from the snapshot itself, not from the live database after later writes) |
+| `lastSyncAt` | display only |
 
-Nothing is written when local and remote are both unchanged.
+No machine name or ID is stored or written to the folder. A registry rebuilt by scanning has no sync
+block, so the ledger shows sync off until it is configured again (which then counts as never synced).
 
-### Pull
+### Change detection
 
-1. Read `manifest.json`; refuse an unknown `format_version`, a `ledger_id` different from the open
-   ledger's (wrong folder configured) and a `schema_version` newer than the app (before reading the
-   snapshot). Check the lock (below).
-2. If the remote is unchanged: nothing to pull.
-3. Copy the snapshot named by the manifest to `<dataDir>/tmp/` while hashing; size and hash must
-   match (guards against a half-synced file; if not, tell the user and let them retry later).
-   Decrypt the copy into `<dataDir>/tmp/`; `db.Inspect` it (a ledger, same `ledger_id`), migrate it
-   there if older, and run the integrity check on it. Any failure leaves the local ledger untouched.
-4. If the local database **has no changes** since the last sync: back up local
-   (`before-pull`), close the session, make sure no `-wal`/`-shm` of the old file remains, rename
-   the verified copy over `ledgers/<ledger_id>.db`, reopen; a failure during the replace puts the
-   backup back.
-5. If local has changes too: **divergence**. Block sync and show both versions; the user chooses.
-   The discarded side is saved as a backup file (`discarded-local` / `discarded-remote` in
-   `<dataDir>/backups/<ledger_id>/`) before anything is replaced or pushed.
-6. Record the local sync state and acquire the lock.
+- **Remote changed** ⇔ SHA-256 of the folder file now ≠ `syncedRemoteHash`.
+- **Local changed** ⇔ the ledger's current `meta.change_counter` ≠ `syncedChangeCounter`. Every
+  bookkeeping write bumps the counter in its own transaction, so any local write marks local as
+  changed.
+- The local database file is **never hashed** (SQLite file bytes change on open and checkpoint), and
+  age encryption is randomized (a fresh file key each time), so two sends of the same content never
+  share a hash; the hash identifies one file, not one content.
+- **Timestamps never decide** (clock skew between machines is harmless); the folder file's modified
+  time is shown for information only.
+- `change_counter` is monotonic on each machine: a receive sets it to the received file's value (and
+  `syncedChangeCounter` to the same); a restore sets it to the previous local value + 1.
 
-`change_counter` lives in `meta` and is incremented by the ledger layer on every write
-(single place, inside the same transaction).
+States: `in_sync` (neither changed), `local_changes` (only local), `remote_changed` (only remote),
+`both_changed` (the user chooses), plus `not_sent` (never synced here, no file: can only send),
+never synced here with this ledger's file (counts as `both_changed`), `remote_missing` (synced
+before, file gone: send after a confirmation), `folder_other_ledger`, `folder_unavailable` and `off`.
+Problems found only by decrypting (incomplete file, wrong passphrase, newer schema, another ledger
+inside, not a sound ledger) refuse the receive and leave the state and the stored hash as they were.
+The full decision table is in `backlog.md` (*M3 shared rules*).
 
-### Lock *(Decided: one machine at a time; Proposed: mechanics, refined 23/10/2026)*
+### Send
 
-`lock.json` holds `format_version`, `ledger_id`, `machine_id`, `machine_name`, `acquired_at`,
-written temp + rename. It is **advisory**: cloud propagation is delayed, so it cannot be atomic.
-Acquired after a successful pull (or a check that found nothing to pull), kept while the ledger is
-open, released on close after a push or when nothing changed; release deletes the file only if it
-still names this machine. A lock left by this machine (crash) is reused. If another machine holds
-it, the app warns and offers an explicit takeover; a push from a machine whose lock was taken is
-refused until it takes it back. The read-only use mentioned earlier does not exist in the app
-(every write path would need a refusal); M3 offers takeover, "use without syncing now" or cancel
-instead, and has no automatic expiry (open question SQ3). Remote hash + change counter detection
-is the real safety net: two machines that both ignore the lock still end in a refused push or a
-divergence, never in a silent overwrite.
+Preconditions, checked before writing: configured, folder reachable, not another ledger's folder,
+**remote unchanged** (folder file hash = `syncedRemoteHash`, or no file on a first send). A send
+never overwrites a version this machine has not seen, except through "Manter a minha" in the
+both-changed choice, which first keeps the folder's file as a `discarded-remote` backup and then
+sends against the hash the user saw. In `in_sync` nothing is written.
+
+1. Snapshot the open ledger with **`VACUUM INTO`** into `<dataDir>/tmp/` (the ledger stays open;
+   never copy the live file). Read the snapshot's `change_counter`.
+2. Encrypt it with age, streaming, to `<file>.<random>.partial` **in the sync folder** while hashing
+   the ciphertext; flush and close.
+3. Re-hash the folder file and refuse if it no longer matches the expected hash (the other machine
+   sent meanwhile).
+4. Rename the `.partial` over `<file>`; remove the plaintext snapshot.
+5. Store `syncedRemoteHash` (hash of the file written), `syncedChangeCounter` (the snapshot's) and
+   `lastSyncAt`.
+
+Any failure removes this send's `.partial` and the snapshot and leaves the folder file and the state
+unchanged, so an interrupted send leaves the previous version valid. `.partial` leftovers of a crash
+are removed by a later send once more than an hour old (cleanup only). Plaintext never goes into the
+sync folder; only ciphertext is written there.
+
+### Receive
+
+1. Copy the folder file to `<dataDir>/tmp/` while hashing it, so what is verified is exactly what was
+   hashed.
+2. Decrypt the copy into `<dataDir>/tmp/` (decrypted files never go into the sync folder). An
+   unparsable header, a failed payload authentication or an unexpected end of file is
+   `sync_remote_incomplete` ("the folder is probably still syncing, try again shortly"); no
+   matching passphrase is `sync_passphrase_wrong`.
+3. `db.Inspect` the decrypted copy **before replacing anything**: `schema_too_new` refuses
+   (`sync_schema_too_new`), `not_a_ledger` and integrity issues refuse (`sync_remote_corrupt`), a
+   different `ledger_id` refuses (`sync_ledger_mismatch`). An older schema is migrated on the copy,
+   then the integrity check runs on it.
+4. Back up the current database (`before-pull`, or `discarded-local` from the choice), close the
+   session, make sure no `-wal`/`-shm` of the old file remains, rename the verified copy over
+   `ledgers/<ledger_id>.db` (same volume), reopen. A failure after the backup puts it back
+   (`sync_replace_failed`).
+5. Store the copy's hash, the received `change_counter` and `lastSyncAt`.
+
+Any refusal leaves the local ledger and the stored state untouched. The open password hash travels
+inside the database, so a receive may bring a different open password: it is not asked again in the
+current session and applies from the next open, with a notice.
+
+### Both changed
+
+A minimal screen with two choices and cancel, showing only what is cheap and certain: the folder
+file's modified time and the number of local changes since the last sync
+(`change_counter - syncedChangeCounter`). No transaction-level diff, no merge.
+
+- **Manter a minha:** copy the folder file byte for byte to backups as `discarded-remote`
+  (`.fpl.age`; no decryption needed, so even a file that never decrypts can be set aside), then send.
+- **Usar a da pasta:** back up the local database as `discarded-local`, then receive.
+
+Both choices carry the folder file hash the screen was built from and refuse
+(`sync_remote_changed_again`) if it changed meanwhile.
 
 ### Schema compatibility *(Decided, from the reference project)*
 
-On pull, compare `schema_version`: migrate if the remote database is older than the app;
-**refuse with a clear message** if it is newer.
+On receive, an older ledger is migrated on the temporary copy; a newer one is refused with a clear
+message (update the app first). The check uses `db.Inspect` on the decrypted copy before anything is
+replaced.
 
-### Add a ledger from a sync folder
+### Encryption
 
-On a machine that does not have the ledger yet (second machine, family member's machine): pick
-the folder → read `manifest.json` → ask the passphrase → decrypt → check schema → register the
-ledger locally with the **same `ledger_id`**. If that ID is already registered, offer a normal
-pull instead.
+`filippo.io/age` with a passphrase (scrypt) recipient (see *Go stack*). Authenticated: a truncated or
+tampered file fails to decrypt, which is how a half-synced file is detected. Encryption and
+decryption stream (no whole plaintext in memory). No cryptography of our own.
 
 ### Passphrase *(Decided: one per ledger)*
 
-Asked on push/pull; optionally remembered per machine in the OS keyring, one entry per ledger. Losing it means the
-remote snapshot is unrecoverable (local databases remain readable), and the UI says so on setup.
+- Typed when needed; on the first send of a ledger to a folder, typed twice (8 to 256 characters).
+  Later sends check the typed passphrase against the folder file's header before writing, so a typo
+  cannot re-encrypt the ledger under an unknown passphrase.
+- Optionally remembered per machine in the OS keyring (`zalando/go-keyring`, service `FinancePlus`,
+  account `sync:<ledger_id>`), stored only after it worked; never in plain text, never in
+  `ledgers.json`, the database, the logs or the sync folder. Disabling sync or deleting the ledger
+  clears the entry.
+- Losing it makes the folder file unrecoverable (the local database stays readable); the UI says so
+  on the first send, in the change dialog and on the sync screen.
+- **Change:** current (checked against the folder file), new twice, then a send with the new one in
+  the same flow, so the new passphrase never has to be held for later. The other machine finds out
+  on its next receive: the remembered (old) passphrase fails with `sync_passphrase_wrong`, the app
+  asks for the current one, and the keyring entry is replaced only after a successful decryption.
 
-## Backups *(Proposed)*
+### Ask on close
 
-Automatic `VACUUM INTO` copies per ledger in `<appdata>/financeplus/backups/<ledger_id>/` before every pull-replace,
-before migrations, before import-batch undo, and once per day of use, keeping a rolling window
-(e.g. last 30). Restore available from settings. *As built (M2-S5):* `ledgers.Session.Snapshot(kind)`
-writes `<UTC timestamp with ms>-<kind>.db` and keeps the newest 30 of that kind (other files, such
-as a deleted ledger's final backup, are never pruned); the import undo uses kind `before-undo`.
-*Planned in M3 (23/10/2026):* kinds `before-pull`, `discarded-local`, `discarded-remote` (a
-verified decrypted remote copy stored as a file, not taken from the session), `before-restore`,
-`before-migration` (from the unmigrated file, before `db.Open` migrates an older schema; today the
-migration runs without one) and `daily` (first open of each local day), each with its own rolling
-window (retention is open question SQ7). Restore replaces the file the same way a pull does.
+When the app quits, or the ledger is closed or switched, and sync is configured, "Perguntar ao
+fechar" is on and local changed, the app asks: "Enviar", "Fechar sem enviar", "Cancelar". "Enviar"
+runs the normal send (passphrase prompt, or the both-changed choice, if needed); a failed send keeps
+the window open with the error and offers "Fechar mesmo assim". No prompt when sync is off, the folder
+is not configured or nothing changed. The Wails shell only hands the window-close request to the
+frontend.
+
+### Add a ledger from a sync folder
+
+On a machine that does not have the ledger yet: pick the folder → it must hold exactly one
+`<uuid>.fpl.age` → refuse a UUID already registered here → ask the passphrase → receive steps 1 to 3
+into `<dataDir>/tmp/` (inner `ledger_id` equal to the file name's) → move to
+`ledgers/<ledger_id>.db` with the **same `ledger_id`** → registry entry with the sync state → open.
+
+### Deliberately not done
+
+- **No lock:** nothing stops the ledger from being open on two machines; the hash and counter
+  detection turns that into a refused send or the both-changed choice, never a silent overwrite.
+  No takeover, no expiry, no "use without syncing" mode.
+- **No manifest:** the encrypted file is the whole remote state; nothing in the folder is in clear
+  text.
+- **No merge:** whole-ledger replace only; the version set aside is kept as a backup.
+- **No automatic sync:** nothing is received on open or sent in the background or on a timer.
+- No machine identity, no history of versions in the folder (history lives in local backups).
+
+## Backups *(Decided 24/10/2026)*
+
+`VACUUM INTO` copies per ledger in `<dataDir>/backups/<ledger_id>/`, never in a sync folder.
+*As built (M2-S5):* `ledgers.Session.Snapshot(kind)` writes `<UTC timestamp with ms>-<kind>.db` and
+keeps the newest 30 of that kind (`SnapshotKeep`); other files, such as a deleted ledger's final
+backup, are never pruned; the import undo uses kind `before-undo`. *M3:*
+
+| Kind | Written | Format |
+|---|---|---|
+| `before-undo` | before an import batch undo (exists) | `.db` |
+| `before-pull` | before a receive replaces the local database | `.db` |
+| `discarded-local` | "Usar a da pasta" in the both-changed choice | `.db` |
+| `discarded-remote` | "Manter a minha": the folder file as it was, byte for byte | `.fpl.age` |
+| `before-restore` | before a restore replaces the local database | `.db` |
+| `before-migration` | before `db.Open` migrates an older schema (from a connection that does not migrate; today the migration runs without one) | `.db` |
+
+Retention: the newest **30 per kind**, `.db` and `.fpl.age` of a kind counted together. Restore,
+from Configurações, verifies the backup like a received copy (same `ledger_id`, schema not newer,
+integrity), writes `before-restore`, replaces the file the same way a receive does and sets
+`change_counter` to the previous local value + 1; a `.fpl.age` backup asks for the passphrase. No
+daily backups in M3.
 
 ## Testing
 
@@ -1205,9 +1274,10 @@ window (retention is open question SQ7). Restore replaces the file the same way 
   data committed. Real samples (OFX, CSV, XLSX, PDF) live only in the git-ignored
   `local/samples/`; `.gitignore` blocks `*.csv`, `*.xlsx` and `*.pdf`, with exceptions under
   `testdata/`.
-- Sync tested with temp directories simulating two machines (pull/push, divergence, stale
-  lock, schema mismatch, corrupted/half-written file, partially synced folder, wrong passphrase,
-  interrupted push, clock skew); the harness is described in `backlog.md` (*M3 shared rules*).
+- Sync tested with temp directories simulating two machines (normal send and receive, both
+  changed, never-synced cases, half-synced or truncated file, wrong passphrase, schema newer than
+  the app, another ledger's file, interrupted send, folder unreachable, refusal to send over a
+  changed folder, clock skew); the harness is described in `backlog.md` (*M3 shared rules*).
 - **E2E tests with Playwright** *(Decided, from `financemin`)*: the Svelte frontend runs in a
   browser through the Vite dev server with the Wails bindings replaced by a **mocked bindings
   module** (in-memory fake of the services), covering the main flows (account creation, entry
@@ -1269,3 +1339,4 @@ window (retention is open question SQ7). Restore replaces the file the same way 
 | 23/10/2026 | Opening balance dialogs: a negative balance gets a presentation-only negative tone (`MoneyInput` `tone`/`toneNote`, `OpeningDirection` selected-state emphasis, colored preview amounts); input stays digits-only. |
 | 23/10/2026 | **Import screen lists the supported formats from the registry:** `Importer.Extensions()`, `Registry.Sources()` and `ImportService.Sources()`; the drop zone shows only the accepted types and a "Ver detalhes" dialog lists every source with its file types, the kind of account it imports and a short tip; the picker pattern and filter come from the same list. Additive change, no migration. |
 | 23/10/2026 | **Sync mechanics refined for the M3 stories (still Proposed):** (1) sync state is machine-local in `ledgers.json` (`syncedSha256`, `syncedGeneration`, `syncedChangeCounter` read from the snapshot file), not in `meta`; (2) "remote changed" is decided by the encrypted file's hash, not the generation (two machines can push the same generation), and timestamps never decide (clock skew); (3) one snapshot file per push named by the manifest (`file`, `size`), current and previous kept, instead of renaming over `financeplus.db.age`, so an interrupted push leaves the previous version valid; (4) push refuses when the remote changed since this machine's last sync or the schema there is newer; (5) pull verifies a local copy (hash, decrypt, inspect, migrate, integrity) before replacing, checks the lock first and leaves no `-wal`/`-shm` behind; plaintext only in `<dataDir>/tmp/`; (6) the lock is kept while the ledger is open (a manual push does not release it), its release deletes only this machine's lock, and the "read-only use" option is dropped for M3 (no such mode exists); (7) backup kinds planned for M3, including `before-migration` (today `db.Open` migrates without a backup); (8) local database location corrected to `config.DataDir()` (the text said `os.UserConfigDir()`). Open user decisions SQ1 to SQ9 in `project.md`. |
+| 24/10/2026 | **Sync simplified (user decision; supersedes the 20/10/2026 lock/divergence-blocking design and the 23/10/2026 refinement):** execution is local and sync is two user-triggered actions, Receber (folder → local) and Enviar (local → folder), over **one encrypted file** `<ledger_id>.fpl.age` per ledger folder (other files ignored; another UUID's file marks another ledger's folder). **Removed:** the session lock (`lock.json`, takeover, expiry, "use without syncing"), the manifest, per-push snapshot names, generations, machine identity (`machine.json`) and any automatic receive on open. **State** per machine in `ledgers.json`: `folder`, `askOnClose`, `syncedRemoteHash` (SHA-256 of the whole encrypted file), `syncedChangeCounter` (the sent or received snapshot's counter), `lastSyncAt`. **Detection:** remote changed by the folder file's hash, local changed by `meta.change_counter`; the local database file is never hashed; timestamps never decide. **Send:** refused if the folder file changed (re-checked right before the rename) unless "Manter a minha"; `VACUUM INTO` with the ledger open; encrypt to a `.partial` in the folder and rename. **Receive:** decrypt to `<dataDir>/tmp/`, authenticated decryption detects a half-synced file (stored hash not updated), `db.Inspect` and the integrity check before replacing, `before-pull` backup, no stale `-wal`/`-shm`. **Both changed:** "Manter a minha" (folder file kept as `discarded-remote`, `.fpl.age`) or "Usar a da pasta" (`discarded-local`), showing only the folder file's modified time and the local change count. **Ask on close** (quit, close, switch) when local changed, setting "Perguntar ao fechar". **Passphrase:** checked against the folder file before a later send; changing it sends right away; the other machine is asked again on its next receive. `filippo.io/age` (scrypt) **approved** with justification (pure Go, authenticated); `zalando/go-keyring` approved; both added pinned in their stories. **Backups:** kinds `before-undo`, `before-pull`, `discarded-local`, `discarded-remote`, `before-restore`, `before-migration`, 30 per kind; daily backups dropped. Kept from the previous pass: data folder is `config.DataDir()`, decrypted temp files outside the sync folder, no stale `-wal`/`-shm`, `before-migration` backup. |

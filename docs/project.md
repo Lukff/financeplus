@@ -243,29 +243,35 @@ upcoming bills/statements) with a selection of these charts.
   without exposing the others.
 - While the app runs, the **local database is the source of truth**. It lives in a local app
   data folder, **never inside the cloud folder**.
-- For each synced ledger the user configures a **sync folder** (e.g. inside Google Drive
-  Desktop). Sync is **manual or at session start/end**:
-  - **Pull** (on startup or on demand): if the folder holds a newer snapshot, it replaces the
-    local database (after a local backup).
-  - **Push** (on exit or on demand): a consistent snapshot of the local database is written to
-    the folder.
-- **One machine at a time:** a lock file in the sync folder records which machine holds the
-  session. Opening on another machine while the lock is held shows a warning; taking over is
-  possible with explicit confirmation.
-- **Encryption:** the snapshot in the cloud folder is encrypted with a user passphrase. The
-  cloud provider never sees the data in clear text.
-- **Divergence:** if both the local database and the remote snapshot changed since the last
-  sync (e.g. forgot to push on one machine), the app **blocks and asks the user to choose**,
-  showing both versions (machine, last change date, number of transactions, latest
-  transactions). The discarded version is kept as a backup file.
-- **Schema compatibility:** an older remote database is migrated on pull; a database newer
-  than the app is refused with a clear message (update the app first).
+- For each synced ledger the user configures a **sync folder** (e.g. inside a cloud client's
+  synced folder). The folder holds **one encrypted file** for that ledger. Sync is **manual**, two
+  actions the user triggers:
+  - **Receber:** the file in the folder replaces the local database, only after it has been
+    decrypted and checked, and after a local backup.
+  - **Enviar:** a consistent copy of the local database is encrypted and written to the folder.
+- **Nothing is automatic or silent.** Opening a ledger only shows its sync state (always visible).
+  The one prompt is **on close**: quitting, closing or switching a synced ledger with changes not
+  sent asks "Enviar", "Fechar sem enviar" or "Cancelar" (can be turned off per ledger).
+- **No lock:** nothing stops the ledger from being open on two machines. The app detects what
+  changed on each side (the folder file versus what this machine last sent or received, and the
+  local change counter) and never sends over a version it has not seen.
+- **Encryption:** the file in the cloud folder is encrypted with a per-ledger passphrase. The
+  cloud provider never sees the data in clear text, not even the ledger name. A half-synced file
+  fails to decrypt and the app says the folder is probably still syncing.
+- **Both changed:** if both the local database and the folder file changed since the last sync
+  (e.g. forgot to send on one machine), the user chooses "manter a minha" or "usar a da pasta",
+  seeing when the folder file was modified and how many changes were made here. Never merged; the
+  version set aside is kept as a local backup.
+- **Schema compatibility:** an older ledger from the folder is migrated on receive; one newer than
+  the app is refused with a clear message (update the app first).
 
 ### 8. Cross-cutting
 
 - **UI language:** PT-BR, with all strings externalized (i18n ready). Dates and amounts use
   Brazilian formatting.
-- Local automatic backups per ledger (before pull/replace, before migrations, rolling daily).
+- Local automatic backups per ledger (before an import undo, a receive, a restore and a
+  migration, and the version set aside in a both-changed choice), the newest 30 of each kind,
+  restorable from settings.
 - No telemetry, no network access except the user's own folders.
 
 ## MVP and milestones
@@ -277,7 +283,7 @@ own:
 |---|---|---|
 | **M1: Ledger core** | Ledger picker (create/open/switch, optional open password), account tree + guided creation, transaction forms, split view, registers, balances, reconciliation, i18n scaffolding | Can keep the books manually for a month |
 | **M2: Import + tagging** | Importer interface and generic OFX importer (Nubank account and card as the reference format), Mercado Pago account statement (CSV) and card invoice (PDF) importers; review screen, dedup, batches/undo, payees from descriptions, rules, history suggestions, rule-from-correction, to-review list | A month of real statements imported with little manual work |
-| **M3: Sync** | Sync folder config, pull/push, lock, encryption, divergence handling, schema check, backups | Safely moving between two machines |
+| **M3: Sync** | Sync folder config and state, manual send and receive of one encrypted file, both-changed choice, passphrase, schema check, local backups and restore, add from a sync folder, ask on close | Safely moving between two machines |
 | **M4: Cards + recurrences** | Statements by cycle, statement payment, installments, scheduled transactions, recurrence detection, matching on import | Next months' statements and bills are visible ahead of time |
 | **M5: Budgets + dashboards** | Monthly ceilings by tag (optionally narrowed by account), budget vs. realized, all charts, home dashboard | Monthly review done entirely in the app |
 
@@ -296,43 +302,29 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).
 
-### Sync (M3), to decide before the story named
+### Sync (M3): decided 24/10/2026
 
-Each lists the options and the **recommended default**, which the M3 criteria in `backlog.md`
-follow (marked *pending SQn*) until the user decides.
+The open questions SQ1 to SQ9 of 23/10/2026 are closed by a simpler model the user chose (details
+in `technical-decisions.md`, *Sync*; stories in `backlog.md`, *M3*):
 
-- **SQ1 Encryption key (S2, S6):** age with a passphrase (scrypt), or age key pairs (a key file
-  per machine, copied by hand). **Default: passphrase**: nothing to copy between machines, works on
-  the family member's computer; the cost is a slow derivation on each send and bring.
-- **SQ2 What the folder shows in clear text (S2):** the whole manifest in clear (ledger name,
-  transaction count, last transaction date, computer name), or only technical fields in clear
-  with the ledger name and summary encrypted inside the manifest. **Default: encrypt the ledger
-  name and summary**; the computer name stays in clear (the lock warning needs it before the
-  passphrase).
-- **SQ3 Lock staleness and takeover (S4):** no expiry and takeover always manual; automatic expiry
-  after N hours; a heartbeat. Also whether a read-only mode is wanted (not in the app today).
-  **Default: no expiry, manual takeover showing how long ago the lock was taken, "use without
-  syncing now" instead of read-only.**
-- **SQ4 When to send (S8):** manual only; manual plus a prompt on close and quit; automatic on
-  close. **Default: manual plus the prompt** (Enviar / Fechar sem enviar / Cancelar), never silent.
-- **SQ5 Bringing when only the folder changed (S3, S8):** replace automatically (local backup
-  first, toast after), or ask every time. **Default: automatic**, since nothing local is at stake
-  and the backup allows going back.
-- **SQ6 Divergence screen (S5):** what it shows (proposed: computer, when, changes saved here since
-  the last sync, account and transaction counts, latest transaction date, the 5 most recent
-  transactions of each side) and whether the ledger stays editable until the user chooses.
-  **Default: that content, and the ledger stays usable locally with sync blocked.**
-- **SQ7 Backup retention (S7):** 30 per kind for every kind, or keep discarded sides
-  (`discarded-local` / `discarded-remote`) without pruning, or by age (e.g. 90 days). **Default:
-  30 per kind, discarded sides included.**
-- **SQ8 Open password and sync (S3, S7, S9):** the hash travels in `meta` (decided), so a bring or
-  restore can bring another password. Options: the new password applies from the next open, with a
-  notice; or ask it right after the bring. **Default: next open, with a notice.**
-- **SQ9 First setup on a folder that already has a snapshot (S1, S9):** another ledger's snapshot:
-  refuse, or offer to add that ledger (S9). This ledger's snapshot with no sync record on this
-  machine: treat as both changed (divergence screen), or trust the folder and bring it.
-  **Default: refuse another ledger's folder and point to "Adicionar de uma pasta"; this ledger's
-  folder goes to the divergence screen.**
+- **Model:** execution is local; sync is two manual actions, Receber and Enviar, over one encrypted
+  file per ledger folder. No session lock (was SQ3: no takeover, expiry or read-only mode), no
+  manifest, no merge, no automatic sync on open or in the background.
+- **Encryption (was SQ1):** `filippo.io/age` with a per-ledger passphrase (scrypt), optionally
+  remembered in the OS keyring.
+- **Clear text in the folder (was SQ2):** nothing but the file name, which is the ledger's UUID.
+- **When to send (was SQ4):** manual, plus the ask-on-close dialog (Enviar / Fechar sem enviar /
+  Cancelar), on by default per ledger.
+- **Only the folder changed (was SQ5):** the user presses Receber; nothing is received by itself.
+- **Both changed (was SQ6):** "manter a minha" or "usar a da pasta", showing only the folder file's
+  modified time and the number of local changes; the ledger stays usable meanwhile.
+- **Backup retention (was SQ7):** 30 per kind, discarded versions included.
+- **Open password (was SQ8):** a received or restored ledger's open password applies from the next
+  open, with a notice.
+- **Folder that already holds a file (was SQ9):** another ledger's file is refused and points to
+  "Adicionar de uma pasta"; this ledger's file with no sync record here counts as both changed.
+
+No sync question is open.
 
 ## Changelog
 
@@ -346,3 +338,4 @@ follow (marked *pending SQn*) until the user decides.
 | 22/10/2026 | **M2 narrowed to OFX only.** One generic OFX importer with the Nubank export as reference format; Nubank CSV, Mercado Pago and Santander importers left out of M2 and reconsidered after real use. M2 backlog detailed in `backlog.md`. |
 | 23/10/2026 | **Tags only, one per tree** (M2-S11). The category concept, tag groups and exclusive groups are removed: everything is a tag; tags form trees; a split takes any number of tags but at most one per tree. "Uncategorized" becomes "has no tags". Replaces the 20/10/2026 groups/Category model. |
 | 23/10/2026 | **M2 done**: verified by the user with real files locally (Nubank OFX, Mercado Pago account statement CSV and card invoice PDF). **M3 detailed** in `backlog.md` (S1 to S9); sync open questions SQ1 to SQ9 added. |
+| 24/10/2026 | **Sync simplified (user decision):** manual Receber and Enviar of one encrypted file per ledger folder, no session lock, no manifest, no automatic sync, a both-changed choice without merge, and a prompt to send on close. SQ1 to SQ9 closed. |
