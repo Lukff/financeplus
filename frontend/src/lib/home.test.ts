@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { HomeAccountView } from "$bindings";
 import { hasNoAccounts, resultTone, untaggedAccount, untaggedLink } from "./home";
 
-const acc = (id: number, name: string): HomeAccountView => ({ id, name, group: "", subtype: "", balance: 0 });
+const acc = (id: number, name: string): HomeAccountView => ({ id, name, group: "", subtype: "", balance: 0, statement: null });
 
 describe("untaggedLink", () => {
   it("opens the register of the account with the most entries, filtered", () => {

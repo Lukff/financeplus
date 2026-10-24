@@ -597,6 +597,27 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
 | `budgets` | Month, `tag_id` (includes descendants), optional account filter, amount, rollover flag (unused in MVP) |
 | `meta` | Schema info, `ledger_id`, `display_name`, `change_counter`, `open_password_hash`; no sync state (that is machine-local, see *Sync*) |
 
+### Card statements as built *(M4-S1)*
+
+- A statement is named by its **closing month** (`YYYY-MM`) and holds (previous closing, closing]:
+  the day after the previous closing up to and including its own closing date; a purchase on the
+  closing day stays in the statement that closes that day. A closing or due day of 29 to 31 means the
+  last day of shorter months. The due date is the first due day after the computed closing (a due day
+  before the closing day falls in the next month).
+- `card_statements` rows hold only what an imported invoice stated (`closing_date`, optional
+  `due_date`; unique per card and closing month). They win over the computed dates and move the
+  neighboring periods. `importers.Commit` writes them when the file has a card invoice summary and the
+  account is a credit card; the statement shows "O banco fechou esta fatura em <data>" when the stated
+  closing differs from the computed one.
+- Totals: the sum of the card's posted splits whose transaction also has an Income or Expenses split
+  (purchases, refunds, fees), in the card's natural sign. A transfer into the card (a payment) and an
+  opening balance have no such split and never count. Forecast splits are summed apart
+  (`forecast`, `forecastCount`, `forecastUnknown`).
+- The open statement is the one whose closing date is today or later; previews list the months after
+  it that have forecasts (up to 12), closed statements the earlier months that have any transaction.
+- The Go core never reads the clock: services pass today's date (`CardService`, `HomeService` use an
+  injectable `now`), and the mock bindings read `window.__mockToday` when set.
+
 ### Forecast entries *(Proposed)*
 
 Scheduled and installment occurrences are stored as transactions with `status = 'forecast'`.
@@ -1369,3 +1390,4 @@ daily backups in M3.
 | 24/10/2026 | **Anticipated installments documented** (Nubank card OFX): installments at full value on the anticipation date plus separate "Desconto Antecipação" credits; synthetic fixture `nubank-card-anticipation.ofx` and a shape test added. Modeling in M4 not decided yet. |
 | 24/10/2026 | **Installment anticipation modeled (M4-S3, M4-S7):** each anticipated installment stays its own transaction at full value, dated the anticipation day (it moves from the future fatura to the current one); the bank's discount is a separate credit linked to the plan (`Despesa` counterpart, plan tags and payee), shown as "Desconto obtido"; imports match installments by marker with no date window. |
 | 24/10/2026 | **Recurrence engine built (M4-S4):** `internal/schedule`, see *Recurrence rules* (as built). |
+| 24/10/2026 | **Card statements built (M4-S1):** `card_statements` (migration `00011`), `internal/cards`, card days on accounts, `CardService`; see *Card statements as built*. |

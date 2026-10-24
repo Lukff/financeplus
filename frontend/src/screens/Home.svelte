@@ -7,7 +7,7 @@
   import type { HomeAccountView, HomeSummaryView } from "$bindings";
   import { accountIcon } from "$lib/accounts";
   import { errorMessage } from "$lib/errors";
-  import { formatBRL, formatCount, formatMonthLong } from "$lib/format";
+  import { formatBRL, formatCount, formatDate, formatMonthLong } from "$lib/format";
   import { hasNoAccounts, resultTone, untaggedAccount, untaggedLink } from "$lib/home";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
@@ -66,6 +66,9 @@
                 <span class="fp-acc-name">
                   <a class="link" href={`#${registerPath(account.id)}`} aria-label={m.home_open_register({ name: account.name })}>{account.name}</a>
                   {#if account.group}<small>{account.group}</small>{/if}
+                  {#if account.statement}
+                    <small data-testid="home-statement-{account.id}">{m.cards_home_open_statement({ amount: formatBRL(account.statement.total), date: formatDate(account.statement.due) })}</small>
+                  {/if}
                 </span>
                 <span class="fp-amount">{formatBRL(account.balance)}</span>
               </li>

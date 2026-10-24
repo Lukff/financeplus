@@ -84,7 +84,7 @@ describe("import history helpers", () => {
 
 const account = (over: Partial<AccountView>): AccountView => ({
   id: 1, parentId: 10, name: "Conta", type: "asset", subtype: "bank", placeholder: false, hidden: false,
-  closed: false, root: false, depth: 2, balance: 0, total: 0, ...over,
+  closed: false, root: false, depth: 2, closingDay: 0, dueDay: 0, balance: 0, total: 0, ...over,
 });
 
 const none: ImportPlanLine["payee"] = { source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: "", maskedDocument: "", bank: "" };

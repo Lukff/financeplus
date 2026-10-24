@@ -207,3 +207,28 @@ func nextDay(t *testing.T, date string) string {
 	}
 	return next
 }
+
+// The cycle rules agree with what the Mercado Pago invoice fixtures state (periods and due dates as
+// printed on the invoices): the period starts the day after the previous closing, a closing day
+// ends its own statement and the due date is the first due day after the closing.
+func TestCycleMatchesTheInvoiceFixtures(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		closing, due int
+		month        string
+		start, end   string
+		dueDate      string
+	}{
+		{"invoice closing 2026-03-27", 27, 6, "2026-03", "2026-02-28", "2026-03-27", "2026-04-06"},
+		{"invoice closing 2027-01-08", 8, 17, "2027-01", "2026-12-09", "2027-01-08", "2027-01-17"},
+	} {
+		cl := cal(c.closing, c.due, nil)
+		start, end := cl.Period(c.month)
+		if start != c.start || end != c.end || cl.Due(c.month) != c.dueDate {
+			t.Errorf("%s: %s..%s due %s", c.name, start, end, cl.Due(c.month))
+		}
+		if got, _ := cl.StatementOf(c.end); got != c.month {
+			t.Errorf("%s: the closing day is in %s", c.name, got)
+		}
+	}
+}

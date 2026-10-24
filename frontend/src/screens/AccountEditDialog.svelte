@@ -7,6 +7,7 @@
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
+  import CardDaysFields from "$lib/components/CardDaysFields.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import Select from "$lib/components/Select.svelte";
   import TextField from "$lib/components/TextField.svelte";
@@ -18,6 +19,8 @@
   let hidden = $state(false);
   let placeholder = $state(false);
   let closed = $state(false);
+  let closingDay = $state(0);
+  let dueDay = $state(0);
   let nameError = $state("");
   let formError = $state("");
   let deleteOpen = $state(false);
@@ -30,6 +33,8 @@
     hidden = account.hidden;
     placeholder = account.placeholder;
     closed = account.closed;
+    closingDay = account.closingDay;
+    dueDay = account.dueDay;
     nameError = "";
     formError = "";
   });
@@ -44,6 +49,8 @@
       .map((a) => ({ value: a.id, label: pathLabel(list, a.id) }));
   });
 
+  const isCard = $derived(account?.subtype === "credit_card");
+
   async function save() {
     if (!account) return;
     nameError = "";
@@ -55,6 +62,9 @@
       if (parentId !== account.parentId) await AccountService.Move(account.id, parentId);
       if (hidden !== account.hidden) await AccountService.SetHidden(account.id, hidden);
       if (placeholder !== account.placeholder) await AccountService.SetPlaceholder(account.id, placeholder);
+      if (isCard && (closingDay !== account.closingDay || dueDay !== account.dueDay)) {
+        await AccountService.SetCardSettings(account.id, closingDay, dueDay);
+      }
       if (closed !== account.closed) await AccountService.SetClosed(account.id, closed);
       await accountState.refresh();
       toasts.push({ title: m.toast_account_saved(), tone: "success" });
@@ -106,6 +116,10 @@
     autocomplete="off"
   />
   <Select label={m.account_edit_where_label()} options={parentOptions} bind:value={parentId} />
+
+  {#if isCard}
+    <CardDaysFields bind:closingDay bind:dueDay />
+  {/if}
 
   <div class="checks">
     <label class="fp-check"><input type="checkbox" bind:checked={hidden} />{m.account_edit_hidden()}</label>

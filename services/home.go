@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"financeplus/internal/bookkeeping"
+	"financeplus/internal/cards"
+	"financeplus/internal/db"
 	"financeplus/internal/ledgers"
 )
 
@@ -27,6 +29,15 @@ type HomeAccountView struct {
 	Group   string `json:"group"`
 	Subtype string `json:"subtype"`
 	Balance int64  `json:"balance"`
+	// Statement is the open fatura of a credit card with its cycle set; nil for everything else.
+	Statement *HomeStatementView `json:"statement"`
+}
+
+// HomeStatementView is the open fatura of a card on the Home summary.
+type HomeStatementView struct {
+	Total int64  `json:"total"`
+	Due   string `json:"due"` // YYYY-MM-DD
+	End   string `json:"end"` // closing date, YYYY-MM-DD
 }
 
 // HomeSummaryView is the Home summary. Amounts are int64 centavos; only posted entries count.
@@ -50,10 +61,16 @@ type HomeSummaryView struct {
 	UntaggedInAccount int   `json:"untaggedInAccount"`
 }
 
-func homeAccounts(in []bookkeeping.HomeAccount) []HomeAccountView {
+func homeAccounts(ctx context.Context, q db.Querier, in []bookkeeping.HomeAccount, today string) []HomeAccountView {
 	out := make([]HomeAccountView, len(in))
 	for i, a := range in {
 		out[i] = HomeAccountView{ID: a.ID, Name: a.Name, Group: a.Group, Subtype: a.Subtype, Balance: a.Balance}
+		if a.Subtype == "credit_card" {
+			// A card without a cycle (or any other trouble) simply shows no statement line.
+			if st, err := cards.OpenStatement(ctx, q, a.ID, today); err == nil {
+				out[i].Statement = &HomeStatementView{Total: st.Total, Due: st.Due, End: st.End}
+			}
+		}
 	}
 	return out
 }
@@ -64,12 +81,13 @@ func (s *HomeService) Summary() (HomeSummaryView, error) {
 	if err != nil {
 		return HomeSummaryView{}, err
 	}
-	h, err := bookkeeping.Home(context.Background(), conn, s.now().Format("2006-01-02"))
+	ctx, today := context.Background(), s.now().Format("2006-01-02")
+	h, err := bookkeeping.Home(ctx, conn, today)
 	if err != nil {
 		return HomeSummaryView{}, err
 	}
 	return HomeSummaryView{
-		Assets: homeAccounts(h.Assets), Liabilities: homeAccounts(h.Liabilities),
+		Assets: homeAccounts(ctx, conn, h.Assets, today), Liabilities: homeAccounts(ctx, conn, h.Liabilities, today),
 		AssetsTotal: h.AssetsTotal, LiabilitiesTotal: h.LiabilitiesTotal, NetWorth: h.NetWorth,
 		MonthStart: h.MonthStart, Today: h.Today, Income: h.Income, Expenses: h.Expenses, Result: h.Result,
 		UntaggedCount: h.UntaggedCount, UntaggedAccountID: h.UntaggedAccountID,

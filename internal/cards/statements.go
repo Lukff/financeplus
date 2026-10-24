@@ -114,6 +114,22 @@ func StatementFor(ctx context.Context, q db.Querier, accountID int64, month, tod
 	return c.build(ctx, q, accountID, month, today)
 }
 
+// OpenStatement returns just the open statement of a card as of `today`, for places that do not
+// need the whole overview (the Home summary).
+func OpenStatement(ctx context.Context, q db.Querier, accountID int64, today string) (Statement, error) {
+	c, err := LoadCalendar(ctx, q, accountID)
+	if err != nil {
+		return Statement{}, err
+	}
+	month, err := c.StatementOf(today)
+	if err != nil {
+		return Statement{}, err
+	}
+	st, err := c.build(ctx, q, accountID, month, today)
+	st.State = StateOpen
+	return st, err
+}
+
 // StatementsOverview returns a card's statements as of `today` (YYYY-MM-DD).
 func StatementsOverview(ctx context.Context, q db.Querier, accountID int64, today string) (Overview, error) {
 	c, err := LoadCalendar(ctx, q, accountID)

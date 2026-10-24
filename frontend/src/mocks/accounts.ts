@@ -1,6 +1,7 @@
 // A small in-memory port of the Go account rules (internal/bookkeeping/accounts.go), enough to run
 // the Accounts screen in a plain browser. One account tree per ledger, like the real thing.
 
+import { addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
 import { foldName } from "../lib/payees";
 import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
@@ -19,6 +20,11 @@ interface MockAccount {
   placeholder: boolean;
   hidden: boolean;
   closed: boolean;
+  /** A credit card's cycle days; 0 or absent when not set. */
+  closingDay?: number;
+  dueDay?: number;
+  /** Closing and due dates an imported invoice stated, by closing month. */
+  stated?: Record<string, { closing?: string; due?: string }>;
   /** Raw balance: debits positive, like the core's. */
   raw: number;
   entries: number;
@@ -74,6 +80,8 @@ interface NewAccountInput {
   kind: string;
   parentId: number;
   groupName: string;
+  closingDay?: number;
+  dueDay?: number;
   openingBalance: number;
   openingDate: string;
   openingDescription: string;
@@ -104,6 +112,11 @@ function cleanAccountName(name: string): string {
   if (!trimmed) fail("account_name_empty");
   if ([...trimmed].length > 80) fail("account_name_too_long", { max: 80 });
   return trimmed;
+}
+
+function checkCardDays(closingDay: number, dueDay: number) {
+  const day = (n: number) => Number.isInteger(n) && n >= 1 && n <= 31;
+  if (!day(closingDay) || !day(dueDay)) fail("card_settings_invalid", { closing_day: closingDay, due_day: dueDay });
 }
 
 function blank(over: Partial<MockAccount> & Pick<MockAccount, "id" | "parentId" | "name" | "type">): MockAccount {
@@ -178,6 +191,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
           id: a.id, parentId: a.parentId, name: a.name, type: a.type, subtype: a.subtype,
           placeholder: a.placeholder, hidden: a.hidden, closed: a.closed, root: a.parentId === 0, depth,
           balance: naturalSign(a.type, a.raw), total: naturalSign(a.type, total),
+          closingDay: a.closingDay ?? 0, dueDay: a.dueDay ?? 0,
         };
         return total;
       };
@@ -197,6 +211,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const name = cleanAccountName(input.name);
       const info = kindInfo[input.kind] ?? fail("unknown_account_kind", { kind: input.kind });
       const list = store();
+      if (input.closingDay || input.dueDay) {
+        if (input.kind !== "credit_card") fail("card_not_a_card");
+        checkCardDays(input.closingDay ?? 0, input.dueDay ?? 0);
+      }
       if (input.openingBalance !== 0 && info.type !== "asset" && info.type !== "liability") {
         fail("opening_balance_not_allowed", { type: info.type });
       }
@@ -225,6 +243,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (nameTaken([...list, ...created], parentId, name)) fail("account_name_taken", { name });
 
       const account = blank({ id: seq++, parentId, name, type: info.type, subtype: info.subtype });
+      if (input.closingDay) {
+        account.closingDay = input.closingDay;
+        account.dueDay = input.dueDay;
+      }
       if (input.openingBalance !== 0) {
         let equity = list.find((a) => a.type === "equity" && a.subtype === "opening_balances");
         if (!equity) {
@@ -245,6 +267,16 @@ export function createAccountBackend(ledgerId: () => string | null) {
       }
       list.push(...created, account);
       return ok(account.id);
+    },
+
+    SetCardSettings: (id: number, closingDay: number, dueDay: number) => {
+      const list = store();
+      if (closingDay !== 0 || dueDay !== 0) checkCardDays(closingDay, dueDay);
+      const account = editable(list, id);
+      if (account.subtype !== "credit_card") fail("card_not_a_card", { account_id: id });
+      account.closingDay = closingDay;
+      account.dueDay = dueDay;
+      return ok(undefined);
     },
 
     Rename: (id: number, name: string) => {
@@ -978,6 +1010,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
   };
 
   /** Same rules as bookkeeping.Home: posted figures only, natural signs, month to date. */
+  /** The open fatura of a card with its cycle set, for the Home summary; null for any other account. */
+  function homeStatement(a: MockAccount) {
+    if (a.subtype !== "credit_card" || !a.closingDay || !a.dueDay) return null;
+    const s = statementView(a.id, statementOf(cardCalendar(a.id), todayIso()), todayIso());
+    return { total: s.total, due: s.due, end: s.end };
+  }
+
   const HomeService = {
     Summary: () => {
       const list = store();
@@ -993,7 +1032,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
           const parent = list.find((p) => p.id === a.parentId);
           return {
             id: a.id, name: a.name, group: parent && parent.parentId !== 0 ? parent.name : "", subtype: a.subtype,
-            balance: naturalSign(a.type, a.raw), type: a.type,
+            balance: naturalSign(a.type, a.raw), type: a.type, statement: homeStatement(a),
           };
         })
         .sort((x, y) => x.group.localeCompare(y.group) || x.name.localeCompare(y.name) || x.id - y.id);
@@ -1228,5 +1267,82 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   });
 
-  return { AccountService, BatchService, EntryService, HomeService, ImportService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  const todayIso = () => {
+    const override = (globalThis as { __mockToday?: string }).__mockToday;
+    if (override) return override;
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  /** The card's cycle, or the errors the Go core answers with. */
+  function cardCalendar(accountId: number) {
+    const a = store().find((x) => x.id === accountId);
+    if (!a || a.subtype !== "credit_card") fail("card_not_a_card", { account_id: accountId });
+    if (!a.closingDay || !a.dueDay) fail("card_cycle_missing", { account_id: accountId });
+    return { closingDay: a.closingDay, dueDay: a.dueDay, actual: a.stated ?? {} };
+  }
+
+  /** The transactions with a split on the card, each with whether it is spending (has an Income/Expenses split). */
+  function cardTransactions(accountId: number) {
+    const list = store();
+    const type = (id: number) => list.find((a) => a.id === id)?.type;
+    return txs()
+      .map((t) => {
+        const split = t.splits.find((sp) => sp.accountId === accountId);
+        if (!split) return null;
+        const spending = t.splits.some((sp) => sp !== split && (type(sp.accountId) === "income" || type(sp.accountId) === "expense"));
+        return { tx: t, raw: split.raw, spending };
+      })
+      .filter((x): x is { tx: MockTx; raw: number; spending: boolean } => x !== null);
+  }
+
+  function statementView(accountId: number, month: string, today: string) {
+    const cal = cardCalendar(accountId);
+    const { start, end } = cardPeriod(cal, month);
+    const inside = cardTransactions(accountId).filter((x) => x.spending && x.tx.date >= start && x.tx.date <= end);
+    const computed = `${month}-${String(Math.min(cal.closingDay, new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate())).padStart(2, "0")}`;
+    const statedClosing = cal.actual[month]?.closing ?? "";
+    return {
+      month, start, end, due: cardDue(cal, month), state: end >= today ? "open" : "closed",
+      total: -inside.reduce((sum, x) => sum + x.raw, 0), forecast: 0, forecastCount: 0, forecastUnknown: 0,
+      postedCount: inside.length,
+      bankClosing: statedClosing && statedClosing !== computed ? statedClosing : "",
+      daysLeft: Math.round((Date.parse(end) - Date.parse(today)) / 86_400_000),
+    };
+  }
+
+  const CardService = {
+    Statements: (accountId: number) => {
+      const cal = cardCalendar(accountId);
+      const today = todayIso();
+      const openMonth = statementOf(cal, today);
+      const open = { ...statementView(accountId, openMonth, today), state: "open" };
+      const all = cardTransactions(accountId);
+      const closed: ReturnType<typeof statementView>[] = [];
+      if (all.length) {
+        const first = statementOf(cal, all.map((x) => x.tx.date).sort()[0]);
+        for (let m = addMonths(openMonth, -1); m >= first; m = addMonths(m, -1)) {
+          const view = statementView(accountId, m, today);
+          if (view.postedCount > 0) closed.push(view);
+        }
+      }
+      return ok({ accountId, closingDay: cal.closingDay, dueDay: cal.dueDay, open, future: [], closed });
+    },
+
+    StatementRows: (accountId: number, month: string) => {
+      const cal = cardCalendar(accountId);
+      const { start, end } = cardPeriod(cal, month);
+      const rows = cardTransactions(accountId)
+        .filter((x) => x.tx.date >= start && x.tx.date <= end)
+        .sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.tx.time.localeCompare(b.tx.time) || a.tx.id - b.tx.id)
+        .map((x) => ({
+          transactionId: x.tx.id, date: x.tx.date, time: x.tx.time, description: x.tx.description,
+          payee: payees.ref(x.tx.payeeId)?.name ?? "", amount: -x.raw, forecast: false, payment: !x.spending,
+        }));
+      return ok(rows);
+    },
+  };
+
+  return { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

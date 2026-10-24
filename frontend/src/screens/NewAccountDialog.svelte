@@ -7,6 +7,7 @@
   import { toNatural, type OpeningDirection } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
+  import CardDaysFields from "$lib/components/CardDaysFields.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import OpeningDirectionField from "$lib/components/OpeningDirection.svelte";
@@ -20,6 +21,8 @@
   let kind = $state(kinds[0].id);
   let name = $state("");
   let parentId = $state(SUGGESTED);
+  let closingDay = $state(0);
+  let dueDay = $state(0);
   let opening = $state<number | null>(null);
   let openingDirection = $state<OpeningDirection>("usual");
   let openingDate = $state(today());
@@ -36,6 +39,8 @@
     kind = kinds[0].id;
     name = "";
     parentId = SUGGESTED;
+    closingDay = 0;
+    dueDay = 0;
     opening = null;
     openingDirection = "usual";
     openingDate = today();
@@ -92,6 +97,8 @@
         kind,
         parentId,
         groupName: suggestion?.groupKey ? groupName(suggestion.groupKey) : "",
+        closingDay: kind === "credit_card" ? closingDay : 0,
+        dueDay: kind === "credit_card" ? dueDay : 0,
         openingBalance: canOpen ? toNatural(opening, openingDirection) : 0,
         openingDate,
         openingDescription: m.account_opening_description(),
@@ -139,6 +146,10 @@
   />
 
   <Select label={m.account_new_where_label()} options={whereOptions} bind:value={parentId} />
+
+  {#if kind === "credit_card"}
+    <CardDaysFields bind:closingDay bind:dueDay />
+  {/if}
 
   {#if kindInfo.type === "income"}
     <p class="fp-hint note">{m.accounts_categories_hint()}</p>

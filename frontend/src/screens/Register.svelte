@@ -7,6 +7,7 @@
   import Info from "@lucide/svelte/icons/info";
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Lock from "@lucide/svelte/icons/lock";
+  import CreditCard from "@lucide/svelte/icons/credit-card";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
@@ -14,6 +15,7 @@
   import { AccountService, BatchService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
   import type { RegisterEntry, RegisterQuery } from "$bindings";
   import { displayName } from "$lib/accounts";
+  import { statementsPath } from "$lib/cards";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
@@ -596,6 +598,9 @@
     </div>
     {#if account}
       <span class="head-actions">
+        {#if account.subtype === "credit_card"}
+          <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}>{m.cards_open_faturas()}</Button>
+        {/if}
         {#if adjustable}
           <Button variant="secondary" icon={Flag} onclick={() => (openingOpen = true)}>{m.opening_adjust()}</Button>
         {/if}

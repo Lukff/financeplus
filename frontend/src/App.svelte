@@ -5,6 +5,7 @@
   import { AppService } from "$bindings";
   import { onQuitRequested } from "$lib/appClose";
   import { closeGuard } from "$lib/closeGuard.svelte";
+  import { isStatementsPath } from "$lib/cards";
   import { accountIdFromPath, registerLinkFromPath } from "$lib/register";
   import { routes } from "$lib/routes";
   import { router } from "$lib/router.svelte";
@@ -26,6 +27,7 @@
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
+  import Statements from "./screens/Statements.svelte";
   import Payees from "./screens/Payees.svelte";
   import Settings from "./screens/Settings.svelte";
   import Sync from "./screens/Sync.svelte";
@@ -155,7 +157,11 @@
         {#if registerId !== null}
           <!-- A new link (another filter) opens a fresh register. -->
           {#key router.path}
+            {#if isStatementsPath(router.path)}
+              <Statements accountId={registerId} />
+            {:else}
             <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} />
+            {/if}
           {/key}
         {:else}
           <Accounts />

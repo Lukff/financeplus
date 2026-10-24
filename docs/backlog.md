@@ -563,34 +563,35 @@ silently.
 know what the open fatura holds and what is coming.
 
 **Acceptance criteria**
-- [ ] Card account creation and edit ask "Fecha dia" and "Vence dia" (1 to 31; 29 to 31 mean the
+- [x] Card account creation and edit ask "Fecha dia" and "Vence dia" (1 to 31; 29 to 31 mean the
       last day in shorter months). The card-form gap noted in M1-S5 closes here. A card without
       them still works but shows `card_cycle_missing` where a fatura is needed.
-- [ ] `internal/cards`: pure cycle math. For a card and a date, the statement it belongs to:
+- [x] `internal/cards`: pure cycle math. For a card and a date, the statement it belongs to:
       period = (previous closing, closing]; a purchase on the closing day goes in that fatura
       (my call, checked against the Nubank OFX and Mercado Pago invoice fixtures and revised if
       they disagree). The due date is the first due day after the closing. Table-driven tests:
       days 29, 30 and 31 in February and 30-day months, leap year, year change, due day before the
       closing day (due next month), purchase on the closing day and on the first day, invalid
       settings.
-- [ ] Statement membership is **derived from the transaction date**, not stored (the sketch's
+- [x] Statement membership is **derived from the transaction date**, not stored (the sketch's
       `transactions.statement_id` is dropped; `technical-decisions.md` is updated). `card_statements`
       holds only what cannot be derived: the **actual** closing and due dates when an imported
       invoice states them (they win over the computed ones and shift the neighboring periods) and
       the payment link (S2). Rows are created lazily.
-- [ ] Statement states: **aberta** (closing in the future), **fechada** (closed, not fully paid) and
+- [x] Statement states: **aberta** (closing in the future), **fechada** (closed, not fully paid) and
       **paga** (S2). Total = sum of posted card splits in the period (purchases minus refunds;
       payments are not part of it). Open and future faturas also show the "Previsto" figure (the
       forecast rows, separate from the total).
-- [ ] Card screen: the card's register gains a "Faturas" tab (`#/contas/<id>?aba=faturas`): the open
+- [x] Card screen: the card's register header gets a "Faturas" button that opens `#/contas/<id>?aba=faturas`
+      (a screen of its own with a back button, instead of a tab strip over the register): the open
       fatura first with total, closing and due dates and days left, then the future ones (previews,
       up to 12 months) and the closed ones, newest first; opening a fatura lists its transactions
       with the register's columns, "Previsto" rows marked.
-- [ ] Home shows, per card with settings, the open fatura total and due date.
-- [ ] An imported card invoice (M2-S13) that states closing and due dates records them in
+- [x] Home shows, per card with settings, the open fatura total and due date.
+- [x] An imported card invoice (M2-S13) that states closing and due dates records them in
       `card_statements`; when they differ from the computed ones, the fatura says so ("O banco
       fechou esta fatura dia X"); no transaction is moved by it.
-- [ ] Go tests: cycle math table, derived membership, total excluding payments and forecasts, actual
+- [x] Go tests: cycle math table, derived membership, total excluding payments and forecasts, actual
       dates overriding computed ones, ledger isolation. Mock bindings and Playwright: set a card's
       days, the Faturas tab with open, future and closed faturas, a card without settings.
 
@@ -1043,3 +1044,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 24/10/2026 | **M4-S3 and M4-S7 updated for anticipated installments (user decision):** installments stay one transaction each, at full value on the anticipation date; the discount is a separate credit linked to the plan; imports match installments by marker without a date window and propose the discount per plan. Fixture `nubank-card-anticipation.ofx` added earlier. | Docs only; nothing built or verified. |
 | 24/10/2026 | **M4-S4 recurrence engine done.** `internal/schedule`: typed `Rule` (day part any / list / every N days / weekdays / nth weekdays; month part all / list / every N months), validation with `rule_invalid` (field) and `rule_unsupported_combination`, `Between(after, through)` and `Next(after)` over `YYYY-MM-DD` strings, end condition (`Start`, `Until`, `Count`), anchors for the interval parts, JSON with unknown fields refused, and the textual `dia mês` form with round-trip. The finances-core catalog is ported case by case (including the cases that were `todo` there, values checked by hand) plus leap day, `-1`, five-Friday months, anchors in the future and end after N across a year change. | Go tests only (`go test ./internal/schedule`); no schema or UI in this story. |
 | 24/10/2026 | **T1 recorded:** a technical task to strengthen the validation pipeline (static analysis, complexity, security, project-invariant checks, one `task verify`). Not detailed or started. | Docs only. |
+| 24/10/2026 | **M4-S1 card settings and statements done (not yet checked in the real window).** Migration `00011` (`card_statements`: only the dates an invoice stated), `internal/cards` (pure cycle math: closing day clamped to the month, a purchase on the closing day stays in that statement, due date = first due day after the closing, stated dates win and shift the neighbors; `StatementsOverview`, `OpenStatement`, `StatementRows`), card days in account create/edit (`bookkeeping.SetCardSettings`, `NewAccount.ClosingDay/DueDay`), `CardService` (`Statements`, `StatementRows`), Home line with the open fatura, the Faturas screen with a dialog to set the days, and `importers.Commit` recording the closing and due dates of an imported card invoice. Totals count only card splits whose transaction has an Income/Expenses split, so payments never count; forecasts are kept apart. Cycle rules checked against the Mercado Pago invoice fixtures (periods and due dates); the Nubank OFX has no closing date to check. | Go tests (cycle table, derived membership, totals, forecast apart, stated dates, services end to end, Home line, invoice import), Vitest for the mock cycle port, Playwright on mock bindings (`cards.spec.ts`). Not checked: the real Wails window, and forecast rows (no producer until M4-S3/S6). |

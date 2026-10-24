@@ -140,7 +140,7 @@ export const { SyncService } = createSyncBackend(
     return added;
   },
 );
-export const { AccountService, BatchService, EntryService, HomeService, ImportService, PayeeService, ReconcileService, RegisterService, ReviewService, RuleService, TagService, TransactionService } = backend;
+export const { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, PayeeService, ReconcileService, RegisterService, ReviewService, RuleService, TagService, TransactionService } = backend;
 
 export const AppService = {
   Version: () => ok("mock"),
