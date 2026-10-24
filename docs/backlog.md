@@ -534,7 +534,7 @@ what to do next.
 **Typed errors (stable codes, params):** `card_not_a_card`, `card_cycle_missing` (card has no
 closing or due day), `statement_not_found`, `statement_payment_account_invalid`,
 `installment_count_invalid` (`min`, `max`), `installment_amount_invalid`,
-`installment_plan_not_found`, `installment_plan_has_posted` (realized installments cannot be
+`installment_plan_not_found`, `installment_plan_invalid_selection`, `installment_plan_has_posted` (realized installments cannot be
 rewritten), `rule_invalid` (`field`), `rule_unsupported_combination` (every N days with a month
 restriction), `schedule_not_found`, `schedule_has_no_splits`, `forecast_not_found`,
 `forecast_not_forecast`, `holiday_duplicate`, `holiday_date_invalid`. Each has a PT-BR message and
@@ -652,6 +652,19 @@ installment in its future fatura, **so that** I know my commitments months ahead
       "3/10", "PARC 03/10" give (`n`, `count`) on the line; the marker leaves the cleaned payee name
       as today and the raw description is untouched. Table-driven tests with the real formats of
       the Nubank OFX and Mercado Pago fixtures.
+- [ ] **Installments stay related** through `installment_plan_id` (each transaction knows its plan
+      and its number `n`; the plan knows its installments), visible everywhere a row appears: the
+      register and fatura rows carry the "3 de 10" badge, whose click opens the plan; the details
+      panel gets a "Parcelas desta compra" section listing every installment (number, date, fatura,
+      amount, realizada or prevista) with each one opening its own details; the register filter gets
+      "Compra parcelada" (pick a plan) to see only its installments.
+- [ ] **Group existing transactions into a plan** ("Agrupar como parcelas", from a selection of 2 or
+      more card transactions, for example installments already imported before any plan existed):
+      confirms the order, count and total, assigns `installment_plan_id` and `n`, and offers to
+      create the remaining installments as forecasts. Refused (`installment_plan_invalid_selection`)
+      for forecast rows, different cards or transactions already in a plan. "Tirar da compra
+      parcelada" detaches one transaction without deleting it (plan total and count are recomputed
+      over what is left, shown for confirmation).
 - [ ] Plan screen from a row: "Parcela 3 de 10" badge, the remaining installments with their fatura,
       amount paid so far and left. Editing future installments (amount, tags, payee) applies to one
       or to "esta e as próximas"; changing the count or total regenerates only the forecast
@@ -663,7 +676,7 @@ installment in its future fatura, **so that** I know my commitments months ahead
 - [ ] Go tests: total split with remainder, dates across a year change and short months, first
       posted or forecast by date, regenerate, cancel, edit this and following, integrity (each
       plan's installments sum to its total), no forecast in balances. Mock bindings and Playwright:
-      create (total and per installment), see previews, edit the following, cancel.
+      create (total and per installment), see previews, open the plan from a badge and the details panel, group imported installments, detach one, edit the following, cancel.
 
 **Out of scope:** matching the imported installment to its forecast (S7), advance payment of
 installments, interest-bearing installments (the user records the extra cost as an expense), plans
