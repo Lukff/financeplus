@@ -911,6 +911,42 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 
 ---
 
+## Technical tasks (not tied to a milestone)
+
+- **T1: Strengthen the validation pipeline** (requested 24/10/2026; to be detailed with acceptance
+  criteria before it starts). Today the checks are `go vet`, `go test`, the Vitest suite, the
+  frontend type check and Playwright (`task test`, `task check`, `task e2e`). To add, all runnable
+  locally with one task and repeatable in CI later:
+  - **Static analysis (Go):** `staticcheck` or `golangci-lint` with a pinned, small rule set
+    (errcheck, ineffassign, unused, gosimple, `sqlclosecheck`/`rowserrcheck` for the hand-written
+    SQL), `gofmt`/`goimports` check, and `go mod tidy`/`verify` drift check.
+  - **Static analysis (frontend):** ESLint with the Svelte 5 plugin (the runes-only rule of
+    `AGENTS.md` enforced, no legacy `export let`, `$:` or stores for local state) and Prettier check;
+    flag hardcoded UI strings outside Paraglide and unused i18n keys.
+  - **Complexity and size:** cyclomatic and cognitive complexity limits (`gocyclo`/`gocognit` or
+    the linter's equivalents; thresholds set from today's code so the gate starts green and only
+    ratchets down), duplicate-code detection (`dupl`/`jscpd`) and a file-length warning.
+  - **Security:** `govulncheck` (Go dependencies), `npm audit` for the frontend (production deps),
+    `gosec` for the Go code (SQL built by string concatenation, weak crypto, file permissions),
+    secret scanning (`gitleaks`) and a guard that no real statement, ledger database, snapshot or
+    backup is staged (the privacy rule in `AGENTS.md`: `*.db`, `*.age`, `local/`, real `*.ofx`).
+  - **Project invariants as checks:** a test or script that fails when a migration already applied
+    is edited (hash of the shipped migration files), when a `ledger_id` column or a global
+    `*sql.DB` appears, when a service returns user-facing text instead of `{code, params}`, or when
+    a `Co-Authored-By`/attribution line is in a commit message.
+  - **Tests as a gate:** race detector (`go test -race`) on the packages that use goroutines,
+    coverage report per package with a floor that only goes up, and Playwright on the bundled
+    Chromium only (never a branded browser, see `AGENTS.md`).
+  - **Wiring:** one `task verify` that runs everything in a sensible order and stops at the first
+    failure, a pre-commit hook for the fast subset (format, vet, lint, unit tests) and, once the
+    repository has a remote runner, the same task in CI. Decide which checks block a commit and
+    which only report. Record the chosen tools and versions in `technical-decisions.md` (new
+    dependencies need justification there).
+  - **Out of scope:** changing application behavior; fixing every finding at once (findings are
+    triaged: fix, suppress with a written reason, or lower the rule).
+
+---
+
 ## Ideas (not committed)
 
 - One-time import of history from GnuCash.
@@ -1006,3 +1042,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 24/10/2026 | **M4 detailed (S1 to S8) with acceptance criteria.** User decision: each installment is its own transaction in the fatura it is billed in. Builder's calls recorded in the story text (closing-day rule, 12-month forecast horizon, matching windows and tolerance, Carnival setting, `statement_id` dropped in favor of date-derived membership). | Docs only; nothing built or verified. |
 | 24/10/2026 | **M4-S3 and M4-S7 updated for anticipated installments (user decision):** installments stay one transaction each, at full value on the anticipation date; the discount is a separate credit linked to the plan; imports match installments by marker without a date window and propose the discount per plan. Fixture `nubank-card-anticipation.ofx` added earlier. | Docs only; nothing built or verified. |
 | 24/10/2026 | **M4-S4 recurrence engine done.** `internal/schedule`: typed `Rule` (day part any / list / every N days / weekdays / nth weekdays; month part all / list / every N months), validation with `rule_invalid` (field) and `rule_unsupported_combination`, `Between(after, through)` and `Next(after)` over `YYYY-MM-DD` strings, end condition (`Start`, `Until`, `Count`), anchors for the interval parts, JSON with unknown fields refused, and the textual `dia mês` form with round-trip. The finances-core catalog is ported case by case (including the cases that were `todo` there, values checked by hand) plus leap day, `-1`, five-Friday months, anchors in the future and end after N across a year change. | Go tests only (`go test ./internal/schedule`); no schema or UI in this story. |
+| 24/10/2026 | **T1 recorded:** a technical task to strengthen the validation pipeline (static analysis, complexity, security, project-invariant checks, one `task verify`). Not detailed or started. | Docs only. |
