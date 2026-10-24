@@ -13,7 +13,7 @@ budgets, recurrences, credit card statements/installments, dashboards.
 - `docs/project.md`: scope, concepts, feature areas, milestones, open questions.
 - `docs/technical-decisions.md`: technology choices and data model. Do not silently contradict;
   if a choice needs to change, propose updating the document (with a changelog row).
-- `docs/backlog.md`: stories by milestone, acceptance criteria, progress log.
+- `docs/backlog.md`: current and upcoming milestones, progress log; finished milestones are archived one file each in `docs/backlog/`.
 - **Design system "FinancePlus Pomar"** (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ),
   vendored in `frontend/src/lib/design/`: tokens, components, and content rules for amounts,
   statuses, density, and data viz. UI work follows it; do not invent colors, sizes, or badge
