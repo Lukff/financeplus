@@ -37,6 +37,7 @@ export const routes: readonly Route[] = [
 /** Screens outside the sidebar (and its Ctrl+N shortcuts): reached from a chip or a link. */
 const hiddenRoutes: readonly Route[] = [
   { id: "sync", path: "/sincronizacao", icon: RefreshCw, label: () => m.sync_title(), layout: "wide" },
+  { id: "sync", path: "/sincronizacao/escolher", icon: RefreshCw, label: () => m.sync_choice_title(), layout: "wide" },
 ];
 
 export const defaultRoute = routes[0];

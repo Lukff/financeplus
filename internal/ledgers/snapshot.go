@@ -37,7 +37,7 @@ func (s *Session) Snapshot(ctx context.Context, kind string) (string, error) {
 	if err := db.Backup(ctx, s.conn, path); err != nil {
 		return "", err
 	}
-	if err := pruneSnapshots(dir, kind, SnapshotKeep); err != nil {
+	if err := pruneSnapshots(dir, kind, ".db", SnapshotKeep); err != nil {
 		return "", err
 	}
 	return path, nil
@@ -45,12 +45,12 @@ func (s *Session) Snapshot(ctx context.Context, kind string) (string, error) {
 
 // pruneSnapshots removes the oldest snapshots of a kind beyond keep. Names start with a sortable
 // UTC timestamp, so name order is age order.
-func pruneSnapshots(dir, kind string, keep int) error {
+func pruneSnapshots(dir, kind, ext string, keep int) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return fmt.Errorf("list snapshots: %w", err)
 	}
-	suffix := "-" + kind + ".db"
+	suffix := "-" + kind + ext
 	var names []string
 	for _, e := range entries {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), suffix) {

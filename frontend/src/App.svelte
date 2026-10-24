@@ -25,6 +25,7 @@
   import Payees from "./screens/Payees.svelte";
   import Settings from "./screens/Settings.svelte";
   import Sync from "./screens/Sync.svelte";
+  import SyncChoice from "./screens/SyncChoice.svelte";
   import Tags from "./screens/Tags.svelte";
   import TransactionDetailsDialog from "./screens/TransactionDetailsDialog.svelte";
 
@@ -160,7 +161,11 @@
       {:else if route?.id === "settings"}
         <Settings />
       {:else if route?.id === "sync"}
-        <Sync />
+        {#if router.path === "/sincronizacao/escolher"}
+          <SyncChoice />
+        {:else}
+          <Sync />
+        {/if}
       {:else if route}
         {#key route.id}
           <Placeholder {route} />

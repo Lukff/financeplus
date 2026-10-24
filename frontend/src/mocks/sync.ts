@@ -34,6 +34,8 @@ interface Hook {
   remoteName?: string;
   /** The open password differs inside the folder file. */
   remotePasswordChanged?: boolean;
+  /** Bump to simulate the folder file changing while the choice screen is open. */
+  remoteVersion?: number;
 }
 
 interface Config extends Required<Hook> {
@@ -123,6 +125,7 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
                 remoteFault: "",
                 remoteName: "",
                 remotePasswordChanged: false,
+                remoteVersion: 1,
               },
         );
         return ok(status(configs.get(id)));
@@ -151,6 +154,32 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
         if (c.remoteFault === "schema_too_new") fail("sync_schema_too_new", { found: 99, supported: 10 });
         if (c.remoteFault === "mismatch") fail("sync_ledger_mismatch");
         if (c.remoteFault === "corrupt") fail("sync_remote_corrupt", { count: 2 });
+        const passwordChanged = c.remotePasswordChanged;
+        Object.assign(c, { syncedHere: true, localChanges: 0, remote: "same", lastSyncAt: new Date().toISOString() });
+        if (c.remoteName) onReceived(c.remoteName);
+        return ok({ outcome: "received", passwordChanged, status: status(c) });
+      },
+      Choice: () => {
+        const c = configs.get(open()) ?? fail("sync_not_configured");
+        if (status(c).state !== "both_changed") fail("sync_remote_changed_again");
+        return ok({
+          remoteModifiedAt: c.remoteModifiedAt,
+          localChanges: c.syncedHere ? c.localChanges : 0,
+          neverSyncedHere: !c.syncedHere,
+          remoteHash: `v${c.remoteVersion}`,
+        });
+      },
+      KeepMine: (passphrase: string, remoteHash: string) => {
+        const c = configs.get(open()) ?? fail("sync_not_configured");
+        if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`) fail("sync_remote_changed_again");
+        if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
+        Object.assign(c, { passphrase, remote: "same", syncedHere: true, localChanges: 0, lastSyncAt: new Date().toISOString() });
+        return ok({ outcome: "sent", status: status(c) });
+      },
+      UseFolder: (passphrase: string, remoteHash: string) => {
+        const c = configs.get(open()) ?? fail("sync_not_configured");
+        if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`) fail("sync_remote_changed_again");
+        if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
         const passwordChanged = c.remotePasswordChanged;
         Object.assign(c, { syncedHere: true, localChanges: 0, remote: "same", lastSyncAt: new Date().toISOString() });
         if (c.remoteName) onReceived(c.remoteName);

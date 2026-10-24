@@ -73,6 +73,18 @@ func CheckPassphrase(passphrase string) error {
 // Any failure leaves the folder file and the stored state as they were and removes this send's
 // temporary files.
 func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing bool) (Outcome, error) {
+	return s.send(ctx, passphrase, confirmMissing, sendOpts{})
+}
+
+// sendOpts are the extras of "Manter a minha": a send that replaces a folder file this computer
+// never received.
+type sendOpts struct {
+	// replaceHash, when set, allows sending in both_changed and is the hash of the folder file the
+	// user chose to set aside; a different file at the rename is sync_remote_changed_again.
+	replaceHash string
+}
+
+func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing bool, o sendOpts) (Outcome, error) {
 	e, err := s.current()
 	if err != nil {
 		return "", err
@@ -88,6 +100,14 @@ func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing boo
 	if err != nil {
 		return "", err
 	}
+	if o.replaceHash != "" {
+		if status.State != StateBothChanged {
+			return "", ErrRemoteChangedAgain
+		}
+		if h, _, err := hashFile(filepath.Join(st.Folder, FileName(e.ID))); err != nil || h != o.replaceHash {
+			return "", ErrRemoteChangedAgain
+		}
+	}
 	switch status.State {
 	case StateFolderUnavail:
 		return "", ErrFolderUnavailable
@@ -96,8 +116,13 @@ func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing boo
 	case StateRemoteChanged:
 		return "", ErrRemoteChanged
 	case StateBothChanged:
-		return "", ErrBothChanged
+		if o.replaceHash == "" {
+			return "", ErrBothChanged
+		}
 	case StateInSync:
+		if o.replaceHash != "" {
+			return "", ErrRemoteChangedAgain
+		}
 		return OutcomeInSync, nil
 	case StateRemoteMissing:
 		if !confirmMissing {
@@ -107,13 +132,25 @@ func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing boo
 
 	target := filepath.Join(st.Folder, FileName(e.ID))
 	// local_changes is the only state that already has this ledger's file in the folder.
-	hasRemote := status.State == StateLocalChanges
+	hasRemote := status.State == StateLocalChanges || o.replaceHash != ""
 	if hasRemote {
-		if err := checkAgainstFile(target, passphrase); err != nil {
+		err := checkAgainstFile(target, passphrase)
+		switch {
+		case err == nil:
+		case o.replaceHash != "" && errors.Is(err, ErrRemoteCorrupt):
+			// The file being set aside does not even open: whatever is typed becomes the new passphrase.
+			if err := CheckPassphrase(passphrase); err != nil {
+				return "", err
+			}
+		default:
 			return "", err
 		}
 	} else if err := CheckPassphrase(passphrase); err != nil {
 		return "", err
+	}
+	expected := st.SyncedRemoteHash
+	if o.replaceHash != "" {
+		expected = o.replaceHash
 	}
 
 	s.removeOldPartials(st.Folder, FileName(e.ID))
@@ -145,7 +182,10 @@ func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing boo
 	}
 	cur, _, hashErr := hashFile(target)
 	switch {
-	case hasRemote && (hashErr != nil || cur != st.SyncedRemoteHash):
+	case hasRemote && (hashErr != nil || cur != expected):
+		if o.replaceHash != "" {
+			return "", ErrRemoteChangedAgain
+		}
 		return "", ErrRemoteChanged
 	case !hasRemote && hashErr == nil:
 		return "", ErrRemoteChanged

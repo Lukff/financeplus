@@ -75,6 +75,9 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) 
 	if err != nil {
 		return ReceiveResult{}, err
 	}
+	if o.expectHash != "" && status.State != StateBothChanged {
+		return ReceiveResult{}, ErrRemoteChangedAgain // the screen that asked is out of date
+	}
 	switch status.State {
 	case StateFolderUnavail:
 		return ReceiveResult{}, ErrFolderUnavailable

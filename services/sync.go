@@ -138,3 +138,58 @@ func (s *SyncService) Receive(passphrase string) (SyncReceiveResult, error) {
 	}
 	return SyncReceiveResult{Outcome: string(res.Outcome), PasswordChanged: res.PasswordChanged, Status: st}, nil
 }
+
+// SyncChoice is what the user sees when the livro changed here and in the folder. RemoteHash goes
+// back with the choice, which is refused if the folder file is not that one any more.
+type SyncChoice struct {
+	// RemoteModifiedAt is when the folder file was last modified (RFC 3339 UTC), information only.
+	RemoteModifiedAt string `json:"remoteModifiedAt"`
+	// LocalChanges is how many changes were saved here since the last sync.
+	LocalChanges int64 `json:"localChanges"`
+	// NeverSyncedHere: this computer never synced this livro with this folder.
+	NeverSyncedHere bool   `json:"neverSyncedHere"`
+	RemoteHash      string `json:"remoteHash"`
+}
+
+// Choice describes the situation of a livro that changed on both sides. Outside it, it fails with
+// sync_remote_changed_again.
+func (s *SyncService) Choice() (SyncChoice, error) {
+	c, err := s.syncer.Choice(context.Background())
+	if err != nil {
+		return SyncChoice{}, err
+	}
+	return SyncChoice{
+		RemoteModifiedAt: utc(c.RemoteModifiedAt),
+		LocalChanges:     c.LocalChanges,
+		NeverSyncedHere:  c.NeverSyncedHere,
+		RemoteHash:       c.RemoteHash,
+	}, nil
+}
+
+// KeepMine sets the folder's version aside (kept in the livro's backups) and sends this computer's.
+// remoteHash is the folder file the user decided about.
+func (s *SyncService) KeepMine(passphrase, remoteHash string) (SyncSendResult, error) {
+	outcome, err := s.syncer.KeepMine(context.Background(), passphrase, remoteHash)
+	if err != nil {
+		return SyncSendResult{}, err
+	}
+	st, err := s.Status()
+	if err != nil {
+		return SyncSendResult{}, err
+	}
+	return SyncSendResult{Outcome: string(outcome), Status: st}, nil
+}
+
+// UseFolder sets this computer's version aside (kept in the livro's backups) and receives the
+// folder's, with every check of a normal receive.
+func (s *SyncService) UseFolder(passphrase, remoteHash string) (SyncReceiveResult, error) {
+	res, err := s.syncer.UseFolder(context.Background(), passphrase, remoteHash)
+	if err != nil {
+		return SyncReceiveResult{}, err
+	}
+	st, err := s.Status()
+	if err != nil {
+		return SyncReceiveResult{}, err
+	}
+	return SyncReceiveResult{Outcome: string(res.Outcome), PasswordChanged: res.PasswordChanged, Status: st}, nil
+}

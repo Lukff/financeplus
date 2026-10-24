@@ -21,6 +21,7 @@ class Router {
 
   go(path: string) {
     window.location.hash = path;
+    this.path = path; // now, not on the hashchange event: callers navigate and then keep working
   }
 }
 

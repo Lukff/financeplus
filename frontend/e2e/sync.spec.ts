@@ -6,6 +6,8 @@ type Hook = {
   remoteName?: string;
   remotePasswordChanged?: boolean;
   passphrase?: string;
+  remoteVersion?: number;
+  remoteModifiedAt?: string;
   remote?: "none" | "same" | "different" | "other-ledger";
   folderGone?: boolean;
   localChanges?: number;
@@ -332,4 +334,100 @@ test("receiving with local changes is refused with the reason", async ({ page })
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Receber" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Este computador tem alterações que ainda não foram enviadas. Envie primeiro.");
+});
+
+// ---------- M3-S4: both changed ----------
+
+async function bothChanged(page: Page, hook: Hook = {}) {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await setMock(page, { syncedHere: true, remote: "different", localChanges: 3, passphrase: PASS, remoteModifiedAt: "2026-10-22T14:30:00Z", ...hook });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Mudou nos dois lados");
+}
+
+test("in both-changed, Enviar and Receber open the choice screen with only what is certain", async ({ page }) => {
+  await bothChanged(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Mudou nos dois lados", level: 1 })).toBeVisible();
+  await expect(page.getByText("O FinancePlus não junta as duas versões.")).toBeVisible();
+  await expect(page.getByTestId("choice-local")).toHaveText("Alterações salvas desde a última sincronização: 3");
+  await expect(page.getByTestId("choice-remote-modified")).not.toBeEmpty();
+
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("heading", { name: "Sincronização", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Receber", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Mudou nos dois lados", level: 1 })).toBeVisible();
+});
+
+test("a livro never synced with this folder says so on the choice screen", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/meu");
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(page.getByTestId("choice-local")).toHaveText("Este computador ainda não sincronizou este livro com esta pasta.");
+});
+
+test("Manter a minha asks for confirmation naming what is set aside, then sends", async ({ page }) => {
+  await bothChanged(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await page.getByRole("button", { name: "Manter a minha" }).click();
+  const dialog = page.getByRole("dialog", { name: "Manter a sua versão?" });
+  await expect(dialog).toContainText("A versão que está na pasta (modificada em");
+  await expect(dialog).toContainText("fica guardada nas cópias de segurança deste livro");
+
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill("frase errada 000");
+  await dialog.getByRole("button", { name: "Manter a minha" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha");
+
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Manter a minha" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sua versão foi enviada" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sincronização", level: 1 })).toBeVisible();
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("Usar a da pasta asks for confirmation, receives and the data on screen changes", async ({ page }) => {
+  await bothChanged(page, { remoteName: "Pessoal (da pasta)" });
+  await page.getByRole("button", { name: "Receber", exact: true }).click();
+  await page.getByRole("button", { name: "Usar a da pasta" }).click();
+  const dialog = page.getByRole("dialog", { name: "Usar a versão da pasta?" });
+  await expect(dialog).toContainText("com 3 alterações desde a última sincronização");
+  await expect(dialog).toContainText("fica guardada nas cópias de segurança deste livro");
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Usar a da pasta" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "A versão deste computador ficou guardada nas cópias de segurança" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText("Pessoal (da pasta)");
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("cancelling the confirmation or the screen changes nothing", async ({ page }) => {
+  await bothChanged(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await page.getByRole("button", { name: "Usar a da pasta" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("heading", { name: "Mudou nos dois lados", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(chip(page)).toHaveText("Mudou nos dois lados");
+});
+
+test("if the folder changed while deciding, both choices are refused and the screen reads again", async ({ page }) => {
+  await bothChanged(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await page.getByRole("button", { name: "Manter a minha" }).click();
+  const dialog = page.getByRole("dialog", { name: "Manter a sua versão?" });
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await setMock(page, { remoteVersion: 2 }); // the cloud delivered another file meanwhile
+  await dialog.getByRole("button", { name: "Manter a minha" }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "A pasta mudou enquanto você decidia" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Mudou nos dois lados", level: 1 })).toBeVisible();
+  await expect(chip(page)).toHaveText("Mudou nos dois lados");
+
+  // With fresh information the choice works.
+  await page.getByRole("button", { name: "Usar a da pasta" }).click();
+  await page.getByRole("dialog").getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await page.getByRole("dialog").getByRole("button", { name: "Usar a da pasta" }).click();
+  await expect(chip(page)).toHaveText("Sincronizado");
 });

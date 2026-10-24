@@ -3,6 +3,7 @@
   import { errorMessage } from "$lib/errors";
   import { formatTimestampDateTime } from "$lib/format";
   import { ledgerState } from "$lib/ledger.svelte";
+  import { router } from "$lib/router.svelte";
   import { m } from "$lib/paraglide/messages";
   import { chipFor } from "$lib/sync";
   import { syncIcons } from "$lib/syncIcons";
@@ -119,8 +120,8 @@
       {/if}
 
       <div class="actions">
-        <Button variant="primary" disabled={busy || !canSend} onclick={() => (sendOpen = true)}>{m.sync_send()}</Button>
-        <Button variant="primary" disabled={busy || !canReceive} onclick={() => (receiveOpen = true)}>{m.sync_receive()}</Button>
+        <Button variant="primary" disabled={busy || !canSend} onclick={() => (status?.state === "both_changed" ? router.go("/sincronizacao/escolher") : (sendOpen = true))}>{m.sync_send()}</Button>
+        <Button variant="primary" disabled={busy || !canReceive} onclick={() => (status?.state === "both_changed" ? router.go("/sincronizacao/escolher") : (receiveOpen = true))}>{m.sync_receive()}</Button>
         <Button variant="secondary" disabled={busy} onclick={chooseFolder}>{m.sync_change_folder()}</Button>
       </div>
     </div>
