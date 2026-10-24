@@ -186,6 +186,13 @@ const translators: Record<string, Translator> = {
   rule_move_invalid: () => m.error_rule_move_invalid(),
   file_too_large: (p) => m.error_file_too_large({ max: String(Math.round(Number(p.max) / (1 << 20))) }),
   file_unreadable: () => m.error_file_unreadable(),
+  sync_not_configured: () => m.error_sync_not_configured(),
+  sync_folder_unavailable: () => m.error_sync_folder_unavailable(),
+  sync_folder_not_writable: () => m.error_sync_folder_not_writable(),
+  sync_folder_inside_data: () => m.error_sync_folder_inside_data(),
+  sync_folder_used_by_ledger: (p) => m.error_sync_folder_used_by_ledger({ ledger_name: String(p.ledger_name) }),
+  sync_folder_other_ledger: () => m.error_sync_folder_other_ledger(),
+  sync_folder_several_ledgers: () => m.error_sync_folder_several_ledgers(),
 };
 
 function importField(field: unknown): string {

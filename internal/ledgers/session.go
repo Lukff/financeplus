@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"sync"
+
+	"financeplus/internal/db"
 )
 
 // Session is the single holder of the open ledger's database. Services ask it for the database
@@ -78,6 +80,17 @@ func (s *Session) DB() (*sql.DB, error) {
 		return nil, ErrNoLedgerOpen
 	}
 	return s.conn, nil
+}
+
+// ChangeCounter returns the open ledger's meta.change_counter. Sync uses it only to tell whether
+// the ledger changed since the last send or receive.
+func (s *Session) ChangeCounter(ctx context.Context) (int64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.conn == nil {
+		return 0, ErrNoLedgerOpen
+	}
+	return db.ChangeCounter(ctx, s.conn)
 }
 
 // Rename renames a ledger, open or not.

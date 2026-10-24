@@ -7,10 +7,11 @@ import Download from "@lucide/svelte/icons/download";
 import Target from "@lucide/svelte/icons/target";
 import ChartColumn from "@lucide/svelte/icons/chart-column";
 import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import { m } from "$lib/paraglide/messages";
 import { accountIdFromPath } from "./register";
 
-export type RouteId = "home" | "accounts" | "tags" | "payees" | "import" | "budgets" | "reports" | "settings";
+export type RouteId = "home" | "accounts" | "tags" | "payees" | "import" | "budgets" | "reports" | "settings" | "sync";
 
 export interface Route {
   id: RouteId;
@@ -33,11 +34,16 @@ export const routes: readonly Route[] = [
   { id: "settings", path: "/configuracoes", icon: SlidersHorizontal, label: () => m.nav_settings(), layout: "wide" },
 ];
 
+/** Screens outside the sidebar (and its Ctrl+N shortcuts): reached from a chip or a link. */
+const hiddenRoutes: readonly Route[] = [
+  { id: "sync", path: "/sincronizacao", icon: RefreshCw, label: () => m.sync_title(), layout: "wide" },
+];
+
 export const defaultRoute = routes[0];
 
 export function routeForPath(fullPath: string): Route | undefined {
   const path = fullPath.split("?")[0];
   // An account's register (/contas/<id>) lives under the Accounts item of the sidebar.
   if (accountIdFromPath(path) !== null) return routes.find((r) => r.id === "accounts");
-  return routes.find((r) => r.path === path);
+  return routes.find((r) => r.path === path) ?? hiddenRoutes.find((r) => r.path === path);
 }

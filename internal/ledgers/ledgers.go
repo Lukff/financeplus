@@ -45,6 +45,9 @@ type Entry struct {
 	// Locked is true when the ledger has an open password. It is read from the ledger's own meta
 	// on every List (never stored in the registry), so a rebuilt registry is always correct.
 	Locked bool `json:"-"`
+	// Sync is this machine's sync settings and state for the ledger; nil means sync is off. It lives
+	// here and never in the ledger database, so a snapshot cannot carry it to another machine.
+	Sync *SyncState `json:"sync,omitempty"`
 }
 
 type registryFile struct {

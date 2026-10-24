@@ -8,6 +8,7 @@
   import { shortcuts } from "$lib/shortcuts.svelte";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { sidebar } from "$lib/sidebar.svelte";
+  import { syncStatus } from "$lib/sync.svelte";
   import { initTheme } from "$lib/theme.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
@@ -23,6 +24,7 @@
   import Register from "./screens/Register.svelte";
   import Payees from "./screens/Payees.svelte";
   import Settings from "./screens/Settings.svelte";
+  import Sync from "./screens/Sync.svelte";
   import Tags from "./screens/Tags.svelte";
   import TransactionDetailsDialog from "./screens/TransactionDetailsDialog.svelte";
 
@@ -36,6 +38,19 @@
       ledgerState.ready = true; // fall through to the picker, which shows the problem
       toasts.push({ title: errorMessage(error), tone: "error" });
     });
+  });
+
+  // The folder may have changed under us (the cloud program delivers files on its own), and a
+  // screen change is a natural moment to notice local changes.
+  $effect(() => {
+    if (!ledgerState.current) return;
+    const onFocus = () => void syncStatus.refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  });
+  $effect(() => {
+    void router.path;
+    if (ledgerState.current) void syncStatus.refresh();
   });
 
   // Screen shortcuts only make sense inside an open ledger; the picker has no screens.
@@ -143,6 +158,8 @@
         <Import />
       {:else if route?.id === "settings"}
         <Settings />
+      {:else if route?.id === "sync"}
+        <Sync />
       {:else if route}
         {#key route.id}
           <Placeholder {route} />

@@ -1,5 +1,6 @@
 import { AccountService } from "$bindings";
 import type { AccountView } from "$bindings";
+import { syncStatus } from "$lib/sync.svelte";
 
 /** The account tree of the open ledger, in tree order, mirrored from Go after each change. */
 class AccountState {
@@ -15,6 +16,8 @@ class AccountState {
   async refresh() {
     this.list = (await AccountService.List()) ?? [];
     this.loaded = true;
+    // Most writes refresh the accounts afterwards, so this is where "changed since the last sync" is noticed.
+    void syncStatus.refresh();
   }
 }
 

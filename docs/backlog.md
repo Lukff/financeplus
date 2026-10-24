@@ -1425,40 +1425,41 @@ folder view starts with the SQLite header (`SQLite format 3\0`) and `<dataDir>/t
 whether this computer and the folder are in step, **so that** I know when to send or receive.
 
 **Acceptance criteria**
-- [ ] `ledgers.json` entries gain an optional `sync` block with the per-machine state above; a
+- [x] `ledgers.json` entries gain an optional `sync` block with the per-machine state above; a
       registry without it loads unchanged and round-trips; `Disable` removes the block and never
       touches the folder's files. Tests.
-- [ ] `internal/sync` (no Wails imports): `FileName(ledgerID)` returns `<ledger_id>.fpl.age`;
+- [x] `internal/sync` (no Wails imports): `FileName(ledgerID)` returns `<ledger_id>.fpl.age`;
       `ValidateFolder` refuses, with typed codes: missing or unreadable (`sync_folder_unavailable`),
       not writable (a probe file is created and removed: `sync_folder_not_writable`), inside the
       data folder or containing it (`sync_folder_inside_data`), equal to or nested with another
       ledger's folder on this machine (`sync_folder_used_by_ledger`), holding another ledger's file
       (`sync_folder_other_ledger`). A folder holding this ledger's file is accepted (state
       `both_changed` until the user chooses). Table-driven tests for every case.
-- [ ] A way to read the current `meta.change_counter` of the open ledger (`Session.ChangeCounter`),
+- [x] A way to read the current `meta.change_counter` of the open ledger (`Session.ChangeCounter`),
       used only for the state.
-- [ ] `sync.Status` needs no passphrase and decrypts nothing: it streams the folder file through
+- [x] `sync.Status` needs no passphrase and decrypts nothing: it streams the folder file through
       SHA-256 and returns the state of the table, the folder file's modified time, the number of
       local changes since the last sync (`change_counter - syncedChangeCounter`, when synced here)
       and `lastSyncAt`. Tests for every row on two machines (the folder files written as plain bytes
       by the harness; detection does not depend on their content), including a conflicted copy next
       to the file (ignored) and a changed modified time with the same bytes (still `in_sync`).
-- [ ] `services.SyncService` registered in `main.go`: `Settings`, `Configure(folder)`, `Disable`,
+- [x] `services.SyncService` registered in `main.go`: `Settings`, `Configure(folder)`, `Disable`,
       `SetAskOnClose(bool)`, `Status`; `FileService.PickFolder(title)` with the dialog function
       injected from `main.go` (services keep no Wails import).
-- [ ] Screen "Sincronização" (`#/sincronizacao`) for the open livro: off by default; choose the
+- [x] Screen "Sincronização" (`#/sincronizacao`) for the open livro: off by default; choose the
       folder; a short explanation (the folder is kept in sync by your cloud program, the livro itself
       stays on this computer, the copy in the folder is protected by a frase-senha, nothing happens
       until you press Receber or Enviar); the state, the last sync and the folder file's modified
       time ("Arquivo na pasta modificado em …", information only); "Perguntar ao fechar" (on);
       disable with a confirmation saying the folder's file stays where it is.
-- [ ] The state chip is always visible for a synced livro in the ledger header / sidebar, uses
+- [x] The state chip is always visible for a synced livro in the ledger header / sidebar, uses
       existing badge variants only, opens the screen, and is refreshed on open, after every sync
-      action, after every write and on window focus.
-- [ ] Mock bindings `frontend/src/mocks/sync.ts` (in-memory folder with a test hook to set the
+      action, after every write (through the account refresh that nearly every write already
+      does) and on window focus and route change.
+- [x] Mock bindings `frontend/src/mocks/sync.ts` (in-memory folder with a test hook to set the
       remote and local state) mirror the validation codes; PT-BR messages and `errors.ts`
       translations for every code; Vitest for the state-to-chip helper.
-- [ ] Playwright on mock bindings (bundled Chromium): configure, each refusal message, the chip in
+- [x] Playwright on mock bindings (bundled Chromium): configure, each refusal message, the chip in
       every state, disable.
 
 **Out of scope:** sending and receiving (S2, S3), the passphrase (S2, S5), watching the folder in the
@@ -1874,3 +1875,4 @@ mock bindings.
 | 23/10/2026 | **M2 verified by the user; definition of done met.** The user tested the imports with real data locally and reported they work. | Docs only. The user did not say which sources were exercised, so no per-importer claim is recorded. Real files stay in the git-ignored `local/samples/`; no real data entered the repository. Not claimed: the M1-S1 Linux build check (still open) or any flow beyond what the user reported. |
 | 23/10/2026 | **M3 (Sync) detailed:** goal, scope, dependency order, shared rules (UI words, machine-local sync state, what "changed" means, decision table, invariants, two-machine test harness), stories S1 to S9 with acceptance criteria and a definition of done. S9 (add from a sync folder) kept from the outline because a second machine needs it; S2 carries a minimal passphrase dialog because sending cannot encrypt without one. Open questions SQ1 to SQ9 added to `project.md`; affected criteria marked *pending SQn*. Sync mechanics refined in `technical-decisions.md` (changelog row). | Docs only; nothing implemented. |
 | 24/10/2026 | **M3 simplified (user decision):** sync is two user-triggered actions, Receber and Enviar, over one encrypted file `<ledger_id>.fpl.age` per ledger folder; no session lock (old S4 dropped), no manifest, no automatic sync, no merge. Stories rewritten as S1 settings and status, S2 send with encryption, S3 receive (verification, backup first, schema check), S4 state and the both-changed choice, S5 passphrase, S6 local backups and restore, S7 add from a sync folder, S8 ask on close (added by the user); order S1 → S2 → S3 → S4 → S5 → S7 → S8, S6 independent. Shared rules rewritten (decision table with edge states, per-machine state in `ledgers.json`, invariants, two-machine harness); definition of done updated. Open questions SQ1 to SQ9 resolved in `project.md`; `technical-decisions.md` *Sync* and *Backups* rewritten (changelog row). | Docs only; nothing implemented. |
+| 24/10/2026 | **M3-S1 sync settings per ledger and status done.** `ledgers.Entry` gains the optional `sync` block (`folder`, `askOnClose`, `syncedRemoteHash`, `syncedChangeCounter`, `lastSyncAt`) with `Manager.SyncOf` / `SetSync` / `UpdateSync` / `SyncFolders` and `Session.ChangeCounter`; a registry without the block loads unchanged and rename keeps it. New `internal/sync` (no Wails imports): `FileName`, `Syncer.ValidateFolder` (unavailable, inside the data folder or containing it, used by another ledger with `ledger_name`, another ledger's file, several ledgers' files, not writable by probe file), `Configure` (a new folder starts with no sync history, the same folder keeps it), `Disable` (never touches the folder), `SetAskOnClose`, and `Status` (streams the folder file through SHA-256, decrypts nothing; every row of the state table; files not named `<uuid>.fpl.age` are ignored). `services.SyncService` (`Settings`, `Configure`, `Disable`, `SetAskOnClose`, `Status`) registered in `main.go`; `FileService.PickFolder` with the dialog injected like `PickStatement`. Screen `#/sincronizacao` (a route outside the sidebar list, so Ctrl+1..8 are unchanged) and the `SyncChip` under the ledger name in the sidebar (text in the full form, icon with the text as its name in the rail), refreshed on open, after sync actions, after account refreshes, on window focus and on route change. PT-BR messages and `errors.ts` translations for the seven `sync_*` folder codes (the other codes come with their stories). Mock `frontend/src/mocks/sync.ts` (folder names pick the outcome; `window.__mockSync.set` and `window.__mockPickedFolder` are the test hooks). | Verified: `go vet`, `go test ./...` (new: `internal/sync` table tests for every folder refusal and every state row, two machines with independent state, registry round trip; `services` test), `task check` (0 errors), Vitest (269, with the chip helper and the date-time formatter), Playwright on bundled Chromium (131, 13 new in `sync.spec.ts`). **Not verified:** the app in a real Wails window (native folder dialog, the window `focus` event) and a real cloud folder; the not-writable Go test is skipped on Windows (directory permission bits are not enforced there), so that branch was exercised on no platform in this run; the status is not yet refreshed by writes that do not refresh the accounts. |

@@ -1,4 +1,5 @@
 import { createAccountBackend } from "./accounts";
+import { createSyncBackend } from "./sync";
 
 // In-memory stand-ins for the generated Wails bindings (frontend/bindings), selected with
 // VITE_MOCK_BINDINGS=1 (see vite.config.ts). They follow the Go services' behavior closely
@@ -121,6 +122,7 @@ export const LedgerService = {
 };
 
 const backend = createAccountBackend(() => current?.id ?? null);
+export const { SyncService } = createSyncBackend(() => current?.id ?? null);
 export const { AccountService, BatchService, EntryService, HomeService, ImportService, PayeeService, ReconcileService, RegisterService, ReviewService, RuleService, TagService, TransactionService } = backend;
 
 export const AppService = {
@@ -142,4 +144,6 @@ export const FileService = {
     const picked = (globalThis as { __mockPickedFile?: PickedFile }).__mockPickedFile;
     return ok<PickedFile>(picked ?? { chosen: false, name: "", data: "" });
   },
+  /** Like PickStatement: tests set `window.__mockPickedFolder`; unset means the user cancelled. */
+  PickFolder: (_title: string) => ok((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder ?? ""),
 };

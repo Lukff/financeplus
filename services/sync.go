@@ -1,0 +1,94 @@
+package services
+
+import (
+	"context"
+	"time"
+
+	"financeplus/internal/ledgers"
+	"financeplus/internal/sync"
+)
+
+// SyncService exposes the sync settings and status of the open ledger. Sending and receiving come
+// with their own stories; nothing here is automatic, and no passphrase passes through yet.
+type SyncService struct {
+	syncer *sync.Syncer
+}
+
+// NewSyncService returns the service over a session.
+func NewSyncService(session *ledgers.Session) *SyncService {
+	return &SyncService{syncer: sync.New(session)}
+}
+
+// SyncSettings are the open ledger's sync settings.
+type SyncSettings struct {
+	Folder     string `json:"folder"`
+	AskOnClose bool   `json:"askOnClose"`
+	// LastSyncAt is an RFC 3339 UTC timestamp, empty when never synced on this computer.
+	LastSyncAt string `json:"lastSyncAt"`
+}
+
+// SyncStatus says whether this computer and the sync folder are in step. State is one of: off,
+// in_sync, local_changes, remote_changed, both_changed, not_sent, remote_missing,
+// folder_other_ledger, folder_unavailable.
+type SyncStatus struct {
+	State  string `json:"state"`
+	Folder string `json:"folder"`
+	// RemoteModifiedAt is the folder file's modified time (RFC 3339 UTC), information only.
+	RemoteModifiedAt string `json:"remoteModifiedAt"`
+	// LocalChanges counts changes made here since the last send or receive.
+	LocalChanges int64  `json:"localChanges"`
+	LastSyncAt   string `json:"lastSyncAt"`
+	AskOnClose   bool   `json:"askOnClose"`
+}
+
+func utc(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+// Settings returns the open ledger's sync settings, or nil when sync is off.
+func (s *SyncService) Settings() (*SyncSettings, error) {
+	set, err := s.syncer.Settings(context.Background())
+	if err != nil || set == nil {
+		return nil, err
+	}
+	return &SyncSettings{Folder: set.Folder, AskOnClose: set.AskOnClose, LastSyncAt: utc(set.LastSyncAt)}, nil
+}
+
+// Configure turns sync on for the open ledger, or moves it to another folder. A folder that cannot
+// be used fails with one of the sync_folder_* codes and nothing changes.
+func (s *SyncService) Configure(folder string) (SyncStatus, error) {
+	if err := s.syncer.Configure(context.Background(), folder); err != nil {
+		return SyncStatus{}, err
+	}
+	return s.Status()
+}
+
+// Disable turns sync off for the open ledger. The folder and its file stay where they are.
+func (s *SyncService) Disable() error {
+	return s.syncer.Disable(context.Background())
+}
+
+// SetAskOnClose changes whether closing the ledger asks to send unsent changes.
+func (s *SyncService) SetAskOnClose(ask bool) error {
+	return s.syncer.SetAskOnClose(context.Background(), ask)
+}
+
+// Status compares the open ledger with its sync folder. It needs no passphrase and decrypts
+// nothing.
+func (s *SyncService) Status() (SyncStatus, error) {
+	st, err := s.syncer.Status(context.Background())
+	if err != nil {
+		return SyncStatus{}, err
+	}
+	return SyncStatus{
+		State:            string(st.State),
+		Folder:           st.Folder,
+		RemoteModifiedAt: utc(st.RemoteModifiedAt),
+		LocalChanges:     st.LocalChanges,
+		LastSyncAt:       utc(st.LastSyncAt),
+		AskOnClose:       st.AskOnClose,
+	}, nil
+}

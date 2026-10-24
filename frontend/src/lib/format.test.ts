@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate } from "./format";
+import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate, formatTimestampDateTime } from "./format";
 
 const nb = " ";
 
@@ -45,6 +45,8 @@ describe("dates", () => {
     // Midday UTC is the same calendar day in every time zone from UTC-11 to UTC+11.
     expect(formatTimestampDate("2026-10-20T12:00:00Z")).toBe("20/10/2026");
     expect(() => formatTimestampDate("yesterday")).toThrow(RangeError);
+    expect(formatTimestampDateTime("2026-10-20T12:00:00Z")).toMatch(/^20\/10\/2026 \d{2}:\d{2}$/);
+    expect(() => formatTimestampDateTime("yesterday")).toThrow(RangeError);
   });
 
   it("rejects malformed input", () => {

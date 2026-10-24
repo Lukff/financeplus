@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { SYNC_STATES, chipFor } from "./sync";
+
+describe("chipFor", () => {
+  it("shows no chip while sync is off or the state is unknown", () => {
+    expect(chipFor("off")).toBeNull();
+    expect(chipFor(undefined)).toBeNull();
+    expect(chipFor(null)).toBeNull();
+    expect(chipFor("something_new")).toBeNull();
+    expect(chipFor("toString")).toBeNull();
+  });
+
+  it("uses the texts of the state table", () => {
+    const texts: Record<string, string> = {
+      in_sync: "Sincronizado",
+      local_changes: "Alterações não enviadas",
+      remote_changed: "Versão diferente na pasta",
+      both_changed: "Mudou nos dois lados",
+      not_sent: "Ainda não enviado",
+      remote_missing: "Cópia não encontrada na pasta",
+      folder_other_ledger: "Pasta de outro livro",
+      folder_unavailable: "Pasta indisponível",
+    };
+    for (const [state, text] of Object.entries(texts)) {
+      expect(chipFor(state)?.label()).toBe(text);
+    }
+  });
+
+  it("covers every state but off with a hint and an existing badge class", () => {
+    for (const state of SYNC_STATES.filter((s) => s !== "off")) {
+      const chip = chipFor(state);
+      expect(chip, state).not.toBeNull();
+      expect(chip!.hint().length, state).toBeGreaterThan(10);
+      expect(chip!.badge, state).toMatch(/^fp-badge( fp-badge--(positive|negative|warning|info|accent))?$/);
+    }
+  });
+});

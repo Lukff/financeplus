@@ -9,6 +9,7 @@
   import Button from "./Button.svelte";
   import IconButton from "./IconButton.svelte";
   import SidebarItem from "./SidebarItem.svelte";
+  import SyncChip from "./SyncChip.svelte";
 
   interface Props {
     collapsed: boolean;
@@ -43,6 +44,8 @@
       <ChevronsUpDown class="fp-ico" aria-hidden="true" />
     </button>
   {/if}
+
+  <SyncChip rail={collapsed} />
 
   {#if collapsed}
     <IconButton icon={Plus} variant="soft" label={m.action_new_entry()} shortcut="N" onclick={onnew} />

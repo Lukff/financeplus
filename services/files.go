@@ -22,16 +22,27 @@ var (
 // cancelled. The Wails shell (main.go) supplies it, so this package stays free of Wails imports.
 type PickFunc func(title, filterName, filterPattern string) (string, error)
 
+// PickFolderFunc shows a native "choose folder" dialog and returns the chosen path, or "" when the
+// user cancelled. Supplied by the Wails shell like PickFunc.
+type PickFolderFunc func(title string) (string, error)
+
 // FileService picks a file with the native dialog and hands its bytes to the frontend, which then
 // sends them to ImportService. Dropped files do not come through here: the webview gives the
 // frontend their bytes directly.
 type FileService struct {
-	pick PickFunc
+	pick       PickFunc
+	pickFolder PickFolderFunc
 }
 
 // NewFileService returns the service over the shell's dialog.
-func NewFileService(pick PickFunc) *FileService {
-	return &FileService{pick: pick}
+func NewFileService(pick PickFunc, pickFolder PickFolderFunc) *FileService {
+	return &FileService{pick: pick, pickFolder: pickFolder}
+}
+
+// PickFolder opens the folder dialog (the title comes from the frontend, which owns the
+// translations) and returns the chosen path, or "" when the user cancelled.
+func (s *FileService) PickFolder(title string) (string, error) {
+	return s.pickFolder(title)
 }
 
 // PickedFile is a file chosen in the dialog. Data is base64 in JSON.

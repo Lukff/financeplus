@@ -42,6 +42,21 @@ export function formatTimestampDate(timestamp: string): string {
   return localDate.format(d);
 }
 
+const localDateTime = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** An instant (RFC 3339, as Go sends it) -> the user's local day and time, "20/10/2026 18:30". */
+export function formatTimestampDateTime(timestamp: string): string {
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) throw new RangeError(`invalid timestamp: ${timestamp}`);
+  return localDateTime.format(d).replace(",", "");
+}
+
 function parseISODate(iso: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!match) throw new RangeError(`invalid ISO date: ${iso}`);
