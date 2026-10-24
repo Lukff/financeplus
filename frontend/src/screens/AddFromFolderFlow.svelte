@@ -24,6 +24,12 @@
   let remember = $state(false);
   let available = $state(false);
 
+  /** For an error that carries no code (so the generic message hides it): what the call actually said. */
+  function rawDetail(cause: unknown): string | undefined {
+    if (payloadOf(cause)) return undefined;
+    return cause instanceof Error ? cause.message : String(cause);
+  }
+
   /**
    * Picks the folder and checks it (and whether its livro is already here) before asking for the
    * frase-senha: an empty passphrase only runs those checks.
@@ -33,7 +39,7 @@
     try {
       picked = await FileService.PickFolder(m.sync_add_pick_title());
     } catch (cause) {
-      toasts.push({ title: errorMessage(cause), tone: "error" });
+      toasts.push({ title: errorMessage(cause), detail: rawDetail(cause), tone: "error" });
       return;
     }
     if (!picked) return; // cancelled
@@ -58,6 +64,7 @@
       toasts.push({
         // "No file of this livro" means something else here than when sending.
         title: payload?.code === "sync_remote_missing" ? m.sync_add_no_ledger() : errorMessage(cause),
+        detail: rawDetail(cause),
         tone: "error",
         action: id ? { label: m.sync_add_open_existing(), run: () => onopen(id) } : undefined,
       });
