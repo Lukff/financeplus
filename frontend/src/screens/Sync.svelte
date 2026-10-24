@@ -1,22 +1,27 @@
 <script lang="ts">
   import { FileService, SyncService } from "$bindings";
-  import { errorMessage } from "$lib/errors";
+  import { errorMessage, payloadOf } from "$lib/errors";
   import { formatTimestampDateTime } from "$lib/format";
   import { ledgerState } from "$lib/ledger.svelte";
   import { router } from "$lib/router.svelte";
   import { m } from "$lib/paraglide/messages";
   import { chipFor } from "$lib/sync";
   import { syncIcons } from "$lib/syncIcons";
+  import { runReceive, runSend } from "$lib/syncActions";
   import { syncStatus } from "$lib/sync.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
+  import SyncChangeDialog from "./SyncChangeDialog.svelte";
   import SyncSendDialog from "./SyncSendDialog.svelte";
 
   let busy = $state(false);
   let disableOpen = $state(false);
   let sendOpen = $state(false);
   let receiveOpen = $state(false);
+  let changeOpen = $state(false);
+  // The remembered frase-senha was refused: the dialog asks again and says it may have been changed.
+  let reask = $state(false);
 
   const status = $derived(syncStatus.status);
   const on = $derived(!!status && status.state !== "off");
@@ -28,9 +33,55 @@
   // The frase-senha is typed twice when there is no file of this livro in the folder to check it against.
   const creating = $derived(status?.state === "not_sent" || status?.state === "remote_missing");
 
+  const remembered = $derived(syncStatus.vault?.remembered ?? false);
+  const canChange = $derived(status?.state === "in_sync" || status?.state === "local_changes");
+
   $effect(() => {
     void syncStatus.refresh();
   });
+
+  /**
+   * Send or receive: straight away when this computer remembers the frase-senha, otherwise (or when the
+   * remembered one fails) through the dialog. The choice screen takes over when both sides changed.
+   */
+  async function act(kind: "send" | "receive") {
+    if (status?.state === "both_changed") {
+      router.go("/sincronizacao/escolher");
+      return;
+    }
+    const open = () => (kind === "send" ? (sendOpen = true) : (receiveOpen = true));
+    reask = false;
+    if (!remembered || (kind === "send" && creating)) {
+      open();
+      return;
+    }
+    busy = true;
+    try {
+      if (kind === "send") await runSend("", false, false);
+      else await runReceive("", false);
+    } catch (error) {
+      const code = payloadOf(error)?.code;
+      if (code === "sync_passphrase_wrong" || code === "sync_passphrase_required") {
+        reask = code === "sync_passphrase_wrong";
+        open();
+      } else {
+        toasts.push({ title: errorMessage(error), tone: "error" });
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function forget() {
+    try {
+      await SyncService.Forget();
+      toasts.push({ title: m.sync_forgot_toast(), tone: "success" });
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    } finally {
+      await syncStatus.refresh();
+    }
+  }
 
   async function chooseFolder() {
     if (busy) return;
@@ -120,9 +171,23 @@
       {/if}
 
       <div class="actions">
-        <Button variant="primary" disabled={busy || !canSend} onclick={() => (status?.state === "both_changed" ? router.go("/sincronizacao/escolher") : (sendOpen = true))}>{m.sync_send()}</Button>
-        <Button variant="primary" disabled={busy || !canReceive} onclick={() => (status?.state === "both_changed" ? router.go("/sincronizacao/escolher") : (receiveOpen = true))}>{m.sync_receive()}</Button>
+        <Button variant="primary" disabled={busy || !canSend} onclick={() => act("send")}>{m.sync_send()}</Button>
+        <Button variant="primary" disabled={busy || !canReceive} onclick={() => act("receive")}>{m.sync_receive()}</Button>
         <Button variant="secondary" disabled={busy} onclick={chooseFolder}>{m.sync_change_folder()}</Button>
+      </div>
+    </div>
+
+    <div class="fp-card block" data-testid="sync-passphrase-card">
+      <div class="head">
+        <h2 class="text-title-3">{m.sync_passphrase_card_title()}</h2>
+        <p class="hint">{remembered ? m.sync_passphrase_remembered() : m.sync_passphrase_not_remembered()}</p>
+        <p class="hint">{m.sync_passphrase_loss()}</p>
+      </div>
+      <div class="actions">
+        <Button variant="secondary" disabled={busy || !canChange} onclick={() => (changeOpen = true)}>{m.sync_change()}</Button>
+        {#if remembered}
+          <Button variant="quiet" disabled={busy} onclick={forget}>{m.sync_forget()}</Button>
+        {/if}
       </div>
     </div>
 
@@ -142,8 +207,9 @@
   {/if}
 </section>
 
-<SyncSendDialog bind:open={receiveOpen} mode="receive" creating={false} missing={false} />
-<SyncSendDialog bind:open={sendOpen} {creating} missing={status?.state === "remote_missing"} />
+<SyncSendDialog bind:open={receiveOpen} mode="receive" creating={false} missing={false} {reask} />
+<SyncSendDialog bind:open={sendOpen} {creating} missing={status?.state === "remote_missing"} {reask} />
+<SyncChangeDialog bind:open={changeOpen} />
 
 <Dialog
   bind:open={disableOpen}

@@ -55,11 +55,16 @@ type receiveOpts struct {
 // Receive replaces the open ledger with the folder's version, only after that version has been
 // copied, decrypted, inspected, migrated and integrity-checked in the tmp folder. Any refusal
 // leaves the local ledger and the stored state untouched and removes the temporary files.
-func (s *Syncer) Receive(ctx context.Context, passphrase string) (ReceiveResult, error) {
-	return s.receive(ctx, passphrase, receiveOpts{snapshotKind: ledgers.SnapshotBeforePull})
+//
+// An empty passphrase means the one this computer remembers (sync_passphrase_required when there is
+// none). remember stores a typed passphrase in the OS keyring after the file decrypted with it; a
+// remembered entry that the typed, working passphrase disagrees with (it was changed on the other
+// computer) is replaced the same way.
+func (s *Syncer) Receive(ctx context.Context, passphrase string, remember bool) (ReceiveResult, error) {
+	return s.receive(ctx, passphrase, remember, receiveOpts{snapshotKind: ledgers.SnapshotBeforePull})
 }
 
-func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) (ReceiveResult, error) {
+func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, o receiveOpts) (ReceiveResult, error) {
 	e, err := s.current()
 	if err != nil {
 		return ReceiveResult{}, err
@@ -117,6 +122,14 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) 
 	if o.expectHash != "" && hash != o.expectHash {
 		return ReceiveResult{}, ErrRemoteChangedAgain
 	}
+	typed := passphrase != ""
+	if !typed {
+		p, ok, err := s.vault.Recall(e.ID)
+		if err != nil || !ok {
+			return ReceiveResult{}, ErrPassphraseRequired
+		}
+		passphrase = p
+	}
 	if err := decryptFile(encPath, plainPath, passphrase); err != nil {
 		return ReceiveResult{}, err
 	}
@@ -152,6 +165,7 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) 
 	if err != nil {
 		return ReceiveResult{}, err
 	}
+	s.keepPassphrase(e.ID, passphrase, remember, typed)
 	return res, nil
 }
 

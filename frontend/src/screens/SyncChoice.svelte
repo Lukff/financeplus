@@ -71,6 +71,8 @@
     }
   }
 
+  // A remembered frase-senha is used when none is typed.
+  const remembered = $derived(syncStatus.vault?.remembered ?? false);
   const remoteWhen = $derived(info?.remoteModifiedAt ? formatTimestampDateTime(info.remoteModifiedAt) : "");
 </script>
 
@@ -123,9 +125,12 @@
       ? m.sync_use_folder_confirm_never()
       : m.sync_use_folder_confirm({ count: String(info?.localChanges ?? 0) })}
   confirmLabel={which === "mine" ? m.sync_keep_mine() : m.sync_use_folder()}
-  confirmDisabled={passphrase === ""}
+  confirmDisabled={passphrase === "" && !remembered}
   onconfirm={confirm}
 >
+  {#if remembered}
+    <p class="fp-hint">{m.sync_choice_using_remembered()}</p>
+  {/if}
   <PasswordField label={m.sync_passphrase_label()} {error} bind:value={passphrase} oninput={() => (error = "")} data-autofocus />
 </Dialog>
 

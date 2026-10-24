@@ -12,12 +12,14 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 
+	"financeplus/internal/config"
 	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
 )
@@ -77,8 +79,17 @@ type Status struct {
 }
 
 // Syncer works on the ledger that is open in the session.
+// Vault keeps the sync passphrases this computer was asked to remember: one per ledger.
+type Vault interface {
+	Remember(ledgerID, passphrase string) error
+	Recall(ledgerID string) (passphrase string, ok bool, err error)
+	Forget(ledgerID string) error
+	Available() bool
+}
+
 type Syncer struct {
 	session *ledgers.Session
+	vault   Vault
 	now     func() time.Time
 	// workFactor overrides the age scrypt work factor when positive (tests lower it).
 	workFactor int
@@ -92,7 +103,7 @@ type Syncer struct {
 
 // New returns a syncer over the session. It keeps no database handle and no passphrase.
 func New(session *ledgers.Session) *Syncer {
-	return &Syncer{session: session, now: time.Now, renameFile: os.Rename}
+	return &Syncer{session: session, vault: config.Keyring{}, now: time.Now, renameFile: os.Rename}
 }
 
 func (s *Syncer) manager() *ledgers.Manager { return s.session.Manager() }
@@ -144,7 +155,46 @@ func (s *Syncer) Disable(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return s.manager().SetSync(ctx, e.ID, nil)
+	if err := s.manager().SetSync(ctx, e.ID, nil); err != nil {
+		return err
+	}
+	// The remembered passphrase belongs to the folder file that is no longer followed.
+	if err := s.vault.Forget(e.ID); err != nil {
+		slog.Warn("could not forget the sync passphrase", "ledger_id", e.ID)
+	}
+	return nil
+}
+
+// PassphraseInfo says whether this computer can remember a passphrase and whether it does for the
+// open ledger.
+type PassphraseInfo struct {
+	Available  bool
+	Remembered bool
+}
+
+// Passphrase reports the vault state for the open ledger. It never returns the passphrase.
+func (s *Syncer) Passphrase() (PassphraseInfo, error) {
+	e, err := s.current()
+	if err != nil {
+		return PassphraseInfo{}, err
+	}
+	if !s.vault.Available() {
+		return PassphraseInfo{}, nil
+	}
+	_, ok, err := s.vault.Recall(e.ID)
+	if err != nil {
+		return PassphraseInfo{}, nil
+	}
+	return PassphraseInfo{Available: true, Remembered: ok}, nil
+}
+
+// Forget removes the passphrase this computer remembers for the open ledger.
+func (s *Syncer) Forget() error {
+	e, err := s.current()
+	if err != nil {
+		return err
+	}
+	return s.vault.Forget(e.ID)
 }
 
 // SetAskOnClose changes the "ask when closing" setting of the open ledger.

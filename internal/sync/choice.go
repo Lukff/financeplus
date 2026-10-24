@@ -88,7 +88,7 @@ func (s *Syncer) KeepMine(ctx context.Context, passphrase, expectHash string) (O
 	if err != nil {
 		return "", err
 	}
-	out, err := s.send(ctx, passphrase, false, sendOpts{replaceHash: expectHash})
+	out, err := s.send(ctx, passphrase, false, false, sendOpts{replaceHash: expectHash})
 	if err != nil {
 		os.Remove(backup)
 		return "", err
@@ -123,7 +123,7 @@ func (s *Syncer) UseFolder(ctx context.Context, passphrase, expectHash string) (
 	if expectHash == "" {
 		return ReceiveResult{}, ErrRemoteChangedAgain
 	}
-	return s.receive(ctx, passphrase, receiveOpts{
+	return s.receive(ctx, passphrase, false, receiveOpts{
 		snapshotKind: ledgers.SnapshotDiscardedLocal,
 		allowBoth:    true,
 		expectHash:   expectHash,

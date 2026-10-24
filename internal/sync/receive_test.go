@@ -43,7 +43,7 @@ func deliver(t *testing.T, from, to string, owner *machine) {
 }
 
 func (m *machine) receive(passphrase string) (ReceiveResult, error) {
-	return m.syncer.Receive(context.Background(), passphrase)
+	return m.syncer.Receive(context.Background(), passphrase, false)
 }
 
 func (m *machine) mustReceive(passphrase string) ReceiveResult {
@@ -254,8 +254,8 @@ func TestReceiveWithTheWrongPassphrase(t *testing.T) {
 	stateBefore := b.syncState()
 	_, err := b.receive("not the passphrase")
 	wantCode(t, err, ErrPassphraseWrong)
-	_, err = b.receive("")
-	wantCode(t, err, ErrPassphraseWrong)
+	_, err = b.receive("") // nothing remembered: the passphrase is required
+	wantCode(t, err, ErrPassphraseRequired)
 	if b.syncState() != stateBefore || b.displayName() != "Ana" {
 		t.Error("state or ledger changed")
 	}

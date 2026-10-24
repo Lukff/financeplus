@@ -36,6 +36,10 @@ interface Hook {
   remotePasswordChanged?: boolean;
   /** Bump to simulate the folder file changing while the choice screen is open. */
   remoteVersion?: number;
+  /** This computer has a password vault (default true). */
+  keyring?: boolean;
+  /** The frase-senha this computer remembers ("" = none). */
+  remembered?: string;
 }
 
 interface Config extends Required<Hook> {
@@ -126,6 +130,8 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
                 remoteName: "",
                 remotePasswordChanged: false,
                 remoteVersion: 1,
+                keyring: true,
+                remembered: "",
               },
         );
         return ok(status(configs.get(id)));
@@ -140,7 +146,31 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
         return ok(undefined);
       },
       Status: () => ok(status(configs.get(open()))),
-      Receive: (passphrase: string) => {
+      Passphrase: () => {
+        const c = configs.get(open());
+        return ok({ available: c?.keyring ?? true, remembered: !!c?.remembered && c.keyring });
+      },
+      Forget: () => {
+        const c = configs.get(open());
+        if (c) c.remembered = "";
+        return ok(undefined);
+      },
+      ChangePassphrase: (current: string, next: string, remember: boolean) => {
+        const c = configs.get(open()) ?? fail("sync_not_configured");
+        const state = status(c).state;
+        if (state === "remote_changed") fail("sync_remote_changed");
+        if (state === "both_changed") fail("sync_both_changed");
+        if (state !== "in_sync" && state !== "local_changes") fail("sync_remote_missing");
+        const length = [...next].length;
+        if (length < 8) fail("sync_passphrase_too_short", { min: 8, max: 256 });
+        if (length > 256) fail("sync_passphrase_too_long", { min: 8, max: 256 });
+        const given = current || c.remembered || fail("sync_passphrase_required");
+        if (c.passphrase && given !== c.passphrase) fail("sync_passphrase_wrong");
+        Object.assign(c, { passphrase: next, localChanges: 0, syncedHere: true, remote: "same", lastSyncAt: new Date().toISOString() });
+        if (c.keyring && (remember || c.remembered)) c.remembered = next;
+        return ok(status(c));
+      },
+      Receive: (passphrase: string, remember = false) => {
         const c = configs.get(open()) ?? fail("sync_not_configured");
         const state = status(c).state;
         if (state === "folder_unavailable") fail("sync_folder_unavailable");
@@ -149,11 +179,17 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
         if (state === "local_changes") fail("sync_local_changes");
         if (state === "both_changed") fail("sync_both_changed");
         if (state === "in_sync") return ok({ outcome: "in_sync", passwordChanged: false, status: status(c) });
+        const typed = passphrase !== "";
+        if (!typed) {
+          if (!c.remembered || !c.keyring) fail("sync_passphrase_required");
+          passphrase = c.remembered;
+        }
         if (c.remoteFault === "incomplete") fail("sync_remote_incomplete");
         if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
         if (c.remoteFault === "schema_too_new") fail("sync_schema_too_new", { found: 99, supported: 10 });
         if (c.remoteFault === "mismatch") fail("sync_ledger_mismatch");
         if (c.remoteFault === "corrupt") fail("sync_remote_corrupt", { count: 2 });
+        if (typed && c.keyring && (remember || c.remembered)) c.remembered = passphrase;
         const passwordChanged = c.remotePasswordChanged;
         Object.assign(c, { syncedHere: true, localChanges: 0, remote: "same", lastSyncAt: new Date().toISOString() });
         if (c.remoteName) onReceived(c.remoteName);
@@ -185,7 +221,7 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
         if (c.remoteName) onReceived(c.remoteName);
         return ok({ outcome: "received", passwordChanged, status: status(c) });
       },
-      Send: (passphrase: string, confirmMissing: boolean) => {
+      Send: (passphrase: string, confirmMissing: boolean, remember = false) => {
         const c = configs.get(open()) ?? fail("sync_not_configured");
         const state = status(c).state;
         if (state === "folder_unavailable") fail("sync_folder_unavailable");
@@ -194,6 +230,11 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
         if (state === "both_changed") fail("sync_both_changed");
         if (state === "in_sync") return ok({ outcome: "in_sync", status: status(c) });
         if (state === "remote_missing" && !confirmMissing) fail("sync_remote_missing");
+        const typed = passphrase !== "";
+        if (!typed && state !== "not_sent" && state !== "remote_missing") {
+          if (!c.remembered || !c.keyring) fail("sync_passphrase_required");
+          passphrase = c.remembered;
+        }
         if (state === "not_sent" || state === "remote_missing") {
           const length = [...passphrase].length;
           if (length < 8) fail("sync_passphrase_too_short", { min: 8, max: 256 });
@@ -201,6 +242,7 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
         } else if (c.passphrase && passphrase !== c.passphrase) {
           fail("sync_passphrase_wrong");
         }
+        if (typed && c.keyring && (remember || c.remembered)) c.remembered = passphrase;
         Object.assign(c, {
           passphrase,
           remote: "same",

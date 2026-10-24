@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"financeplus/internal/config"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
@@ -29,7 +30,8 @@ func newMachine(t *testing.T) *machine {
 	s := ledgers.NewSession(m)
 	t.Cleanup(func() { s.Close() })
 	sy := New(s)
-	sy.workFactor = 10 // keep scrypt fast in tests
+	sy.workFactor = 10       // keep scrypt fast in tests
+	sy.vault = newMemVault() // each machine has its own vault, and the real one is never touched
 	return &machine{t: t, dataDir: dir, session: s, syncer: sy}
 }
 
@@ -485,3 +487,37 @@ func TestStatusWithoutALedgerOpen(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// memVault is a machine's password vault in memory.
+type memVault struct {
+	entries     map[string]string
+	unavailable bool
+}
+
+func newMemVault() *memVault { return &memVault{entries: map[string]string{}} }
+
+func (v *memVault) Remember(id, pass string) error {
+	if v.unavailable {
+		return config.ErrKeyringUnavailable
+	}
+	v.entries[id] = pass
+	return nil
+}
+
+func (v *memVault) Recall(id string) (string, bool, error) {
+	if v.unavailable {
+		return "", false, config.ErrKeyringUnavailable
+	}
+	p, ok := v.entries[id]
+	return p, ok, nil
+}
+
+func (v *memVault) Forget(id string) error {
+	if v.unavailable {
+		return config.ErrKeyringUnavailable
+	}
+	delete(v.entries, id)
+	return nil
+}
+
+func (v *memVault) Available() bool { return !v.unavailable }

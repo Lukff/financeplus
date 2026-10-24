@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,6 +27,7 @@ var (
 	ErrRemoteChanged      = errs.New("sync_remote_changed")
 	ErrBothChanged        = errs.New("sync_both_changed")
 	ErrRemoteMissing      = errs.New("sync_remote_missing")
+	ErrPassphraseRequired = errs.New("sync_passphrase_required")
 	ErrPassphraseWrong    = errs.New("sync_passphrase_wrong")
 	ErrPassphraseTooShort = errs.New("sync_passphrase_too_short")
 	ErrPassphraseTooLong  = errs.New("sync_passphrase_too_long")
@@ -69,22 +71,43 @@ func CheckPassphrase(passphrase string) error {
 // passphrase, then records what was sent. It refuses before writing anything when the folder file
 // is not the one this computer last sent or received. The passphrase is used for this call only.
 //
+// An empty passphrase means "the one this computer remembers" (sync_passphrase_required when there
+// is none). remember stores a typed passphrase in the OS keyring, but only after the send worked
+// with it; a remembered entry that a typed, working passphrase disagrees with is replaced.
+//
 // confirmMissing is the user's yes to creating the file again when it vanished from the folder.
 // Any failure leaves the folder file and the stored state as they were and removes this send's
 // temporary files.
-func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing bool) (Outcome, error) {
-	return s.send(ctx, passphrase, confirmMissing, sendOpts{})
+func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing, remember bool) (Outcome, error) {
+	return s.send(ctx, passphrase, confirmMissing, remember, sendOpts{})
 }
 
-// sendOpts are the extras of "Manter a minha": a send that replaces a folder file this computer
-// never received.
+// ChangePassphrase re-encrypts the folder file under a new passphrase and sends right away, so the
+// new one never has to be held for later. current (empty: the remembered one) is checked against
+// the folder file. It is allowed when the folder file is the one this computer sent or received
+// (in sync, or only local changes); in any other state it is refused with that state's code. The
+// other computer finds out on its next receive.
+func (s *Syncer) ChangePassphrase(ctx context.Context, current, next string, remember bool) error {
+	if err := CheckPassphrase(next); err != nil {
+		return err
+	}
+	_, err := s.send(ctx, current, false, remember, sendOpts{force: true, newPassphrase: next})
+	return err
+}
+
+// sendOpts are the extras of the sends that are not the plain one.
 type sendOpts struct {
-	// replaceHash, when set, allows sending in both_changed and is the hash of the folder file the
-	// user chose to set aside; a different file at the rename is sync_remote_changed_again.
+	// replaceHash, when set, is "Manter a minha": a send that replaces a folder file this computer
+	// never received. It is allowed in both_changed and is the hash of the folder file the user
+	// chose to set aside; a different file at the rename is sync_remote_changed_again.
 	replaceHash string
+	// force sends even when nothing changed locally (changing the passphrase).
+	force bool
+	// newPassphrase, when set, encrypts the file instead of the passphrase that opens the old one.
+	newPassphrase string
 }
 
-func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing bool, o sendOpts) (Outcome, error) {
+func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing, remember bool, o sendOpts) (Outcome, error) {
 	e, err := s.current()
 	if err != nil {
 		return "", err
@@ -120,19 +143,29 @@ func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing boo
 			return "", ErrBothChanged
 		}
 	case StateInSync:
-		if o.replaceHash != "" {
-			return "", ErrRemoteChangedAgain
+		if !o.force {
+			return OutcomeInSync, nil
 		}
-		return OutcomeInSync, nil
-	case StateRemoteMissing:
-		if !confirmMissing {
+	case StateRemoteMissing, StateNotSent:
+		if o.force {
+			return "", ErrRemoteMissing // there is no folder file to change the passphrase of
+		}
+		if status.State == StateRemoteMissing && !confirmMissing {
 			return "", ErrRemoteMissing
 		}
 	}
 
 	target := filepath.Join(st.Folder, FileName(e.ID))
-	// local_changes is the only state that already has this ledger's file in the folder.
-	hasRemote := status.State == StateLocalChanges || o.replaceHash != ""
+	// The folder holds this ledger's file in every state that gets here except the two without one.
+	hasRemote := status.State != StateNotSent && status.State != StateRemoteMissing
+	typed := passphrase != ""
+	if hasRemote && !typed {
+		p, ok, err := s.vault.Recall(e.ID)
+		if err != nil || !ok {
+			return "", ErrPassphraseRequired
+		}
+		passphrase = p
+	}
 	if hasRemote {
 		err := checkAgainstFile(target, passphrase)
 		switch {
@@ -147,6 +180,10 @@ func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing boo
 		}
 	} else if err := CheckPassphrase(passphrase); err != nil {
 		return "", err
+	}
+	encPassphrase := passphrase
+	if o.newPassphrase != "" {
+		encPassphrase = o.newPassphrase
 	}
 	expected := st.SyncedRemoteHash
 	if o.replaceHash != "" {
@@ -166,7 +203,7 @@ func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing boo
 		return "", err
 	}
 	defer os.Remove(partial) // gone already after a successful rename
-	hash, err := s.encrypt(snapshot, partial, passphrase)
+	hash, err := s.encrypt(snapshot, partial, encPassphrase)
 	if err != nil {
 		return "", err
 	}
@@ -212,7 +249,25 @@ func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing boo
 	if err != nil {
 		return "", err
 	}
+	// Only now, with the folder file written and the state recorded, is the passphrase worth keeping.
+	s.keepPassphrase(e.ID, encPassphrase, remember, typed || o.newPassphrase != "")
 	return OutcomeSent, nil
+}
+
+// keepPassphrase stores the passphrase that just worked, if the user asked or an older entry has to
+// follow it. A vault that refuses now must not undo a completed step: the user is asked next time.
+func (s *Syncer) keepPassphrase(ledgerID, passphrase string, remember, typed bool) {
+	if !typed {
+		return // it came from the vault
+	}
+	if !remember {
+		if _, ok, err := s.vault.Recall(ledgerID); err != nil || !ok {
+			return
+		}
+	}
+	if err := s.vault.Remember(ledgerID, passphrase); err != nil {
+		slog.Warn("could not remember the sync passphrase", "ledger_id", ledgerID)
+	}
 }
 
 // encrypt writes src to dst as an age file protected by the passphrase and returns the SHA-256 of

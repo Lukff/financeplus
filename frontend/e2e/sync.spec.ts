@@ -7,6 +7,8 @@ type Hook = {
   remotePasswordChanged?: boolean;
   passphrase?: string;
   remoteVersion?: number;
+  keyring?: boolean;
+  remembered?: string;
   remoteModifiedAt?: string;
   remote?: "none" | "same" | "different" | "other-ledger";
   folderGone?: boolean;
@@ -430,4 +432,163 @@ test("if the folder changed while deciding, both choices are refused and the scr
   await page.getByRole("dialog").getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await page.getByRole("dialog").getByRole("button", { name: "Usar a da pasta" }).click();
   await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+// ---------- M3-S5: remembering and changing the frase-senha ----------
+
+const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
+
+/** First send, remembering the frase-senha; leaves the livro synced. */
+async function firstSendRemembering(page: Page) {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  const dialog = await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
+  const remember = dialog.getByLabel("Lembrar neste computador");
+  await expect(remember).not.toBeChecked(); // off by default
+  await remember.check();
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(chip(page)).toHaveText("Sincronizado");
+}
+
+async function localChanges(page: Page, n = 2) {
+  await setMock(page, { localChanges: n });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Alterações não enviadas");
+}
+
+test("a remembered frase-senha sends without a dialog", async ({ page }) => {
+  await firstSendRemembering(page);
+  await expect(page.getByTestId("sync-passphrase-card")).toContainText("Este computador lembra a frase-senha");
+  await localChanges(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(toast(page, "Livro enviado para a pasta").last()).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("a frase-senha that was not remembered is asked every time", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
+  await page.getByRole("dialog").getByRole("button", { name: "Enviar" }).click();
+  await expect(chip(page)).toHaveText("Sincronizado");
+  await expect(page.getByTestId("sync-passphrase-card")).toContainText("Este computador não lembra a frase-senha");
+  await localChanges(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Enviar o livro para a pasta" })).toBeVisible();
+});
+
+test("a remembered frase-senha that was changed on the other computer is asked again, and the new one replaces it", async ({ page }) => {
+  await firstSendRemembering(page);
+  await setMock(page, { passphrase: "frase trocada no outro" });
+  await localChanges(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Enviar o livro para a pasta" });
+  await expect(dialog.getByTestId("sync-reask")).toHaveText("A frase-senha pode ter sido trocada no outro computador. Digite a frase-senha atual.");
+  await expect(dialog.getByLabel("Lembrar neste computador")).toBeChecked();
+  await typePassphrase(page, "Enviar o livro para a pasta", "frase trocada no outro");
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(chip(page)).toHaveText("Sincronizado");
+
+  // The new one is now the remembered one: no dialog.
+  await localChanges(page, 1);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("receiving also uses the remembered frase-senha", async ({ page }) => {
+  await firstSendRemembering(page);
+  await setMock(page, { remote: "different", localChanges: 0 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Versão diferente na pasta");
+  await page.getByRole("button", { name: "Receber", exact: true }).click();
+  await expect(toast(page, "Livro recebido da pasta")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("without a password vault the option is disabled and says why", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await setMock(page, { keyring: false });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Criar a cópia na pasta" });
+  await expect(dialog.getByLabel("Lembrar neste computador")).toBeDisabled();
+  await expect(dialog.getByTestId("sync-no-vault")).toHaveText("Este computador não oferece um cofre de senhas; a frase-senha será pedida a cada vez.");
+  await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(chip(page)).toHaveText("Sincronizado"); // sync still works
+});
+
+test("the loss statement is on the screen, and the frase-senha can be forgotten", async ({ page }) => {
+  await firstSendRemembering(page);
+  const card = page.getByTestId("sync-passphrase-card");
+  await expect(card).toContainText("Sem a frase-senha, a cópia na pasta não pode ser aberta por ninguém, nem por você.");
+  await page.getByRole("button", { name: "Esquecer neste computador" }).click();
+  await expect(toast(page, "Este computador esqueceu a frase-senha")).toBeVisible();
+  await expect(card).toContainText("Este computador não lembra a frase-senha");
+  await expect(page.getByRole("button", { name: "Esquecer neste computador" })).toHaveCount(0);
+  await localChanges(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Enviar o livro para a pasta" })).toBeVisible();
+});
+
+test("changing the frase-senha: checks the current one, sends, and keeps the remembered entry in step", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
+  await page.getByRole("dialog").getByRole("button", { name: "Enviar" }).click(); // not remembered
+  await expect(chip(page)).toHaveText("Sincronizado");
+
+  await page.getByRole("button", { name: "Trocar a frase-senha…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trocar a frase-senha" });
+  await expect(dialog).toContainText("Sem a frase-senha, a cópia na pasta não pode ser aberta por ninguém");
+  await dialog.getByLabel("Frase-senha atual").fill("não é essa frase");
+  await dialog.getByLabel("Nova frase-senha", { exact: true }).fill("uma frase nova bem longa");
+  await dialog.getByLabel("Repita a nova frase-senha").fill("outra coisa qualquer");
+  await dialog.getByRole("button", { name: "Trocar e enviar" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("As duas frases-senha não são iguais.");
+
+  await dialog.getByLabel("Repita a nova frase-senha").fill("uma frase nova bem longa");
+  await dialog.getByRole("button", { name: "Trocar e enviar" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha da cópia que está na pasta");
+
+  await dialog.getByLabel("Frase-senha atual").fill(PASS);
+  await dialog.getByLabel("Lembrar neste computador").check();
+  await dialog.getByRole("button", { name: "Trocar e enviar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(toast(page, "Frase-senha trocada e livro enviado")).toBeVisible();
+  await expect(page.getByTestId("sync-passphrase-card")).toContainText("Este computador lembra a frase-senha");
+
+  // The new one works from now on, without a dialog.
+  await localChanges(page);
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("changing the frase-senha is not offered while the folder has another version", async ({ page }) => {
+  await firstSendRemembering(page);
+  await setMock(page, { remote: "different", localChanges: 0 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Versão diferente na pasta");
+  await expect(page.getByRole("button", { name: "Trocar a frase-senha…" })).toBeDisabled();
+});
+
+test("changing with a remembered frase-senha does not ask for the current one", async ({ page }) => {
+  await firstSendRemembering(page);
+  await page.getByRole("button", { name: "Trocar a frase-senha…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trocar a frase-senha" });
+  await expect(dialog.getByTestId("sync-change-using-remembered")).toBeVisible();
+  await expect(dialog.getByLabel("Frase-senha atual")).toHaveCount(0);
+  await dialog.getByLabel("Nova frase-senha", { exact: true }).fill("a frase que passa a valer");
+  await dialog.getByLabel("Repita a nova frase-senha").fill("a frase que passa a valer");
+  await dialog.getByRole("button", { name: "Trocar e enviar" }).click();
+  await expect(dialog).toBeHidden();
 });

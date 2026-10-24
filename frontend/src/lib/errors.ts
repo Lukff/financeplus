@@ -206,6 +206,8 @@ const translators: Record<string, Translator> = {
   sync_schema_too_new: () => m.error_sync_schema_too_new(),
   sync_ledger_mismatch: () => m.error_sync_ledger_mismatch(),
   sync_remote_changed_again: () => m.error_sync_remote_changed_again(),
+  sync_passphrase_required: () => m.error_sync_passphrase_required(),
+  keyring_unavailable: () => m.error_keyring_unavailable(),
 };
 
 function importField(field: unknown): string {
