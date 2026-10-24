@@ -1,4 +1,5 @@
 import { createAccountBackend } from "./accounts";
+import { createBackupBackend } from "./backups";
 import { createSyncBackend } from "./sync";
 
 // In-memory stand-ins for the generated Wails bindings (frontend/bindings), selected with
@@ -122,6 +123,9 @@ export const LedgerService = {
 };
 
 const backend = createAccountBackend(() => current?.id ?? null);
+export const { BackupService } = createBackupBackend((name) => {
+  if (current) current.name = name; // the restored ledger carries the name it had
+});
 export const { SyncService } = createSyncBackend(
   () => current?.id ?? null,
   (name) => {

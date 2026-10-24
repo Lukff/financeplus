@@ -42,6 +42,14 @@ export function formatTimestampDate(timestamp: string): string {
   return localDate.format(d);
 }
 
+/** A file size for humans: "812 B", "180 KB", "1,2 MB". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  return `${(kb / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+}
+
 const localDateTime = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",

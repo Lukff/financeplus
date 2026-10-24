@@ -453,3 +453,48 @@ func TestReceiveDoesNotLeaveTheLedgerInTheTmpFolder(t *testing.T) {
 		}
 	}
 }
+
+func TestAnOlderSchemaInTheFolderIsMigratedOnTheCopy(t *testing.T) {
+	ctx := context.Background()
+	_, b, _, folderB := pair(t)
+	supported, err := db.SupportedSchemaVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The file the other computer (an older app) left in the folder.
+	oldPath := filepath.Join(t.TempDir(), "old.db")
+	conn, err := db.MigrateUpTo(ctx, oldPath, supported-1)
+	if err != nil {
+		t.Skip("cannot build an older ledger:", err)
+	}
+	db.SetMeta(ctx, conn, db.MetaLedgerID, b.ledger.ID)
+	db.SetMeta(ctx, conn, db.MetaDisplayName, "Ana (older app)")
+	db.SetMeta(ctx, conn, db.MetaChangeCounter, "7")
+	conn.Close()
+	plain, _ := os.ReadFile(oldPath)
+
+	var enc bytes.Buffer
+	rec, _ := age.NewScryptRecipient(pass)
+	rec.SetWorkFactor(10)
+	w, err := age.Encrypt(&enc, rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Write(plain)
+	w.Close()
+	writeFile(t, filepath.Join(folderB, FileName(b.ledger.ID)), enc.Bytes())
+
+	b.mustReceive(pass)
+	if b.displayName() != "Ana (older app)" || b.counter() != 7 {
+		t.Errorf("B = %q counter %d", b.displayName(), b.counter())
+	}
+	live, _ := b.session.DB()
+	var version int64
+	if err := live.QueryRow(`SELECT MAX(version_id) FROM goose_db_version WHERE is_applied = 1`).Scan(&version); err != nil || version != supported {
+		t.Errorf("schema after = %d (%v), want %d", version, err, supported)
+	}
+	if got := b.status().State; got != StateInSync {
+		t.Errorf("state = %s", got)
+	}
+	assertSound(t, []*machine{b}, folderB)
+}

@@ -83,6 +83,7 @@ func main() {
 			application.NewService(services.NewHomeService(session)),
 			application.NewService(services.NewLedgerService(session)),
 			application.NewService(services.NewAccountService(session)),
+			application.NewService(services.NewBackupService(session)),
 			application.NewService(services.NewBatchService(session)),
 			application.NewService(services.NewEntryService(session)),
 			application.NewService(services.NewFileService(pickFile, pickFolder)),

@@ -179,6 +179,9 @@ func (m *Manager) open(ctx context.Context, id, password string) (*sql.DB, Entry
 	if i < 0 {
 		return nil, Entry{}, ErrNotFound.With("id", id)
 	}
+	if err := m.backupBeforeMigration(ctx, id); err != nil {
+		return nil, Entry{}, err
+	}
 	conn, err := db.Open(ctx, m.ledgerPath(id))
 	if err != nil {
 		return nil, Entry{}, err

@@ -248,7 +248,13 @@ func verifyReceived(ctx context.Context, path, ledgerID string) (int64, string, 
 	if info.LedgerID != ledgerID {
 		return 0, "", ErrLedgerMismatch
 	}
-	conn, err := db.Open(ctx, path) // migrates an older schema, on the copy only
+	return migrateAndCheck(ctx, path)
+}
+
+// migrateAndCheck opens a copy (migrating an older schema, on the copy only), runs the integrity
+// check and returns its change counter and open password hash. Anything wrong is sync_remote_corrupt.
+func migrateAndCheck(ctx context.Context, path string) (int64, string, error) {
+	conn, err := db.Open(ctx, path)
 	if err != nil {
 		return 0, "", ErrRemoteCorrupt
 	}

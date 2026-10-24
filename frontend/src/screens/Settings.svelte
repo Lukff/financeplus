@@ -2,6 +2,7 @@
   import { m } from "$lib/paraglide/messages";
   import { theme } from "$lib/theme.svelte";
   import { THEME_PREFERENCES, type ThemePreference } from "$lib/theme";
+  import BackupList from "./BackupList.svelte";
 
   const labels: Record<ThemePreference, () => string> = {
     light: () => m.settings_theme_light(),
@@ -36,6 +37,8 @@
       <a class="fp-btn fp-btn--secondary" href="#/sincronizacao" data-testid="settings-sync-link">{m.settings_sync_open()}</a>
     </div>
   </div>
+
+  <BackupList />
 </section>
 
 <style>

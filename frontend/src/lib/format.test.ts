@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatDate, formatMonthLong, formatMonthShort, formatTimestampDate, formatTimestampDateTime } from "./format";
+import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatDate, formatMonthLong, formatMonthShort, formatBytes, formatTimestampDate, formatTimestampDateTime } from "./format";
 
 const nb = " ";
 
@@ -70,5 +70,13 @@ describe("centavosFromDigits", () => {
 
   it("clamps to the core limit", () => {
     expect(centavosFromDigits("9".repeat(20))).toBe(MAX_CENTAVOS);
+  });
+});
+
+describe("formatBytes", () => {
+  it("picks a readable unit", () => {
+    expect(formatBytes(812)).toBe("812 B");
+    expect(formatBytes(184_320)).toBe("180 KB");
+    expect(formatBytes(1_258_291)).toBe("1,2 MB");
   });
 });
