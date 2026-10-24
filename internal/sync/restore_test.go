@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
@@ -111,9 +112,14 @@ func TestWindowsPerKindAreIndependentAndMixedExtensionsPrunedTogether(t *testing
 	if got := count("-deleted.db"); got != 1 {
 		t.Error("a deleted ledger's final backup was pruned")
 	}
-	// A .db of the same kind counts in the same window.
+	// A .db of the same kind counts in the same window as the .fpl.age ones.
 	for i := 0; i < 15; i++ {
-		m.snapshot(ledgers.SnapshotDiscardedLocal)
+		m.snapshot(ledgers.BackupDiscardedRemote)
+		time.Sleep(2 * time.Millisecond) // backup names carry milliseconds
+	}
+	both, _ := filepath.Glob(filepath.Join(dir, "*-discarded-remote.*"))
+	if len(both) != ledgers.SnapshotKeep {
+		t.Errorf("mixed extensions kept %d, want %d", len(both), ledgers.SnapshotKeep)
 	}
 }
 
