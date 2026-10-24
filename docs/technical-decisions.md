@@ -791,6 +791,17 @@ structure). What the generic importer must handle:
   moves them (and the assigned-payee records) to the surviving payee; deleting an alias never
   touches transactions.
 
+#### Anticipated installments in the Nubank card OFX *(from a real file, 24/10/2026; fixture `nubank-card-anticipation.ofx` is invented)*
+
+When the user anticipates installments in the app, the card file shows: **one debit per anticipated
+installment, at full value, "<merchant> - Parcela n/N", dated the day of the anticipation** (so a
+March installment can arrive in August), and the discount **apart**, as one credit per purchase,
+"Desconto Antecipação <merchant>", with no installment marker and sometimes a truncated merchant
+name. Two purchases of the same merchant anticipated the same day yield two discount credits that
+the text alone cannot tell apart. Consequences for M4-S3 and M4-S7 are in the backlog; the
+fixture only pins the shape (`TestNubankCardAnticipation`). The real file is kept in
+`local/samples/` (git-ignored).
+
 ### Mercado Pago sources *(findings from real files, 23/10/2026; importers are M2-S12 and M2-S13)*
 
 Mercado Pago does **not** offer OFX. The account statement is exported as CSV, XLSX or PDF
@@ -1350,3 +1361,4 @@ daily backups in M3.
 | 24/10/2026 | **Ask on close built (M3-S8).** Window close is intercepted in the shell (cancel + event `financeplus:closing`) and answered by `AppService.Quit`; a repeated close request within 3 s is a failsafe that closes without asking. Triggers covered: switch livro and quit. Code that listens to the Wails event uses a DOM event when the bindings are mocked (`__MOCK_BINDINGS__` define). |
 | 24/10/2026 | **Service errors now reach the frontend as {code, params} in the real app (fix).** Wails v3 alpha2.117 builds each bound method's error marshaler from that service's own `ServiceOptions.MarshalError` and ignores `application.Options.MarshalError`, so in the real window domain errors arrived without a payload and every failure read as the generic message (the mocks and Playwright could not show it). `main.go` now registers every service with `NewServiceWithOptions(..., ServiceOptions{MarshalError: services.MarshalError})`, and `errs.Error` has a `MarshalJSON` giving `{code, params}` so the library's own fallback is usable too. Found when adding a livro from a sync folder showed `sync_passphrase_required` as an unknown error. |
 | 24/10/2026 | **M4 detailed (backlog S1 to S8).** Installment accounting decided: one transaction per installment in the fatura it is billed in. Card statements derive from date and cycle (no `transactions.statement_id`; `card_statements` only holds actual dates and payment links). Defaults proposed in the stories: 12-month forecast horizon, matching window ±7 days (±3 for installments) and 10% tolerance, Carnival as a setting (off), Consciência Negra national from 2024. |
+| 24/10/2026 | **Anticipated installments documented** (Nubank card OFX): installments at full value on the anticipation date plus separate "Desconto Antecipação" credits; synthetic fixture `nubank-card-anticipation.ofx` and a shape test added. Modeling in M4 not decided yet. |

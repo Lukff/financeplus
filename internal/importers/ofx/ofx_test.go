@@ -129,6 +129,39 @@ func TestNubankCard(t *testing.T) {
 	}
 }
 
+// TestNubankCardAnticipation pins the shape of a card statement with anticipated installments
+// (invented data, modeled on a real Nubank file): every anticipated installment is its own debit
+// at full value dated the day of the anticipation, and the discount arrives apart as one credit
+// per purchase, "Desconto Antecipação <merchant>", with no installment marker and sometimes a
+// truncated merchant name. Two purchases of one merchant are anticipated the same day.
+func TestNubankCardAnticipation(t *testing.T) {
+	st := parse(t, fixture(t, "nubank-card-anticipation.ofx"))
+	if st.Info.AccountKind != importers.KindCreditCard || len(st.Lines) != 32 || sum(st.Lines) != -184376 {
+		t.Fatalf("info=%+v lines=%d total=%d", st.Info, len(st.Lines), sum(st.Lines))
+	}
+	var discounts, discountTotal, installmentsOnDay, linesOnDay int
+	for _, l := range st.Lines {
+		if l.Date == "2026-08-02" {
+			linesOnDay++
+		}
+		if strings.HasPrefix(l.Description, "Desconto Antecipação ") {
+			discounts++
+			discountTotal += int(l.Amount)
+			if l.Amount <= 0 || strings.Contains(l.Description, "Parcela") {
+				t.Fatalf("discount line must be a credit without a marker: %+v", l)
+			}
+			continue
+		}
+		if l.Date == "2026-08-02" && l.Amount < 0 && strings.Contains(l.Description, " - Parcela ") {
+			installmentsOnDay++
+		}
+	}
+	if discounts != 5 || discountTotal != 6704 || installmentsOnDay != 19 || linesOnDay != 24 {
+		t.Fatalf("discounts=%d (%d) installments on the day=%d lines on the day=%d",
+			discounts, discountTotal, installmentsOnDay, linesOnDay)
+	}
+}
+
 func TestDetect(t *testing.T) {
 	tests := []struct {
 		name string
@@ -374,7 +407,7 @@ func TestNoLineAssumption(t *testing.T) {
 // TestFixturesAreSynthetic guards the privacy rule: the sample files hold invented identifiers
 // only (no CPF/CNPJ-looking numbers other than the obviously fake repeated-digit ones).
 func TestFixturesAreSynthetic(t *testing.T) {
-	for _, f := range []string{"nubank-account.ofx", "nubank-card.ofx"} {
+	for _, f := range []string{"nubank-account.ofx", "nubank-card.ofx", "nubank-card-anticipation.ofx"} {
 		s := string(fixture(t, f))
 		if strings.Contains(s, "@") {
 			t.Errorf("%s contains an e-mail-like value", f)
