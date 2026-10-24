@@ -291,10 +291,9 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 
 ## Open questions
 
-- **Installment accounting:** proposed model records each installment as its own transaction
-  in its statement month (spending is recognized per installment, matching how the bank bills).
-  The alternative is to record the whole purchase as a liability on the purchase date (stricter
-  accrual). See `technical-decisions.md`. Confirm before M4.
+- ~~Installment accounting~~: resolved on 24/10/2026: each installment is its own transaction in
+  the statement month it is billed in (spending recognized per installment, as the bank bills).
+  See `technical-decisions.md`.
 - ~~Sample statement files for M2~~: resolved on 22/10/2026 for Nubank OFX (anonymized account
   and card fixtures in `testdata/importers/ofx/`). Mercado Pago and Santander samples are only
   needed if source-specific importers are brought back after M2.
@@ -339,3 +338,4 @@ No sync question is open.
 | 23/10/2026 | **Tags only, one per tree** (M2-S11). The category concept, tag groups and exclusive groups are removed: everything is a tag; tags form trees; a split takes any number of tags but at most one per tree. "Uncategorized" becomes "has no tags". Replaces the 20/10/2026 groups/Category model. |
 | 23/10/2026 | **M2 done**: verified by the user with real files locally (Nubank OFX, Mercado Pago account statement CSV and card invoice PDF). **M3 detailed** in `backlog.md` (S1 to S9); sync open questions SQ1 to SQ9 added. |
 | 24/10/2026 | **Sync simplified (user decision):** manual Receber and Enviar of one encrypted file per ledger folder, no session lock, no manifest, no automatic sync, a both-changed choice without merge, and a prompt to send on close. SQ1 to SQ9 closed. |
+| 24/10/2026 | **M4 detailed** in `backlog.md` (S1 to S8). Installment accounting decided by the user: one transaction per installment, in its fatura. |

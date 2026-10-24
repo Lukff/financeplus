@@ -583,7 +583,7 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
 | Table | Purpose |
 |---|---|
 | `accounts` | Tree (`parent_id`), `type` (asset/liability/income/expense/equity), `subtype` (bank, cash, credit_card, investment, loan, receivable...), placeholder, hidden, closed, card settings (closing/due day) |
-| `transactions` | Date, description, `payee_id`, notes, `status` (posted / forecast), `import_batch_id`, `schedule_id`, `installment_plan_id`, `statement_id` |
+| `transactions` | Date, description, `payee_id`, notes, `status` (posted / forecast), `import_batch_id`, `schedule_id`, `installment_plan_id` (at most one of the two); statement membership of a card transaction is derived from its date and the card's cycle, so there is no `statement_id` (M4-S1) |
 | `splits` | `transaction_id`, `account_id`, `amount`, `currency`, memo, reconcile state + date |
 | `tags` | `parent_id` (trees; `RESTRICT`), name (unique among siblings, top level included, ignoring case), `color_slot` (1 to 8, top-level tags only; children inherit), icon, hidden. No groups since migration `00010` |
 | `split_tags` | `split_id` (`CASCADE`), `tag_id` (`RESTRICT`); at most one tag per tree per split, enforced in the domain and reported by the integrity check |
@@ -592,7 +592,7 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
 | `payee_aliases` | Text pattern (stored normalized), `match_type` (`equals` / `starts_with` / `contains`), `payee_id` (`RESTRICT`), optional `created_from_batch_id`; unique on (pattern, match type) |
 | `categorization_rules`, `categorization_rule_tags` | One row per rule (migration `00007`): name, `priority` (1 first, kept dense), `enabled`, `continue_matching`; optional conditions as columns, ANDed: `description_op` (`contains` / `starts_with` / `equals`) + `description_value`, `payee_id`, `amount_min` / `amount_max` (absolute centavos, inclusive), `direction` (`in` / `out`), `account_id` (the line's real account); actions: the tags in `categorization_rule_tags` (at most one per tree) and `set_payee_id` (`category_tag_id` was dropped by migration `00010`, its value moved into the rule's tags). The tag, payee and account references have **no foreign key** on purpose: deleting them is never blocked by a rule and never drops it; the rule is shown as broken and skipped (ids are `AUTOINCREMENT`, never reused). The counterpart-account action is not built (not needed so far) |
 | `scheduled_transactions` | Template splits + recurrence rule, next due date, end condition |
-| `card_statements` | Card account, period start/end, closing date, due date, status, payment transaction |
+| `card_statements` | Created lazily (M4-S1): card account, actual closing and due dates when an imported invoice states them, and the payment links (one row per linked payment transaction, M4-S2); period and status are derived |
 | `installment_plans` | Original purchase, total, count, first statement |
 | `budgets` | Month, `tag_id` (includes descendants), optional account filter, amount, rollover flag (unused in MVP) |
 | `meta` | Schema info, `ledger_id`, `display_name`, `change_counter`, `open_password_hash`; no sync state (that is machine-local, see *Sync*) |
@@ -609,14 +609,14 @@ statement previews. Matching an imported line **promotes** the forecast to `post
 amount/date if they differ) instead of creating a new transaction. Scheduled occurrences are
 materialized for a rolling horizon (e.g. 12 months) and regenerated when the template changes.
 
-### Installment accounting *(Proposed, open question)*
+### Installment accounting *(Decided 24/10/2026)*
 
 Each installment is its own transaction (`Expenses` debit with the purchase's tags, card
 Liability credit) dated in its
 statement cycle; the plan links them. Spending is recognized per installment, matching the bank
 statement and making monthly budgets reflect what is billed. The alternative (whole purchase as
 a liability on the purchase date, future installments reducing it) is stricter accrual but
-diverges from the statement. Confirm before M4.
+diverges from the statement. **The user chose the first model on 24/10/2026.**
 
 ## Importers
 
@@ -1349,3 +1349,4 @@ daily backups in M3.
 | 24/10/2026 | **Add from a sync folder built (M3-S7).** `validateFolder` is shared by Configure and AddFromFolder. `Manager.AddLedger` is the only way a ledger enters the registry from a file; it renames inside the file when it adds a number to a clashing name. An empty passphrase in `AddFromFolder` means "only check the folder and whether the livro is here" (`sync_passphrase_required` once those pass), which the UI uses to avoid asking for a frase-senha for a livro that is already here. |
 | 24/10/2026 | **Ask on close built (M3-S8).** Window close is intercepted in the shell (cancel + event `financeplus:closing`) and answered by `AppService.Quit`; a repeated close request within 3 s is a failsafe that closes without asking. Triggers covered: switch livro and quit. Code that listens to the Wails event uses a DOM event when the bindings are mocked (`__MOCK_BINDINGS__` define). |
 | 24/10/2026 | **Service errors now reach the frontend as {code, params} in the real app (fix).** Wails v3 alpha2.117 builds each bound method's error marshaler from that service's own `ServiceOptions.MarshalError` and ignores `application.Options.MarshalError`, so in the real window domain errors arrived without a payload and every failure read as the generic message (the mocks and Playwright could not show it). `main.go` now registers every service with `NewServiceWithOptions(..., ServiceOptions{MarshalError: services.MarshalError})`, and `errs.Error` has a `MarshalJSON` giving `{code, params}` so the library's own fallback is usable too. Found when adding a livro from a sync folder showed `sync_passphrase_required` as an unknown error. |
+| 24/10/2026 | **M4 detailed (backlog S1 to S8).** Installment accounting decided: one transaction per installment in the fatura it is billed in. Card statements derive from date and cycle (no `transactions.statement_id`; `card_statements` only holds actual dates and payment links). Defaults proposed in the stories: 12-month forecast horizon, matching window ±7 days (±3 for installments) and 10% tolerance, Carnival as a setting (off), Consciência Negra national from 2024. |
