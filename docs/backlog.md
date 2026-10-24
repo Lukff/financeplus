@@ -4,9 +4,9 @@
 > for technology choices; do not silently contradict them).
 > Stories are **small vertical slices**: each one delivers something usable end to end
 > (schema + core + UI), sized for 1 to 3 work sessions.
-> M1 and M2 are detailed with acceptance criteria. M3 to M5 are outlines, to be detailed when
+> M1 to M3 are detailed with acceptance criteria. M4 and M5 are outlines, to be detailed when
 > their milestone starts.
-> Last updated: 22/10/2026
+> Last updated: 23/10/2026
 
 ---
 
@@ -1287,17 +1287,450 @@ through their own importers with the same guarantees. Verification with real fil
 the user locally; no real statement enters the repository (real samples live in the git-ignored
 `local/samples/`).
 
-## M3: Sync (outline)
+**Met (23/10/2026).** The user tested M2 locally with real import data and reported it works. The
+user did not list which sources or flows were exercised, so this does not say that every importer
+(Nubank OFX, Mercado Pago CSV and PDF) or every M2 screen was checked in the real window. Real
+files stay in the git-ignored `local/samples/`; nothing from them is in the repository. M1-S1's
+Linux build check is still open.
 
-- **M3-S1:** Per-ledger sync settings (enable/disable, folder), machine ID/name, sync status in the UI.
-- **M3-S2:** Push: integrity check, `VACUUM INTO`, age encryption, manifest written last.
-- **M3-S3:** Pull: manifest/hash verification, schema check, replace with prior backup.
-- **M3-S4:** Session lock (acquire on pull, release on push, warning and takeover).
-- **M3-S5:** Divergence screen (both versions summarized, choose, discarded side backed up).
-- **M3-S6:** Per-ledger passphrase handling (ask, optionally remember in keyring per ledger, loss warning).
-- **M3-S7:** Local automatic backups and restore from Settings.
-- **M3-S8:** Pull on ledger open / push on close or exit prompts.
-- **M3-S9:** Add an existing ledger from a sync folder (same `ledger_id`; refuse a folder that belongs to another ledger).
+## M3: Sync
+
+**Goal:** move one ledger safely between two machines (work on one, close it, open it on the
+other) without ever losing a change or overwriting one silently.
+
+**Scope.** Sync is per ledger and optional, through a folder that the user's cloud client keeps
+in sync: the app only reads and writes files there (no provider API, no network code). One machine
+at a time, whole encrypted snapshots, never a merge. The stories build on what exists: the
+registry and session holder (M1-S3), the open password (M1-S13), `ledgers.Session.Snapshot` and
+`backups/<ledger_id>/` (M2-S5), `meta.change_counter` bumped by every write path, `db.Inspect` /
+`db.Open` with `schema_too_new`, `bookkeeping.CheckIntegrity`, and the injected native dialog of
+`FileService` (M2-S4). The mechanics are in `technical-decisions.md` (*Sync*, refined on
+23/10/2026). Decisions that are the user's are the open questions **SQ1 to SQ9** in `project.md`;
+criteria that depend on one say *(pending SQn)* and are written for its recommended default.
+
+**Dependency order:** S1 → S2 → S3 → S4 → S5, and S6 → S7 → S8, then S9. Adjustments, each for a
+real dependency: S2 cannot encrypt without a passphrase, so S2 brings the minimal "type it on each
+send" dialog and S6 adds remembering, changing and the keyring on top (S6 needs S2 and, for the
+"changed on the other machine" path, S3; not S5). S3 and S5 write their own `before-pull` /
+`discarded-*` backups through `Session.Snapshot`, so they do not wait for S7; S7 adds the other
+kinds, the list and restore (its daily and before-migration backups need no sync and could ship
+earlier). S8 needs S3 to S6. **S9** (add an existing ledger from a sync folder) is kept from the
+outline although the request named S1 to S8: without it a second machine cannot get the ledger at
+all, so the definition of done needs it; it needs S3 and S6.
+
+### M3 shared rules (apply to every story)
+
+**Words in the UI (PT-BR, Paraglide, keys `sync_*`):** "livro", "pasta de sincronização",
+"computador", "frase-senha", "cópia de segurança", "Enviar para a pasta" (push), "Trazer da pasta"
+(pull), "aberto em outro computador" (lock), "versões diferentes" (divergence). Never "banco de
+dados", "snapshot", "hash", "manifesto", "lock", "push", "pull", "migração", "esquema", nor any
+accounting term. Every failure message says what happened, whether anything changed on this
+computer (usually "Nada foi alterado neste computador") and what to do next. Examples:
+`sync_remote_incomplete`: "A pasta ainda está recebendo a última versão deste livro. Espere o
+programa da nuvem terminar e tente de novo. Nada foi alterado neste computador."
+`sync_schema_too_new`: "A versão na pasta foi salva por um FinancePlus mais novo. Atualize o app
+neste computador para continuar sincronizando." `sync_locked`: "Este livro está aberto em
+{computador} desde {quando}."
+
+**Machine-local sync state** (per ledger, per machine, in the ledger's `ledgers.json` entry; never
+in the ledger database, so a snapshot never carries one machine's state to the other): `folder`,
+`enabled`, `syncedSha256` (hash of the encrypted file this machine last sent or brought: the
+identity of the remote version it knows), `syncedGeneration` (display and sanity only),
+`syncedChangeCounter` (`meta.change_counter` read **from the snapshot file** sent or brought, not
+from the live database), `lastSyncAt` (display only). Machine identity in `<dataDir>/machine.json`:
+`machineId` (UUID, created once) and `machineName` (editable).
+
+**What "changed since the last sync" means:** local changed ⇔ `meta.change_counter !=
+syncedChangeCounter`; remote changed ⇔ a readable manifest whose `sha256 != syncedSha256` (age
+uses a fresh file key on every encryption, so every push has its own hash, even two pushes of the
+same generation from two machines). Timestamps (`pushed_at`, `acquired_at`, file times) are only
+shown, never used to decide, so clock skew between machines cannot cause a wrong replace. A
+ledger with no sync record on this machine (never synced here, or the registry was rebuilt) and a
+manifest of the same ledger in the folder counts as **both changed** *(pending SQ9)*.
+
+| Local | Remote | Status (chip text) | Trazer da pasta | Enviar para a pasta |
+|---|---|---|---|---|
+| unchanged | unchanged | `in_sync` "Sincronizado" | nothing to do | nothing to do (no new generation) |
+| changed | unchanged | `local_changes` "Alterações não enviadas" | nothing to do | sends |
+| unchanged | changed | `remote_newer` "Versão mais nova na pasta" | replaces, backup first | refused `sync_remote_newer` |
+| changed | changed | `diverged` "Versões diferentes" | refused `sync_diverged` (S5 screen) | refused `sync_diverged` |
+| any | empty folder | `never_pushed` "Ainda não enviado" | nothing to do | first send |
+| any | manifest unreadable, snapshot missing or not matching | `folder_incomplete` "Pasta incompleta" | refused `sync_remote_incomplete` | refused `sync_remote_incomplete` |
+| any | folder missing | `folder_unavailable` "Pasta indisponível" | refused `sync_folder_unavailable` | refused `sync_folder_unavailable` |
+
+**Invariants:** plaintext ledger bytes are never written inside the sync folder (snapshots and
+decrypted copies live in `<dataDir>/tmp/`, removed on success, failure and on the next start after
+a crash); the manifest is written last; a snapshot is verified (size and SHA-256 against the
+manifest, then decryption, `db.Inspect`, migration and integrity check on the temporary copy)
+before it replaces anything; a local backup is written before every replace; a replace closes the
+session, leaves no `-wal`/`-shm` file of the old database, renames within the data folder and
+reopens; any failure before the rename leaves the local ledger untouched and a failure during it
+puts the backup back; the folder of one ledger is never the folder of another; the passphrase is
+never logged, never in an error's params, never in `ledgers.json`, the database or the sync folder.
+
+**Two-machine Go test harness** (used by S1 to S9): `internal/sync` tests build two machines as
+two temp data folders (each with its own `ledgers.Manager`, machine ID and name and an injected
+clock) and one temp folder as the shared sync folder, plus a helper that plays the cloud client:
+copy files to the other side in any order, hold one back, truncate one, flip bytes, leave a
+`.partial`, add a provider-style conflicted copy. Keyring through `keyring.MockInit()`; the age
+scrypt work factor lowered in tests. Every test that writes ends with the integrity check on both
+machines and a scan proving no file in the sync folder starts with the SQLite header.
+
+---
+
+### M3-S1: Sync settings per ledger, machine name and status
+
+**As** the user, **I want** to turn sync on for one ledger, point it to a folder and always see
+whether it is in step, **so that** I know which computer has the latest version.
+
+**Acceptance criteria**
+- [ ] `internal/config`: `Machine()` loads or creates `<dataDir>/machine.json` (`machineId` UUID
+      created once; `machineName` prefilled from the OS host name, trimmed, 1 to 60 characters;
+      written atomically) and `SetMachineName`; an unreadable file is recreated with a new ID.
+      Tests: stable across loads, rename, length limits, corrupted file.
+- [ ] `ledgers.json` entries gain an optional `sync` block (the machine-local sync state above);
+      a registry without it loads unchanged; a rebuilt registry has no block (the ledger shows
+      "Sincronização desligada"). Tests.
+- [ ] `internal/sync` (no Wails imports) `ValidateFolder` refuses, with typed codes: missing
+      (`sync_folder_missing`), not writable (a probe file is created and removed:
+      `sync_folder_not_writable`), inside the data folder or containing it
+      (`sync_folder_inside_data`), equal to or nested with another ledger's folder on this machine
+      (`sync_folder_used_by_ledger`, param `ledger_name`), holding another ledger's manifest
+      (`sync_folder_other_ledger`, *pending SQ9*), a manifest with an unknown `format_version`
+      (`sync_manifest_unsupported`). A folder with this ledger's manifest is accepted and starts as
+      `diverged` *(pending SQ9)*. Table-driven tests for every case.
+- [ ] `sync.Status` reads only `manifest.json` and `lock.json` (no passphrase, no decryption) and
+      returns the status of the table above (plus `off` and, from S4, `locked_elsewhere`) with
+      generation, `pushed_at`, the pushing machine's name and the lock holder. Tests for every row
+      on two machines.
+- [ ] `services.SyncService` registered in `main.go`: `Machine`, `SetMachineName`, `Settings`,
+      `Enable(folder)`, `Disable`, `Status`; folder dialog `FileService.PickFolder(title)` with the
+      dialog function injected from `main.go` (services keep no Wails import). `Disable` clears
+      this machine's sync state and never touches the folder's files.
+- [ ] Configurações: "Este computador" (editable name) and, with a ledger open, "Sincronização
+      deste livro": off by default, choose the folder, a short explanation (the folder is kept in
+      sync by your cloud program, the livro itself stays on this computer, the copy in the folder
+      is encrypted), disable with confirmation. Status chip in that section and on the open
+      ledger's sidebar button, using existing badge variants only, refreshed on open, after every
+      sync action and on window focus.
+- [ ] Mock bindings `mocks/sync.ts` (in-memory folder with a test hook to set the remote state and
+      the lock) mirror the validation codes; PT-BR messages and `errors.ts` translations for every
+      code; Vitest for the status helper.
+- [ ] Playwright on mock bindings (bundled Chromium): enable, each refusal message, the chip in
+      every state, rename this computer, disable.
+
+**Out of scope:** sending and bringing (S2, S3), passphrase (S2, S6), watching the folder for
+changes (status is read on the events above).
+
+**Dependencies:** M1-S3, M2-S4.
+
+---
+
+### M3-S2: Send the ledger to the folder (push)
+
+**As** the user, **I want** to send the current state of my livro to its sync folder, encrypted,
+**so that** my other computer can pick it up and the cloud provider sees nothing readable.
+
+**Acceptance criteria**
+- [ ] `sync.Push` follows the push steps of `technical-decisions.md` in order. Refusals are
+      checked before any file is written: `sync_not_configured`, `sync_folder_unavailable`,
+      `sync_ledger_mismatch`, `sync_manifest_unsupported`, `sync_schema_too_new` (params `found`,
+      `supported`), `sync_remote_newer`, `sync_diverged`, `sync_remote_incomplete`,
+      `sync_integrity_failed` (param `count`); `sync_lock_lost` joins with S4.
+- [ ] Encryption with `filippo.io/age` and a passphrase (scrypt) recipient *(pending SQ1)*,
+      streamed (no whole plaintext in memory); version pinned and recorded in
+      `technical-decisions.md` when added.
+- [ ] The snapshot file is named per push (`financeplus-<generation>-<machine8>.db.age`), written
+      as `.partial`, renamed, re-read and verified before the manifest is written; the manifest
+      (temp + rename) is last; then the local sync state is recorded with `syncedChangeCounter`
+      read from the snapshot. The current and previous snapshot files are kept; older ones and this
+      machine's own `.partial` leftovers are removed; another machine's `.partial` is never removed.
+- [ ] Nothing new is written when local and remote are unchanged (returns `in_sync`).
+- [ ] Minimal passphrase dialog (S6 completes it): asked on every send; on the first send of a
+      ledger it is typed twice, at least 8 and at most 256 characters
+      (`sync_passphrase_too_short` / `_too_long`), with the loss statement "Sem a frase-senha, a
+      cópia na pasta não pode ser aberta por ninguém. O livro neste computador continua
+      acessível." The service receives it per call and keeps nothing.
+- [ ] `SyncService.Push(passphrase)`; Configurações gets "Enviar para a pasta" (busy state, other
+      sync actions disabled while it runs), success toast "Livro enviado para a pasta", translated
+      failures.
+- [ ] Go tests on two machines: first send into an empty folder (one manifest, one snapshot,
+      decrypts to the same transactions and `change_counter`); second send after a change
+      (generation + 1, previous file kept, older removed); send with no change writes nothing;
+      refused when the other machine sent after this one's last sync, with nothing written;
+      refused on an integrity issue; **interrupted send** by fault injection after the `.partial`,
+      after the rename and before the manifest: the previous manifest and file stay valid and the
+      other machine still brings the previous version; refused when the manifest's schema is
+      newer; folder removed mid-send; no plaintext in the folder; `<dataDir>/tmp/` empty after
+      success and failure; the passphrase absent from the log file and `ledgers.json`.
+- [ ] Mock bindings and Playwright: first send with the double entry and the mismatch message, the
+      chip turning "Sincronizado", the "Versão mais nova na pasta" refusal.
+
+**Out of scope:** remembering the passphrase (S6), the lock (S4), sending on close (S8).
+
+**Dependencies:** M3-S1.
+
+---
+
+### M3-S3: Bring the newer version from the folder (pull)
+
+**As** the user, **I want** the app to replace my local livro with the newer version from the
+folder only when that is safe, **so that** I continue where I stopped on the other computer
+without losing anything here.
+
+**Acceptance criteria**
+- [ ] `sync.Pull` follows the pull steps of `technical-decisions.md`: returns `in_sync` (nothing
+      to do) or `replaced` (generation, machine name, `pushed_at`), or refuses with
+      `sync_diverged`, `sync_remote_incomplete` (manifest missing while snapshot files exist,
+      manifest unreadable or truncated, file missing, size or hash not matching),
+      `sync_passphrase_wrong`, `sync_remote_corrupt` (decrypts but is not a ledger, fails the
+      integrity check, or its `ledger_id` differs from the manifest's), `sync_ledger_mismatch`,
+      `sync_schema_too_new` (checked from the manifest **before** reading the snapshot).
+- [ ] The snapshot is copied to `<dataDir>/tmp/` while hashing and only the copy is decrypted; an
+      older schema is migrated on the temporary copy; a failing migration leaves the local ledger
+      untouched.
+- [ ] Replace: `Session.Snapshot("before-pull")`, close, no `-wal`/`-shm` left, rename, reopen,
+      integrity check; a failure after the backup puts it back (`sync_replace_failed`). The open
+      password is not asked again in this session; if the brought ledger has another open password,
+      a notice says it applies from the next open *(pending SQ8)*.
+- [ ] After a replace the status is `in_sync`, the services read the new database and the
+      frontend reloads the current screen (event `ledger.replaced`).
+- [ ] "Trazer da pasta" in Configurações replaces without an extra question when only the remote
+      changed *(pending SQ5)*; the toast names the computer and when it sent, and says the previous
+      state was kept as a copy; "Tentar de novo" on `sync_remote_incomplete`.
+- [ ] Go tests on two machines: A sends, B brings (same accounts, transactions, tags, payees,
+      `change_counter`; B's `before-pull` backup exists); nothing to bring; both changed →
+      `sync_diverged` with nothing touched; **partially synced folder**: manifest without its
+      file, files without a manifest, truncated file, same size with flipped bytes, truncated
+      manifest JSON, manifest pointing to a file still arriving (then arriving: bring succeeds);
+      wrong passphrase; valid age file that is not SQLite; another ledger's snapshot inside;
+      newer schema refused without reading the snapshot (passphrase not needed); older schema
+      migrated (built with an earlier migration set); failure injected at the rename restores the
+      local file; a stale `-wal` before the replace leaves the brought data, not a mix; **clock
+      skew**: B's clock two days behind, its send is still seen as newer by A (hash, not time);
+      no plaintext in the folder; tmp empty.
+- [ ] Mock bindings and Playwright: remote newer → bring → data on screen changes and the toast
+      shows; incomplete → message, retry succeeds after the mock completes; wrong passphrase;
+      schema too new message.
+
+**Out of scope:** choosing between two changed versions (S5), bringing automatically on open (S8).
+
+**Dependencies:** M3-S2.
+
+---
+
+### M3-S4: One machine at a time (session lock)
+
+**As** the user, **I want** to be warned when the livro is open on my other computer, **so that**
+I do not change both at once by accident.
+
+**Acceptance criteria**
+- [ ] `lock.json` (`format_version`, `ledger_id`, `machine_id`, `machine_name`, `acquired_at`),
+      written temp + rename; **advisory**: the hash check stays the real safety net.
+- [ ] `SyncService.Acquire` after a successful bring or a check that found nothing to bring;
+      refused with `sync_locked` (params `machine_name`, `acquired_at`) when another machine ID
+      holds it; this machine's own leftover lock (after a crash) is reused silently; an unreadable
+      lock counts as held by an unknown computer.
+- [ ] Takeover only with explicit confirmation; the dialog says how long ago the other computer
+      took it ("há 3 dias") and what happens: changes not yet sent from there will show up as
+      "versões diferentes" when that computer sends. No automatic expiry and **no read-only
+      mode**; the dialog offers "Assumir neste computador", "Usar sem sincronizar agora" (opens
+      locally without the lock; sending refused until resolved) and "Cancelar" *(pending SQ3)*.
+- [ ] A manual send keeps the lock; closing releases it (S8). Release re-reads the file and deletes
+      it only if it still names this machine; another machine's lock is never deleted.
+- [ ] Sending while another machine holds the lock is refused with `sync_lock_lost` (param
+      `machine_name`), offering to take it back (confirmation) or cancel; bringing while another
+      holds it is refused with `sync_locked` unless taken over.
+- [ ] Status `locked_elsewhere` "Aberto em outro computador" in the chip.
+- [ ] Go tests on two machines: A holds, B is refused; B takes over, A's send gets `sync_lock_lost`;
+      release only of one's own lock; leftover own lock reused; unreadable lock; `acquired_at` in
+      the future (clock skew) shown but never deciding; **both ignore the lock** (each takes over)
+      and both send: the second gets `sync_remote_newer` or `sync_diverged` and nothing is lost.
+- [ ] Mock bindings and Playwright: held elsewhere, take over, use without syncing, lock lost when
+      sending.
+
+**Out of scope:** a heartbeat or automatic expiry *(pending SQ3)*, read-only use.
+
+**Dependencies:** M3-S3.
+
+---
+
+### M3-S5: Different versions screen (divergence)
+
+**As** the user, when the livro changed here and on the other computer since the last sync, **I
+want** to see both versions and choose which one stays, **so that** nothing is merged or lost
+silently.
+
+**Acceptance criteria**
+- [ ] `sync.Compare(passphrase)` brings and verifies the remote into `<dataDir>/tmp/` (pull steps
+      up to the integrity check, nothing replaced) and returns per side: computer name, when (this
+      computer: last sync and "alterado depois"; folder: `pushed_at`), number of saved changes since
+      the last sync (this computer only: `change_counter` minus `syncedChangeCounter`), accounts and
+      transactions count, latest transaction date and the 5 most recent transactions (date,
+      description, amount, account) *(pending SQ6)*.
+- [ ] "Ficar com a deste computador": the remote copy is first stored as a `discarded-remote`
+      backup (`Manager.StoreBackup(kind, verifiedFile)`, plaintext in the local backups folder),
+      then sent as if the remote were unchanged, but only if the manifest still has the compared
+      hash (else `sync_remote_changed_again` and back to the comparison).
+- [ ] "Ficar com a da pasta": the local ledger is stored as `discarded-local`
+      (`Session.Snapshot`), then replaced as in S3.
+- [ ] Both choices need a confirmation naming the version set aside and where it is kept ("fica
+      guardada nas cópias de segurança deste livro"); the screen says "O FinancePlus não junta as
+      duas versões."
+- [ ] "Decidir depois": nothing changes, the chip stays "Versões diferentes", sending and bringing
+      are refused with `sync_diverged`, and the livro keeps working on this computer *(pending
+      SQ6)*.
+- [ ] Route `#/sincronizar/versoes`; two columns, one under the other on narrow windows; keyboard
+      reachable; amounts with `Intl.NumberFormat('pt-BR')` and `−`.
+- [ ] Go tests on two machines: both change → both summaries right; keep this computer → the
+      remote content is in `discarded-remote` and the folder now has the local version; keep the
+      folder's → the local content is in `discarded-local` and local equals remote; the manifest
+      changes between comparison and choice → refused; wrong passphrase in the comparison.
+- [ ] Mock bindings and Playwright: both choices with confirmation, decide later, the race message.
+
+**Out of scope:** merging, picking individual transactions from either side.
+
+**Dependencies:** M3-S4.
+
+---
+
+### M3-S6: Passphrase per ledger (remember, change, loss warning)
+
+**As** the user, **I want** to choose whether this computer remembers the livro's frase-senha and
+to change it, **so that** syncing is convenient without the frase-senha ever being stored in the
+open.
+
+**Acceptance criteria**
+- [ ] `internal/config` keyring wrapper over `zalando/go-keyring` (service `FinancePlus`, account
+      `sync:<ledger_id>`): remember, recall, forget; one entry per ledger per machine; nothing
+      stored anywhere else.
+- [ ] The passphrase dialog gains "Lembrar neste computador" (off by default). A remembered one
+      is used without asking; if it fails to decrypt (changed on the other computer), the dialog
+      asks again ("A frase-senha pode ter sido trocada no outro computador") and the remembered one
+      is replaced only after a successful decryption.
+- [ ] Keyring unavailable (`keyring_unavailable`): the option is disabled with "Este computador
+      não oferece um cofre de senhas; a frase-senha será pedida a cada vez." Sync still works.
+- [ ] "Trocar a frase-senha": current once (verified by decrypting the current remote snapshot when
+      there is one), new twice, same length rules; the change sends a new generation right away
+      (even with no local change); the other computer is asked for the new one on its next bring;
+      the remembered entry follows.
+- [ ] "Esquecer neste computador"; disabling sync and deleting the ledger clear the entry.
+- [ ] The loss statement (S2) is shown on the first send, in the change dialog and in the sync
+      section.
+- [ ] Go tests with `keyring.MockInit()` and `MockInitWithError`: remember / recall / forget; two
+      ledgers never share or overwrite an entry; unavailable keyring; change on A, B with the old
+      one gets `sync_passphrase_wrong`, with the new one brings; the passphrase absent from the log,
+      `ledgers.json`, the database and the sync folder.
+- [ ] Mock bindings and Playwright: remember then send without a dialog, changed on the other
+      computer, keyring unavailable text, change flow.
+
+**Out of scope:** recovering a lost frase-senha (impossible by design), key files *(pending SQ1)*.
+
+**Dependencies:** M3-S2 (and M3-S3 for the changed-elsewhere path).
+
+---
+
+### M3-S7: Local automatic backups and restore
+
+**As** the user, **I want** automatic copies of each livro on this computer and a way to go back
+to one, **so that** a wrong bring, choice or import can always be undone.
+
+**Acceptance criteria**
+- [ ] Backup kinds through `Session.Snapshot` / `Manager.StoreBackup`, each with its own rolling
+      window of 30 *(pending SQ7)*: `before-undo` (exists), `before-pull`, `discarded-local`,
+      `discarded-remote`, `before-restore`, `before-migration` (written from the unmigrated file
+      when its schema is older than the app, before `db.Open` migrates), `daily` (first open of each
+      local calendar day, before any write). The deleted-ledger final backup is never pruned.
+      Backups never live in the sync folder.
+- [ ] The open ledger's backups are listed with kind, time (from the name), size and, from a
+      read-only `db.Inspect`, schema version, transactions count and latest transaction date; an
+      unreadable file is listed as "não pôde ser lida" and cannot be restored.
+- [ ] Restore refuses another ledger's file (`backup_other_ledger`), a newer schema
+      (`schema_too_new`) and a non-ledger (`not_a_ledger`); otherwise writes `before-restore`,
+      copies the backup to tmp, migrates and checks it there, replaces as in S3, sets
+      `change_counter` to the previous local value + 1 (so sync sees a local change), and puts the
+      pre-restore file back on any failure. The backup file itself is never changed.
+- [ ] If the restored copy has another open password, the confirmation says it applies from the
+      next open *(pending SQ8)*.
+- [ ] Configurações > "Cópias de segurança deste livro": newest first, PT-BR kind labels ("Antes
+      de desfazer uma importação", "Antes de trazer da pasta", "Versão deste computador deixada de
+      lado", "Versão da pasta deixada de lado", "Antes de restaurar", "Antes de atualizar o livro",
+      "Diária"), restore with a confirmation naming the date and saying the current state is kept
+      as a copy first.
+- [ ] Go tests: daily once per day with an injected clock; windows per kind independent;
+      `before-migration` only for an older schema (version-9 ledger fixture); restore round trip
+      (balances back); refusals; failure injection puts the file back; after a restore on a synced
+      ledger the status is `local_changes` (or `diverged` if the remote changed).
+- [ ] Mock bindings and Playwright: list, restore with confirmation, refusal message.
+
+**Out of scope:** deleting or exporting backups from the app, backups while the app is closed.
+
+**Dependencies:** M2-S5 (labels for the kinds written by M3-S3 and M3-S5).
+
+---
+
+### M3-S8: Bring on open, send on close
+
+**As** the user, **I want** the app to check the folder when I open a synced livro and to offer to
+send my changes when I close it or quit, **so that** I do not need to remember to sync.
+
+**Acceptance criteria**
+- [ ] `sync.OnOpen` and `sync.OnClose` are pure decisions over the status (table-driven tests):
+      `in_sync` / `local_changes` → take the lock and open; `remote_newer` → bring (passphrase
+      from the keyring or asked), then take the lock *(pending SQ5)*; `diverged` → open and show the
+      S5 screen first; `locked_elsewhere` → S4 dialog; `never_pushed`, `folder_unavailable`,
+      `folder_incomplete`, `sync_schema_too_new` → open locally with the chip saying so.
+- [ ] Opening a ledger is never blocked by the folder; cancelling the passphrase opens locally with
+      "Versão mais nova na pasta".
+- [ ] Closing (switching ledger) and quitting with local changes ask "Enviar as alterações para a
+      pasta antes de fechar?" with "Enviar", "Fechar sem enviar" (keeps the lock, so the other
+      computer is warned) and "Cancelar" *(pending SQ4)*; with no local change the lock is released
+      and nothing is asked.
+- [ ] Quitting: the Wails shell (`main.go`, thin) hands the window-close request to the frontend;
+      a send in progress finishes before the app exits; a failed send shows its message and lets the
+      user quit anyway.
+- [ ] Go tests on two machines: full cycle A open, change, close with send; B open brings, change,
+      close with send; A open brings; A closes without sending, B open gets `sync_locked`.
+- [ ] Mock bindings and Playwright: open with a newer remote, open with the lock elsewhere, close
+      with and without changes, cancel, quit simulated through the mock close event.
+
+**Out of scope:** sending automatically in the background or on a timer.
+
+**Dependencies:** M3-S3, M3-S4, M3-S5, M3-S6.
+
+---
+
+### M3-S9: Add an existing ledger from a sync folder
+
+**As** the user on a second computer, **I want** to add a livro that already lives in a sync
+folder, **so that** I can work on it here without recreating anything.
+
+**Acceptance criteria**
+- [ ] Picker: "Adicionar de uma pasta de sincronização" → folder dialog → manifest checks
+      (incomplete, unsupported, schema too new) and the folder rules of S1 → passphrase (S6 dialog)
+      → the pull steps into a new `ledgers/<ledger_id>.db` with the **same `ledger_id`** →
+      registry entry with sync on and the sync state recorded → open (open password asked if it has
+      one) → lock as in S4.
+- [ ] A `ledger_id` already registered here is refused (`sync_ledger_already_here`) with an offer to
+      open it and bring from the folder (S3 / S5 rules).
+- [ ] A name already used by another ledger here gets " (2)" (names stay unique ignoring case).
+- [ ] Nothing is left behind on failure (no file, no registry entry, tmp empty).
+- [ ] Go tests: A creates and sends, B adds (same ID and data); adding twice refused; wrong
+      passphrase; incomplete folder; name clash.
+- [ ] Mock bindings and Playwright: add, wrong passphrase, already here.
+
+**Dependencies:** M3-S3, M3-S6.
+
+---
+
+### M3 definition of done
+
+The user moves one real ledger between two computers through their cloud folder (open, change,
+close with send on one; open with bring on the other) at least once in each direction, adds it on
+the second computer with S9, resolves one forced divergence through the S5 screen and restores
+one backup, with no change lost and no readable copy in the sync folder. Checked by the user
+locally in the real Wails window on both machines; the automated coverage is the two-machine Go
+tests and Playwright on mock bindings.
 
 ## M4: Cards + recurrences (outline)
 
@@ -1401,3 +1834,5 @@ the user locally; no real statement enters the repository (real samples live in 
 | 23/10/2026 | M2-S14 negative opening balance reworked (user decision): no minus typing; an explicit direction choice ("Com saldo"/"No vermelho", "Devendo"/"Com crédito a meu favor") in both dialogs, `MoneyInput` back to digits-only, `toNatural`/`fromNatural` helpers; service contract and Go tests unchanged. | Verified: `gofmt -l .` empty, `go vet ./...`, `go test -count=1 ./...`, `task check` (0 errors, 0 warnings), `task test`, `task e2e` (rewritten `opening-balance-negative.spec.ts` plus the whole suite); adjust dialog looked at in Chromium on mock bindings. Not verified: the real Wails window; narrow widths beyond the existing layout. |
 | 23/10/2026 | M2-S14 negative opening balance made visible (requested UX change): "No vermelho" / "Com crédito a meu favor" show the amount field in the negative tone with a `−R$` prefix and a hidden PT-BR description, the selected option and the preview amounts in the negative color; presentation only, input stays digits-only. | Verified: `gofmt -l .` empty, `go vet`, `go test -count=1 ./...`, `task check` (0 errors, 0 warnings), `task test` (Vitest, incl. `previewParts`), `task e2e` (new test: tone hook, prefix, description, reset on Com saldo / cleared amount, light and dark, card variant, no console errors), screenshots of create/adjust/card in both themes reviewed. Not verified: a real Wails window. |
 | 23/10/2026 | **Import screen: accepted types and a details list (requested UX change):** the Importar drop zone says only `Formatos aceitos: OFX, QFX, CSV e PDF.` and a "Ver detalhes" button opens the list of every supported source (OFX for Nubank and other banks, Mercado Pago account statement CSV, Mercado Pago card invoice PDF) with file types, the account kind each imports and a tip. Both come from `ImportService.Sources()`. Verified: Go tests (registry normalization and order, service lists the three sources), Vitest on the format helpers, Playwright on mock bindings (zone text, details content, Esc and keyboard, focus returns), screenshots in light and dark. Not verified: the real Wails window and the native file dialog filter. |
+| 23/10/2026 | **M2 verified by the user; definition of done met.** The user tested the imports with real data locally and reported they work. | Docs only. The user did not say which sources were exercised, so no per-importer claim is recorded. Real files stay in the git-ignored `local/samples/`; no real data entered the repository. Not claimed: the M1-S1 Linux build check (still open) or any flow beyond what the user reported. |
+| 23/10/2026 | **M3 (Sync) detailed:** goal, scope, dependency order, shared rules (UI words, machine-local sync state, what "changed" means, decision table, invariants, two-machine test harness), stories S1 to S9 with acceptance criteria and a definition of done. S9 (add from a sync folder) kept from the outline because a second machine needs it; S2 carries a minimal passphrase dialog because sending cannot encrypt without one. Open questions SQ1 to SQ9 added to `project.md`; affected criteria marked *pending SQn*. Sync mechanics refined in `technical-decisions.md` (changelog row). | Docs only; nothing implemented. |

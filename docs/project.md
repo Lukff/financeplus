@@ -276,7 +276,7 @@ own:
 | Milestone | Content | Done when |
 |---|---|---|
 | **M1: Ledger core** | Ledger picker (create/open/switch, optional open password), account tree + guided creation, transaction forms, split view, registers, balances, reconciliation, i18n scaffolding | Can keep the books manually for a month |
-| **M2: Import + tagging** | Importer interface and generic OFX importer (Nubank account and card as the reference format); review screen, dedup, batches/undo, payees from descriptions, rules, history suggestions, rule-from-correction, to-review list | A month of real statements imported with little manual work |
+| **M2: Import + tagging** | Importer interface and generic OFX importer (Nubank account and card as the reference format), Mercado Pago account statement (CSV) and card invoice (PDF) importers; review screen, dedup, batches/undo, payees from descriptions, rules, history suggestions, rule-from-correction, to-review list | A month of real statements imported with little manual work |
 | **M3: Sync** | Sync folder config, pull/push, lock, encryption, divergence handling, schema check, backups | Safely moving between two machines |
 | **M4: Cards + recurrences** | Statements by cycle, statement payment, installments, scheduled transactions, recurrence detection, matching on import | Next months' statements and bills are visible ahead of time |
 | **M5: Budgets + dashboards** | Monthly ceilings by tag (optionally narrowed by account), budget vs. realized, all charts, home dashboard | Monthly review done entirely in the app |
@@ -296,6 +296,44 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).
 
+### Sync (M3), to decide before the story named
+
+Each lists the options and the **recommended default**, which the M3 criteria in `backlog.md`
+follow (marked *pending SQn*) until the user decides.
+
+- **SQ1 Encryption key (S2, S6):** age with a passphrase (scrypt), or age key pairs (a key file
+  per machine, copied by hand). **Default: passphrase**: nothing to copy between machines, works on
+  the family member's computer; the cost is a slow derivation on each send and bring.
+- **SQ2 What the folder shows in clear text (S2):** the whole manifest in clear (ledger name,
+  transaction count, last transaction date, computer name), or only technical fields in clear
+  with the ledger name and summary encrypted inside the manifest. **Default: encrypt the ledger
+  name and summary**; the computer name stays in clear (the lock warning needs it before the
+  passphrase).
+- **SQ3 Lock staleness and takeover (S4):** no expiry and takeover always manual; automatic expiry
+  after N hours; a heartbeat. Also whether a read-only mode is wanted (not in the app today).
+  **Default: no expiry, manual takeover showing how long ago the lock was taken, "use without
+  syncing now" instead of read-only.**
+- **SQ4 When to send (S8):** manual only; manual plus a prompt on close and quit; automatic on
+  close. **Default: manual plus the prompt** (Enviar / Fechar sem enviar / Cancelar), never silent.
+- **SQ5 Bringing when only the folder changed (S3, S8):** replace automatically (local backup
+  first, toast after), or ask every time. **Default: automatic**, since nothing local is at stake
+  and the backup allows going back.
+- **SQ6 Divergence screen (S5):** what it shows (proposed: computer, when, changes saved here since
+  the last sync, account and transaction counts, latest transaction date, the 5 most recent
+  transactions of each side) and whether the ledger stays editable until the user chooses.
+  **Default: that content, and the ledger stays usable locally with sync blocked.**
+- **SQ7 Backup retention (S7):** 30 per kind for every kind, or keep discarded sides
+  (`discarded-local` / `discarded-remote`) without pruning, or by age (e.g. 90 days). **Default:
+  30 per kind, discarded sides included.**
+- **SQ8 Open password and sync (S3, S7, S9):** the hash travels in `meta` (decided), so a bring or
+  restore can bring another password. Options: the new password applies from the next open, with a
+  notice; or ask it right after the bring. **Default: next open, with a notice.**
+- **SQ9 First setup on a folder that already has a snapshot (S1, S9):** another ledger's snapshot:
+  refuse, or offer to add that ledger (S9). This ledger's snapshot with no sync record on this
+  machine: treat as both changed (divergence screen), or trust the folder and bring it.
+  **Default: refuse another ledger's folder and point to "Adicionar de uma pasta"; this ledger's
+  folder goes to the divergence screen.**
+
 ## Changelog
 
 | Date | Change |
@@ -307,3 +345,4 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 | 21/10/2026 | Visual identity resolved: design system "FinancePlus Pomar". |
 | 22/10/2026 | **M2 narrowed to OFX only.** One generic OFX importer with the Nubank export as reference format; Nubank CSV, Mercado Pago and Santander importers left out of M2 and reconsidered after real use. M2 backlog detailed in `backlog.md`. |
 | 23/10/2026 | **Tags only, one per tree** (M2-S11). The category concept, tag groups and exclusive groups are removed: everything is a tag; tags form trees; a split takes any number of tags but at most one per tree. "Uncategorized" becomes "has no tags". Replaces the 20/10/2026 groups/Category model. |
+| 23/10/2026 | **M2 done**: verified by the user with real files locally (Nubank OFX, Mercado Pago account statement CSV and card invoice PDF). **M3 detailed** in `backlog.md` (S1 to S9); sync open questions SQ1 to SQ9 added. |
