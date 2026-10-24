@@ -1,6 +1,7 @@
 package errs
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -51,5 +52,17 @@ func TestErrorStringIsDeterministic(t *testing.T) {
 	e := errSample.With("b", 2, "a", 1)
 	if got, want := e.Error(), "sample a=1 b=2"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestErrorMarshalsAsCodeAndParams(t *testing.T) {
+	var err error = New("some_code").With("max", 5)
+	b, jsonErr := json.Marshal(&err) // what Wails' fallback marshaler does
+	if jsonErr != nil || string(b) != `{"code":"some_code","params":{"max":5}}` {
+		t.Errorf("json = %s, %v", b, jsonErr)
+	}
+	b, _ = json.Marshal(New("plain"))
+	if string(b) != `{"code":"plain"}` {
+		t.Errorf("json = %s", b)
 	}
 }

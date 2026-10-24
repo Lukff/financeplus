@@ -4,6 +4,7 @@
 package errs
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -63,6 +64,15 @@ func (e *Error) Error() string {
 		fmt.Fprintf(&b, ": %v", e.cause)
 	}
 	return b.String()
+}
+
+// MarshalJSON gives the stable {"code", "params"} shape, so even a marshaler that knows nothing
+// about this package (Wails falls back to encoding/json) hands the frontend a usable payload.
+func (e *Error) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Code   string         `json:"code"`
+		Params map[string]any `json:"params,omitempty"`
+	}{e.Code, e.Params})
 }
 
 // Is reports whether target is a domain error with the same code.

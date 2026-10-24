@@ -80,6 +80,11 @@ func main() {
 	session := ledgers.NewSession(manager)
 	defer session.Close()
 
+	// Wails (alpha2.117) marshals a service's errors with that service's own options and ignores the
+	// application-wide MarshalError, so every service gets it explicitly. Without it the frontend
+	// never sees a domain error's {code, params} and every failure reads as "unknown".
+	svcOpts := application.ServiceOptions{MarshalError: services.MarshalError}
+
 	app := application.New(application.Options{
 		Name:        "FinancePlus",
 		Description: "Personal finance with double-entry bookkeeping",
@@ -87,23 +92,23 @@ func main() {
 		// Failed service calls reach the frontend as {code, params} (see services/errors.go).
 		MarshalError: services.MarshalError,
 		Services: []application.Service{
-			application.NewService(services.NewAppService(version, func() { application.Get().Quit() })),
-			application.NewService(services.NewHomeService(session)),
-			application.NewService(services.NewLedgerService(session)),
-			application.NewService(services.NewAccountService(session)),
-			application.NewService(services.NewBackupService(session)),
-			application.NewService(services.NewBatchService(session)),
-			application.NewService(services.NewEntryService(session)),
-			application.NewService(services.NewFileService(pickFile, pickFolder)),
-			application.NewService(services.NewImportService(session)),
-			application.NewService(services.NewPayeeService(session)),
-			application.NewService(services.NewRegisterService(session)),
-			application.NewService(services.NewReviewService(session)),
-			application.NewService(services.NewRuleService(session)),
-			application.NewService(services.NewReconcileService(session)),
-			application.NewService(services.NewSyncService(session)),
-			application.NewService(services.NewTagService(session)),
-			application.NewService(services.NewTransactionService(session)),
+			application.NewServiceWithOptions(services.NewAppService(version, func() { application.Get().Quit() }), svcOpts),
+			application.NewServiceWithOptions(services.NewHomeService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewLedgerService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewAccountService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewBackupService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewBatchService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewEntryService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewFileService(pickFile, pickFolder), svcOpts),
+			application.NewServiceWithOptions(services.NewImportService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewPayeeService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewRegisterService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewReviewService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewRuleService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewReconcileService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewSyncService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewTagService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewTransactionService(session), svcOpts),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
