@@ -150,3 +150,98 @@ test("Settings has an entry to the sync screen even while sync is off", async ({
   await expect(page.getByRole("heading", { name: "Sincronização", level: 1 })).toBeVisible();
   await expect(page.getByTestId("sync-off")).toBeVisible();
 });
+
+// ---------- M3-S2: sending ----------
+
+const PASS = "frase de teste 123";
+
+async function typePassphrase(page: Page, dialogName: string | RegExp, value: string, repeat?: string) {
+  const dialog = page.getByRole("dialog", { name: dialogName });
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(value);
+  if (repeat !== undefined) await dialog.getByLabel("Repita a frase-senha").fill(repeat);
+  return dialog;
+}
+
+test("first send asks twice, states the loss, rejects a mismatch and then turns the chip to Sincronizado", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Criar a cópia na pasta" });
+  await expect(dialog).toContainText("Sem a frase-senha, a cópia na pasta não pode ser aberta por ninguém, nem por você. O livro neste computador continua acessível.");
+  await expect(dialog.getByRole("button", { name: "Enviar" })).toBeDisabled();
+
+  await typePassphrase(page, "Criar a cópia na pasta", PASS, "outra frase qualquer");
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("As duas frases-senha não são iguais.");
+
+  await typePassphrase(page, "Criar a cópia na pasta", "curta", "curta");
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("pelo menos 8 caracteres");
+
+  await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Livro enviado para a pasta" })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(chip(page)).toHaveText("Sincronizado");
+  await expect(page.getByTestId("sync-last")).not.toHaveText("Ainda não sincronizado neste computador");
+  await expect(page.getByRole("button", { name: "Enviar", exact: true })).toBeDisabled();
+});
+
+test("a later send asks once and checks the frase-senha", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
+  await page.getByRole("dialog").getByRole("button", { name: "Enviar" }).click();
+  await expect(chip(page)).toHaveText("Sincronizado");
+
+  await setMock(page, { localChanges: 2 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Alterações não enviadas");
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  const dialog = await typePassphrase(page, "Enviar o livro para a pasta", "frase errada 999");
+  await expect(dialog.getByLabel("Repita a frase-senha")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha da cópia que está na pasta. Nada foi enviado.");
+
+  await typePassphrase(page, "Enviar o livro para a pasta", PASS);
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("sending is refused when the folder has a version this computer has not received", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await setMock(page, { syncedHere: true, remote: "different", localChanges: 0 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Versão diferente na pasta");
+
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  const dialog = await typePassphrase(page, "Enviar o livro para a pasta", PASS);
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("A pasta tem uma versão deste livro que este computador ainda não recebeu. Receba primeiro.");
+  await expect(chip(page)).toHaveText("Versão diferente na pasta");
+});
+
+test("a file that vanished from the folder is created again after a confirmation", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await setMock(page, { syncedHere: true, remote: "none", localChanges: 0 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Cópia não encontrada na pasta");
+
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Criar a cópia na pasta" });
+  await expect(dialog).toContainText("Enviar vai criar uma nova cópia");
+  await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
+  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("Enviar is unavailable while sync is off or in step", async ({ page }) => {
+  await openSyncScreen(page);
+  await expect(page.getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);
+});

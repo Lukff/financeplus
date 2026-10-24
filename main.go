@@ -64,7 +64,12 @@ func main() {
 	logger.Info("starting", "version", version, "data_dir", dataDir)
 
 	// One session holds the open ledger; services never keep a database handle of their own.
-	session := ledgers.NewSession(ledgers.NewManager(dataDir))
+	manager := ledgers.NewManager(dataDir)
+	// Plaintext copies of a ledger that a crashed sync step left behind never outlive the next start.
+	if err := manager.CleanTmp(); err != nil {
+		logger.Warn("could not clean the tmp folder", "error", err)
+	}
+	session := ledgers.NewSession(manager)
 	defer session.Close()
 
 	app := application.New(application.Options{

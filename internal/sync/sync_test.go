@@ -28,7 +28,9 @@ func newMachine(t *testing.T) *machine {
 	m := ledgers.NewManager(dir)
 	s := ledgers.NewSession(m)
 	t.Cleanup(func() { s.Close() })
-	return &machine{t: t, dataDir: dir, session: s, syncer: New(s)}
+	sy := New(s)
+	sy.workFactor = 10 // keep scrypt fast in tests
+	return &machine{t: t, dataDir: dir, session: s, syncer: sy}
 }
 
 // openLedger creates a ledger named name and opens it.

@@ -193,6 +193,14 @@ const translators: Record<string, Translator> = {
   sync_folder_used_by_ledger: (p) => m.error_sync_folder_used_by_ledger({ ledger_name: String(p.ledger_name) }),
   sync_folder_other_ledger: () => m.error_sync_folder_other_ledger(),
   sync_folder_several_ledgers: () => m.error_sync_folder_several_ledgers(),
+  sync_remote_changed: () => m.error_sync_remote_changed(),
+  sync_both_changed: () => m.error_sync_both_changed(),
+  sync_remote_missing: () => m.error_sync_remote_missing(),
+  sync_passphrase_wrong: () => m.error_sync_passphrase_wrong(),
+  sync_passphrase_too_short: (p) => m.error_sync_passphrase_too_short({ min: String(p.min) }),
+  sync_passphrase_too_long: (p) => m.error_sync_passphrase_too_long({ max: String(p.max) }),
+  sync_remote_corrupt: () => m.error_sync_remote_corrupt(),
+  sync_replace_failed: () => m.error_sync_replace_failed(),
 };
 
 function importField(field: unknown): string {

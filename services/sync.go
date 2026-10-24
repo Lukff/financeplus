@@ -92,3 +92,25 @@ func (s *SyncService) Status() (SyncStatus, error) {
 		AskOnClose:       st.AskOnClose,
 	}, nil
 }
+
+// SyncSendResult is what Send did: Outcome is "sent" or, when nothing had changed and nothing was
+// written, "in_sync". Status is the state afterwards.
+type SyncSendResult struct {
+	Outcome string     `json:"outcome"`
+	Status  SyncStatus `json:"status"`
+}
+
+// Send writes the open ledger to its sync folder, encrypted with the passphrase. The passphrase
+// is used for this call only: nothing here keeps, logs or returns it. confirmMissing is the
+// user's yes to creating the file again when it vanished from the folder.
+func (s *SyncService) Send(passphrase string, confirmMissing bool) (SyncSendResult, error) {
+	outcome, err := s.syncer.Send(context.Background(), passphrase, confirmMissing)
+	if err != nil {
+		return SyncSendResult{}, err
+	}
+	st, err := s.Status()
+	if err != nil {
+		return SyncSendResult{}, err
+	}
+	return SyncSendResult{Outcome: string(outcome), Status: st}, nil
+}

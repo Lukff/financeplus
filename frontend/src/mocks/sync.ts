@@ -33,6 +33,8 @@ interface Hook {
 interface Config extends Required<Hook> {
   folder: string;
   askOnClose: boolean;
+  /** The frase-senha of the file in the folder; empty until a send set it (or the hook made the file appear). */
+  passphrase: string;
 }
 
 const configs = new Map<string, Config>();
@@ -111,6 +113,7 @@ export function createSyncBackend(currentId: () => string | null) {
                 syncedHere: false,
                 remoteModifiedAt: "2026-10-22T14:30:00Z",
                 lastSyncAt: "",
+                passphrase: "",
               },
         );
         return ok(status(configs.get(id)));
@@ -125,6 +128,32 @@ export function createSyncBackend(currentId: () => string | null) {
         return ok(undefined);
       },
       Status: () => ok(status(configs.get(open()))),
+      Send: (passphrase: string, confirmMissing: boolean) => {
+        const c = configs.get(open()) ?? fail("sync_not_configured");
+        const state = status(c).state;
+        if (state === "folder_unavailable") fail("sync_folder_unavailable");
+        if (state === "folder_other_ledger") fail("sync_folder_other_ledger");
+        if (state === "remote_changed") fail("sync_remote_changed");
+        if (state === "both_changed") fail("sync_both_changed");
+        if (state === "in_sync") return ok({ outcome: "in_sync", status: status(c) });
+        if (state === "remote_missing" && !confirmMissing) fail("sync_remote_missing");
+        if (state === "not_sent" || state === "remote_missing") {
+          const length = [...passphrase].length;
+          if (length < 8) fail("sync_passphrase_too_short", { min: 8, max: 256 });
+          if (length > 256) fail("sync_passphrase_too_long", { min: 8, max: 256 });
+        } else if (c.passphrase && passphrase !== c.passphrase) {
+          fail("sync_passphrase_wrong");
+        }
+        Object.assign(c, {
+          passphrase,
+          remote: "same",
+          syncedHere: true,
+          localChanges: 0,
+          lastSyncAt: new Date().toISOString(),
+          remoteModifiedAt: new Date().toISOString(),
+        });
+        return ok({ outcome: "sent", status: status(c) });
+      },
     },
   };
 }

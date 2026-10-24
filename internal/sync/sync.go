@@ -79,10 +79,17 @@ type Status struct {
 // Syncer works on the ledger that is open in the session.
 type Syncer struct {
 	session *ledgers.Session
+	now     func() time.Time
+	// workFactor overrides the age scrypt work factor when positive (tests lower it).
+	workFactor int
+	hooks      struct {
+		afterPartial func() error // after the .partial is written, before the final check
+		beforeRename func()       // right before the folder file is checked and replaced
+	}
 }
 
 // New returns a syncer over the session. It keeps no database handle and no passphrase.
-func New(session *ledgers.Session) *Syncer { return &Syncer{session: session} }
+func New(session *ledgers.Session) *Syncer { return &Syncer{session: session, now: time.Now} }
 
 func (s *Syncer) manager() *ledgers.Manager { return s.session.Manager() }
 

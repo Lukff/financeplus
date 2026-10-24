@@ -201,33 +201,33 @@ background (the state is read on the events above).
 **so that** my other computer can receive it and the cloud provider sees nothing readable.
 
 **Acceptance criteria**
-- [ ] `filippo.io/age` added to `go.mod` at a pinned version, recorded in `technical-decisions.md`;
+- [x] `filippo.io/age` added to `go.mod` at a pinned version, recorded in `technical-decisions.md`;
       passphrase (scrypt) recipient and identity only; no crypto of our own.
-- [ ] `sync.Send` refuses before writing anything: `sync_not_configured`,
+- [x] `sync.Send` refuses before writing anything: `sync_not_configured`,
       `sync_folder_unavailable`, `sync_folder_other_ledger`, `sync_remote_changed` (folder file hash
       differs from `syncedRemoteHash`), `sync_both_changed`, `sync_remote_missing` unless the user
       confirmed (state `remote_missing`). In `in_sync` it returns `in_sync` and writes nothing.
-- [ ] Steps, in order: `VACUUM INTO` snapshot to `<dataDir>/tmp/` with the ledger left open; read
+- [x] Steps, in order: `VACUUM INTO` snapshot to `<dataDir>/tmp/` with the ledger left open; read
       the snapshot's own `change_counter`; encrypt it, streaming, to
       `<folder>/<file>.<random>.partial` while hashing the ciphertext; flush and close; **re-hash the
       folder file right before the rename** and refuse with `sync_remote_changed` if it no longer
       matches; rename over `<file>`; remove the plaintext snapshot; store `syncedRemoteHash` (hash of
       the file written), `syncedChangeCounter` (the snapshot's counter) and `lastSyncAt`.
-- [ ] Any failure removes this send's `.partial` and the plaintext snapshot and leaves the folder
+- [x] Any failure removes this send's `.partial` and the plaintext snapshot and leaves the folder
       file and the stored state as they were. `.partial` files left by a crash are removed by the
       next send when their modified time is more than one hour old (cleanup only, never a state
       decision); younger ones are left alone.
-- [ ] Minimal passphrase dialog (S5 completes it): asked on every send. First send of the livro to
+- [x] Minimal passphrase dialog (S5 completes it): asked on every send. First send of the livro to
       this folder: typed twice, 8 to 256 characters, with the loss statement "Sem a frase-senha, a
       cópia na pasta não pode ser aberta por ninguém, nem por você. O livro neste computador
       continua acessível." Later sends: typed once and checked against the current folder file's
       header before anything is written (`sync_passphrase_wrong`); with no folder file
       (`remote_missing`) it is typed twice as on the first send. The service receives it per
       call and keeps nothing.
-- [ ] `SyncService.Send(passphrase, confirmMissing)`; "Enviar" on the sync screen (busy state,
+- [x] `SyncService.Send(passphrase, confirmMissing)`; "Enviar" on the sync screen (busy state,
       other sync actions disabled while it runs); toast "Livro enviado para a pasta"; translated
       failures.
-- [ ] Go tests on two machines: first send into an empty folder (one file with the right name; it
+- [x] Go tests on two machines: first send into an empty folder (one file with the right name; it
       decrypts to the same accounts, transactions and `change_counter`); second send after a change;
       send with nothing changed writes nothing (same bytes); refused when the other machine sent
       after this one's last sync, with nothing written; the folder file changed between the first
@@ -239,7 +239,7 @@ background (the state is read on the events above).
       snapshot leaves the state `local_changes` (the stored counter is the snapshot's);
       `remote_missing` sends only with the confirmation; the passphrase absent from the log file and
       `ledgers.json`.
-- [ ] Mock bindings and Playwright: first send with the double entry and the mismatch message, the
+- [x] Mock bindings and Playwright: first send with the double entry and the mismatch message, the
       chip turning "Sincronizado", the `sync_remote_changed` refusal, the missing-file confirmation.
 
 **Out of scope:** receiving (S3), remembering or changing the passphrase (S5), sending on close (S8).
@@ -602,3 +602,4 @@ mock bindings.
 | 23/10/2026 | **M3 (Sync) detailed:** goal, scope, dependency order, shared rules (UI words, machine-local sync state, what "changed" means, decision table, invariants, two-machine test harness), stories S1 to S9 with acceptance criteria and a definition of done. S9 (add from a sync folder) kept from the outline because a second machine needs it; S2 carries a minimal passphrase dialog because sending cannot encrypt without one. Open questions SQ1 to SQ9 added to `project.md`; affected criteria marked *pending SQn*. Sync mechanics refined in `technical-decisions.md` (changelog row). | Docs only; nothing implemented. |
 | 24/10/2026 | **M3 simplified (user decision):** sync is two user-triggered actions, Receber and Enviar, over one encrypted file `<ledger_id>.fpl.age` per ledger folder; no session lock (old S4 dropped), no manifest, no automatic sync, no merge. Stories rewritten as S1 settings and status, S2 send with encryption, S3 receive (verification, backup first, schema check), S4 state and the both-changed choice, S5 passphrase, S6 local backups and restore, S7 add from a sync folder, S8 ask on close (added by the user); order S1 → S2 → S3 → S4 → S5 → S7 → S8, S6 independent. Shared rules rewritten (decision table with edge states, per-machine state in `ledgers.json`, invariants, two-machine harness); definition of done updated. Open questions SQ1 to SQ9 resolved in `project.md`; `technical-decisions.md` *Sync* and *Backups* rewritten (changelog row). | Docs only; nothing implemented. |
 | 24/10/2026 | **M3-S1 sync settings per ledger and status done.** `ledgers.Entry` gains the optional `sync` block (`folder`, `askOnClose`, `syncedRemoteHash`, `syncedChangeCounter`, `lastSyncAt`) with `Manager.SyncOf` / `SetSync` / `UpdateSync` / `SyncFolders` and `Session.ChangeCounter`; a registry without the block loads unchanged and rename keeps it. New `internal/sync` (no Wails imports): `FileName`, `Syncer.ValidateFolder` (unavailable, inside the data folder or containing it, used by another ledger with `ledger_name`, another ledger's file, several ledgers' files, not writable by probe file), `Configure` (a new folder starts with no sync history, the same folder keeps it), `Disable` (never touches the folder), `SetAskOnClose`, and `Status` (streams the folder file through SHA-256, decrypts nothing; every row of the state table; files not named `<uuid>.fpl.age` are ignored). `services.SyncService` (`Settings`, `Configure`, `Disable`, `SetAskOnClose`, `Status`) registered in `main.go`; `FileService.PickFolder` with the dialog injected like `PickStatement`. Screen `#/sincronizacao` (a route outside the sidebar list, so Ctrl+1..8 are unchanged) and the `SyncChip` under the ledger name in the sidebar (text in the full form, icon with the text as its name in the rail), refreshed on open, after sync actions, after account refreshes, on window focus and on route change. PT-BR messages and `errors.ts` translations for the seven `sync_*` folder codes (the other codes come with their stories). Mock `frontend/src/mocks/sync.ts` (folder names pick the outcome; `window.__mockSync.set` and `window.__mockPickedFolder` are the test hooks). | Verified: `go vet`, `go test ./...` (new: `internal/sync` table tests for every folder refusal and every state row, two machines with independent state, registry round trip; `services` test), `task check` (0 errors), Vitest (269, with the chip helper and the date-time formatter), Playwright on bundled Chromium (131, 13 new in `sync.spec.ts`). **Not verified:** the app in a real Wails window (native folder dialog, the window `focus` event) and a real cloud folder; the not-writable Go test is skipped on Windows (directory permission bits are not enforced there), so that branch was exercised on no platform in this run; the status is not yet refreshed by writes that do not refresh the accounts. |
+| 24/10/2026 | **M3-S2 send (Enviar) with encryption done.** `filippo.io/age` v1.3.2 added (scrypt recipient and identity only). `Session.SnapshotToTmp` (`VACUUM INTO` with the ledger open, the snapshot's own `change_counter` read from the copy), `Manager.TmpDir` / `CleanTmp` (called at start-up in `main.go`). `sync.Syncer.Send`: refuses before writing (`sync_not_configured`, `sync_folder_unavailable`, `sync_folder_other_ledger`, `sync_remote_changed`, `sync_both_changed`, `sync_remote_missing` unless confirmed); `in_sync` writes nothing; a later send checks the passphrase against the folder file's header (`sync_passphrase_wrong`), a first send or a re-creation checks 8 to 256 characters; encrypts streaming to `<file>.<random>.partial` while hashing the ciphertext, flushes, re-checks the folder file right before the rename, renames, then stores hash, snapshot counter and time. Failure removes the `.partial` and the plaintext snapshot; `.partial` files older than an hour are cleaned by the next send. New typed errors (`sync_remote_changed`, `sync_both_changed`, `sync_remote_missing`, `sync_passphrase_*`, `sync_remote_corrupt`, `sync_replace_failed`) with PT-BR messages and `errors.ts` entries. `SyncService.Send(passphrase, confirmMissing)`; sync screen "Enviar" button and `SyncSendDialog` (typed twice with the loss statement for a first send or a re-creation, once otherwise; the field is emptied after the call). Mock `Send` mirrors the refusals. | Verified: `go vet`, `go test ./...` (new `send_test.go` on two machines with a copy-based cloud: first, second and unchanged send, send refused after the other machine sent, folder file changed between check and rename, interrupted send, old and young `.partial`, folder removed mid-send, wrong passphrase, write after the snapshot, missing file with and without confirmation, passphrase limits counted in characters, passphrase absent from the log, `ledgers.json` and the folder; every write test ends with the integrity check, a scan for the SQLite header and an empty `tmp/`), `task check`, Vitest (269), Playwright (137, 6 new). **Not verified:** the app in a real Wails window; real scrypt cost in the UI (tests lower the work factor, the service test uses the default one); a crash between the rename and the stored state (the next status would show a different folder file until a receive or the both-changed choice resolves it, which is S3/S4 territory); Wails may log call arguments at debug level, which was not checked for the passphrase. |

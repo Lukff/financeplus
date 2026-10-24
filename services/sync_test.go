@@ -63,3 +63,29 @@ func TestSyncServiceConfigureStatusDisable(t *testing.T) {
 		t.Errorf("SetAskOnClose when off: %v", err)
 	}
 }
+
+func TestSyncServiceSend(t *testing.T) {
+	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
+	t.Cleanup(func() { session.Close() })
+	svc := NewSyncService(session)
+	e, _ := session.Manager().Create(t.Context(), "Ana")
+	if _, err := session.Open(t.Context(), e.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Send("a passphrase", false); !errors.Is(err, errs.New("sync_not_configured")) {
+		t.Fatalf("not configured: %v", err)
+	}
+	if _, err := svc.Configure(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Send("short", false); !errors.Is(err, errs.New("sync_passphrase_too_short")) {
+		t.Fatalf("short: %v", err)
+	}
+	res, err := svc.Send("a passphrase", false)
+	if err != nil || res.Outcome != "sent" || res.Status.State != "in_sync" || res.Status.LastSyncAt == "" {
+		t.Fatalf("send = %+v, %v", res, err)
+	}
+	if res, _ := svc.Send("a passphrase", false); res.Outcome != "in_sync" {
+		t.Errorf("second send = %+v", res)
+	}
+}

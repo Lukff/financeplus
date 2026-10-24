@@ -10,14 +10,20 @@
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
+  import SyncSendDialog from "./SyncSendDialog.svelte";
 
   let busy = $state(false);
   let disableOpen = $state(false);
+  let sendOpen = $state(false);
 
   const status = $derived(syncStatus.status);
   const on = $derived(!!status && status.state !== "off");
   const chip = $derived(chipFor(status?.state));
   const Icon = $derived(chip ? syncIcons[chip.icon] : undefined);
+  // Nothing to send when both sides agree, and nowhere to send to when the folder is not usable.
+  const canSend = $derived(!!status && !["in_sync", "folder_unavailable", "folder_other_ledger"].includes(status.state));
+  // The frase-senha is typed twice when there is no file of this livro in the folder to check it against.
+  const creating = $derived(status?.state === "not_sent" || status?.state === "remote_missing");
 
   $effect(() => {
     void syncStatus.refresh();
@@ -111,6 +117,7 @@
       {/if}
 
       <div class="actions">
+        <Button variant="primary" disabled={busy || !canSend} onclick={() => (sendOpen = true)}>{m.sync_send()}</Button>
         <Button variant="secondary" disabled={busy} onclick={chooseFolder}>{m.sync_change_folder()}</Button>
       </div>
     </div>
@@ -130,6 +137,8 @@
     </div>
   {/if}
 </section>
+
+<SyncSendDialog bind:open={sendOpen} {creating} missing={status?.state === "remote_missing"} />
 
 <Dialog
   bind:open={disableOpen}
