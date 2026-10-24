@@ -122,7 +122,12 @@ export const LedgerService = {
 };
 
 const backend = createAccountBackend(() => current?.id ?? null);
-export const { SyncService } = createSyncBackend(() => current?.id ?? null);
+export const { SyncService } = createSyncBackend(
+  () => current?.id ?? null,
+  (name) => {
+    if (current) current.name = name; // the received ledger carries the other computer's name
+  },
+);
 export const { AccountService, BatchService, EntryService, HomeService, ImportService, PayeeService, ReconcileService, RegisterService, ReviewService, RuleService, TagService, TransactionService } = backend;
 
 export const AppService = {

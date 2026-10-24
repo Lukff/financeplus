@@ -28,6 +28,12 @@ interface Hook {
   syncedHere?: boolean;
   remoteModifiedAt?: string;
   lastSyncAt?: string;
+  /** What is wrong with the folder file when received: "" (nothing), incomplete, schema_too_new, mismatch or corrupt. */
+  remoteFault?: "" | "incomplete" | "schema_too_new" | "mismatch" | "corrupt";
+  /** The ledger name inside the folder file, so a receive visibly changes the screen. */
+  remoteName?: string;
+  /** The open password differs inside the folder file. */
+  remotePasswordChanged?: boolean;
 }
 
 interface Config extends Required<Hook> {
@@ -78,7 +84,7 @@ function status(c: Config | undefined): SyncStatusView {
 }
 
 /** The mock SyncService over the open ledger (`currentId` says which one that is). */
-export function createSyncBackend(currentId: () => string | null) {
+export function createSyncBackend(currentId: () => string | null, onReceived: (name: string) => void = () => {}) {
   const open = (): string => currentId() ?? fail("no_ledger_open");
 
   // Tests set the remote and local state of the open ledger through this hook.
@@ -114,6 +120,9 @@ export function createSyncBackend(currentId: () => string | null) {
                 remoteModifiedAt: "2026-10-22T14:30:00Z",
                 lastSyncAt: "",
                 passphrase: "",
+                remoteFault: "",
+                remoteName: "",
+                remotePasswordChanged: false,
               },
         );
         return ok(status(configs.get(id)));
@@ -128,6 +137,25 @@ export function createSyncBackend(currentId: () => string | null) {
         return ok(undefined);
       },
       Status: () => ok(status(configs.get(open()))),
+      Receive: (passphrase: string) => {
+        const c = configs.get(open()) ?? fail("sync_not_configured");
+        const state = status(c).state;
+        if (state === "folder_unavailable") fail("sync_folder_unavailable");
+        if (state === "folder_other_ledger") fail("sync_folder_other_ledger");
+        if (state === "not_sent" || state === "remote_missing") fail("sync_remote_missing");
+        if (state === "local_changes") fail("sync_local_changes");
+        if (state === "both_changed") fail("sync_both_changed");
+        if (state === "in_sync") return ok({ outcome: "in_sync", passwordChanged: false, status: status(c) });
+        if (c.remoteFault === "incomplete") fail("sync_remote_incomplete");
+        if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
+        if (c.remoteFault === "schema_too_new") fail("sync_schema_too_new", { found: 99, supported: 10 });
+        if (c.remoteFault === "mismatch") fail("sync_ledger_mismatch");
+        if (c.remoteFault === "corrupt") fail("sync_remote_corrupt", { count: 2 });
+        const passwordChanged = c.remotePasswordChanged;
+        Object.assign(c, { syncedHere: true, localChanges: 0, remote: "same", lastSyncAt: new Date().toISOString() });
+        if (c.remoteName) onReceived(c.remoteName);
+        return ok({ outcome: "received", passwordChanged, status: status(c) });
+      },
       Send: (passphrase: string, confirmMissing: boolean) => {
         const c = configs.get(open()) ?? fail("sync_not_configured");
         const state = status(c).state;

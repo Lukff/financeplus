@@ -137,6 +137,7 @@
       ontoggle={() => sidebar.toggle()}
     />
     <main class={route?.layout === "work" ? "work" : "wide"}>
+    {#key ledgerState.generation}
       {#if showDev}
         <DevComponents />
       {:else if route?.id === "home"}
@@ -165,6 +166,7 @@
           <Placeholder {route} />
         {/key}
       {/if}
+    {/key}
     </main>
   </div>
 {/if}

@@ -2,6 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { openLedger } from "./helpers";
 
 type Hook = {
+  remoteFault?: "" | "incomplete" | "schema_too_new" | "mismatch" | "corrupt";
+  remoteName?: string;
+  remotePasswordChanged?: boolean;
+  passphrase?: string;
   remote?: "none" | "same" | "different" | "other-ledger";
   folderGone?: boolean;
   localChanges?: number;
@@ -244,4 +248,88 @@ test("a file that vanished from the folder is created again after a confirmation
 test("Enviar is unavailable while sync is off or in step", async ({ page }) => {
   await openSyncScreen(page);
   await expect(page.getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);
+});
+
+// ---------- M3-S3: receiving ----------
+
+/** Configures sync and puts the page in "the folder has a version this computer has not received". */
+async function remoteChanged(page: Page, hook: Hook = {}) {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await setMock(page, { syncedHere: true, remote: "different", localChanges: 0, ...hook });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chip(page)).toHaveText("Versão diferente na pasta");
+  await page.getByRole("button", { name: "Receber", exact: true }).click();
+}
+
+const receiveDialog = (page: Page) => page.getByRole("dialog", { name: "Receber o livro da pasta" });
+
+test("receiving replaces the livro, shows the toast and the data on screen changes", async ({ page }) => {
+  await remoteChanged(page, { remoteName: "Pessoal (do outro computador)", passphrase: PASS });
+  const dialog = receiveDialog(page);
+  await expect(dialog.getByLabel("Repita a frase-senha")).toHaveCount(0);
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Receber" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "Livro recebido da pasta. A versão anterior deste computador foi guardada como cópia de segurança." })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Abrir o livro Pessoal \(do outro computador\)|Trocar de livro/ }).first()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText("Pessoal (do outro computador)");
+  await expect(chip(page)).toHaveText("Sincronizado");
+  await expect(page.getByRole("button", { name: "Receber", exact: true })).toBeDisabled();
+});
+
+test("an incomplete file is explained, and trying again works once it has arrived", async ({ page }) => {
+  await remoteChanged(page, { remoteFault: "incomplete", passphrase: PASS });
+  const dialog = receiveDialog(page);
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Receber" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("O arquivo na pasta ainda não chegou inteiro. O programa da nuvem provavelmente ainda está sincronizando.");
+  await expect(dialog.getByRole("alert")).toContainText("Nada foi alterado neste computador.");
+  await expect(chip(page)).toHaveText("Versão diferente na pasta");
+
+  await setMock(page, { remoteFault: "" }); // the cloud program finished
+  await dialog.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(chip(page)).toHaveText("Sincronizado");
+});
+
+test("a wrong frase-senha, a newer app version, another livro and a damaged file are refused", async ({ page }) => {
+  await remoteChanged(page, { passphrase: PASS });
+  const dialog = receiveDialog(page);
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill("não é essa frase");
+  await dialog.getByRole("button", { name: "Receber" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha da cópia que está na pasta.");
+
+  const cases: [Hook["remoteFault"], RegExp][] = [
+    ["schema_too_new", /salva por um FinancePlus mais novo\. Atualize o app neste computador para receber/],
+    ["mismatch", /O arquivo na pasta é de outro livro/],
+    ["corrupt", /não pôde ser lido/],
+  ];
+  for (const [fault, message] of cases) {
+    await setMock(page, { remoteFault: fault });
+    await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+    await dialog.getByRole("button", { name: "Receber" }).click();
+    await expect(dialog.getByRole("alert")).toContainText(message);
+  }
+  await expect(chip(page)).toHaveText("Versão diferente na pasta");
+});
+
+test("a change of the open password on the other computer is announced", async ({ page }) => {
+  await remoteChanged(page, { remotePasswordChanged: true });
+  const dialog = receiveDialog(page);
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Receber" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "vale a partir da próxima vez que o livro for aberto" })).toBeVisible();
+});
+
+test("receiving with local changes is refused with the reason", async ({ page }) => {
+  await openSyncScreen(page);
+  await pick(page, "/sync/pessoal");
+  await setMock(page, { syncedHere: true, remote: "same", localChanges: 2 });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByRole("button", { name: "Receber", exact: true }).click();
+  const dialog = receiveDialog(page);
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Receber" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Este computador tem alterações que ainda não foram enviadas. Envie primeiro.");
 });

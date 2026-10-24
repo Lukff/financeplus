@@ -201,6 +201,11 @@ const translators: Record<string, Translator> = {
   sync_passphrase_too_long: (p) => m.error_sync_passphrase_too_long({ max: String(p.max) }),
   sync_remote_corrupt: () => m.error_sync_remote_corrupt(),
   sync_replace_failed: () => m.error_sync_replace_failed(),
+  sync_remote_incomplete: () => m.error_sync_remote_incomplete(),
+  sync_local_changes: () => m.error_sync_local_changes(),
+  sync_schema_too_new: () => m.error_sync_schema_too_new(),
+  sync_ledger_mismatch: () => m.error_sync_ledger_mismatch(),
+  sync_remote_changed_again: () => m.error_sync_remote_changed_again(),
 };
 
 function importField(field: unknown): string {

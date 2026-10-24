@@ -15,6 +15,7 @@
   let busy = $state(false);
   let disableOpen = $state(false);
   let sendOpen = $state(false);
+  let receiveOpen = $state(false);
 
   const status = $derived(syncStatus.status);
   const on = $derived(!!status && status.state !== "off");
@@ -22,6 +23,7 @@
   const Icon = $derived(chip ? syncIcons[chip.icon] : undefined);
   // Nothing to send when both sides agree, and nowhere to send to when the folder is not usable.
   const canSend = $derived(!!status && !["in_sync", "folder_unavailable", "folder_other_ledger"].includes(status.state));
+  const canReceive = $derived(!!status && ["remote_changed", "both_changed", "local_changes", "remote_missing"].includes(status.state));
   // The frase-senha is typed twice when there is no file of this livro in the folder to check it against.
   const creating = $derived(status?.state === "not_sent" || status?.state === "remote_missing");
 
@@ -118,6 +120,7 @@
 
       <div class="actions">
         <Button variant="primary" disabled={busy || !canSend} onclick={() => (sendOpen = true)}>{m.sync_send()}</Button>
+        <Button variant="primary" disabled={busy || !canReceive} onclick={() => (receiveOpen = true)}>{m.sync_receive()}</Button>
         <Button variant="secondary" disabled={busy} onclick={chooseFolder}>{m.sync_change_folder()}</Button>
       </div>
     </div>
@@ -138,6 +141,7 @@
   {/if}
 </section>
 
+<SyncSendDialog bind:open={receiveOpen} mode="receive" creating={false} missing={false} />
 <SyncSendDialog bind:open={sendOpen} {creating} missing={status?.state === "remote_missing"} />
 
 <Dialog

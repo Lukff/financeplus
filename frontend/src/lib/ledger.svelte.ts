@@ -13,6 +13,8 @@ class LedgerState {
   ready = $state(false);
   current = $state.raw<LedgerSummary | null>(null);
   ledgers = $state.raw<LedgerSummary[]>([]);
+  /** Bumped when the open ledger's data was replaced under the screens (a receive): they remount. */
+  generation = $state(0);
 
   async init() {
     this.current = await LedgerService.Current();
@@ -66,6 +68,15 @@ class LedgerState {
   async remove(id: string, confirmName: string) {
     await LedgerService.Delete(id, confirmName);
     await this.refresh();
+  }
+
+  /** The open ledger's file was replaced (sync receive): forget what was loaded and reload the screens. */
+  async reload() {
+    accountState.reset();
+    tagState.reset();
+    this.current = await LedgerService.Current();
+    this.generation++;
+    await syncStatus.refresh();
   }
 
   /** "Switch ledger": closes the open ledger and goes back to the picker. */

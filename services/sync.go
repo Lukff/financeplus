@@ -114,3 +114,27 @@ func (s *SyncService) Send(passphrase string, confirmMissing bool) (SyncSendResu
 	}
 	return SyncSendResult{Outcome: string(outcome), Status: st}, nil
 }
+
+// SyncReceiveResult is what Receive did: Outcome is "received" or, when both sides already agreed,
+// "in_sync". PasswordChanged tells the UI to say that the livro's open password was changed on the
+// other computer and applies from the next time the livro is opened.
+type SyncReceiveResult struct {
+	Outcome         string     `json:"outcome"`
+	PasswordChanged bool       `json:"passwordChanged"`
+	Status          SyncStatus `json:"status"`
+}
+
+// Receive replaces the open ledger with the sync folder's version after checking it; a refusal
+// leaves this computer untouched. The previous local version is kept as a backup. The passphrase
+// is used for this call only.
+func (s *SyncService) Receive(passphrase string) (SyncReceiveResult, error) {
+	res, err := s.syncer.Receive(context.Background(), passphrase)
+	if err != nil {
+		return SyncReceiveResult{}, err
+	}
+	st, err := s.Status()
+	if err != nil {
+		return SyncReceiveResult{}, err
+	}
+	return SyncReceiveResult{Outcome: string(res.Outcome), PasswordChanged: res.PasswordChanged, Status: st}, nil
+}

@@ -1232,5 +1232,16 @@
   "error_sync_passphrase_too_short": "A frase-senha precisa ter pelo menos {min} caracteres.",
   "error_sync_passphrase_too_long": "A frase-senha pode ter no máximo {max} caracteres.",
   "error_sync_remote_corrupt": "O arquivo na pasta não pôde ser lido. Ele pode estar incompleto ou danificado. Nada foi alterado neste computador.",
-  "error_sync_replace_failed": "Não foi possível gravar o arquivo na pasta. Verifique se o programa da nuvem não o está usando e tente de novo. Nada foi alterado neste computador."
+  "error_sync_replace_failed": "Não foi possível gravar o arquivo na pasta. Verifique se o programa da nuvem não o está usando e tente de novo. Nada foi alterado neste computador.",
+  "sync_receive": "Receber",
+  "sync_receive_title": "Receber o livro da pasta",
+  "sync_receive_text": "Digite a frase-senha da cópia que está na pasta. O livro deste computador será substituído pela versão da pasta, e a versão atual fica guardada como cópia de segurança.",
+  "sync_receive_retry": "Tentar de novo",
+  "sync_received_toast": "Livro recebido da pasta. A versão anterior deste computador foi guardada como cópia de segurança.",
+  "sync_received_password_notice": "A senha de abertura deste livro foi alterada no outro computador. Ela vale a partir da próxima vez que o livro for aberto.",
+  "error_sync_remote_incomplete": "O arquivo na pasta ainda não chegou inteiro. O programa da nuvem provavelmente ainda está sincronizando. Tente de novo em alguns minutos. Nada foi alterado neste computador.",
+  "error_sync_local_changes": "Este computador tem alterações que ainda não foram enviadas. Envie primeiro. Nada foi alterado neste computador.",
+  "error_sync_schema_too_new": "A versão na pasta foi salva por um FinancePlus mais novo. Atualize o app neste computador para receber. Nada foi alterado.",
+  "error_sync_ledger_mismatch": "O arquivo na pasta é de outro livro. Nada foi alterado neste computador.",
+  "error_sync_remote_changed_again": "A pasta mudou enquanto você decidia. Veja a situação de novo antes de continuar. Nada foi alterado."
 }

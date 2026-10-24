@@ -15,7 +15,11 @@ import (
 const SnapshotKeep = 30
 
 // Snapshot kinds (the file name suffix).
-const SnapshotBeforeUndo = "before-undo"
+const (
+	SnapshotBeforeUndo     = "before-undo"
+	SnapshotBeforePull     = "before-pull"     // before a receive replaces the local ledger
+	SnapshotDiscardedLocal = "discarded-local" // the local version set aside by "Usar a da pasta"
+)
 
 // Snapshot writes a VACUUM INTO copy of the open ledger to
 // <dataDir>/backups/<ledger_id>/<timestamp>-<kind>.db and keeps only the newest SnapshotKeep
