@@ -1056,6 +1056,11 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
   Go, fixed dates plus Easter-based ones (Carnival Monday/Tuesday, Good Friday, Corpus Christi),
   plus a user-maintained `holidays` table for local/state holidays. Treatment of Carnival
   (optional point holiday) is a user setting.
+- **As built (M4-S4):** `Rule{Day, Month, Start, Until, Count}`; interval parts take an
+  **anchor** (the last occurrence, both directions on the grid; empty means "after the period's
+  start", or `Start` when set); `Start` is inclusive and `Count` is numbered from it; dates are
+  `YYYY-MM-DD` strings; weekdays are 1 = Sunday ... 7 = Saturday as in `finances-core`; day 0 and
+  occurrence numbers outside -4..4 are refused (the old regexes let day 0 through).
 - **Tests:** the full `finances-core` scheduler test catalog (every day, lists of days,
   negative days, weekdays, nth/last weekday, month lists, month intervals with reference date,
   duplicates) is ported to table-driven Go tests before the implementation, plus new cases for
@@ -1363,3 +1368,4 @@ daily backups in M3.
 | 24/10/2026 | **M4 detailed (backlog S1 to S8).** Installment accounting decided: one transaction per installment in the fatura it is billed in. Card statements derive from date and cycle (no `transactions.statement_id`; `card_statements` only holds actual dates and payment links). Defaults proposed in the stories: 12-month forecast horizon, matching window ±7 days (±3 for installments) and 10% tolerance, Carnival as a setting (off), Consciência Negra national from 2024. |
 | 24/10/2026 | **Anticipated installments documented** (Nubank card OFX): installments at full value on the anticipation date plus separate "Desconto Antecipação" credits; synthetic fixture `nubank-card-anticipation.ofx` and a shape test added. Modeling in M4 not decided yet. |
 | 24/10/2026 | **Installment anticipation modeled (M4-S3, M4-S7):** each anticipated installment stays its own transaction at full value, dated the anticipation day (it moves from the future fatura to the current one); the bank's discount is a separate credit linked to the plan (`Despesa` counterpart, plan tags and payee), shown as "Desconto obtido"; imports match installments by marker with no date window. |
+| 24/10/2026 | **Recurrence engine built (M4-S4):** `internal/schedule`, see *Recurrence rules* (as built). |

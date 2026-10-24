@@ -705,18 +705,18 @@ across two cards.
 **so that** scheduled transactions generate the right dates before any UI exists.
 
 **Acceptance criteria**
-- [ ] **Tests first:** the full `finances-core` scheduler catalog is ported to table-driven Go tests
+- [x] **Tests first:** the full `finances-core` scheduler catalog is ported to table-driven Go tests
       before the implementation (every day, lists of days, negative days, weekdays, nth and last
       weekday, month lists, intervals with a reference date, duplicates, nonexistent days skipped);
       the port is checked against the source folder.
-- [ ] `internal/schedule`: typed `Rule` (day part: any, list including negatives, every N days,
+- [x] `internal/schedule`: typed `Rule` (day part: any, list including negatives, every N days,
       weekdays, weekdays with occurrence `-4..4`; month part: any, list, every N months anchored to a
       reference date), validation (`rule_invalid`, `rule_unsupported_combination`), `Next(after)` and
       `Between(from, to)` over nominal dates, an end condition (until a date or N occurrences), JSON
       (de)serialization validated by the types, and the textual `dia mês` format for tests and logs.
-- [ ] Pure: no database, no clock (callers pass dates), no Wails; deterministic; sanity check on
+- [x] Pure: no database, no clock (callers pass dates), no Wails; deterministic; sanity check on
       speed (12 years of daily dates in under 50 ms).
-- [ ] Cases beyond the catalog: `29` in February across leap and common years, `-1` in every month,
+- [x] Cases beyond the catalog: `29` in February across leap and common years, `-1` in every month,
       "last Friday" in a month with five Fridays, an interval anchored in the future, end after N
       across a year change.
 
@@ -1005,3 +1005,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 24/10/2026 | **M3 manual checks by the user, second pass (Windows and Linux, real windows).** Reported working: the "Mudou nos dois lados" choice; restoring a backup (including keeping the replaced state as a copy); ask-on-close, including the window-close button; remembering the frase-senha in the OS vault, on both computers (the general flows only). | Reported by the user, 24/10/2026. **Still open:** the detailed vault checks (forgetting it, the frase-senha changed on the other computer, a computer without a vault, restoring a folder backup with its frase-senha) which the user will run later, and a file that arrives half-synced from a real cloud folder. The M3 definition of done stays open until those are reported. |
 | 24/10/2026 | **M4 detailed (S1 to S8) with acceptance criteria.** User decision: each installment is its own transaction in the fatura it is billed in. Builder's calls recorded in the story text (closing-day rule, 12-month forecast horizon, matching windows and tolerance, Carnival setting, `statement_id` dropped in favor of date-derived membership). | Docs only; nothing built or verified. |
 | 24/10/2026 | **M4-S3 and M4-S7 updated for anticipated installments (user decision):** installments stay one transaction each, at full value on the anticipation date; the discount is a separate credit linked to the plan; imports match installments by marker without a date window and propose the discount per plan. Fixture `nubank-card-anticipation.ofx` added earlier. | Docs only; nothing built or verified. |
+| 24/10/2026 | **M4-S4 recurrence engine done.** `internal/schedule`: typed `Rule` (day part any / list / every N days / weekdays / nth weekdays; month part all / list / every N months), validation with `rule_invalid` (field) and `rule_unsupported_combination`, `Between(after, through)` and `Next(after)` over `YYYY-MM-DD` strings, end condition (`Start`, `Until`, `Count`), anchors for the interval parts, JSON with unknown fields refused, and the textual `dia mês` form with round-trip. The finances-core catalog is ported case by case (including the cases that were `todo` there, values checked by hand) plus leap day, `-1`, five-Friday months, anchors in the future and end after N across a year change. | Go tests only (`go test ./internal/schedule`); no schema or UI in this story. |
