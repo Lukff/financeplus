@@ -89,3 +89,14 @@ func TestSyncServiceSend(t *testing.T) {
 		t.Errorf("second send = %+v", res)
 	}
 }
+
+func TestSyncServiceAddFromFolderRefusals(t *testing.T) {
+	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
+	svc := NewSyncService(session)
+	if _, err := svc.AddFromFolder("", "", false); !errors.Is(err, errs.New("sync_folder_unavailable")) {
+		t.Errorf("no folder: %v", err)
+	}
+	if _, err := svc.AddFromFolder(t.TempDir(), "x", false); !errors.Is(err, errs.New("sync_remote_missing")) {
+		t.Errorf("empty folder: %v", err)
+	}
+}

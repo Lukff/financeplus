@@ -1302,5 +1302,14 @@
   "backup_restored_toast": "Livro restaurado. O estado anterior ficou guardado como cópia de segurança.",
   "error_backup_other_ledger": "Esta cópia é de outro livro e não pode ser restaurada aqui. Nada foi alterado.",
   "error_backup_unreadable": "Não foi possível ler esta cópia. Nada foi alterado.",
-  "error_backup_not_found": "Esta cópia não existe mais. Nada foi alterado."
+  "error_backup_not_found": "Esta cópia não existe mais. Nada foi alterado.",
+  "sync_add_button": "Adicionar de uma pasta de sincronização",
+  "sync_add_pick_title": "Escolha a pasta de sincronização onde está o livro",
+  "sync_add_title": "Adicionar o livro da pasta",
+  "sync_add_text": "Digite a frase-senha da cópia que está na pasta. O livro será copiado para este computador e continuará ligado a essa pasta.",
+  "sync_add_confirm": "Adicionar",
+  "sync_add_done": "Livro “{name}” adicionado.",
+  "sync_add_open_existing": "Abrir o livro",
+  "error_sync_ledger_already_here": "O livro “{ledger_name}” já está neste computador. Abra-o na lista de livros. Nada foi alterado.",
+  "sync_add_no_ledger": "Não há um livro nesta pasta. Escolha a pasta de sincronização onde o livro foi enviado por outro computador. Nada foi alterado."
 }

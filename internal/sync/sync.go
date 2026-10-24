@@ -225,6 +225,12 @@ func (s *Syncer) SetAskOnClose(ctx context.Context, ask bool) error {
 // folder already holding this ledger's file is accepted (the state is then both_changed until the
 // user chooses).
 func (s *Syncer) ValidateFolder(ctx context.Context, ledgerID, folder string) (string, error) {
+	return validateFolder(ctx, s.manager(), ledgerID, folder, true)
+}
+
+// validateFolder holds the folder rules. rejectOthers refuses a folder with another ledger's file
+// in it; adding a ledger from a folder turns that off, since the file in it is the point.
+func validateFolder(ctx context.Context, m *ledgers.Manager, ledgerID, folder string, rejectOthers bool) (string, error) {
 	folder = strings.TrimSpace(folder)
 	if folder == "" {
 		return "", ErrFolderUnavailable
@@ -243,11 +249,11 @@ func (s *Syncer) ValidateFolder(ctx context.Context, ledgerID, folder string) (s
 		return "", ErrFolderUnavailable
 	}
 
-	dataDir, err := filepath.Abs(s.manager().DataDir())
+	dataDir, err := filepath.Abs(m.DataDir())
 	if err == nil && nested(dataDir, folder) {
 		return "", ErrFolderInsideData
 	}
-	others, err := s.manager().SyncFolders(ctx, ledgerID)
+	others, err := m.SyncFolders(ctx, ledgerID)
 	if err != nil {
 		return "", err
 	}
@@ -256,11 +262,13 @@ func (s *Syncer) ValidateFolder(ctx context.Context, ledgerID, folder string) (s
 			return "", ErrFolderUsedByLedger.With("ledger_name", o.Name)
 		}
 	}
-	switch n := len(otherLedgerFiles(files, ledgerID)); {
-	case n == 1:
-		return "", ErrFolderOtherLedger
-	case n > 1:
-		return "", ErrFolderSeveralLedger
+	if rejectOthers {
+		switch n := len(otherLedgerFiles(files, ledgerID)); {
+		case n == 1:
+			return "", ErrFolderOtherLedger
+		case n > 1:
+			return "", ErrFolderSeveralLedger
+		}
 	}
 
 	probe, err := os.CreateTemp(folder, ".financeplus-probe-*")

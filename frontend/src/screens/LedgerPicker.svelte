@@ -14,6 +14,7 @@
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
+  import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
@@ -54,6 +55,7 @@
   let passwordError = $state("");
 
   let loadError = $state("");
+  let addFlow = $state<AddFromFolderFlow>();
 
   $effect(() => {
     ledgerState.refresh().catch((error) => (loadError = errorMessage(error)));
@@ -233,7 +235,10 @@
         icon={BookOpen}
         title={m.ledger_empty_title()}
         text={m.ledger_empty_text()}
-        actions={[{ label: m.ledger_new(), variant: "primary", onclick: startCreate }]}
+        actions={[
+          { label: m.ledger_new(), variant: "primary", onclick: startCreate },
+          { label: m.sync_add_button(), variant: "secondary", onclick: () => addFlow?.start() },
+        ]}
       />
     </div>
   {:else}
@@ -272,9 +277,19 @@
     </ul>
     <div class="actions">
       <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
+      <Button variant="secondary" onclick={() => addFlow?.start()}>{m.sync_add_button()}</Button>
     </div>
   {/if}
 </main>
+
+<AddFromFolderFlow
+  bind:this={addFlow}
+  onadded={(ledger) => open(ledger)}
+  onopen={(id) => {
+    const ledger = ledgerState.ledgers.find((l) => l.id === id);
+    if (ledger) open(ledger);
+  }}
+/>
 
 <Dialog
   bind:open={createOpen}

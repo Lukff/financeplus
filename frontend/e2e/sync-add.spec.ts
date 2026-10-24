@@ -1,0 +1,92 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const PASS = "frase de teste 123";
+
+async function pickAndAdd(page: Page, folder: string) {
+  await page.goto("/");
+  await page.evaluate((f) => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = f), folder);
+  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+}
+
+const nav = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
+
+test("adding a livro from a sync folder asks for the frase-senha, adds it and opens it", async ({ page }) => {
+  await pickAndAdd(page, "/nuvem/livro");
+  const dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
+  await expect(dialog.getByLabel("Lembrar neste computador")).not.toBeChecked();
+
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill("frase errada 000");
+  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha da cópia que está na pasta");
+
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByLabel("Lembrar neste computador").check();
+  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Livro “Livro da pasta” adicionado." })).toBeVisible();
+  await expect(nav(page)).toBeVisible();
+  await expect(nav(page)).toContainText("Livro da pasta");
+});
+
+test("a livro that is already here is not added again and can be opened", async ({ page }) => {
+  await pickAndAdd(page, "/nuvem/ja-aqui");
+  const toast = page.getByRole("alert").filter({ hasText: "O livro “Família” já está neste computador." });
+  await expect(toast).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // no frase-senha was asked
+  await toast.getByRole("button", { name: "Abrir o livro" }).click();
+  await expect(nav(page)).toContainText("Família");
+});
+
+const refusals: [string, RegExp][] = [
+  ["/nuvem/vazia", /Não há um livro nesta pasta/],
+  ["/nuvem/varios", /cópias de mais de um livro/],
+  ["/nuvem/dentro-dos-dados", /dentro da pasta onde este computador guarda os livros/],
+];
+for (const [folder, message] of refusals) {
+  test(`${folder} is refused before asking for anything`, async ({ page }) => {
+    await pickAndAdd(page, folder);
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
+  });
+}
+
+test("an incomplete file and a newer app version are explained in the dialog and nothing is added", async ({ page }) => {
+  await pickAndAdd(page, "/nuvem/incompleto");
+  const dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("ainda não chegou inteiro");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/versao-nova"));
+  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+  const second = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
+  await second.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await second.getByRole("button", { name: "Adicionar" }).click();
+  await expect(second.getByRole("alert")).toContainText("salva por um FinancePlus mais novo");
+  await second.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("button", { name: /Abrir o livro Livro da pasta/ })).toHaveCount(0);
+});
+
+test("cancelling the folder dialog changes nothing", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a name already used here gets a number", async ({ page }) => {
+  await pickAndAdd(page, "/nuvem/livro");
+  let dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  await expect(nav(page)).toContainText("Livro da pasta");
+  // Back to the picker (switch livro) and add another file of the same name.
+  await nav(page).getByRole("button", { name: /Trocar de livro/ }).click();
+  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/livro"));
+  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+  dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
+  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByRole("button", { name: "Adicionar" }).click();
+  await expect(nav(page)).toContainText("Livro da pasta (2)");
+});

@@ -90,7 +90,11 @@ function status(c: Config | undefined): SyncStatusView {
 }
 
 /** The mock SyncService over the open ledger (`currentId` says which one that is). */
-export function createSyncBackend(currentId: () => string | null, onReceived: (name: string) => void = () => {}) {
+export function createSyncBackend(
+  currentId: () => string | null,
+  onReceived: (name: string) => void = () => {},
+  addLedger: (name: string) => { id: string; name: string; lastOpened: string; locked: boolean } = () => ({ id: "x", name: "x", lastOpened: "", locked: false }),
+) {
   const open = (): string => currentId() ?? fail("no_ledger_open");
 
   // Tests set the remote and local state of the open ledger through this hook.
@@ -146,6 +150,36 @@ export function createSyncBackend(currentId: () => string | null, onReceived: (n
         return ok(undefined);
       },
       Status: () => ok(status(configs.get(open()))),
+      VaultAvailable: () => ok(true),
+      // The folder name picks what the real folder would hold.
+      AddFromFolder: (folder: string, passphrase: string, remember = false) => {
+        void remember;
+        switch (folder) {
+          case "/nuvem/vazia":
+            fail("sync_remote_missing");
+            break;
+          case "/nuvem/varios":
+            fail("sync_folder_several_ledgers");
+            break;
+          case "/nuvem/dentro-dos-dados":
+            fail("sync_folder_inside_data");
+            break;
+          case "/nuvem/ja-aqui":
+            fail("sync_ledger_already_here", { ledger_name: "Família", ledger_id: "mock-2" });
+            break;
+          case "/nuvem/livro":
+          case "/nuvem/incompleto":
+          case "/nuvem/versao-nova":
+            break;
+          default:
+            fail("sync_remote_missing");
+        }
+        if (!passphrase) fail("sync_passphrase_required");
+        if (passphrase !== "frase de teste 123") fail("sync_passphrase_wrong");
+        if (folder === "/nuvem/incompleto") fail("sync_remote_incomplete");
+        if (folder === "/nuvem/versao-nova") fail("sync_schema_too_new", { found: 99, supported: 10 });
+        return ok(addLedger("Livro da pasta"));
+      },
       Passphrase: () => {
         const c = configs.get(open());
         return ok({ available: c?.keyring ?? true, remembered: !!c?.remembered && c.keyring });

@@ -207,6 +207,7 @@ const translators: Record<string, Translator> = {
   sync_ledger_mismatch: () => m.error_sync_ledger_mismatch(),
   sync_remote_changed_again: () => m.error_sync_remote_changed_again(),
   sync_passphrase_required: () => m.error_sync_passphrase_required(),
+  sync_ledger_already_here: (p) => m.error_sync_ledger_already_here({ ledger_name: String(p.ledger_name) }),
   keyring_unavailable: () => m.error_keyring_unavailable(),
   backup_other_ledger: () => m.error_backup_other_ledger(),
   backup_unreadable: () => m.error_backup_unreadable(),

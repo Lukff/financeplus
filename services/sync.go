@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"financeplus/internal/config"
 	"financeplus/internal/ledgers"
 	"financeplus/internal/sync"
 )
@@ -11,12 +12,13 @@ import (
 // SyncService exposes the sync settings and status of the open ledger. Sending and receiving come
 // with their own stories; nothing here is automatic, and no passphrase passes through yet.
 type SyncService struct {
-	syncer *sync.Syncer
+	session *ledgers.Session
+	syncer  *sync.Syncer
 }
 
 // NewSyncService returns the service over a session.
 func NewSyncService(session *ledgers.Session) *SyncService {
-	return &SyncService{syncer: sync.New(session)}
+	return &SyncService{session: session, syncer: sync.New(session)}
 }
 
 // SyncSettings are the open ledger's sync settings.
@@ -226,4 +228,33 @@ func (s *SyncService) ChangePassphrase(current, next string, remember bool) (Syn
 		return SyncStatus{}, err
 	}
 	return s.Status()
+}
+
+// VaultAvailable reports whether this computer has a password vault, so the "add from a folder"
+// dialog (which has no open ledger yet) knows whether it can offer to remember the frase-senha.
+func (s *SyncService) VaultAvailable() bool {
+	return config.Keyring{}.Available()
+}
+
+// AddFromFolder adds a livro that already lives in a sync folder to this computer, keeping its id.
+// The folder must hold exactly one livro's file. An empty passphrase only checks the folder and
+// whether the livro is already here (sync_passphrase_required means "ask for it now"). On success
+// the livro is registered with sync on and in step; it is not opened.
+func (s *SyncService) AddFromFolder(folder, passphrase string, remember bool) (LedgerSummary, error) {
+	ctx := context.Background()
+	m := s.session.Manager()
+	entry, err := sync.AddFromFolder(ctx, m, config.Keyring{}, time.Now, folder, passphrase, remember)
+	if err != nil {
+		return LedgerSummary{}, err
+	}
+	list, err := m.List(ctx) // the lock state comes from the ledger itself
+	if err != nil {
+		return LedgerSummary{}, err
+	}
+	for _, e := range list {
+		if e.ID == entry.ID {
+			return summary(e), nil
+		}
+	}
+	return summary(entry), nil
 }

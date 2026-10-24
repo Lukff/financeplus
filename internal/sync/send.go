@@ -266,8 +266,13 @@ func (s *Syncer) keepPassphrase(ledgerID, passphrase string, remember, typed boo
 		}
 	}
 	if err := s.vault.Remember(ledgerID, passphrase); err != nil {
-		slog.Warn("could not remember the sync passphrase", "ledger_id", ledgerID)
+		slogWarnRemember(ledgerID)
 	}
+}
+
+// slogWarnRemember logs that the vault refused, without the passphrase.
+func slogWarnRemember(ledgerID string) {
+	slog.Warn("could not remember the sync passphrase", "ledger_id", ledgerID)
 }
 
 // encrypt writes src to dst as an age file protected by the passphrase and returns the SHA-256 of
