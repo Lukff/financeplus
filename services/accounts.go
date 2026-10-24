@@ -32,6 +32,9 @@ type AccountView struct {
 	Closed      bool   `json:"closed"`
 	Root        bool   `json:"root"`
 	Depth       int    `json:"depth"`
+	// ClosingDay and DueDay are a credit card's cycle days (1 to 31); 0 when not set.
+	ClosingDay int `json:"closingDay"`
+	DueDay     int `json:"dueDay"`
 	// Balance is the account's own balance in centavos; Total adds everything below it.
 	Balance int64 `json:"balance"`
 	Total   int64 `json:"total"`
@@ -52,6 +55,7 @@ func (s *AccountService) List() ([]AccountView, error) {
 		v := AccountView{
 			ID: n.ID, Name: n.Name, Type: n.Type, Subtype: n.Subtype, Placeholder: n.Placeholder,
 			Hidden: n.Hidden, Closed: n.Closed, Root: n.Root, Depth: n.Depth, Balance: n.Balance, Total: n.Total,
+			ClosingDay: n.ClosingDay, DueDay: n.DueDay,
 		}
 		if n.ParentID != nil {
 			v.ParentID = *n.ParentID
@@ -99,6 +103,9 @@ type NewAccountInput struct {
 	ParentID int64 `json:"parentId"`
 	// GroupName names the group created on demand (only used when the suggested group is missing).
 	GroupName string `json:"groupName"`
+	// ClosingDay and DueDay set a credit card's cycle (both, or neither; 1 to 31).
+	ClosingDay int `json:"closingDay"`
+	DueDay     int `json:"dueDay"`
 	// OpeningBalance is in centavos, natural terms (what you hold or owe); 0 records nothing.
 	OpeningBalance int64  `json:"openingBalance"`
 	OpeningDate    string `json:"openingDate"` // YYYY-MM-DD
@@ -116,6 +123,7 @@ func (s *AccountService) Create(in NewAccountInput) (int64, error) {
 	}
 	n := bookkeeping.NewAccount{
 		Name: in.Name, Kind: bookkeeping.Kind(in.Kind), GroupName: in.GroupName,
+		ClosingDay: in.ClosingDay, DueDay: in.DueDay,
 		OpeningDate: in.OpeningDate, OpeningDescription: in.OpeningDescription, OpeningAccountName: in.OpeningAccountName,
 	}
 	if in.ParentID != 0 {
@@ -194,6 +202,15 @@ func (s *AccountService) SetOpeningBalance(in OpeningBalanceInput) (OpeningBalan
 		return OpeningBalanceResult{}, err
 	}
 	return OpeningBalanceResult{Outcome: r.Outcome, TransactionID: r.TransactionID}, nil
+}
+
+// SetCardSettings sets a credit card's closing and due day (both zero clears them).
+func (s *AccountService) SetCardSettings(id int64, closingDay, dueDay int) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	return bookkeeping.SetCardSettings(context.Background(), conn, id, closingDay, dueDay)
 }
 
 // Rename renames an account. Root accounts are fixed.

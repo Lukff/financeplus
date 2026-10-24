@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"financeplus/internal/cards"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -117,6 +118,10 @@ type NewAccount struct {
 	// GroupName names the group created on demand. Required only when it is created.
 	GroupName string
 
+	// ClosingDay and DueDay set the cycle of a credit card (both, or neither). Other kinds refuse
+	// them with card_not_a_card.
+	ClosingDay, DueDay int
+
 	// OpeningBalance is the balance on OpeningDate in natural terms: what you have in an asset,
 	// what you owe in a liability. Nil or zero records nothing. It is recorded against the Equity
 	// account for opening balances, created on demand.
@@ -138,6 +143,14 @@ func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, 
 	info, ok := kinds[in.Kind]
 	if !ok {
 		return 0, ErrUnknownKind.With("kind", string(in.Kind))
+	}
+	if in.ClosingDay != 0 || in.DueDay != 0 {
+		if in.Kind != KindCreditCard {
+			return 0, cards.ErrNotACard
+		}
+		if err := (cards.Settings{ClosingDay: in.ClosingDay, DueDay: in.DueDay}).Validate(); err != nil {
+			return 0, err
+		}
 	}
 	opening := int64(0)
 	if in.OpeningBalance != nil {
@@ -170,6 +183,7 @@ func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, 
 		}
 		if id, err = db.InsertAccount(ctx, tx, db.NewAccountRow{
 			ParentID: &parentID, Name: name, Type: info.typ, Subtype: info.subtype,
+			ClosingDay: in.ClosingDay, DueDay: in.DueDay,
 		}); err != nil {
 			return err
 		}
@@ -315,6 +329,27 @@ func RenameAccount(ctx context.Context, conn TxBeginner, id int64, name string) 
 			return ErrAccountNameTaken.With("name", name)
 		}
 		return db.SetAccountName(ctx, tx, id, name)
+	})
+}
+
+// SetCardSettings sets the closing and due day of a credit card. Both zero clears the cycle;
+// otherwise both must be days of the month (1 to 31). Other accounts are refused with
+// card_not_a_card.
+func SetCardSettings(ctx context.Context, conn TxBeginner, id int64, closingDay, dueDay int) error {
+	if closingDay != 0 || dueDay != 0 {
+		if err := (cards.Settings{ClosingDay: closingDay, DueDay: dueDay}).Validate(); err != nil {
+			return err
+		}
+	}
+	return inTx(ctx, conn, func(tx *sql.Tx) error {
+		acc, err := editable(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if acc.Subtype != string(KindCreditCard) {
+			return cards.ErrNotACard.With("account_id", id)
+		}
+		return db.SetCardSettings(ctx, tx, id, closingDay, dueDay)
 	})
 }
 
@@ -475,6 +510,9 @@ type AccountNode struct {
 	Closed      bool
 	Root        bool
 	Depth       int
+	// ClosingDay and DueDay are the card cycle days; 0 when not set.
+	ClosingDay int
+	DueDay     int
 	// Balance is the account's own balance; Total adds everything below it.
 	Balance int64
 	Total   int64
@@ -509,7 +547,7 @@ func ListAccounts(ctx context.Context, q db.Querier) ([]AccountNode, error) {
 		out = append(out, AccountNode{
 			ID: r.ID, ParentID: r.ParentID, Name: r.Name, Type: r.Type, Subtype: r.Subtype,
 			Placeholder: r.Placeholder, Hidden: r.Hidden, Closed: r.Closed, Root: r.ParentID == nil,
-			Depth: depth, Balance: natural(r.Type, r.Balance),
+			Depth: depth, Balance: natural(r.Type, r.Balance), ClosingDay: r.ClosingDay, DueDay: r.DueDay,
 		})
 		total := r.Balance
 		for _, c := range children[r.ID] {

@@ -1,0 +1,212 @@
+package cards
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"sort"
+
+	"financeplus/internal/db"
+)
+
+// Statement states. A statement is open until its closing date has passed; payment (M4-S2) makes
+// it paid.
+const (
+	StateOpen   = "open"
+	StateClosed = "closed"
+)
+
+// FutureMonths is how many statements after the open one get a preview.
+const FutureMonths = 12
+
+// Statement is one fatura of a card. Amounts are centavos in the card's natural sign: what the
+// statement owes (a purchase raises it, a refund lowers it).
+type Statement struct {
+	Month string // closing month, YYYY-MM
+	Start string // first date of the period
+	End   string // closing date, last date of the period
+	Due   string
+	State string
+	// Total is what posted purchases (minus refunds and fees credited) add up to; payments are
+	// never part of it.
+	Total int64
+	// Forecast is the forecast entries that have an amount, kept apart from Total.
+	Forecast int64
+	// ForecastCount counts all forecast rows, ForecastUnknown those still without an amount.
+	ForecastCount   int
+	ForecastUnknown int
+	PostedCount     int
+	// BankClosing is the closing date an imported invoice stated when it differs from the one the
+	// card's closing day computes; empty otherwise.
+	BankClosing string
+}
+
+// Overview is a card's statements: the open one, the previews after it and the closed ones.
+type Overview struct {
+	AccountID  int64
+	Settings   Settings
+	Open       Statement
+	Future     []Statement // oldest first, only months with something forecast
+	Closed     []Statement // newest first, only months with something in them
+	TodayMonth string
+}
+
+// LoadCalendar reads a card's settings and stated dates. It returns ErrNotACard for an account
+// that is not a credit card and ErrCycleMissing when its days are not set.
+func LoadCalendar(ctx context.Context, q db.Querier, accountID int64) (Calendar, error) {
+	acc, err := db.GetAccount(ctx, q, accountID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Calendar{}, ErrNotACard.With("account_id", accountID)
+	}
+	if err != nil {
+		return Calendar{}, err
+	}
+	if acc.Subtype != "credit_card" {
+		return Calendar{}, ErrNotACard.With("account_id", accountID)
+	}
+	rows, err := db.ListCardStatements(ctx, q, accountID)
+	if err != nil {
+		return Calendar{}, err
+	}
+	actual := make(map[string]Actual, len(rows))
+	for m, r := range rows {
+		actual[m] = Actual{Closing: r.ClosingDate, Due: r.DueDate}
+	}
+	c := Calendar{Settings: Settings{ClosingDay: acc.ClosingDay, DueDay: acc.DueDay}, Actual: actual}
+	if c.Settings.Missing() {
+		return c, ErrCycleMissing.With("account_id", accountID)
+	}
+	return c, nil
+}
+
+func (c Calendar) build(ctx context.Context, q db.Querier, accountID int64, month, today string) (Statement, error) {
+	start, end := c.Period(month)
+	t, err := db.CardPeriodTotals(ctx, q, accountID, start, end)
+	if err != nil {
+		return Statement{}, err
+	}
+	st := Statement{
+		Month: month, Start: start, End: end, Due: c.Due(month),
+		State: StateClosed,
+		// Raw credits are negative: a purchase is a negative card split, the statement owes the
+		// opposite.
+		Total: -t.Posted, Forecast: -t.Forecast,
+		ForecastCount: t.ForecastCount, ForecastUnknown: t.ForecastUnknown, PostedCount: t.PostedCount,
+	}
+	if end >= today {
+		st.State = StateOpen
+	}
+	if a, ok := c.Actual[month]; ok && a.Closing != "" {
+		y, m := parseMonth(month)
+		if computed := dayIn(y, m, c.Settings.ClosingDay); computed != a.Closing {
+			st.BankClosing = a.Closing
+		}
+	}
+	return st, nil
+}
+
+// StatementFor builds one statement of a card by its closing month.
+func StatementFor(ctx context.Context, q db.Querier, accountID int64, month, today string) (Statement, error) {
+	c, err := LoadCalendar(ctx, q, accountID)
+	if err != nil {
+		return Statement{}, err
+	}
+	return c.build(ctx, q, accountID, month, today)
+}
+
+// StatementsOverview returns a card's statements as of `today` (YYYY-MM-DD).
+func StatementsOverview(ctx context.Context, q db.Querier, accountID int64, today string) (Overview, error) {
+	c, err := LoadCalendar(ctx, q, accountID)
+	if err != nil {
+		return Overview{}, err
+	}
+	openMonth, err := c.StatementOf(today)
+	if err != nil {
+		return Overview{}, err
+	}
+	// The statement of today is open even if a stated closing date moved it earlier than today.
+	ov := Overview{AccountID: accountID, Settings: c.Settings, TodayMonth: openMonth}
+	if ov.Open, err = c.build(ctx, q, accountID, openMonth, today); err != nil {
+		return Overview{}, err
+	}
+	ov.Open.State = StateOpen
+
+	first, last, err := db.CardDateRange(ctx, q, accountID)
+	if err != nil {
+		return Overview{}, err
+	}
+	if first == "" {
+		return ov, nil
+	}
+	// Previews: months after the open one up to the horizon or the last forecast, whichever
+	// comes first.
+	for i := 1; i <= FutureMonths; i++ {
+		m := AddMonths(openMonth, i)
+		if start, _ := c.Period(m); start > last {
+			break
+		}
+		st, err := c.build(ctx, q, accountID, m, today)
+		if err != nil {
+			return Overview{}, err
+		}
+		if st.ForecastCount > 0 {
+			st.State = StateOpen
+			ov.Future = append(ov.Future, st)
+		}
+	}
+	// Closed: from the statement of the first transaction up to the one before the open one.
+	firstMonth, err := c.StatementOf(first)
+	if err != nil {
+		return Overview{}, err
+	}
+	for m := AddMonths(openMonth, -1); m >= firstMonth; m = AddMonths(m, -1) {
+		st, err := c.build(ctx, q, accountID, m, today)
+		if err != nil {
+			return Overview{}, err
+		}
+		if st.PostedCount+st.ForecastCount > 0 {
+			ov.Closed = append(ov.Closed, st)
+		}
+	}
+	sort.SliceStable(ov.Closed, func(i, j int) bool { return ov.Closed[i].Month > ov.Closed[j].Month })
+	return ov, nil
+}
+
+// Row is a transaction listed inside a statement. Amount is in the card's natural sign (a
+// purchase positive, a refund or payment negative); nil on a forecast without an amount.
+type Row struct {
+	TransactionID int64
+	Date          string
+	Time          string
+	Description   string
+	Payee         string
+	Amount        *int64
+	Forecast      bool
+	Payment       bool
+}
+
+// StatementRows lists the transactions of one statement, oldest first, forecast rows included.
+func StatementRows(ctx context.Context, q db.Querier, accountID int64, month string) ([]Row, error) {
+	c, err := LoadCalendar(ctx, q, accountID)
+	if err != nil {
+		return nil, err
+	}
+	start, end := c.Period(month)
+	items, err := db.CardPeriodRows(ctx, q, accountID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Row, len(items))
+	for i, it := range items {
+		r := Row{
+			TransactionID: it.TransactionID, Date: it.Date, Time: it.Time, Description: it.Description,
+			Payee: it.Payee, Forecast: it.Forecast, Payment: it.Payment,
+		}
+		if it.Amount != nil {
+			v := -*it.Amount
+			r.Amount = &v
+		}
+		out[i] = r
+	}
+	return out, nil
+}

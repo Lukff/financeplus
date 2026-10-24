@@ -18,6 +18,7 @@ type AccountRow struct {
 func ListAccountRows(ctx context.Context, q Querier) ([]AccountRow, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT a.id, a.parent_id, a.name, a.type, COALESCE(a.subtype, ''), a.placeholder, a.hidden, a.closed,
+		       COALESCE(a.closing_day, 0), COALESCE(a.due_day, 0),
 		       COALESCE(SUM(CASE WHEN t.status = 'posted' THEN s.amount END), 0)
 		FROM accounts a
 		LEFT JOIN splits s ON s.account_id = a.id
@@ -34,7 +35,7 @@ func ListAccountRows(ctx context.Context, q Querier) ([]AccountRow, error) {
 			r      AccountRow
 			parent sql.NullInt64
 		)
-		if err := rows.Scan(&r.ID, &parent, &r.Name, &r.Type, &r.Subtype, &r.Placeholder, &r.Hidden, &r.Closed, &r.Balance); err != nil {
+		if err := rows.Scan(&r.ID, &parent, &r.Name, &r.Type, &r.Subtype, &r.Placeholder, &r.Hidden, &r.Closed, &r.ClosingDay, &r.DueDay, &r.Balance); err != nil {
 			return nil, fmt.Errorf("list accounts: %w", err)
 		}
 		if parent.Valid {
@@ -52,6 +53,9 @@ type NewAccountRow struct {
 	Type        string
 	Subtype     string // empty means none
 	Placeholder bool
+	// ClosingDay and DueDay set the card cycle; 0 means none.
+	ClosingDay int
+	DueDay     int
 }
 
 // InsertAccount inserts an account and returns its id.
@@ -61,8 +65,9 @@ func InsertAccount(ctx context.Context, e Execer, a NewAccountRow) (int64, error
 		subtype = a.Subtype
 	}
 	res, err := e.ExecContext(ctx,
-		`INSERT INTO accounts (parent_id, name, type, subtype, placeholder) VALUES (?, ?, ?, ?, ?)`,
-		a.ParentID, a.Name, a.Type, subtype, a.Placeholder)
+		`INSERT INTO accounts (parent_id, name, type, subtype, placeholder, closing_day, due_day)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		a.ParentID, a.Name, a.Type, subtype, a.Placeholder, nullDay(a.ClosingDay), nullDay(a.DueDay))
 	if err != nil {
 		return 0, fmt.Errorf("insert account: %w", err)
 	}
@@ -75,6 +80,20 @@ const touched = `updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
 func SetAccountName(ctx context.Context, e Execer, id int64, name string) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET name = ?, `+touched+` WHERE id = ?`, name, id)
 	return wrapErr("rename account", err)
+}
+
+func nullDay(d int) any {
+	if d == 0 {
+		return nil
+	}
+	return d
+}
+
+// SetCardSettings sets the card cycle days; 0 clears one.
+func SetCardSettings(ctx context.Context, e Execer, id int64, closingDay, dueDay int) error {
+	_, err := e.ExecContext(ctx, `UPDATE accounts SET closing_day = ?, due_day = ?, `+touched+` WHERE id = ?`,
+		nullDay(closingDay), nullDay(dueDay), id)
+	return wrapErr("set card settings", err)
 }
 
 // SetAccountParent moves an account under another parent.

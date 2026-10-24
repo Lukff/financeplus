@@ -379,6 +379,9 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				res.Created++
 			}
 		}
+		if err := recordInvoiceDates(ctx, tx, in); err != nil {
+			return err
+		}
 		res.BatchID, err = db.InsertImportBatch(ctx, tx, db.ImportBatch{
 			Source: in.Statement.Info.SourceID, FileName: in.FileName, FileSHA256: in.FileSHA256,
 			AccountID: in.AccountID, PeriodStart: fresh.PeriodStart, PeriodEnd: fresh.PeriodEnd,
@@ -846,4 +849,21 @@ func daysBetween(a, b string) int {
 		d = -d
 	}
 	return d
+}
+
+// recordInvoiceDates stores the closing and due dates a card invoice states, so the card's
+// statement uses them instead of the dates its closing day computes (M4-S1). It only applies to a
+// credit card account and to a file that has an invoice summary.
+func recordInvoiceDates(ctx context.Context, q db.DBTX, in PlanInput) error {
+	inv := in.Statement.Info.CardInvoice
+	if inv == nil || inv.ClosingDate == "" {
+		return nil
+	}
+	acc, err := db.GetAccount(ctx, q, in.AccountID)
+	if err != nil || acc.Subtype != "credit_card" {
+		return err
+	}
+	return db.UpsertCardStatement(ctx, q, db.CardStatementRow{
+		AccountID: in.AccountID, ClosingMonth: inv.ClosingDate[:7], ClosingDate: inv.ClosingDate, DueDate: inv.DueDate,
+	})
 }
