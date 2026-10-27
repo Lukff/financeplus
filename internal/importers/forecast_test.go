@@ -351,3 +351,28 @@ func TestAnInstallmentArrivingEarlyMatchesByItsMarker(t *testing.T) {
 		}
 	}
 }
+
+func TestForecastsBeforeThePeriodThatNothingMatchesAreListedOverdue(t *testing.T) {
+	l := newLedger(t)
+	l.schedule("Aluguel", "fixed", 150000, "5", "")
+	st := oneLine("2026-06-20", -777, "OUTRA COISA")
+	st.Info.PeriodStart, st.Info.PeriodEnd = "2026-06-01", "2026-06-20"
+	p := l.plan(l.checking, st)
+	var dates []string
+	for _, c := range p.Overdue {
+		dates = append(dates, c.Date)
+	}
+	// 04-05 and 05-05 are well before the period; 06-05 is inside it and 07-05 comes after.
+	if len(dates) != 2 || dates[0] != "2026-04-05" || dates[1] != "2026-05-05" {
+		t.Fatalf("overdue: %v", dates)
+	}
+	// A forecast that a line is proposed to replace is not overdue.
+	st2 := oneLine("2026-04-06", -150000, "ALUGUEL")
+	st2.Info.PeriodStart, st2.Info.PeriodEnd = "2026-06-01", "2026-06-20"
+	st2.Lines = append(st2.Lines, line("2026-06-20", -1, "X", "z"))
+	for _, c := range l.plan(l.checking, st2).Overdue {
+		if c.Date == "2026-04-05" {
+			t.Fatal("a proposed forecast was listed overdue")
+		}
+	}
+}

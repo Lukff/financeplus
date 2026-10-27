@@ -233,3 +233,29 @@ func matchForecasts(ctx context.Context, q db.Querier, accountID int64, lines []
 func WithForecasts(c map[int]int64) CommitOption {
 	return func(o *commitOptions) { o.forecasts = c }
 }
+
+// overdueForecasts lists the forecasts of the account dated before the statement's end by more than
+// the matching window that no line of the file is proposed to replace.
+func overdueForecasts(ctx context.Context, q db.Querier, accountID int64, lines []PlannedLine, periodEnd string) ([]ForecastCandidate, error) {
+	cands, err := db.ListForecastCandidates(ctx, q, accountID)
+	if err != nil || len(cands) == 0 {
+		return nil, err
+	}
+	proposed := map[int64]bool{}
+	for _, l := range lines {
+		if l.Forecast != nil {
+			proposed[l.Forecast.Best.TransactionID] = true
+			for _, a := range l.Forecast.Alternatives {
+				proposed[a.TransactionID] = true
+			}
+		}
+	}
+	limit := shiftDate(periodEnd, -ForecastDateWindowDays)
+	var out []ForecastCandidate
+	for _, c := range cands {
+		if c.Date < limit && !proposed[c.TransactionID] {
+			out = append(out, toCandidate(c))
+		}
+	}
+	return out, nil
+}

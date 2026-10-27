@@ -218,6 +218,10 @@ type ImportPlan struct {
 	Balance *BalanceCheck
 	// SameFileBatchID is the newest batch that imported the very same file into the account, or 0.
 	SameFileBatchID int64
+	// Overdue are the forecasts of the account that fall before the statement's period (by more than the
+	// matching window) and that no line of the file seems to be: planned, never realized. Nothing is
+	// done with them; the review only points them out.
+	Overdue []ForecastCandidate
 
 	cat bookkeeping.Categorizer // the rules and history the plan used (Commit suggests with them)
 }
@@ -305,6 +309,9 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 
 	info := in.Statement.Info
 	p.PeriodStart, p.PeriodEnd = orDefault(info.PeriodStart, minD), orDefault(info.PeriodEnd, maxD)
+	if p.Overdue, err = overdueForecasts(ctx, q, in.AccountID, p.Lines, p.PeriodEnd); err != nil {
+		return ImportPlan{}, err
+	}
 	if info.Balance != nil {
 		date := orDefault(info.BalanceDate, p.PeriodEnd)
 		ledger, err := db.AccountBalanceOn(ctx, q, in.AccountID, date)

@@ -383,6 +383,9 @@ type ImportPlan struct {
 	Balance *ImportBalanceCheck `json:"balance"`
 	// SameFileBatchID is the newest batch that already imported this very file into the account, or 0.
 	SameFileBatchID int64 `json:"sameFileBatchId"`
+	// OverdueForecasts are planned occurrences before the statement's period that nothing in the file
+	// seems to be: they stay overdue; the import never deletes them.
+	OverdueForecasts []ImportForecastCandidate `json:"overdueForecasts"`
 }
 
 // ImportResult reports a committed import.
@@ -672,6 +675,7 @@ func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportP
 		Counts: ImportCounts{New: p.Counts.New, Duplicate: p.Counts.Duplicate,
 			PossibleDuplicate: p.Counts.PossibleDuplicate, TransferPair: p.Counts.TransferPair},
 		Balance: balanceDTO(p.Balance), SameFileBatchID: p.SameFileBatchID,
+		OverdueForecasts: overdueDTOs(p.Overdue),
 	}
 	for _, l := range p.Lines {
 		acts := []string{}
@@ -723,6 +727,14 @@ func ruleProposal(r categorize.Result, names map[int64]string) ImportRuleProposa
 	out.TagRuleIDs = append(out.TagRuleIDs, r.TagRuleIDs...)
 	for _, id := range r.RuleIDs {
 		out.Rules = append(out.Rules, ImportRuleRef{ID: id, Name: names[id]})
+	}
+	return out
+}
+
+func overdueDTOs(in []importers.ForecastCandidate) []ImportForecastCandidate {
+	out := make([]ImportForecastCandidate, len(in))
+	for i, c := range in {
+		out[i] = forecastCandidateDTO(c)
 	}
 	return out
 }
