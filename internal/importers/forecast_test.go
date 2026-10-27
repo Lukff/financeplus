@@ -362,8 +362,9 @@ func TestForecastsBeforeThePeriodThatNothingMatchesAreListedOverdue(t *testing.T
 	for _, c := range p.Overdue {
 		dates = append(dates, c.Date)
 	}
-	// 04-05 and 05-05 are well before the period; 06-05 is inside it and 07-05 comes after.
-	if len(dates) != 2 || dates[0] != "2026-04-05" || dates[1] != "2026-05-05" {
+	// 04-05, 05-05 and 06-05 are more than the matching window before the statement's end and nothing
+	// in the file is them; 07-05 is still to come.
+	if len(dates) != 3 || dates[0] != "2026-04-05" || dates[1] != "2026-05-05" || dates[2] != "2026-06-05" {
 		t.Fatalf("overdue: %v", dates)
 	}
 	// A forecast that a line is proposed to replace is not overdue.
