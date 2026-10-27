@@ -124,6 +124,10 @@ type PlannedLine struct {
 	// Suggestion is the tag suggested for the line: the rules' first tag, else the history's
 	// (M2-S8), computed with the proposed payee. A proposal too; Commit records it on the line.
 	Suggestion categorize.Suggestion
+	// Forecast is the forecast of the account this line seems to be (a scheduled occurrence or an
+	// installment still to come); nil when none. Committing replaces the forecast only when the caller
+	// says so (WithForecasts): nothing merges silently.
+	Forecast *ForecastMatch
 }
 
 // PayeeChoice is what the user decided for the payee of a line that is created. A PayeeID names an
@@ -145,6 +149,7 @@ type PayeeChoices map[int]PayeeChoice
 type CommitOption func(*commitOptions)
 
 type commitOptions struct {
+	forecasts    map[int]int64
 	payees       PayeeChoices
 	tags         TagChoices
 	counterparts CounterpartChoices
@@ -282,6 +287,9 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 		// The history sees the payee the line ends up with (a rule's payee included).
 		l.Suggestion = p.cat.Suggester.Suggest(l.Rules, ruleLine(in.AccountID, l.Line, l.Payee.PayeeID))
 	}
+	if err := matchForecasts(ctx, q, in.AccountID, p.Lines); err != nil {
+		return ImportPlan{}, err
+	}
 	for _, l := range p.Lines {
 		switch l.Status {
 		case StatusNew:
@@ -346,6 +354,16 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 		if idx < 0 || idx >= len(plan.Lines) {
 			return CommitResult{}, ErrInvalidDecision.With("line", idx+1, "status", "", "action", "counterpart")
 		}
+	}
+	usedForecast := map[int64]int{}
+	for idx, fid := range o.forecasts {
+		if idx < 0 || idx >= len(plan.Lines) {
+			return CommitResult{}, ErrInvalidDecision.With("line", idx+1, "status", "", "action", "forecast")
+		}
+		if other, dup := usedForecast[fid]; dup {
+			return CommitResult{}, ErrForecastNotAMatch.With("line", idx+1, "other_line", other+1, "transaction_id", fid)
+		}
+		usedForecast[fid] = idx
 	}
 	in := plan.Input
 	var res CommitResult
@@ -439,6 +457,41 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				}
 				res.TransactionIDs = append(res.TransactionIDs, id)
 				row.Outcome, row.TransactionID, row.AssignedCounterpartAccountID = db.ImportCreated, id, cp
+			case o.forecasts[i] != 0:
+				fid := o.forecasts[i]
+				if !proposes(fresh.Lines[i].Forecast, fid) {
+					return ErrForecastNotAMatch.With("line", i+1, "transaction_id", fid)
+				}
+				var payeeID *int64
+				if c, ok := o.payees[i]; ok {
+					if payeeID, err = w.ResolvePayee(bookkeeping.PayeeRef{ID: c.PayeeID, Name: c.Name}); err != nil {
+						return err
+					}
+					if payeeID != nil && c.Remember {
+						if err := w.RememberAlias(res.BatchID, l.Payee.AliasPattern, bookkeeping.MatchEquals, *payeeID); err != nil {
+							return err
+						}
+					}
+				}
+				if err := w.PromoteForecast(res.BatchID, bookkeeping.PromoteInput{
+					TransactionID: fid, AccountID: in.AccountID, Date: l.Line.Date, Time: l.Line.Time, Amount: l.Line.Amount,
+					Description: l.Line.Description, PayeeID: payeeID, TagIDs: o.tags[i],
+				}); err != nil {
+					return err
+				}
+				res.TransactionIDs = append(res.TransactionIDs, fid)
+				row.Outcome, row.TransactionID = db.ImportCreated, fid
+				if payeeID != nil {
+					row.AssignedPayeeID = *payeeID
+				}
+				lineID, err := db.InsertImportLine(ctx, tx, row)
+				if err != nil {
+					return err
+				}
+				if err := db.InsertImportLineTags(ctx, tx, lineID, o.tags[i]); err != nil {
+					return err
+				}
+				continue
 			default:
 				var payeeID *int64
 				if c, ok := o.payees[i]; ok {
@@ -866,4 +919,20 @@ func recordInvoiceDates(ctx context.Context, q db.DBTX, in PlanInput) error {
 	return db.UpsertCardStatement(ctx, q, db.CardStatementRow{
 		AccountID: in.AccountID, ClosingMonth: inv.ClosingDate[:7], ClosingDate: inv.ClosingDate, DueDate: inv.DueDate,
 	})
+}
+
+// proposes reports whether a forecast is the best match of a line or one of its alternatives.
+func proposes(m *ForecastMatch, transactionID int64) bool {
+	if m == nil {
+		return false
+	}
+	if m.Best.TransactionID == transactionID {
+		return true
+	}
+	for _, a := range m.Alternatives {
+		if a.TransactionID == transactionID {
+			return true
+		}
+	}
+	return false
 }

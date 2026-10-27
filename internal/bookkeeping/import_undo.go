@@ -34,6 +34,9 @@ type UndoPreview struct {
 	BatchID int64
 	// Delete is the number of transactions the batch created, which the undo deletes.
 	Delete int
+	// Demote is the number of forecasts the batch promoted to real transactions, which the undo turns
+	// back into the forecasts they were (M4-S7).
+	Demote int
 	// Unlink is the number of earlier transactions the batch linked as a transfer, which the undo
 	// returns to their previous form.
 	Unlink int
@@ -73,7 +76,9 @@ func (p UndoPreview) check(confirm bool) error {
 
 // UndoResult reports a completed undo.
 type UndoResult struct {
-	Deleted  int
+	Deleted int
+	// Demoted is how many promoted forecasts went back to being forecasts.
+	Demoted  int
 	Unlinked int
 	// LeftAsIs is the number of linked transfers changed since the link, left untouched.
 	LeftAsIs int
@@ -86,6 +91,8 @@ type undoPlan struct {
 	created []int64
 	revert  []linkRevert
 	lines   []db.ImportLine // linked lines whose transaction link is dropped
+	// promoted are the forecasts the batch replaced, by transaction id: the undo demotes them.
+	promoted map[int64]db.Promotion
 }
 
 type linkRevert struct {
@@ -144,6 +151,12 @@ func UndoImport(ctx context.Context, conn TxBeginner, batchID int64, confirm boo
 		}
 
 		for _, id := range p.created {
+			if promo, ok := p.promoted[id]; ok {
+				if err := demote(ctx, tx, promo); err != nil {
+					return err
+				}
+				continue
+			}
 			if _, err := db.DeleteTransaction(ctx, tx, id); err != nil {
 				return err
 			}
@@ -188,7 +201,7 @@ func UndoImport(ctx context.Context, conn TxBeginner, batchID int64, confirm boo
 				return ErrUndoIntegrity.With("issue", i.Code, "id", i.ID)
 			}
 		}
-		res = UndoResult{Deleted: len(p.created), Unlinked: len(p.revert), LeftAsIs: p.LinkChanged}
+		res = UndoResult{Deleted: len(p.created) - len(p.promoted), Demoted: len(p.promoted), Unlinked: len(p.revert), LeftAsIs: p.LinkChanged}
 		return nil
 	})
 	if err != nil {
@@ -227,7 +240,16 @@ func planUndo(ctx context.Context, q db.Querier, batchID int64) (undoPlan, error
 		}
 	}
 
-	p.Delete = len(p.created)
+	promos, err := db.ListPromotions(ctx, q, batchID)
+	if err != nil {
+		return undoPlan{}, err
+	}
+	p.promoted = map[int64]db.Promotion{}
+	for _, pr := range promos {
+		p.promoted[pr.TransactionID] = pr
+	}
+	p.Demote = len(p.promoted)
+	p.Delete = len(p.created) - p.Demote
 	for _, id := range p.created {
 		if err := p.inspectCreated(ctx, q, id, byTx); err != nil {
 			return undoPlan{}, err

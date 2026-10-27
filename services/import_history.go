@@ -54,14 +54,16 @@ type ImportBatchDetail struct {
 
 // ImportUndoPreview says what undoing a batch would do (counts of transactions).
 type ImportUndoPreview struct {
-	BatchID     int64 `json:"batchId"`
-	Delete      int   `json:"delete"`
-	Unlink      int   `json:"unlink"`
-	Reconciled  int   `json:"reconciled"`
-	Edited      int   `json:"edited"`
-	Retagged    int   `json:"retagged"`
-	Transferred int   `json:"transferred"`
-	LinkChanged int   `json:"linkChanged"`
+	BatchID int64 `json:"batchId"`
+	Delete  int   `json:"delete"`
+	// Demote is how many forecasts the batch replaced; the undo turns them back into forecasts.
+	Demote      int `json:"demote"`
+	Unlink      int `json:"unlink"`
+	Reconciled  int `json:"reconciled"`
+	Edited      int `json:"edited"`
+	Retagged    int `json:"retagged"`
+	Transferred int `json:"transferred"`
+	LinkChanged int `json:"linkChanged"`
 	// LaterBatchIDs are imports that linked one of this batch's transactions; undo them first.
 	LaterBatchIDs []int64 `json:"laterBatchIds"`
 	// Blocked is true when the undo is refused (reconciled or linked later).
@@ -79,6 +81,7 @@ type ImportUndoRequest struct {
 // ImportUndoResult reports a completed undo.
 type ImportUndoResult struct {
 	Deleted  int `json:"deleted"`
+	Demoted  int `json:"demoted"`
 	Unlinked int `json:"unlinked"`
 	LeftAsIs int `json:"leftAsIs"`
 }
@@ -161,7 +164,7 @@ func (s *ImportService) UndoPreview(id int64) (ImportUndoPreview, error) {
 		later = []int64{}
 	}
 	return ImportUndoPreview{
-		BatchID: p.BatchID, Delete: p.Delete, Unlink: p.Unlink, Reconciled: p.Reconciled,
+		BatchID: p.BatchID, Delete: p.Delete, Demote: p.Demote, Unlink: p.Unlink, Reconciled: p.Reconciled,
 		Edited: p.Edited, Retagged: p.Retagged, Transferred: p.Transferred,
 		LinkChanged: p.LinkChanged, LaterBatchIDs: later,
 		Blocked: p.Reconciled > 0 || len(p.LaterBatchIDs) > 0, NeedsConfirmation: p.NeedsConfirmation(),
@@ -192,7 +195,7 @@ func (s *ImportService) Undo(req ImportUndoRequest) (ImportUndoResult, error) {
 	}
 	slog.Info("import batch undone", "batch_id", req.BatchID, "deleted", r.Deleted,
 		"unlinked", r.Unlinked, "snapshot", path)
-	return ImportUndoResult{Deleted: r.Deleted, Unlinked: r.Unlinked, LeftAsIs: r.LeftAsIs}, nil
+	return ImportUndoResult{Deleted: r.Deleted, Demoted: r.Demoted, Unlinked: r.Unlinked, LeftAsIs: r.LeftAsIs}, nil
 }
 
 func getBatch(ctx context.Context, q db.Querier, id int64) (db.ImportBatch, error) {

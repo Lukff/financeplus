@@ -153,6 +153,17 @@ type ImportCommitRequest struct {
 	Payees       []ImportLinePayee       `json:"payees"`
 	Tags         []ImportLineTags        `json:"tags"`
 	Counterparts []ImportLineCounterpart `json:"counterparts"`
+	// Forecasts say which lines replace a forecast (a scheduled occurrence or an installment still to
+	// come) instead of creating a transaction.
+	Forecasts []ImportLineForecast `json:"forecasts"`
+}
+
+// ImportLineForecast makes one line that is created replace a forecast transaction: the forecast
+// becomes the real transaction. It must be the best match of the line or one of its alternatives.
+type ImportLineForecast struct {
+	// Index is the line's position in the file, from 0.
+	Index         int   `json:"index"`
+	TransactionID int64 `json:"transactionId"`
 }
 
 // ImportRuleRef names a rule that matched a line.
@@ -224,6 +235,62 @@ type ImportPlanLine struct {
 	// CleanedName is the merchant or counterparty name read from the description ("" when none):
 	// what a rule made from a correction matches.
 	CleanedName string `json:"cleanedName"`
+	// Forecast is the forecast the line seems to be, null when none: the review offers "use the
+	// forecast" or "create a new one"; nothing is merged unless the user chooses.
+	Forecast *ImportForecastMatch `json:"forecast"`
+}
+
+// ImportForecastCandidate is a forecast an imported line could replace.
+type ImportForecastCandidate struct {
+	TransactionID int64  `json:"transactionId"`
+	Date          string `json:"date"`
+	Description   string `json:"description"`
+	Payee         string `json:"payee"`
+	// Amount is absolute, in centavos; null while it is not defined yet. Estimated says it is a guess.
+	Amount    *int64 `json:"amount"`
+	Estimated bool   `json:"estimated"`
+	// ScheduleID is set for a scheduled occurrence; InstallmentNo and InstallmentCount for an installment.
+	ScheduleID       int64 `json:"scheduleId"`
+	InstallmentNo    int   `json:"installmentNo"`
+	InstallmentCount int   `json:"installmentCount"`
+}
+
+// ImportForecastMatch is the forecast proposed for a line, with the others that fit as well.
+type ImportForecastMatch struct {
+	Best         ImportForecastCandidate   `json:"best"`
+	Alternatives []ImportForecastCandidate `json:"alternatives"`
+	// Confidence is "high" or "low"; the review picks "use the forecast" by default only for high.
+	Confidence string `json:"confidence"`
+	// Anticipated says an installment arrived well before its forecast date.
+	Anticipated bool `json:"anticipated"`
+}
+
+func forecastCandidateDTO(c importers.ForecastCandidate) ImportForecastCandidate {
+	out := ImportForecastCandidate{
+		TransactionID: c.TransactionID, Date: c.Date, Description: c.Description, Payee: c.PayeeName, Estimated: c.Estimated,
+		ScheduleID: c.ScheduleID, InstallmentNo: c.InstallmentNo, InstallmentCount: c.InstallmentCount,
+	}
+	if c.Amount != nil {
+		v := *c.Amount
+		if v < 0 {
+			v = -v
+		}
+		out.Amount = &v
+	}
+	return out
+}
+
+func forecastMatchDTO(m *importers.ForecastMatch) *ImportForecastMatch {
+	if m == nil {
+		return nil
+	}
+	out := &ImportForecastMatch{
+		Best: forecastCandidateDTO(m.Best), Alternatives: []ImportForecastCandidate{}, Confidence: m.Confidence, Anticipated: m.Anticipated,
+	}
+	for _, a := range m.Alternatives {
+		out.Alternatives = append(out.Alternatives, forecastCandidateDTO(a))
+	}
+	return out
 }
 
 // ImportSuggestion is the tag suggested for a line (M2-S8): the single most likely one.
@@ -443,8 +510,12 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 	for _, x := range req.Counterparts {
 		counterparts[x.Index] = x.AccountID
 	}
+	forecasts := map[int]int64{}
+	for _, x := range req.Forecasts {
+		forecasts[x.Index] = x.TransactionID
+	}
 	r, err := importers.Commit(ctx, conn, p, d, importers.WithPayees(choices), importers.WithTags(tags),
-		importers.WithCounterparts(counterparts))
+		importers.WithCounterparts(counterparts), importers.WithForecasts(forecasts))
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -621,6 +692,7 @@ func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportP
 			Rules:       ruleProposal(l.Rules, ruleNames),
 			Suggestion:  suggestionDTO(l.Suggestion, ruleNames),
 			CleanedName: l.Payee.Cleaned.Name,
+			Forecast:    forecastMatchDTO(l.Forecast),
 		})
 	}
 	return out
