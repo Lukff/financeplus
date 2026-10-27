@@ -1119,6 +1119,13 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
   start", or `Start` when set); `Start` is inclusive and `Count` is numbered from it; dates are
   `YYYY-MM-DD` strings; weekdays are 1 = Sunday ... 7 = Saturday as in `finances-core`; day 0 and
   occurrence numbers outside -4..4 are refused (the old regexes let day 0 through).
+- **As built (M4-S5):** `holidays.National(year, carnival)` (fixed dates plus Good Friday and Corpus
+  Christi from `Easter(year)`; Consciência Negra from 2024; Carnival Monday and Tuesday are listed as
+  optional), `Calendar{Carnival, User}` (`IsBusinessDay`, `Adjust(nominal, none|previous|next)`), the
+  `holidays` table (a yearly holiday keeps only its month and day; a duplicate is refused in
+  `bookkeeping`, with unique indexes as the second line) and the Carnival setting in
+  `meta.carnival_holidays` (off by default, travels with the ledger). The frontend names national
+  holidays by `key` (`holiday_*` messages).
 - **Tests:** the full `finances-core` scheduler test catalog (every day, lists of days,
   negative days, weekdays, nth/last weekday, month lists, month intervals with reference date,
   duplicates) is ported to table-driven Go tests before the implementation, plus new cases for
@@ -1430,3 +1437,4 @@ daily backups in M3.
 | 24/10/2026 | **Card statements built (M4-S1):** `card_statements` (migration `00011`), `internal/cards`, card days on accounts, `CardService`; see *Card statements as built*. |
 | 24/10/2026 | **Card statement payments built (M4-S2):** `card_statement_payments` (migration `00012`), `bookkeeping.PayStatement`, link and unlink, payment state on the statement; see *Card statement payments as built*. |
 | 25/10/2026 | **Installments built (M4-S3):** migration `00013`, `internal/installment`, `bookkeeping` plan operations, `InstallmentService`; anticipation keeps full values and records the discount as its own transaction; see *Installments as built*. |
+| 25/10/2026 | **Holidays built (M4-S5):** `internal/schedule/holidays`, migration `00014`, `HolidayService`, Configurações > Feriados; see *Recurrence rules* (as built). |

@@ -3,6 +3,7 @@
 
 import { addDays, addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
 import { foldName } from "../lib/payees";
+import { createHolidayBackend } from "./holidays";
 import { createInstallmentBackend } from "./installments";
 import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
@@ -526,6 +527,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
     fail, ok,
   });
   const { InstallmentService } = installments;
+  const holidays = createHolidayBackend(ledgerId, fail, ok, () => todayIso());
+  const { HolidayService } = holidays;
 
   const EntryService = {
     Create: (input: EntryInput) => {
@@ -1496,5 +1499,5 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  return { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, InstallmentService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  return { AccountService, BatchService, CardService, EntryService, HolidayService, HomeService, ImportService, InstallmentService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

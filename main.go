@@ -101,6 +101,7 @@ func main() {
 			application.NewServiceWithOptions(services.NewCardService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewEntryService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewFileService(pickFile, pickFolder), svcOpts),
+			application.NewServiceWithOptions(services.NewHolidayService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewImportService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewInstallmentService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewPayeeService(session), svcOpts),
