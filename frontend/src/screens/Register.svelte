@@ -12,13 +12,15 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { AccountService, BatchService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
-  import type { RegisterEntry, RegisterQuery } from "$bindings";
+  import { AccountService, BatchService, InstallmentService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
+  import type { RegisterEntry, RegisterQuery, UpcomingEntry } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { statementsPath } from "$lib/cards";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { installmentLabel } from "$lib/installments";
+  import { planDialog } from "$lib/planDialog.svelte";
   import { canAdjustOpening } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import type { PayeeSelection } from "$lib/payees";
@@ -41,6 +43,7 @@
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import BatchDeleteDialog from "./BatchDeleteDialog.svelte";
+  import GroupInstallmentsDialog from "./GroupInstallmentsDialog.svelte";
   import BatchEditDialog from "./BatchEditDialog.svelte";
   import OpeningBalanceDialog from "./OpeningBalanceDialog.svelte";
   import ReconcileDialog from "./ReconcileDialog.svelte";
@@ -55,9 +58,11 @@
     initialPayeeId?: number;
     /** Open showing only the entries created by this import batch, e.g. after an import. */
     initialBatchId?: number;
+    /** Open showing only the transactions of this installment plan. */
+    initialPlanId?: number;
   }
 
-  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId }: Props = $props();
+  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId }: Props = $props();
 
   const HEAD = 30; // px; the sticky header row of the list
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
@@ -80,6 +85,13 @@
 
   /** Only the entries of one import batch; set by a link, cleared with the other filters. */
   let batchFilter = $state<number | null>(untrack(() => initialBatchId ?? null));
+
+  /** Only the transactions of one installment plan; set by a link, cleared with the other filters. */
+  let planFilter = $state<number | null>(untrack(() => initialPlanId ?? null));
+
+  /** The forecast entries of the account, shown apart above the list (they never enter the balance). */
+  let upcoming = $state<UpcomingEntry[]>([]);
+  let groupOpen = $state(false);
 
   $effect(() => {
     const wanted = untrack(() => payeeFilter);
@@ -104,10 +116,10 @@
   });
 
   const filtered = $derived(
-    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUntagged || !!payeeFilter || reconcileFilter !== "" || batchFilter !== null,
+    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUntagged || !!payeeFilter || reconcileFilter !== "" || batchFilter !== null || planFilter !== null,
   );
   const filterKey = $derived(
-    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUntagged, payeeFilter?.id ?? 0, reconcileFilter, batchFilter]),
+    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUntagged, payeeFilter?.id ?? 0, reconcileFilter, batchFilter, planFilter]),
   );
 
   // The windowed list: pages of PAGE rows are fetched when they come into view.
@@ -139,6 +151,7 @@
       payeeId: payeeFilter?.id ?? null,
       reconcile: String(reconcileFilter),
       importBatchId: batchFilter,
+      installmentPlanId: planFilter,
       limit,
       offset,
     };
@@ -193,6 +206,7 @@
       lastKey = key;
       lastSaved = saved;
       accountState.refresh().catch(() => {});
+      RegisterService.Upcoming(accountId).then((rows) => (upcoming = rows ?? []), () => (upcoming = []));
       if (keyChanged) selection = emptySelection;
       reload(keyChanged).then(() => {
         if (!keyChanged) pruneSelection();
@@ -546,6 +560,7 @@
     payeeFilter = null;
     reconcileFilter = "";
     batchFilter = null;
+    planFilter = null;
   }
 
   const unknownAccount = $derived(accountState.loaded && !account);
@@ -615,6 +630,12 @@
   {#if unknownAccount}
     <p class="fp-hint fp-hint--error" role="alert">{m.register_not_found()}</p>
   {:else}
+    {#if planFilter !== null}
+      <p class="fp-muted importnote" data-testid="plan-filter">
+        {m.register_filter_plan()}
+        <Button variant="quiet" size="sm" onclick={() => (planFilter = null)}>{m.register_filter_plan_clear()}</Button>
+      </p>
+    {/if}
     {#if batchFilter !== null}
       <p class="fp-muted importnote" data-testid="import-filter">
         {m.register_filter_import()}
@@ -695,10 +716,37 @@
           {#if !everythingSelected}
             <button type="button" onclick={selectEverything}>{m.batch_select_all({ count: count.format(total) })}</button>
           {/if}
+          {#if account?.subtype === "credit_card" && selectedCount >= 2}
+            <button type="button" onclick={() => (groupOpen = true)}>{m.inst_group_button()}</button>
+          {/if}
           <button type="button" onclick={() => (batchEditOpen = true)}>{m.batch_edit()}</button>
           <button type="button" onclick={() => (batchDeleteOpen = true)}>{m.batch_delete()}</button>
           <button type="button" onclick={clearSelection}>{m.batch_clear()}</button>
         </div>
+      {/if}
+      {#if upcoming.length > 0 && !filtered}
+        <section class="upcoming fp-card" aria-label={m.register_upcoming_title()} data-testid="upcoming">
+          <h2 class="text-title-3">{m.register_upcoming_title()} <span class="fp-muted">{m.register_upcoming_note()}</span></h2>
+          <ul>
+            {#each upcoming as u (u.transactionId)}
+              <li data-testid="upcoming-row">
+                <span class="fp-tnum">{formatDate(u.date)}</span>
+                <span class="udesc">
+                  {u.payee || u.description}
+                  <span class="fp-badge fp-badge--forecast">{m.cards_row_forecast()}</span>
+                  {#if u.installmentPlanId}
+                    <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
+                      aria-label={m.inst_badge_aria({ no: String(u.installmentNo), count: String(u.installmentCount) })}
+                      onclick={() => planDialog.show(u.installmentPlanId)}>{installmentLabel(u.installmentNo, u.installmentCount)}</button>
+                  {/if}
+                </span>
+                <span class="fp-num fp-amount">
+                  {#if u.amount === null}{m.register_upcoming_unknown()}{:else}{u.estimated ? "~" : ""}{formatBRL(u.amount)}{/if}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </section>
       {/if}
       <p class="fp-muted total" aria-live="polite">
         {#if loadedOnce}
@@ -776,6 +824,12 @@
                   <span role="cell" class="fp-muted fp-tnum c-time">{entry.time}</span>
                   <span role="cell" class="desc" title={entry.notes || undefined}>
                     <span class="dtext" title={label(entry)}>{label(entry)}</span>
+                    {#if entry.installmentPlanId}
+                      <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
+                        aria-label={entry.installmentNo > 0 ? m.inst_badge_aria({ no: String(entry.installmentNo), count: String(entry.installmentCount) }) : m.inst_discount_badge_aria()}
+                        onclick={(event) => { event.stopPropagation(); planDialog.show(entry.installmentPlanId); }}
+                      >{entry.installmentNo > 0 ? installmentLabel(entry.installmentNo, entry.installmentCount) : m.inst_discount_badge()}</button>
+                    {/if}
                     {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span>{/if}
                   </span>
                   <span role="cell" class="cats">
@@ -838,6 +892,8 @@
   onapplied={batchApplied}
   onexclude={removeFromSelection}
 />
+
+<GroupInstallmentsDialog bind:open={groupOpen} ids={[...selection.ids]} onapplied={batchApplied} />
 
 <BatchDeleteDialog bind:open={batchDeleteOpen} ids={[...selection.ids]} total={selTotal} describe={describeTx} onapplied={batchApplied} />
 
@@ -946,6 +1002,39 @@
     align-items: baseline;
     gap: var(--space-2);
     min-width: 0;
+  }
+  .plan-badge {
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    flex: none;
+  }
+  .upcoming {
+    padding: var(--space-3) var(--space-4);
+  }
+  .upcoming h2 {
+    margin: 0 0 var(--space-2);
+  }
+  .upcoming ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--ink-muted);
+  }
+  .upcoming li {
+    display: grid;
+    grid-template-columns: 90px 1fr auto;
+    gap: var(--space-3);
+    padding: 4px 0;
+    border-top: 1px solid var(--line);
+  }
+  .udesc {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    flex-wrap: wrap;
   }
   .dtext {
     min-width: 0;

@@ -535,7 +535,7 @@ what to do next.
 closing or due day), `statement_not_found`, `statement_payment_account_invalid`, `statement_payment_not_a_payment`,
 `statement_payment_linked_already`, `statement_payment_not_linked`,
 `installment_count_invalid` (`min`, `max`), `installment_amount_invalid`,
-`installment_plan_not_found`, `installment_plan_invalid_selection`, `installment_plan_has_posted` (realized installments cannot be
+`installment_plan_not_found`, `installment_plan_invalid_selection`, `installment_discount_invalid`, `installment_plan_invalid_selection`, `installment_plan_has_posted` (realized installments cannot be
 rewritten), `rule_invalid` (`field`), `rule_unsupported_combination` (every N days with a month
 restriction), `schedule_not_found`, `schedule_has_no_splits`, `forecast_not_found`,
 `forecast_not_forecast`, `holiday_duplicate`, `holiday_date_invalid`. Each has a PT-BR message and
@@ -640,38 +640,38 @@ schedule a recurring transfer), interest and late fees (ordinary expenses the us
 installment in its future fatura, **so that** I know my commitments months ahead.
 
 **Acceptance criteria**
-- [ ] Model (user decision): one transaction per installment, dated in its fatura's cycle: *Despesa*
+- [x] Model (user decision): one transaction per installment, dated in its fatura's cycle: *Despesa*
       debit (the purchase's tags and payee) and the card credit, `installment_plan_id` set. The
       first installment is **posted** when its date is today or past, the others are **forecast**.
       `installment_plans`: card, purchase date, count, total, payee, tags, description. The
       installments sum to the total; the rounding remainder goes to the **first** one (R$ 100,00 in
       3 = 33,34 + 33,33 + 33,33).
-- [ ] Form: the card purchase gets "Parcelar" (2 to 48) with the table of installments (date and
+- [x] Form: the card purchase gets "Parcelar" (2 to 48) with the table of installments (date and
       amount) shown before saving; the amount is entered as the **total** or **por parcela** (a
       switch, since statements show the latter). One installment per fatura, dates from S1; a card
       without cycle settings is refused with `card_cycle_missing`.
-- [ ] Installment marker parsing in the importers' shared code (not per source): "Parcela 3 de 10",
+- [x] Installment marker parsing in the importers' shared code (not per source): "Parcela 3 de 10",
       "3/10", "PARC 03/10" give (`n`, `count`) on the line; the marker leaves the cleaned payee name
       as today and the raw description is untouched. Table-driven tests with the real formats of
       the Nubank OFX and Mercado Pago fixtures.
-- [ ] **Installments stay related** through `installment_plan_id` (each transaction knows its plan
+- [x] **Installments stay related** through `installment_plan_id` (each transaction knows its plan
       and its number `n`; the plan knows its installments), visible everywhere a row appears: the
       register and fatura rows carry the "3 de 10" badge, whose click opens the plan; the details
       panel gets a "Parcelas desta compra" section listing every installment (number, date, fatura,
       amount, realizada or prevista) with each one opening its own details; the register filter gets
       "Compra parcelada" (pick a plan) to see only its installments.
-- [ ] **Group existing transactions into a plan** ("Agrupar como parcelas", from a selection of 2 or
+- [x] **Group existing transactions into a plan** ("Agrupar como parcelas", from a selection of 2 or
       more card transactions, for example installments already imported before any plan existed):
       confirms the order, count and total, assigns `installment_plan_id` and `n`, and offers to
       create the remaining installments as forecasts. Refused (`installment_plan_invalid_selection`)
       for forecast rows, different cards or transactions already in a plan. "Tirar da compra
       parcelada" detaches one transaction without deleting it (plan total and count are recomputed
       over what is left, shown for confirmation).
-- [ ] Plan screen from a row: "Parcela 3 de 10" badge, the remaining installments with their fatura,
+- [x] Plan screen from a row: "Parcela 3 de 10" badge, the remaining installments with their fatura,
       amount paid so far and left. Editing future installments (amount, tags, payee) applies to one
       or to "esta e as próximas"; changing the count or total regenerates only the forecast
       installments (`installment_plan_has_posted` blocks touching realized ones).
-- [ ] **Antecipar parcelas** (user decision 24/10/2026, modeled on how Nubank bills it, see
+- [x] **Antecipar parcelas** (user decision 24/10/2026, modeled on how Nubank bills it, see
       `technical-decisions.md`): action on the plan, pick the remaining installments (any of them,
       the form suggests the last ones), the date of the anticipation and the **discount** the bank
       gave (0 allowed). Each chosen installment becomes **posted at its full value, dated the
@@ -684,11 +684,11 @@ installment in its future fatura, **so that** I know my commitments months ahead
       puts nothing back (the user can regenerate forecasts with the plan edit). Several
       anticipations of one plan are allowed. Refused (`installment_plan_invalid_selection`) for
       installments already posted.
-- [ ] "Cancelar parcelas restantes": deletes the remaining forecast installments, keeps the realized
+- [x] "Cancelar parcelas restantes": deletes the remaining forecast installments, keeps the realized
       ones and marks the plan ended. A refund of a realized installment is an ordinary refund.
-- [ ] S1 previews include the forecast installments; the register shows them as "Previsto" with the
-      "3 de 10" badge. Forecast dates are recomputed when the card's closing or due day changes.
-- [ ] Go tests: anticipation (full values moved to the date's fatura, discount linked, zero discount, two anticipations, posted ones refused), total split with remainder, dates across a year change and short months, first
+- [x] S1 previews include the forecast installments; the register shows them as "Previsto" with the
+      "3 de 10" badge, in a block of its own above the list (they never enter the running balance). Forecast dates are recomputed when the card's closing or due day changes.
+- [x] Go tests: anticipation (full values moved to the date's fatura, discount linked, zero discount, two anticipations, posted ones refused), total split with remainder, dates across a year change and short months, first
       posted or forecast by date, regenerate, cancel, edit this and following, integrity (each
       plan's installments sum to its total), no forecast in balances. Mock bindings and Playwright:
       create (total and per installment), see previews, open the plan from a badge and the details panel, group imported installments, detach one, edit the following, cancel, anticipate two of four installments with a discount (installments leave the future faturas, discount shown in the plan).
@@ -1090,3 +1090,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 24/10/2026 | **M4-S1 card settings and statements done (not yet checked in the real window).** Migration `00011` (`card_statements`: only the dates an invoice stated), `internal/cards` (pure cycle math: closing day clamped to the month, a purchase on the closing day stays in that statement, due date = first due day after the closing, stated dates win and shift the neighbors; `StatementsOverview`, `OpenStatement`, `StatementRows`), card days in account create/edit (`bookkeeping.SetCardSettings`, `NewAccount.ClosingDay/DueDay`), `CardService` (`Statements`, `StatementRows`), Home line with the open fatura, the Faturas screen with a dialog to set the days, and `importers.Commit` recording the closing and due dates of an imported card invoice. Totals count only card splits whose transaction has an Income/Expenses split, so payments never count; forecasts are kept apart. Cycle rules checked against the Mercado Pago invoice fixtures (periods and due dates); the Nubank OFX has no closing date to check. | Go tests (cycle table, derived membership, totals, forecast apart, stated dates, services end to end, Home line, invoice import), Vitest for the mock cycle port, Playwright on mock bindings (`cards.spec.ts`). Not checked: the real Wails window, and forecast rows (no producer until M4-S3/S6). |
 | 24/10/2026 | **M4-S2 statement payment done (not yet checked in the real window).** Migration `00012` (`card_statement_payments`: one row per linked transfer, `transaction_id` unique, `ON DELETE CASCADE` from the transaction), `bookkeeping.PayStatement` (a transfer from an asset account to the card plus the link, one DB transaction, one `change_counter` bump), `LinkStatementPayment` / `UnlinkStatementPayment`, `cards` (`Paid`, `PaidCount`, `Remaining`, `PaymentState` partial or paid, `StatementPayments`, `SuggestedPayments` from the closing date to 45 days after the due date), `CardService` (`Pay`, `LinkPayment`, `UnlinkPayment`, `StatementPayments`, `SuggestedPayments`), the Pagar fatura dialog (default amount the remaining total, default date the due date or today when past, last account remembered per card in `localStorage`), paid and partial badges with what is left or the credit, the linked payments with Desvincular and the suggestions with Vincular. | Go tests (full, partial, over, two payments, link, unlink, delete of a linked transfer, refusals, invariants, services), Playwright on mock bindings. Not checked: the real Wails window. |
 | 26/10/2026 | **T2 recorded:** code quality notes from a general evaluation (mock ↔ Go drift, `change_counter` helpers, import pipeline size, T1 gates, oversized screens, Wails native surface). Not started; must not block M4. | Docs only. |
+| 25/10/2026 | **M4-S3 installments done (not yet checked in the real window).** Migration `00013` (`installment_plans`, `installment_plan_tags`, `transactions.installment_plan_id` and `installment_no`), `internal/installment` (one marker parser: "Parcela 3/10", "3 de 10", "PARC 03/10"), `cards.InstallmentDates` (one installment per statement, clamped, moved into its statement), `bookkeeping` (`CreateInstallmentPlan`, `PreviewInstallments`, `AnticipateInstallments`, `CancelRemainingInstallments`, `ResizeInstallmentPlan`, `EditInstallments`, `GroupAsInstallments`, `DetachInstallment`; changing the card's days moves the forecast dates), `InstallmentService`, register lines with the "3 de 10" badge, the `?compra=` filter, `RegisterService.Upcoming` (forecast rows apart), the Parcelar fields in the quick entry with the preview table, the plan dialog (anticipate with the discount as its own line, edit the next ones, resize, cancel, take one out), grouping from the register selection and the plan section in the transaction details. Anticipation keeps each installment at its full value on the anticipation date and records the discount as a credit against Expenses linked to the plan, as the Nubank file shows it. | Go tests (cycle dates, split with remainder, create, refusals, preview, anticipate, cancel, resize, edit, group with and without markers, detach, card days, integrity after each), services end to end, marker table and the fixtures, Vitest for the mock arithmetic, Playwright on mock bindings (`installments.spec.ts`, 7 tests). Not checked: the real Wails window. Deliberate gaps: the plan dialog edits amounts only (tags and payee are in the core but not in the dialog); the "3 de 10" list in the details opens the other installment in place. |

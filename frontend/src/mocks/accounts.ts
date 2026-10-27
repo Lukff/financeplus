@@ -3,6 +3,7 @@
 
 import { addDays, addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
 import { foldName } from "../lib/payees";
+import { createInstallmentBackend } from "./installments";
 import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
 import { createReviewBackend } from "./review";
@@ -11,7 +12,7 @@ import { createTagBackend } from "./tags";
 
 type AccountType = "asset" | "liability" | "income" | "expense" | "equity";
 
-interface MockAccount {
+export interface MockAccount {
   id: number;
   parentId: number;
   name: string;
@@ -30,7 +31,7 @@ interface MockAccount {
   entries: number;
 }
 
-interface MockTx {
+export interface MockTx {
   id: number;
   date: string;
   time: string;
@@ -42,9 +43,14 @@ interface MockTx {
   splits: MockSplit[];
   /** The import batch that created the transaction, when one did. */
   importBatchId?: number;
+  /** The installment plan the transaction belongs to and its number (0 for the plan's discount). */
+  planId?: number;
+  planNo?: number;
+  /** A forecast entry: kept apart from the posted transactions, it never counts in a balance. */
+  forecast?: boolean;
 }
 
-interface MockSplit {
+export interface MockSplit {
   id: number;
   accountId: number;
   raw: number;
@@ -126,6 +132,7 @@ function blank(over: Partial<MockAccount> & Pick<MockAccount, "id" | "parentId" 
 export function createAccountBackend(ledgerId: () => string | null) {
   const stores = new Map<string, MockAccount[]>();
   const txStores = new Map<string, MockTx[]>();
+  const forecastStores = new Map<string, MockTx[]>();
   let seq = 100;
   let entrySeq = 1;
   let splitSeq = 1;
@@ -139,6 +146,15 @@ export function createAccountBackend(ledgerId: () => string | null) {
     if (!id) fail("no_ledger_open");
     let list = txStores.get(id);
     if (!list) txStores.set(id, (list = []));
+    return list;
+  }
+
+  /** The forecast entries of the open ledger (installments still to come, later the scheduled ones). */
+  function forecasts(): MockTx[] {
+    const id = ledgerId();
+    if (!id) fail("no_ledger_open");
+    let list = forecastStores.get(id);
+    if (!list) forecastStores.set(id, (list = []));
     return list;
   }
 
@@ -501,6 +517,16 @@ export function createAccountBackend(ledgerId: () => string | null) {
     }
   }
 
+  const installments = createInstallmentBackend({
+    ledgerId, accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(),
+    newTxId: () => entrySeq++, mkSplit, apply, today: () => todayIso(),
+    checkTags: (ids) => entryTagIds("expense", ids),
+    resolvePayee: (input) => payees.resolve(input as never),
+    payeeName: (id) => payees.ref(id)?.name ?? "",
+    fail, ok,
+  });
+  const { InstallmentService } = installments;
+
   const EntryService = {
     Create: (input: EntryInput) => {
       const { from, to } = resolveEntry(input);
@@ -537,6 +563,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
     reconcile?: string;
     /** Only the transactions created by this import batch. */
     importBatchId?: number | null;
+    /** Only the transactions of this installment plan. */
+    installmentPlanId?: number | null;
     limit: number;
     offset: number;
   }
@@ -574,6 +602,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
             splitCount: t.splits.length, amount: naturalSign(account.type, own), balance: naturalSign(account.type, raw),
             rawAmount: own, rawBalance: raw,
             reconcileState, reconcileDate,
+            ...installments.refOf(t),
           };
         })
         .reverse()
@@ -588,13 +617,28 @@ export function createAccountBackend(ledgerId: () => string | null) {
             (!q.tagId || e.tagIds.some((id) => wanted.includes(id))) &&
             (!q.untagged || e.untagged) &&
             (!q.reconcile || e.reconcileState === q.reconcile) &&
-            (!q.importBatchId || e.importBatchId === q.importBatchId),
+            (!q.importBatchId || e.importBatchId === q.importBatchId) &&
+            (!q.installmentPlanId || e.installmentPlanId === q.installmentPlanId),
         )
         .map(({ tagIds: _tagIds, importBatchId: _batch, ...entry }) => entry);
       return all;
   }
 
   const RegisterService = {
+    Upcoming: (accountId: number) => {
+      const account = byId(store(), accountId);
+      return ok(
+        forecasts()
+          .filter((t) => t.splits.some((s) => s.accountId === accountId))
+          .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+          .map((t) => ({
+            transactionId: t.id, date: t.date, description: t.description, payee: payees.ref(t.payeeId)?.name ?? "",
+            amount: naturalSign(account.type, t.splits.find((s) => s.accountId === accountId)!.raw), estimated: false,
+            ...installments.refOf(t),
+          })),
+      );
+    },
+
     List: (q: RegisterQuery) => {
       if (q.limit < 1 || q.limit > 500 || q.offset < 0) fail("invalid_register_page", { limit: q.limit, offset: q.offset });
       const all = registerRows(q);
@@ -1287,25 +1331,28 @@ export function createAccountBackend(ledgerId: () => string | null) {
   function cardTransactions(accountId: number) {
     const list = store();
     const type = (id: number) => list.find((a) => a.id === id)?.type;
-    return txs()
+    return [...txs(), ...forecasts()]
       .map((t) => {
         const split = t.splits.find((sp) => sp.accountId === accountId);
         if (!split) return null;
         const spending = t.splits.some((sp) => sp !== split && (type(sp.accountId) === "income" || type(sp.accountId) === "expense"));
-        return { tx: t, raw: split.raw, spending };
+        return { tx: t, raw: split.raw, spending, forecast: !!t.forecast };
       })
-      .filter((x): x is { tx: MockTx; raw: number; spending: boolean } => x !== null);
+      .filter((x): x is { tx: MockTx; raw: number; spending: boolean; forecast: boolean } => x !== null);
   }
 
   function statementView(accountId: number, month: string, today: string) {
     const cal = cardCalendar(accountId);
     const { start, end } = cardPeriod(cal, month);
-    const inside = cardTransactions(accountId).filter((x) => x.spending && x.tx.date >= start && x.tx.date <= end);
+    const inRange = cardTransactions(accountId).filter((x) => x.spending && x.tx.date >= start && x.tx.date <= end);
+    const inside = inRange.filter((x) => !x.forecast);
+    const planned = inRange.filter((x) => x.forecast);
     const computed = `${month}-${String(Math.min(cal.closingDay, new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate())).padStart(2, "0")}`;
     const statedClosing = cal.actual[month]?.closing ?? "";
     return {
       month, start, end, due: cardDue(cal, month), state: end >= today ? "open" : "closed",
-      total: -inside.reduce((sum, x) => sum + x.raw, 0), forecast: 0, forecastCount: 0, forecastUnknown: 0,
+      total: -inside.reduce((sum, x) => sum + x.raw, 0), forecast: -planned.reduce((sum, x) => sum + x.raw, 0),
+      forecastCount: planned.length, forecastUnknown: 0,
       postedCount: inside.length,
       ...paymentFields(accountId, month, -inside.reduce((sum, x) => sum + x.raw, 0)),
       bankClosing: statedClosing && statedClosing !== computed ? statedClosing : "",
@@ -1416,14 +1463,22 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const open = { ...statementView(accountId, openMonth, today), state: "open" };
       const all = cardTransactions(accountId);
       const closed: ReturnType<typeof statementView>[] = [];
+      const future: ReturnType<typeof statementView>[] = [];
       if (all.length) {
         const first = statementOf(cal, all.map((x) => x.tx.date).sort()[0]);
         for (let m = addMonths(openMonth, -1); m >= first; m = addMonths(m, -1)) {
           const view = statementView(accountId, m, today);
-          if (view.postedCount > 0) closed.push(view);
+          if (view.postedCount + view.forecastCount > 0) closed.push(view);
+        }
+        const last = all.map((x) => x.tx.date).sort().pop()!;
+        for (let i = 1; i <= 12; i++) {
+          const m = addMonths(openMonth, i);
+          if (cardPeriod(cal, m).start > last) break;
+          const view = statementView(accountId, m, today);
+          if (view.forecastCount > 0) future.push({ ...view, state: "open" });
         }
       }
-      return ok({ accountId, closingDay: cal.closingDay, dueDay: cal.dueDay, open, future: [], closed });
+      return ok({ accountId, closingDay: cal.closingDay, dueDay: cal.dueDay, open, future, closed });
     },
 
     StatementRows: (accountId: number, month: string) => {
@@ -1434,11 +1489,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.tx.time.localeCompare(b.tx.time) || a.tx.id - b.tx.id)
         .map((x) => ({
           transactionId: x.tx.id, date: x.tx.date, time: x.tx.time, description: x.tx.description,
-          payee: payees.ref(x.tx.payeeId)?.name ?? "", amount: -x.raw, forecast: false, payment: !x.spending,
+          payee: payees.ref(x.tx.payeeId)?.name ?? "", amount: -x.raw, forecast: x.forecast, payment: !x.spending,
+          ...installments.refOf(x.tx),
         }));
       return ok(rows);
     },
   };
 
-  return { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  return { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, InstallmentService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

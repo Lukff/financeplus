@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -9,6 +10,9 @@
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { addDays, monthLabel } from "$lib/cards";
+  import { installmentLabel } from "$lib/installments";
+  import { planDialog } from "$lib/planDialog.svelte";
+  import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
@@ -120,7 +124,8 @@
 
   $effect(() => {
     void accountId;
-    load();
+    void quickEntry.saved; // an installment plan changed: read the faturas again
+    untrack(() => refresh());
   });
 
   function daysLeft(s: StatementView): string {
@@ -210,6 +215,11 @@
             <span role="cell" class="desc">
               {r.payee || r.description}
               {#if r.forecast}<span class="fp-badge fp-badge--forecast">{m.cards_row_forecast()}</span>{/if}
+              {#if r.installmentPlanId}
+                <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
+                  aria-label={r.installmentNo > 0 ? m.inst_badge_aria({ no: String(r.installmentNo), count: String(r.installmentCount) }) : m.inst_discount_badge_aria()}
+                  onclick={() => planDialog.show(r.installmentPlanId)}>{r.installmentNo > 0 ? installmentLabel(r.installmentNo, r.installmentCount) : m.inst_discount_badge()}</button>
+              {/if}
               {#if r.payment}<span class="fp-badge">{m.cards_row_payment()}</span>{/if}
             </span>
             <span role="cell" class="fp-num fp-amount amount">
@@ -334,6 +344,13 @@
   }
   .note {
     margin: 0 var(--space-4) var(--space-3);
+  }
+  .plan-badge {
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
   }
   .badges {
     display: flex;

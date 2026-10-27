@@ -631,6 +631,30 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
   positive split on the card, no Income/Expenses split, from an asset account, dated from the closing
   date to 45 days after the due date) are only suggested, and the user links them.
 
+### Installments as built *(M4-S3)*
+
+- A plan (`installment_plans`: card, purchase date, count, total, description, payee, ended, plus its
+  tags) ties one transaction per installment, each in the statement it is billed in
+  (`transactions.installment_plan_id`, `installment_no`). The first installments are **posted** when
+  their date is today or past, the others are **forecast**. Description of each: "<name> - Parcela
+  n/N". The total is split in centavos with the remainder on the first installment. Dates come from
+  `cards.InstallmentDates`: the purchase date, then the same day of the next months clamped to the
+  month, moved into the statement the card's closing day assigns when it would land elsewhere.
+- **Anticipation** (modeled on the Nubank file): the chosen forecast installments become posted at
+  their **full value** on the anticipation date (they leave the future statements and enter the one
+  of that date); the bank's discount is a **separate transaction of the plan** with no installment
+  number, a credit on the card against Expenses with the plan's tags and payee ("Desconto
+  Antecipação <name>"). It cannot be undone through the plan; deleting the transactions is the way
+  back.
+- **Resize** rewrites only the forecast installments (the remaining total is the new total minus
+  what is posted, split among the numbers not posted, up to the new count); a posted installment
+  beyond the new count is refused. **Edit** changes forecast installments only. **Cancel** deletes the
+  forecast ones and marks the plan ended. **Group** turns posted card purchases into a plan: the
+  numbers and count come from consistent markers in the descriptions, else the lines are numbered by
+  date; missing installments can be created as forecasts. **Detach** takes one transaction out and
+  renumbers the rest by date. Changing the card's closing or due day moves the forecast dates.
+- One parser for the marker, `internal/installment`; it never reads a bare "3/10" without the word.
+
 ### Forecast entries *(Proposed)*
 
 Scheduled and installment occurrences are stored as transactions with `status = 'forecast'`.
@@ -1405,3 +1429,4 @@ daily backups in M3.
 | 24/10/2026 | **Recurrence engine built (M4-S4):** `internal/schedule`, see *Recurrence rules* (as built). |
 | 24/10/2026 | **Card statements built (M4-S1):** `card_statements` (migration `00011`), `internal/cards`, card days on accounts, `CardService`; see *Card statements as built*. |
 | 24/10/2026 | **Card statement payments built (M4-S2):** `card_statement_payments` (migration `00012`), `bookkeeping.PayStatement`, link and unlink, payment state on the statement; see *Card statement payments as built*. |
+| 25/10/2026 | **Installments built (M4-S3):** migration `00013`, `internal/installment`, `bookkeeping` plan operations, `InstallmentService`; anticipation keeps full values and records the discount as its own transaction; see *Installments as built*. |

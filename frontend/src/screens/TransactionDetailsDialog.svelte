@@ -3,7 +3,10 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import X from "@lucide/svelte/icons/x";
-  import { TransactionService } from "$bindings";
+  import { InstallmentService, TransactionService } from "$bindings";
+  import type { PlanView } from "$bindings";
+  import { installmentLabel } from "$lib/installments";
+  import { planDialog } from "$lib/planDialog.svelte";
   import type { TransactionDetail } from "$bindings";
   import { pathLabel, rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
@@ -40,6 +43,8 @@
   import TextField from "$lib/components/TextField.svelte";
 
   let detail = $state.raw<TransactionDetail | null>(null);
+  /** The installment plan the transaction belongs to, when it does (M4-S3). */
+  let plan = $state.raw<PlanView | null>(null);
   let loadError = $state("");
   let mode = $state<"view" | "edit">("view");
   let divide = $state(false);
@@ -111,6 +116,13 @@
       await Promise.all([accountState.refresh(), tagState.refresh().catch(() => {})]);
       const loaded = await TransactionService.Get(id);
       detail = loaded;
+      plan = null;
+      try {
+        const ref = await InstallmentService.PlanOf(id);
+        if (ref.planId) plan = await InstallmentService.Plan(ref.planId);
+      } catch {
+        plan = null; // the plan section is an extra: the details open without it
+      }
       if ((edit || wantDivide) && loaded.status === "posted") beginEdit(wantDivide);
     } catch (error) {
       loadError = errorMessage(error);
@@ -214,6 +226,24 @@
       {/if}
       {#if !canEdit}
         <p class="fp-hint">{m.txd_forecast()}</p>
+      {/if}
+      {#if plan}
+        <section aria-labelledby="txd-plan" data-testid="txd-plan">
+          <h3 class="text-title-3 heading" id="txd-plan">{m.inst_details_title()}</h3>
+          <ul class="plan-list">
+            {#each plan.installments as it (it.transactionId)}
+              <li>
+                <button type="button" class={["plan-item", it.transactionId === detail.id && "current"]} onclick={() => load(it.transactionId, false, false)}>
+                  <span>{installmentLabel(it.no, plan.count)}</span>
+                  <span class="fp-tnum">{formatDate(it.date)}</span>
+                  <span class="fp-num fp-amount">{formatBRL(it.amount)}</span>
+                  <span class={["fp-badge", it.forecast && "fp-badge--forecast"]}>{it.forecast ? m.inst_state_forecast() : m.inst_state_posted()}</span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+          <Button variant="secondary" onclick={() => { txDetails.open = false; planDialog.show(plan!.id); }}>{m.inst_details_open()}</Button>
+        </section>
       {/if}
 
       <section aria-labelledby="txd-parts">
@@ -384,6 +414,29 @@
 />
 
 <style>
+  .plan-list {
+    list-style: none;
+    margin: 0 0 var(--space-3);
+    padding: 0;
+  }
+  .plan-item {
+    display: grid;
+    grid-template-columns: 70px 100px 1fr auto;
+    gap: var(--space-3);
+    width: 100%;
+    padding: 5px var(--space-2);
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .plan-item.current {
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
   .content {
     display: flex;
     flex-direction: column;

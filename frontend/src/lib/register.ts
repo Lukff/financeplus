@@ -16,6 +16,8 @@ export interface RegisterLink {
   payeeId?: number;
   /** Shows only the entries created by this import batch (the import screen links here). */
   batchId?: number;
+  /** Shows only the transactions of this installment plan (the plan dialog links here). */
+  planId?: number;
 }
 
 /** The hash path of an account's register, optionally with filters (`?tag=12`, `?sem-tags=1`). */
@@ -25,6 +27,7 @@ export function registerPath(accountId: number, link: RegisterLink = {}): string
   else if (link.tagId) params.set("tag", String(link.tagId));
   if (link.payeeId) params.set("favorecido", String(link.payeeId));
   if (link.batchId) params.set("importacao", String(link.batchId));
+  if (link.planId) params.set("compra", String(link.planId));
   const query = params.toString();
   return `${REGISTER_PREFIX}${accountId}${query ? `?${query}` : ""}`;
 }
@@ -43,6 +46,8 @@ export function registerLinkFromPath(path: string): RegisterLink {
   if (payeeId) link.payeeId = payeeId;
   const batchId = id(params.get("importacao"));
   if (batchId) link.batchId = batchId;
+  const planId = id(params.get("compra"));
+  if (planId) link.planId = planId;
   return link;
 }
 

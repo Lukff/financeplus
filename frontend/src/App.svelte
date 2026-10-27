@@ -27,6 +27,7 @@
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
+  import InstallmentPlanDialog from "./screens/InstallmentPlanDialog.svelte";
   import Statements from "./screens/Statements.svelte";
   import Payees from "./screens/Payees.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -160,7 +161,7 @@
             {#if isStatementsPath(router.path)}
               <Statements accountId={registerId} />
             {:else}
-            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} />
+            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} initialPlanId={registerLink.planId} />
             {/if}
           {/key}
         {:else}
@@ -193,6 +194,7 @@
 {#if ledgerState.current}
   <QuickEntryDialog />
   <TransactionDetailsDialog />
+  <InstallmentPlanDialog />
 {/if}
 {#if ledgerState.current}
   <CloseGuardDialog />

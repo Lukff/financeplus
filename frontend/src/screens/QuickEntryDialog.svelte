@@ -5,11 +5,12 @@
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
-  import { EntryService, RegisterService } from "$bindings";
+  import { EntryService, InstallmentService, RegisterService } from "$bindings";
   import { rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { totalFor, type AmountMode } from "$lib/installments";
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
@@ -20,6 +21,7 @@
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
+  import InstallmentFields from "$lib/components/InstallmentFields.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
@@ -43,6 +45,10 @@
   /** The payee: an existing one, or a name typed to be created when the entry is saved. */
   let payee = $state.raw<PayeeSelection>(null);
   let moreOpen = $state(false);
+  /** Parcelar: a purchase on a card with its days set can be split into installments. */
+  let installOn = $state(false);
+  let installCount = $state(3);
+  let installMode = $state<AmountMode>("total");
 
   let amountError = $state("");
   let fromError = $state("");
@@ -92,6 +98,10 @@
   );
 
   const taggable = $derived(kind !== "transfer");
+  const fromAccount = $derived(accountState.list.find((a) => a.id === fromId));
+  /** A new expense on a credit card may be split into installments. */
+  const canInstall = $derived(!editing && kind === "expense" && fromAccount?.subtype === "credit_card");
+  const installing = $derived(canInstall && installOn);
   const dirty = $derived(
     (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || tagIds.length > 0 || payee !== null,
   );
@@ -161,6 +171,9 @@
         tagIds = [];
         payee = null;
         moreOpen = false;
+        installOn = false;
+        installCount = 3;
+        installMode = "total";
         tagState.refresh().catch(() => {});
         dateChoice = "today";
         otherDate = isoDate(0);
@@ -215,6 +228,10 @@
       toError = m.entry_pick_account();
       return;
     }
+    if (installing && !description.trim()) {
+      formError = m.inst_needs_description();
+      return;
+    }
     saving = true;
     try {
       // An edit always sends the tags (omitting them would keep the old ones; an empty list clears them). Transfers take none.
@@ -225,14 +242,21 @@
         confirmReconciled,
       };
       if (editing) await RegisterService.Update(editing.transactionId, input);
-      else await EntryService.Create(input);
+      else if (installing) {
+        await InstallmentService.Create({
+          cardId: fromId, purchaseDate: date, count: installCount, total: totalFor(installMode, amount, installCount),
+          description: description.trim(), tagIds, expenseId: toId, ...payeeFields(payee, false),
+        });
+      } else await EntryService.Create(input);
       quickEntry.saved++;
       const ledgerId = ledgerState.current?.id ?? "";
       if (!editing) saveLastAccounts(ledgerId, kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
       const from = accountState.list.find((a) => a.id === fromId)?.name ?? rootLabel("income");
       const to = accountState.list.find((a) => a.id === toId)?.name ?? rootLabel("expense");
       toasts.push({
-        title: editing
+        title: installing
+          ? m.toast_inst_created({ count: String(installCount), total: formatBRL(totalFor(installMode, amount, installCount)) })
+          : editing
           ? m.toast_entry_updated()
           : kind === "expense"
             ? m.toast_entry_expense({ amount: formatBRL(amount) })
@@ -338,6 +362,10 @@
           <Select label={m.entry_to()} options={toOptions} bind:value={toId} error={toError} />
         {/if}
       </div>
+
+      {#if canInstall}
+        <InstallmentFields cardId={fromId} {date} {amount} bind:on={installOn} bind:count={installCount} bind:mode={installMode} />
+      {/if}
 
       {#if taggable}
         <TagPicker
