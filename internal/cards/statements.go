@@ -237,6 +237,10 @@ type Row struct {
 	Amount        *int64
 	Forecast      bool
 	Payment       bool
+	// InstallmentPlanID, InstallmentNo and InstallmentCount tie it to an installment plan (zeros for none).
+	InstallmentPlanID int64
+	InstallmentNo     int
+	InstallmentCount  int
 }
 
 // StatementRows lists the transactions of one statement, oldest first, forecast rows included.
@@ -255,6 +259,7 @@ func StatementRows(ctx context.Context, q db.Querier, accountID int64, month str
 		r := Row{
 			TransactionID: it.TransactionID, Date: it.Date, Time: it.Time, Description: it.Description,
 			Payee: it.Payee, Forecast: it.Forecast, Payment: it.Payment,
+			InstallmentPlanID: it.InstallmentPlanID, InstallmentNo: it.InstallmentNo, InstallmentCount: it.InstallmentCount,
 		}
 		if it.Amount != nil {
 			v := -*it.Amount

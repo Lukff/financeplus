@@ -27,6 +27,8 @@ type RegisterFilter struct {
 	Reconcile string
 	// ImportBatchID keeps transactions created by this import batch.
 	ImportBatchID *int64
+	// InstallmentPlanID keeps the transactions of this installment plan (installments and discounts).
+	InstallmentPlanID *int64
 }
 
 // reconcileStateExpr is the reconcile state of the register row r on the account ?1: the common
@@ -64,6 +66,11 @@ type RegisterRow struct {
 	// ReconcileDate is the latest reconcile date among them, empty when none is reconciled.
 	ReconcileState string
 	ReconcileDate  string
+	// InstallmentPlanID and InstallmentNo tie the transaction to an installment plan (zero for none; the
+	// number is zero for the plan's discount); InstallmentCount is how many installments the plan has.
+	InstallmentPlanID int64
+	InstallmentNo     int
+	InstallmentCount  int
 }
 
 // ListRegister returns one page of the account's register, newest first (date, time with NULLs
@@ -110,7 +117,10 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 		       COALESCE(r.payee_id, 0), COALESCE(p.name, ''),
 		       ` + reconcileStateExpr + `,
 		       COALESCE((SELECT MAX(x.reconcile_date) FROM splits x
-		         WHERE x.transaction_id = r.id AND x.account_id = ?1), '')
+		         WHERE x.transaction_id = r.id AND x.account_id = ?1), ''),
+		       COALESCE((SELECT x.installment_plan_id FROM transactions x WHERE x.id = r.id), 0),
+		       COALESCE((SELECT x.installment_no FROM transactions x WHERE x.id = r.id), 0),
+		       COALESCE((SELECT p.count FROM installment_plans p JOIN transactions x ON x.installment_plan_id = p.id WHERE x.id = r.id), 0)
 		FROM run r LEFT JOIN payees p ON p.id = r.payee_id ` + where + `
 		ORDER BY r.date DESC, r.time DESC, r.id DESC
 		LIMIT ? OFFSET ?`
@@ -129,7 +139,8 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 		)
 		if err := rows.Scan(&r.TransactionID, &r.Date, &t, &r.Description, &r.Notes, &r.Amount,
 			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Untagged,
-			&r.PayeeID, &r.PayeeName, &r.ReconcileState, &r.ReconcileDate); err != nil {
+			&r.PayeeID, &r.PayeeName, &r.ReconcileState, &r.ReconcileDate,
+			&r.InstallmentPlanID, &r.InstallmentNo, &r.InstallmentCount); err != nil {
 			return nil, 0, fmt.Errorf("scan register: %w", err)
 		}
 		if t.Valid {
@@ -228,6 +239,10 @@ func registerWhere(f RegisterFilter) (string, []any) {
 		conds = append(conds, "r.id IN (SELECT x.id FROM transactions x WHERE x.import_batch_id = ?)")
 		args = append(args, *f.ImportBatchID)
 	}
+	if f.InstallmentPlanID != nil {
+		conds = append(conds, "r.id IN (SELECT x.id FROM transactions x WHERE x.installment_plan_id = ?)")
+		args = append(args, *f.InstallmentPlanID)
+	}
 	if len(conds) == 0 {
 		return "", nil
 	}
@@ -280,4 +295,53 @@ func AccountPath(ctx context.Context, q Querier, id int64) (string, error) {
 		return "", fmt.Errorf("account path: %w", err)
 	}
 	return path, nil
+}
+
+// UpcomingRow is a forecast transaction touching an account.
+type UpcomingRow struct {
+	TransactionID int64
+	Date          string
+	Description   string
+	PayeeName     string
+	// Amount is the raw amount of the account's split (debit positive); nil while it is unknown.
+	Amount    *int64
+	Estimated bool
+	// InstallmentPlanID, InstallmentNo and InstallmentCount tie it to an installment plan.
+	InstallmentPlanID int64
+	InstallmentNo     int
+	InstallmentCount  int
+}
+
+// ListUpcoming returns the forecast transactions touching the account, oldest first. They never
+// take part in balances; the register shows them apart.
+func ListUpcoming(ctx context.Context, q Querier, accountID int64) ([]UpcomingRow, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT t.id, t.date, t.description, COALESCE(p.name, ''), s.amount, s.amount_estimated,
+		       COALESCE(t.installment_plan_id, 0), COALESCE(t.installment_no, 0), COALESCE(ip.count, 0)
+		FROM splits s
+		JOIN transactions t ON t.id = s.transaction_id
+		LEFT JOIN payees p ON p.id = t.payee_id
+		LEFT JOIN installment_plans ip ON ip.id = t.installment_plan_id
+		WHERE s.account_id = ? AND t.status = 'forecast'
+		ORDER BY t.date, t.id`, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("list upcoming: %w", err)
+	}
+	defer rows.Close()
+	var out []UpcomingRow
+	for rows.Next() {
+		var (
+			r   UpcomingRow
+			amt sql.NullInt64
+		)
+		if err := rows.Scan(&r.TransactionID, &r.Date, &r.Description, &r.PayeeName, &amt, &r.Estimated,
+			&r.InstallmentPlanID, &r.InstallmentNo, &r.InstallmentCount); err != nil {
+			return nil, fmt.Errorf("list upcoming: %w", err)
+		}
+		if amt.Valid {
+			r.Amount = &amt.Int64
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }

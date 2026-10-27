@@ -349,7 +349,11 @@ func SetCardSettings(ctx context.Context, conn TxBeginner, id int64, closingDay,
 		if acc.Subtype != string(KindCreditCard) {
 			return cards.ErrNotACard.With("account_id", id)
 		}
-		return db.SetCardSettings(ctx, tx, id, closingDay, dueDay)
+		if err := db.SetCardSettings(ctx, tx, id, closingDay, dueDay); err != nil {
+			return err
+		}
+		// Forecast installments follow the new cycle.
+		return refreshPlanDates(ctx, tx, id)
 	})
 }
 

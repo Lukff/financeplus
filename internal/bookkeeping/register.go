@@ -54,6 +54,11 @@ type RegisterEntry struct {
 	// (a mix of states reads as cleared); ReconcileDate is the latest reconcile date, if any.
 	ReconcileState string
 	ReconcileDate  *string
+	// InstallmentPlanID, InstallmentNo and InstallmentCount say that the transaction is installment
+	// "No of Count" of a plan (zeros for none; No is zero for the plan's discount).
+	InstallmentPlanID int64
+	InstallmentNo     int
+	InstallmentCount  int
 }
 
 // RegisterPage is a page of entries, newest first, and the number of entries matching the filter.
@@ -112,7 +117,8 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 			SplitCount: r.SplitCount,
 			Amount:     natural(acc.Type, r.Amount), Balance: natural(acc.Type, r.Balance),
 			RawAmount: r.Amount, RawBalance: r.Balance, Untagged: r.Untagged,
-			ReconcileState: r.ReconcileState,
+			ReconcileState:    r.ReconcileState,
+			InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount,
 		}
 		if r.ReconcileDate != "" {
 			d := r.ReconcileDate
@@ -314,4 +320,47 @@ func Untagged(ctx context.Context, q db.Querier, limit, offset int) (UntaggedPag
 // the to-review list (ReviewCount).
 func UntaggedCount(ctx context.Context, q db.Querier) (int, error) {
 	return ReviewCount(ctx, q)
+}
+
+// UpcomingEntry is a forecast entry of an account in natural terms (Amount is nil while unknown).
+type UpcomingEntry struct {
+	TransactionID     int64
+	Date              string
+	Description       string
+	PayeeName         string
+	Amount            *int64
+	Estimated         bool
+	InstallmentPlanID int64
+	InstallmentNo     int
+	InstallmentCount  int
+}
+
+// Upcoming lists the forecast entries touching an account, oldest first. They are not part of the
+// register's balance; the register shows them as "Previsto" above the posted ones.
+func Upcoming(ctx context.Context, q db.Querier, accountID int64) ([]UpcomingEntry, error) {
+	acc, err := db.GetAccount(ctx, q, accountID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrAccountNotFound.With("account_id", accountID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	rows, err := db.ListUpcoming(ctx, q, accountID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UpcomingEntry, len(rows))
+	for i, r := range rows {
+		e := UpcomingEntry{
+			TransactionID: r.TransactionID, Date: r.Date, Description: r.Description, PayeeName: r.PayeeName,
+			Estimated: r.Estimated, InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo,
+			InstallmentCount: r.InstallmentCount,
+		}
+		if r.Amount != nil {
+			v := natural(acc.Type, *r.Amount)
+			e.Amount = &v
+		}
+		out[i] = e
+	}
+	return out, nil
 }

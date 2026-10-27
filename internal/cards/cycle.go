@@ -159,3 +159,36 @@ func (c Calendar) StatementOf(date string) (string, error) {
 	}
 	return AddMonths(m, 1), nil
 }
+
+// InstallmentDates returns the dates of the n installments of a purchase, one per statement: the
+// first on the purchase date, the others on the same day of the following months (clamped to the
+// month), moved into the statement they belong to when the closing day would put them elsewhere.
+// It needs the card's cycle (ErrCycleMissing otherwise).
+func (c Calendar) InstallmentDates(purchase string, n int) ([]string, error) {
+	first, err := c.StatementOf(purchase)
+	if err != nil {
+		return nil, err
+	}
+	t, err := time.Parse(dateLayout, purchase)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, n)
+	for k := 0; k < n; k++ {
+		target := AddMonths(first, k)
+		cand := dayIn(t.Year(), t.Month()+time.Month(k), t.Day())
+		if k == 0 {
+			cand = purchase
+		}
+		if got, _ := c.StatementOf(cand); got != target {
+			start, end := c.Period(target)
+			if cand > end {
+				cand = end
+			} else {
+				cand = start
+			}
+		}
+		out = append(out, cand)
+	}
+	return out, nil
+}

@@ -40,6 +40,8 @@ type RegisterQuery struct {
 	Reconcile string `json:"reconcile"`
 	// ImportBatchID keeps transactions created by this import batch; null/0 means no filter.
 	ImportBatchID *int64 `json:"importBatchId"`
+	// InstallmentPlanID keeps the transactions of one installment plan; null/0 means no filter.
+	InstallmentPlanID *int64 `json:"installmentPlanId"`
 	// Limit is 1..500; Offset is the number of rows to skip from the newest.
 	Limit  int `json:"limit"`
 	Offset int `json:"offset"`
@@ -63,6 +65,9 @@ func (q RegisterQuery) filter() db.RegisterFilter {
 	}
 	if q.ImportBatchID != nil && *q.ImportBatchID != 0 {
 		f.ImportBatchID = q.ImportBatchID
+	}
+	if q.InstallmentPlanID != nil && *q.InstallmentPlanID != 0 {
+		f.InstallmentPlanID = q.InstallmentPlanID
 	}
 	return f
 }
@@ -122,6 +127,11 @@ type RegisterEntry struct {
 	// transaction (a mix reads as cleared); ReconcileDate is YYYY-MM-DD or empty.
 	ReconcileState string `json:"reconcileState"`
 	ReconcileDate  string `json:"reconcileDate"`
+	// InstallmentPlanID, InstallmentNo and InstallmentCount make the line "parcela No de Count" of a
+	// plan (zeros when it is not an installment; No is zero for the plan's discount).
+	InstallmentPlanID int64 `json:"installmentPlanId"`
+	InstallmentNo     int   `json:"installmentNo"`
+	InstallmentCount  int   `json:"installmentCount"`
 }
 
 // RegisterPage is a page of entries, newest first, and the total matching the filter.
@@ -150,6 +160,7 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 			SplitCount: e.SplitCount, Amount: e.Amount, Balance: e.Balance,
 			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
 			Untagged: e.Untagged, Tags: tagRefs(e.Tags), ReconcileState: e.ReconcileState,
+			InstallmentPlanID: e.InstallmentPlanID, InstallmentNo: e.InstallmentNo, InstallmentCount: e.InstallmentCount,
 		}
 		if e.ReconcileDate != nil {
 			re.ReconcileDate = *e.ReconcileDate
@@ -185,4 +196,41 @@ func (s *RegisterService) Delete(transactionID int64, confirmReconciled bool) er
 		return err
 	}
 	return bookkeeping.DeleteTransaction(context.Background(), conn, transactionID, confirmReconciled)
+}
+
+// UpcomingEntry is a forecast entry of an account (Amount is null while it is not known yet).
+type UpcomingEntry struct {
+	TransactionID int64  `json:"transactionId"`
+	Date          string `json:"date"`
+	Description   string `json:"description"`
+	Payee         string `json:"payee"`
+	Amount        *int64 `json:"amount"`
+	// Estimated says Amount is a guess.
+	Estimated bool `json:"estimated"`
+	// InstallmentPlanID, InstallmentNo and InstallmentCount make it "parcela No de Count" (zeros
+	// when it is not an installment).
+	InstallmentPlanID int64 `json:"installmentPlanId"`
+	InstallmentNo     int   `json:"installmentNo"`
+	InstallmentCount  int   `json:"installmentCount"`
+}
+
+// Upcoming lists the account's forecast entries, oldest first. They never take part in the balance.
+func (s *RegisterService) Upcoming(accountID int64) ([]UpcomingEntry, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := bookkeeping.Upcoming(context.Background(), conn, accountID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UpcomingEntry, len(rows))
+	for i, r := range rows {
+		out[i] = UpcomingEntry{
+			TransactionID: r.TransactionID, Date: r.Date, Description: r.Description, Payee: r.PayeeName,
+			Amount: r.Amount, Estimated: r.Estimated, InstallmentPlanID: r.InstallmentPlanID,
+			InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount,
+		}
+	}
+	return out, nil
 }

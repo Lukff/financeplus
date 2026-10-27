@@ -107,6 +107,10 @@ type StatementRowView struct {
 	Amount        *int64 `json:"amount"`
 	Forecast      bool   `json:"forecast"`
 	Payment       bool   `json:"payment"`
+	// InstallmentPlanID, InstallmentNo and InstallmentCount make it "parcela No de Count" (zeros for none).
+	InstallmentPlanID int64 `json:"installmentPlanId"`
+	InstallmentNo     int   `json:"installmentNo"`
+	InstallmentCount  int   `json:"installmentCount"`
 }
 
 // StatementRows lists what is in one fatura (by closing month, YYYY-MM), oldest first, forecast
@@ -125,6 +129,7 @@ func (s *CardService) StatementRows(accountID int64, month string) ([]StatementR
 		out[i] = StatementRowView{
 			TransactionID: r.TransactionID, Date: r.Date, Time: r.Time, Description: r.Description,
 			Payee: r.Payee, Amount: r.Amount, Forecast: r.Forecast, Payment: r.Payment,
+			InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount,
 		}
 	}
 	return out, nil

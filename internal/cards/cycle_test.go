@@ -232,3 +232,47 @@ func TestCycleMatchesTheInvoiceFixtures(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallmentDates(t *testing.T) {
+	tests := []struct {
+		name         string
+		closing, due int
+		purchase     string
+		n            int
+		want         []string
+	}{
+		{"same day each month", 10, 17, "2026-03-05", 4, []string{"2026-03-05", "2026-04-05", "2026-05-05", "2026-06-05"}},
+		{"after the closing day it starts in the next statement", 10, 17, "2026-03-11", 3, []string{"2026-03-11", "2026-04-11", "2026-05-11"}},
+		{"year change", 10, 17, "2026-11-20", 4, []string{"2026-11-20", "2026-12-20", "2027-01-20", "2027-02-20"}},
+		{"day 31 clamps in short months", 31, 10, "2026-01-31", 4, []string{"2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"}},
+		{"closing 30: a day-31 purchase stays one statement per installment", 30, 10, "2026-03-31", 3, []string{"2026-03-31", "2026-05-01", "2026-05-31"}},
+		{"leap February", 29, 5, "2028-01-29", 3, []string{"2028-01-29", "2028-02-29", "2028-03-29"}},
+	}
+	for _, c := range tests {
+		t.Run(c.name, func(t *testing.T) {
+			cl := cal(c.closing, c.due, nil)
+			got, err := cl.InstallmentDates(c.purchase, c.n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			first, _ := cl.StatementOf(c.purchase)
+			for i, d := range got {
+				// One installment per statement, in order.
+				if m, _ := cl.StatementOf(d); m != cards.AddMonths(first, i) {
+					t.Errorf("installment %d on %s is in statement %s, want %s", i+1, d, m, cards.AddMonths(first, i))
+				}
+			}
+			if len(got) != len(c.want) {
+				t.Fatalf("got %v, want %v", got, c.want)
+			}
+			for i := range got {
+				if got[i] != c.want[i] {
+					t.Fatalf("got %v, want %v", got, c.want)
+				}
+			}
+		})
+	}
+	if _, err := cal(0, 0, nil).InstallmentDates("2026-03-05", 3); !errors.Is(err, cards.ErrCycleMissing) {
+		t.Fatalf("without settings: %v", err)
+	}
+}
