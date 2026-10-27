@@ -6,7 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 and M2 are done and archived in [`backlog/`](backlog/) (one file per milestone). M3 and M4 are detailed with acceptance criteria.
 > M5 is an outline, to be detailed when its milestone starts.
-> Last updated: 24/10/2026
+> Last updated: 26/10/2026
 
 ---
 
@@ -947,6 +947,48 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
   - **Out of scope:** changing application behavior; fixing every finding at once (findings are
     triaged: fix, suppress with a written reason, or lower the rule).
 
+- **T2: Code quality notes (review 26/10/2026; later revision, not a milestone).** Snapshot of
+  a general evaluation. The Go core, typed errors, int64 money, session-scoped DB, Svelte 5
+  runes, Paraglide, design tokens and integrity-heavy tests already match `AGENTS.md`. These
+  notes are the debt to revisit; they do not change product scope. T1 is the gate; this is
+  structure and evidence. Do not start a rewrite of screens or mocks in the middle of M4.
+
+  **Judgement to keep:** trust the Go tests (especially `CheckIntegrity` after writes and the
+  two-machine sync harness) more than Playwright as proof that the product is correct. E2E
+  green means UI plus the in-memory mock ledger, not UI plus SQLite, goose and age.
+
+  **Ranked for later (highest leverage first):**
+  1. **Mock ↔ Go drift.** Playwright always uses `frontend/src/mocks/` (`accounts.ts`,
+     `imports.ts`, plus sync/rules/tags), a second domain implementation of a few thousand
+     lines. No contract test compares mock answers to the Go services. Highest risk when Go
+     validation or importers change. Options when it hurts: thinner fakes, or a few Go-backed
+     contract tests; not a full mock rewrite during M4.
+  2. **`change_counter` on every mutating path.** `bookkeeping.inTx` is the canonical bump +
+     commit. Ledger rename and open-password still `BeginTx` / `BumpChangeCounter` by hand
+     (`internal/ledgers/ledgers.go`, `password_ops.go`). Sync "local changed" depends on every
+     write bumping once. Later: one helper for ledger-meta writes, and a check that new write
+     paths cannot skip the bump (fits T1's project-invariant checks).
+  3. **Import pipeline size.** `internal/importers/pipeline.go` concentrates plan, commit,
+     categorize and suggestions. Highest-churn, highest-regression file; split only when a
+     story already touches it.
+  4. **No lint/CI beyond `go vet`, Vitest, `task check` and Playwright.** Recorded as T1;
+     start with a small pinned linter set, not every tool in that list at once.
+  5. **Oversized screens.** `ImportFlow.svelte` and `Register.svelte` mix fetching, windowing,
+     batch UX and dialogs. Extract when an M4 story already edits them; no dedicated
+     "split the screens" story until then.
+  6. **Wails v3 alpha native surface.** Folder dialogs, window-close interception, OS keyring
+     and half-synced cloud files are the untested-in-automation layer (already noted on M3).
+     A Wails upgrade stays its own task.
+
+  **Also noted, lower priority:** `internal/db` SQL is exercised from bookkeeping/importer
+  tests more than in isolation; card reads (`internal/cards`), writes (`bookkeeping`) and SQL
+  (`db/card_*`) are three places to touch; a few screens call `Intl.NumberFormat` instead of
+  `formatCount()`; isolated design nits (`#fff` on a tag swatch, `MoneyInput` placeholder
+  `"0,00"`). PT-BR product words in Go comments are not a user-facing leak.
+
+  **Out of scope for this note:** changing application behavior, inventing a new milestone,
+  or blocking M4-S3 / M4-S5.
+
 ---
 
 ## Ideas (not committed)
@@ -1047,3 +1089,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 24/10/2026 | **T1 recorded:** a technical task to strengthen the validation pipeline (static analysis, complexity, security, project-invariant checks, one `task verify`). Not detailed or started. | Docs only. |
 | 24/10/2026 | **M4-S1 card settings and statements done (not yet checked in the real window).** Migration `00011` (`card_statements`: only the dates an invoice stated), `internal/cards` (pure cycle math: closing day clamped to the month, a purchase on the closing day stays in that statement, due date = first due day after the closing, stated dates win and shift the neighbors; `StatementsOverview`, `OpenStatement`, `StatementRows`), card days in account create/edit (`bookkeeping.SetCardSettings`, `NewAccount.ClosingDay/DueDay`), `CardService` (`Statements`, `StatementRows`), Home line with the open fatura, the Faturas screen with a dialog to set the days, and `importers.Commit` recording the closing and due dates of an imported card invoice. Totals count only card splits whose transaction has an Income/Expenses split, so payments never count; forecasts are kept apart. Cycle rules checked against the Mercado Pago invoice fixtures (periods and due dates); the Nubank OFX has no closing date to check. | Go tests (cycle table, derived membership, totals, forecast apart, stated dates, services end to end, Home line, invoice import), Vitest for the mock cycle port, Playwright on mock bindings (`cards.spec.ts`). Not checked: the real Wails window, and forecast rows (no producer until M4-S3/S6). |
 | 24/10/2026 | **M4-S2 statement payment done (not yet checked in the real window).** Migration `00012` (`card_statement_payments`: one row per linked transfer, `transaction_id` unique, `ON DELETE CASCADE` from the transaction), `bookkeeping.PayStatement` (a transfer from an asset account to the card plus the link, one DB transaction, one `change_counter` bump), `LinkStatementPayment` / `UnlinkStatementPayment`, `cards` (`Paid`, `PaidCount`, `Remaining`, `PaymentState` partial or paid, `StatementPayments`, `SuggestedPayments` from the closing date to 45 days after the due date), `CardService` (`Pay`, `LinkPayment`, `UnlinkPayment`, `StatementPayments`, `SuggestedPayments`), the Pagar fatura dialog (default amount the remaining total, default date the due date or today when past, last account remembered per card in `localStorage`), paid and partial badges with what is left or the credit, the linked payments with Desvincular and the suggestions with Vincular. | Go tests (full, partial, over, two payments, link, unlink, delete of a linked transfer, refusals, invariants, services), Playwright on mock bindings. Not checked: the real Wails window. |
+| 26/10/2026 | **T2 recorded:** code quality notes from a general evaluation (mock ↔ Go drift, `change_counter` helpers, import pipeline size, T1 gates, oversized screens, Wails native surface). Not started; must not block M4. | Docs only. |
