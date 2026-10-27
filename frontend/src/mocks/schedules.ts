@@ -3,6 +3,7 @@
 // realizing, skipping and changing one, pausing, editing with a scope and deleting. The ledger data
 // lives in ./accounts; this file only needs the hooks below.
 
+import { detect, type Txn } from "../lib/detect";
 import { adjustDate, type HolidayCalendar } from "../lib/holidays";
 import { addDaysIso, between, ruleError, type Rule } from "../lib/recurrence";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
@@ -84,6 +85,13 @@ export function createScheduleBackend(d: ScheduleDeps) {
     return s;
   };
   const skipKey = (scheduleId: number, nominal: string) => `${scheduleId}|${nominal}`;
+  const dismissals = new Map<string, Map<string, string>>();
+  const dismissedMap = () => {
+    const id = d.ledgerId()!;
+    let m = dismissals.get(id);
+    if (!m) dismissals.set(id, (m = new Map()));
+    return m;
+  };
   const find = (id: number) => list().find((s) => s.id === id) ?? fail("schedule_not_found", { schedule_id: id });
 
   const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -315,6 +323,59 @@ export function createScheduleBackend(d: ScheduleDeps) {
     DeleteOccurrence: (transactionId: number) => {
       removeForecast(forecastOf(transactionId));
       return ok(undefined);
+    },
+
+    Suggestions: () => {
+      list(); // fails when no ledger is open
+      const accounts = d.accounts();
+      const type = (id: number) => accounts.find((a) => a.id === id)?.type;
+      const txns: Txn[] = [];
+      for (const t of d.posted()) {
+        if (t.scheduleId || t.planId || t.splits.length !== 2) continue;
+        const x = t.splits.find((sp) => ["income", "expense"].includes(type(sp.accountId) ?? ""));
+        const r = t.splits.find((sp) => ["asset", "liability"].includes(type(sp.accountId) ?? ""));
+        if (!x || !r || x.raw === 0) continue;
+        const kind = type(x.accountId) as "expense" | "income";
+        txns.push({
+          id: t.id, date: t.date, amount: Math.abs(x.raw), payeeId: t.payeeId, description: t.description, kind,
+          fromId: kind === "expense" ? r.accountId : x.accountId, toId: kind === "expense" ? x.accountId : r.accountId,
+        });
+      }
+      const covered = list().map((s) => ({ payeeId: s.payeeId, description: s.description, kind: s.kind }));
+      const found = detect(txns, d.today(), covered, new Set(dismissedMap().keys()));
+      return ok(found.map((f) => ({ ...f, payeeName: f.payeeId ? d.payeeName(f.payeeId) : "", count: f.transactionIds.length })));
+    },
+
+    Dismiss: (key: string, label: string) => {
+      list();
+      dismissedMap().set(key, label);
+      return ok(undefined);
+    },
+
+    Restore: (key: string) => {
+      list();
+      if (!dismissedMap().delete(key)) fail("suggestion_not_dismissed", { key });
+      return ok(undefined);
+    },
+
+    Dismissed: () => {
+      list();
+      return ok([...dismissedMap().entries()].reverse().map(([key, label]) => ({ key, label })));
+    },
+
+    CreateFromSuggestion: async (input: Input, transactionIds: number[]) => {
+      const scheduleId = await ScheduleService.Create(input);
+      const taken = new Set<string>();
+      let linked = 0;
+      for (const id of transactionIds) {
+        const t = d.posted().find((x) => x.id === id);
+        if (!t || t.scheduleId || t.planId || taken.has(t.date)) continue;
+        taken.add(t.date);
+        t.scheduleId = scheduleId;
+        t.scheduleNominal = t.date;
+        linked++;
+      }
+      return { scheduleId, linked };
     },
 
     UpdateOccurrence: (input: { transactionId: number; date: string; amount: number | null; tagIds: number[] | null }) => {

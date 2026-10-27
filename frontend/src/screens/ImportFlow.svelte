@@ -9,6 +9,7 @@
   import Search from "@lucide/svelte/icons/search";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
+  import { suggestionState } from "$lib/suggestions.svelte";
   import type { ImportFile, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
@@ -613,6 +614,7 @@
         action: { label: m.imp_done_history(), run: () => router.go(historyPath(result.batchId)) },
       });
       accountState.refresh().catch(() => {});
+      void suggestionState.notifyIfNew();
       reset();
       router.go(registerPath(target, { batchId: result.batchId }));
     } catch (error) {

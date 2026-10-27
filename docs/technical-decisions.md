@@ -1152,12 +1152,24 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
   duplicates) is ported to table-driven Go tests before the implementation, plus new cases for
   business-day adjustment and holidays.
 
-## Recurrence detection *(Proposed)*
+## Recurrence detection *(Built in M4-S8)*
 
 Group posted transactions by payee (or normalized description), look for regular intervals
 (weekly, monthly, yearly with tolerance of a few days) and stable amounts (tolerance for
 variable bills), require at least 3 occurrences. Results are suggestions; the user confirms to
 create a scheduled transaction and link past occurrences.
+
+**As built (M4-S8):** `schedule.Detect` over the posted two-split transactions between a real account
+and an Income or Expenses account that no schedule or installment plan owns. Groups: payee (or the
+folded description) and kind. Needs 3 occurrences. Weekly: gaps of 6 to 8 days; monthly: one per
+consecutive month with the day within 4 days of the lower median (clamped to short months), a series
+that is always the last day becomes `-1`, dates that moved forward or backward from the nominal day
+suggest the `next` or `previous` adjustment, else the same nth weekday every month; yearly: gaps of
+365 days within 4. Amounts within 3% of the median are `fixed`, otherwise `estimated` with the
+average. A series whose last occurrence is older than 14 days (weekly), 45 (monthly) or 400 (yearly)
+counts as ended. Dismissals (`schedule_suggestion_dismissals`) are keyed by group and interval and
+reversible. Creating a schedule from a suggestion links the past charges (`schedule_id`,
+`schedule_nominal` = their own date) without changing them.
 
 ## Sync *(Decided 24/10/2026: manual send and receive of one encrypted file; replaces the lock and manifest design)*
 
@@ -1460,3 +1472,4 @@ daily backups in M3.
 | 25/10/2026 | **Installments built (M4-S3):** migration `00013`, `internal/installment`, `bookkeeping` plan operations, `InstallmentService`; anticipation keeps full values and records the discount as its own transaction; see *Installments as built*. |
 | 25/10/2026 | **Holidays built (M4-S5):** `internal/schedule/holidays`, migration `00014`, `HolidayService`, Configurações > Feriados; see *Recurrence rules* (as built). |
 | 25/10/2026 | **Scheduled transactions built (M4-S6):** migration `00015`, `bookkeeping/schedules.go`, `ScheduleService`, Agendados; see *Scheduled transactions as built*. |
+| 25/10/2026 | **Recurrence detection built (M4-S8):** `internal/schedule/detect.go`, migration `00016`, `ScheduleService` suggestions, the Sugestões tab; see *Recurrence detection*. |

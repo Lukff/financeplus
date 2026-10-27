@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { AccountService, ScheduleService } from "$bindings";
-  import type { DateView, ScheduleView } from "$bindings";
+  import type { DateView, ScheduleSuggestionView, ScheduleView } from "$bindings";
   import { pathLabel, rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
@@ -23,10 +23,12 @@
     open: boolean;
     /** The schedule being edited; null creates a new one. */
     schedule: ScheduleView | null;
-    onsaved?: () => void;
+    /** A suggestion to start from: the form comes filled in and saving links the past occurrences. */
+    suggestion?: ScheduleSuggestionView | null;
+    onsaved?: (info?: { linked: number }) => void;
   }
 
-  let { open = $bindable(), schedule, onsaved }: Props = $props();
+  let { open = $bindable(), schedule, suggestion = null, onsaved }: Props = $props();
 
   type Kind = "expense" | "income" | "transfer";
 
@@ -65,10 +67,11 @@
   $effect(() => {
     if (!open) return;
     const editing = schedule;
-    untrack(() => start(editing));
+    const from = suggestion;
+    untrack(() => start(editing, from));
   });
 
-  function start(schedule: ScheduleView | null) {
+  function start(schedule: ScheduleView | null, from: ScheduleSuggestionView | null) {
     error = "";
     scopeAsk = false;
     scopeChoice = "next";
@@ -85,6 +88,17 @@
       tagIds = [...(schedule.tagIds ?? [])];
       adjust = schedule.adjust as Adjust;
       form = formFromRule(schedule.rule as unknown as Rule, isoToday());
+    } else if (from) {
+      name = from.payeeName || from.description;
+      kind = from.kind as Kind;
+      fromId = from.fromId;
+      toId = from.toId;
+      amountState = from.amountState as AmountState;
+      amount = from.amount || null;
+      payee = from.payeeId ? { id: from.payeeId, name: from.payeeName } : null;
+      tagIds = [];
+      adjust = from.adjust as Adjust;
+      form = formFromRule({ ...(from.rule as unknown as Rule), start: from.next }, from.next);
     } else {
       name = "";
       kind = "expense";
@@ -153,7 +167,12 @@
     if (!rule) return false;
     try {
       if (schedule) await ScheduleService.Update(schedule.id, payload(), scope);
-      else await ScheduleService.Create(payload());
+      else if (suggestion) {
+        const made = await ScheduleService.CreateFromSuggestion(payload(), suggestion.transactionIds ?? []);
+        toasts.push({ title: m.sugg_toast_created({ count: String(made.linked) }), tone: "success" });
+        onsaved?.({ linked: made.linked });
+        return;
+      } else await ScheduleService.Create(payload());
       toasts.push({ title: schedule ? m.sched_toast_saved() : m.sched_toast_created(), tone: "success" });
       onsaved?.();
     } catch (e) {

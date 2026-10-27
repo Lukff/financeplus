@@ -53,6 +53,7 @@ const translators: Record<string, Translator> = {
   card_cycle_missing: () => m.error_card_cycle_missing(),
   card_not_a_card: () => m.error_card_not_a_card(),
   statement_not_found: () => m.error_statement_not_found(),
+  suggestion_not_dismissed: () => m.error_suggestion_not_dismissed(),
   schedule_not_found: () => m.error_schedule_not_found(),
   schedule_name_invalid: (p) => m.error_schedule_name_invalid({ max: String(p.max) }),
   schedule_amount_invalid: () => m.error_schedule_amount_invalid(),
