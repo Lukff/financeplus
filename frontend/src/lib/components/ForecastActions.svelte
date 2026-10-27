@@ -1,0 +1,120 @@
+<script lang="ts">
+  import { ScheduleService } from "$bindings";
+  import { errorMessage } from "$lib/errors";
+  import { m } from "$lib/paraglide/messages";
+  import { quickEntry } from "$lib/quickEntry.svelte";
+  import { toasts } from "$lib/toasts.svelte";
+  import Button from "$lib/components/Button.svelte";
+  import Dialog from "$lib/components/Dialog.svelte";
+  import MoneyInput from "$lib/components/MoneyInput.svelte";
+
+  interface Props {
+    transactionId: number;
+    /** What the row is called, for the dialogs and the accessible names. */
+    name: string;
+    /** The forecast date and amount (centavos, null while not defined), to prefill the dialogs. */
+    date: string;
+    amount: number | null;
+    /** What a missing amount counts as (the average of the last occurrences), 0 when none. */
+    estimate?: number;
+    onchanged?: () => void;
+  }
+
+  let { transactionId, name, date, amount, estimate = 0, onchanged }: Props = $props();
+
+  let realizeOpen = $state(false);
+  let changeOpen = $state(false);
+  let skipOpen = $state(false);
+  let deleteOpen = $state(false);
+  let realDate = $state("");
+  let realAmount = $state<number | null>(null);
+  let newDate = $state("");
+  let newAmount = $state<number | null>(null);
+  let error = $state("");
+
+  function isoToday(): string {
+    const override = (globalThis as { __mockToday?: string }).__mockToday;
+    if (override) return override;
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function openRealize() {
+    error = "";
+    realDate = date < isoToday() ? isoToday() : date;
+    realAmount = amount ?? (estimate || null);
+    realizeOpen = true;
+  }
+
+  function openChange() {
+    error = "";
+    newDate = date;
+    newAmount = null;
+    changeOpen = true;
+  }
+
+  async function run(action: () => Promise<unknown>, toast: string): Promise<boolean | void> {
+    error = "";
+    try {
+      await action();
+      toasts.push({ title: toast, tone: "success" });
+      quickEntry.saved++;
+      onchanged?.();
+    } catch (e) {
+      error = errorMessage(e);
+      return false;
+    }
+  }
+
+  const realize = () =>
+    realAmount ? run(() => ScheduleService.Realize({ transactionId, date: realDate, amount: realAmount! }), m.sched_toast_realized()) : false;
+  const change = () =>
+    run(
+      () => ScheduleService.UpdateOccurrence({ transactionId, date: newDate === date ? "" : newDate, amount: newAmount, tagIds: null }),
+      m.sched_toast_changed(),
+    );
+  const skip = () => run(() => ScheduleService.Skip(transactionId), m.sched_toast_skipped());
+  const remove = () => run(() => ScheduleService.DeleteOccurrence(transactionId), m.sched_toast_deleted_one());
+</script>
+
+<span class="actions">
+  <Button variant="secondary" size="sm" onclick={openRealize} aria-label="{m.sched_realize()}: {name}">{m.sched_realize()}</Button>
+  <Button variant="ghost" size="sm" onclick={openChange} aria-label="{m.sched_change_one()}: {name}">{m.sched_change_one()}</Button>
+  <Button variant="ghost" size="sm" onclick={() => (skipOpen = true)} aria-label="{m.sched_skip()}: {name}">{m.sched_skip()}</Button>
+  <Button variant="ghost" size="sm" onclick={() => (deleteOpen = true)} aria-label="{m.sched_delete_one()}: {name}">{m.sched_delete_one()}</Button>
+</span>
+
+<Dialog bind:open={realizeOpen} title={m.sched_realize_title({ name })} confirmLabel={m.sched_realize_confirm()} confirmDisabled={!realAmount || !realDate} onconfirm={realize}>
+  <div class="fp-field">
+    <label class="fp-label" for="realize-date">{m.sched_realize_date()}</label>
+    <div class="fp-control"><input id="realize-date" class="fp-input" type="date" bind:value={realDate} /></div>
+  </div>
+  <MoneyInput label={m.sched_realize_amount()} bind:value={realAmount} autofocus />
+  {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
+</Dialog>
+
+<Dialog bind:open={changeOpen} title={m.sched_change_title({ name })} confirmLabel={m.sched_change_confirm()} onconfirm={change}>
+  <div class="fp-field">
+    <label class="fp-label" for="change-date">{m.sched_change_date()}</label>
+    <div class="fp-control"><input id="change-date" class="fp-input" type="date" bind:value={newDate} /></div>
+  </div>
+  <MoneyInput label={m.sched_change_amount()} bind:value={newAmount} />
+  {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
+</Dialog>
+
+<Dialog bind:open={skipOpen} tone="danger" title={m.sched_skip_title()} description={m.sched_skip_text()} confirmLabel={m.sched_skip_confirm()} onconfirm={skip}>
+  {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
+</Dialog>
+
+<Dialog bind:open={deleteOpen} tone="danger" title={m.sched_delete_one_title()} description={m.sched_delete_one_text()} confirmLabel={m.sched_delete_one_confirm()} onconfirm={remove}>
+  {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
+</Dialog>
+
+<style>
+  .actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+</style>

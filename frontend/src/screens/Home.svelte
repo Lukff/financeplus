@@ -3,8 +3,8 @@
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
   import Wallet from "@lucide/svelte/icons/wallet";
-  import { HomeService } from "$bindings";
-  import type { HomeAccountView, HomeSummaryView } from "$bindings";
+  import { HomeService, ScheduleService } from "$bindings";
+  import type { DueView, HomeAccountView, HomeSummaryView } from "$bindings";
   import { accountIcon } from "$lib/accounts";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatCount, formatDate, formatMonthLong } from "$lib/format";
@@ -19,10 +19,16 @@
 
   let summary = $state.raw<HomeSummaryView | null>(null);
   let loadError = $state("");
+  /** What is scheduled for the coming days (and what is overdue), for the card below the accounts. */
+  let scheduled = $state<DueView[]>([]);
 
   // Loads on open and again whenever an entry is saved (quick entry or register edit).
   $effect(() => {
     void quickEntry.saved;
+    ScheduleService.Due(30).then(
+      (rows) => (scheduled = rows ?? []),
+      () => (scheduled = []),
+    );
     HomeService.Summary().then(
       (result) => {
         summary = result;
@@ -126,6 +132,26 @@
       {@render accountList(m.home_owe_title(), summary.liabilities ?? [], summary.liabilitiesTotal, m.home_owe_empty())}
     </div>
 
+    <div class="fp-card scheduled" data-testid="home-scheduled">
+      <h2 class="fp-card-title">{m.sched_home_title()}</h2>
+      {#if scheduled.length === 0}
+        <p class="fp-muted">{m.sched_home_empty()}</p>
+      {:else}
+        {@const overdue = scheduled.filter((d) => d.overdue).length}
+        {#if overdue > 0}<p class="count" data-testid="home-overdue">{m.sched_home_overdue({ count: String(overdue) })}</p>{/if}
+        <ul class="next">
+          {#each scheduled.slice(0, 5) as d (d.transactionId)}
+            <li data-testid="home-due-row">
+              <span class="fp-tnum">{formatDate(d.date)}</span>
+              <span>{d.payee || d.description}{#if d.overdue} <span class="fp-badge fp-badge--negative">{m.sched_overdue()}</span>{/if}</span>
+              <span class="fp-num fp-amount">{d.unknown ? m.sched_amount_unknown() : formatBRL(d.amount)}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <div><a class="fp-btn fp-btn--soft" href="#/agendados">{m.sched_home_all()}</a></div>
+    </div>
+
     <div class="fp-card untagged" data-testid="untagged-card">
       <h2 class="fp-card-title">{m.home_untagged_title()}</h2>
       {#if summary.untaggedCount > 0}
@@ -165,6 +191,17 @@
 </section>
 
 <style>
+  .next {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .next li {
+    display: grid;
+    grid-template-columns: 90px 1fr auto;
+    gap: var(--space-3);
+    padding: 4px 0;
+  }
   .center {
     display: flex;
     justify-content: center;

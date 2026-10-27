@@ -81,3 +81,30 @@ const names: Record<string, () => string> = {
 export function holidayName(key: string): string {
   return names[key]?.() ?? key;
 }
+
+export interface HolidayCalendar {
+  carnival: boolean;
+  /** The holidays the user added: a yearly one counts on its month and day every year. */
+  user: { date: string; yearly: boolean }[];
+}
+
+export function isHoliday(cal: HolidayCalendar, date: string): boolean {
+  const year = Number(date.slice(0, 4));
+  if (national(year).some((h) => h.date === date && (!h.optional || cal.carnival))) return true;
+  return cal.user.some((u) => u.date === date || (u.yearly && u.date.slice(5) === date.slice(5)));
+}
+
+export function isBusinessDay(cal: HolidayCalendar, date: string): boolean {
+  const [y, mo, d] = date.split("-").map(Number);
+  const weekday = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+  return weekday !== 0 && weekday !== 6 && !isHoliday(cal, date);
+}
+
+/** The date a nominal date lands on: itself, or the nearest business day before or after it. */
+export function adjustDate(cal: HolidayCalendar, nominal: string, mode: "none" | "previous" | "next"): string {
+  if (mode === "none") return nominal;
+  const step = mode === "next" ? 1 : -1;
+  let date = nominal;
+  for (let i = 0; i < 60 && !isBusinessDay(cal, date); i++) date = shift(date, step);
+  return date;
+}

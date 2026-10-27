@@ -36,6 +36,7 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import ForecastActions from "$lib/components/ForecastActions.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
@@ -743,6 +744,9 @@
                 <span class="fp-num fp-amount">
                   {#if u.amount === null}{m.register_upcoming_unknown()}{:else}{u.estimated ? "~" : ""}{formatBRL(u.amount)}{/if}
                 </span>
+                {#if u.scheduleId}
+                  <span class="uact"><ForecastActions transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} onchanged={() => quickEntry.saved++} /></span>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -1029,6 +1033,10 @@
     gap: var(--space-3);
     padding: 4px 0;
     border-top: 1px solid var(--line);
+    align-items: center;
+  }
+  .uact {
+    grid-column: 2 / -1;
   }
   .udesc {
     display: flex;

@@ -7,11 +7,12 @@ import Download from "@lucide/svelte/icons/download";
 import Target from "@lucide/svelte/icons/target";
 import ChartColumn from "@lucide/svelte/icons/chart-column";
 import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+import CalendarClock from "@lucide/svelte/icons/calendar-clock";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import { m } from "$lib/paraglide/messages";
 import { accountIdFromPath } from "./register";
 
-export type RouteId = "home" | "accounts" | "tags" | "payees" | "import" | "budgets" | "reports" | "settings" | "sync";
+export type RouteId = "home" | "accounts" | "tags" | "payees" | "import" | "scheduled" | "budgets" | "reports" | "settings" | "sync";
 
 export interface Route {
   id: RouteId;
@@ -29,6 +30,7 @@ export const routes: readonly Route[] = [
   { id: "tags", path: "/tags", icon: Tag, label: () => m.nav_tags(), layout: "work" },
   { id: "payees", path: "/favorecidos", icon: Store, label: () => m.nav_payees(), layout: "work" },
   { id: "import", path: "/importar", icon: Download, label: () => m.nav_import(), layout: "work" },
+  { id: "scheduled", path: "/agendados", icon: CalendarClock, label: () => m.nav_scheduled(), layout: "work" },
   { id: "budgets", path: "/orcamentos", icon: Target, label: () => m.nav_budgets(), layout: "wide" },
   { id: "reports", path: "/relatorios", icon: ChartColumn, label: () => m.nav_reports(), layout: "wide" },
   { id: "settings", path: "/configuracoes", icon: SlidersHorizontal, label: () => m.nav_settings(), layout: "wide" },

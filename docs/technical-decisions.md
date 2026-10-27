@@ -655,6 +655,27 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
   renumbers the rest by date. Changing the card's closing or due day moves the forecast dates.
 - One parser for the marker, `internal/installment`; it never reads a bare "3/10" without the word.
 
+### Scheduled transactions as built *(M4-S6)*
+
+- A schedule is the template of one entry (`kind`, from, to, description, payee, tags, the amount and
+  its state: **fixed**, **estimated** or **unknown**), a rule (`schedule.Rule` as JSON, with `Start`,
+  `Until`, `Count`), an adjust mode and a paused flag. Its occurrences are forecast transactions
+  (`transactions.schedule_id`, `schedule_nominal` = the date the rule gave, the transaction's own date
+  being the adjusted one). One transaction per (schedule, nominal date) (unique index); a forecast
+  whose amount is unknown has NULL split amounts and posts only with a real one.
+- **Generation:** 12 months from today (`ScheduleHorizonMonths`), from the day after
+  `generated_through`, never before today on the first run (a schedule created late does not flood the
+  list with overdue entries), skipping nominal dates already there or skipped. The ledger tops up
+  when it opens and the Agendados screen does too; it writes only when something is due.
+- **Edit** regenerates from today: scope `next` rewrites the forecasts from today on, `all` also the
+  overdue unrealized ones (recreated on their own dates); realized transactions are never touched.
+  **Skip** removes the occurrence for good (`scheduled_skips`); **delete one** only removes it (a later
+  edit generates it again). **Pause** removes the forecasts from today on, **resume** generates them
+  again; **delete** removes the unrealized forecasts and detaches what was realized.
+- **Realize** sets the real date and amount on both splits and posts it, keeping the link. An unknown
+  amount counts as the average of the last 3 realized occurrences in lists
+  (`ScheduleEstimate`).
+
 ### Forecast entries *(Proposed)*
 
 Scheduled and installment occurrences are stored as transactions with `status = 'forecast'`.
@@ -1438,3 +1459,4 @@ daily backups in M3.
 | 24/10/2026 | **Card statement payments built (M4-S2):** `card_statement_payments` (migration `00012`), `bookkeeping.PayStatement`, link and unlink, payment state on the statement; see *Card statement payments as built*. |
 | 25/10/2026 | **Installments built (M4-S3):** migration `00013`, `internal/installment`, `bookkeeping` plan operations, `InstallmentService`; anticipation keeps full values and records the discount as its own transaction; see *Installments as built*. |
 | 25/10/2026 | **Holidays built (M4-S5):** `internal/schedule/holidays`, migration `00014`, `HolidayService`, Configurações > Feriados; see *Recurrence rules* (as built). |
+| 25/10/2026 | **Scheduled transactions built (M4-S6):** migration `00015`, `bookkeeping/schedules.go`, `ScheduleService`, Agendados; see *Scheduled transactions as built*. |

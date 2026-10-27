@@ -333,6 +333,7 @@ type UpcomingEntry struct {
 	InstallmentPlanID int64
 	InstallmentNo     int
 	InstallmentCount  int
+	ScheduleID        int64
 }
 
 // Upcoming lists the forecast entries touching an account, oldest first. They are not part of the
@@ -354,7 +355,7 @@ func Upcoming(ctx context.Context, q db.Querier, accountID int64) ([]UpcomingEnt
 		e := UpcomingEntry{
 			TransactionID: r.TransactionID, Date: r.Date, Description: r.Description, PayeeName: r.PayeeName,
 			Estimated: r.Estimated, InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo,
-			InstallmentCount: r.InstallmentCount,
+			InstallmentCount: r.InstallmentCount, ScheduleID: r.ScheduleID,
 		}
 		if r.Amount != nil {
 			v := natural(acc.Type, *r.Amount)

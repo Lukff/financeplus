@@ -212,6 +212,8 @@ type UpcomingEntry struct {
 	InstallmentPlanID int64 `json:"installmentPlanId"`
 	InstallmentNo     int   `json:"installmentNo"`
 	InstallmentCount  int   `json:"installmentCount"`
+	// ScheduleID is the scheduled transaction it comes from (0 for none).
+	ScheduleID int64 `json:"scheduleId"`
 }
 
 // Upcoming lists the account's forecast entries, oldest first. They never take part in the balance.
@@ -229,7 +231,7 @@ func (s *RegisterService) Upcoming(accountID int64) ([]UpcomingEntry, error) {
 		out[i] = UpcomingEntry{
 			TransactionID: r.TransactionID, Date: r.Date, Description: r.Description, Payee: r.PayeeName,
 			Amount: r.Amount, Estimated: r.Estimated, InstallmentPlanID: r.InstallmentPlanID,
-			InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount,
+			InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount, ScheduleID: r.ScheduleID,
 		}
 	}
 	return out, nil

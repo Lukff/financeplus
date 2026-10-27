@@ -5,6 +5,7 @@ import { addDays, addMonths, closing as cardClosing, due as cardDue, period as c
 import { foldName } from "../lib/payees";
 import { createHolidayBackend } from "./holidays";
 import { createInstallmentBackend } from "./installments";
+import { createScheduleBackend } from "./schedules";
 import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
 import { createReviewBackend } from "./review";
@@ -49,6 +50,12 @@ export interface MockTx {
   planNo?: number;
   /** A forecast entry: kept apart from the posted transactions, it never counts in a balance. */
   forecast?: boolean;
+  /** The scheduled transaction an occurrence comes from and the nominal date the rule gave it. */
+  scheduleId?: number;
+  scheduleNominal?: string;
+  /** A forecast whose amount is not defined yet, or only a guess. */
+  unknownAmount?: boolean;
+  estimated?: boolean;
 }
 
 export interface MockSplit {
@@ -529,6 +536,20 @@ export function createAccountBackend(ledgerId: () => string | null) {
   const { InstallmentService } = installments;
   const holidays = createHolidayBackend(ledgerId, fail, ok, () => todayIso());
   const { HolidayService } = holidays;
+  const schedules = createScheduleBackend({
+    ledgerId, accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(),
+    newTxId: () => entrySeq++, mkSplit, apply, today: () => todayIso(),
+    resolveAccounts: (kind, fromId, toId) => {
+      const { from, to } = resolveEntry({ kind, amount: 1, fromId, toId, date: todayIso(), time: "", description: "x", notes: "" } as EntryInput);
+      return { fromId: from.id, toId: to.id };
+    },
+    entryTagIds: (kind, ids) => entryTagIds(kind, ids),
+    resolvePayee: (input) => payees.resolve(input as never),
+    payeeName: (id) => payees.ref(id)?.name ?? "",
+    calendar: () => holidays.calendar(),
+    fail, ok,
+  });
+  const { ScheduleService } = schedules;
 
   const EntryService = {
     Create: (input: EntryInput) => {
@@ -636,7 +657,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
           .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
           .map((t) => ({
             transactionId: t.id, date: t.date, description: t.description, payee: payees.ref(t.payeeId)?.name ?? "",
-            amount: naturalSign(account.type, t.splits.find((s) => s.accountId === accountId)!.raw), estimated: false,
+            amount: t.unknownAmount ? null : naturalSign(account.type, t.splits.find((s) => s.accountId === accountId)!.raw),
+            estimated: !!t.estimated, scheduleId: t.scheduleId ?? 0,
             ...installments.refOf(t),
           })),
       );
@@ -1354,8 +1376,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
     const statedClosing = cal.actual[month]?.closing ?? "";
     return {
       month, start, end, due: cardDue(cal, month), state: end >= today ? "open" : "closed",
-      total: -inside.reduce((sum, x) => sum + x.raw, 0), forecast: -planned.reduce((sum, x) => sum + x.raw, 0),
-      forecastCount: planned.length, forecastUnknown: 0,
+      total: -inside.reduce((sum, x) => sum + x.raw, 0), forecast: -planned.filter((x) => !x.tx.unknownAmount).reduce((sum, x) => sum + x.raw, 0),
+      forecastCount: planned.length, forecastUnknown: planned.filter((x) => x.tx.unknownAmount).length,
       postedCount: inside.length,
       ...paymentFields(accountId, month, -inside.reduce((sum, x) => sum + x.raw, 0)),
       bankClosing: statedClosing && statedClosing !== computed ? statedClosing : "",
@@ -1492,12 +1514,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.tx.time.localeCompare(b.tx.time) || a.tx.id - b.tx.id)
         .map((x) => ({
           transactionId: x.tx.id, date: x.tx.date, time: x.tx.time, description: x.tx.description,
-          payee: payees.ref(x.tx.payeeId)?.name ?? "", amount: -x.raw, forecast: x.forecast, payment: !x.spending,
+          payee: payees.ref(x.tx.payeeId)?.name ?? "", amount: x.tx.unknownAmount ? null : -x.raw, forecast: x.forecast, payment: !x.spending,
+          scheduleId: x.tx.scheduleId ?? 0,
           ...installments.refOf(x.tx),
         }));
       return ok(rows);
     },
   };
 
-  return { AccountService, BatchService, CardService, EntryService, HolidayService, HomeService, ImportService, InstallmentService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  return { AccountService, BatchService, CardService, EntryService, HolidayService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

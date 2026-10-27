@@ -1,4 +1,4 @@
-import { LedgerService } from "$bindings";
+import { LedgerService, ScheduleService } from "$bindings";
 import { accountState } from "$lib/accounts.svelte";
 import { syncStatus } from "$lib/sync.svelte";
 import { tagState } from "$lib/tags.svelte";
@@ -31,6 +31,8 @@ class LedgerState {
     syncStatus.reset();
     this.current = await LedgerService.Open(id, password);
     void syncStatus.refresh();
+    // The 12-month horizon of the scheduled transactions moves on; the call writes only if something is due.
+    ScheduleService.TopUp().catch(() => {});
   }
 
   /** Creates a ledger and opens it, like the "create" flow of the picker. */

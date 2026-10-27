@@ -1,0 +1,204 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createChecking, goTo, openLedger } from "./helpers";
+
+// The mock backend reads "today" from window.__mockToday: the dates are the same every day.
+// 2026-04-05 is a Sunday.
+const TODAY = "2026-04-05";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript((today) => {
+    (window as unknown as { __mockToday: string }).__mockToday = today;
+  }, TODAY);
+});
+
+async function setup(page: Page) {
+  await openLedger(page);
+  await createChecking(page, "Nubank", "1000000");
+  await goTo(page, "Agendados");
+}
+
+async function newSchedule(page: Page, name: string, digits: string, opts: { adjust?: string; unknown?: boolean; days?: string } = {}) {
+  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
+  await dialog.getByLabel("Nome", { exact: true }).fill(name);
+  await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  if (opts.unknown) await dialog.getByRole("button", { name: "ainda não sei" }).click();
+  else await dialog.getByLabel("Valor", { exact: true }).fill(digits);
+  if (opts.days) await dialog.getByLabel("Dia do mês").fill(opts.days);
+  if (opts.adjust) await dialog.getByLabel("Quando cair em fim de semana ou feriado").selectOption({ label: opts.adjust });
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+const rentAdjust = "ir para o próximo dia útil";
+
+test("with nothing scheduled the screen invites the user to create one", async ({ page }) => {
+  await setup(page);
+  await expect(page.getByRole("heading", { name: "Nenhum agendamento ainda" })).toBeVisible();
+  await expect(page.getByTestId("sched-list")).toHaveCount(0);
+});
+
+test("a monthly rent is built with a form, previewed with the business-day adjustment and listed in words", async ({ page }) => {
+  await setup(page);
+  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
+  await dialog.getByLabel("Nome", { exact: true }).fill("Aluguel");
+  await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  await dialog.getByLabel("Valor", { exact: true }).fill("150000");
+  await dialog.getByLabel("Quando cair em fim de semana ou feriado").selectOption({ label: rentAdjust });
+
+  // The next six dates, the first two moved off their Sundays.
+  const preview = dialog.getByTestId("sched-preview");
+  await expect(preview.getByRole("listitem")).toHaveCount(6);
+  await expect(preview.getByRole("listitem").first()).toContainText("06/04/2026");
+  await expect(preview.getByRole("listitem").first()).toContainText("era 05/04/2026");
+  await expect(preview.getByRole("listitem").nth(1)).toContainText("05/05/2026");
+  await expect(preview.getByRole("listitem").nth(1)).not.toContainText("era");
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Agendamento criado.")).toBeVisible();
+
+  const row = page.getByTestId("schedule-row").filter({ hasText: "Aluguel" });
+  await expect(row).toContainText("todo dia 5, no próximo dia útil");
+  await expect(row).toContainText("Próxima: 06/04/2026");
+  await expect(row).toContainText("R$ 1.500,00");
+  // The upcoming 30 days: April 6th and May 5th.
+  await expect(page.getByTestId("due-row")).toHaveCount(2);
+});
+
+test("the guided patterns say what they mean in the list", async ({ page }) => {
+  await setup(page);
+  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
+  await dialog.getByLabel("Nome", { exact: true }).fill("Faxina");
+  await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  await dialog.getByLabel("Valor", { exact: true }).fill("20000");
+  await dialog.getByRole("button", { name: "nos dias da semana…" }).click();
+  await dialog.getByLabel("terça-feira").check();
+  await dialog.getByLabel("quinta-feira").check();
+  await dialog.getByLabel("segunda-feira").uncheck();
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Faxina" })).toContainText("toda terça-feira e quinta-feira");
+
+  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
+  const second = page.getByRole("dialog", { name: "Novo agendamento" });
+  await second.getByLabel("Nome", { exact: true }).fill("Condomínio");
+  await second.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  await second.getByLabel("Valor", { exact: true }).fill("45000");
+  await second.getByRole("button", { name: "no último dia do mês" }).click();
+  await second.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Condomínio" })).toContainText("todo último dia do mês");
+});
+
+test("realizing a forecast posts it with the real amount and removes it from the coming list", async ({ page }) => {
+  await setup(page);
+  await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
+  const first = page.getByTestId("due-row").first();
+  await first.getByRole("button", { name: "Marcar como realizado: Aluguel" }).click();
+  const dialog = page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" });
+  await expect(dialog.getByLabel("Valor real")).toHaveValue("1.500,00");
+  await dialog.getByLabel("Valor real").fill("152500");
+  await dialog.getByRole("button", { name: "Realizar" }).click();
+  await expect(page.getByText("Lançamento realizado.")).toBeVisible();
+  await expect(page.getByTestId("due-row")).toHaveCount(1);
+
+  // It is in the register with the real amount; the next forecast is shown apart.
+  await goTo(page, "Contas");
+  await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toContainText("1.525,00");
+  await expect(page.getByTestId("upcoming").getByTestId("upcoming-row")).toHaveCount(12);
+});
+
+test("skip, change one and delete one act on a single occurrence", async ({ page }) => {
+  await setup(page);
+  await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
+
+  await page.getByTestId("due-row").first().getByRole("button", { name: "Mudar só esta: Aluguel" }).click();
+  const change = page.getByRole("dialog", { name: "Mudar só esta: Aluguel" });
+  await change.getByLabel("Novo valor (deixe vazio para manter)").fill("160000");
+  await change.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByTestId("due-row").first()).toContainText("R$ 1.600,00");
+  await expect(page.getByTestId("due-row").nth(1)).toContainText("R$ 1.500,00");
+
+  await page.getByTestId("due-row").first().getByRole("button", { name: "Pular esta: Aluguel" }).click();
+  await page.getByRole("dialog", { name: "Pular esta ocorrência?" }).getByRole("button", { name: "Pular" }).click();
+  await expect(page.getByText("Ocorrência pulada.")).toBeVisible();
+  await expect(page.getByTestId("due-row")).toHaveCount(1);
+
+  await page.getByTestId("due-row").first().getByRole("button", { name: "Excluir esta: Aluguel" }).click();
+  await page.getByRole("dialog", { name: "Excluir esta ocorrência?" }).getByRole("button", { name: "Excluir ocorrência" }).click();
+  await expect(page.getByText("Nada previsto para os próximos 30 dias.")).toBeVisible();
+});
+
+test("an amount not defined yet shows as such and asks for the real one when realized", async ({ page }) => {
+  await setup(page);
+  await newSchedule(page, "Luz", "", { unknown: true, days: "10" });
+  const row = page.getByTestId("schedule-row").filter({ hasText: "Luz" });
+  await expect(row).toContainText("valor a definir");
+  const due = page.getByTestId("due-row").first();
+  await expect(due).toContainText("valor a definir");
+  await due.getByRole("button", { name: "Marcar como realizado: Luz" }).click();
+  const dialog = page.getByRole("dialog", { name: "Marcar como realizado: Luz" });
+  await expect(dialog.getByRole("button", { name: "Realizar" })).toBeDisabled();
+  await dialog.getByLabel("Valor real").fill("9870");
+  await dialog.getByRole("button", { name: "Realizar" }).click();
+  await expect(page.getByText("Lançamento realizado.")).toBeVisible();
+
+  // The next ones count with the average of what was realized.
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Luz" })).toContainText("valor a definir (~R$ 98,70 pela média)");
+});
+
+test("pausing removes the coming forecasts after a confirmation, resuming brings them back", async ({ page }) => {
+  await setup(page);
+  await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
+  await page.getByRole("button", { name: "Pausar o agendamento Aluguel" }).click();
+  await page.getByRole("dialog", { name: /^Pausar o agendamento/ }).getByRole("button", { name: "Pausar" }).click();
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("Pausado");
+  await expect(page.getByText("Nada previsto para os próximos 30 dias.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Retomar o agendamento Aluguel" }).click();
+  await expect(page.getByTestId("due-row")).toHaveCount(2);
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).not.toContainText("Pausado");
+});
+
+test("editing asks which dates change, and deleting keeps what was realized", async ({ page }) => {
+  await setup(page);
+  await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
+  await page.getByTestId("due-row").first().getByRole("button", { name: "Marcar como realizado: Aluguel" }).click();
+  await page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" }).getByRole("button", { name: "Realizar" }).click();
+  await expect(page.getByText("Lançamento realizado.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Editar o agendamento Aluguel" }).click();
+  const form = page.getByRole("dialog", { name: "Editar agendamento" });
+  await form.getByLabel("Valor", { exact: true }).fill("170000");
+  await form.getByRole("button", { name: "Salvar" }).click();
+  await expect(form.getByTestId("sched-scope")).toContainText("Quais datas mudam?");
+  await form.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Agendamento atualizado.")).toBeVisible();
+  await expect(page.getByTestId("due-row").first()).toContainText("R$ 1.700,00");
+
+  await page.getByRole("button", { name: "Excluir o agendamento Aluguel" }).click();
+  await page.getByRole("dialog", { name: /^Excluir o agendamento/ }).getByRole("button", { name: "Excluir agendamento" }).click();
+  await expect(page.getByRole("heading", { name: "Nenhum agendamento ainda" })).toBeVisible();
+  // What was realized is still in the register.
+  await goTo(page, "Contas");
+  await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toBeVisible();
+  await expect(page.getByTestId("upcoming")).toHaveCount(0);
+});
+
+test("what was not realized turns overdue, and the Home shows the next ones and the overdue count", async ({ page }) => {
+  await setup(page);
+  await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
+  // A month later, nothing was realized.
+  await page.evaluate(() => {
+    (window as unknown as { __mockToday: string }).__mockToday = "2026-05-12";
+  });
+  await goTo(page, "Início");
+  await expect(page.getByTestId("home-overdue")).toContainText("2 atrasados");
+  await expect(page.getByTestId("home-due-row").first()).toContainText("Atrasado");
+
+  await goTo(page, "Agendados");
+  await expect(page.getByTestId("overdue-badge")).toHaveCount(2);
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("2 atrasados");
+});

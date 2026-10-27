@@ -23,3 +23,21 @@ describe("national holidays", () => {
     expect(national(2024).some((h) => h.key === "black_awareness")).toBe(true);
   });
 });
+
+import { adjustDate, isBusinessDay } from "./holidays";
+
+describe("business days", () => {
+  const cal = { carnival: false, user: [] };
+  it("skips weekends and holidays in a chain", () => {
+    expect(isBusinessDay(cal, "2026-04-03")).toBe(false); // Good Friday
+    expect(adjustDate(cal, "2026-04-03", "next")).toBe("2026-04-06");
+    expect(adjustDate(cal, "2026-04-05", "previous")).toBe("2026-04-02");
+    expect(adjustDate(cal, "2028-12-31", "next")).toBe("2029-01-02");
+    expect(adjustDate(cal, "2026-04-04", "none")).toBe("2026-04-04");
+  });
+  it("counts Carnival only when the setting is on, and the user's holidays", () => {
+    expect(isBusinessDay(cal, "2026-02-16")).toBe(true);
+    expect(isBusinessDay({ carnival: true, user: [] }, "2026-02-16")).toBe(false);
+    expect(isBusinessDay({ carnival: false, user: [{ date: "2020-07-09", yearly: true }] }, "2031-07-09")).toBe(false);
+  });
+});

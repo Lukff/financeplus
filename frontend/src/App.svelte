@@ -28,6 +28,7 @@
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
   import InstallmentPlanDialog from "./screens/InstallmentPlanDialog.svelte";
+  import Agendados from "./screens/Agendados.svelte";
   import Statements from "./screens/Statements.svelte";
   import Payees from "./screens/Payees.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -171,6 +172,8 @@
         <Tags />
       {:else if route?.id === "payees"}
         <Payees />
+      {:else if route?.id === "scheduled"}
+        <Agendados />
       {:else if route?.id === "import"}
         <Import />
       {:else if route?.id === "settings"}

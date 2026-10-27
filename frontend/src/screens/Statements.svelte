@@ -20,6 +20,7 @@
   import { router } from "$lib/router.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
+  import ForecastActions from "$lib/components/ForecastActions.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import CardDaysDialog from "./CardDaysDialog.svelte";
@@ -225,6 +226,9 @@
             <span role="cell" class="fp-num fp-amount amount">
               {r.amount === null ? m.cards_row_amount_unknown() : formatBRL(r.amount)}
             </span>
+            {#if r.forecast && r.scheduleId}
+              <span class="ract"><ForecastActions transactionId={r.transactionId} name={r.payee || r.description} date={r.date} amount={r.amount} onchanged={refresh} /></span>
+            {/if}
           </div>
         {:else}
           <p class="fp-muted empty-rows">{m.cards_empty_open()}</p>
@@ -391,6 +395,9 @@
   }
   .row:last-child {
     border-bottom: 0;
+  }
+  .ract {
+    grid-column: 2 / -1;
   }
   .row.is-forecast {
     color: var(--ink-muted);

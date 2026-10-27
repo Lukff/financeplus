@@ -310,6 +310,8 @@ type UpcomingRow struct {
 	InstallmentPlanID int64
 	InstallmentNo     int
 	InstallmentCount  int
+	// ScheduleID is the scheduled transaction it comes from (0 for none).
+	ScheduleID int64
 }
 
 // ListUpcoming returns the forecast transactions touching the account, oldest first. They never
@@ -317,7 +319,7 @@ type UpcomingRow struct {
 func ListUpcoming(ctx context.Context, q Querier, accountID int64) ([]UpcomingRow, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT t.id, t.date, t.description, COALESCE(p.name, ''), s.amount, s.amount_estimated,
-		       COALESCE(t.installment_plan_id, 0), COALESCE(t.installment_no, 0), COALESCE(ip.count, 0)
+		       COALESCE(t.installment_plan_id, 0), COALESCE(t.installment_no, 0), COALESCE(ip.count, 0), COALESCE(t.schedule_id, 0)
 		FROM splits s
 		JOIN transactions t ON t.id = s.transaction_id
 		LEFT JOIN payees p ON p.id = t.payee_id
@@ -335,7 +337,7 @@ func ListUpcoming(ctx context.Context, q Querier, accountID int64) ([]UpcomingRo
 			amt sql.NullInt64
 		)
 		if err := rows.Scan(&r.TransactionID, &r.Date, &r.Description, &r.PayeeName, &amt, &r.Estimated,
-			&r.InstallmentPlanID, &r.InstallmentNo, &r.InstallmentCount); err != nil {
+			&r.InstallmentPlanID, &r.InstallmentNo, &r.InstallmentCount, &r.ScheduleID); err != nil {
 			return nil, fmt.Errorf("list upcoming: %w", err)
 		}
 		if amt.Valid {

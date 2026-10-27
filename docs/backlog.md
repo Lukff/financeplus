@@ -763,33 +763,34 @@ holidays, per-bank calendars.
 those entries forecast ahead, **so that** my coming weeks and months are visible.
 
 **Acceptance criteria**
-- [ ] `scheduled_transactions`: name, template (description, payee, parts with accounts and tags, as
+- [x] `scheduled_transactions`: name, template (description, payee, parts with accounts and tags, as
       in a normal entry), rule (S4 JSON), business-day mode (S5), start date, end condition, amount
       state per part (**fixed**, **estimated** or **a definir**), paused flag.
-- [ ] Form "Novo agendamento" with the same from → to model as the entry forms plus "Repetir":
+- [x] Form "Novo agendamento" with the same from → to model as the entry forms plus "Repetir":
       guided options (todo mês no dia…, a cada N dias/semanas/meses, nos dias da semana…, o N-ésimo
       dia da semana do mês, no último dia do mês, em certos meses, a cada N meses) built into a
       `Rule`, with a **preview of the next 6 dates** (adjusted ones marked) before saving; end:
       nunca, em uma data, depois de N vezes. No cron text or JSON in the UI.
-- [ ] Generation materializes forecast transactions for the horizon (shared rules), idempotent per
+- [x] Generation materializes forecast transactions for the horizon (shared rules), idempotent per
       (schedule, nominal date), regenerated when the template or rule changes (only forecasts not
       yet realized are rewritten; realized ones are never touched), topped up when the ledger opens.
       Pausing stops generation and, after a confirmation, removes the future unrealized forecasts;
       resuming regenerates.
-- [ ] Unknown amounts: a forecast with no amount shows "valor a definir" and counts in projections
-      with the average of the last 3 realized occurrences (0 when none, shown as such); an
+- [x] Unknown amounts: a forecast with no amount shows "valor a definir" with the average of the last 3
+      realized occurrences next to it (`ScheduleEstimate`, 0 when none, shown as such); the projections that
+      use it are M5-S7; an
       estimated one shows "~R$ X". Realizing requires the real amount (the posted trigger).
-- [ ] Actions on a forecast row (register, Agendados, fatura previews): **Marcar como realizado**
+- [x] Actions on a forecast row (register, Agendados, fatura previews): **Marcar como realizado**
       (date and amount prefilled, posts it), **Pular esta** (kept as skipped so regeneration does not
       bring it back), **Mudar só esta** (date, amount, tags; other occurrences unchanged),
       **Excluir esta**. Realized ones keep `schedule_id` for the history.
-- [ ] "Agendados" screen (sidebar, `#/agendados`): name, rule in words ("todo dia 5, próximo dia
+- [x] "Agendados" screen (sidebar, `#/agendados`): name, rule in words ("todo dia 5, próximo dia
       útil"), next date, amount state, paused; the **upcoming 30 days** list with overdue items
       marked "Atrasado" and the actions above. Home shows the next 5 due items and the overdue count.
-- [ ] Edit asks "só as próximas" (default) or "também as já previstas"; deleting a schedule removes
+- [x] Edit asks "só as próximas" (default) or "também as já previstas"; deleting a schedule removes
       its unrealized forecasts and keeps realized transactions (`schedule_id` set to NULL); a
       posted transaction is never deleted by it.
-- [ ] Go tests: idempotent generation, regeneration after an edit, realized ones untouched, pause and
+- [x] Go tests: idempotent generation, regeneration after an edit, realized ones untouched, pause and
       resume, a skip surviving regeneration, adjusted dates, unknown-amount projection, forecasts out
       of every balance and report. Mock bindings and Playwright: create (monthly on day 5, next
       business day), date preview, realize with another amount, skip, edit, pause, overdue.
@@ -1092,3 +1093,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 26/10/2026 | **T2 recorded:** code quality notes from a general evaluation (mock ↔ Go drift, `change_counter` helpers, import pipeline size, T1 gates, oversized screens, Wails native surface). Not started; must not block M4. | Docs only. |
 | 25/10/2026 | **M4-S3 installments done (not yet checked in the real window).** Migration `00013` (`installment_plans`, `installment_plan_tags`, `transactions.installment_plan_id` and `installment_no`), `internal/installment` (one marker parser: "Parcela 3/10", "3 de 10", "PARC 03/10"), `cards.InstallmentDates` (one installment per statement, clamped, moved into its statement), `bookkeeping` (`CreateInstallmentPlan`, `PreviewInstallments`, `AnticipateInstallments`, `CancelRemainingInstallments`, `ResizeInstallmentPlan`, `EditInstallments`, `GroupAsInstallments`, `DetachInstallment`; changing the card's days moves the forecast dates), `InstallmentService`, register lines with the "3 de 10" badge, the `?compra=` filter, `RegisterService.Upcoming` (forecast rows apart), the Parcelar fields in the quick entry with the preview table, the plan dialog (anticipate with the discount as its own line, edit the next ones, resize, cancel, take one out), grouping from the register selection and the plan section in the transaction details. Anticipation keeps each installment at its full value on the anticipation date and records the discount as a credit against Expenses linked to the plan, as the Nubank file shows it. | Go tests (cycle dates, split with remainder, create, refusals, preview, anticipate, cancel, resize, edit, group with and without markers, detach, card days, integrity after each), services end to end, marker table and the fixtures, Vitest for the mock arithmetic, Playwright on mock bindings (`installments.spec.ts`, 7 tests). Not checked: the real Wails window. Deliberate gaps: the plan dialog edits amounts only (tags and payee are in the core but not in the dialog); the "3 de 10" list in the details opens the other installment in place. |
 | 25/10/2026 | **M4-S5 holidays and business days done (not yet checked in the real window).** `internal/schedule/holidays` (Easter by the Meeus/Jones/Butcher algorithm, the national holidays of any year, Consciência Negra from 2024, Carnival Monday and Tuesday as optional days, `Calendar` with the user's holidays yearly or one-off, `IsBusinessDay`, `Adjust` with none, previous or next across weekends, holidays and the year change); migration `00014` (`holidays`), `bookkeeping` (`CreateHoliday` refusing duplicates, `DeleteHoliday`, the Carnival setting in `meta`, `HolidayCalendar`), `HolidayService` and the Feriados block in Configurações (year browser, Carnival switch, add and remove). | Go tests (Easter 2020 to 2035, each holiday, Carnival both ways, chains, user holidays, services), Vitest for the mock port, Playwright on mock bindings (`holidays.spec.ts`). Not checked: the real Wails window. |
+| 25/10/2026 | **M4-S6 scheduled transactions done (not yet checked in the real window).** Migration `00015` (`scheduled_transactions` with its tags, `scheduled_skips`, `transactions.schedule_id` and `schedule_nominal`), `bookkeeping` (`CreateSchedule`, `UpdateSchedule` with scope next or all, `SetSchedulePaused`, `DeleteSchedule`, `TopUpSchedules`, `RealizeForecast`, `UpdateOccurrence`, `SkipOccurrence`, `DeleteOccurrence`, `ScheduleEstimate`, `PreviewOccurrences`, `DueForecasts`), `ScheduleService`, the Agendados screen (next 30 days with overdue marked, the list with the rule in words, the guided form with the six-date preview, the four actions on a forecast also in the register's Previstos block and in the faturas) and the Home card. Occurrences are generated for 12 months from today, never into the past, once per (schedule, nominal date); the date lands on a business day by the adjust mode while the nominal date stays. The ledger tops the schedules up when it opens (it writes only when something is due). | Go tests (generation, adjustment, past start, top-up idempotent, realize, unknown and estimated, skip vs delete, edit scopes, realized untouched, pause and resume, delete, one occurrence, refusals, summaries, preview, card as source), services end to end, Vitest for the TS port of the engine and the form, Playwright on mock bindings (`schedules.spec.ts`, 9 tests). Not checked: the real Wails window. Deliberate gaps: the form creates expense, income and transfer schedules with two parts (no split editor); "Mudar só esta" changes date and amount in the dialog (tags are in the core). |
