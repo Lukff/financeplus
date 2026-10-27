@@ -324,3 +324,119 @@ func (s *ScheduleService) UpdateOccurrence(in OccurrenceInput) error {
 		TransactionID: in.TransactionID, Date: in.Date, Amount: in.Amount, TagIDs: in.TagIDs,
 	})
 }
+
+// ScheduleSuggestionView is a series of charges that repeats, offered as a scheduled transaction.
+type ScheduleSuggestionView struct {
+	// Key identifies it to dismiss it.
+	Key         string `json:"key"`
+	PayeeID     int64  `json:"payeeId"`
+	PayeeName   string `json:"payeeName"`
+	Description string `json:"description"`
+	Kind        string `json:"kind"`
+	FromID      int64  `json:"fromId"`
+	ToID        int64  `json:"toId"`
+	// Interval is weekly, monthly or yearly. AmountState is fixed or estimated (Amount is then the
+	// average), in centavos.
+	Interval    string        `json:"interval"`
+	AmountState string        `json:"amountState"`
+	Amount      int64         `json:"amount"`
+	Rule        schedule.Rule `json:"rule"`
+	Adjust      string        `json:"adjust"`
+	// Next is the date the rule gives after the last occurrence.
+	Next       string `json:"next"`
+	Confidence string `json:"confidence"`
+	// TransactionIDs are the past occurrences it covers; Count says how many.
+	TransactionIDs []int64 `json:"transactionIds"`
+	Count          int     `json:"count"`
+}
+
+// Suggestions looks for recurring charges in the history that are not scheduled or dismissed. It only
+// reads: nothing is created until the user asks.
+func (s *ScheduleService) Suggestions() ([]ScheduleSuggestionView, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	ctx := context.Background()
+	found, err := bookkeeping.DetectSchedules(ctx, conn, s.today())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ScheduleSuggestionView, len(found))
+	for i, f := range found {
+		v := ScheduleSuggestionView{
+			Key: f.Key, PayeeID: f.PayeeID, Description: f.Description, Kind: f.Kind, FromID: f.FromID, ToID: f.ToID,
+			Interval: f.Interval, AmountState: f.AmountState, Amount: f.Amount, Rule: f.Rule, Adjust: f.Adjust, Next: f.Next,
+			Confidence: f.Confidence, TransactionIDs: f.TransactionIDs, Count: len(f.TransactionIDs),
+		}
+		if f.PayeeID != 0 {
+			if p, err := bookkeeping.GetPayee(ctx, conn, f.PayeeID); err == nil {
+				v.PayeeName = p.Name
+			}
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+// CreateFromSuggestion creates the scheduled transaction a suggestion proposed (as the user left it)
+// and links the past occurrences it covers; no money moves. It returns the schedule id and how many
+// past transactions were linked.
+func (s *ScheduleService) CreateFromSuggestion(in ScheduleInput, transactionIDs []int64) (CreatedFromSuggestion, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return CreatedFromSuggestion{}, err
+	}
+	id, linked, err := bookkeeping.CreateScheduleFromSuggestion(context.Background(), conn, in.toBookkeeping(s.today()), transactionIDs)
+	if err != nil {
+		return CreatedFromSuggestion{}, err
+	}
+	return CreatedFromSuggestion{ScheduleID: id, Linked: linked}, nil
+}
+
+// CreatedFromSuggestion is what creating a schedule from a suggestion did.
+type CreatedFromSuggestion struct {
+	ScheduleID int64 `json:"scheduleId"`
+	Linked     int   `json:"linked"`
+}
+
+// DismissedView is a suggestion the user turned down.
+type DismissedView struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// Dismiss remembers that the user does not want a suggestion; the label is what it was called.
+func (s *ScheduleService) Dismiss(key, label string) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	return bookkeeping.DismissSuggestion(context.Background(), conn, key, label)
+}
+
+// Restore brings a dismissed suggestion back.
+func (s *ScheduleService) Restore(key string) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	return bookkeeping.RestoreSuggestion(context.Background(), conn, key)
+}
+
+// Dismissed lists the suggestions the user turned down, newest first.
+func (s *ScheduleService) Dismissed() ([]DismissedView, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := bookkeeping.DismissedSuggestions(context.Background(), conn)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DismissedView, len(rows))
+	for i, r := range rows {
+		out[i] = DismissedView{Key: r.Key, Label: r.Label}
+	}
+	return out, nil
+}

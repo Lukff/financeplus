@@ -548,3 +548,89 @@ func TestACardAccountCanBeTheSourceOfASubscription(t *testing.T) {
 	}
 	f.integrity()
 }
+
+func (f *schedFixture) spend(amount int64, date, desc, payee string) int64 {
+	f.t.Helper()
+	in := bookkeeping.EntryInput{Kind: bookkeeping.EntryExpense, Amount: amount, FromID: f.bank, Date: date, Description: desc}
+	if payee != "" {
+		in.Payee = &bookkeeping.PayeeRef{Name: payee}
+	}
+	id, err := bookkeeping.PostEntry(context.Background(), f.conn, in)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
+func TestDetectCreateFromSuggestionAndDismiss(t *testing.T) {
+	f := newSchedFixture(t)
+	ctx := context.Background()
+	var ids []int64
+	for _, d := range []string{"2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"} {
+		ids = append(ids, f.spend(3990, d, "Streaming Exemplo", "Streaming Exemplo"))
+	}
+	f.spend(1500, "2026-03-20", "Café", "Cafeteria")
+	f.spend(1700, "2026-04-02", "Café", "Cafeteria")
+
+	got, err := bookkeeping.DetectSchedules(ctx, f.conn, "2026-04-20")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	s := got[0]
+	if s.Rule.String() != "12 *" || s.Amount != 3990 || s.Next != "2026-05-12" || len(s.TransactionIDs) != 4 || s.FromID != f.bank {
+		t.Fatalf("%+v", s)
+	}
+
+	// Dismissing hides it (and is reversible).
+	if err := bookkeeping.DismissSuggestion(ctx, f.conn, s.Key, "Streaming Exemplo"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := bookkeeping.DetectSchedules(ctx, f.conn, "2026-04-20"); len(got) != 0 {
+		t.Fatalf("dismissed came back: %+v", got)
+	}
+	dismissed, _ := bookkeeping.DismissedSuggestions(ctx, f.conn)
+	if len(dismissed) != 1 || dismissed[0].Key != s.Key || dismissed[0].Label != "Streaming Exemplo" {
+		t.Fatalf("dismissed: %+v", dismissed)
+	}
+	if err := bookkeeping.RestoreSuggestion(ctx, f.conn, s.Key); err != nil {
+		t.Fatal(err)
+	}
+	if err := bookkeeping.RestoreSuggestion(ctx, f.conn, s.Key); errCode(err) != "suggestion_not_dismissed" {
+		t.Fatalf("restore twice: %v", err)
+	}
+	if got, _ := bookkeeping.DetectSchedules(ctx, f.conn, "2026-04-20"); len(got) != 1 {
+		t.Fatalf("restored: %+v", got)
+	}
+
+	// Creating the schedule from it links the past occurrences without moving any money, and the
+	// suggestion is gone.
+	before := f.balance(f.bank)
+	in := bookkeeping.ScheduleInput{
+		Name: "Streaming", Kind: bookkeeping.EntryKind(s.Kind), FromID: s.FromID, ToID: s.ToID, AmountState: s.AmountState, Amount: s.Amount,
+		Payee: &bookkeeping.PayeeRef{Name: "Streaming Exemplo"}, Rule: s.Rule, Adjust: "none", Today: "2026-04-20",
+	}
+	in.Rule.Start = s.Next
+	id, linked, err := bookkeeping.CreateScheduleFromSuggestion(ctx, f.conn, in, s.TransactionIDs)
+	if err != nil || linked != 4 {
+		t.Fatalf("create: %d %d %v", id, linked, err)
+	}
+	if f.balance(f.bank) != before {
+		t.Fatal("linking moved money")
+	}
+	var linkedRows int
+	_ = f.conn.QueryRow(`SELECT COUNT(*) FROM transactions WHERE schedule_id = ? AND status = 'posted'`, id).Scan(&linkedRows)
+	if linkedRows != 4 {
+		t.Fatalf("linked: %d", linkedRows)
+	}
+	if got, _ := bookkeeping.DetectSchedules(ctx, f.conn, "2026-04-20"); len(got) != 0 {
+		t.Fatalf("a covered series is suggested again: %+v", got)
+	}
+	// The generated forecasts start after the last occurrence: nothing duplicates the linked dates.
+	for _, o := range f.occurrences(id) {
+		if o.Forecast && o.Nominal <= "2026-04-12" {
+			t.Fatalf("a forecast on an occurrence that already happened: %+v", o)
+		}
+	}
+	_ = ids
+	f.integrity()
+}

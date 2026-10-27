@@ -85,3 +85,57 @@ func TestScheduleServiceEndToEnd(t *testing.T) {
 		t.Fatalf("empty name: %v", err)
 	}
 }
+
+func TestScheduleServiceSuggestionsEndToEnd(t *testing.T) {
+	ctx := context.Background()
+	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
+	t.Cleanup(func() { session.Close() })
+	entry, err := session.Manager().Create(ctx, "Ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.Open(ctx, entry.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	accounts, entries, svc := NewAccountService(session), NewEntryService(session), NewScheduleService(session)
+	svc.now = func() time.Time { return time.Date(2026, 4, 20, 9, 0, 0, 0, time.UTC) }
+	bank, _ := accounts.Create(NewAccountInput{Name: "Banco", Kind: "checking", GroupName: "Bancos"})
+	for _, d := range []string{"2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"} {
+		if _, err := entries.Create(EntryInput{Kind: "expense", Amount: 3990, FromID: bank, Date: d, Description: "Streaming Exemplo", PayeeName: "Streaming Exemplo"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, err := svc.Suggestions()
+	if err != nil || len(found) != 1 || found[0].Count != 4 || found[0].PayeeName != "Streaming Exemplo" || found[0].Interval != "monthly" {
+		t.Fatalf("%+v %v", found, err)
+	}
+	if err := svc.Dismiss(found[0].Key, "Streaming Exemplo"); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := svc.Suggestions(); len(again) != 0 {
+		t.Fatalf("dismissed: %+v", again)
+	}
+	if d, _ := svc.Dismissed(); len(d) != 1 || d[0].Label != "Streaming Exemplo" {
+		t.Fatalf("dismissed list: %+v", d)
+	}
+	if err := svc.Restore(found[0].Key); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Restore(found[0].Key); ToPayload(err).Code != "suggestion_not_dismissed" {
+		t.Fatalf("restore twice: %v", err)
+	}
+
+	f := found[0]
+	rule := f.Rule
+	rule.Start = f.Next
+	res, err := svc.CreateFromSuggestion(ScheduleInput{
+		Name: "Streaming", Kind: f.Kind, FromID: f.FromID, ToID: f.ToID, AmountState: f.AmountState, Amount: f.Amount,
+		PayeeID: &f.PayeeID, Rule: rule, Adjust: f.Adjust,
+	}, f.TransactionIDs)
+	if err != nil || res.Linked != 4 || res.ScheduleID == 0 {
+		t.Fatalf("create: %+v %v", res, err)
+	}
+	if again, _ := svc.Suggestions(); len(again) != 0 {
+		t.Fatalf("after creating: %+v", again)
+	}
+}
