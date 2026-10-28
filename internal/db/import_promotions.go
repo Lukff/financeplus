@@ -183,3 +183,27 @@ func ClearTransactionImportBatch(ctx context.Context, e Execer, transactionID in
 	_, err := e.ExecContext(ctx, `UPDATE transactions SET import_batch_id = NULL WHERE id = ?`, transactionID)
 	return wrapErr("clear transaction import batch", err)
 }
+
+// InsertImportCreatedPlan records that a batch created an installment plan.
+func InsertImportCreatedPlan(ctx context.Context, e Execer, batchID, planID int64) error {
+	_, err := e.ExecContext(ctx, `INSERT INTO import_created_plans (plan_id, batch_id) VALUES (?, ?)`, planID, batchID)
+	return wrapErr("insert import created plan", err)
+}
+
+// ListImportCreatedPlans returns the plans a batch created.
+func ListImportCreatedPlans(ctx context.Context, q Querier, batchID int64) ([]int64, error) {
+	rows, err := q.QueryContext(ctx, `SELECT plan_id FROM import_created_plans WHERE batch_id = ? ORDER BY plan_id`, batchID)
+	if err != nil {
+		return nil, fmt.Errorf("list import created plans: %w", err)
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}

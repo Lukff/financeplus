@@ -37,6 +37,9 @@ type UndoPreview struct {
 	// Demote is the number of forecasts the batch promoted to real transactions, which the undo turns
 	// back into the forecasts they were (M4-S7).
 	Demote int
+	// PlansRemoved is the number of installment plans the import created from a line's marker that the
+	// undo removes with their forecasts (the ones that kept a real installment elsewhere stay).
+	PlansRemoved int
 	// Unlink is the number of earlier transactions the batch linked as a transfer, which the undo
 	// returns to their previous form.
 	Unlink int
@@ -80,6 +83,8 @@ type UndoResult struct {
 	// Demoted is how many promoted forecasts went back to being forecasts.
 	Demoted  int
 	Unlinked int
+	// PlansRemoved is how many plans the import created that went away with it.
+	PlansRemoved int
 	// LeftAsIs is the number of linked transfers changed since the link, left untouched.
 	LeftAsIs int
 }
@@ -161,6 +166,9 @@ func UndoImport(ctx context.Context, conn TxBeginner, batchID int64, confirm boo
 				return err
 			}
 		}
+		if err := removeCreatedPlans(ctx, tx, batchID); err != nil {
+			return err
+		}
 		for _, r := range p.revert {
 			if err := db.UpdateSplitAccountAmount(ctx, tx, r.splitID, r.account, r.amount, true); err != nil {
 				return err
@@ -201,7 +209,7 @@ func UndoImport(ctx context.Context, conn TxBeginner, batchID int64, confirm boo
 				return ErrUndoIntegrity.With("issue", i.Code, "id", i.ID)
 			}
 		}
-		res = UndoResult{Deleted: len(p.created) - len(p.promoted), Demoted: len(p.promoted), Unlinked: len(p.revert), LeftAsIs: p.LinkChanged}
+		res = UndoResult{Deleted: len(p.created) - len(p.promoted), Demoted: len(p.promoted), PlansRemoved: p.PlansRemoved, Unlinked: len(p.revert), LeftAsIs: p.LinkChanged}
 		return nil
 	})
 	if err != nil {
@@ -250,6 +258,9 @@ func planUndo(ctx context.Context, q db.Querier, batchID int64) (undoPlan, error
 	}
 	p.Demote = len(p.promoted)
 	p.Delete = len(p.created) - p.Demote
+	if p.PlansRemoved, err = countRemovablePlans(ctx, q, batchID, p.created); err != nil {
+		return undoPlan{}, err
+	}
 	for _, id := range p.created {
 		if err := p.inspectCreated(ctx, q, id, byTx); err != nil {
 			return undoPlan{}, err
@@ -326,6 +337,14 @@ func (p *undoPlan) inspectCreated(ctx context.Context, q db.Querier, id int64, b
 	}
 	// The payee the import itself assigned (l.AssignedPayeeID, 0 when none) is not an edit; any
 	// other payee, or the removal of that one, is.
+	// A discount the import recorded for an installment plan, and a forecast it promoted, have the
+	// plan's or the schedule's own Expenses account, not the root: that is not an edit.
+	planID, no, err := db.TransactionPlan(ctx, q, id)
+	if err != nil {
+		return err
+	}
+	_, promoted := p.promoted[id]
+	ownCounterpart := promoted || (planID != 0 && no == 0)
 	edited := t.Date != l.Date || deref(t.Time) != l.Time || t.Description != l.Description ||
 		derefID(t.PayeeID) != l.AssignedPayeeID || t.Notes != "" || t.Status != StatusPosted || len(splits) != 2
 	if !edited {
@@ -347,7 +366,7 @@ func (p *undoPlan) inspectCreated(ctx context.Context, q db.Querier, id int64, b
 				// counted as transferred
 			default:
 				// An Income/Expenses part on a line the import made a transfer is a change too.
-				edited = edited || cp != 0 || s.AccountID != root
+				edited = edited || cp != 0 || (!ownCounterpart && s.AccountID != root)
 			}
 		}
 	}

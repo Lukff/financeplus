@@ -128,6 +128,12 @@ type PlannedLine struct {
 	// installment still to come); nil when none. Committing replaces the forecast only when the caller
 	// says so (WithForecasts): nothing merges silently.
 	Forecast *ForecastMatch
+	// PlanOffer is set for a card purchase that carries an installment marker and matches no forecast:
+	// the review may create the installment plan from it (WithNewPlans).
+	PlanOffer *InstallmentOffer
+	// Discount is set for a credit "Desconto Antecipação <loja>" that could belong to installment plans
+	// of the card (WithDiscounts); nil when none fits and the line stays an ordinary credit.
+	Discount *DiscountMatch
 }
 
 // PayeeChoice is what the user decided for the payee of a line that is created. A PayeeID names an
@@ -150,6 +156,8 @@ type CommitOption func(*commitOptions)
 
 type commitOptions struct {
 	forecasts    map[int]int64
+	newPlans     map[int]bool
+	discounts    map[int]int64
 	payees       PayeeChoices
 	tags         TagChoices
 	counterparts CounterpartChoices
@@ -294,6 +302,9 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 	if err := matchForecasts(ctx, q, in.AccountID, p.Lines); err != nil {
 		return ImportPlan{}, err
 	}
+	if err := offerInstallments(ctx, q, in.AccountID, p.Lines); err != nil {
+		return ImportPlan{}, err
+	}
 	for _, l := range p.Lines {
 		switch l.Status {
 		case StatusNew:
@@ -371,6 +382,16 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 			return CommitResult{}, ErrForecastNotAMatch.With("line", idx+1, "other_line", other+1, "transaction_id", fid)
 		}
 		usedForecast[fid] = idx
+	}
+	for idx := range o.newPlans {
+		if idx < 0 || idx >= len(plan.Lines) {
+			return CommitResult{}, ErrInvalidDecision.With("line", idx+1, "status", "", "action", "plan")
+		}
+	}
+	for idx := range o.discounts {
+		if idx < 0 || idx >= len(plan.Lines) {
+			return CommitResult{}, ErrInvalidDecision.With("line", idx+1, "status", "", "action", "discount")
+		}
 	}
 	in := plan.Input
 	var res CommitResult
@@ -464,6 +485,25 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				}
 				res.TransactionIDs = append(res.TransactionIDs, id)
 				row.Outcome, row.TransactionID, row.AssignedCounterpartAccountID = db.ImportCreated, id, cp
+			case o.discounts[i] != 0:
+				pid := o.discounts[i]
+				if !proposesPlan(fresh.Lines[i].Discount, pid) {
+					return ErrDiscountNotAMatch.With("line", i+1, "plan_id", pid)
+				}
+				d, err := w.PostDiscount(res.BatchID, in.AccountID, pid, l.Line.Date, l.Line.Time, l.Line.Amount, l.Line.Description)
+				if err != nil {
+					return err
+				}
+				res.TransactionIDs = append(res.TransactionIDs, d.TransactionID)
+				row.Outcome, row.TransactionID, row.AssignedPayeeID = db.ImportCreated, d.TransactionID, d.PayeeID
+				lineID, err := db.InsertImportLine(ctx, tx, row)
+				if err != nil {
+					return err
+				}
+				if err := db.InsertImportLineTags(ctx, tx, lineID, d.TagIDs); err != nil {
+					return err
+				}
+				continue
 			case o.forecasts[i] != 0:
 				fid := o.forecasts[i]
 				if !proposes(fresh.Lines[i].Forecast, fid) {
@@ -529,6 +569,17 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				})
 				if err != nil {
 					return err
+				}
+				if o.newPlans[i] {
+					if fresh.Lines[i].PlanOffer == nil {
+						return ErrPlanNotOffered.With("line", i+1)
+					}
+					if _, err := w.PlanFromImportedLine(res.BatchID, id); err != nil {
+						if e, ok := errs.As(err); ok {
+							return e.With("line", i+1)
+						}
+						return err
+					}
 				}
 				res.TransactionIDs = append(res.TransactionIDs, id)
 				row.Outcome, row.TransactionID = db.ImportCreated, id

@@ -641,7 +641,10 @@ type GroupInstallmentsInput struct {
 	Total int64
 	// CreateRemaining adds the missing installments as forecasts (needs the card's cycle).
 	CreateRemaining bool
-	Today           string
+	// OnlyAfter makes CreateRemaining add only the installments after the last one given, each worth
+	// the last one's amount (a purchase the user joined halfway: the earlier ones were never recorded).
+	OnlyAfter bool
+	Today     string
 }
 
 type groupItem struct {
@@ -662,6 +665,20 @@ func GroupAsInstallments(ctx context.Context, conn TxBeginner, in GroupInstallme
 	}
 	var planID int64
 	err := inTx(ctx, conn, func(tx *sql.Tx) error {
+		var err error
+		planID, err = groupInTx(ctx, tx, in)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return planID, nil
+}
+
+// groupInTx is GroupAsInstallments inside a transaction that is already open.
+func groupInTx(ctx context.Context, tx *sql.Tx, in GroupInstallmentsInput) (int64, error) {
+	var planID int64
+	err := func() error {
 		var (
 			cardID    int64
 			expenseID int64
@@ -821,8 +838,14 @@ func GroupAsInstallments(ctx context.Context, conn TxBeginner, in GroupInstallme
 		}
 		if in.CreateRemaining {
 			var open []int
+			last := 0
+			for _, n := range numbers {
+				if n > last {
+					last = n
+				}
+			}
 			for n := 1; n <= count; n++ {
-				if !have[n] {
+				if !have[n] && (!in.OnlyAfter || n > last) {
 					open = append(open, n)
 				}
 			}
@@ -841,6 +864,9 @@ func GroupAsInstallments(ctx context.Context, conn TxBeginner, in GroupInstallme
 					return err
 				}
 				remaining := total - sum
+				if in.OnlyAfter {
+					remaining = items[len(items)-1].amount * int64(len(open))
+				}
 				if remaining < int64(len(open)) {
 					return ErrInstallmentAmount.With("total", total)
 				}
@@ -859,7 +885,7 @@ func GroupAsInstallments(ctx context.Context, conn TxBeginner, in GroupInstallme
 		}
 		planID = plan.ID
 		return nil
-	})
+	}()
 	if err != nil {
 		return 0, err
 	}
