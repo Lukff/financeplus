@@ -1063,6 +1063,19 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
   - **Out of scope:** any other schedule behavior; adding holidays back as an optional extra later
     (it can return as an idea if a real need appears).
 
+- **T6: Show which schedule a transaction belongs to (requested 27/10/2026; to be detailed before it
+  starts).** A transaction knows its schedule (`transactions.schedule_id`, set when a schedule
+  realizes a forecast, when a suggestion is turned into a schedule and links the old charges, and
+  when an import promotes a forecast), and `RegisterService` already returns `scheduleId` on every
+  row, but no screen shows it: only the Previstos list uses it, for its actions. So "Criar
+  agendamento" from a suggestion says it links the past charges to the schedule and the user cannot
+  see that link anywhere. Wanted: a mark on the register row (for example a small "Agendado" badge
+  with the schedule's name, like the installment badge) and the same information in the transaction
+  details, opening the schedule when clicked. To decide when detailing: the badge text, whether a
+  click goes to the schedule in Agendados or opens its edit dialog, whether the register can be
+  filtered by schedule, and what shows when the schedule was deleted (the link is removed, the
+  transaction stays). Found while validating M4-S8 in the real window.
+
 ---
 
 ## Ideas (not committed)
@@ -1174,3 +1187,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 27/10/2026 | **T4 noted (Previstos default to one month).** Recorded in Technical tasks after the real-window validation showed 12 forecasts of one schedule filling the register. | Docs only; nothing built. |
 | 27/10/2026 | **T5 noted (weekend-only adjustment, holidays dropped).** Decision after the real-window validation of M4 and a survey of GnuCash, Actual Budget, Firefly III and ZeroSum (option B). Recorded in Technical tasks with its scope. | Docs only; nothing built. |
 | 27/10/2026 | **T5 done: schedules adjust for weekends only, holidays removed (not yet checked in the real window).** `internal/schedule/businessday` (`IsBusinessDay`, `Adjust`) replaces `internal/schedule/holidays`; `bookkeeping` generates and previews occurrences without a calendar; `HolidayService`, `db/holidays.go`, `bookkeeping/holidays.go` and the Carnival setting are gone; migration `00019` drops the `holidays` table and `meta.carnival_holidays`; the schedule form's label is now "Quando cair em fim de semana". Frontend: Feriados card, `HolidaySettings`, `lib/holidays`, the holiday mock and messages removed; `lib/businessday.ts` is the mock's adjustment; Configurações is back to one column. | Go tests (`businessday` table including a holiday on a Friday that no longer moves, migration test from version 18 with a holiday and the Carnival setting, the schedule suites unchanged and green), Vitest (314), `task check`, Playwright (214). Not checked: the real Wails window, and a ledger carrying holidays opening with the migration there. Forecasts already generated keep their dates; they change only when their schedule is regenerated. |
+| 27/10/2026 | **T6 noted (show the schedule of a transaction).** Recorded in Technical tasks: the link to the schedule exists in the data and the service, but no screen shows it. | Docs only; nothing built. |
