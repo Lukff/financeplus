@@ -113,6 +113,18 @@
     }
   }
 
+  // The accounts may arrive after the form opened (the list loads in the background): the account a
+  // side needs but has none yet takes the first one, as the select already shows it.
+  $effect(() => {
+    if (!open || real.length === 0) return;
+    const first = real[0].value;
+    untrack(() => {
+      const known = (id: number) => real.some((o) => o.value === id);
+      if (kind !== "income" && !known(fromId)) fromId = first;
+      if (kind !== "expense" && !known(toId)) toId = kind === "income" ? first : (real.find((o) => o.value !== fromId)?.value ?? 0);
+    });
+  });
+
   function pickKind(next: Kind) {
     kind = next;
     tagIds = next === "transfer" ? [] : tagIds;
