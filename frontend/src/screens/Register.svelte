@@ -1051,6 +1051,9 @@
     cursor: pointer;
   }
   .upcoming ul {
+    /* A long list of forecasts scrolls inside its box instead of taking the whole screen. */
+    max-height: 30vh;
+    overflow-y: auto;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -1121,7 +1124,8 @@
   }
   .scroller {
     flex: 1;
-    min-height: 0;
+    /* Whatever else the screen holds (forecasts, filters), the entries keep room to be seen: a few rows at least. */
+    min-height: calc(var(--size-control-sm) + 6 * 32px);
     overflow: auto;
     padding: 0;
     --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;

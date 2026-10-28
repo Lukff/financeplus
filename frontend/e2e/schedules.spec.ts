@@ -115,6 +115,8 @@ test("realizing a forecast posts it with the real amount and removes it from the
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByTestId("upcoming").getByTestId("upcoming-row")).toHaveCount(12);
+  // Even open, the forecasts scroll inside their box and never push the real entries out of sight.
+  await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toBeInViewport();
   await toggle.click();
   await expect(page.getByTestId("upcoming-row")).toHaveCount(0);
 });
