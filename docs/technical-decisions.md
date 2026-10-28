@@ -1131,26 +1131,23 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
 - **Business-day adjustment** per scheduled transaction: `none` | `previous` | `next`. Applied
   after the rule generates the nominal date. The nominal date is kept so that the next
   occurrence is computed from the rule, not from the adjusted date.
-- **Holiday calendar** in `internal/schedule/holidays`: Brazilian national holidays computed in
-  Go, fixed dates plus Easter-based ones (Carnival Monday/Tuesday, Good Friday, Corpus Christi),
-  plus a user-maintained `holidays` table for local/state holidays. Treatment of Carnival
-  (optional point holiday) is a user setting.
+- **Weekends only (T5, replaces the holiday calendar of M4-S5):** a nominal date that is a Saturday
+  or Sunday is adjusted; holidays are not considered. GnuCash, Actual Budget and Firefly III offer
+  the same weekend rule and none handles holidays, which are regional and need yearly upkeep.
 - **As built (M4-S4):** `Rule{Day, Month, Start, Until, Count}`; interval parts take an
   **anchor** (the last occurrence, both directions on the grid; empty means "after the period's
   start", or `Start` when set); `Start` is inclusive and `Count` is numbered from it; dates are
   `YYYY-MM-DD` strings; weekdays are 1 = Sunday ... 7 = Saturday as in `finances-core`; day 0 and
   occurrence numbers outside -4..4 are refused (the old regexes let day 0 through).
-- **As built (M4-S5):** `holidays.National(year, carnival)` (fixed dates plus Good Friday and Corpus
-  Christi from `Easter(year)`; Consciência Negra from 2024; Carnival Monday and Tuesday are listed as
-  optional), `Calendar{Carnival, User}` (`IsBusinessDay`, `Adjust(nominal, none|previous|next)`), the
-  `holidays` table (a yearly holiday keeps only its month and day; a duplicate is refused in
-  `bookkeeping`, with unique indexes as the second line) and the Carnival setting in
-  `meta.carnival_holidays` (off by default, travels with the ledger). The frontend names national
-  holidays by `key` (`holiday_*` messages).
+- **As built (T5):** `internal/schedule/businessday` (`IsBusinessDay`, `Adjust(nominal,
+  none|previous|next)`; pure functions, no calendar). The holidays package, its `holidays` table, the
+  Carnival setting (`meta.carnival_holidays`) and `HolidayService` are gone: migration `00019` drops
+  the table and the setting, and the adjustment each schedule stores does not change. The frontend
+  port is `lib/businessday.ts`.
 - **Tests:** the full `finances-core` scheduler test catalog (every day, lists of days,
   negative days, weekdays, nth/last weekday, month lists, month intervals with reference date,
   duplicates) is ported to table-driven Go tests before the implementation, plus new cases for
-  business-day adjustment and holidays.
+  business-day adjustment.
 
 ## Recurrence detection *(Built in M4-S8)*
 
@@ -1476,3 +1473,4 @@ daily backups in M3.
 | 27/10/2026 | **Import matches forecasts (M4-S7):** lines are proposed a forecast (`importers/forecast_match.go`), promoted on commit and demoted on undo (`import_promotions`, migration `00017`); overdue forecasts are only listed. | Nothing merges without the user's choice; low-confidence matches start as "create new". |
 | 27/10/2026 | **Import creates plans and joins discounts (M4-S7):** `importers/installment_offers.go` (`PlanOffer`, `Discount`, `WithNewPlans`, `WithDiscounts`), `bookkeeping.ImportWriter.PlanFromImportedLine` / `PostDiscount`, migration `00018` (`import_created_plans`); the undo removes a created plan that kept only forecasts. | A plan started halfway has forecasts only after the line's number; a discount is a credit against the plan's Expenses account, like the one of "Antecipar parcelas". |
 | 27/10/2026 | **Design system snapshot changed (deliberate):** `.fp-segment button` in `frontend/src/lib/design/bundle.css` now has `min-height: 36px` with padding, line height and balanced wrapping instead of a fixed `height: 36px`, so a long option no longer spills out of its button. Screen-level: months and weekdays of the schedule form are round toggle buttons (`aria-pressed`, three-letter label, full name as accessible name), and a segmented group with `wrap` flows whole options to the next row. | Found in the real window (M4 validation). Related review: T3 in `backlog.md`. |
+| 27/10/2026 | **Holidays removed (T5):** schedules adjust for weekends only. `internal/schedule/businessday` replaces `internal/schedule/holidays`; migration `00019` drops the `holidays` table and the Carnival setting; `HolidayService`, the Feriados card of Configurações and its mock are gone. The M4-S5 "Holiday calendar" and "As built (M4-S5)" notes are replaced above. | Decided after the real-window validation and a look at GnuCash, Actual Budget and Firefly III. |

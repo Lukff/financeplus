@@ -4,7 +4,7 @@
 // lives in ./accounts; this file only needs the hooks below.
 
 import { detect, type Txn } from "../lib/detect";
-import { adjustDate, type HolidayCalendar } from "../lib/holidays";
+import { adjustDate } from "../lib/businessday";
 import { addDaysIso, between, ruleError, type Rule } from "../lib/recurrence";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
 
@@ -42,7 +42,6 @@ export interface ScheduleDeps {
   entryTagIds: (kind: string, ids: number[]) => number[];
   resolvePayee: (input: { payeeId?: number | null; payeeName?: string }) => number | undefined;
   payeeName: (id: number) => string;
-  calendar: () => HolidayCalendar;
   fail: (code: string, params?: Record<string, unknown>) => never;
   ok: <T>(value: T) => Promise<T>;
 }
@@ -153,7 +152,7 @@ export function createScheduleBackend(d: ScheduleDeps) {
     const have = new Set(occurrences(s.id).map((t) => t.scheduleNominal));
     for (const nominal of between(s.rule, from, h)) {
       if (skipSet().has(skipKey(s.id, nominal)) || have.has(nominal)) continue;
-      post(s, nominal, adjustDate(d.calendar(), nominal, s.adjust));
+      post(s, nominal, adjustDate(nominal, s.adjust));
     }
     s.generatedThrough = h;
   }
@@ -269,7 +268,7 @@ export function createScheduleBackend(d: ScheduleDeps) {
       }
       return ok(
         nominals.slice(0, n || 6).map((nominal) => {
-          const date = adjustDate(d.calendar(), nominal, adjust as Adjust);
+          const date = adjustDate(nominal, adjust as Adjust);
           return { nominal, date, adjusted: date !== nominal };
         }),
       );

@@ -3,7 +3,6 @@
 
 import { addDays, addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
 import { foldName } from "../lib/payees";
-import { createHolidayBackend } from "./holidays";
 import { createInstallmentBackend } from "./installments";
 import { createScheduleBackend } from "./schedules";
 import { createPayeeBackend, type PayeeInput } from "./payees";
@@ -534,8 +533,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     fail, ok,
   });
   const { InstallmentService } = installments;
-  const holidays = createHolidayBackend(ledgerId, fail, ok, () => todayIso());
-  const { HolidayService } = holidays;
   const schedules = createScheduleBackend({
     ledgerId, accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(),
     newTxId: () => entrySeq++, mkSplit, apply, today: () => todayIso(),
@@ -546,7 +543,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     entryTagIds: (kind, ids) => entryTagIds(kind, ids),
     resolvePayee: (input) => payees.resolve(input as never),
     payeeName: (id) => payees.ref(id)?.name ?? "",
-    calendar: () => holidays.calendar(),
     fail, ok,
   });
   const { ScheduleService } = schedules;
@@ -1568,5 +1564,5 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  return { AccountService, BatchService, CardService, EntryService, HolidayService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  return { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

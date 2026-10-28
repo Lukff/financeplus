@@ -25,7 +25,7 @@ async function newSchedule(page: Page, name: string, digits: string, opts: { adj
   if (opts.unknown) await dialog.getByRole("button", { name: "ainda não sei" }).click();
   else await dialog.getByLabel("Valor", { exact: true }).fill(digits);
   if (opts.days) await dialog.getByLabel("Dia do mês").fill(opts.days);
-  if (opts.adjust) await dialog.getByLabel("Quando cair em fim de semana ou feriado").selectOption({ label: opts.adjust });
+  if (opts.adjust) await dialog.getByLabel("Quando cair em fim de semana").selectOption({ label: opts.adjust });
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 }
@@ -45,7 +45,7 @@ test("a monthly rent is built with a form, previewed with the business-day adjus
   await dialog.getByLabel("Nome", { exact: true }).fill("Aluguel");
   await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
   await dialog.getByLabel("Valor", { exact: true }).fill("150000");
-  await dialog.getByLabel("Quando cair em fim de semana ou feriado").selectOption({ label: rentAdjust });
+  await dialog.getByLabel("Quando cair em fim de semana").selectOption({ label: rentAdjust });
 
   // The next six dates, the first two moved off their Sundays.
   const preview = dialog.getByTestId("sched-preview");

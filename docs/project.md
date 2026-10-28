@@ -199,8 +199,9 @@ removed later from the account (M2-S14).
   - restricted to some months (February and April) or every N months (quarterly, every 2
     years), anchored to a reference date.
 - **Business-day adjustment**, per recurrence: keep the date, move to the **previous** or
-  to the **next business day** when it falls on a weekend or holiday (bill due dates, salary).
-  National holidays are built in; the user can add local ones.
+  to the **next business day** when it falls on a weekend (bill due dates, salary). Business days
+  are Monday to Friday; holidays are not considered (they vary by city and state, and no built-in
+  list could stay right; decided in T5).
 - **Estimated or unknown amounts:** a forecast can have an estimated amount (variable bills
   like electricity) or no amount yet. The real value comes from the import or manual entry.
 - **Detection from history:** the app spots repeated charges (subscriptions, bills, salary)

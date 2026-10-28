@@ -728,7 +728,7 @@ across two cards.
 
 ---
 
-### M4-S5: Holiday calendar and business-day adjustment
+### M4-S5: Holiday calendar and business-day adjustment *(holidays removed in T5, 27/10/2026: weekend-only adjustment; the checked items below describe what was built then)*
 
 **As** the user, **I want** bills and salary to move to a business day when they fall on a weekend
 or holiday, **so that** forecasts land on the real date.
@@ -1031,8 +1031,8 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
   forecast generation itself (12 months, `ScheduleHorizonMonths`) does not change; this is only
   what the screen shows. Keeps the collapse toggle and the list's minimum height already built.
 
-- **T5: Schedules adjust for weekends only; drop the holidays feature (decided 27/10/2026; not
-  started).** After validating M4 in the real window the user did not like the holidays feature
+- **T5: Schedules adjust for weekends only; drop the holidays feature (decided and done
+  27/10/2026).** After validating M4 in the real window the user did not like the holidays feature
   (the Configurações card, the custom holiday list, the Carnival switch). A short survey of GnuCash,
   Actual Budget, Firefly III and ZeroSum showed that they offer only a weekend rule (keep, previous
   weekday, next weekday) and none of them handles holidays (regional, needs yearly upkeep). Decision:
@@ -1173,3 +1173,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 27/10/2026 | **T3 noted (layout abstractions review).** Recorded in Technical tasks after the empty state of Agendados, Sugestões and Faturas was found off-center in the real window; the three cases themselves were fixed. | Docs only; nothing built. |
 | 27/10/2026 | **T4 noted (Previstos default to one month).** Recorded in Technical tasks after the real-window validation showed 12 forecasts of one schedule filling the register. | Docs only; nothing built. |
 | 27/10/2026 | **T5 noted (weekend-only adjustment, holidays dropped).** Decision after the real-window validation of M4 and a survey of GnuCash, Actual Budget, Firefly III and ZeroSum (option B). Recorded in Technical tasks with its scope. | Docs only; nothing built. |
+| 27/10/2026 | **T5 done: schedules adjust for weekends only, holidays removed (not yet checked in the real window).** `internal/schedule/businessday` (`IsBusinessDay`, `Adjust`) replaces `internal/schedule/holidays`; `bookkeeping` generates and previews occurrences without a calendar; `HolidayService`, `db/holidays.go`, `bookkeeping/holidays.go` and the Carnival setting are gone; migration `00019` drops the `holidays` table and `meta.carnival_holidays`; the schedule form's label is now "Quando cair em fim de semana". Frontend: Feriados card, `HolidaySettings`, `lib/holidays`, the holiday mock and messages removed; `lib/businessday.ts` is the mock's adjustment; Configurações is back to one column. | Go tests (`businessday` table including a holiday on a Friday that no longer moves, migration test from version 18 with a holiday and the Carnival setting, the schedule suites unchanged and green), Vitest (314), `task check`, Playwright (214). Not checked: the real Wails window, and a ledger carrying holidays opening with the migration there. Forecasts already generated keep their dates; they change only when their schedule is regenerated. |
