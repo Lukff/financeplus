@@ -98,7 +98,7 @@
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 
   {#if searched && found.length === 0}
-    <div class="fp-card center"><EmptyState icon={Lightbulb} tone="neutral" title={m.sugg_empty()} /></div>
+    <div class="center"><EmptyState icon={Lightbulb} tone="neutral" title={m.sugg_empty()} /></div>
   {:else}
     <ul class="list">
       {#each found as s (s.key)}
