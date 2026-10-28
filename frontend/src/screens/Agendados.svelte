@@ -135,7 +135,7 @@
   {#if tab === "suggestions"}
     <ScheduleSuggestions oncount={(n) => suggestionState.set(n)} />
   {:else if loaded && schedules.length === 0}
-    <div class="fp-card">
+    <div class="fp-card center">
       <EmptyState
         icon={CalendarClock}
         title={m.sched_empty_title()}
@@ -224,6 +224,10 @@
 />
 
 <style>
+  .center {
+    display: flex;
+    justify-content: center;
+  }
   .screen {
     display: flex;
     flex-direction: column;

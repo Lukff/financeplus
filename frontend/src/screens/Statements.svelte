@@ -254,12 +254,14 @@
   {/if}
 
   {#if missingCycle}
-    <EmptyState
-      icon={CreditCard}
-      title={m.cards_missing_title()}
-      text={m.error_card_cycle_missing()}
-      actions={[{ label: m.cards_set_days(), variant: "primary", onclick: () => (daysOpen = true) }]}
-    />
+    <div class="fp-card center">
+      <EmptyState
+        icon={CreditCard}
+        title={m.cards_missing_title()}
+        text={m.error_card_cycle_missing()}
+        actions={[{ label: m.cards_set_days(), variant: "primary", onclick: () => (daysOpen = true) }]}
+      />
+    </div>
   {:else if view}
     <div class="lists">
       <h2 class="text-title-3">{m.cards_open_title()}</h2>
@@ -287,6 +289,10 @@
 <CardDaysDialog bind:open={daysOpen} {accountId} closingDay={view?.closingDay ?? account?.closingDay ?? 0} dueDay={view?.dueDay ?? account?.dueDay ?? 0} onsaved={load} />
 
 <style>
+  .center {
+    display: flex;
+    justify-content: center;
+  }
   .screen {
     display: flex;
     flex-direction: column;
