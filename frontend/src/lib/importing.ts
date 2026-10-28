@@ -534,3 +534,37 @@ export function undoState(p: { blocked: boolean; needsConfirmation: boolean }, a
   if (p.blocked) return { allowed: false, confirm: false };
   return { allowed: !p.needsConfirmation || acknowledged, confirm: p.needsConfirmation && acknowledged };
 }
+
+// ---------- forecasts (M4-S7) ----------
+
+/**
+ * Which forecast each line replaces: a line that seems to be one gets it by default only when the
+ * match is sure (high confidence, no equal alternatives); anything else starts as "create new" (0),
+ * which the user can change. Nothing merges unless it is sent.
+ */
+export function initialForecastChoices(
+  lines: readonly { index: number; forecast?: { best: { transactionId: number }; alternatives?: unknown[] | null; confidence: string } | null }[],
+): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const l of lines) {
+    const f = l.forecast;
+    if (f && f.confidence === "high" && !(f.alternatives?.length ?? 0)) out[l.index] = f.best.transactionId;
+  }
+  return out;
+}
+
+/** The forecast decisions to send: only for lines that will be created, not turned into a transfer. */
+export function forecastsFor(
+  lines: readonly Pick<ImportPlanLine, "index">[],
+  actions: Record<number, LineAction>,
+  choices: Record<number, number>,
+  counterparts: Record<number, number>,
+): { index: number; transactionId: number }[] {
+  const out: { index: number; transactionId: number }[] = [];
+  for (const { index } of lines) {
+    if (actions[index] === "create" && !isTransfer(counterparts, index) && choices[index]) {
+      out.push({ index, transactionId: choices[index] });
+    }
+  }
+  return out;
+}

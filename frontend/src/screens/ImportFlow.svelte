@@ -10,7 +10,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
   import { suggestionState } from "$lib/suggestions.svelte";
-  import type { ImportFile, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
+  import type { ImportFile, ImportForecastCandidate, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
@@ -32,6 +32,8 @@
     historyPath,
     initialPayeeChoices,
     initialTagChoices,
+    initialForecastChoices,
+    forecastsFor,
     isIncluded,
     isTransfer,
     kindMatches,
@@ -120,6 +122,8 @@
   let editingTags = $state<number | null>(null);
   /** The lines the user said are transfers with another of their own accounts: line index -> that account. */
   let counterparts = $state.raw<Record<number, number>>({});
+  /** The forecast each line replaces (0: a new transaction is created), by line index. */
+  let forecastChoices = $state.raw<Record<number, number>>({});
   /** The line whose other account is being chosen (one at a time). */
   let editingCounterpart = $state<number | null>(null);
   /** What the rules and the history propose after the user changed a line's payee (SuggestLine); the plan's otherwise. */
@@ -155,6 +159,7 @@
     tagChoices = {};
     editingTags = null;
     counterparts = {};
+    forecastChoices = {};
     editingCounterpart = null;
     resetCategories();
     accountId = 0;
@@ -260,6 +265,7 @@
       tagChoices = initialTagChoices(result.lines ?? []);
       editingTags = null;
       counterparts = {};
+      forecastChoices = initialForecastChoices(result.lines ?? []);
       editingCounterpart = null;
       resetCategories();
       tagState.refresh().catch(() => {});
@@ -282,6 +288,21 @@
   const summary = $derived(summarize(lines, actions, counterparts));
   const targetName = $derived(chosen ? displayName(chosen) : "");
   const nothing = $derived(summary.create + summary.link === 0);
+  const replacing = $derived(forecastsFor(lines, actions, forecastChoices, counterparts).length);
+
+  function forecastName(c: { payee: string; description: string }): string {
+    return c.payee || c.description;
+  }
+
+  function forecastLabel(c: ImportForecastCandidate): string {
+    const amount = c.amount === null ? m.imp_forecast_unknown_amount() : (c.estimated ? "~" : "") + formatBRL(c.amount);
+    const base = m.imp_forecast_label({ name: forecastName(c), date: formatDate(c.date), amount });
+    return c.installmentNo > 0 ? `${base} · ${m.imp_forecast_installment({ no: String(c.installmentNo), count: String(c.installmentCount) })}` : base;
+  }
+
+  function chooseForecast(index: number, transactionId: number) {
+    forecastChoices = { ...forecastChoices, [index]: transactionId };
+  }
 
   const filters = $derived.by(() => {
     const c = plan?.counts;
@@ -605,6 +626,7 @@
         payees: payeesFor(lines, actions, payeeChoices, counterparts),
         tags: tagsFor(lines, actions, tagChoices, counterparts),
         counterparts: counterpartsFor(lines, actions, counterparts),
+        forecasts: forecastsFor(lines, actions, forecastChoices, counterparts),
       });
       const n = result.created;
       toasts.push({
@@ -741,6 +763,9 @@
           {summary.transfer === 1 ? m.imp_sum_transfer_one() : m.imp_sum_transfer({ count: count.format(summary.transfer) })}
         </p>
       {/if}
+      {#if replacing > 0}
+        <p class="fp-muted line" data-testid="sum-forecast">{replacing === 1 ? m.imp_sum_forecast_one() : m.imp_sum_forecast({ count: String(replacing) })}</p>
+      {/if}
       {#if summary.link > 0}
         <p class="fp-muted line" data-testid="sum-linked">{summary.link === 1 ? m.imp_sum_linked_one() : m.imp_sum_linked({ count: String(summary.link) })}</p>
       {/if}
@@ -758,6 +783,20 @@
             })}
           </p>
         {/if}
+      {/if}
+      {#if (plan.overdueForecasts ?? []).length > 0}
+        <div class="note note--info" role="status" data-testid="overdue-forecasts">
+          <Info class="fp-ico" aria-hidden="true" />
+          <div>
+            <p><strong>{m.imp_overdue_title()}</strong></p>
+            <p>{m.imp_overdue_text()}</p>
+            <ul>
+              {#each plan.overdueForecasts ?? [] as c (c.transactionId)}
+                <li data-testid="overdue-forecast">{forecastLabel(c)} <span class="fp-badge fp-badge--negative">{m.sched_overdue()}</span></li>
+              {/each}
+            </ul>
+          </div>
+        </div>
       {/if}
       {#if plan.sameFileBatchId > 0}
         <div class="note note--info" role="status" data-testid="same-file">
@@ -906,6 +945,24 @@
                   </span>
                   {#if isTransfer(counterparts, line.index)}<span class="fp-muted hint">{m.imp_counterpart_hint()}</span>{/if}
                 {:else if action === "create"}
+                  {#if line.forecast}
+                    {@const f = line.forecast}
+                    <span class="forecast" role="group" aria-label={m.imp_forecast_group()} data-testid="forecast-offer">
+                      <span class="fp-muted">{m.imp_forecast_looks_like()}</span>
+                      {#each [f.best, ...(f.alternatives ?? [])] as c (c.transactionId)}
+                        <label class="fp-check">
+                          <input type="radio" name="forecast-{line.index}" checked={forecastChoices[line.index] === c.transactionId} onchange={() => chooseForecast(line.index, c.transactionId)} />
+                          {m.imp_forecast_use()}: {forecastLabel(c)}
+                        </label>
+                      {/each}
+                      <label class="fp-check">
+                        <input type="radio" name="forecast-{line.index}" checked={!forecastChoices[line.index]} onchange={() => chooseForecast(line.index, 0)} />
+                        {m.imp_forecast_create_new()}
+                      </label>
+                      {#if f.anticipated}<span class="fp-badge fp-badge--info">{m.imp_forecast_anticipated()}</span>{/if}
+                      {#if f.confidence !== "high"}<span class="fp-muted">{m.imp_forecast_low()}</span>{/if}
+                    </span>
+                  {/if}
                   {@const choice = payeeChoices[line.index]}
                   {@const kind = payeeKind(line.payee, choice)}
                   {@const chosenTags = tagChoices[line.index] ?? []}

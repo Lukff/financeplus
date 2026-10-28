@@ -1667,5 +1667,22 @@
   "sugg_toast_restored": "Sugestão de volta.",
   "sugg_import_found": "{count} repetições encontradas no seu histórico.",
   "sugg_import_see": "Ver sugestões",
-  "error_suggestion_not_dismissed": "Essa sugestão não está entre as ignoradas."
+  "error_suggestion_not_dismissed": "Essa sugestão não está entre as ignoradas.",
+  "imp_forecast_looks_like": "Parece ser:",
+  "imp_forecast_use": "Usar a previsão",
+  "imp_forecast_create_new": "Criar nova",
+  "imp_forecast_label": "{name} · {date} · {amount}",
+  "imp_forecast_installment": "parcela {no} de {count}",
+  "imp_forecast_anticipated": "Antecipada",
+  "imp_forecast_low": "confiança baixa",
+  "imp_forecast_unknown_amount": "valor a definir",
+  "imp_forecast_group": "Previsão que esta linha pode substituir",
+  "imp_overdue_title": "Previsões atrasadas",
+  "imp_overdue_text": "Estas previsões eram para antes do fim deste extrato e nada nele parece ser elas. Elas continuam atrasadas; nada é apagado.",
+  "imp_sum_forecast_one": "1 linha vai substituir uma previsão",
+  "imp_sum_forecast": "{count} linhas vão substituir previsões",
+  "imp_undo_demote_one": "1 lançamento volta a ser a previsão que era",
+  "imp_undo_demote": "{count} lançamentos voltam a ser as previsões que eram",
+  "error_import_forecast_not_a_match": "Essa previsão não é uma das propostas para a linha, ou já serve a outra linha. Revise a escolha.",
+  "error_import_forecast_mismatch": "Essa previsão não combina com a linha (conta ou sentido diferentes). Crie um lançamento novo."
 }

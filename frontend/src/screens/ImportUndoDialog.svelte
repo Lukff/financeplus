@@ -103,10 +103,13 @@
       {:else}
         <ul class="effects">
           <li data-testid="undo-delete">
-            {preview.delete === 0 && preview.unlink === 0
+            {preview.delete === 0 && preview.unlink === 0 && preview.demote === 0
               ? m.imp_undo_nothing()
               : plural(preview.delete, m.imp_undo_delete_one, m.imp_undo_delete)}
           </li>
+          {#if preview.demote > 0}
+            <li data-testid="undo-demote">{plural(preview.demote, m.imp_undo_demote_one, m.imp_undo_demote)}</li>
+          {/if}
           {#if preview.unlink > 0}
             <li data-testid="undo-unlink">{plural(preview.unlink, m.imp_undo_unlink_one, m.imp_undo_unlink)}</li>
           {/if}

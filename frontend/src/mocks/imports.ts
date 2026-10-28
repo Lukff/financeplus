@@ -338,6 +338,21 @@ interface StoredLine {
   link?: LinkRecord;
 }
 
+/** A forecast of the account an imported line could replace (schedule occurrences; the installments are covered by the Go tests). */
+export interface HostForecast {
+  id: number;
+  date: string;
+  description: string;
+  payeeId: number;
+  payeeName: string;
+  /** Raw amount on the account (debit positive); null while not defined. */
+  amount: number | null;
+  /** +1 when the account is the debit side of the forecast, -1 the credit side. */
+  expectedSign: number;
+  estimated: boolean;
+  scheduleId: number;
+}
+
 interface StoredBatch {
   id: number;
   source: string;
@@ -353,6 +368,8 @@ interface StoredBatch {
   skipped: number;
   /** Empty while the batch is active. */
   undoneAt: string;
+  /** Forecasts the batch replaced, by transaction id: each puts its forecast back. */
+  promotions?: Map<number, () => void>;
 }
 
 export interface LinkRecord {
@@ -417,6 +434,10 @@ export interface ImportHost {
   checkTags(tagIds: number[]): void;
   /** The tagged Income/Expenses splits of the ledger with their tags, oldest first (db.ListTagHistory). */
   history(): HistoryEntry[];
+  /** The forecasts of the account that an imported line could replace. */
+  forecasts(accountId: number): HostForecast[];
+  /** Turns a forecast into the real transaction of an imported line; the returned function puts it back. */
+  promote(batchId: number, accountId: number, txId: number, line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[] }): () => void;
 }
 
 const hash = async (bytes: Uint8Array): Promise<string> => {
@@ -656,17 +677,74 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     return { date, statementBalance: st.balance, ledgerBalance: ledger, difference: st.balance - ledger };
   }
 
+  const FORECAST_WINDOW_DAYS = 7;
+  const FORECAST_TOLERANCE_PCT = 10;
+  const dayGap = (a: string, b: string) => Math.abs(Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000));
+  const shiftIso = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
+
+  const candidateDto = (c: HostForecast) => ({
+    transactionId: c.id, date: c.date, description: c.description, payee: c.payeeName,
+    amount: c.amount === null ? null : Math.abs(c.amount), estimated: c.estimated, scheduleId: c.scheduleId,
+    installmentNo: 0, installmentCount: 0,
+  });
+
+  /** Port of importers.matchForecasts for the schedule forecasts: nothing is merged, only proposed. */
+  function matchForecasts(accountId: number, lines: PlannedLine[]) {
+    const cands = host.forecasts(accountId);
+    const claimed = new Set<number>();
+    for (const l of lines) {
+      (l as PlannedLine & { forecast: unknown }).forecast = null;
+      if (l.status !== "new" && l.status !== "possible_duplicate") continue;
+      if (l.status === "possible_duplicate") continue; // only a marker-backed installment overrides it, which the mock does not model
+      const sign = l.amount < 0 ? -1 : 1;
+      const fits: { c: HostForecast; score: number; gap: number; high: boolean }[] = [];
+      for (const c of cands) {
+        if (c.expectedSign !== sign) continue;
+        const gap = dayGap(l.date, c.date);
+        if (gap > FORECAST_WINDOW_DAYS) continue;
+        let score = 0;
+        if (c.amount === null) {
+          // not defined yet: any amount fits
+        } else if (Math.abs(c.amount) === Math.abs(l.amount)) score += 2;
+        else if (c.estimated && Math.abs(Math.abs(c.amount) - Math.abs(l.amount)) * 100 <= Math.abs(c.amount) * FORECAST_TOLERANCE_PCT) score += 1;
+        else continue;
+        const payeeOk = l.payee.payeeId !== 0 && l.payee.payeeId === c.payeeId;
+        if (payeeOk) score += 2;
+        if (gap <= 2) score += 1;
+        fits.push({ c, score, gap, high: payeeOk });
+      }
+      fits.sort((a, b) => b.score - a.score || a.gap - b.gap || a.c.id - b.c.id);
+      const best = fits.find((f) => !claimed.has(f.c.id));
+      if (!best) continue;
+      claimed.add(best.c.id);
+      const alternatives = fits.filter((f) => f !== best && !claimed.has(f.c.id) && f.score === best.score).slice(0, 4);
+      (l as PlannedLine & { forecast: unknown }).forecast = {
+        best: candidateDto(best.c), alternatives: alternatives.map((f) => candidateDto(f.c)),
+        confidence: best.high && alternatives.length === 0 ? "high" : "low", anticipated: false,
+      };
+    }
+    return cands;
+  }
+
+  /** The proposed forecasts of a plan (best and alternatives), by transaction id. */
+  const proposedIds = (l: { forecast?: { best: { transactionId: number }; alternatives: { transactionId: number }[] } | null }) =>
+    new Set(l.forecast ? [l.forecast.best.transactionId, ...l.forecast.alternatives.map((a) => a.transactionId)] : []);
+
   function plan(req: ReqBase, st: Statement, sha: string) {
     const mismatch = checkTarget(st, req);
     if (st.lines.length === 0) fail("import_no_lines");
     if (st.currency && st.currency !== "BRL") fail("import_unsupported_currency", { currency: st.currency, expected: "BRL" });
     const lines = classify(req.accountId, st);
+    const cands = matchForecasts(req.accountId, lines);
     const { start, end } = period(st);
+    const proposed = new Set(lines.flatMap((l) => [...proposedIds(l as never)]));
+    const overdueLimit = shiftIso(end, -FORECAST_WINDOW_DAYS);
+    const overdueForecasts = cands.filter((c) => c.date < overdueLimit && !proposed.has(c.id)).map(candidateDto);
     const sameFile = store().batches.filter((b) => b.accountId === req.accountId && b.fileSha256 === sha && !b.undoneAt).pop();
     return {
       fileName: req.fileName, fileSha256: sha, accountId: req.accountId, statement: statementInfo(st),
       kindMismatch: mismatch, periodStart: start, periodEnd: end,
-      lines: lines.map(({ fingerprint: _fp, ...l }) => l), _lines: lines, counts: counts(lines),
+      lines: lines.map(({ fingerprint: _fp, ...l }) => l), _lines: lines, counts: counts(lines), overdueForecasts,
       balance: balanceOf(st, req.accountId, st.balanceDate || end, lines), sameFileBatchId: sameFile?.id ?? 0,
     };
   }
@@ -703,6 +781,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         payees?: PayeeDecision[] | null;
         tags?: { index: number; tagIds: number[] | null }[] | null;
         counterparts?: { index: number; accountId: number }[] | null;
+        forecasts?: { index: number; transactionId: number }[] | null;
       },
     ) => {
       const st = parseStatement(req.data);
@@ -735,6 +814,14 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       for (const c of req.counterparts ?? []) {
         if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "counterpart" });
         if (c.accountId) counterparts.set(c.index, c.accountId);
+      }
+      const forecastChoices = new Map<number, number>();
+      const usedForecasts = new Set<number>();
+      for (const c of req.forecasts ?? []) {
+        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "forecast" });
+        if (usedForecasts.has(c.transactionId)) fail("import_forecast_not_a_match", { line: c.index + 1, transaction_id: c.transactionId });
+        usedForecasts.add(c.transactionId);
+        forecastChoices.set(c.index, c.transactionId);
       }
       // Like bookkeeping.CheckCounterpart and the pipeline: only lines that are created are checked, all before writing.
       planned.forEach((l, i) => {
@@ -779,6 +866,22 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           result.linked++;
           result.created++;
           [row.outcome, row.transactionId] = ["created", l.matchTransactionId];
+        } else if (forecastChoices.has(i)) {
+          // The line replaces a forecast: the forecast becomes the real transaction.
+          const fid = forecastChoices.get(i)!;
+          if (!proposedIds(l as never).has(fid)) fail("import_forecast_not_a_match", { line: i + 1, transaction_id: fid });
+          const choice = choices.get(i);
+          const payeeId = choice ? (host.payees.resolve({ payeeId: choice.payeeId || null, payeeName: choice.payeeName }) ?? 0) : 0;
+          if (payeeId && choice!.remember && l.payee.aliasPattern) host.payees.remember(batch.id, l.payee.aliasPattern, payeeId);
+          row.assignedPayeeId = payeeId;
+          row.assignedTagIds = tagChoices.get(i) ?? [];
+          const undo = host.promote(batch.id, req.accountId, fid, {
+            date: l.date, amount: l.amount, description: l.description, payeeId, tagIds: row.assignedTagIds,
+          });
+          (batch.promotions ??= new Map()).set(fid, undo);
+          result.created++;
+          result.transactionIds.push(fid);
+          [row.outcome, row.transactionId] = ["created", fid];
         } else if (counterparts.has(i)) {
           // A transfer between the user's own accounts: no payee, no tags, no suggestion.
           row.assignedCounterpartId = counterparts.get(i)!;
@@ -849,8 +952,9 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
 
     UndoPreview: (id: number) => {
       const p = planUndo(id);
+      const demote = p.created.filter((x) => p.batch.promotions?.has(x)).length;
       return ok({
-        batchId: id, delete: p.created.length, unlink: p.revert.length, reconciled: p.reconciled, edited: p.edited,
+        batchId: id, delete: p.created.length - demote, demote, unlink: p.revert.length, reconciled: p.reconciled, edited: p.edited,
         retagged: p.retagged, transferred: p.transferred, linkChanged: p.linkChanged, laterBatchIds: p.later,
         blocked: p.reconciled > 0 || p.later.length > 0, needsConfirmation: needsConfirmation(p),
       });
@@ -866,7 +970,14 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         });
       }
       // The Go service writes a VACUUM INTO snapshot to the backups folder here; the mock has no files.
-      for (const id of p.created) host.remove(id);
+      let demoted = 0;
+      for (const id of p.created) {
+        const undo = p.batch.promotions?.get(id);
+        if (undo) {
+          undo();
+          demoted++;
+        } else host.remove(id);
+      }
       const s = store();
       for (const r of p.revert) host.unlink(r.txId, r.splitId, r.accountId, r.tagIds);
       // The batch's lines drop their links; others pointing to a deleted transaction too (ON DELETE SET NULL).
@@ -874,7 +985,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         if (l.batchId === req.batchId || (l.transactionId && !host.transaction(l.transactionId))) l.transactionId = 0;
       }
       p.batch.undoneAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-      return ok({ deleted: p.created.length, unlinked: p.revert.length, leftAsIs: p.linkChanged });
+      return ok({ deleted: p.created.length - demoted, demoted, unlinked: p.revert.length, leftAsIs: p.linkChanged });
     },
   };
 

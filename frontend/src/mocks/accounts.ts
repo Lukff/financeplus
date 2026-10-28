@@ -1260,6 +1260,47 @@ export function createAccountBackend(ledgerId: () => string | null) {
       apply(list[at], -1);
       list.splice(at, 1);
     },
+    forecasts: (accountId) =>
+      forecasts()
+        .filter((t) => t.scheduleId && t.splits.length === 2 && t.splits.some((s) => s.accountId === accountId))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+        .map((t) => {
+          const idx = t.splits.findIndex((s) => s.accountId === accountId);
+          return {
+            id: t.id, date: t.date, description: t.description, payeeId: t.payeeId, payeeName: payees.ref(t.payeeId)?.name ?? "",
+            amount: t.unknownAmount ? null : t.splits[idx].raw, expectedSign: idx === 0 ? 1 : -1, estimated: !!t.estimated,
+            scheduleId: t.scheduleId!,
+          };
+        }),
+    promote: (batchId, accountId, txId, line) => {
+      const t = forecasts().find((x) => x.id === txId);
+      const mine = t ? t.splits.findIndex((s) => s.accountId === accountId) : -1;
+      if (!t || mine < 0 || t.splits.length !== 2 || (mine === 0) !== (line.amount > 0)) fail("import_forecast_mismatch", { transaction_id: txId, account_id: accountId });
+      const original = structuredClone(t);
+      const other = 1 - mine;
+      t.splits[mine].raw = line.amount;
+      t.splits[other].raw = -line.amount;
+      t.date = line.date;
+      t.description = line.description;
+      if (line.payeeId) t.payeeId = line.payeeId;
+      const tagged = ["income", "expense"].includes(byId(store(), t.splits[other].accountId).type) ? other : -1;
+      if (line.tagIds.length > 0 && tagged >= 0) t.splits[tagged].tagIds = [...line.tagIds];
+      t.forecast = false;
+      t.unknownAmount = false;
+      t.estimated = false;
+      t.importBatchId = batchId;
+      const fl = forecasts();
+      fl.splice(fl.indexOf(t), 1);
+      apply(t, 1);
+      txs().push(t);
+      return () => {
+        apply(t, -1);
+        const posted = txs();
+        posted.splice(posted.indexOf(t), 1);
+        Object.assign(t, original);
+        forecasts().push(t);
+      };
+    },
     unlink: (txId, splitId, accountId, tagIds) => {
       const t = txs().find((x) => x.id === txId);
       const split = t?.splits.find((s) => s.id === splitId);

@@ -1473,3 +1473,4 @@ daily backups in M3.
 | 25/10/2026 | **Holidays built (M4-S5):** `internal/schedule/holidays`, migration `00014`, `HolidayService`, Configurações > Feriados; see *Recurrence rules* (as built). |
 | 25/10/2026 | **Scheduled transactions built (M4-S6):** migration `00015`, `bookkeeping/schedules.go`, `ScheduleService`, Agendados; see *Scheduled transactions as built*. |
 | 25/10/2026 | **Recurrence detection built (M4-S8):** `internal/schedule/detect.go`, migration `00016`, `ScheduleService` suggestions, the Sugestões tab; see *Recurrence detection*. |
+| 27/10/2026 | **Import matches forecasts (M4-S7):** lines are proposed a forecast (`importers/forecast_match.go`), promoted on commit and demoted on undo (`import_promotions`, migration `00017`); overdue forecasts are only listed. The anticipation discount proposal and "Criar parcelamento" from a marker are not built yet. | Nothing merges without the user's choice; low-confidence matches start as "create new". |

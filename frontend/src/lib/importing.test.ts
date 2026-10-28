@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AccountView, ImportPlanLine, TagNode } from "$bindings";
 import {
   applyReevaluation,
+  forecastsFor,
+  initialForecastChoices,
   linesToReevaluate,
   type LineAnswer,
   type ReviewState,
@@ -96,7 +98,7 @@ const proposal = (over: Partial<ImportPlanLine["payee"]>): ImportPlanLine["payee
 const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => ({
   index, date: "2026-03-10", time: "", amount: -1000, description: `Linha ${index}`, externalId: "", status: "new",
   defaultAction: "create", allowedActions: ["create", "skip"], matchTransactionId: 0, matchAccountId: 0, payee: none, rules: noRules,
-  suggestion: noSuggestion, cleanedName: "", ...over,
+  suggestion: noSuggestion, cleanedName: "", forecast: null, ...over,
 });
 
 const dup = (index: number) => line(index, { status: "duplicate", defaultAction: "", allowedActions: ["skip"] });
@@ -472,5 +474,25 @@ describe("re-evaluating the review after a rule is created from it", () => {
     const r = applyReevaluation(state(lines), [none], 0);
     expect(r.updated).toEqual([]);
     expect(r.categories).toEqual({});
+  });
+});
+
+describe("forecast choices", () => {
+  const cand = (id: number) => ({ transactionId: id });
+  it("pre-selects a forecast only for a sure match with no equal alternatives", () => {
+    const lines = [
+      { index: 0, forecast: { best: cand(10), alternatives: [], confidence: "high" } },
+      { index: 1, forecast: { best: cand(11), alternatives: [], confidence: "low" } },
+      { index: 2, forecast: { best: cand(12), alternatives: [cand(13)], confidence: "high" } },
+      { index: 3, forecast: null },
+    ];
+    expect(initialForecastChoices(lines)).toEqual({ 0: 10 });
+  });
+
+  it("sends only the lines that are created and are not transfers", () => {
+    const lines = [{ index: 0 }, { index: 1 }, { index: 2 }];
+    const actions = { 0: "create", 1: "skip", 2: "create" } as Record<number, "create" | "skip" | "link">;
+    expect(forecastsFor(lines, actions, { 0: 10, 1: 11, 2: 12 }, { 2: 99 })).toEqual([{ index: 0, transactionId: 10 }]);
+    expect(forecastsFor(lines, actions, { 0: 0 }, {})).toEqual([]);
   });
 });

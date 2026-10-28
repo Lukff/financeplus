@@ -808,25 +808,27 @@ cash-flow charts (M5-S7).
 **so that** my statements and bills line up with what I planned.
 
 **Acceptance criteria**
-- [ ] In `importers.Plan`, a new line (not a duplicate) is matched against the **forecasts of the
+- [x] In `importers.Plan`, a new line (not a duplicate) is matched against the **forecasts of the
       same account** by: same direction; date inside a window (default ±7 days from the forecast
       date) for schedule forecasts; amount equal, or inside a tolerance (default 10%) for
       estimated ones, any for "a definir"; payee equal (also through the alias-resolved payee).
       **Installment forecasts match by the parsed marker (S3), with no date window**: same card, same
       count, same `n`, same payee and the same amount, because an anticipated installment arrives
       months before its forecast date. Defaults are my call.
-- [ ] Result: a `match_forecast` status with the best candidate and a confidence (`high`: payee,
+- [x] Result: a `match_forecast` status with the best candidate and a confidence (`high`: payee,
       amount and date agree; `low`: otherwise); with several equal candidates the review lists them.
       **Never silent:** the review shows "Parece ser: <nome>, <data>, R$ X" with "Usar a previsão"
       (the default for `high`) and "Criar nova"; nothing merges before the user confirms the review.
-- [ ] Commit: "Usar a previsão" **promotes** the forecast to `posted` (date, amount and description
+- [x] Commit: "Usar a previsão" **promotes** the forecast to `posted` (date, amount and description
       from the line; tags and payee from the line, or kept from the forecast when the line has
       none), records the import line link as for a created line and keeps `schedule_id` /
       `installment_plan_id`; the line counts as `created`. Two lines never promote the same forecast.
-- [ ] Undo of a batch (M2-S5) **demotes** a promoted forecast back to forecast with its original
+- [x] Undo of a batch (M2-S5) **demotes** a promoted forecast back to forecast with its original
       date, amount and state if it was not edited afterwards; otherwise the existing "edited
       afterwards" refusal applies. The undo preview counts them.
-- [ ] **Anticipation on import** (format in `technical-decisions.md`, fixture
+- [ ] **Anticipation on import** (PARTIAL: the installment-marker match with no date window, the
+      promotion into the current fatura and the "Antecipada" label are built; the "Desconto
+      Antecipação" discount proposal is NOT built, see the progress log) (format in `technical-decisions.md`, fixture
       `nubank-card-anticipation.ofx`): a matched installment dated far from its forecast is still
       promoted; the promoted transaction takes the line's date, so it moves out of the future fatura
       and into the current one, and the review labels it "Antecipada" when the gap to the forecast
@@ -838,12 +840,12 @@ cash-flow charts (M5-S7).
       the review lists them to choose, never guessing. Without any candidate it stays an ordinary
       credit the user can assign. The discount is linked to the plan on commit and counts in
       "Desconto obtido".
-- [ ] Unmatched **overdue** forecasts are listed in the review summary and marked "Atrasado"; the
+- [x] Unmatched **overdue** forecasts are listed in the review summary and marked "Atrasado"; the
       import never deletes them.
-- [ ] An installment line with no forecast (the plan was never registered) offers "Criar
+- [ ] (NOT built, see the progress log) An installment line with no forecast (the plan was never registered) offers "Criar
       parcelamento" from the marker: the remaining N − n installments as forecasts (S3), the current
       one posted.
-- [ ] Go tests: matching table (window and tolerance edges, direction, payee through alias,
+- [x] Go tests: matching table (window and tolerance edges, direction, payee through alias,
       installment marker, two candidates), the anticipation fixture (installments promoted months
       before their forecast date, discounts proposed per plan, two same-merchant plans left to
       the user, truncated merchant name, no discount candidate), promote, never twice, undo and demote, refusal when
@@ -1095,3 +1097,4 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 25/10/2026 | **M4-S5 holidays and business days done (not yet checked in the real window).** `internal/schedule/holidays` (Easter by the Meeus/Jones/Butcher algorithm, the national holidays of any year, Consciência Negra from 2024, Carnival Monday and Tuesday as optional days, `Calendar` with the user's holidays yearly or one-off, `IsBusinessDay`, `Adjust` with none, previous or next across weekends, holidays and the year change); migration `00014` (`holidays`), `bookkeeping` (`CreateHoliday` refusing duplicates, `DeleteHoliday`, the Carnival setting in `meta`, `HolidayCalendar`), `HolidayService` and the Feriados block in Configurações (year browser, Carnival switch, add and remove). | Go tests (Easter 2020 to 2035, each holiday, Carnival both ways, chains, user holidays, services), Vitest for the mock port, Playwright on mock bindings (`holidays.spec.ts`). Not checked: the real Wails window. |
 | 25/10/2026 | **M4-S6 scheduled transactions done (not yet checked in the real window).** Migration `00015` (`scheduled_transactions` with its tags, `scheduled_skips`, `transactions.schedule_id` and `schedule_nominal`), `bookkeeping` (`CreateSchedule`, `UpdateSchedule` with scope next or all, `SetSchedulePaused`, `DeleteSchedule`, `TopUpSchedules`, `RealizeForecast`, `UpdateOccurrence`, `SkipOccurrence`, `DeleteOccurrence`, `ScheduleEstimate`, `PreviewOccurrences`, `DueForecasts`), `ScheduleService`, the Agendados screen (next 30 days with overdue marked, the list with the rule in words, the guided form with the six-date preview, the four actions on a forecast also in the register's Previstos block and in the faturas) and the Home card. Occurrences are generated for 12 months from today, never into the past, once per (schedule, nominal date); the date lands on a business day by the adjust mode while the nominal date stays. The ledger tops the schedules up when it opens (it writes only when something is due). | Go tests (generation, adjustment, past start, top-up idempotent, realize, unknown and estimated, skip vs delete, edit scopes, realized untouched, pause and resume, delete, one occurrence, refusals, summaries, preview, card as source), services end to end, Vitest for the TS port of the engine and the form, Playwright on mock bindings (`schedules.spec.ts`, 9 tests). Not checked: the real Wails window. Deliberate gaps: the form creates expense, income and transfer schedules with two parts (no split editor); "Mudar só esta" changes date and amount in the dialog (tags are in the core). |
 | 25/10/2026 | **M4-S8 recurrence detection done (not yet checked in the real window).** `schedule.Detect` (pure: groups by payee, or the folded description, and kind; at least 3 occurrences; weekly (gaps 6 to 8 days), monthly (consecutive months, the day within 4 days of the median, month-end series as `-1`, business-day shifts read as `next` or `previous`, or the same nth weekday) and yearly (365 days within 4); amounts fixed within 3% of the median, else estimated with the average; ended series, covered ones and dismissed ones are left out; the next date is the first one after half an interval past the last), migration `00016` (`schedule_suggestion_dismissals`), `bookkeeping` (`DetectSchedules`, `DismissSuggestion`, `RestoreSuggestion`, `CreateScheduleFromSuggestion` linking the old charges with no money moved), `ScheduleService` (`Suggestions`, `Dismiss`, `Restore`, `Dismissed`, `CreateFromSuggestion`) and the Sugestões tab of Agendados (found list, create prefilled, ignore, ignored list). | Go tests (the synthetic series of the story, descriptions without payee, month-end, ended, dismiss and restore, create and link, services), Vitest for the mock port, Playwright on mock bindings (`schedule-suggestions.spec.ts`, 3 tests). Not checked: the real Wails window; the toast after an import is wired but not covered by an automated test. |
+| 27/10/2026 | **M4-S7 matching imported lines to forecasts done, except two items (not yet checked in the real window).** `importers.Plan` proposes the forecast of the account a line seems to be (schedule forecasts by direction, ±7 days, amount equal or within 10% when estimated, any when "a definir", payee through the alias; installments by marker with no date window), `Commit` with `ForecastChoices` promotes it (line date, amount, text, payee and tags; `schedule_id` / `installment_plan_id` kept; never twice), the undo demotes it back and the preview counts it, overdue forecasts are listed (`ImportPlan.Overdue`) and never deleted. Review: "Parece ser:" with "Usar a previsão" / "Criar nova" (default only for high confidence), the "Antecipada" badge, the overdue box; undo dialog shows the demote line. | Go tests (matching table, anticipation fixture, promote, never twice, undo and demote, overdue), Vitest (`importing.ts` helpers), Playwright on mock bindings (`import-forecasts.spec.ts`: offered and not merged, replace and undo, overdue). **Not built:** "Criar parcelamento" from a line's marker and the proposal of "Desconto Antecipação <loja>" as the plan's discount (the undo "edited" check compares the counterpart with the Income/Expenses root, which a discount line would trip, so it needs its own rule); both stay open for a follow-up. The mock matches schedule forecasts only; installment-marker matching is covered by Go tests only. Not checked: the real Wails window. |
