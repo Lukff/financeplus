@@ -15,6 +15,7 @@
 <section class="screen">
   <h1 class="text-title-1">{m.nav_settings()}</h1>
 
+  <div class="col">
   <div class="fp-card block">
     <div class="head">
       <h2 class="text-title-3" id="theme-title">{m.settings_theme_title()}</h2>
@@ -39,16 +40,36 @@
     </div>
   </div>
 
-  <HolidaySettings />
-
   <BackupList />
+  </div>
+
+  <div class="col">
+    <HolidaySettings />
+  </div>
 </section>
 
 <style>
+  /* One column on narrow windows; on wide ones the long holidays card sits beside the short ones. */
   .screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+    max-width: 1100px;
+  }
+  .screen h1 {
+    grid-column: 1 / -1;
+  }
+  .col {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+    min-width: 0;
+  }
+  @media (min-width: 1000px) {
+    .screen {
+      grid-template-columns: minmax(340px, 1fr) minmax(420px, 1.3fr);
+    }
   }
   h1,
   h2,
@@ -59,7 +80,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 560px;
   }
   .hint {
     color: var(--ink-muted);
