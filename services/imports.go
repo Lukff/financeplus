@@ -156,6 +156,18 @@ type ImportCommitRequest struct {
 	// Forecasts say which lines replace a forecast (a scheduled occurrence or an installment still to
 	// come) instead of creating a transaction.
 	Forecasts []ImportLineForecast `json:"forecasts"`
+	// NewPlans are the lines that also start an installment plan from their marker ("Parcela 3/10"):
+	// only lines that offer it (ImportPlanLine.installmentOffer).
+	NewPlans []int `json:"newPlans"`
+	// Discounts make credit lines the discount of an installment plan, one of those proposed for them.
+	Discounts []ImportLineDiscount `json:"discounts"`
+}
+
+// ImportLineDiscount makes one line that is created the anticipation discount of an installment plan.
+type ImportLineDiscount struct {
+	// Index is the line's position in the file, from 0.
+	Index  int   `json:"index"`
+	PlanID int64 `json:"planId"`
 }
 
 // ImportLineForecast makes one line that is created replace a forecast transaction: the forecast
@@ -238,6 +250,50 @@ type ImportPlanLine struct {
 	// Forecast is the forecast the line seems to be, null when none: the review offers "use the
 	// forecast" or "create a new one"; nothing is merged unless the user chooses.
 	Forecast *ImportForecastMatch `json:"forecast"`
+	// InstallmentOffer is set for a card purchase with an installment marker that is no forecast: the
+	// review may create the plan from it.
+	InstallmentOffer *ImportInstallmentOffer `json:"installmentOffer"`
+	// Discount is set for a "Desconto Antecipação" credit with the plans it could belong to.
+	Discount *ImportDiscountMatch `json:"discount"`
+}
+
+// ImportInstallmentOffer is the plan a line's marker would create.
+type ImportInstallmentOffer struct {
+	No    int `json:"no"`
+	Count int `json:"count"`
+	// Base is the plan's name: the description without the marker.
+	Base string `json:"base"`
+}
+
+// ImportDiscountPlan is a plan an imported discount could belong to.
+type ImportDiscountPlan struct {
+	PlanID      int64  `json:"planId"`
+	Description string `json:"description"`
+	Payee       string `json:"payee"`
+	Count       int    `json:"count"`
+}
+
+// ImportDiscountMatch lists the plans a discount line could belong to; with several the user chooses.
+type ImportDiscountMatch struct {
+	Plans []ImportDiscountPlan `json:"plans"`
+}
+
+func offerDTO(o *importers.InstallmentOffer) *ImportInstallmentOffer {
+	if o == nil {
+		return nil
+	}
+	return &ImportInstallmentOffer{No: o.No, Count: o.Count, Base: o.Base}
+}
+
+func discountDTO(m *importers.DiscountMatch) *ImportDiscountMatch {
+	if m == nil {
+		return nil
+	}
+	out := &ImportDiscountMatch{Plans: make([]ImportDiscountPlan, len(m.Plans))}
+	for i, p := range m.Plans {
+		out.Plans[i] = ImportDiscountPlan{PlanID: p.PlanID, Description: p.Description, Payee: p.PayeeName, Count: p.Count}
+	}
+	return out
 }
 
 // ImportForecastCandidate is a forecast an imported line could replace.
@@ -517,8 +573,17 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 	for _, x := range req.Forecasts {
 		forecasts[x.Index] = x.TransactionID
 	}
+	newPlans := map[int]bool{}
+	for _, i := range req.NewPlans {
+		newPlans[i] = true
+	}
+	discounts := map[int]int64{}
+	for _, x := range req.Discounts {
+		discounts[x.Index] = x.PlanID
+	}
 	r, err := importers.Commit(ctx, conn, p, d, importers.WithPayees(choices), importers.WithTags(tags),
-		importers.WithCounterparts(counterparts), importers.WithForecasts(forecasts))
+		importers.WithCounterparts(counterparts), importers.WithForecasts(forecasts),
+		importers.WithNewPlans(newPlans), importers.WithDiscounts(discounts))
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -693,10 +758,12 @@ func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportP
 				AliasPattern:   l.Payee.AliasPattern,
 				MaskedDocument: l.Payee.Cleaned.MaskedDocument, Bank: l.Payee.Cleaned.Bank,
 			},
-			Rules:       ruleProposal(l.Rules, ruleNames),
-			Suggestion:  suggestionDTO(l.Suggestion, ruleNames),
-			CleanedName: l.Payee.Cleaned.Name,
-			Forecast:    forecastMatchDTO(l.Forecast),
+			Rules:            ruleProposal(l.Rules, ruleNames),
+			Suggestion:       suggestionDTO(l.Suggestion, ruleNames),
+			CleanedName:      l.Payee.Cleaned.Name,
+			Forecast:         forecastMatchDTO(l.Forecast),
+			InstallmentOffer: offerDTO(l.PlanOffer),
+			Discount:         discountDTO(l.Discount),
 		})
 	}
 	return out
