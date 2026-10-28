@@ -525,7 +525,7 @@ integrity check. Not there yet and added by these stories: tables `card_statemen
 ### M4 shared rules (apply to every story)
 
 **Words in the UI (PT-BR, Paraglide, keys `cards_*`, `schedule_*`):** "cartão", "fatura" (aberta,
-fechada, paga), "fecha dia", "vence dia", "Pagar fatura", "parcela" ("3 de 10"), "Parcelar",
+fechada, paga), "fecha dia", "vence dia", "Registrar pagamento", "parcela" ("3 de 10"), "Parcelar",
 "Previsto", "Agendado", "Repetir", "valor estimado", "valor a definir", "dia útil", "feriado".
 Never "forecast", "split", "liability", "statement", "cron", "rrule", nor any accounting term
 outside the advanced splits section. Every failure says what happened, whether anything changed and
@@ -609,7 +609,7 @@ moving a transaction to another fatura by hand, statement export.
 card's debt and my bank balance both move in one step and I know which faturas are settled.
 
 **Acceptance criteria**
-- [x] "Pagar fatura" on a closed (or open) fatura: from account (asset, default the last used for
+- [x] "Registrar pagamento" on a closed (or open) fatura: from account (asset, default the last used for
       this card), date (default the due date, or today when past), amount (default the fatura's
       remaining total, editable for partial or rounded payments). It posts a transfer *Saiu de* the
       bank account *Foi para* the card, with no tags, linked in `card_statements`
