@@ -3,6 +3,7 @@
 // enough to run the import screen in a plain browser. The file arrives as base64, like Wails sends
 // a Go []byte, and is parsed again on every call.
 
+import { discountMerchant, parseInstallmentMarker, sameMerchant } from "../lib/installments";
 import { cleanDescription, matchKey, resolveAlias } from "./payeeCleaning";
 import type { createPayeeBackend } from "./payees";
 import type { createRuleBackend, RuleResult } from "./rules";
@@ -370,6 +371,8 @@ interface StoredBatch {
   undoneAt: string;
   /** Forecasts the batch replaced, by transaction id: each puts its forecast back. */
   promotions?: Map<number, () => void>;
+  /** Installment plans the batch created from the markers of its lines. */
+  createdPlans?: number[];
 }
 
 export interface LinkRecord {
@@ -386,6 +389,9 @@ export interface HostTransaction {
   notes: string;
   payeeId: number;
   importBatchId: number;
+  /** The installment plan the transaction belongs to and its number (0 for the plan's discount). */
+  planId: number;
+  planNo: number;
   splits: { id: number; accountId: number; accountType: string; raw: number; reconciled: boolean; tagIds: number[] }[];
 }
 
@@ -436,6 +442,16 @@ export interface ImportHost {
   history(): HistoryEntry[];
   /** The forecasts of the account that an imported line could replace. */
   forecasts(accountId: number): HostForecast[];
+  /** The plans of a card that are not ended, with the dates installments were already billed on. */
+  cardPlans(cardId: number): { id: number; description: string; payeeName: string; count: number; billedOn: string[] }[];
+  /** Starts a plan from the installment marker of a transaction the import created; returns the plan id. */
+  startPlan(txId: number): number;
+  /** Records an imported credit as the discount of a plan; returns the transaction and what the plan gave it. */
+  postDiscount(batchId: number, planId: number, line: { date: string; time: string; amount: number; description: string }): { id: number; payeeId: number; tagIds: number[] };
+  /** Whether the undo would remove a plan the import created (only its forecasts left). */
+  planRemovable(planId: number, deleted: Set<number>): boolean;
+  /** Removes a created plan with its forecasts when nothing real is left; true when it did. */
+  dropPlan(planId: number): boolean;
   /** Turns a forecast into the real transaction of an imported line; the returned function puts it back. */
   promote(batchId: number, accountId: number, txId: number, line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[] }): () => void;
 }
@@ -726,6 +742,26 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     return cands;
   }
 
+  /** Port of importers.offerInstallments (the ledger evidence only: the mock matches no installment forecasts). */
+  function offerInstallments(accountId: number, lines: PlannedLine[]) {
+    const out = lines as (PlannedLine & { forecast: unknown; installmentOffer: unknown; discount: unknown })[];
+    for (const l of out) [l.installmentOffer, l.discount] = [null, null];
+    if (host.account(accountId)?.subtype !== "credit_card") return;
+    const plans = host.cardPlans(accountId);
+    for (const l of out) {
+      if (l.status !== "new") continue;
+      if (l.amount < 0 && !l.forecast) {
+        const m = parseInstallmentMarker(l.description);
+        if (m) l.installmentOffer = { no: m.no, count: m.count, base: m.base };
+        continue;
+      }
+      const merchant = discountMerchant(l.description);
+      if (merchant === null || l.amount <= 0) continue;
+      const fit = plans.filter((p) => sameMerchant(merchant, p.description) && p.billedOn.includes(l.date));
+      if (fit.length) l.discount = { plans: fit.map((p) => ({ planId: p.id, description: p.description, payee: p.payeeName, count: p.count })) };
+    }
+  }
+
   /** The proposed forecasts of a plan (best and alternatives), by transaction id. */
   const proposedIds = (l: { forecast?: { best: { transactionId: number }; alternatives: { transactionId: number }[] } | null }) =>
     new Set(l.forecast ? [l.forecast.best.transactionId, ...l.forecast.alternatives.map((a) => a.transactionId)] : []);
@@ -736,6 +772,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     if (st.currency && st.currency !== "BRL") fail("import_unsupported_currency", { currency: st.currency, expected: "BRL" });
     const lines = classify(req.accountId, st);
     const cands = matchForecasts(req.accountId, lines);
+    offerInstallments(req.accountId, lines);
     const { start, end } = period(st);
     const proposed = new Set(lines.flatMap((l) => [...proposedIds(l as never)]));
     const overdueLimit = shiftIso(end, -FORECAST_WINDOW_DAYS);
@@ -782,6 +819,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         tags?: { index: number; tagIds: number[] | null }[] | null;
         counterparts?: { index: number; accountId: number }[] | null;
         forecasts?: { index: number; transactionId: number }[] | null;
+        newPlans?: number[] | null;
+        discounts?: { index: number; planId: number }[] | null;
       },
     ) => {
       const st = parseStatement(req.data);
@@ -823,6 +862,24 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         usedForecasts.add(c.transactionId);
         forecastChoices.set(c.index, c.transactionId);
       }
+      const newPlans = new Set<number>();
+      for (const i of req.newPlans ?? []) {
+        if (i < 0 || i >= planned.length) fail("import_invalid_decision", { line: i + 1, status: "", action: "plan" });
+        newPlans.add(i);
+      }
+      const discountChoices = new Map<number, number>();
+      for (const c of req.discounts ?? []) {
+        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "discount" });
+        discountChoices.set(c.index, c.planId);
+      }
+      // Chosen plans and discounts must be offered for the line (checked for the lines that are created, before writing).
+      type Offered = { installmentOffer?: unknown; discount?: { plans: { planId: number }[] } | null };
+      planned.forEach((l, i) => {
+        if (l.status === "duplicate" || actions[i] !== "create") return;
+        if (newPlans.has(i) && !(l as unknown as Offered).installmentOffer) fail("import_plan_not_offered", { line: i + 1 });
+        const pid = discountChoices.get(i);
+        if (pid && !((l as unknown as Offered).discount?.plans ?? []).some((p) => p.planId === pid)) fail("import_discount_not_a_match", { line: i + 1, plan_id: pid });
+      });
       // Like bookkeeping.CheckCounterpart and the pipeline: only lines that are created are checked, all before writing.
       planned.forEach((l, i) => {
         const cp = counterparts.get(i);
@@ -866,6 +923,15 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           result.linked++;
           result.created++;
           [row.outcome, row.transactionId] = ["created", l.matchTransactionId];
+        } else if (discountChoices.has(i)) {
+          // A credit that is the discount of an installment plan, one of those proposed for the line.
+          const pid = discountChoices.get(i)!;
+          const d = host.postDiscount(batch.id, pid, { date: l.date, time: "", amount: l.amount, description: l.description });
+          row.assignedPayeeId = d.payeeId;
+          row.assignedTagIds = d.tagIds;
+          result.created++;
+          result.transactionIds.push(d.id);
+          [row.outcome, row.transactionId] = ["created", d.id];
         } else if (forecastChoices.has(i)) {
           // The line replaces a forecast: the forecast becomes the real transaction.
           const fid = forecastChoices.get(i)!;
@@ -901,6 +967,9 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           const s = cat.suggest(cat.evaluate(req.accountId, l.description, l.amount, payeeId), l.description, payeeId);
           row.suggestion = { tagId: s.tagId, source: s.source, confidence: s.confidence };
           const id = host.post(batch.id, req.accountId, { date: l.date, amount: l.amount, description: l.description, payeeId, tagIds: row.assignedTagIds });
+          if (newPlans.has(i)) {
+            (batch.createdPlans ??= []).push(host.startPlan(id));
+          }
           result.created++;
           result.transactionIds.push(id);
           [row.outcome, row.transactionId] = ["created", id];
@@ -953,8 +1022,10 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     UndoPreview: (id: number) => {
       const p = planUndo(id);
       const demote = p.created.filter((x) => p.batch.promotions?.has(x)).length;
+      const deleted = new Set(p.created);
+      const plansRemoved = (p.batch.createdPlans ?? []).filter((pid) => host.planRemovable(pid, deleted)).length;
       return ok({
-        batchId: id, delete: p.created.length - demote, demote, unlink: p.revert.length, reconciled: p.reconciled, edited: p.edited,
+        batchId: id, delete: p.created.length - demote, demote, plansRemoved, unlink: p.revert.length, reconciled: p.reconciled, edited: p.edited,
         retagged: p.retagged, transferred: p.transferred, linkChanged: p.linkChanged, laterBatchIds: p.later,
         blocked: p.reconciled > 0 || p.later.length > 0, needsConfirmation: needsConfirmation(p),
       });
@@ -978,6 +1049,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           demoted++;
         } else host.remove(id);
       }
+      let plansRemoved = 0;
+      for (const pid of p.batch.createdPlans ?? []) if (host.dropPlan(pid)) plansRemoved++;
       const s = store();
       for (const r of p.revert) host.unlink(r.txId, r.splitId, r.accountId, r.tagIds);
       // The batch's lines drop their links; others pointing to a deleted transaction too (ON DELETE SET NULL).
@@ -985,7 +1058,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         if (l.batchId === req.batchId || (l.transactionId && !host.transaction(l.transactionId))) l.transactionId = 0;
       }
       p.batch.undoneAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-      return ok({ deleted: p.created.length - demoted, demoted, unlinked: p.revert.length, leftAsIs: p.linkChanged });
+      return ok({ deleted: p.created.length - demoted, demoted, plansRemoved, unlinked: p.revert.length, leftAsIs: p.linkChanged });
     },
   };
 
@@ -1039,6 +1112,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         const given = [...l.assignedTagIds].sort((x, y) => x - y);
         if (tagsNow.length !== given.length || tagsNow.some((x, i) => x !== given[i])) p.retagged++;
         const root = host.rootId(l.amount > 0 ? "income" : "expense");
+        // A discount recorded for a plan has the plan's own Expenses account, not the root.
+        const own = t.planId !== 0 && t.planNo === 0;
         const edited =
           t.date !== l.date || t.time !== "" || t.description !== l.description || t.payeeId !== l.assignedPayeeId || t.notes !== "" ||
           t.splits.length !== 2 ||
@@ -1047,7 +1122,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
               ? x.raw !== l.amount
               : cp && x.accountId === cp
                 ? x.raw !== -l.amount
-                : !real(x) && (cp !== 0 || x.accountId !== root),
+                : !real(x) && (cp !== 0 || (!own && x.accountId !== root)),
           );
         if (edited) p.edited++;
         continue;

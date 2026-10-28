@@ -1246,7 +1246,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const list = store();
       return {
         date: t.date, time: t.time, description: t.description, notes: t.notes, payeeId: t.payeeId,
-        importBatchId: t.importBatchId ?? 0,
+        importBatchId: t.importBatchId ?? 0, planId: t.planId ?? 0, planNo: t.planNo ?? 0,
         splits: t.splits.map((s) => ({
           id: s.id, accountId: s.accountId, accountType: byId(list, s.accountId).type, raw: s.raw,
           reconciled: s.reconcile === "reconciled", tagIds: [...s.tagIds],
@@ -1260,6 +1260,11 @@ export function createAccountBackend(ledgerId: () => string | null) {
       apply(list[at], -1);
       list.splice(at, 1);
     },
+    cardPlans: (cardId) => installments.cardPlans(cardId),
+    startPlan: (txId) => installments.startFromLine(txId),
+    postDiscount: (batchId, planId, line) => installments.postDiscount(batchId, planId, line),
+    planRemovable: (planId, deleted) => installments.removable(planId, deleted),
+    dropPlan: (planId) => installments.dropIfOnlyForecasts(planId),
     forecasts: (accountId) =>
       forecasts()
         .filter((t) => t.scheduleId && t.splits.length === 2 && t.splits.some((s) => s.accountId === accountId))

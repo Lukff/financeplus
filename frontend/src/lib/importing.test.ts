@@ -4,6 +4,9 @@ import {
   applyReevaluation,
   forecastsFor,
   initialForecastChoices,
+  initialDiscountChoices,
+  discountsFor,
+  newPlansFor,
   linesToReevaluate,
   type LineAnswer,
   type ReviewState,
@@ -98,7 +101,7 @@ const proposal = (over: Partial<ImportPlanLine["payee"]>): ImportPlanLine["payee
 const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => ({
   index, date: "2026-03-10", time: "", amount: -1000, description: `Linha ${index}`, externalId: "", status: "new",
   defaultAction: "create", allowedActions: ["create", "skip"], matchTransactionId: 0, matchAccountId: 0, payee: none, rules: noRules,
-  suggestion: noSuggestion, cleanedName: "", forecast: null, ...over,
+  suggestion: noSuggestion, cleanedName: "", forecast: null, installmentOffer: null, discount: null, ...over,
 });
 
 const dup = (index: number) => line(index, { status: "duplicate", defaultAction: "", allowedActions: ["skip"] });
@@ -494,5 +497,31 @@ describe("forecast choices", () => {
     const actions = { 0: "create", 1: "skip", 2: "create" } as Record<number, "create" | "skip" | "link">;
     expect(forecastsFor(lines, actions, { 0: 10, 1: 11, 2: 12 }, { 2: 99 })).toEqual([{ index: 0, transactionId: 10 }]);
     expect(forecastsFor(lines, actions, { 0: 0 }, {})).toEqual([]);
+  });
+});
+
+describe("installment plan and discount choices", () => {
+  const actions = { 0: "create", 1: "skip", 2: "create", 3: "create" } as Record<number, "create" | "skip" | "link">;
+  const lines = [{ index: 0 }, { index: 1 }, { index: 2 }, { index: 3 }];
+
+  it("pre-selects a discount's plan only when a single plan fits", () => {
+    const plan = (planId: number) => ({ planId });
+    expect(
+      initialDiscountChoices([
+        { index: 0, discount: { plans: [plan(7)] } },
+        { index: 1, discount: { plans: [plan(7), plan(8)] } },
+        { index: 2, discount: null },
+      ]),
+    ).toEqual({ 0: 7 });
+  });
+
+  it("sends discounts only for lines that are created and are not transfers", () => {
+    expect(discountsFor(lines, actions, { 0: 7, 1: 7, 2: 8, 3: 0 }, { 2: 99 })).toEqual([{ index: 0, planId: 7 }]);
+  });
+
+  it("starts plans only for chosen lines that are created, not transfers and not replacing a forecast", () => {
+    const chosen = { 0: true, 1: true, 2: true, 3: true };
+    expect(newPlansFor(lines, actions, chosen, { 3: 55 }, { 2: 99 })).toEqual([0]);
+    expect(newPlansFor(lines, actions, {}, {}, {})).toEqual([]);
   });
 });

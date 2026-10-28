@@ -1684,5 +1684,18 @@
   "imp_undo_demote_one": "1 lançamento volta a ser a previsão que era",
   "imp_undo_demote": "{count} lançamentos voltam a ser as previsões que eram",
   "error_import_forecast_not_a_match": "Essa previsão não é uma das propostas para a linha, ou já serve a outra linha. Revise a escolha.",
-  "error_import_forecast_mismatch": "Essa previsão não combina com a linha (conta ou sentido diferentes). Crie um lançamento novo."
+  "error_import_forecast_mismatch": "Essa previsão não combina com a linha (conta ou sentido diferentes). Crie um lançamento novo.",
+  "imp_plan_create": "Criar o parcelamento ({no} de {count}) com as parcelas que faltam",
+  "imp_discount_group": "Plano de parcelas ao qual este crédito pode pertencer",
+  "imp_discount_looks_like": "Parece ser o desconto de:",
+  "imp_discount_use": "Desconto do parcelamento {name} ({count} parcelas)",
+  "imp_discount_ordinary": "Crédito comum",
+  "imp_sum_plans_one": "1 linha vai criar um parcelamento",
+  "imp_sum_plans": "{count} linhas vão criar parcelamentos",
+  "imp_sum_discount_one": "1 crédito vai ser o desconto de um parcelamento",
+  "imp_sum_discounts": "{count} créditos vão ser descontos de parcelamentos",
+  "imp_undo_plans_one": "1 parcelamento criado pela importação é removido, com as parcelas previstas",
+  "imp_undo_plans": "{count} parcelamentos criados pela importação são removidos, com as parcelas previstas",
+  "error_import_plan_not_offered": "Essa linha não tem marcador de parcela para criar um parcelamento.",
+  "error_import_discount_not_a_match": "Esse parcelamento não é um dos propostos para o desconto. Revise a escolha."
 }

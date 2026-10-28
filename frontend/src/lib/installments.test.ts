@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installmentDates, installmentLabel, splitTotal, totalFor } from "./installments";
+import { discountMerchant, installmentDates, installmentLabel, parseInstallmentMarker, sameMerchant, splitTotal, totalFor } from "./installments";
 
 const cal = (closingDay: number, dueDay: number) => ({ closingDay, dueDay });
 
@@ -24,5 +24,24 @@ describe("installments", () => {
   it("labels the badge", () => {
     expect(installmentLabel(3, 10)).toBe("3 de 10");
     expect(installmentLabel(0, 10)).toBe("");
+  });
+});
+
+describe("statement text helpers", () => {
+  it("reads the marker at the end of a description", () => {
+    expect(parseInstallmentMarker("Casa Exemplo - Parcela 3/12")).toEqual({ no: 3, count: 12, base: "Casa Exemplo" });
+    expect(parseInstallmentMarker("Loja PARC 03 de 10")).toEqual({ no: 3, count: 10, base: "Loja" });
+    expect(parseInstallmentMarker("Padaria Exemplo")).toBeNull();
+    expect(parseInstallmentMarker("Loja - Parcela 5/4")).toBeNull();
+    expect(parseInstallmentMarker("Loja - Parcela 1/1")).toBeNull();
+  });
+
+  it("recognizes discount lines and merchant names cut short", () => {
+    expect(discountMerchant("Desconto Antecipação Casa Exemplo")).toBe("casa exemplo");
+    expect(discountMerchant("desconto antecipacao - Pag *Servico")).toBe("pag *servico");
+    expect(discountMerchant("Desconto de pontualidade")).toBeNull();
+    expect(sameMerchant("Pag *Servico Exemplo", "Pag *Servico Exemplo Digital")).toBe(true);
+    expect(sameMerchant("Cas", "Casa Exemplo")).toBe(false);
+    expect(sameMerchant("Loja A", "Loja B")).toBe(false);
   });
 });

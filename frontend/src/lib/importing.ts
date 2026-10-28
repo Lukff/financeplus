@@ -568,3 +568,44 @@ export function forecastsFor(
   }
   return out;
 }
+
+// ---------- installment plans and discounts (M4-S7) ----------
+
+/** The plan a discount line joins by default: the only one proposed. With several the user chooses. */
+export function initialDiscountChoices(
+  lines: readonly { index: number; discount?: { plans: { planId: number }[] | null } | null }[],
+): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const l of lines) {
+    const plans = l.discount?.plans ?? [];
+    if (plans.length === 1) out[l.index] = plans[0].planId;
+  }
+  return out;
+}
+
+/** The discount decisions to send: only lines that will be created, not turned into a transfer. */
+export function discountsFor(
+  lines: readonly Pick<ImportPlanLine, "index">[],
+  actions: Record<number, LineAction>,
+  choices: Record<number, number>,
+  counterparts: Record<number, number>,
+): { index: number; planId: number }[] {
+  const out: { index: number; planId: number }[] = [];
+  for (const { index } of lines) {
+    if (actions[index] === "create" && !isTransfer(counterparts, index) && choices[index]) out.push({ index, planId: choices[index] });
+  }
+  return out;
+}
+
+/** The lines that also start a plan from their marker: created, not a transfer, not replacing a forecast. */
+export function newPlansFor(
+  lines: readonly Pick<ImportPlanLine, "index">[],
+  actions: Record<number, LineAction>,
+  choices: Record<number, boolean>,
+  forecasts: Record<number, number>,
+  counterparts: Record<number, number>,
+): number[] {
+  return lines
+    .filter(({ index }) => actions[index] === "create" && !isTransfer(counterparts, index) && !forecasts[index] && choices[index])
+    .map(({ index }) => index);
+}

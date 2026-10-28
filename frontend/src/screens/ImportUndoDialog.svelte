@@ -110,6 +110,9 @@
           {#if preview.demote > 0}
             <li data-testid="undo-demote">{plural(preview.demote, m.imp_undo_demote_one, m.imp_undo_demote)}</li>
           {/if}
+          {#if preview.plansRemoved > 0}
+            <li data-testid="undo-plans">{plural(preview.plansRemoved, m.imp_undo_plans_one, m.imp_undo_plans)}</li>
+          {/if}
           {#if preview.unlink > 0}
             <li data-testid="undo-unlink">{plural(preview.unlink, m.imp_undo_unlink_one, m.imp_undo_unlink)}</li>
           {/if}

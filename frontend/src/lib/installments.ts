@@ -48,6 +48,34 @@ export function installmentDates(cal: CardCalendar, purchase: string, n: number)
   return out;
 }
 
+/** An installment marker at the end of a statement line ("Parcela 3/10", "PARC 03/10"), like internal/installment. */
+export function parseInstallmentMarker(description: string): { no: number; count: number; base: string } | null {
+  const m = /(?:\s*-\s*|\s+)(?:parcela|parc\.?)\s*(\d{1,2})\s*(?:\/|\s+de\s+)\s*(\d{1,2})\s*$/i.exec(description);
+  if (!m) return null;
+  const no = Number(m[1]);
+  const count = Number(m[2]);
+  if (no < 1 || count < 2 || no > count || count > MAX_INSTALLMENTS) return null;
+  return { no, count, base: description.slice(0, m.index).trim() };
+}
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** The merchant of a "Desconto Antecipação <loja>" line, or null when the text is not one. */
+export function discountMerchant(description: string): string | null {
+  const m = /^desconto\s+antecipacao\s*[-:]?\s*(.*)$/.exec(fold(description));
+  return m ? m[1] : null;
+}
+
+/** Merchant names as statements cut them: equal, or one starting with the other (from 4 letters on). */
+export function sameMerchant(a: string, b: string): boolean {
+  const x = fold(a);
+  const y = fold(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const [short, long] = x.length > y.length ? [y, x] : [x, y];
+  return short.length >= 4 && long.startsWith(short);
+}
+
 /** "3 de 10" for an installment badge; empty when the line is not an installment. */
 export function installmentLabel(no: number, count: number): string {
   return no > 0 && count > 0 ? `${no} de ${count}` : "";

@@ -34,6 +34,9 @@
     initialTagChoices,
     initialForecastChoices,
     forecastsFor,
+    initialDiscountChoices,
+    discountsFor,
+    newPlansFor,
     isIncluded,
     isTransfer,
     kindMatches,
@@ -124,6 +127,10 @@
   let counterparts = $state.raw<Record<number, number>>({});
   /** The forecast each line replaces (0: a new transaction is created), by line index. */
   let forecastChoices = $state.raw<Record<number, number>>({});
+  /** The lines that also create an installment plan from their marker, by line index. */
+  let planChoices = $state.raw<Record<number, boolean>>({});
+  /** The installment plan each discount line joins (0: an ordinary credit), by line index. */
+  let discountChoices = $state.raw<Record<number, number>>({});
   /** The line whose other account is being chosen (one at a time). */
   let editingCounterpart = $state<number | null>(null);
   /** What the rules and the history propose after the user changed a line's payee (SuggestLine); the plan's otherwise. */
@@ -160,6 +167,8 @@
     editingTags = null;
     counterparts = {};
     forecastChoices = {};
+    planChoices = {};
+    discountChoices = {};
     editingCounterpart = null;
     resetCategories();
     accountId = 0;
@@ -266,6 +275,8 @@
       editingTags = null;
       counterparts = {};
       forecastChoices = initialForecastChoices(result.lines ?? []);
+      planChoices = {};
+      discountChoices = initialDiscountChoices(result.lines ?? []);
       editingCounterpart = null;
       resetCategories();
       tagState.refresh().catch(() => {});
@@ -298,6 +309,17 @@
     const amount = c.amount === null ? m.imp_forecast_unknown_amount() : (c.estimated ? "~" : "") + formatBRL(c.amount);
     const base = m.imp_forecast_label({ name: forecastName(c), date: formatDate(c.date), amount });
     return c.installmentNo > 0 ? `${base} · ${m.imp_forecast_installment({ no: String(c.installmentNo), count: String(c.installmentCount) })}` : base;
+  }
+
+  const newPlans = $derived(newPlansFor(lines, actions, planChoices, forecastChoices, counterparts).length);
+  const discounting = $derived(discountsFor(lines, actions, discountChoices, counterparts).length);
+
+  function chooseDiscount(index: number, planId: number) {
+    discountChoices = { ...discountChoices, [index]: planId };
+  }
+
+  function choosePlan(index: number, on: boolean) {
+    planChoices = { ...planChoices, [index]: on };
   }
 
   function chooseForecast(index: number, transactionId: number) {
@@ -627,6 +649,8 @@
         tags: tagsFor(lines, actions, tagChoices, counterparts),
         counterparts: counterpartsFor(lines, actions, counterparts),
         forecasts: forecastsFor(lines, actions, forecastChoices, counterparts),
+        newPlans: newPlansFor(lines, actions, planChoices, forecastChoices, counterparts),
+        discounts: discountsFor(lines, actions, discountChoices, counterparts),
       });
       const n = result.created;
       toasts.push({
@@ -765,6 +789,12 @@
       {/if}
       {#if replacing > 0}
         <p class="fp-muted line" data-testid="sum-forecast">{replacing === 1 ? m.imp_sum_forecast_one() : m.imp_sum_forecast({ count: String(replacing) })}</p>
+      {/if}
+      {#if newPlans > 0}
+        <p class="fp-muted line" data-testid="sum-plans">{newPlans === 1 ? m.imp_sum_plans_one() : m.imp_sum_plans({ count: String(newPlans) })}</p>
+      {/if}
+      {#if discounting > 0}
+        <p class="fp-muted line" data-testid="sum-discounts">{discounting === 1 ? m.imp_sum_discount_one() : m.imp_sum_discounts({ count: String(discounting) })}</p>
       {/if}
       {#if summary.link > 0}
         <p class="fp-muted line" data-testid="sum-linked">{summary.link === 1 ? m.imp_sum_linked_one() : m.imp_sum_linked({ count: String(summary.link) })}</p>
@@ -961,6 +991,28 @@
                       </label>
                       {#if f.anticipated}<span class="fp-badge fp-badge--info">{m.imp_forecast_anticipated()}</span>{/if}
                       {#if f.confidence !== "high"}<span class="fp-muted">{m.imp_forecast_low()}</span>{/if}
+                    </span>
+                  {/if}
+                  {#if line.installmentOffer && !forecastChoices[line.index]}
+                    {@const o = line.installmentOffer}
+                    <label class="fp-check forecast" data-testid="plan-offer">
+                      <input type="checkbox" checked={!!planChoices[line.index]} onchange={(e) => choosePlan(line.index, e.currentTarget.checked)} />
+                      {m.imp_plan_create({ no: String(o.no), count: String(o.count) })}
+                    </label>
+                  {/if}
+                  {#if line.discount}
+                    <span class="forecast" role="group" aria-label={m.imp_discount_group()} data-testid="discount-offer">
+                      <span class="fp-muted">{m.imp_discount_looks_like()}</span>
+                      {#each line.discount.plans ?? [] as p (p.planId)}
+                        <label class="fp-check">
+                          <input type="radio" name="discount-{line.index}" checked={discountChoices[line.index] === p.planId} onchange={() => chooseDiscount(line.index, p.planId)} />
+                          {m.imp_discount_use({ name: p.description, count: String(p.count) })}
+                        </label>
+                      {/each}
+                      <label class="fp-check">
+                        <input type="radio" name="discount-{line.index}" checked={!discountChoices[line.index]} onchange={() => chooseDiscount(line.index, 0)} />
+                        {m.imp_discount_ordinary()}
+                      </label>
                     </span>
                   {/if}
                   {@const choice = payeeChoices[line.index]}

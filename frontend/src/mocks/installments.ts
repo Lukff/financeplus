@@ -191,6 +191,65 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     }));
   }
 
+  /** Groups posted card purchases into a plan; onlyAfter makes the remaining ones start after the last given. */
+  function group(input: { transactionIds: number[]; count: number; total: number; createRemaining: boolean }, onlyAfter: boolean): number {
+    const list = d.accounts();
+    const type = (id: number) => list.find((a) => a.id === id);
+    let cardId = 0;
+    let expense = 0;
+    const picked = input.transactionIds.map((id) => {
+      const t = d.posted().find((x) => x.id === id);
+      if (!t || t.planId || t.splits.length !== 2) fail("installment_plan_invalid_selection", { transaction_id: id });
+      const c = t.splits.find((s) => type(s.accountId)?.subtype === "credit_card");
+      const e = t.splits.find((s) => type(s.accountId)?.type === "expense");
+      if (!c || !e || c.raw >= 0) fail("installment_plan_invalid_selection", { transaction_id: id });
+      if (cardId && cardId !== c.accountId) fail("installment_plan_invalid_selection", { transaction_id: id });
+      cardId = c.accountId;
+      expense = e.accountId;
+      const m = /^(.*?)(?:\s*-\s*|\s+)(?:parcela|parc\.?)\s*(\d{1,2})\s*(?:\/|\s+de\s+)\s*(\d{1,2})\s*$/i.exec(t.description);
+      return { t, amount: -c.raw, marker: m ? { base: m[1].trim(), no: Number(m[2]), count: Number(m[3]) } : null };
+    });
+    picked.sort((a, b) => a.t.date.localeCompare(b.t.date) || a.t.id - b.t.id);
+    const marked = picked.every((p) => p.marker && p.marker.count === picked[0].marker?.count) &&
+      new Set(picked.map((p) => p.marker?.no)).size === picked.length;
+    const numbers = marked ? picked.map((p) => p.marker!.no) : picked.map((_, i) => i + 1);
+    const count = input.count || (marked ? picked[0].marker!.count : picked.length);
+    if (count < MIN_INSTALLMENTS || count > MAX_INSTALLMENTS || numbers.some((n) => n > count)) {
+      fail("installment_count_invalid", { count, min: MIN_INSTALLMENTS, max: MAX_INSTALLMENTS });
+    }
+    const sum = picked.reduce((s, p) => s + p.amount, 0);
+    const total = input.total || Math.max(picked[picked.length - 1].amount * count, sum);
+    if (total < sum) fail("installment_amount_invalid", { total });
+    const first = picked[0];
+    const plan: Plan = {
+      id: planSeq++, cardId, purchaseDate: first.t.date, count, total,
+      description: first.marker ? first.marker.base || first.t.description : first.t.description,
+      payeeId: first.t.payeeId, ended: false, tagIds: [...(first.t.splits.find((s) => s.accountId === expense)?.tagIds ?? [])],
+    };
+    planList().push(plan);
+    picked.forEach((p, i) => {
+      p.t.planId = plan.id;
+      p.t.planNo = numbers[i];
+    });
+    if (input.createRemaining) {
+      const have = new Set(numbers);
+      const last = Math.max(...numbers);
+      const open: number[] = [];
+      for (let n = 1; n <= count; n++) if (!have.has(n) && (!onlyAfter || n > last)) open.push(n);
+      if (open.length) {
+        const remaining = onlyAfter ? picked[picked.length - 1].amount * open.length : total - sum;
+        if (remaining < open.length) fail("installment_amount_invalid", { total });
+        const [y, mo, day] = plan.purchaseDate.split("-").map(Number);
+        const shift = new Date(Date.UTC(y, mo - 1 - (numbers[0] - 1), 1));
+        const lastDay = new Date(Date.UTC(shift.getUTCFullYear(), shift.getUTCMonth() + 1, 0)).getUTCDate();
+        const base = `${shift.getUTCFullYear()}-${String(shift.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+        const dates = installmentDates(calendar(cardId), base, count);
+        splitTotal(remaining, open.length).forEach((amount, i) => build(plan, open[i], dates[open[i] - 1], amount, expense, true));
+      }
+    }
+    return plan.id;
+  }
+
   const InstallmentService = {
     Preview: (input: PlanInput) => ok(rows(input)),
 
@@ -316,60 +375,7 @@ export function createInstallmentBackend(d: InstallmentDeps) {
 
     Group: (input: { transactionIds: number[]; count: number; total: number; createRemaining: boolean }) => {
       if (input.transactionIds.length < 2) fail("installment_plan_invalid_selection", { selected: input.transactionIds.length });
-      const list = d.accounts();
-      const type = (id: number) => list.find((a) => a.id === id);
-      let cardId = 0;
-      let expense = 0;
-      const picked = input.transactionIds.map((id) => {
-        const t = d.posted().find((x) => x.id === id);
-        if (!t || t.planId || t.splits.length !== 2) fail("installment_plan_invalid_selection", { transaction_id: id });
-        const c = t.splits.find((s) => type(s.accountId)?.subtype === "credit_card");
-        const e = t.splits.find((s) => type(s.accountId)?.type === "expense");
-        if (!c || !e || c.raw >= 0) fail("installment_plan_invalid_selection", { transaction_id: id });
-        if (cardId && cardId !== c.accountId) fail("installment_plan_invalid_selection", { transaction_id: id });
-        cardId = c.accountId;
-        expense = e.accountId;
-        const m = /^(.*?)(?:\s*-\s*|\s+)(?:parcela|parc\.?)\s*(\d{1,2})\s*(?:\/|\s+de\s+)\s*(\d{1,2})\s*$/i.exec(t.description);
-        return { t, amount: -c.raw, marker: m ? { base: m[1].trim(), no: Number(m[2]), count: Number(m[3]) } : null };
-      });
-      picked.sort((a, b) => a.t.date.localeCompare(b.t.date) || a.t.id - b.t.id);
-      const marked = picked.every((p) => p.marker && p.marker.count === picked[0].marker?.count) &&
-        new Set(picked.map((p) => p.marker?.no)).size === picked.length;
-      const numbers = marked ? picked.map((p) => p.marker!.no) : picked.map((_, i) => i + 1);
-      const count = input.count || (marked ? picked[0].marker!.count : picked.length);
-      if (count < MIN_INSTALLMENTS || count > MAX_INSTALLMENTS || numbers.some((n) => n > count)) {
-        fail("installment_count_invalid", { count, min: MIN_INSTALLMENTS, max: MAX_INSTALLMENTS });
-      }
-      const sum = picked.reduce((s, p) => s + p.amount, 0);
-      const total = input.total || Math.max(picked[picked.length - 1].amount * count, sum);
-      if (total < sum) fail("installment_amount_invalid", { total });
-      const first = picked[0];
-      const plan: Plan = {
-        id: planSeq++, cardId, purchaseDate: first.t.date, count, total,
-        description: first.marker ? first.marker.base || first.t.description : first.t.description,
-        payeeId: first.t.payeeId, ended: false, tagIds: [...(first.t.splits.find((s) => s.accountId === expense)?.tagIds ?? [])],
-      };
-      planList().push(plan);
-      picked.forEach((p, i) => {
-        p.t.planId = plan.id;
-        p.t.planNo = numbers[i];
-      });
-      if (input.createRemaining) {
-        const have = new Set(numbers);
-        const open: number[] = [];
-        for (let n = 1; n <= count; n++) if (!have.has(n)) open.push(n);
-        if (open.length) {
-          const remaining = total - sum;
-          if (remaining < open.length) fail("installment_amount_invalid", { total });
-          const [y, mo, day] = plan.purchaseDate.split("-").map(Number);
-          const shift = new Date(Date.UTC(y, mo - 1 - (numbers[0] - 1), 1));
-          const lastDay = new Date(Date.UTC(shift.getUTCFullYear(), shift.getUTCMonth() + 1, 0)).getUTCDate();
-          const base = `${shift.getUTCFullYear()}-${String(shift.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
-          const dates = installmentDates(calendar(cardId), base, count);
-          splitTotal(remaining, open.length).forEach((amount, i) => build(plan, open[i], dates[open[i] - 1], amount, expense, true));
-        }
-      }
-      return ok(plan.id);
+      return ok(group(input, false));
     },
 
     Detach: (txId: number) => {
@@ -394,5 +400,49 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     },
   };
 
-  return { InstallmentService, refOf, cardClosing, cardPeriod };
+  /** Import hooks (M4-S7): a plan started from the marker of a line the import just created. */
+  function startFromLine(txId: number): number {
+    return group({ transactionIds: [txId], count: 0, total: 0, createRemaining: true }, true);
+  }
+
+  /** The plans of a card that are not ended, with the dates the bank already billed installments on. */
+  function cardPlans(cardId: number) {
+    return planList()
+      .filter((p) => p.cardId === cardId && !p.ended)
+      .map((p) => ({
+        id: p.id, description: p.description, payeeName: p.payeeId ? d.payeeName(p.payeeId) : "", count: p.count,
+        billedOn: installments(p.id).filter((t) => !t.forecast).map((t) => t.date),
+      }));
+  }
+
+  /** A discount an import recorded: a credit on the card against the plan's Expenses account. */
+  function postDiscount(batchId: number, planId: number, line: { date: string; time: string; amount: number; description: string }) {
+    const plan = findPlan(planId);
+    if (line.amount <= 0) fail("installment_plan_invalid_selection", { plan_id: planId });
+    const tx: MockTx = {
+      id: d.newTxId(), date: line.date, time: line.time, description: line.description, notes: "",
+      payeeId: plan.payeeId, planId: plan.id, planNo: 0, importBatchId: batchId,
+      splits: [d.mkSplit(plan.cardId, line.amount), d.mkSplit(expenseOf(plan.id, plan.cardId), -line.amount, plan.tagIds)],
+    };
+    d.apply(tx, 1);
+    d.posted().push(tx);
+    return { id: tx.id, payeeId: plan.payeeId, tagIds: [...plan.tagIds] };
+  }
+
+  /** Whether the undo removes a plan the import created: only forecast installments would be left. */
+  function removable(planId: number, deleted: Set<number>): boolean {
+    if (!planList().some((p) => p.id === planId)) return false;
+    return planTxs(planId).every((t) => deleted.has(t.id) || (t.forecast && (t.planNo ?? 0) > 0));
+  }
+
+  /** Removes a created plan with its forecasts when nothing real is left; true when it did. */
+  function dropIfOnlyForecasts(planId: number): boolean {
+    if (!removable(planId, new Set())) return false;
+    planTxs(planId).forEach(remove);
+    const list = planList();
+    list.splice(list.findIndex((p) => p.id === planId), 1);
+    return true;
+  }
+
+  return { InstallmentService, refOf, cardClosing, cardPeriod, startFromLine, cardPlans, postDiscount, removable, dropIfOnlyForecasts };
 }
