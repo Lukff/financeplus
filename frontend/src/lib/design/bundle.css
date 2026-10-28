@@ -269,7 +269,7 @@
 .fp-palette-input input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; }
 .fp-palette-list { padding: 6px; }
 .fp-segment { display: flex; padding: 4px; gap: 4px; border-radius: var(--radius-lg); background: var(--surface-sunken); }
-.fp-segment button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.fp-segment button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 10px; line-height: 1.2; text-align: center; text-wrap: balance; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .fp-segment button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
 
 /* estado vazio */

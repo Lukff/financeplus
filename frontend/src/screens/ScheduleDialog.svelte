@@ -294,19 +294,39 @@
         {#if form.pattern === "nth"}
           <Select label={m.sched_form_nth()} options={nthOptions} bind:value={form.nth} id="sched-nth" />
         {/if}
-        <div class="checks" role="group" aria-label={m.sched_form_weekdays()}>
+        <div class="dots week" role="group" aria-label={m.sched_form_weekdays()}>
           {#each weekdayNumbers as w (w)}
-            <label class="fp-check"><input type="checkbox" checked={form.weekdays.includes(w)} onchange={() => (form.weekdays = toggle(form.weekdays, w))} />{weekdayName(w)}</label>
+            <button
+              type="button"
+              class="dot"
+              aria-pressed={form.weekdays.includes(w)}
+              aria-label={weekdayName(w)}
+              title={weekdayName(w)}
+              onclick={() => (form.weekdays = toggle(form.weekdays, w))}
+            >
+              {weekdayName(w).slice(0, 3)}
+            </button>
           {/each}
         </div>
       {/if}
 
       {#if form.pattern !== "interval"}
-        <div class="checks" role="group" aria-label={m.sched_form_months()}>
-          <span class="fp-label">{m.sched_form_months()}</span>
-          {#each monthNumbers as mo (mo)}
-            <label class="fp-check"><input type="checkbox" checked={form.months.includes(mo)} onchange={() => (form.months = toggle(form.months, mo))} />{monthName(mo)}</label>
-          {/each}
+        <div class="months" role="group" aria-labelledby="sched-months-label">
+          <span class="fp-label" id="sched-months-label">{m.sched_form_months()}</span>
+          <div class="dots">
+            {#each monthNumbers as mo (mo)}
+              <button
+                type="button"
+                class="dot"
+                aria-pressed={form.months.includes(mo)}
+                aria-label={monthName(mo)}
+                title={monthName(mo)}
+                onclick={() => (form.months = toggle(form.months, mo))}
+              >
+                {monthName(mo).slice(0, 3)}
+              </button>
+            {/each}
+          </div>
         </div>
       {/if}
 
@@ -380,14 +400,45 @@
     gap: var(--space-4);
     align-items: end;
   }
-  .checks {
+  .months {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-    align-items: center;
+    flex-direction: column;
+    gap: var(--space-2);
   }
+  .dots.week {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .dots {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: var(--space-2);
+    justify-items: center;
+  }
+  .dot {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: capitalize;
+    cursor: pointer;
+  }
+  .dot[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  /* Options that do not fit one row go to the next, whole: their text is never cut or squeezed. */
   .wrap {
     flex-wrap: wrap;
+  }
+  .wrap :global(button) {
+    flex: 1 1 auto;
+    white-space: nowrap;
   }
   .dates {
     list-style: none;

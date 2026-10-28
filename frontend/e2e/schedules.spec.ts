@@ -74,9 +74,10 @@ test("the guided patterns say what they mean in the list", async ({ page }) => {
   await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
   await dialog.getByLabel("Valor", { exact: true }).fill("20000");
   await dialog.getByRole("button", { name: "nos dias da semana…" }).click();
-  await dialog.getByLabel("terça-feira").check();
-  await dialog.getByLabel("quinta-feira").check();
-  await dialog.getByLabel("segunda-feira").uncheck();
+  await dialog.getByRole("button", { name: "terça-feira" }).click();
+  await dialog.getByRole("button", { name: "quinta-feira" }).click();
+  await expect(dialog.getByRole("button", { name: "terça-feira" })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "segunda-feira" }).click(); // the default selection, turned off
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Faxina" })).toContainText("toda terça-feira e quinta-feira");
 
