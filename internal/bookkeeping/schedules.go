@@ -11,7 +11,7 @@ import (
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/schedule"
-	"financeplus/internal/schedule/holidays"
+	"financeplus/internal/schedule/businessday"
 )
 
 // Domain errors of scheduled transactions (M4-S6).
@@ -55,7 +55,7 @@ type ScheduleInput struct {
 	Payee       *PayeeRef
 	TagIDs      []int64
 	Rule        schedule.Rule
-	Adjust      holidays.Mode
+	Adjust      businessday.Mode
 	// Today is the date the core works from; it never reads the clock.
 	Today string
 }
@@ -117,9 +117,9 @@ func checkSchedule(ctx context.Context, tx *sql.Tx, in ScheduleInput) (checkedSc
 		return checkedSchedule{}, ErrScheduleAmountInvalid.With("state", in.AmountState)
 	}
 	switch in.Adjust {
-	case holidays.None, holidays.Previous, holidays.Next:
+	case businessday.None, businessday.Previous, businessday.Next:
 	case "":
-		in.Adjust = holidays.None
+		in.Adjust = businessday.None
 	default:
 		return checkedSchedule{}, schedule.ErrRuleInvalid.With("field", "adjust")
 	}
@@ -223,7 +223,7 @@ func ruleOf(s db.ScheduleRow) (schedule.Rule, error) {
 
 // generate materializes the occurrences of a schedule after what was generated before, up to the
 // horizon. Skipped occurrences and those that already have a transaction are left out.
-func generate(ctx context.Context, tx *sql.Tx, s db.ScheduleRow, today string, cal holidays.Calendar) error {
+func generate(ctx context.Context, tx *sql.Tx, s db.ScheduleRow, today string) error {
 	if s.Paused {
 		return nil
 	}
@@ -261,7 +261,7 @@ func generate(ctx context.Context, tx *sql.Tx, s db.ScheduleRow, today string, c
 		if skips[n] || have[n] {
 			continue
 		}
-		date, err := cal.Adjust(n, holidays.Mode(s.Adjust))
+		date, err := businessday.Adjust(n, businessday.Mode(s.Adjust))
 		if err != nil {
 			return err
 		}
@@ -288,11 +288,7 @@ func CreateSchedule(ctx context.Context, conn TxBeginner, in ScheduleInput) (int
 			return err
 		}
 		c.row.ID = id
-		cal, err := HolidayCalendar(ctx, tx)
-		if err != nil {
-			return err
-		}
-		return generate(ctx, tx, c.row, in.Today, cal)
+		return generate(ctx, tx, c.row, in.Today)
 	})
 	if err != nil {
 		return 0, err
@@ -365,11 +361,7 @@ func UpdateSchedule(ctx context.Context, conn TxBeginner, id int64, in ScheduleI
 				return err
 			}
 		}
-		cal, err := HolidayCalendar(ctx, tx)
-		if err != nil {
-			return err
-		}
-		return generate(ctx, tx, c.row, in.Today, cal)
+		return generate(ctx, tx, c.row, in.Today)
 	})
 }
 
@@ -406,11 +398,7 @@ func SetSchedulePaused(ctx context.Context, conn TxBeginner, id int64, paused bo
 		if err := db.UpdateSchedule(ctx, tx, s); err != nil {
 			return err
 		}
-		cal, err := HolidayCalendar(ctx, tx)
-		if err != nil {
-			return err
-		}
-		return generate(ctx, tx, s, today, cal)
+		return generate(ctx, tx, s, today)
 	})
 }
 
@@ -461,12 +449,8 @@ func TopUpSchedules(ctx context.Context, conn interface {
 		return 0, nil
 	}
 	err = inTx(ctx, conn, func(tx *sql.Tx) error {
-		cal, err := HolidayCalendar(ctx, tx)
-		if err != nil {
-			return err
-		}
 		for _, s := range due {
-			if err := generate(ctx, tx, s, today, cal); err != nil {
+			if err := generate(ctx, tx, s, today); err != nil {
 				return err
 			}
 		}
@@ -709,7 +693,7 @@ type OccurrencePreview struct {
 
 // PreviewOccurrences returns the next n dates a rule gives from today (or its start), with the
 // business-day adjustment applied, without writing anything.
-func PreviewOccurrences(ctx context.Context, q db.Querier, rule schedule.Rule, adjust holidays.Mode, today string, n int) ([]OccurrencePreview, error) {
+func PreviewOccurrences(ctx context.Context, q db.Querier, rule schedule.Rule, adjust businessday.Mode, today string, n int) ([]OccurrencePreview, error) {
 	if _, err := isoToday(today); err != nil {
 		return nil, err
 	}
@@ -719,13 +703,10 @@ func PreviewOccurrences(ctx context.Context, q db.Querier, rule schedule.Rule, a
 	if err := rule.Validate(); err != nil {
 		return nil, err
 	}
-	cal, err := HolidayCalendar(ctx, q)
-	if err != nil {
-		return nil, err
-	}
 	from := dayBefore(maxDate(rule.Start, today))
 	// A rule can be sparse (a leap day): look ahead in growing windows until n dates are found.
 	var nominals []string
+	var err error
 	for years := 2; years <= 32 && len(nominals) < n; years *= 2 {
 		t, _ := time.Parse("2006-01-02", from)
 		if nominals, err = rule.Between(from, t.AddDate(years, 0, 0).Format("2006-01-02")); err != nil {
@@ -737,7 +718,7 @@ func PreviewOccurrences(ctx context.Context, q db.Querier, rule schedule.Rule, a
 	}
 	out := make([]OccurrencePreview, len(nominals))
 	for i, nom := range nominals {
-		date, err := cal.Adjust(nom, adjust)
+		date, err := businessday.Adjust(nom, adjust)
 		if err != nil {
 			return nil, err
 		}

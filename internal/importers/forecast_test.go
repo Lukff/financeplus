@@ -9,7 +9,7 @@ import (
 	"financeplus/internal/errs"
 	"financeplus/internal/importers"
 	"financeplus/internal/schedule"
-	"financeplus/internal/schedule/holidays"
+	"financeplus/internal/schedule/businessday"
 )
 
 func fcode(err error) string {
@@ -28,7 +28,7 @@ func (l *ledger) schedule(name, state string, amount int64, day, payee string) i
 	}
 	in := bookkeeping.ScheduleInput{
 		Name: name, Kind: bookkeeping.EntryExpense, FromID: l.checking, AmountState: state, Amount: amount, Rule: r,
-		Adjust: holidays.None, Today: "2026-04-01",
+		Adjust: businessday.None, Today: "2026-04-01",
 	}
 	if payee != "" {
 		in.Payee = &bookkeeping.PayeeRef{Name: payee}

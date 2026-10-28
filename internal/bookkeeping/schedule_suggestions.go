@@ -127,11 +127,7 @@ func CreateScheduleFromSuggestion(ctx context.Context, conn TxBeginner, in Sched
 			}
 			linked++
 		}
-		cal, err := HolidayCalendar(ctx, tx)
-		if err != nil {
-			return err
-		}
-		return generate(ctx, tx, c.row, in.Today, cal)
+		return generate(ctx, tx, c.row, in.Today)
 	})
 	if err != nil {
 		return 0, 0, err

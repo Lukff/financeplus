@@ -8,7 +8,7 @@ import (
 	"financeplus/internal/db"
 	"financeplus/internal/ledgers"
 	"financeplus/internal/schedule"
-	"financeplus/internal/schedule/holidays"
+	"financeplus/internal/schedule/businessday"
 )
 
 // ScheduleService manages the scheduled transactions of the open ledger (what repeats: rent, salary,
@@ -53,7 +53,7 @@ func (in ScheduleInput) toBookkeeping(today string) bookkeeping.ScheduleInput {
 	return bookkeeping.ScheduleInput{
 		Name: in.Name, Description: in.Description, Kind: bookkeeping.EntryKind(in.Kind), FromID: in.FromID, ToID: in.ToID,
 		AmountState: in.AmountState, Amount: in.Amount, Payee: payeeRef(in.PayeeID, in.PayeeName), TagIDs: in.TagIDs,
-		Rule: in.Rule, Adjust: holidays.Mode(in.Adjust), Today: today,
+		Rule: in.Rule, Adjust: businessday.Mode(in.Adjust), Today: today,
 	}
 }
 
@@ -206,7 +206,7 @@ func (s *ScheduleService) Preview(rule schedule.Rule, adjust string, n int) ([]D
 	if n < 1 || n > 24 {
 		n = 6
 	}
-	rows, err := bookkeeping.PreviewOccurrences(context.Background(), conn, rule, holidays.Mode(adjust), s.today(), n)
+	rows, err := bookkeeping.PreviewOccurrences(context.Background(), conn, rule, businessday.Mode(adjust), s.today(), n)
 	if err != nil {
 		return nil, err
 	}

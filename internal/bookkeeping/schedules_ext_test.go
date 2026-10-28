@@ -11,7 +11,7 @@ import (
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/schedule"
-	"financeplus/internal/schedule/holidays"
+	"financeplus/internal/schedule/businessday"
 )
 
 type schedFixture struct {
@@ -52,7 +52,7 @@ func rule(t *testing.T, text string) schedule.Rule {
 	return r
 }
 
-func (f *schedFixture) rent(today string, adjust holidays.Mode) bookkeeping.ScheduleInput {
+func (f *schedFixture) rent(today string, adjust businessday.Mode) bookkeeping.ScheduleInput {
 	return bookkeeping.ScheduleInput{
 		Name: "Aluguel", Kind: bookkeeping.EntryExpense, FromID: f.bank, ToID: f.expense,
 		AmountState: bookkeeping.AmountFixed, Amount: 150000, Rule: rule(f.t, "5 *"), Adjust: adjust, Today: today,
@@ -106,7 +106,7 @@ func errCode(err error) string {
 
 func TestCreateGeneratesTwelveMonthsAdjustedToBusinessDays(t *testing.T) {
 	f := newSchedFixture(t)
-	id := f.create(f.rent("2026-04-05", holidays.Next))
+	id := f.create(f.rent("2026-04-05", businessday.Next))
 	occ := f.occurrences(id)
 	// April 5th 2026 to April 5th 2027 inclusive: 13 occurrences, all forecast.
 	if len(occ) != 13 {
@@ -137,7 +137,7 @@ func TestCreateGeneratesTwelveMonthsAdjustedToBusinessDays(t *testing.T) {
 
 func TestAScheduleStartedInThePastDoesNotFloodTheListWithOverdueEntries(t *testing.T) {
 	f := newSchedFixture(t)
-	in := f.rent("2026-04-05", holidays.None)
+	in := f.rent("2026-04-05", businessday.None)
 	in.Rule.Start = "2025-01-05" // the rent has run for a year already
 	id := f.create(in)
 	for _, o := range f.occurrences(id) {
@@ -150,7 +150,7 @@ func TestAScheduleStartedInThePastDoesNotFloodTheListWithOverdueEntries(t *testi
 func TestTopUpIsIdempotentAndExtendsTheHorizon(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	before := f.counter()
 	n, err := bookkeeping.TopUpSchedules(ctx, f.conn, "2026-04-05")
 	if err != nil || n != 0 || f.counter() != before {
@@ -189,7 +189,7 @@ func (f *schedFixture) counter() int64 {
 func TestRealizeKeepsTheLinkAndTakesTheRealAmount(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	first := f.occurrences(id)[0]
 	if err := bookkeeping.RealizeForecast(ctx, f.conn, bookkeeping.RealizeInput{TransactionID: first.TransactionID, Date: "2026-04-07", Amount: 152500}); err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ func TestRealizeKeepsTheLinkAndTakesTheRealAmount(t *testing.T) {
 func TestUnknownAndEstimatedAmounts(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	in := f.rent("2026-04-05", holidays.None)
+	in := f.rent("2026-04-05", businessday.None)
 	in.Name, in.Rule = "Luz", rule(t, "10 *")
 	in.AmountState, in.Amount = bookkeeping.AmountUnknown, 0
 	id := f.create(in)
@@ -251,7 +251,7 @@ func TestUnknownAndEstimatedAmounts(t *testing.T) {
 	f.integrity()
 
 	// An estimated amount is flagged until the real one arrives.
-	est := f.rent("2026-04-05", holidays.None)
+	est := f.rent("2026-04-05", businessday.None)
 	est.Name, est.AmountState = "Água", bookkeeping.AmountEstimated
 	estID := f.create(est)
 	var flagged int
@@ -272,7 +272,7 @@ func TestUnknownAndEstimatedAmounts(t *testing.T) {
 func TestSkipSurvivesRegenerationAndDeleteDoesNot(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	occ := f.occurrences(id)
 	skipped, deleted := occ[1], occ[2]
 	if err := bookkeeping.SkipOccurrence(ctx, f.conn, skipped.TransactionID); err != nil {
@@ -285,7 +285,7 @@ func TestSkipSurvivesRegenerationAndDeleteDoesNot(t *testing.T) {
 		t.Fatalf("after skip and delete: %d", len(f.occurrences(id)))
 	}
 	// Editing the schedule regenerates: the deleted one comes back, the skipped one stays away.
-	in := f.rent("2026-04-05", holidays.None)
+	in := f.rent("2026-04-05", businessday.None)
 	in.Amount = 160000
 	if err := bookkeeping.UpdateSchedule(ctx, f.conn, id, in, bookkeeping.ScopeNext); err != nil {
 		t.Fatal(err)
@@ -306,9 +306,9 @@ func TestSkipSurvivesRegenerationAndDeleteDoesNot(t *testing.T) {
 func TestEditScopeNextLeavesOverdueAlone(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	// A month later nothing was realized: April 5th is overdue.
-	in := f.rent("2026-05-10", holidays.None)
+	in := f.rent("2026-05-10", businessday.None)
 	in.Amount = 170000
 	if err := bookkeeping.UpdateSchedule(ctx, f.conn, id, in, bookkeeping.ScopeNext); err != nil {
 		t.Fatal(err)
@@ -337,12 +337,12 @@ func TestEditScopeNextLeavesOverdueAlone(t *testing.T) {
 func TestRealizedOccurrencesAreNeverTouchedByAnEdit(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	first := f.occurrences(id)[0]
 	if err := bookkeeping.RealizeForecast(ctx, f.conn, bookkeeping.RealizeInput{TransactionID: first.TransactionID, Date: "2026-04-05", Amount: 150000}); err != nil {
 		t.Fatal(err)
 	}
-	in := f.rent("2026-04-20", holidays.None)
+	in := f.rent("2026-04-20", businessday.None)
 	in.Amount = 999
 	if err := bookkeeping.UpdateSchedule(ctx, f.conn, id, in, bookkeeping.ScopeAll); err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestRealizedOccurrencesAreNeverTouchedByAnEdit(t *testing.T) {
 func TestPauseRemovesTheFutureAndResumeBringsItBack(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	if err := bookkeeping.SetSchedulePaused(ctx, f.conn, id, true, "2026-04-05"); err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestPauseRemovesTheFutureAndResumeBringsItBack(t *testing.T) {
 func TestDeleteScheduleKeepsWhatWasRealized(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	first := f.occurrences(id)[0]
 	if err := bookkeeping.RealizeForecast(ctx, f.conn, bookkeeping.RealizeInput{TransactionID: first.TransactionID, Date: "2026-04-05", Amount: 150000}); err != nil {
 		t.Fatal(err)
@@ -411,7 +411,7 @@ func TestUpdateOneOccurrence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	occ := f.occurrences(id)
 	amount := int64(155000)
 	tags := []int64{tag}
@@ -440,7 +440,7 @@ func TestScheduleRefusals(t *testing.T) {
 	ctx := context.Background()
 	try := func(name string, mut func(*bookkeeping.ScheduleInput), want string) {
 		t.Helper()
-		in := f.rent("2026-04-05", holidays.None)
+		in := f.rent("2026-04-05", businessday.None)
 		mut(&in)
 		if _, err := bookkeeping.CreateSchedule(ctx, f.conn, in); errCode(err) != want {
 			t.Errorf("%s: got %v, want %s", name, err, want)
@@ -483,7 +483,7 @@ func TestScheduleRefusals(t *testing.T) {
 func TestSummaryAndDueLists(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	id := f.create(f.rent("2026-04-05", holidays.None))
+	id := f.create(f.rent("2026-04-05", businessday.None))
 	// On May 12th: April 5th and May 5th are overdue, June 5th is the next one.
 	sums, err := bookkeeping.ListSchedules(ctx, f.conn, "2026-05-12")
 	if err != nil || len(sums) != 1 {
@@ -505,7 +505,7 @@ func TestSummaryAndDueLists(t *testing.T) {
 func TestPreviewOccurrences(t *testing.T) {
 	f := newSchedFixture(t)
 	ctx := context.Background()
-	got, err := bookkeeping.PreviewOccurrences(ctx, f.conn, rule(t, "5 *"), holidays.Next, "2026-04-05", 4)
+	got, err := bookkeeping.PreviewOccurrences(ctx, f.conn, rule(t, "5 *"), businessday.Next, "2026-04-05", 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func TestPreviewOccurrences(t *testing.T) {
 		}
 	}
 	// A sparse rule still finds its dates (a leap day).
-	leap, err := bookkeeping.PreviewOccurrences(ctx, f.conn, rule(t, "29 2"), holidays.None, "2026-04-05", 2)
+	leap, err := bookkeeping.PreviewOccurrences(ctx, f.conn, rule(t, "29 2"), businessday.None, "2026-04-05", 2)
 	if err != nil || len(leap) != 2 || leap[0].Nominal != "2028-02-29" || leap[1].Nominal != "2032-02-29" {
 		t.Fatalf("leap: %+v %v", leap, err)
 	}
@@ -540,7 +540,7 @@ func TestACardAccountCanBeTheSourceOfASubscription(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := f.rent("2026-04-05", holidays.None)
+	in := f.rent("2026-04-05", businessday.None)
 	in.Name, in.FromID, in.Amount, in.Rule = "Streaming", card, 3990, rule(t, "12 *")
 	id := f.create(in)
 	if len(f.occurrences(id)) != 12 {
