@@ -107,7 +107,16 @@ test("realizing a forecast posts it with the real amount and removes it from the
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toContainText("1.525,00");
+  // A long list of forecasts starts closed so the real entries stay in view; the user opens and closes it.
+  const toggle = page.getByTestId("upcoming").getByRole("button", { name: /^Previstos/ });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toContainText("(12)");
+  await expect(page.getByTestId("upcoming-row")).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByTestId("upcoming").getByTestId("upcoming-row")).toHaveCount(12);
+  await toggle.click();
+  await expect(page.getByTestId("upcoming-row")).toHaveCount(0);
 });
 
 test("skip, change one and delete one act on a single occurrence", async ({ page }) => {

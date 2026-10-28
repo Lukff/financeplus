@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Circle from "@lucide/svelte/icons/circle";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Flag from "@lucide/svelte/icons/flag";
@@ -92,6 +94,9 @@
 
   /** The forecast entries of the account, shown apart above the list (they never enter the balance). */
   let upcoming = $state<UpcomingEntry[]>([]);
+  /** Whether the list of forecasts is open; until the user chooses, a long one starts closed so it does not push the real entries off the screen. */
+  let upcomingChoice = $state<boolean | null>(null);
+  const upcomingOpen = $derived(upcomingChoice ?? upcoming.length <= 3);
   let groupOpen = $state(false);
 
   $effect(() => {
@@ -727,7 +732,15 @@
       {/if}
       {#if upcoming.length > 0 && !filtered}
         <section class="upcoming fp-card" aria-label={m.register_upcoming_title()} data-testid="upcoming">
-          <h2 class="text-title-3">{m.register_upcoming_title()} <span class="fp-muted">{m.register_upcoming_note()}</span></h2>
+          <h2 class="text-title-3">
+            <button type="button" class="utoggle" aria-expanded={upcomingOpen} onclick={() => (upcomingChoice = !upcomingOpen)}>
+              {#if upcomingOpen}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight class="fp-ico" aria-hidden="true" />{/if}
+              {m.register_upcoming_title()}
+              <span class="fp-muted">{m.register_upcoming_count({ count: String(upcoming.length) })}</span>
+            </button>
+            <span class="fp-muted">{m.register_upcoming_note()}</span>
+          </h2>
+          {#if upcomingOpen}
           <ul>
             {#each upcoming as u (u.transactionId)}
               <li data-testid="upcoming-row">
@@ -750,6 +763,7 @@
               </li>
             {/each}
           </ul>
+          {/if}
         </section>
       {/if}
       <p class="fp-muted total" aria-live="polite">
@@ -1020,6 +1034,21 @@
   }
   .upcoming h2 {
     margin: 0 0 var(--space-2);
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .utoggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
   }
   .upcoming ul {
     list-style: none;
