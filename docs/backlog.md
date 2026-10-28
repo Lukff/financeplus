@@ -1007,8 +1007,17 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
     loaded and error states (Playwright screenshots or a layout assertion such as "the empty
     state is horizontally centered in its container"), so a new screen cannot ship the same
     slip. Fits T1 as a gate.
+  - **Second case, the register (found 27/10/2026):** with 12 forecasts open the list of real
+    entries had zero height, so the entry was missing even at the end of the scroll. The screen
+    is as tall as the window and the list took "whatever is left" (`flex: 1; min-height: 0`),
+    which is nothing when the blocks above grow. Fixed with a minimum height for the list and a
+    maximum for the forecasts, but the pattern is the point: a fixed-height screen with a
+    "the rest" child, repeated wherever a list sits under growing content (`Register`, and check
+    `Statements`, `Agendados`, the import review). The review should give such screens one shared
+    layout rule (a list that always keeps a minimum, blocks above that scroll or collapse) and a
+    test that opens the biggest realistic content and asserts the main list is in view.
   - **Out of scope:** redesigning screens, changing behavior, or doing this in the middle of M4;
-    fix the reported case when it appears (done for the three above).
+    fix the reported case when it appears (done for the cases above).
 
 ---
 
