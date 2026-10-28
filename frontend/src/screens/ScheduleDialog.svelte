@@ -191,6 +191,16 @@
   }
 
   let scopeChoice = $state("next");
+  /** What still keeps the form from saving, named as the fields are, so a gray button is never a mystery. */
+  const missing = $derived.by(() => {
+    const out: string[] = [];
+    if (!name.trim()) out.push(m.sched_form_name());
+    if (kind !== "income" && !fromId) out.push(m.entry_from_expense());
+    if (kind !== "expense" && !toId) out.push(m.entry_to());
+    if (amountState !== "unknown" && !amount) out.push(m.sched_form_amount());
+    if (!rule) out.push(m.sched_form_repeat());
+    return out;
+  });
   const canSave = $derived(!!name.trim() && !!rule && (amountState === "unknown" || !!amount) && !!(kind === "income" || fromId) && !!(kind === "expense" || toId));
 
   const patterns: { id: Pattern; label: () => string }[] = [
@@ -358,6 +368,10 @@
     </fieldset>
 
     <Select label={m.sched_form_adjust()} options={adjustOptions} bind:value={adjust} id="sched-adjust" />
+
+    {#if missing.length > 0}
+      <p class="fp-hint" data-testid="sched-missing">{m.sched_form_missing({ fields: missing.join(", ") })}</p>
+    {/if}
 
     <section aria-label={m.sched_form_preview()} data-testid="sched-preview">
       <h3 class="text-title-3">{m.sched_form_preview()}</h3>

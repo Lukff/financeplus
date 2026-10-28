@@ -203,3 +203,18 @@ test("what was not realized turns overdue, and the Home shows the next ones and 
   await expect(page.getByTestId("overdue-badge")).toHaveCount(2);
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("2 atrasados");
 });
+
+test("the form names what is still missing while Salvar is disabled", async ({ page }) => {
+  await setup(page);
+  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
+  const hint = dialog.getByTestId("sched-missing");
+  await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  await expect(hint).toContainText("Para salvar, falta: Nome, Valor.");
+  await dialog.getByLabel("Nome", { exact: true }).fill("Aluguel");
+  await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  await expect(hint).toContainText("falta: Valor.");
+  await dialog.getByLabel("Valor", { exact: true }).fill("150000");
+  await expect(hint).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Salvar" })).toBeEnabled();
+});

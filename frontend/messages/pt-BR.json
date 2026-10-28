@@ -1697,5 +1697,6 @@
   "imp_undo_plans_one": "1 parcelamento criado pela importação é removido, com as parcelas previstas",
   "imp_undo_plans": "{count} parcelamentos criados pela importação são removidos, com as parcelas previstas",
   "error_import_plan_not_offered": "Essa linha não tem marcador de parcela para criar um parcelamento.",
-  "error_import_discount_not_a_match": "Esse parcelamento não é um dos propostos para o desconto. Revise a escolha."
+  "error_import_discount_not_a_match": "Esse parcelamento não é um dos propostos para o desconto. Revise a escolha.",
+  "sched_form_missing": "Para salvar, falta: {fields}."
 }
