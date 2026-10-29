@@ -27,7 +27,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
 one Home that summarizes it.
 
-**Status:** detailed 28/10/2026; **nothing built**. The main decisions were **confirmed by the user
+**Status:** detailed 28/10/2026; **S1 and S2 built 29/10/2026** (the rest not started). The main decisions were **confirmed by the user
 on 28/10/2026** (marked *Confirmed* below); the rest are **proposals to confirm before each story
 starts** (same convention as T4 to T7). Stories are numbered in dependency order;
 the outline numbering (S1 to S9) was reshuffled once, before any work: the shared filter model moved
@@ -120,12 +120,12 @@ without relearning.
 - **Dev page** `#/dev/componentes` gets a section with each chart in light and dark.
 
 **Acceptance criteria:**
-- [ ] LayerChart installed and pinned; or the fallback proposal written and approved (no code yet).
-- [ ] `ColumnChart` (grouped and stacked), `BarList` and `LineChart` exist with the props above.
-- [ ] Each shows value text in the tooltip, a text legend, an empty state and a table view.
-- [ ] Colors come from tokens; tag slots keep their order; dark mode checked.
-- [ ] Keyboard: chart items reachable with Tab/arrows and activatable (they open the drill-down).
-- [ ] Vitest for `chartColors` and the table mapping; Playwright on the dev page (render, toggle).
+- [x] LayerChart installed and pinned; or the fallback proposal written and approved (no code yet).
+- [x] `ColumnChart` (grouped and stacked), `BarList` and `LineChart` exist with the props above.
+- [x] Each shows value text in the tooltip, a text legend, an empty state and a table view.
+- [x] Colors come from tokens; tag slots keep their order; dark mode checked.
+- [x] Keyboard: chart items reachable with Tab/arrows and activatable (they open the drill-down).
+- [x] Vitest for `chartColors` and the table mapping; Playwright on the dev page (render, toggle).
 - **Out of scope:** any real report; export of images; animations beyond the library default.
 
 ### M5-S2: Report filters and the reports core
@@ -150,15 +150,15 @@ that** I compare like with like.
   a transfer never matches).
 
 **Acceptance criteria:**
-- [ ] `reports.Filter` validated (`report_range_invalid`, `report_filter_unknown_tag`,
+- [x] `reports.Filter` validated (`report_range_invalid`, `report_filter_unknown_tag`,
   `report_filter_unknown_account`), with Go tests of every field and of combinations.
-- [ ] Descendant resolution covers deep trees and hidden tags; a split counts once per tree.
-- [ ] `SpendingByMonth` and `SpendingByTag` return the same total for the same filter (test).
-- [ ] The overlap helper answers "how much is in both A and B" for tags of different trees.
-- [ ] The Relatórios item and an empty tabbed shell exist; `ReportFilterBar` works with keyboard,
+- [x] Descendant resolution covers deep trees and hidden tags; a split counts once per tree.
+- [x] `SpendingByMonth` and `SpendingByTag` return the same total for the same filter (test).
+- [x] The overlap helper answers "how much is in both A and B" for tags of different trees.
+- [x] The Relatórios item and an empty tabbed shell exist; `ReportFilterBar` works with keyboard,
   reflects the URL, and clears with one action.
-- [ ] Benchmark on 10,000 entries within the shared performance rule.
-- [ ] Mocks implement the filter semantics (shared with the register mock where possible).
+- [x] Benchmark on 10,000 entries within the shared performance rule.
+- [x] Mocks implement the filter semantics (shared with the register mock where possible).
 - **Out of scope:** filtering by payee or amount (the register has them). Saved filters are S10.
 
 ### M5-S3: Monthly budgets by tag
