@@ -250,5 +250,5 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
     },
   };
 
-  return { service, checkSet, refs, descendants, ref, mergeFirstWins, rootOf: (id: number) => root(store(), tag(store(), id)).id };
+  return { service, checkSet, refs, descendants, ref, mergeFirstWins, all: () => store().tags, rootOf: (id: number) => root(store(), tag(store(), id)).id };
 }

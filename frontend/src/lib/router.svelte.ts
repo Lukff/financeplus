@@ -23,6 +23,12 @@ class Router {
     window.location.hash = path;
     this.path = path; // now, not on the hashchange event: callers navigate and then keep working
   }
+
+  /** Like `go`, but replaces the history entry: for state kept in the query (filters), not for navigation. */
+  replace(path: string) {
+    window.history.replaceState(null, "", `#${path}`);
+    this.path = path;
+  }
 }
 
 export const router = new Router();

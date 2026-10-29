@@ -1,0 +1,141 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createChecking, goTo, openLedger } from "./helpers";
+
+async function newTag(page: Page, name: string) {
+  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
+  await page.getByLabel("Nome da tag").fill(name);
+  await page.getByRole("button", { name: "Criar tag" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+/** A ledger with one account and two tags, on the Relatórios screen. */
+async function openReports(page: Page) {
+  await openLedger(page);
+  await createChecking(page, "Nubank", "100000");
+  await goTo(page, "Tags");
+  await newTag(page, "Casa");
+  await newTag(page, "Lazer");
+  await goTo(page, "Relatórios");
+  await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible();
+}
+
+const filters = (page: Page) => page.getByTestId("report-filters");
+const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const hash = (page: Page) => new URL(page.url()).hash;
+
+test("the shell has the four tabs, each with the shared filters and a placeholder", async ({ page }) => {
+  await openReports(page);
+  await expect(page).toHaveURL(/#\/relatorios$/);
+  for (const name of ["Gastos", "Comparar tags", "Patrimônio", "Caixa"]) await expect(tab(page, name)).toBeVisible();
+  await expect(tab(page, "Gastos")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("report-panel")).toContainText("Este relatório chega em breve");
+  await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
+  await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
+
+  await tab(page, "Caixa").click();
+  expect(hash(page)).toBe("#/relatorios?aba=caixa");
+  await expect(tab(page, "Caixa")).toHaveAttribute("aria-selected", "true");
+  await expect(filters(page)).toBeVisible();
+});
+
+test("tab and filters live in the URL, survive a reload and clear in one action", async ({ page }) => {
+  await openReports(page);
+  await tab(page, "Comparar tags").click();
+  await filters(page).getByLabel("Período").selectOption("este-mes");
+  await filters(page).getByRole("button", { name: "Tags", exact: true }).click();
+  await page.getByRole("option", { name: "Casa", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" }).check();
+
+  await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?aba=comparar&periodo=este-mes&tags=\d+&sem-tags=1$/);
+  await expect(page.getByRole("button", { name: "Limpar filtros" })).toBeVisible();
+  const before = hash(page);
+
+  // A reload drops the in-memory ledger of the mock; the filters come back from the address alone.
+  await page.reload();
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await expect(tab(page, "Comparar tags")).toHaveAttribute("aria-selected", "true");
+  await expect(filters(page).getByLabel("Período")).toHaveValue("este-mes");
+  await expect(filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" })).toBeChecked();
+  expect(hash(page)).toBe(before);
+
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  expect(hash(page)).toBe("#/relatorios?aba=comparar");
+  await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
+  await expect(filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
+});
+
+test("a custom period takes two dates and rejects a reversed range", async ({ page }) => {
+  await openReports(page);
+  await filters(page).getByLabel("Período").selectOption("personalizado");
+  await filters(page).getByLabel("De", { exact: true }).fill("2026-01-05");
+  await filters(page).getByLabel("Até", { exact: true }).fill("2026-02-10");
+  expect(hash(page)).toBe("#/relatorios?periodo=personalizado&de=2026-01-05&ate=2026-02-10");
+
+  await filters(page).getByLabel("De", { exact: true }).fill("2026-03-01");
+  await expect(page.getByRole("alert")).toContainText("A data final precisa ser igual ou depois da inicial.");
+  expect(hash(page)).toBe("#/relatorios?periodo=personalizado&de=2026-01-05&ate=2026-02-10");
+
+  await filters(page).getByLabel("Período").selectOption("mes-passado");
+  await expect(filters(page).getByLabel("De", { exact: true })).toHaveCount(0);
+  expect(hash(page)).toBe("#/relatorios?periodo=mes-passado");
+});
+
+test("the net worth tab ignores tags: the tag filter and the switch are hidden", async ({ page }) => {
+  await openReports(page);
+  await expect(filters(page).getByRole("button", { name: "Tags", exact: true })).toBeVisible();
+  await tab(page, "Patrimônio").click();
+  await expect(filters(page).getByRole("button", { name: "Tags", exact: true })).toHaveCount(0);
+  await expect(filters(page).getByRole("switch")).toHaveCount(0);
+  await expect(filters(page).getByTestId("report-accounts")).toBeVisible();
+});
+
+test("everything works from the keyboard", async ({ page }) => {
+  await openReports(page);
+
+  // Tabs: arrows move and select.
+  await tab(page, "Gastos").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "Comparar tags")).toBeFocused();
+  await expect(tab(page, "Comparar tags")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab(page, "Gastos")).toBeFocused();
+  expect(hash(page)).toBe("#/relatorios");
+
+  // Period: the select changes with the arrow keys.
+  await filters(page).getByLabel("Período").focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?periodo=6-meses");
+
+  // Tags: open with Enter, pick with Enter, close with Escape.
+  await filters(page).getByRole("button", { name: "Tags", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("option", { name: "Lazer", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => hash(page)).toMatch(/tags=\d+/);
+
+  // Accounts: Enter opens the panel, Tab reaches the checkbox, Space picks it, Escape closes it.
+  const accounts = filters(page).getByTestId("report-accounts");
+  await accounts.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect.poll(() => hash(page)).toMatch(/contas=\d+/);
+  await expect(accounts).toContainText("Nubank");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeHidden();
+  await expect(accounts).toBeFocused();
+
+  // The switch toggles with Space.
+  const untagged = filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" });
+  await untagged.focus();
+  await page.keyboard.press("Space");
+  await expect(untagged).toBeChecked();
+
+  // Clear is a button.
+  await page.getByRole("button", { name: "Limpar filtros" }).focus();
+  await page.keyboard.press("Enter");
+  expect(hash(page)).toBe("#/relatorios");
+});

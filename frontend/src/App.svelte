@@ -27,6 +27,7 @@
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
   import Register from "./screens/Register.svelte";
+  import Reports from "./screens/Reports.svelte";
   import InstallmentPlanDialog from "./screens/InstallmentPlanDialog.svelte";
   import Agendados from "./screens/Agendados.svelte";
   import Statements from "./screens/Statements.svelte";
@@ -176,6 +177,8 @@
         <Agendados />
       {:else if route?.id === "import"}
         <Import />
+      {:else if route?.id === "reports"}
+        <Reports />
       {:else if route?.id === "settings"}
         <Settings />
       {:else if route?.id === "sync"}

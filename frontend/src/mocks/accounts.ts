@@ -9,6 +9,7 @@ import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
 import { createReviewBackend } from "./review";
 import { createRuleBackend } from "./rules";
+import { createReportBackend } from "./reports";
 import { createTagBackend } from "./tags";
 
 type AccountType = "asset" | "liability" | "income" | "expense" | "equity";
@@ -168,6 +169,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
   // The tag rules live in ./tags; they need every split of the open ledger to count usage.
   const tags = createTagBackend(ledgerId, () => txs().flatMap((t) => t.splits));
   const payees = createPayeeBackend(ledgerId, () => txs());
+  const reports = createReportBackend({ accounts: () => store(), posted: () => txs(), tags: () => tags.all() });
 
   function store(): MockAccount[] {
     const id = ledgerId();
@@ -1564,5 +1566,5 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  return { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  return { AccountService, BatchService, ReportService: reports.service, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }
