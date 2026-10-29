@@ -305,7 +305,7 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 ### Sync (M3): decided 24/10/2026
 
 The open questions SQ1 to SQ9 of 23/10/2026 are closed by a simpler model the user chose (details
-in `technical-decisions.md`, *Sync*; stories in `backlog.md`, *M3*):
+in `technical-decisions.md`, *Sync*; stories in `backlog/M3-sync.md`):
 
 - **Model:** execution is local; sync is two manual actions, Receber and Enviar, over one encrypted
   file per ledger folder. No session lock (was SQ3: no takeover, expiry or read-only mode), no
