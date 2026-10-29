@@ -1,0 +1,125 @@
+<script lang="ts">
+  // Amounts over time: one or more lines, optionally filled below, optionally stepped (a balance
+  // that holds until the next movement) and with a horizontal threshold line.
+  import { AreaChart, LineChart as LayerLineChart } from "layerchart";
+  import { m } from "$lib/paraglide/messages";
+  import { formatBRL } from "$lib/format";
+  import ChartFrame from "./ChartFrame.svelte";
+  import ChartTooltip from "./ChartTooltip.svelte";
+  import { stepAfter } from "./stepCurve";
+  import { categoryTooltip, formatAxisReaisValue, nextIndex, plotRows, type ChartCategory, type ChartSelection, type ChartSeries } from "./chartData";
+
+  interface Props {
+    /** The points on the x axis (months, dates) with the value of each series, in centavos. */
+    categories: ChartCategory[];
+    series: ChartSeries[];
+    /** Fill under each line. */
+    area?: boolean;
+    /** Hold each value until the next point instead of sloping between them. */
+    step?: boolean;
+    /** A horizontal reference line, in centavos, with its text label. */
+    threshold?: { value: number; label: string };
+    /** Called when a point is clicked or the focused point gets Enter or Space. */
+    onselect?: (selection: ChartSelection) => void;
+    format?: (centavos: number) => string;
+    ariaLabel: string;
+    height?: number;
+  }
+
+  let { categories, series, area = false, step = false, threshold, onselect, format = (c) => formatBRL(c), ariaLabel, height = 260 }: Props = $props();
+
+  const rows = $derived(plotRows(categories, series));
+  const lcSeries = $derived(series.map((s) => ({ key: s.key, label: s.label, color: s.color })));
+  const annotations = $derived(
+    threshold
+      ? [
+          {
+            type: "line" as const,
+            y: threshold.value / 100,
+            label: threshold.label,
+            labelPlacement: "top-left" as const,
+            props: { line: { class: "fp-threshold" }, label: { class: "fp-threshold-label" } },
+          },
+        ]
+      : [],
+  );
+  // Without a visible series the threshold would stretch the scale alone; keep it inside the domain.
+  const yDomain = $derived.by(() => {
+    const values = rows.flatMap((r) => series.map((s) => Number(r[s.key])));
+    if (threshold) values.push(threshold.value / 100);
+    if (!values.length) return undefined;
+    const low = Math.min(0, ...values);
+    const high = Math.max(0, ...values);
+    // Room below the lowest point, so the x labels do not sit on a threshold or a negative value.
+    return [low < 0 ? low - (high - low) * 0.12 : low, high] as [number, number];
+  });
+  const common = $derived({
+    data: rows,
+    x: "label",
+    series: lcSeries,
+    yDomain,
+    yNice: true,
+    padding: { left: 44, bottom: 24, top: 12, right: 12 },
+    legend: false,
+    annotations,
+    props: {
+      yAxis: { format: formatAxisReaisValue, ticks: 4 },
+      spline: step ? { curve: stepAfter } : undefined,
+      area: step ? { curve: stepAfter } : undefined,
+    },
+  });
+
+  let context: any = $state();
+  let active: number | null = $state(null);
+
+  function describe(datum: any) {
+    const category = categories.find((c) => c.key === datum?.key);
+    return category ? categoryTooltip(category, series, { format }) : null;
+  }
+
+  const readout = $derived.by(() => {
+    const category = active == null ? undefined : categories[active];
+    if (!category) return "";
+    const content = categoryTooltip(category, series, { format });
+    return `${content.title}: ${content.rows.map((r) => `${r.label} ${r.value}`).join(", ")}`;
+  });
+
+  function show(index: number | null) {
+    active = index;
+    if (index == null) context?.tooltip.hide();
+    else context?.tooltip.show({ data: rows[index] });
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key === "Escape") return show(null);
+    if ((event.key === "Enter" || event.key === " ") && active != null && onselect) {
+      event.preventDefault();
+      return onselect({ key: categories[active].key });
+    }
+    const target = nextIndex(event.key, active, categories.length);
+    if (target == null) return;
+    event.preventDefault();
+    show(target);
+  }
+
+  function pointClick(_e: MouseEvent, detail: any) {
+    const key = detail?.data?.data?.key ?? detail?.data?.key;
+    if (key != null) onselect?.({ key: String(key), seriesKey: detail?.series?.key });
+  }
+</script>
+
+<ChartFrame {ariaLabel} {height} hint={m.chart_keyboard_hint()} {readout} {onkeydown} onblur={() => show(null)}>
+  {#if area}
+    <AreaChart bind:context {...common} onPointClick={pointClick}>
+      {#snippet tooltip({ context: tooltipContext })}
+        <ChartTooltip context={tooltipContext} {describe} />
+      {/snippet}
+    </AreaChart>
+  {:else}
+    <LayerLineChart bind:context {...common} onPointClick={pointClick}>
+      {#snippet tooltip({ context: tooltipContext })}
+        <ChartTooltip context={tooltipContext} {describe} />
+      {/snippet}
+    </LayerLineChart>
+  {/if}
+</ChartFrame>

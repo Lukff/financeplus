@@ -12,6 +12,7 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import TextField from "$lib/components/TextField.svelte";
+  import DevCharts from "./DevCharts.svelte";
 
   let name = $state("Lucas");
   let dialogOpen = $state(false);
@@ -77,6 +78,13 @@
   </div>
 
   <div class="fp-card center"><EmptyState icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} actions={[{ label: m.nav_home(), variant: "primary", onclick: () => {} }]} /></div>
+
+  <h2 class="text-title-3">{m.dev_charts_title()}</h2>
+  <p class="fp-muted">{m.dev_charts_text()}</p>
+  <h3 class="text-title-3">{m.dev_theme_current()}</h3>
+  <div data-testid="charts-current"><DevCharts /></div>
+  <h3 class="text-title-3">{m.dev_theme_dark()}</h3>
+  <div class="dark-panel" data-theme="dark" data-testid="charts-dark"><DevCharts /></div>
 </section>
 
 <Dialog
@@ -106,6 +114,12 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: var(--space-4);
+  }
+  .dark-panel {
+    background: var(--bg);
+    color: var(--ink);
+    padding: var(--space-4);
+    border-radius: var(--radius-xl);
   }
   .center {
     display: flex;

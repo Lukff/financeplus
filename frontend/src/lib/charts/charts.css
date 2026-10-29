@@ -1,0 +1,123 @@
+/*
+ * Maps LayerChart's theme variables and defaults onto the FinancePlus design tokens. LayerChart is
+ * written for Tailwind; the project has none, so everything it paints is set here from tokens and
+ * repaints with the light/dark theme. Scoped to .fp-chart so nothing else is affected.
+ */
+.fp-chart {
+  --color-surface-content: var(--ink);
+  --color-surface-100: var(--surface);
+  --color-surface-300: var(--surface-sunken);
+  --color-primary: var(--accent);
+  position: relative;
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--ink-muted);
+  /* Native light-dark() in LayerChart (tooltip) follows the app theme, not the OS. */
+  color-scheme: light;
+}
+:root[data-theme="dark"] .fp-chart,
+[data-theme="dark"] .fp-chart {
+  color-scheme: dark;
+}
+
+/* Axis labels and ticks */
+.fp-chart text,
+.fp-chart .lc-axis-tick-label,
+.fp-chart .lc-axis-label {
+  fill: var(--ink-muted);
+  stroke: none;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+}
+.fp-chart .lc-axis-rule,
+.fp-chart .lc-axis-tick {
+  stroke: var(--viz-axis);
+}
+.fp-chart .lc-axis-grid,
+.fp-chart .lc-grid-x-line,
+.fp-chart .lc-grid-y-line {
+  stroke: var(--viz-grid);
+  stroke-width: 1;
+}
+.fp-chart .lc-rule-x-line,
+.fp-chart .lc-rule-y-line {
+  stroke: var(--viz-axis);
+}
+
+/* Bars: flat, no outline */
+.fp-chart .lc-bars-bar,
+.fp-chart .lc-bar {
+  stroke: none;
+}
+.fp-chart .lc-highlight-area,
+.fp-chart .lc-highlight-bar {
+  fill: var(--accent-soft);
+  opacity: 0.6;
+}
+.fp-chart .lc-highlight-line {
+  stroke: var(--viz-axis);
+}
+.fp-chart .lc-highlight-point {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+/* Lines and areas */
+.fp-chart .lc-spline-path,
+.fp-chart .lc-area-line {
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fp-chart .lc-area-path {
+  fill-opacity: 0.16;
+}
+
+/* Threshold reference line */
+.fp-chart .fp-threshold {
+  stroke: var(--negative);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.fp-chart .fp-threshold-label {
+  fill: var(--negative);
+  font-weight: 700;
+}
+
+/* Tooltip */
+.lc-tooltip-container,
+.lc-tooltip-root,
+.lc-tooltip-context,
+.lc-tooltip-content,
+.lc-tooltip-content * {
+  font-family: var(--font-sans);
+}
+.lc-tooltip-content {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  font-size: 12px;
+  backdrop-filter: none;
+}
+.lc-tooltip-header {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+}
+.lc-tooltip-item-label {
+  color: var(--ink-muted);
+}
+.lc-tooltip-item-value {
+  color: var(--ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
