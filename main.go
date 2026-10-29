@@ -106,6 +106,7 @@ func main() {
 			application.NewServiceWithOptions(services.NewInstallmentService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewPayeeService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewRegisterService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewReportService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewReviewService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewRuleService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewReconcileService(session), svcOpts),
