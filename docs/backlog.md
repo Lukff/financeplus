@@ -79,9 +79,15 @@ livro (as in M4), so the definition of done below is checked in one pass.
   accessible table (toggle "Ver como tabela"), values in the tooltip and legend as text, an empty
   state (`EmptyState`), a loading state, and works at the common widths and in light and dark. No
   information by color alone (progress states carry text or an icon).
+- **Navigation** *(Confirmed 28/10/2026)*: one sidebar item **"Relatórios"** (`#/relatorios`) with
+  tabs *Gastos* (S5), *Comparar tags* (S6), *Patrimônio* (S7) and *Caixa* (S8), the shared filter
+  bar (S2) on top of the tabs; **"Orçamento"** (S3, S4) is its own sidebar item. S2 builds the
+  Relatórios shell and the filter bar; each later story adds its tab.
+- **History length** *(Confirmed)*: monthly charts default to the last **12 months**, with options
+  6, 12 and 24 (net worth also "tudo").
 - **Drill-down ends in the register.** Any bar or row opens the register with the matching
   `?tag=`, account and month, so a figure can always be checked against the entries.
-- **Performance.** A report over 10,000 entries answers in under 300 ms on the test fixtures
+- **Performance** *(Confirmed)*. A report over 10,000 entries answers in under 300 ms on the test fixtures
   (measured in a Go benchmark); month series are computed in one grouped query, not per month.
 - **Tests.** Go table tests per query with a fixed `today` (month and leap-year boundaries,
   forecast excluded, refund, installment, tag in two trees, hidden tag, empty ledger), the
@@ -132,7 +138,8 @@ that** I compare like with like.
   each with descendants), `accountIds` (real accounts: asset/liability; a transaction matches when
   it has a split on one of them or on their descendants). Hidden tags and closed accounts stay
   selectable when they have history.
-- **Where it lives:** a `ReportFilterBar` component shared by the screens; the state is kept in the
+- **Where it lives:** the Relatórios screen with its tabs (see the shared navigation rule) and a
+  `ReportFilterBar` component shared by the tabs; the state is kept in the
   URL query (`?de=&ate=&tags=&contas=`) so a report opened from the Home or the register keeps its
   filters and can be reloaded; the choice is not persisted across restarts.
 - **Core:** `internal/reports` with `SpendingByTag(filter, grouping)`, `SpendingByMonth(filter)` and
@@ -147,7 +154,8 @@ that** I compare like with like.
 - [ ] Descendant resolution covers deep trees and hidden tags; a split counts once per tree.
 - [ ] `SpendingByMonth` and `SpendingByTag` return the same total for the same filter (test).
 - [ ] The overlap helper answers "how much is in both A and B" for tags of different trees.
-- [ ] `ReportFilterBar` works with keyboard, reflects the URL, and clears with one action.
+- [ ] The Relatórios item and an empty tabbed shell exist; `ReportFilterBar` works with keyboard,
+  reflects the URL, and clears with one action.
 - [ ] Benchmark on 10,000 entries within the shared performance rule.
 - [ ] Mocks implement the filter semantics (shared with the register mock where possible).
 - **Out of scope:** saved filters; filtering by payee or amount (the register has them).
@@ -174,8 +182,8 @@ warned before overspending.
   scope, *Confirmed*). Two budgets with the same month value (both default, or both the same month)
   and the same tag may not have overlapping account sets, where "all accounts" overlaps with
   everything (`budget_duplicate`; a database unique key cannot express this, so the domain checks
-  it and the integrity check reports a violation). A parent and a child tag may both have one (the
-  child's spending also counts in the parent, and the screen says so). Deleting a tag with a
+  it and the integrity check reports a violation). A parent and a child tag may both have one *(Confirmed)* (the
+  child's spending also counts in the parent, and the list says "também conta em <pai>" next to the child). Deleting a tag with a
   budget is refused with `tag_in_budget` (params: count) until the budgets are removed,
   *Confirmed*; hiding keeps them. Amount ≤ 0 → `budget_amount_invalid`.
 - **Screen** "Orçamento" (sidebar item, `#/orcamento`): month selector, list of budgets for the
@@ -206,7 +214,7 @@ this month and how I did before.
   percent.
 - **States** by percent *(Confirmed: fixed 80% and 100%)*, always with text or an icon: *dentro*
   (< 80%), *perto do limite* (80% to 100%), *estourou* (> 100%). Thresholds are constants, not user settings.
-- **Current month** also shows, muted and **not** counted: "Previstos neste mês" (forecast entries
+- **Current month** also shows *(Confirmed)*, muted and **not** counted: "Previstos neste mês" (forecast entries
   of the tag's subtree still ahead), so the user sees what is likely to land. Past months show
   only realized.
 - **History:** a `ColumnChart` of planned vs. realized for the last 12 months of one budget (opened
@@ -259,7 +267,7 @@ find what to cut.
 `viagem-chile-2026`) **so that** I answer questions that cut across the groups.
 
 **Proposed decisions:**
-- The user picks **2 to 8 tags** from any trees (the S2 tag picker); the screen shows a grouped
+- The user picks **2 to 8 tags** *(Confirmed)* from any trees (the S2 tag picker); the screen shows a grouped
   `ColumnChart` by month and a table of totals per tag.
 - **Overlap made explicit:** for each pair, how much falls in both, and the distinct total of the
   selection ("R$ X no total, sem contar duas vezes"). The overlap notice is always on here.
@@ -316,10 +324,11 @@ a tight month before it arrives.
   2. **card statements as the cash they will take out** *(Confirmed: one outflow at the due date)*: for each open or future statement, the
      total expected at its due date (posted charges + forecast installments of the cycle) minus the
      payments already linked (M4-S2), dated at the due date, out of the account the user pays from
-     (the account of the last payment, otherwise a chooser on the card);
+     *(Confirmed: the account of the card's last payment; with none yet, the screen asks once per
+     card and remembers it for the session; no new field on the card)*;
   3. no double counting: a scheduled or forecast transfer *to the card* in the statement's due
      window **replaces** the estimate for that statement and is shown as such.
-- **Not counted but listed:** forecasts with no amount ("sem valor definido") and overdue forecasts
+- **Not counted but listed** *(Confirmed)*: forecasts with no amount ("sem valor definido") and overdue forecasts
   that never matched, above the chart, so the user can fix them.
 - **Output:** a `LineChart` of the daily balance (step line) with the lowest point marked and a
   warning when the balance goes below zero, and a dated event table (what, account, amount, running
