@@ -10,6 +10,8 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import ReportFilterBar from "$lib/components/ReportFilterBar.svelte";
   import { carrySpendingState } from "$lib/reportSpending";
+  import { carryCompare } from "$lib/reportCompare";
+  import ReportsCompare from "./ReportsCompare.svelte";
   import ReportsSpending from "./ReportsSpending.svelte";
   import { m } from "$lib/paraglide/messages";
   import { todayISO } from "$lib/opening";
@@ -76,6 +78,10 @@
       router.replace(carrySpendingState(router.path, path));
       return;
     }
+    if (tab === "comparar") {
+      router.replace(carryCompare(router.path, path));
+      return;
+    }
     const samePeriod = next.period === filter.period && next.from === filter.from && next.to === filter.to;
     router.replace(tab === "patrimonio" && samePeriod ? withMeses(path, parseMonths(router.path)) : path);
   };
@@ -113,7 +119,7 @@
   </div>
 
   <div class="fp-card filters">
-    <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab)} onchange={changeFilter} />
+    <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar"} onchange={changeFilter} />
   </div>
 
   {#if tab === "patrimonio"}
@@ -121,9 +127,11 @@
       <ReportsNetWorth {filter} {today} />
     </div>
   {:else}
-    <div id="reports-panel" class={["body", tab !== "gastos" && "fp-card"]} role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
+    <div id="reports-panel" class={["body", tab !== "gastos" && tab !== "comparar" && "fp-card"]} role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
       {#if tab === "gastos"}
         <ReportsSpending {filter} />
+      {:else if tab === "comparar"}
+        <ReportsCompare {filter} />
       {:else}
         <EmptyState icon={active.icon} title={m.reports_soon_title()} text={m.reports_soon_text()} />
       {/if}

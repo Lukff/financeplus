@@ -39,6 +39,9 @@
     hint?: string;
     /** Lets a multiple picker hold several tags of one tree (filters: "any of"); pickers that write tags to a split keep it off. */
     allowSameTree?: boolean;
+    /** A multiple picker never holds more than this many tags; picking one more shows `maxText` instead. */
+    max?: number;
+    maxText?: string;
     disabled?: boolean;
     /** Called after the selection changed by the user. */
     onchange?: (selected: number[]) => void;
@@ -54,6 +57,8 @@
     allowCreate = false,
     hint,
     allowSameTree = false,
+    max,
+    maxText = "",
     disabled = false,
     onchange,
   }: Props = $props();
@@ -178,8 +183,13 @@
         notice = m.tag_picker_same_tree({ tag: blocker.path });
         return;
       }
+      if (adding && max !== undefined && selected.length >= max) {
+        notice = maxText;
+        return;
+      }
       notice = "";
-      setSelected(adding ? addToSelection(list, selected, id) : selected.filter((s) => s !== id));
+      // Same-tree pickers (filters) keep every tag; addToSelection would refuse the second of a tree.
+      setSelected(adding ? (allowSameTree ? [...selected, id] : addToSelection(list, selected, id)) : selected.filter((s) => s !== id));
       query = "";
       input?.focus({ preventScroll: true });
     } else {

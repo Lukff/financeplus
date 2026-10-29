@@ -15,6 +15,7 @@
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { registerPath } from "$lib/register";
+  import { linkIds, withCompare } from "$lib/reportCompare";
   import { reportsPath, toServiceFilter, type ReportFilterState } from "$lib/reportFilter";
   import {
     barItems,
@@ -138,6 +139,14 @@
     }
   }
 
+  // The overlap notice links to "Comparar tags" with the trees shown (at most 8) preselected.
+  const compareHref = $derived(
+    "#" +
+      withCompare(
+        reportsPath("comparar", { ...filter, tagIds: [], includeUntagged: false }),
+        linkIds(items.map((i) => tagIdOfKey(i.key)).filter((id): id is number => id !== null)),
+      ),
+  );
   const nodeHref = $derived(node > 0 ? registerHref({ tagId: node }) : null);
   const monthsValue = $derived(String(view.months));
   const uid = $props.id();
@@ -217,7 +226,10 @@
           {/if}
         </dl>
         {#if showOverlap}
-          <p class="fp-muted overlap" role="note" data-testid="spending-overlap">{m.reports_spending_overlap()}</p>
+          <p class="fp-muted overlap" role="note" data-testid="spending-overlap">
+            {m.reports_spending_overlap()}
+            <a href={compareHref} data-testid="spending-compare-link">{m.reports_spending_compare_link()}</a>
+          </p>
         {/if}
         {#if nodeHref}
           <a class="fp-btn fp-btn--quiet fp-btn--sm open" href={nodeHref}><ExternalLink class="fp-ico fp-ico--sm" aria-hidden="true" />{m.reports_spending_open_register({ name: nodeName })}</a>

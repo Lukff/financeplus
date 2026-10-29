@@ -316,6 +316,67 @@ export function createReportBackend(deps: Deps) {
       });
     },
 
+    // The comparison of 2 to 8 tags, like reports.SpendingByTags: a series per tag (with its
+    // descendants), every pair, and the distinct total. The filter's own tags are ignored.
+    SpendingByTags: (f: ReportFilter, kind: string, tagIds: number[]) => {
+      if (kind !== "expense" && kind !== "income") fail("report_kind_unknown", { kind });
+      const ids = [...new Set(tagIds ?? [])];
+      if (ids.length < 2 || ids.length > 8) fail("report_compare_tags_count", { min: 2, max: 8, count: ids.length });
+      const base = { ...f, tagIds: [], includeUntagged: false };
+      check(base, kind);
+      const tags = deps.tags();
+      for (const id of ids) if (!tags.some((t) => t.id === id)) fail("report_filter_unknown_tag", { tag_id: id });
+      const sign = signOf(kind);
+      const months = monthsBetween(f.from, f.to);
+      const pos = new Map(months.map((m, i) => [m, i]));
+      const subs = ids.map((id) => subtree(id));
+      const series = ids.map((id) => {
+        const t = tags.find((x) => x.id === id)!;
+        return { tagId: id, name: t.name, hidden: t.hidden, amounts: months.map(() => 0), total: 0, count: 0 };
+      });
+      const pairs: { tagA: number; tagB: number; both: number; bothCount: number; nested: boolean }[] = [];
+      const pairAt = new Map<string, (typeof pairs)[number]>();
+      const ancestor = (anc: number, id: number) => {
+        let t = tags.find((x) => x.id === id);
+        for (let hops = 0; t && t.parentId && hops <= tags.length; hops++) {
+          if (t.parentId === anc) return true;
+          const up: number = t.parentId;
+          t = tags.find((x) => x.id === up);
+        }
+        return false;
+      };
+      ids.forEach((a, i) =>
+        ids.slice(i + 1).forEach((b) => {
+          const pair = { tagA: a, tagB: b, both: 0, bothCount: 0, nested: ancestor(a, b) || ancestor(b, a) };
+          pairs.push(pair);
+          pairAt.set(`${a}-${b}`, pair);
+        }),
+      );
+      let total = 0;
+      let count = 0;
+      for (const { date, split } of scoped(base, kind)) {
+        const amount = sign * split.raw;
+        const inside = subs.map((s) => split.tagIds.some((id) => s.has(id)));
+        if (!inside.some(Boolean)) continue;
+        total += amount;
+        count++;
+        inside.forEach((yes, i) => {
+          if (!yes) return;
+          const s = series[i];
+          s.amounts[pos.get(date.slice(0, 7))!] += amount;
+          s.total += amount;
+          s.count++;
+          for (let j = i + 1; j < ids.length; j++) {
+            if (!inside[j]) continue;
+            const pair = pairAt.get(`${ids[i]}-${ids[j]}`)!;
+            pair.both += amount;
+            pair.bothCount++;
+          }
+        });
+      }
+      return ok({ months, series, pairs, total, count });
+    },
+
     TagOverlap: (f: ReportFilter, kind: string, tagA: number, tagB: number) => {
       check(f, kind);
       for (const id of [tagA, tagB]) if (!deps.tags().some((t) => t.id === id)) fail("report_filter_unknown_tag", { tag_id: id });

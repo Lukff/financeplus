@@ -40,27 +40,27 @@ test("the shell has the four tabs, each with the shared filters and a placeholde
 
 test("tab and filters live in the URL, survive a reload and clear in one action", async ({ page }) => {
   await openReports(page);
-  await tab(page, "Comparar tags").click();
+  await tab(page, "Caixa").click();
   await filters(page).getByLabel("Período").selectOption("este-mes");
   await filters(page).getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("option", { name: "Casa", exact: true }).click();
   await page.keyboard.press("Escape");
   await filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" }).check();
 
-  await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?aba=comparar&periodo=este-mes&tags=\d+&sem-tags=1$/);
+  await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?aba=caixa&periodo=este-mes&tags=\d+&sem-tags=1$/);
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toBeVisible();
   const before = hash(page);
 
   // A reload drops the in-memory ledger of the mock; the filters come back from the address alone.
   await page.reload();
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
-  await expect(tab(page, "Comparar tags")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Caixa")).toHaveAttribute("aria-selected", "true");
   await expect(filters(page).getByLabel("Período")).toHaveValue("este-mes");
   await expect(filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" })).toBeChecked();
   expect(hash(page)).toBe(before);
 
   await page.getByRole("button", { name: "Limpar filtros" }).click();
-  expect(hash(page)).toBe("#/relatorios?aba=comparar");
+  expect(hash(page)).toBe("#/relatorios?aba=caixa");
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
   await expect(filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" })).not.toBeChecked();
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
