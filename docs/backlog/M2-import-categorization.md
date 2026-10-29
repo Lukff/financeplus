@@ -1,7 +1,7 @@
 # M2: Import + categorization
 
 > Completed milestone, archived from [`backlog.md`](../backlog.md). Verified by the user on 23/10/2026.
-> Story IDs (for example `M1-S3`) stay valid; the progress log stays in `backlog.md`.
+> Story IDs (for example `M1-S3`) stay valid; the progress log lives in [`../progress-log.md`](../progress-log.md).
 
 
 **Goal:** a month of real statements imported with little manual work.

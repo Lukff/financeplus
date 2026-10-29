@@ -13,7 +13,7 @@ budgets, recurrences, credit card statements/installments, dashboards.
 - `docs/project.md`: scope, concepts, feature areas, milestones, open questions.
 - `docs/technical-decisions.md`: technology choices and data model. Do not silently contradict;
   if a choice needs to change, propose updating the document (with a changelog row).
-- `docs/backlog.md`: current and upcoming milestones, progress log; finished milestones are archived one file each in `docs/backlog/`.
+- `docs/backlog.md`: current and upcoming milestones and technical tasks; finished milestones are archived one file each in `docs/backlog/` (skill `archive-milestone`); the progress log is `docs/progress-log.md`.
 - **Design system "FinancePlus Pomar"** (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ),
   vendored in `frontend/src/lib/design/`: tokens, components, and content rules for amounts,
   statuses, density, and data viz. UI work follows it; do not invent colors, sizes, or badge
@@ -23,8 +23,8 @@ budgets, recurrences, credit card statements/installments, dashboards.
 **`docs/` is the source of truth and reference for the current state of the project, always.**
 Every significant change is recorded there in the same piece of work that makes it, not later:
 - Shipped or changed behavior, new stories or requested additions, scope changes: update
-  `docs/backlog.md` (story and criteria, checkboxes, and a progress log row with what was verified
-  and what was not).
+  `docs/backlog.md` (story and criteria, checkboxes) and add a row to `docs/progress-log.md` with what was
+  verified and what was not.
 - Technology, data model, contracts, conventions, and UX behavior shared across the app (for
   example a field or component that must behave the same everywhere): update
   `docs/technical-decisions.md` with a changelog row.
@@ -35,7 +35,7 @@ Every significant change is recorded there in the same piece of work that makes 
 
 ## Where the work stands
 
-The current phase and what is next live in `docs/backlog.md` (milestones, stories, progress log)
+The current phase and what is next live in `docs/backlog.md` (milestones, stories) and `docs/progress-log.md`
 and `docs/project.md` (scope and milestones); this file does not track them. Work on the stories
 of the milestone the backlog is in, in dependency order. Milestones that are still outlines are
 not implemented until they have detailed stories, but do not block them in the schema or design
