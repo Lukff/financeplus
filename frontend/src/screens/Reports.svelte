@@ -12,6 +12,8 @@
   import { parseReportPath, reportsPath, tabUsesTags, type ReportFilterState, type ReportTab } from "$lib/reportFilter";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
+  import { parseMonths, withMeses } from "$lib/netWorth";
+  import ReportsNetWorth from "./ReportsNetWorth.svelte";
 
   const today = todayISO();
 
@@ -35,7 +37,12 @@
   });
 
   // Filters change often (every date typed), so they replace the history entry; a tab is a place.
-  const changeFilter = (next: ReportFilterState) => router.replace(reportsPath(tab, next));
+  // The net worth tab keeps its own range choice (`meses`) until the period itself is changed.
+  const changeFilter = (next: ReportFilterState) => {
+    const path = reportsPath(tab, next);
+    const samePeriod = next.period === filter.period && next.from === filter.from && next.to === filter.to;
+    router.replace(tab === "patrimonio" && samePeriod ? withMeses(path, parseMonths(router.path)) : path);
+  };
   const openTab = (id: ReportTab) => router.go(reportsPath(id, filter));
 
   function onTabKeydown(event: KeyboardEvent, index: number) {
@@ -73,9 +80,15 @@
     <ReportFilterBar {filter} {today} showTags={tabUsesTags(tab)} onchange={changeFilter} />
   </div>
 
-  <div id="reports-panel" class="fp-card body" role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
-    <EmptyState icon={active.icon} title={m.reports_soon_title()} text={m.reports_soon_text()} />
-  </div>
+  {#if tab === "patrimonio"}
+    <div id="reports-panel" role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
+      <ReportsNetWorth {filter} {today} />
+    </div>
+  {:else}
+    <div id="reports-panel" class="fp-card body" role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
+      <EmptyState icon={active.icon} title={m.reports_soon_title()} text={m.reports_soon_text()} />
+    </div>
+  {/if}
 </section>
 
 <style>

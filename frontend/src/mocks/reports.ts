@@ -21,6 +21,8 @@ interface Deps {
   accounts: () => MockAccount[];
   posted: () => MockTx[];
   tags: () => MockTag[];
+  /** The machine's local date (YYYY-MM-DD); defaults to the real clock. Net worth is capped by it. */
+  today?: () => string;
 }
 
 /** A rejected call as Wails delivers it: an Error whose `cause` is the {code, params} payload. */
@@ -188,6 +190,51 @@ export function createReportBackend(deps: Deps) {
         total: total.amount,
         count: total.count,
       });
+    },
+
+    // Net worth at every month end of the range, like reports.NetWorth: posted splits on real
+    // accounts in natural sign, the whole history folded in, the current month as of today, later
+    // months omitted, an empty `from` meaning "since the first movement", tags ignored.
+    NetWorth: (f: ReportFilter) => {
+      const open = !f.from;
+      check({ ...f, from: open ? f.to : f.from, tagIds: [] }, "expense");
+      const now = new Date();
+      const today = deps.today?.() ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const end = f.to < today ? f.to : today;
+      if (!open && f.from > end) return ok({ points: [] });
+      const accounts = deps.accounts();
+      const accountSet = (f.accountIds ?? []).length ? accountSubtree(f.accountIds!) : null;
+      const moved = new Map<string, { asset: number; liability: number }>(); // by month
+      for (const tx of deps.posted()) {
+        if (tx.forecast || tx.date > end) continue;
+        for (const split of tx.splits) {
+          const type = accounts.find((a) => a.id === split.accountId)?.type;
+          if ((type !== "asset" && type !== "liability") || (accountSet && !accountSet.has(split.accountId))) continue;
+          const row = moved.get(tx.date.slice(0, 7)) ?? { asset: 0, liability: 0 };
+          row[type] += split.raw;
+          moved.set(tx.date.slice(0, 7), row);
+        }
+      }
+      const firstMonth = [...moved.keys()].sort()[0];
+      let from = f.from;
+      if (open) {
+        if (!firstMonth) return ok({ points: [] });
+        from = `${firstMonth}-01`;
+      }
+      let assets = 0;
+      let raw = 0;
+      const sorted = [...moved.keys()].sort();
+      let next = 0;
+      const points = monthsBetween(from, end).map((month) => {
+        for (; next < sorted.length && sorted[next] <= month; next++) {
+          assets += moved.get(sorted[next])!.asset;
+          raw += moved.get(sorted[next])!.liability;
+        }
+        const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+        const monthEnd = `${month}-${String(last).padStart(2, "0")}`;
+        return { month, date: monthEnd < end ? monthEnd : end, assets, liabilities: -raw, net: assets + raw };
+      });
+      return ok({ points });
     },
 
     TagOverlap: (f: ReportFilter, kind: string, tagA: number, tagB: number) => {

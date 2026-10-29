@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"time"
 
 	"financeplus/internal/ledgers"
 	"financeplus/internal/reports"
@@ -12,11 +13,12 @@ import (
 // errors ({code, params}); see package reports for the semantics of every figure.
 type ReportService struct {
 	session *ledgers.Session
+	now     func() time.Time
 }
 
 // NewReportService returns the service over a session.
 func NewReportService(session *ledgers.Session) *ReportService {
-	return &ReportService{session: session}
+	return &ReportService{session: session, now: time.Now}
 }
 
 // ReportFilter is what narrows a report. From and To are inclusive YYYY-MM-DD dates; TagIDs match
@@ -61,4 +63,15 @@ func (s *ReportService) TagOverlap(filter ReportFilter, kind string, tagA, tagB 
 		return reports.Overlap{}, err
 	}
 	return reports.OverlapBetween(context.Background(), conn, filter.core(), reports.Kind(kind), tagA, tagB)
+}
+
+// NetWorth returns assets, liabilities and net worth at the end of every month of the range (the
+// current month as of today, taken from the machine clock; later months are omitted). The tag
+// fields of the filter are ignored; AccountIDs narrow it to those accounts.
+func (s *ReportService) NetWorth(filter ReportFilter) (reports.NetWorthSeries, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return reports.NetWorthSeries{}, err
+	}
+	return reports.NetWorth(context.Background(), conn, filter.core(), s.now().Format("2006-01-02"))
 }
