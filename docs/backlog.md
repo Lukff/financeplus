@@ -46,8 +46,9 @@ LayerChart in `package.json`, `internal/reports`, `internal/budget`, the `budget
 S7 (shares its account balances); S9 last (it only arranges what S4, S5, S7 and S8 built).
 S1 and S3 can run in parallel (no shared files).
 
-**Build order and priority** *(Confirmed 28/10/2026)*: reports first. Build **S1, S2, S5, S6, S7**,
-then the budgets **S3, S4**, then **S8, S9**. If the milestone has to be cut, budgets (S3, S4) and
+**Build order and priority** *(Confirmed 28/10/2026)*: reports first. Build **S1, S2, S10**
+(saved filters, added later with a high number so the IDs did not move), **S5, S6, S7**, then the
+budgets **S3, S4**, then **S8, S9**. If the milestone has to be cut, budgets (S3, S4) and
 what depends on them go last; the report stories keep their place. **Validation:** automated tests
 per story; the user validates **once at the end of the milestone**, in the real window on the real
 livro (as in M4), so the definition of done below is checked in one pass.
@@ -158,7 +159,7 @@ that** I compare like with like.
   reflects the URL, and clears with one action.
 - [ ] Benchmark on 10,000 entries within the shared performance rule.
 - [ ] Mocks implement the filter semantics (shared with the register mock where possible).
-- **Out of scope:** saved filters; filtering by payee or amount (the register has them).
+- **Out of scope:** filtering by payee or amount (the register has them). Saved filters are S10.
 
 ### M5-S3: Monthly budgets by tag
 
@@ -379,6 +380,60 @@ at a glance.
 
 ---
 
+### M5-S10: Saved report filters
+
+**As a** user, **I want** to save a set of filters on a report tab and bring it back with one click
+**so that** I do not rebuild "Mercado nos dois cartões" every month.
+
+**Added 28/10/2026 at the user's request; decisions *Confirmed* by the user the same day unless
+marked as a proposal.** Builds on the S2 filter model and the Relatórios shell; ships right after S2.
+
+**Decisions:**
+- **Per tab** *(Confirmed)*: each tab (Gastos, Comparar tags, Patrimônio, Caixa) has its own saved
+  sets. A set is applied only on its tab. Tab-specific filters it cannot use are not saved (for
+  example no tags on Patrimônio).
+- **What a set stores** *(Confirmed)*: tags (each with descendants), accounts and a **relative
+  period** (the S2 shortcuts: this month, last month, last 3/6/12 months, year to date). A custom
+  date range is **not** stored: saving while a custom range is active keeps the other filters and
+  the dialog says the period was not saved (the user can pick a shortcut first).
+- **Stored in the ledger** *(Confirmed)*, so the sets reach the other computer and each save, rename,
+  update, default change and delete **counts as a change** (`change_counter` +1 through the
+  ledger-meta helper). Same consequence as the Home layout: editing sets on both computers before
+  syncing leads to the "Mudou nos dois lados" choice. Tables (new migration, hand-written):
+  `report_filter_sets` (`id`, `tab`, `name`, `period` nullable, `is_default`, timestamps),
+  `report_filter_set_tags` and `report_filter_set_accounts` (set id `CASCADE`, tag/account id
+  `RESTRICT`). A partial unique index allows at most one default per tab; the name is unique per
+  tab ignoring case and accents (checked in Go with `internal/textfold`).
+- **Actions** *(Confirmed)*: save the current filters as a new set, apply, rename, delete, **mark as
+  the default of the tab** (the tab opens with it applied, unless the URL already carries filters),
+  and **update with the current filters** (overwrites the set without delete and recreate).
+- **UI:** a "Filtros salvos" menu in the `ReportFilterBar` listing the sets of the tab (default
+  marked), with "Salvar filtros atuais…" (name field), and per set apply, rename, update, set/unset
+  default and delete (with confirmation). Applying a set fills the filter bar and the URL, and the
+  bar shows which set is active until a filter is changed by hand.
+- *(Proposal)* **Deleting a tag or account that a set uses:** refused with `tag_in_filter_set`
+  (params: count; same pattern as `tag_in_budget`) until the set drops it or is deleted. Accounts
+  with history are already never deleted. Alternative to confirm when starting: remove the tag from
+  the sets silently, which is lighter but changes what a saved set means without telling the user.
+- Errors: `filter_set_name_invalid`, `filter_set_name_duplicate`, `filter_set_not_found`,
+  `filter_set_empty` (nothing to save: no tags, accounts or period), `tag_in_filter_set`.
+
+**Acceptance criteria:**
+- [ ] Migration with the constraints above; the integrity check reports a set with a missing tag or
+  account or two defaults for one tab.
+- [ ] Go tests: save, apply (returns the filter the S2 core understands), rename, update, delete,
+  default (setting a new one clears the old), duplicate name ignoring case and accents, a custom
+  range not stored, a tag in a set blocking tag delete, each write bumping the counter once.
+- [ ] The menu works by keyboard, shows the active set, and the default opens with a tab without
+  overriding filters already in the URL.
+- [ ] Sets survive a send and a receive (rows of the ledger) and the schema check of M3.
+- [ ] Mocks mirror the rules; Playwright covers save, apply, rename, default on reopening the tab,
+  update and delete.
+- **Out of scope:** sharing sets between ledgers, sets on the Orçamento screen, a set of filters for
+  the Home cards, storing a custom date range, exporting sets.
+
+---
+
 ### M5 definition of done
 
 On the user's real livro: at least five budgets exist (one default that repeats and one month
@@ -387,7 +442,8 @@ the register for the same tags and month; the spending-by-tree screen drills fro
 children and the total matches the register; a two-tree comparison shows the overlap; net worth over
 the last 12 months ends at the Home figure; the projected cash flow reflects the real scheduled items
 and the next fatura without counting it twice; the Home shows the budget status, spending, net worth
-and the next bills, and can be customized. Checked by the user in the real Wails window. Automated
+and the next bills, and can be customized; a filter set saved on the Gastos tab comes back with one
+click, and the one marked as default opens with the tab. Checked by the user in the real Wails window. Automated
 coverage: the Go query tests per report (including property tests for overlap and children + direct
 = parent), the budget rules tests, the benchmark on 10,000 entries, Vitest for the pure helpers and
 Playwright on mock bindings.
