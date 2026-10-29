@@ -27,7 +27,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
 one Home that summarizes it.
 
-**Status:** detailed 28/10/2026; **S1, S2, S5, S7 and S10 built 29/10/2026** (the rest not started). The main decisions were **confirmed by the user
+**Status:** detailed 28/10/2026; **S1, S2, S3, S5, S6, S7, S8 and S10 built 29/10/2026**; S4 in progress, S9 not started. The main decisions were **confirmed by the user
 on 28/10/2026** (marked *Confirmed* below); the rest are **proposals to confirm before each story
 starts** (same convention as T4 to T7). Stories are numbered in dependency order;
 the outline numbering (S1 to S9) was reshuffled once, before any work: the shared filter model moved
@@ -195,13 +195,13 @@ warned before overspending.
 - Writes go through `internal/budget` in one DB transaction that bumps `change_counter` once.
 
 **Acceptance criteria:**
-- [ ] Migration with constraints; the integrity check reports a budget on a missing tag or account.
-- [ ] Create, edit, delete, default and exception each have Go tests, including the exception
+- [x] Migration with constraints; the integrity check reports a budget on a missing tag or account.
+- [x] Create, edit, delete, default and exception each have Go tests, including the exception
   replacing the default as a whole, overlapping account sets refused, disjoint sets accepted,
   parent/child coexistence, `tag_in_budget` and the single counter bump.
-- [ ] Screen covers empty state, translated errors, keyboard operation and the "from default" mark.
-- [ ] Mocks mirror the rules; Playwright covers create, default and exception, and a budget on two cards.
-- [ ] Budgets survive sync (plain ledger rows) and the schema check of M3.
+- [x] Screen covers empty state, translated errors, keyboard operation and the "from default" mark.
+- [x] Mocks mirror the rules; Playwright covers create, default and exception, and a budget on two cards.
+- [x] Budgets survive sync (plain ledger rows) and the schema check of M3.
 - **Out of scope:** income budgets, zero-based/envelope behavior and rollover, budgets by payee.
 
 ### M5-S4: Budget vs. realized
@@ -277,13 +277,13 @@ find what to cut.
 - Same filters, drill to the register as elsewhere.
 
 **Acceptance criteria:**
-- [ ] `reports.SpendingByTags(filter, tagIds)` returns per-tag series, pairwise overlaps and the
+- [x] `reports.SpendingByTags(filter, tagIds)` returns per-tag series, pairwise overlaps and the
   distinct total; Go tests for disjoint tags, overlapping tags of different trees, ancestor and
   descendant, 8 tags, refunds.
-- [ ] The distinct total is never greater than the sum of the series and never smaller than the
+- [x] The distinct total is never greater than the sum of the series and never smaller than the
   largest one (property test).
-- [ ] Picking and removing tags works by keyboard; the selection is in the URL.
-- [ ] Table, empty and dark states; Playwright on mocks.
+- [x] Picking and removing tags works by keyboard; the selection is in the URL.
+- [x] Table, empty and dark states; Playwright on mocks.
 - **Out of scope:** more than 8 tags; saved comparisons.
 
 ### M5-S7: Net worth over time
@@ -337,14 +337,14 @@ a tight month before it arrives.
 - Read-only; no new tables. `reports.CashFlow(filter, horizon, today)` takes `today` as a parameter.
 
 **Acceptance criteria:**
-- [ ] Go tests: forecast with and without amount, estimated, overdue, an installment inside a
+- [x] Go tests: forecast with and without amount, estimated, overdue, an installment inside a
   statement, a partly paid statement, a scheduled payment replacing the estimate, a statement due
   in the past month, two cards, a horizon of 12 months, balance crossing zero, forecast excluded
   from the starting balance, and a transfer between two selected accounts netting to zero.
-- [ ] The chart's first point equals the account balance today; the lowest point and the first
+- [x] The chart's first point equals the account balance today; the lowest point and the first
   negative day are reported.
-- [ ] The unconfirmed list is shown and links to the schedule or the forecast.
-- [ ] Account chooser, horizon options, event table; Playwright on mocks; labeled as a projection.
+- [x] The unconfirmed list is shown and links to the schedule or the forecast.
+- [x] Account chooser, horizon options, event table; Playwright on mocks; labeled as a projection.
 - **Out of scope:** scenarios ("what if"), interest, investment returns, notifications.
 
 ### M5-S9: Home dashboard
