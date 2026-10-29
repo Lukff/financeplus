@@ -1219,6 +1219,32 @@ Previstos, showing the schedule of a transaction, stale installment descriptions
     description is generated, rewritten only while it still has the generated form).
   - **Out of scope:** rewriting the bank's text, a data migration, renaming a plan.
 
+- **T8: Update the README (requested 28/10/2026; to be detailed before it starts).** `README.md`
+  (25 lines) still describes the project as it was at M1-S1: it only lists dev, build, test, vet
+  and check, says "the first build generates the bindings", and points to the dev page
+  `#/dev/componentes`. It says nothing about what the app does today (multiple ledgers, import,
+  tags, sync, cards and recurrences), the e2e task, the privacy rules or the layout of the repo.
+  Wanted: a README that a person opening the repository for the first time can use to understand
+  and run the project. Scope for whoever picks it up:
+  - **What it is:** a short description and the current feature list, taken from `docs/project.md`
+    and the milestones actually done (M1 to M4 built; M5 outline), not from plans.
+  - **Run it:** requirements and versions (Go, Node, Task, Wails v3 CLI, Playwright's bundled
+    Chromium with `npx playwright install chromium`), and the commands of `AGENTS.md` and the
+    `Taskfile.yml` as they are today (`task e2e`, `task design:tokens`, `wails3 build`), checked by
+    running them, not copied.
+  - **Where things are:** a short map of the repo (`internal/`, `services/`, `frontend/`, `docs/`,
+    `testdata/`) and links to `AGENTS.md`, `docs/project.md`, `docs/technical-decisions.md`,
+    `docs/backlog.md` and the design system.
+  - **Privacy and data:** that real statements and ledger databases never go in the repo, where
+    local samples live (`local/`), and that the app keeps its data outside any sync folder.
+  - **Language:** English, like the rest of the documentation; the app itself is PT-BR.
+  - **To decide when detailing:** whether to add screenshots (they must use synthetic data only),
+    a license line (the repository may open later, see Ideas), and a status badge section once T1
+    brings a CI.
+  - **Keep it current:** the README is not a source of truth; it points to `docs/`. It only needs
+    a change when the commands or requirements change.
+  - **Out of scope:** application behavior, rewriting `docs/`, a contribution guide.
+
 ---
 
 ## Ideas (not committed)
@@ -1334,3 +1360,4 @@ Previstos, showing the schedule of a transaction, stale installment descriptions
 | 28/10/2026 | **T7 noted (installment descriptions after renumbering).** Recorded in Technical tasks after the real-window validation of M4 found a plan whose installment kept an old "Parcela 3/3" after one was taken out. | Docs only; nothing built. |
 | 27/10/2026 | **T6 noted (show the schedule of a transaction).** Recorded in Technical tasks: the link to the schedule exists in the data and the service, but no screen shows it. | Docs only; nothing built. |
 | 28/10/2026 | **T4, T6 and T7 detailed.** Each got proposed decisions and acceptance criteria in Technical tasks (T4: one-month default and period selector; T6: schedule badge, details line, click-through and filter; T7: one helper that rewrites generated "Parcela n/N" markers on every renumbering operation). | Docs only; nothing built. The decisions are proposals to confirm before any of them starts. |
+| 28/10/2026 | **T8 noted (update the README).** Recorded in Technical tasks: the README still describes the project as of M1-S1. | Docs only; nothing built. |
