@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import type { TagNode } from "$bindings";
+import { accountNames, alsoCountsIn, budgetAccountOptions, budgetsPath, isMonth, parseMonthParam, shiftMonth, sortRows, type BudgetRow } from "./budgets";
+
+const node = (id: number, name: string, parentId: number, path: string, children: TagNode[] = []) =>
+  ({ id, parentId, name, path, colorSlot: 1, ownColorSlot: 1, hidden: false, rootId: 1, children }) as unknown as TagNode;
+
+const tree: TagNode[] = [
+  node(1, "Casa", 0, "Casa", [node(2, "Mercado", 1, "Casa > Mercado", [node(3, "Feira", 2, "Casa > Mercado > Feira")])]),
+  node(4, "Lazer", 0, "Lazer"),
+];
+
+const row = (id: number, tagId: number, amount = 100): BudgetRow => ({ id, month: "", tagId, amount, accountIds: [], fromDefault: true });
+
+describe("month helpers", () => {
+  it("validates and shifts months across years", () => {
+    expect(isMonth("2026-10")).toBe(true);
+    expect(isMonth("2026-13")).toBe(false);
+    expect(isMonth("2026-1")).toBe(false);
+    expect(isMonth(null)).toBe(false);
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2026-10", 14)).toBe("2027-12");
+  });
+
+  it("reads ?mes= and falls back to the current month", () => {
+    expect(parseMonthParam("/orcamentos?mes=2026-03", "2026-10-28")).toBe("2026-03");
+    expect(parseMonthParam("/orcamentos?mes=abc", "2026-10-28")).toBe("2026-10");
+    expect(parseMonthParam("/orcamentos", "2026-10-28")).toBe("2026-10");
+    expect(budgetsPath("2026-03")).toBe("/orcamentos?mes=2026-03");
+  });
+});
+
+describe("alsoCountsIn", () => {
+  it("lists the ancestors that also have a budget, nearest first", () => {
+    const rows = [row(1, 1), row(2, 2), row(3, 3), row(4, 4)];
+    expect(alsoCountsIn(rows[2], rows, tree).map((t) => t.name)).toEqual(["Mercado", "Casa"]);
+    expect(alsoCountsIn(rows[1], rows, tree).map((t) => t.name)).toEqual(["Casa"]);
+    expect(alsoCountsIn(rows[0], rows, tree)).toEqual([]);
+    expect(alsoCountsIn(rows[3], rows, tree)).toEqual([]);
+  });
+
+  it("skips ancestors without a budget", () => {
+    const rows = [row(1, 1), row(3, 3)];
+    expect(alsoCountsIn(rows[1], rows, tree).map((t) => t.name)).toEqual(["Casa"]);
+  });
+});
+
+describe("sortRows and account helpers", () => {
+  it("orders by tag path then by larger amount", () => {
+    const rows = [row(1, 4), row(2, 3), row(3, 1, 50), row(4, 1, 90)];
+    expect(sortRows(rows, tree).map((r) => r.id)).toEqual([4, 3, 2, 1]);
+  });
+
+  it("offers only real accounts and names the narrowed ones", () => {
+    const accounts = [
+      { id: 1, name: "Nubank", type: "asset", root: false, placeholder: false },
+      { id: 2, name: "Cartão", type: "liability", root: false, placeholder: false },
+      { id: 3, name: "Gastos", type: "expense", root: false, placeholder: false },
+      { id: 4, name: "Bancos", type: "asset", root: false, placeholder: true },
+      { id: 5, name: "Ativos", type: "asset", root: true, placeholder: false },
+    ];
+    expect(budgetAccountOptions(accounts).map((a) => a.id)).toEqual([1, 2]);
+    expect(accountNames([2, 1, 99], accounts)).toBe("Cartão, Nubank");
+    expect(accountNames([], accounts)).toBe("");
+  });
+});

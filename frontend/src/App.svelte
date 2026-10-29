@@ -20,6 +20,7 @@
   import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
   import ToastHost from "$lib/components/ToastHost.svelte";
   import Accounts from "./screens/Accounts.svelte";
+  import Budgets from "./screens/Budgets.svelte";
   import DevComponents from "./screens/DevComponents.svelte";
   import Home from "./screens/Home.svelte";
   import Import from "./screens/Import.svelte";
@@ -177,6 +178,8 @@
         <Agendados />
       {:else if route?.id === "import"}
         <Import />
+      {:else if route?.id === "budgets"}
+        <Budgets />
       {:else if route?.id === "reports"}
         <Reports />
       {:else if route?.id === "settings"}

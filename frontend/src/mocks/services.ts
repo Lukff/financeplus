@@ -1,5 +1,6 @@
 import { createAccountBackend } from "./accounts";
 import { createBackupBackend } from "./backups";
+import { createBudgetBackend } from "./budgets";
 import { createReportSetBackend } from "./reportSets";
 import { createSyncBackend } from "./sync";
 
@@ -143,6 +144,20 @@ export const { SyncService } = createSyncBackend(
 );
 // The saved report filters check their tags and accounts through the services the screens use.
 export const { service: ReportFilterService } = createReportSetBackend({
+  ledgerId: () => current?.id ?? null,
+  tagIds: async () => {
+    const ids: number[] = [];
+    const walk = (nodes: { id: number; children?: unknown[] }[]) => nodes.forEach((n) => (ids.push(n.id), walk((n.children ?? []) as typeof nodes)));
+    walk((await backend.TagService.List()) as { id: number; children?: unknown[] }[]);
+    return ids;
+  },
+  accountIds: async () =>
+    ((await backend.AccountService.List()) as { id: number; type: string; root: boolean }[])
+      .filter((a) => (a.type === "asset" || a.type === "liability") && !a.root)
+      .map((a) => a.id),
+});
+// Budgets check their tags and accounts the same way.
+export const { service: BudgetService } = createBudgetBackend({
   ledgerId: () => current?.id ?? null,
   tagIds: async () => {
     const ids: number[] = [];

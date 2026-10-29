@@ -98,6 +98,7 @@ func main() {
 			application.NewServiceWithOptions(services.NewAccountService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewBackupService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewBatchService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewBudgetService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewCardService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewEntryService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewFileService(pickFile, pickFolder), svcOpts),

@@ -1,0 +1,87 @@
+// Pure helpers of the Orçamento screen (M5-S3): the month in the URL, month arithmetic, the
+// "também conta em <pai>" notice and the row order. No Svelte and no bindings at runtime, so they
+// are cheap to unit test. The shapes mirror internal/budget; realized spending is M5-S4.
+
+import type { TagNode } from "$bindings";
+import { formatMonthLong } from "./format";
+import { findTag, flattenTags } from "./tags";
+
+/** A budget in force in a month, as BudgetService.ListMonth returns it. month "" is the default. */
+export interface BudgetRow {
+  id: number;
+  month: string;
+  tagId: number;
+  amount: number;
+  accountIds: number[];
+  fromDefault: boolean;
+}
+
+/** What a create sends (budget.Input). */
+export interface BudgetInput {
+  month: string;
+  tagId: number;
+  amount: number;
+  accountIds: number[];
+}
+
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+export const isMonth = (value: string | null | undefined): value is string => !!value && MONTH.test(value);
+
+/** "2026-10-28" -> "2026-10". */
+export const monthOf = (isoDate: string) => isoDate.slice(0, 7);
+
+/** Moves a "YYYY-MM" month by whole months (negative goes back). */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const index = y * 12 + (m - 1) + delta;
+  return `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/** "2026-10" -> "outubro de 2026". */
+export const monthLabel = (month: string) => formatMonthLong(`${month}-01`);
+
+/** The month asked by the URL (`?mes=YYYY-MM`), or the current one when absent or invalid. */
+export function parseMonthParam(path: string, today: string): string {
+  const query = path.split("?")[1] ?? "";
+  const asked = new URLSearchParams(query).get("mes");
+  return isMonth(asked) ? asked : monthOf(today);
+}
+
+export const budgetsPath = (month: string) => `/orcamentos?mes=${month}`;
+
+/**
+ * The tags above a budget's tag that also have a budget in the same list: the child's spending
+ * counts in them too ("também conta em <pai>"). Nearest first.
+ */
+export function alsoCountsIn(row: BudgetRow, rows: readonly BudgetRow[], tree: readonly TagNode[]): TagNode[] {
+  const withBudget = new Set(rows.map((r) => r.tagId));
+  const out: TagNode[] = [];
+  let tag = findTag(tree, row.tagId);
+  while (tag && tag.parentId) {
+    tag = findTag(tree, tag.parentId);
+    if (tag && withBudget.has(tag.id)) out.push(tag);
+  }
+  return out;
+}
+
+/** Rows ordered by tag path (accent and case aside), then by amount, so the list is stable. */
+export function sortRows(rows: readonly BudgetRow[], tree: readonly TagNode[]): BudgetRow[] {
+  const path = new Map(flattenTags(tree).map((f) => [f.tag.id, f.tag.path.toLocaleLowerCase("pt-BR")]));
+  return [...rows].sort(
+    (a, b) => (path.get(a.tagId) ?? "").localeCompare(path.get(b.tagId) ?? "", "pt-BR") || b.amount - a.amount || a.id - b.id,
+  );
+}
+
+/** Whether a row is a default (changing it changes every month without an exception). */
+export const isDefault = (row: Pick<BudgetRow, "month">) => row.month === "";
+
+/** The ids of accounts that can be picked: real ones (asset or liability), not roots or groups. */
+export function budgetAccountOptions<A extends { type: string; root: boolean; placeholder: boolean }>(accounts: readonly A[]): A[] {
+  return accounts.filter((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder);
+}
+
+/** "Itaú, Nubank" for the narrowed accounts of a row; "" when the budget counts every account. */
+export function accountNames(ids: readonly number[], accounts: readonly { id: number; name: string }[]): string {
+  return ids.map((id) => accounts.find((a) => a.id === id)?.name ?? "").filter(Boolean).join(", ");
+}

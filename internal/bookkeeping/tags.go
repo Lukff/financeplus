@@ -19,6 +19,8 @@ var (
 	ErrTagInUse        = errs.New("tag_in_use")
 	// ErrTagInFilterSet: a saved report filter uses the tag. Params: tag_id, count (sets).
 	ErrTagInFilterSet = errs.New("tag_in_filter_set")
+	// ErrTagInBudget: a monthly budget (default or exception) uses the tag. Params: tag_id, count.
+	ErrTagInBudget = errs.New("tag_in_budget")
 	ErrTagHasChildren  = errs.New("tag_has_children")
 	ErrTagInvalidColor = errs.New("tag_invalid_color_slot")
 	ErrTagColorOnChild = errs.New("tag_color_on_child")
@@ -482,6 +484,13 @@ func DeleteTag(ctx context.Context, conn TxBeginner, id int64, removeFromSplits 
 		}
 		if sets > 0 {
 			return ErrTagInFilterSet.With("tag_id", id, "count", sets)
+		}
+		budgets, err := db.CountBudgetsOfTag(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if budgets > 0 {
+			return ErrTagInBudget.With("tag_id", id, "count", budgets)
 		}
 		usage, err := db.TagUsage(ctx, tx)
 		if err != nil {

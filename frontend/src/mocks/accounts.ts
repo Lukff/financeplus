@@ -10,6 +10,7 @@ import { createImportBackend } from "./imports";
 import { createReviewBackend } from "./review";
 import { createRuleBackend } from "./rules";
 import { createReportBackend } from "./reports";
+import { budgetsUsingAccount } from "./budgets";
 import { filterSetsUsingAccount } from "./reportSets";
 import { createTagBackend } from "./tags";
 
@@ -355,6 +356,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (account.entries > 0) fail("account_has_splits", { account_id: id });
       const sets = filterSetsUsingAccount(ledgerId(), id);
       if (sets > 0) fail("account_in_filter_set", { account_id: id, count: sets });
+      const budgets = budgetsUsingAccount(ledgerId(), id);
+      if (budgets > 0) fail("account_in_budget", { account_id: id, count: budgets });
       stores.set(ledgerId()!, list.filter((a) => a.id !== id));
       return ok(undefined);
     },

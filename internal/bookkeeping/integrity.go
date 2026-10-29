@@ -26,6 +26,12 @@ const (
 	IssueOrphanFilterSetMember = "orphan_filter_set_member"
 	// Two or more defaults for one report tab (the id is the first set of the extra ones).
 	IssueFilterSetTwoDefaults = "filter_set_two_defaults"
+	// A budget on a missing tag (the id is the budget).
+	IssueBudgetOrphanTag = "budget_orphan_tag"
+	// A budget_accounts row pointing at a missing budget or account (the id is the budget).
+	IssueOrphanBudgetAccount = "orphan_budget_account"
+	// Two budgets of one tag and month value with overlapping account sets (the id is the first).
+	IssueBudgetOverlap = "budget_overlap"
 	// A transaction still created by an import batch that was undone.
 	IssueUndoneImportTransaction = "undone_import_transaction"
 )
@@ -91,6 +97,18 @@ var integrityChecks = []struct {
 		WHERE account_id NOT IN (SELECT id FROM accounts) OR set_id NOT IN (SELECT id FROM report_filter_sets)`},
 	{IssueFilterSetTwoDefaults, `
 		SELECT MIN(id) FROM report_filter_sets WHERE is_default = 1 GROUP BY tab HAVING COUNT(*) > 1`},
+	{IssueBudgetOrphanTag, `
+		SELECT id FROM budgets WHERE tag_id NOT IN (SELECT id FROM tags)`},
+	{IssueOrphanBudgetAccount, `
+		SELECT DISTINCT budget_id FROM budget_accounts
+		WHERE budget_id NOT IN (SELECT id FROM budgets) OR account_id NOT IN (SELECT id FROM accounts)`},
+	{IssueBudgetOverlap, `
+		SELECT DISTINCT a.id FROM budgets a
+		JOIN budgets b ON b.id > a.id AND b.tag_id = a.tag_id AND COALESCE(b.month, '') = COALESCE(a.month, '')
+		WHERE NOT EXISTS (SELECT 1 FROM budget_accounts WHERE budget_id = a.id)
+		   OR NOT EXISTS (SELECT 1 FROM budget_accounts WHERE budget_id = b.id)
+		   OR EXISTS (SELECT 1 FROM budget_accounts x JOIN budget_accounts y ON y.account_id = x.account_id
+		              WHERE x.budget_id = a.id AND y.budget_id = b.id)`},
 	{IssueUndoneImportTransaction, `
 		SELECT t.id FROM transactions t JOIN import_batches b ON b.id = t.import_batch_id
 		WHERE b.undone_at IS NOT NULL`},
