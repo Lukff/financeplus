@@ -1076,6 +1076,21 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
   filtered by schedule, and what shows when the schedule was deleted (the link is removed, the
   transaction stays). Found while validating M4-S8 in the real window.
 
+- **T7: Renumbering the installments of a plan leaves their descriptions stale (found 28/10/2026; to be
+  detailed before it starts).** Installment transactions are named "<name> - Parcela n/N" when a plan
+  writes them, but a later change to the plan only updates `installment_no` and `count`: taking an
+  installment out of a purchase ("Tirar da compra") renumbers the rest by date, and resizing changes
+  N, while the description keeps the old text. Seen in the user's ledger: a plan of 2 installments
+  whose remaining one is number 2 but is still called "Cadeira - Parcela 3/3". It misleads the
+  reader and the next statement (which says "Parcela 2/2") seems not to match what the register
+  says; matching itself uses the plan's number and count, so it still works. Wanted: every change
+  that renumbers or resizes a plan also rewrites the marker of the descriptions it generated
+  ("Parcela n/N"), for the forecast and the posted installments alike, and only when the description
+  still has that generated form (a name the user edited is left alone). To decide when detailing:
+  what to do with an imported installment whose description is the bank's text (it is kept as the
+  bank wrote it), whether "Mudar quantidade ou total" counts, and a Go test per operation (detach,
+  resize, group, cancel the rest) plus the mock port.
+
 ---
 
 ## Ideas (not committed)
@@ -1187,4 +1202,5 @@ catalog, the generation and matching Go tests, and Playwright on mock bindings.
 | 27/10/2026 | **T4 noted (Previstos default to one month).** Recorded in Technical tasks after the real-window validation showed 12 forecasts of one schedule filling the register. | Docs only; nothing built. |
 | 27/10/2026 | **T5 noted (weekend-only adjustment, holidays dropped).** Decision after the real-window validation of M4 and a survey of GnuCash, Actual Budget, Firefly III and ZeroSum (option B). Recorded in Technical tasks with its scope. | Docs only; nothing built. |
 | 27/10/2026 | **T5 done: schedules adjust for weekends only, holidays removed (not yet checked in the real window).** `internal/schedule/businessday` (`IsBusinessDay`, `Adjust`) replaces `internal/schedule/holidays`; `bookkeeping` generates and previews occurrences without a calendar; `HolidayService`, `db/holidays.go`, `bookkeeping/holidays.go` and the Carnival setting are gone; migration `00019` drops the `holidays` table and `meta.carnival_holidays`; the schedule form's label is now "Quando cair em fim de semana". Frontend: Feriados card, `HolidaySettings`, `lib/holidays`, the holiday mock and messages removed; `lib/businessday.ts` is the mock's adjustment; Configurações is back to one column. | Go tests (`businessday` table including a holiday on a Friday that no longer moves, migration test from version 18 with a holiday and the Carnival setting, the schedule suites unchanged and green), Vitest (314), `task check`, Playwright (214). Not checked: the real Wails window, and a ledger carrying holidays opening with the migration there. Forecasts already generated keep their dates; they change only when their schedule is regenerated. |
+| 28/10/2026 | **T7 noted (installment descriptions after renumbering).** Recorded in Technical tasks after the real-window validation of M4 found a plan whose installment kept an old "Parcela 3/3" after one was taken out. | Docs only; nothing built. |
 | 27/10/2026 | **T6 noted (show the schedule of a transaction).** Recorded in Technical tasks: the link to the schedule exists in the data and the service, but no screen shows it. | Docs only; nothing built. |
