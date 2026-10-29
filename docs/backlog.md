@@ -46,6 +46,12 @@ LayerChart in `package.json`, `internal/reports`, `internal/budget`, the `budget
 S7 (shares its account balances); S9 last (it only arranges what S4, S5, S7 and S8 built).
 S1 and S3 can run in parallel (no shared files).
 
+**Build order and priority** *(Confirmed 28/10/2026)*: reports first. Build **S1, S2, S5, S6, S7**,
+then the budgets **S3, S4**, then **S8, S9**. If the milestone has to be cut, budgets (S3, S4) and
+what depends on them go last; the report stories keep their place. **Validation:** automated tests
+per story; the user validates **once at the end of the milestone**, in the real window on the real
+livro (as in M4), so the definition of done below is checked in one pass.
+
 ### M5 shared rules (apply to every story)
 
 - **What counts as spending.** Splits on `Expenses` accounts of **posted** transactions, in the
@@ -227,7 +233,7 @@ this month and how I did before.
 find what to cut.
 
 **Proposed decisions:**
-- **Level 0** = the roots (top-level tags) of the trees the user chose (default: every tree with
+- **Level 0** *(Confirmed)* = the roots (top-level tags) of the trees the user chose (default: every tree with
   spending in the period), ranked in a `BarList`, plus "Sem tags". **Drill-down** = click a bar to
   show its children (breadcrumb to go up); a node's value is its subtree, and a "Direto em <tag>"
   row shows what is tagged on the node itself, so children + direct = parent.
@@ -278,7 +284,7 @@ right way.
 
 **Proposed decisions:**
 - **Series:** at each month end (and "hoje" for the current month) assets minus liabilities, from
-  posted splits only, in each account's natural sign; opening balances count from their date;
+  posted splits only *(Confirmed: book value for investments and loans, no market prices)*, in each account's natural sign; opening balances count from their date;
   closed and hidden accounts count for the months they had a balance. Default 12 months; options
   6, 12, 24, all. Investments are at the book value recorded (no market prices).
 - **Chart:** `LineChart` of net worth with the assets/liabilities split available as a stacked
