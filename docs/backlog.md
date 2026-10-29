@@ -27,7 +27,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
 one Home that summarizes it.
 
-**Status:** detailed 28/10/2026; **S1, S2, S3, S5, S6, S7, S8 and S10 built 29/10/2026**; S4 in progress, S9 not started. The main decisions were **confirmed by the user
+**Status:** detailed 28/10/2026; **S1 to S8 and S10 built 29/10/2026**; S9 (Home) in progress. The main decisions were **confirmed by the user
 on 28/10/2026** (marked *Confirmed* below); the rest are **proposals to confirm before each story
 starts** (same convention as T4 to T7). Stories are numbered in dependency order;
 the outline numbering (S1 to S9) was reshuffled once, before any work: the shared filter model moved
@@ -226,14 +226,14 @@ this month and how I did before.
 - Budget rows link to the register (`?tag=…&de=&ate=`).
 
 **Acceptance criteria:**
-- [ ] `budget.Progress(month)` returns planned/realized/remaining/percent/state per budget in one
+- [x] `budget.Progress(month)` returns planned/realized/remaining/percent/state per budget in one
   query; Go tests for the three states, a refund lowering realized, installments in their own
   month, forecast excluded, account narrowing, parent and child, an override month.
-- [ ] The Orçamento screen shows the state with text, the forecast line for the current month, the
+- [x] The Orçamento screen shows the state with text, the forecast line for the current month, the
   history chart for a budget, and the register link.
-- [ ] The sidebar badge and the Home count equal the number of *estourou* budgets of the month.
-- [ ] Months navigate without reloading unrelated data; an empty month explains how to start.
-- [ ] Playwright on mock bindings for each state; Vitest for the percent/state helpers.
+- [x] The sidebar badge and the Home count equal the number of *estourou* budgets of the month.
+- [x] Months navigate without reloading unrelated data; an empty month explains how to start.
+- [x] Playwright on mock bindings for each state; Vitest for the percent/state helpers.
 - **Out of scope:** pace or projection of the month's end; email or OS notifications.
 
 ### M5-S5: Spending by tag tree
