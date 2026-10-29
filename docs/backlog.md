@@ -27,8 +27,9 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
 one Home that summarizes it.
 
-**Status:** detailed 28/10/2026; **nothing built**. The decisions below are **proposals to confirm
-before each story starts** (same convention as T4 to T7). Stories are numbered in dependency order;
+**Status:** detailed 28/10/2026; **nothing built**. The main decisions were **confirmed by the user
+on 28/10/2026** (marked *Confirmed* below); the rest are **proposals to confirm before each story
+starts** (same convention as T4 to T7). Stories are numbered in dependency order;
 the outline numbering (S1 to S9) was reshuffled once, before any work: the shared filter model moved
 up to S2 because every report needs it.
 
@@ -51,7 +52,7 @@ S1 and S3 can run in parallel (no shared files).
   natural sign (a refund is a credit to `Expenses` and reduces the figure). Income is the same on
   `Income` accounts. **Forecast entries never count** in realized figures (they appear only in S4's
   "previstos" line and in S8). Transfers have no `Income`/`Expenses` split and never count.
-- **Month = calendar month** of the transaction date (`YYYY-MM-DD` strings, no timezone math). An
+- **Month = calendar month** *(Confirmed 28/10/2026; no configurable start day)* of the transaction date (`YYYY-MM-DD` strings, no timezone math). An
   installment counts in the month of its own date (the fatura cycle date, decided 24/10/2026), so a
   card purchase is recognized when billed.
 - **Tags.** A tag includes its descendants. A split carries at most one tag per tree, so inside a
@@ -67,7 +68,8 @@ S1 and S3 can run in parallel (no shared files).
 - **Ledgers never mix; reports are read-only.** Reports write nothing and never bump
   `change_counter`. Budget writes go through one helper that bumps it once (see T2 note 2).
 - **Charts.** LayerChart (S1) with design-system tokens only (no invented colors); tag colors reuse
-  the tag's slot so "Mercado" is the same color everywhere. Every chart has the same data as an
+  the tag's slot so "Mercado" is the same color everywhere. If the pinned LayerChart does not work
+  with Svelte 5, stop and propose the fallback in the docs (*Confirmed*). Every chart has the same data as an
   accessible table (toggle "Ver como tabela"), values in the tooltip and legend as text, an empty
   state (`EmptyState`), a loading state, and works at the common widths and in light and dark. No
   information by color alone (progress states carry text or an icon).
@@ -150,31 +152,40 @@ that** I compare like with like.
 warned before overspending.
 
 **Proposed decisions:**
-- **Table** `budgets` (new migration, hand-written): `id`, `month` (`YYYY-MM`, or `NULL` meaning
-  *every month that has no row of its own*), `tag_id` (`ON DELETE RESTRICT`), `account_id`
-  (nullable, `RESTRICT`, same semantics as S2), `amount` (`INTEGER > 0`, centavos), `rollover`
-  (`INTEGER NOT NULL DEFAULT 0`, unused, kept for the envelope idea), timestamps. Unique on
-  `(month, tag_id, COALESCE(account_id, 0))`. A month row **overrides** the default for the same
-  tag and account; deleting it falls back to the default.
+- **Repetition model** *(Confirmed 28/10/2026: default + per-month exception; no "copy previous
+  month" button)*. A row with `month = NULL` is the **default** for every month; a row with a month
+  is an **exception**. For a given month and tag, if any exception row exists for that tag, the
+  default rows of that tag are ignored for that month (the exception replaces the default as a
+  whole); deleting the exception falls back to the default. Changing the default changes every
+  month that has no exception, including past months (the screen says so before saving).
+- **Tables** (new migration, hand-written): `budgets`: `id`, `month` (`YYYY-MM` or `NULL`),
+  `tag_id` (`ON DELETE RESTRICT`), `amount` (`INTEGER > 0`, centavos), `rollover`
+  (`INTEGER NOT NULL DEFAULT 0`, unused, kept for the envelope idea), timestamps; and
+  `budget_accounts` (`budget_id` `CASCADE`, `account_id` `RESTRICT`) for the **several accounts per
+  budget** *(Confirmed)*. No rows in `budget_accounts` means every account. An account is a real
+  one (asset or liability) and matches by the transaction's split on it, as in S2.
 - **Rules:** only tags that can be on `Expenses` splits get a ceiling (income budgets are out of
-  scope). Two budgets on the same tag and account are refused (`budget_duplicate`); a parent and a
-  child tag may both have one (the child's spending also counts in the parent, and the screen says
-  so). Deleting a tag with a budget is refused with `tag_in_budget` (params: count) until the
-  budgets are removed; hiding keeps them. Amount ≤ 0 → `budget_amount_invalid`.
+  scope, *Confirmed*). Two budgets with the same month value (both default, or both the same month)
+  and the same tag may not have overlapping account sets, where "all accounts" overlaps with
+  everything (`budget_duplicate`; a database unique key cannot express this, so the domain checks
+  it and the integrity check reports a violation). A parent and a child tag may both have one (the
+  child's spending also counts in the parent, and the screen says so). Deleting a tag with a
+  budget is refused with `tag_in_budget` (params: count) until the budgets are removed,
+  *Confirmed*; hiding keeps them. Amount ≤ 0 → `budget_amount_invalid`.
 - **Screen** "Orçamento" (sidebar item, `#/orcamento`): month selector, list of budgets for the
-  month (tag chip, account if narrowed, amount, a mark when it comes from the default), "Novo
-  orçamento" (tag picker, optional account, amount with `MoneyInput`, "Todo mês" switch that writes
-  the default), edit, delete, "Copiar do mês anterior" (copies the rows of the previous month that
-  this month does not have, previewing the count), "Repetir nos próximos meses" (turns a month's
-  row into a default, after confirming).
+  month (tag chip, accounts if narrowed, amount, a mark when it comes from the default), "Novo
+  orçamento" (tag picker, optional accounts with a multi-select, amount with `MoneyInput`, a "Todo
+  mês" switch that writes the default), edit, delete, "Mudar só neste mês" (creates the exception
+  from the default's values).
 - Writes go through `internal/budget` in one DB transaction that bumps `change_counter` once.
 
 **Acceptance criteria:**
 - [ ] Migration with constraints; the integrity check reports a budget on a missing tag or account.
-- [ ] Create, edit, delete, copy previous month, default and override each have Go tests, including
-  duplicate refusal, parent/child coexistence, `tag_in_budget` and the single counter bump.
+- [ ] Create, edit, delete, default and exception each have Go tests, including the exception
+  replacing the default as a whole, overlapping account sets refused, disjoint sets accepted,
+  parent/child coexistence, `tag_in_budget` and the single counter bump.
 - [ ] Screen covers empty state, translated errors, keyboard operation and the "from default" mark.
-- [ ] Mocks mirror the rules; Playwright covers create, copy and default/override.
+- [ ] Mocks mirror the rules; Playwright covers create, default and exception, and a budget on two cards.
 - [ ] Budgets survive sync (plain ledger rows) and the schema check of M3.
 - **Out of scope:** income budgets, zero-based/envelope behavior and rollover, budgets by payee.
 
@@ -187,15 +198,15 @@ this month and how I did before.
 - **Realized** per budget = posted `Expenses` splits of the tag's subtree in the month (account
   narrowing as in S2), natural sign. Shown as: planned, realized, remaining (or exceeded by),
   percent.
-- **States** by percent, always with text or an icon: *dentro* (< 80%), *perto do limite*
-  (80% to 100%), *estourou* (> 100%). Thresholds are constants, not user settings.
+- **States** by percent *(Confirmed: fixed 80% and 100%)*, always with text or an icon: *dentro*
+  (< 80%), *perto do limite* (80% to 100%), *estourou* (> 100%). Thresholds are constants, not user settings.
 - **Current month** also shows, muted and **not** counted: "Previstos neste mês" (forecast entries
   of the tag's subtree still ahead), so the user sees what is likely to land. Past months show
   only realized.
 - **History:** a `ColumnChart` of planned vs. realized for the last 12 months of one budget (opened
   from its row), and a month navigator on the screen. Months without a budget row show the default
   when there is one.
-- **Overspending alerts in the UI:** a count badge on the sidebar item and a Home line (S9) when
+- **Overspending alerts in the UI** *(Confirmed: in-app only)*: a count badge on the sidebar item and a Home line (S9) when
   any budget of the current month is *estourou*; no notifications outside the app.
 - Budget rows link to the register (`?tag=…&de=&ate=`).
 
@@ -292,10 +303,11 @@ a tight month before it arrives.
 **Proposed decisions:**
 - **Scope:** the cash accounts the user selects (default: every non-card asset account); horizon
   3, 6 or 12 months (forecast generation covers 12, `ScheduleHorizonMonths`).
+- **Default accounts** *(Confirmed)*: every asset account that is not a card.
 - **Starting point:** today's posted balance of those accounts. **Events added**, each dated:
   1. forecast entries (`status = 'forecast'`) that touch those accounts, with their known amounts
      (estimated ones flagged "~");
-  2. **card statements as the cash they will take out:** for each open or future statement, the
+  2. **card statements as the cash they will take out** *(Confirmed: one outflow at the due date)*: for each open or future statement, the
      total expected at its due date (posted charges + forecast installments of the cycle) minus the
      payments already linked (M4-S2), dated at the due date, out of the account the user pays from
      (the account of the last payment, otherwise a chooser on the card);
@@ -331,9 +343,12 @@ at a glance.
   spending card (top groups of the month from S5, link), a compact net worth line (S7, last 6
   months), the next 5 bills/statements due (forecasts and statement due dates, with amounts), and
   the cash warning from S8 when the projected balance goes negative in the next 3 months.
-- **Customize:** a "Personalizar" dialog turns cards on/off and reorders them. Stored in the
-  **machine-local config** per ledger id (`internal/config`), not in the ledger, so a layout change
-  does not make the ledger look "changed" for sync.
+- **Customize:** a "Personalizar" dialog turns cards on/off and reorders them. *(Confirmed
+  28/10/2026)* Stored **in the ledger** (a `meta` key with a small JSON, written through the same
+  helper as other ledger-meta writes), so the same layout reaches the other computer, and it
+  **counts as a change** (`change_counter` +1). Consequence the user accepted: customizing the Home on
+  one machine makes the ledger "changed" there, and doing it on both before syncing leads to the
+  "Mudou nos dois lados" choice.
 - Cards load independently (one slow query does not block the rest) and each has its own empty
   state; with no budgets the card invites creating the first one.
 - Layout follows the design system grid; no new colors; works from the narrowest window width.
@@ -341,11 +356,11 @@ at a glance.
 **Acceptance criteria:**
 - [ ] Each card has a Go-backed service call (reusing S4, S5, S7, S8) and an empty state; the
   budget card count equals S4's.
-- [ ] The customize dialog toggles and reorders and persists per ledger on this machine; switching
-  ledger shows that ledger's layout.
+- [ ] The customize dialog toggles and reorders and persists in the ledger (one write, counter +1,
+  integrity unchanged); after a send and a receive the other computer shows the same layout.
 - [ ] A failing card shows an inline error without hiding the others (Playwright, one mocked failure).
 - [ ] The existing Home e2e keeps passing; layout checked at the common widths in light and dark.
-- **Out of scope:** drag-and-drop layout; sharing the layout between machines.
+- **Out of scope:** drag-and-drop layout; a per-machine layout.
 
 ---
 
