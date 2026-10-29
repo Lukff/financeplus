@@ -27,7 +27,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
 one Home that summarizes it.
 
-**Status:** detailed 28/10/2026; **S1 and S2 built 29/10/2026** (the rest not started). The main decisions were **confirmed by the user
+**Status:** detailed 28/10/2026; **S1, S2, S5, S7 and S10 built 29/10/2026** (the rest not started). The main decisions were **confirmed by the user
 on 28/10/2026** (marked *Confirmed* below); the rest are **proposals to confirm before each story
 starts** (same convention as T4 to T7). Stories are numbered in dependency order;
 the outline numbering (S1 to S9) was reshuffled once, before any work: the shared filter model moved
@@ -253,13 +253,13 @@ find what to cut.
 - Filters from S2 (period, account, extra tags); every bar opens the register on that tag and period.
 
 **Acceptance criteria:**
-- [ ] `reports.SpendingTree(filter, parentTagId)` returns children + direct + untagged; Go tests
+- [x] `reports.SpendingTree(filter, parentTagId)` returns children + direct + untagged; Go tests
   prove children + direct = parent, split counted once per tree, two trees overlapping, hidden
   tags, refund, forecast excluded.
-- [ ] Drill-down and breadcrumb work by mouse and keyboard; the URL carries the current node.
-- [ ] The distinct total equals the register's total for the same filter (test).
-- [ ] The overlap notice appears only with two or more trees.
-- [ ] Table view, empty state, dark mode; Playwright on mocks (drill, back, filter, register link).
+- [x] Drill-down and breadcrumb work by mouse and keyboard; the URL carries the current node.
+- [ ] The distinct total equals the register's total for the same filter (test). *Open: not tested, and the register has no all-accounts view and ignores `de`/`ate` yet.*
+- [x] The overlap notice appears only with two or more trees. *(The link to S6 inside the notice comes with S6.)*
+- [x] Table view, empty state, dark mode; Playwright on mocks (drill, back, filter, register link).
 - **Out of scope:** income analysis; pie or donut charts (ranked bars read better); saved views.
 
 ### M5-S6: Spending by tag across trees
@@ -303,11 +303,11 @@ right way.
 - Computed in SQL with a running sum per account grouped by month, not by replaying entries in Go.
 
 **Acceptance criteria:**
-- [ ] `reports.NetWorth(filter)` returns assets, liabilities and net per month end; Go tests with an
+- [x] `reports.NetWorth(filter)` returns assets, liabilities and net per month end; Go tests with an
   opening balance mid-period, a closed account, a card with debt, a transfer (net unchanged), a
   forecast (excluded), a leap-day month end and an empty ledger.
-- [ ] The last point equals `bookkeeping.Home`'s net worth for the same day (test).
-- [ ] Range options, stacked view, table; Playwright on mocks; benchmark within the shared rule.
+- [x] The last point equals `bookkeeping.Home`'s net worth for the same day (test).
+- [x] Range options, stacked view, table; Playwright on mocks; benchmark within the shared rule.
 - **Out of scope:** market valuation, currency conversion, comparison against a target.
 
 ### M5-S8: Projected cash flow
@@ -419,15 +419,15 @@ marked as a proposal.** Builds on the S2 filter model and the Relatórios shell;
   `filter_set_empty` (nothing to save: no tags, accounts or period), `tag_in_filter_set`.
 
 **Acceptance criteria:**
-- [ ] Migration with the constraints above; the integrity check reports a set with a missing tag or
+- [x] Migration with the constraints above; the integrity check reports a set with a missing tag or
   account or two defaults for one tab.
-- [ ] Go tests: save, apply (returns the filter the S2 core understands), rename, update, delete,
+- [x] Go tests: save, apply (returns the filter the S2 core understands), rename, update, delete,
   default (setting a new one clears the old), duplicate name ignoring case and accents, a custom
   range not stored, a tag in a set blocking tag delete, each write bumping the counter once.
-- [ ] The menu works by keyboard, shows the active set, and the default opens with a tab without
+- [x] The menu works by keyboard, shows the active set, and the default opens with a tab without
   overriding filters already in the URL.
-- [ ] Sets survive a send and a receive (rows of the ledger) and the schema check of M3.
-- [ ] Mocks mirror the rules; Playwright covers save, apply, rename, default on reopening the tab,
+- [x] Sets survive a send and a receive (rows of the ledger) and the schema check of M3.
+- [x] Mocks mirror the rules; Playwright covers save, apply, rename, default on reopening the tab,
   update and delete.
 - **Out of scope:** sharing sets between ledgers, sets on the Orçamento screen, a set of filters for
   the Home cards, storing a custom date range, exporting sets.
