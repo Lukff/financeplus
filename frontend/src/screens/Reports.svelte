@@ -22,6 +22,8 @@
   import { tagState } from "$lib/tags.svelte";
   import { parseMonths, withMeses } from "$lib/netWorth";
   import ReportsNetWorth from "./ReportsNetWorth.svelte";
+  import ReportsCashFlow from "./ReportsCashFlow.svelte";
+  import { parseHorizon } from "$lib/cashFlow";
 
   const today = todayISO();
 
@@ -82,6 +84,11 @@
       router.replace(carryCompare(router.path, path));
       return;
     }
+    if (tab === "caixa") {
+      const horizonte = parseHorizon(router.path); // the cash tab keeps its own horizon
+      router.replace(horizonte ? `${path}${path.includes("?") ? "&" : "?"}horizonte=${horizonte}` : path);
+      return;
+    }
     const samePeriod = next.period === filter.period && next.from === filter.from && next.to === filter.to;
     router.replace(tab === "patrimonio" && samePeriod ? withMeses(path, parseMonths(router.path)) : path);
   };
@@ -122,7 +129,11 @@
     <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar"} onchange={changeFilter} />
   </div>
 
-  {#if tab === "patrimonio"}
+  {#if tab === "caixa"}
+    <div id="reports-panel" role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
+      <ReportsCashFlow {filter} />
+    </div>
+  {:else if tab === "patrimonio"}
     <div id="reports-panel" role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
       <ReportsNetWorth {filter} {today} />
     </div>

@@ -11,6 +11,7 @@ import { createReviewBackend } from "./review";
 import { createRuleBackend } from "./rules";
 import { createReportBackend } from "./reports";
 import { budgetsUsingAccount } from "./budgets";
+import { createCashFlowBackend } from "./reportsCashFlow";
 import { filterSetsUsingAccount } from "./reportSets";
 import { createTagBackend } from "./tags";
 
@@ -1572,5 +1573,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  return { AccountService, BatchService, ReportService: reports.service, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  // The projected cash flow reads the posted entries, the forecasts and the card statements above.
+  const cashFlow = createCashFlowBackend({
+    accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(), today: () => todayIso(),
+    calendar: (cardId) => {
+      const a = store().find((x) => x.id === cardId);
+      return a && a.closingDay && a.dueDay ? { closingDay: a.closingDay, dueDay: a.dueDay, actual: a.stated ?? {} } : null;
+    },
+    statement: (cardId, month, today) => statementView(cardId, month, today),
+  });
+  return { AccountService, BatchService, ReportService: { ...reports.service, ...cashFlow }, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

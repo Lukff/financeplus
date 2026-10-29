@@ -298,6 +298,41 @@ func StatementPayments(ctx context.Context, q db.Querier, accountID int64, month
 	return out, nil
 }
 
+// StatementsFromTo builds a card's statements for the closing months fromMonth..toMonth (YYYY-MM,
+// inclusive, oldest first) as of `today`, loading the calendar and the paid amounts once. A
+// statement is open while its closing date has not passed (see Statement.State). Months without
+// anything in them are included; callers decide what is worth showing. It returns ErrNotACard or
+// ErrCycleMissing like LoadCalendar.
+func StatementsFromTo(ctx context.Context, q db.Querier, accountID int64, fromMonth, toMonth, today string) ([]Statement, error) {
+	c, err := LoadCalendar(ctx, q, accountID)
+	if err != nil {
+		return nil, err
+	}
+	paid, err := db.ListStatementPaid(ctx, q, accountID)
+	if err != nil {
+		return nil, err
+	}
+	var out []Statement
+	for m := fromMonth; m <= toMonth; m = AddMonths(m, 1) {
+		st, err := c.build(ctx, q, accountID, m, today, paid)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
+// StatementMonthOf returns the closing month of the statement a date falls in, for a card whose
+// cycle is set.
+func StatementMonthOf(ctx context.Context, q db.Querier, accountID int64, date string) (string, error) {
+	c, err := LoadCalendar(ctx, q, accountID)
+	if err != nil {
+		return "", err
+	}
+	return c.StatementOf(date)
+}
+
 // SuggestedPayments lists the transfers into the card, not linked to any statement, dated between
 // the statement's closing date and PaymentWindowDays after its due date. Nothing is linked by it.
 func SuggestedPayments(ctx context.Context, q db.Querier, accountID int64, month string) ([]Payment, error) {

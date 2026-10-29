@@ -36,6 +36,7 @@ test("the shell has the four tabs, each with the shared filters and a placeholde
   expect(hash(page)).toBe("#/relatorios?aba=caixa");
   await expect(tab(page, "Caixa")).toHaveAttribute("aria-selected", "true");
   await expect(filters(page)).toBeVisible();
+  await expect(page.getByTestId("cashflow")).toBeVisible();
 });
 
 test("tab and filters live in the URL, survive a reload and clear in one action", async ({ page }) => {

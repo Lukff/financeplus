@@ -88,6 +88,7 @@ const translators: Record<string, Translator> = {
   report_filter_unknown_account: () => m.error_report_filter_unknown_account(),
   report_kind_unknown: () => m.error_report_kind_unknown(),
   report_compare_tags_count: (p) => m.reports_compare_error_count({ min: String(p.min), max: String(p.max) }),
+  report_horizon_invalid: () => m.error_report_horizon_invalid(),
   tag_name_empty: () => m.error_tag_name_empty(),
   tag_name_taken: () => m.error_tag_name_taken(),
   tag_cycle: () => m.error_tag_cycle(),
