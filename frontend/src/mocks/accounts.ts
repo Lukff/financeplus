@@ -1582,5 +1582,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
     statement: (cardId, month, today) => statementView(cardId, month, today),
   });
-  return { AccountService, BatchService, ReportService: { ...reports.service, ...cashFlow }, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  // What the budget mock reads to answer "previstos" (forecast entries, accounts, tags).
+  const budgetFeed = { forecasts: () => forecasts(), accounts: () => store(), tags: () => tags.all() };
+  return { budgetFeed, AccountService, BatchService, ReportService: { ...reports.service, ...cashFlow }, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

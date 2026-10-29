@@ -7,7 +7,30 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { BudgetService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
-  import { accountNames, alsoCountsIn, budgetsPath, monthLabel, parseMonthParam, shiftMonth, sortRows, type BudgetRow } from "$lib/budgets";
+  import ChartColumn from "@lucide/svelte/icons/chart-column";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import OctagonAlert from "@lucide/svelte/icons/octagon-alert";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { budgetAlerts } from "$lib/budgetAlerts.svelte";
+  import {
+    accountNames,
+    alsoCountsIn,
+    barWidth,
+    budgetsPath,
+    exceededBy,
+    monthLabel,
+    monthRange,
+    overCount,
+    parseMonthParam,
+    registerAccountFor,
+    shiftMonth,
+    sortItems,
+    type BudgetItem,
+    type BudgetProgress,
+    type BudgetRow,
+    type BudgetState,
+  } from "$lib/budgets";
+  import { registerPath } from "$lib/register";
   import { errorMessage } from "$lib/errors";
   import { formatBRL } from "$lib/format";
   import { todayISO } from "$lib/opening";
@@ -22,27 +45,33 @@
   import IconButton from "$lib/components/IconButton.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import BudgetDialog from "./BudgetDialog.svelte";
+  import BudgetHistoryDialog from "./BudgetHistoryDialog.svelte";
 
   const today = todayISO();
   const month = $derived(parseMonthParam(router.path, today));
 
-  let rows = $state.raw<BudgetRow[]>([]);
+  let rows = $state.raw<BudgetItem[]>([]);
+  let isCurrent = $state(false);
   let loaded = $state(false);
   let loadError = $state("");
 
   const setMonth = (next: string) => router.replace(budgetsPath(next));
 
+  // One call per month: the rows keep showing while the next month loads, and the tags and
+  // accounts are not read again.
   async function load() {
     const asked = month;
     try {
-      const list = ((await BudgetService.ListMonth(asked)) ?? []) as BudgetRow[];
+      const result = (await BudgetService.Progress(asked)) as BudgetProgress;
       if (asked !== month) return;
-      rows = list;
+      rows = result.items ?? [];
+      isCurrent = result.current;
       loadError = "";
     } catch (error) {
       loadError = errorMessage(error);
     }
     loaded = true;
+    void budgetAlerts.refresh(); // an edit here can change the sidebar badge
   }
 
   $effect(() => {
@@ -54,9 +83,32 @@
     accountState.refresh().catch(() => {});
   });
 
-  const shown = $derived(sortRows(rows, tagState.tree));
+  const shown = $derived(sortItems(rows, tagState.tree));
+  const over = $derived(overCount(rows));
   const tagOf = (id: number) => findTag(tagState.tree, id);
   const tagName = (id: number) => tagOf(id)?.name ?? "";
+
+  const stateLabel = (s: BudgetState) =>
+    s === "over" ? m.budget_progress_state_over() : s === "near" ? m.budget_progress_state_near() : m.budget_progress_state_within();
+  const stateIcon = { within: CircleCheck, near: TriangleAlert, over: OctagonAlert } as const;
+  const stateBadge = { within: "fp-badge--positive", near: "fp-badge--warning", over: "fp-badge--negative" } as const;
+
+  // The realized figure opens the register of one account (the first narrowed one, else the first
+  // open real account) with the tag and the month in the link. The register shows one account at
+  // a time and does not read `de`/`ate` yet (same limit as the reports), so the link filters by
+  // tag and carries the period for when it does.
+  function registerHref(row: BudgetItem): string | null {
+    const account = registerAccountFor(row, accountState.list);
+    const { from, to } = monthRange(month);
+    return account === null ? null : `#${registerPath(account, { tagId: row.tagId, from, to })}`;
+  }
+
+  let historyOpen = $state(false);
+  let historyTarget = $state<BudgetItem | null>(null);
+  function showHistory(row: BudgetItem) {
+    historyTarget = row;
+    historyOpen = true;
+  }
 
   let editOpen = $state(false);
   let editTarget = $state<BudgetRow | null>(null);
@@ -137,36 +189,77 @@
       />
     </div>
   {:else if loaded}
+    {#if isCurrent && over > 0}
+      <p class="summary" role="status" data-testid="budget-over-summary">
+        <OctagonAlert class="fp-ico" aria-hidden="true" />
+        {over === 1 ? m.budget_progress_summary_over_one() : m.budget_progress_summary_over_many({ count: over })}
+      </p>
+    {/if}
     <div class="fp-card list">
       <div class="fp-table" role="table" aria-label={m.budget_list_label()}>
         <div class="fp-tr fp-tr--head head" role="row">
           <span role="columnheader">{m.budget_col_tag()}</span>
-          <span role="columnheader">{m.budget_col_accounts()}</span>
-          <span role="columnheader" class="fp-num">{m.budget_col_amount()}</span>
+          <span role="columnheader">{m.budget_progress_col_progress()}</span>
           <span role="columnheader"></span>
         </div>
         {#each shown as row (row.id)}
           {@const tag = tagOf(row.tagId)}
           {@const parents = alsoCountsIn(row, rows, tagState.tree)}
-          <div class="fp-tr fp-tr--body" role="row" data-budget={row.id}>
+          {@const StateIcon = stateIcon[row.state]}
+          {@const href = registerHref(row)}
+          <div class="fp-tr fp-tr--body" role="row" data-budget={row.id} data-state={row.state}>
             <span role="cell" class="tagcell">
               {#if tag}<TagChip {tag} showParent={false} />{/if}
               {#if parents.length}
                 <span class="fp-muted small">{m.budget_also_counts_in({ parent: parents.map((p) => p.name).join(", ") })}</span>
               {/if}
+              <span class="fp-muted small block">
+                {row.accountIds.length ? accountNames(row.accountIds, accountState.list) : m.budget_all_accounts()}
+              </span>
             </span>
-            <span role="cell" class="fp-muted">
-              {row.accountIds.length ? accountNames(row.accountIds, accountState.list) : m.budget_all_accounts()}
-            </span>
-            <span role="cell" class="fp-num amount">
-              {#if row.fromDefault}
-                <span class="fp-badge" title={m.budget_mark_default_title()}>{m.budget_mark_default()}</span>
-              {:else}
-                <span class="fp-badge fp-badge--warning" title={m.budget_mark_exception_title()}>{m.budget_mark_exception()}</span>
+            <span role="cell" class="progress">
+              <span class="figures">
+                <span class={["fp-badge", stateBadge[row.state]]} data-testid="budget-state">
+                  <StateIcon class="fp-ico" aria-hidden="true" />{stateLabel(row.state)}
+                </span>
+                <span class="fp-num amount">
+                  {#if href}
+                    <a {href} class="realized" aria-label={m.budget_progress_realized_link({ tag: tagName(row.tagId) })}>{formatBRL(row.realized)}</a>
+                  {:else}
+                    {formatBRL(row.realized)}
+                  {/if}
+                  <span class="fp-muted">{m.budget_progress_of_limit({ limit: formatBRL(row.planned) })}</span>
+                  <span class="fp-muted">· {m.budget_progress_percent({ percent: row.percent })}</span>
+                </span>
+                {#if row.fromDefault}
+                  <span class="fp-badge" title={m.budget_mark_default_title()}>{m.budget_mark_default()}</span>
+                {:else}
+                  <span class="fp-badge fp-badge--warning" title={m.budget_mark_exception_title()}>{m.budget_mark_exception()}</span>
+                {/if}
+              </span>
+              <span
+                class={["bar", `bar--${row.state}`]}
+                role="progressbar"
+                aria-label={m.budget_progress_bar_label({ tag: tagName(row.tagId), percent: row.percent })}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.min(100, row.percent)}
+              >
+                <span class="fill" style:width="{barWidth(row)}%"></span>
+              </span>
+              <span class={["left", row.state === "over" && "left--over"]} data-testid="budget-left">
+                {row.state === "over" ? m.budget_progress_exceeded({ amount: formatBRL(exceededBy(row)) }) : m.budget_progress_remaining({ amount: formatBRL(row.remaining) })}
+              </span>
+              {#if row.forecastAhead !== null}
+                <span class="fp-muted small" data-testid="budget-forecast" title={m.budget_progress_forecast_hint()}>
+                  {m.budget_progress_forecast({ amount: formatBRL(row.forecastAhead) })}
+                </span>
               {/if}
-              {formatBRL(row.amount)}
             </span>
             <span role="cell" class="actions">
+              <Button size="sm" variant="ghost" icon={ChartColumn} aria-label={m.budget_progress_history_aria({ tag: tagName(row.tagId) })} onclick={() => showHistory(row)}>
+                {m.budget_progress_history()}
+              </Button>
               {#if row.fromDefault}
                 <Button size="sm" aria-label={m.budget_only_month_aria({ tag: tagName(row.tagId) })} onclick={() => onlyThisMonth(row)}>
                   {m.budget_only_month()}
@@ -182,6 +275,7 @@
   {/if}
 </section>
 
+<BudgetHistoryDialog bind:open={historyOpen} budgetId={historyTarget?.id ?? null} tagName={tagName(historyTarget?.tagId ?? 0)} />
 <BudgetDialog bind:open={editOpen} {month} budget={editTarget} onsaved={load} />
 <Dialog
   bind:open={deleteOpen}
@@ -229,7 +323,65 @@
   }
   .list {
     padding: 0;
-    --cols: minmax(0, 1.4fr) minmax(0, 1fr) minmax(150px, auto) minmax(150px, auto);
+    --cols: minmax(0, 1fr) minmax(0, 2fr) minmax(150px, auto);
+  }
+  .summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md, 8px);
+    background: var(--negative-soft);
+    color: var(--negative);
+    font-weight: 600;
+  }
+  .progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .realized {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .bar {
+    display: block;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-sunken);
+    overflow: hidden;
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--positive);
+  }
+  .bar--near .fill {
+    background: var(--warning);
+  }
+  .bar--over .fill {
+    background: var(--negative);
+  }
+  .left {
+    font-size: 13px;
+  }
+  .left--over {
+    color: var(--negative);
+    font-weight: 700;
+  }
+  .block {
+    display: block;
+    width: 100%;
   }
   .head {
     border-bottom: 1px solid var(--line);
@@ -244,10 +396,9 @@
     font-size: 12px;
   }
   .amount {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: var(--space-2);
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1, 4px);
     font-weight: 700;
   }
   .actions {

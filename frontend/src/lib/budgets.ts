@@ -85,3 +85,80 @@ export function budgetAccountOptions<A extends { type: string; root: boolean; pl
 export function accountNames(ids: readonly number[], accounts: readonly { id: number; name: string }[]): string {
   return ids.map((id) => accounts.find((a) => a.id === id)?.name ?? "").filter(Boolean).join(", ");
 }
+
+// ---- Progress and history (M5-S4) -----------------------------------------------------------
+// Shapes mirror budget.MonthProgress and budget.History. The numbers are Go's; these helpers only
+// choose what to draw.
+
+/** The state of a budget in the month: within < 80%, near 80% to 100% inclusive, over > 100%. */
+export type BudgetState = "within" | "near" | "over";
+
+/** A budget in force in a month with its progress (BudgetService.Progress). */
+export interface BudgetItem extends BudgetRow {
+  planned: number;
+  realized: number;
+  /** Negative when the ceiling was exceeded. */
+  remaining: number;
+  /** Realized over planned, rounded down, never below 0. */
+  percent: number;
+  state: BudgetState;
+  /** Forecast entries still ahead in the current month (centavos); null in any other month. */
+  forecastAhead: number | null;
+}
+
+export interface BudgetProgress {
+  month: string;
+  current: boolean;
+  items: BudgetItem[];
+}
+
+export interface HistoryPoint {
+  month: string;
+  planned: number;
+  realized: number;
+  /** False when no budget with the same tag and accounts was in force that month. */
+  budgeted: boolean;
+}
+
+export interface BudgetHistory {
+  tagId: number;
+  accountIds: number[];
+  points: HistoryPoint[];
+}
+
+/** Lengths the history panel offers; 12 is the default. */
+export const HISTORY_OPTIONS = [6, 12, 24] as const;
+export const DEFAULT_HISTORY = 12;
+
+/** Width (0 to 100) of the filled part of the progress bar: capped at the full track. */
+export const barWidth = (item: Pick<BudgetItem, "realized" | "planned">) =>
+  item.planned > 0 ? Math.min(100, Math.max(0, (item.realized / item.planned) * 100)) : 0;
+
+/** The amount past the ceiling (positive), or 0 when the budget is not exceeded. */
+export const exceededBy = (item: Pick<BudgetItem, "remaining">) => (item.remaining < 0 ? -item.remaining : 0);
+
+/** Items that need attention first: over, then near, then within; inside a state, by tag path. */
+const RANK: Record<BudgetState, number> = { over: 0, near: 1, within: 2 };
+export function sortItems(items: readonly BudgetItem[], tree: readonly TagNode[]): BudgetItem[] {
+  const order = new Map(sortRows(items, tree).map((r, i) => [r.id, i]));
+  return [...items].sort((a, b) => RANK[a.state] - RANK[b.state] || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+}
+
+/** How many items are over their ceiling. */
+export const overCount = (items: readonly Pick<BudgetItem, "state">[]) => items.filter((i) => i.state === "over").length;
+
+/** The account whose register a budget row opens: the first narrowed one, else the first open real one. */
+export function registerAccountFor(
+  row: Pick<BudgetRow, "accountIds">,
+  accounts: readonly { id: number; type: string; root: boolean; placeholder: boolean; closed: boolean }[],
+): number | null {
+  if (row.accountIds.length) return row.accountIds[0];
+  return accounts.find((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder && !a.closed)?.id ?? null;
+}
+
+/** First and last day of a month, for the `de` and `ate` of the register link. */
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+}

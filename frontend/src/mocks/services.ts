@@ -156,9 +156,11 @@ export const { service: ReportFilterService } = createReportSetBackend({
       .filter((a) => (a.type === "asset" || a.type === "liability") && !a.root)
       .map((a) => a.id),
 });
-// Budgets check their tags and accounts the same way.
+// Budgets check their tags and accounts the same way, and read spending from the report mock.
 export const { service: BudgetService } = createBudgetBackend({
   ledgerId: () => current?.id ?? null,
+  ...backend.budgetFeed,
+  spendingByMonth: (f) => backend.ReportService.SpendingByMonth(f, "expense") as Promise<{ months: { month: string; amount: number }[] }>,
   tagIds: async () => {
     const ids: number[] = [];
     const walk = (nodes: { id: number; children?: unknown[] }[]) => nodes.forEach((n) => (ids.push(n.id), walk((n.children ?? []) as typeof nodes)));
@@ -170,6 +172,19 @@ export const { service: BudgetService } = createBudgetBackend({
       .filter((a) => (a.type === "asset" || a.type === "liability") && !a.root)
       .map((a) => a.id),
 });
+// Tests add a forecast expense (a "previsto") of a tag with this hook: the UI has no short way to
+// make one dated inside the current month.
+(globalThis as { __mockAddForecast?: unknown }).__mockAddForecast = (date: string, amount: number, tagName: string, fromAccountName: string) => {
+  const expenses = backend.budgetFeed.accounts().find((a) => a.type === "expense" && a.parentId === 0);
+  const tagId = backend.budgetFeed.tags().find((t) => t.name === tagName)?.id;
+  const fromAccountId = backend.budgetFeed.accounts().find((a) => a.name === fromAccountName)?.id;
+  if (!expenses || !tagId || !fromAccountId) return;
+  const split = (accountId: number, raw: number, tagIds: number[]) => ({ id: 900000 + Math.floor(Math.random() * 1e6), accountId, raw, tagIds, memo: "", reconcile: "none" });
+  backend.budgetFeed.forecasts().push({
+    id: 900000 + Math.floor(Math.random() * 1e6), date, time: "", description: "Previsto", notes: "", payeeId: 0, forecast: true,
+    splits: [split(expenses.id, amount, [tagId]), split(fromAccountId, -amount, [])],
+  });
+};
 export const { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, ReconcileService, RegisterService, ReportService, ReviewService, RuleService, TagService, TransactionService } = backend;
 
 export const AppService = {

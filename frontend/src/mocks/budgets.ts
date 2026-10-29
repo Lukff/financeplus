@@ -6,6 +6,15 @@
 // everything); a parent and a child may both have one. A tag or an account used by a budget cannot
 // be deleted (the tag and account mocks ask `budgetsUsingTag` / `budgetsUsingAccount`). "Mudar só
 // neste mês" copies every default row of the tag to the month, so the rows not touched keep counting.
+//
+// Progress (M5-S4): realized comes from the report mock (posted Expenses splits of the tag subtree,
+// natural sign, account narrowing); states are within < 80%, near 80% to 100% (inclusive), over >
+// 100%; the current month (the month of today) also carries forecastAhead, the forecast entries of
+// the subtree dated after today, which never enter realized. History zero-fills the months and
+// matches the budget by tag and account set. Tests set the clock with window.__mockToday.
+
+import type { MockAccount, MockTx } from "./accounts";
+import type { MockTag } from "./tags";
 
 interface Deps {
   ledgerId: () => string | null;
@@ -13,6 +22,14 @@ interface Deps {
   tagIds: () => Promise<number[]>;
   /** The ids of the real (asset or liability) accounts of the open ledger. */
   accountIds: () => Promise<number[]>;
+  /** The report mock's SpendingByMonth (posted Expenses splits); absent means nothing was spent. */
+  spendingByMonth?: (f: { from: string; to: string; tagIds: number[]; accountIds: number[] }) => Promise<{ months: { month: string; amount: number }[] }>;
+  /** The forecast entries, the accounts and the tags, for the "previstos" line. */
+  forecasts?: () => MockTx[];
+  accounts?: () => MockAccount[];
+  tags?: () => MockTag[];
+  /** The machine's local date; defaults to window.__mockToday, then the real clock. */
+  today?: () => string;
 }
 
 interface StoredBudget {
@@ -79,7 +96,76 @@ export function effective(all: readonly StoredBudget[], month: string) {
     .map((b) => ({ ...b, fromDefault: b.month === "" }));
 }
 
+/** within < 80%, near from 80% up to and including 100%, over above 100%, on exact integers. */
+export function stateOf(realized: number, planned: number): "within" | "near" | "over" {
+  if (realized * 100 > planned * 100) return "over";
+  return realized * 100 >= planned * 80 ? "near" : "within";
+}
+
+export const percentOf = (realized: number, planned: number) => (planned <= 0 || realized <= 0 ? 0 : Math.floor((realized * 100) / planned));
+
+const sameSet = (a: readonly number[], b: readonly number[]) => {
+  const x = uniqueSorted(a);
+  const y = uniqueSorted(b);
+  return x.length === y.length && x.every((id, i) => id === y[i]);
+};
+
+const lastDay = (month: string) => `${month}-${String(new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate()).padStart(2, "0")}`;
+
+function addMonths(month: string, delta: number): string {
+  const index = +month.slice(0, 4) * 12 + (+month.slice(5, 7) - 1) + delta;
+  return `${String(Math.floor(index / 12)).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/**
+ * The forecast entries of the tag's subtree dated in [from, to], narrowed to the accounts (a
+ * transaction must have a split on one of them or on a descendant). Expenses splits, natural sign.
+ */
+export function forecastSum(
+  entries: readonly MockTx[],
+  accounts: readonly MockAccount[],
+  tags: readonly MockTag[],
+  scope: { from: string; to: string; tagId: number; accountIds: readonly number[] },
+): number {
+  const grow = <T extends { id: number; parentId: number }>(items: readonly T[], seeds: readonly number[]) => {
+    const out = new Set(seeds);
+    for (let grown = true; grown; ) {
+      grown = false;
+      for (const i of items) if (out.has(i.parentId) && !out.has(i.id)) (out.add(i.id), (grown = true));
+    }
+    return out;
+  };
+  const tagSet = grow(tags, [scope.tagId]);
+  const accountSet = scope.accountIds.length ? grow(accounts, scope.accountIds) : null;
+  let total = 0;
+  for (const tx of entries) {
+    if (!tx.forecast || tx.date < scope.from || tx.date > scope.to) continue;
+    if (accountSet && !tx.splits.some((s) => accountSet.has(s.accountId))) continue;
+    for (const s of tx.splits) {
+      if (accounts.find((a) => a.id === s.accountId)?.type === "expense" && s.tagIds.some((id) => tagSet.has(id))) total += s.raw;
+    }
+  }
+  return total;
+}
+
 export function createBudgetBackend(deps: Deps) {
+  const todayIso = () => {
+    if (deps.today) return deps.today();
+    const override = (globalThis as { __mockToday?: string }).__mockToday;
+    if (override) return override;
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  async function spentByMonth(from: string, to: string, tagId: number, accountIds: number[]): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (!deps.spendingByMonth) return out;
+    const res = await deps.spendingByMonth({ from, to, tagIds: [tagId], accountIds });
+    for (const r of res.months) out.set(r.month, r.amount);
+    return out;
+  }
+
   function store(): StoredBudget[] {
     const id = deps.ledgerId();
     if (!id) fail("no_ledger_open");
@@ -156,6 +242,57 @@ export function createBudgetBackend(deps: Deps) {
         list.push(copy);
       }
       return ok({ id, ids });
+    },
+
+    Progress: async (month: string) => {
+      const list = store();
+      if (!validMonth(month)) fail("budget_month_invalid", { month });
+      const today = todayIso();
+      const current = today.slice(0, 7) === month;
+      const items = [];
+      for (const row of effective(list, month)) {
+        const realized = (await spentByMonth(`${month}-01`, lastDay(month), row.tagId, row.accountIds)).get(month) ?? 0;
+        let forecastAhead: number | null = null;
+        if (current) {
+          const after = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+          forecastAhead = forecastSum(deps.forecasts?.() ?? [], deps.accounts?.() ?? [], deps.tags?.() ?? [], {
+            from: after, to: lastDay(month), tagId: row.tagId, accountIds: row.accountIds,
+          });
+        }
+        items.push({
+          ...row, planned: row.amount, realized, remaining: row.amount - realized,
+          percent: percentOf(realized, row.amount), state: stateOf(realized, row.amount), forecastAhead,
+        });
+      }
+      return ok({ month, current, items });
+    },
+
+    History: async (budgetId: number, months: number) => {
+      const list = store();
+      const b = find(list, budgetId);
+      const n = !months ? 12 : months;
+      if (!Number.isInteger(n) || n < 1 || n > 60) fail("budget_history_months_invalid", { months });
+      const last = todayIso().slice(0, 7);
+      const first = addMonths(last, -(n - 1));
+      const spent = await spentByMonth(`${first}-01`, lastDay(last), b.tagId, b.accountIds);
+      const points = [];
+      for (let i = 0; i < n; i++) {
+        const month = addMonths(first, i);
+        const hit = effective(list, month).find((r) => r.tagId === b.tagId && sameSet(r.accountIds, b.accountIds));
+        points.push({ month, planned: hit?.amount ?? 0, realized: spent.get(month) ?? 0, budgeted: !!hit });
+      }
+      return ok({ tagId: b.tagId, accountIds: uniqueSorted(b.accountIds), points });
+    },
+
+    OverCount: async () => {
+      const list = store();
+      const month = todayIso().slice(0, 7);
+      let count = 0;
+      for (const row of effective(list, month)) {
+        const realized = (await spentByMonth(`${month}-01`, lastDay(month), row.tagId, row.accountIds)).get(month) ?? 0;
+        if (stateOf(realized, row.amount) === "over") count++;
+      }
+      return ok(count);
     },
   };
 

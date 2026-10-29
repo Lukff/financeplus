@@ -12,6 +12,7 @@
   import { shortcuts } from "$lib/shortcuts.svelte";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { sidebar } from "$lib/sidebar.svelte";
+  import { budgetAlerts } from "$lib/budgetAlerts.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { initTheme } from "$lib/theme.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -62,6 +63,17 @@
   $effect(() => {
     void router.path;
     if (ledgerState.current) void syncStatus.refresh();
+  });
+  // The "estourou" badge of Orçamentos follows the screens and the ledger's writes.
+  $effect(() => {
+    void router.path;
+    if (ledgerState.current) void budgetAlerts.refresh();
+  });
+  $effect(() => {
+    if (!ledgerState.current) return;
+    const onFocus = () => void budgetAlerts.refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   });
 
   // The window's close button: the Go shell hands the request over, and the app quits once the
@@ -147,6 +159,7 @@
       collapsed={sidebar.collapsed}
       current={route?.id}
       ledger={ledgerState.current}
+      pending={{ budgets: budgetAlerts.over }}
       onswitch={switchLedger}
       onnew={() => quickEntry.show()}
       ontoggle={() => sidebar.toggle()}
