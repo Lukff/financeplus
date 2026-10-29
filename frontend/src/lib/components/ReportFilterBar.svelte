@@ -123,6 +123,7 @@
       <TagPicker
         label={m.reports_tags_label()}
         multiple
+        allowSameTree
         selected={filter.tagIds}
         placeholder={m.reports_tags_placeholder()}
         hint={m.reports_tags_hint()}

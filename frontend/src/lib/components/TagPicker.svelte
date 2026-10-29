@@ -37,6 +37,8 @@
      */
     allowCreate?: boolean;
     hint?: string;
+    /** Lets a multiple picker hold several tags of one tree (filters: "any of"); pickers that write tags to a split keep it off. */
+    allowSameTree?: boolean;
     disabled?: boolean;
     /** Called after the selection changed by the user. */
     onchange?: (selected: number[]) => void;
@@ -51,6 +53,7 @@
     emptyText = "",
     allowCreate = false,
     hint,
+    allowSameTree = false,
     disabled = false,
     onchange,
   }: Props = $props();
@@ -102,7 +105,7 @@
     new Map(
       multiple
         ? rows.flatMap((r) => {
-            const other = selected.includes(r.tag.id) ? undefined : treeConflict(list, selected, r.tag.id);
+            const other = selected.includes(r.tag.id) || allowSameTree ? undefined : treeConflict(list, selected, r.tag.id);
             return other ? [[r.tag.id, other] as const] : [];
           })
         : [],
@@ -170,7 +173,7 @@
   function pick(id: number) {
     if (multiple) {
       const adding = !selected.includes(id);
-      const blocker = adding ? treeConflict(list, selected, id) : undefined;
+      const blocker = adding && !allowSameTree ? treeConflict(list, selected, id) : undefined;
       if (blocker) {
         notice = m.tag_picker_same_tree({ tag: blocker.path });
         return;
