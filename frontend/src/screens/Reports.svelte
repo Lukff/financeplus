@@ -4,12 +4,16 @@
   import ChartColumn from "@lucide/svelte/icons/chart-column";
   import Landmark from "@lucide/svelte/icons/landmark";
   import Scale from "@lucide/svelte/icons/scale";
+  import { untrack } from "svelte";
+  import { ReportFilterService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import ReportFilterBar from "$lib/components/ReportFilterBar.svelte";
   import { m } from "$lib/paraglide/messages";
   import { todayISO } from "$lib/opening";
   import { parseReportPath, reportsPath, tabUsesTags, type ReportFilterState, type ReportTab } from "$lib/reportFilter";
+  import { applySet, defaultSet, urlHasFilters, type SavedReportSet } from "$lib/reportSets";
+  import { reportSetState } from "$lib/reportSets.svelte";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
   import { parseMonths, withMeses } from "$lib/netWorth";
@@ -35,6 +39,31 @@
     tagState.refresh().catch(() => {});
     accountState.refresh().catch(() => {});
   });
+
+  // The default saved filter of a tab is applied when the tab opens, unless the address already
+  // carries filters (a link, a reload, or filters carried over from another tab).
+  let defaultChecked: ReportTab | null = null;
+  $effect(() => {
+    const opened = tab;
+    if (defaultChecked === opened) return;
+    defaultChecked = opened;
+    untrack(() => openDefault(opened));
+  });
+
+  async function openDefault(opened: ReportTab) {
+    if (urlHasFilters(router.path)) return;
+    try {
+      const fallback = defaultSet(await reportSetState.load(opened));
+      // The user may have moved on while the sets were loading.
+      if (!fallback || tab !== opened || urlHasFilters(router.path)) return;
+      const set = (await ReportFilterService.Apply(fallback.id)) as SavedReportSet;
+      if (tab !== opened || urlHasFilters(router.path)) return;
+      reportSetState.appliedId = set.id;
+      changeFilter(applySet(filter, set, today));
+    } catch {
+      // The menu shows the load error; opening the tab without the default is fine.
+    }
+  }
 
   // Filters change often (every date typed), so they replace the history entry; a tab is a place.
   // The net worth tab keeps its own range choice (`meses`) until the period itself is changed.
@@ -77,7 +106,7 @@
   </div>
 
   <div class="fp-card filters">
-    <ReportFilterBar {filter} {today} showTags={tabUsesTags(tab)} onchange={changeFilter} />
+    <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab)} onchange={changeFilter} />
   </div>
 
   {#if tab === "patrimonio"}

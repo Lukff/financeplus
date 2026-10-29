@@ -22,6 +22,10 @@ const (
 	IssueOrphanImportLine    = "orphan_import_line"
 	// A split carrying two or more tags of one tree (same root ancestor); the id is the split.
 	IssueSplitTagsSameTree = "split_tags_same_tree"
+	// A saved report filter with a tag or an account that no longer exists (the id is the set).
+	IssueOrphanFilterSetMember = "orphan_filter_set_member"
+	// Two or more defaults for one report tab (the id is the first set of the extra ones).
+	IssueFilterSetTwoDefaults = "filter_set_two_defaults"
 	// A transaction still created by an import batch that was undone.
 	IssueUndoneImportTransaction = "undone_import_transaction"
 )
@@ -79,6 +83,14 @@ var integrityChecks = []struct {
 		SELECT id FROM import_lines
 		WHERE batch_id NOT IN (SELECT id FROM import_batches)
 		   OR (transaction_id IS NOT NULL AND transaction_id NOT IN (SELECT id FROM transactions))`},
+	{IssueOrphanFilterSetMember, `
+		SELECT DISTINCT set_id FROM report_filter_set_tags
+		WHERE tag_id NOT IN (SELECT id FROM tags) OR set_id NOT IN (SELECT id FROM report_filter_sets)
+		UNION
+		SELECT DISTINCT set_id FROM report_filter_set_accounts
+		WHERE account_id NOT IN (SELECT id FROM accounts) OR set_id NOT IN (SELECT id FROM report_filter_sets)`},
+	{IssueFilterSetTwoDefaults, `
+		SELECT MIN(id) FROM report_filter_sets WHERE is_default = 1 GROUP BY tab HAVING COUNT(*) > 1`},
 	{IssueUndoneImportTransaction, `
 		SELECT t.id FROM transactions t JOIN import_batches b ON b.id = t.import_batch_id
 		WHERE b.undone_at IS NOT NULL`},

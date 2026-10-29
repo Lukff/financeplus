@@ -2,6 +2,7 @@ import { LedgerService, ScheduleService } from "$bindings";
 import { accountState } from "$lib/accounts.svelte";
 import { syncStatus } from "$lib/sync.svelte";
 import { tagState } from "$lib/tags.svelte";
+import { reportSetState } from "$lib/reportSets.svelte";
 import type { LedgerSummary } from "$bindings";
 
 /**
@@ -28,6 +29,7 @@ class LedgerState {
   async open(id: string, password = "") {
     accountState.reset(); // never show the previous ledger's accounts
     tagState.reset();
+    reportSetState.reset();
     syncStatus.reset();
     this.current = await LedgerService.Open(id, password);
     void syncStatus.refresh();
@@ -76,6 +78,7 @@ class LedgerState {
   async reload() {
     accountState.reset();
     tagState.reset();
+    reportSetState.reset();
     this.current = await LedgerService.Current();
     this.generation++;
     await syncStatus.refresh();
@@ -87,6 +90,7 @@ class LedgerState {
     this.current = null;
     accountState.reset();
     tagState.reset();
+    reportSetState.reset();
     syncStatus.reset();
     await this.refresh();
   }

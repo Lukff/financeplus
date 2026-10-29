@@ -3,6 +3,8 @@
 // ledger, at most one tag per tree on a split (tag_same_tree), like the real thing. The account backend (./accounts.ts) owns the
 // transactions; it hands this module the splits it needs to count usage and detach tags.
 
+import { filterSetsUsingTag } from "./reportSets";
+
 export interface MockTag {
   id: number;
   /** 0 for a top-level tag. */
@@ -240,6 +242,8 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
       const s = store();
       tag(s, id);
       if (s.tags.some((t) => t.parentId === id)) fail("tag_has_children", { tag_id: id });
+      const sets = filterSetsUsingTag(ledgerId(), id);
+      if (sets > 0) fail("tag_in_filter_set", { tag_id: id, count: sets });
       const n = usage(id);
       if (n > 0) {
         if (!removeFromSplits) fail("tag_in_use", { tag_id: id, splits: n });

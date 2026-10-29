@@ -1,7 +1,15 @@
 <script lang="ts">
+  import Bookmark from "@lucide/svelte/icons/bookmark";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ListFilter from "@lucide/svelte/icons/list-filter";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Star from "@lucide/svelte/icons/star";
+  import StarOff from "@lucide/svelte/icons/star-off";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
+  import { ReportFilterService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
+  import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import {
     isFiltered,
@@ -9,12 +17,21 @@
     withPeriod,
     type ReportFilterState,
     type ReportPeriod,
+    type ReportTab,
   } from "$lib/reportFilter";
+  import { applySet, matchesSet, MAX_SET_NAME, periodWillNotBeSaved, toSetInput, type SavedReportSet } from "$lib/reportSets";
+  import { reportSetState } from "$lib/reportSets.svelte";
+  import { toasts } from "$lib/toasts.svelte";
   import Button from "./Button.svelte";
+  import Dialog from "./Dialog.svelte";
+  import IconButton from "./IconButton.svelte";
   import TagPicker from "./TagPicker.svelte";
+  import TextField from "./TextField.svelte";
 
   interface Props {
     filter: ReportFilterState;
+    /** The report tab: the saved filters ("Filtros salvos") belong to it. */
+    tab: ReportTab;
     /** Today as YYYY-MM-DD: the period shortcuts are relative to it. */
     today: string;
     /** The net worth report ignores tags: its tab hides the tag filter and the "Sem tags" switch. */
@@ -22,13 +39,14 @@
     onchange: (filter: ReportFilterState) => void;
   }
 
-  let { filter, today, showTags = true, onchange }: Props = $props();
+  let { filter, tab, today, showTags = true, onchange }: Props = $props();
 
   const uid = $props.id();
   const periodId = `report-period-${uid}`;
   const fromId = `report-from-${uid}`;
   const toId = `report-to-${uid}`;
   const accountsId = `report-accounts-${uid}`;
+  const setsId = `report-sets-${uid}`;
 
   const periods: { value: ReportPeriod; label: () => string }[] = [
     { value: "este-mes", label: () => m.reports_period_this_month() },
@@ -83,6 +101,150 @@
       panel.open = false;
       panel.querySelector("summary")?.focus();
     }
+  }
+
+  // ---- Saved filters (M5-S10) ----
+
+  let setsPanel = $state<HTMLDetailsElement>();
+  const sets = $derived(reportSetState.tab === tab ? reportSetState.sets : []);
+  const activeSet = $derived(sets.find((s) => s.id === reportSetState.appliedId && matchesSet(filter, s, today)));
+
+  $effect(() => {
+    const current = tab;
+    reportSetState.load(current).catch((error) => toasts.push({ title: m.reports_sets_load_error(), detail: errorMessage(error), tone: "error" }));
+  });
+
+  function closeSetsOnLeave(event: FocusEvent) {
+    if (setsPanel?.open && !setsPanel.contains(event.relatedTarget as Node | null)) setsPanel.open = false;
+  }
+
+  function closeSetsOnEscape(event: KeyboardEvent) {
+    if (event.key === "Escape" && setsPanel?.open) {
+      event.stopPropagation();
+      setsPanel.open = false;
+      setsPanel.querySelector("summary")?.focus();
+    }
+  }
+
+  async function runSet(action: () => Promise<void>) {
+    try {
+      await action();
+      await reportSetState.refresh();
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+  }
+
+  async function applySaved(set: SavedReportSet) {
+    await runSet(async () => {
+      const fresh = (await ReportFilterService.Apply(set.id)) as SavedReportSet;
+      reportSetState.appliedId = fresh.id;
+      rangeError = false;
+      onchange(applySet(filter, fresh, today));
+      if (setsPanel) setsPanel.open = false;
+    });
+  }
+
+  async function toggleDefault(set: SavedReportSet) {
+    await runSet(async () => {
+      if (set.isDefault) await ReportFilterService.ClearDefault(set.id);
+      else await ReportFilterService.SetDefault(set.id);
+      toasts.push({
+        title: set.isDefault ? m.reports_sets_toast_default_cleared({ name: set.name }) : m.reports_sets_toast_default_set({ name: set.name }),
+        tone: "success",
+      });
+    });
+  }
+
+  // Save, rename, update and delete each have a dialog; the target is the set it was opened for.
+  let saveOpen = $state(false);
+  let saveName = $state("");
+  let saveError = $state("");
+  let renameOpen = $state(false);
+  let renameTarget = $state<SavedReportSet | null>(null);
+  let renameName = $state("");
+  let renameError = $state("");
+  let updateOpen = $state(false);
+  let updateTarget = $state<SavedReportSet | null>(null);
+  let deleteOpen = $state(false);
+  let deleteTarget = $state<SavedReportSet | null>(null);
+
+  const customPeriod = $derived(periodWillNotBeSaved(filter));
+
+  function openSave() {
+    saveName = "";
+    saveError = "";
+    saveOpen = true;
+  }
+
+  async function confirmSave() {
+    try {
+      const saved = await ReportFilterService.Save(tab, saveName, toSetInput(filter, { tags: showTags }));
+      const name = saveName.trim();
+      reportSetState.appliedId = saved.id;
+      await reportSetState.refresh();
+      toasts.push({
+        title: saved.periodSaved ? m.reports_sets_toast_saved({ name }) : m.reports_sets_toast_saved_no_period({ name }),
+        tone: "success",
+      });
+      return true;
+    } catch (error) {
+      saveError = errorMessage(error);
+      return false;
+    }
+  }
+
+  function openRename(set: SavedReportSet) {
+    renameTarget = set;
+    renameName = set.name;
+    renameError = "";
+    renameOpen = true;
+  }
+
+  async function confirmRename() {
+    if (!renameTarget) return false;
+    try {
+      await ReportFilterService.Rename(renameTarget.id, renameName);
+      await reportSetState.refresh();
+      toasts.push({ title: m.reports_sets_toast_renamed({ name: renameName.trim() }), tone: "success" });
+      return true;
+    } catch (error) {
+      renameError = errorMessage(error);
+      return false;
+    }
+  }
+
+  function openUpdate(set: SavedReportSet) {
+    updateTarget = set;
+    updateOpen = true;
+  }
+
+  async function confirmUpdate() {
+    const set = updateTarget;
+    if (!set) return;
+    await runSet(async () => {
+      const saved = await ReportFilterService.Update(set.id, toSetInput(filter, { tags: showTags }));
+      reportSetState.appliedId = set.id;
+      toasts.push({
+        title: saved.periodSaved ? m.reports_sets_toast_updated({ name: set.name }) : m.reports_sets_toast_updated_no_period({ name: set.name }),
+        tone: "success",
+      });
+    });
+  }
+
+  function openDelete(set: SavedReportSet) {
+    deleteTarget = set;
+    deleteOpen = true;
+  }
+
+  async function confirmDelete() {
+    const set = deleteTarget;
+    if (!set) return;
+    await runSet(async () => {
+      await ReportFilterService.Delete(set.id);
+      if (reportSetState.appliedId === set.id) reportSetState.appliedId = null;
+      toasts.push({ title: m.reports_sets_toast_deleted({ name: set.name }), tone: "success" });
+    });
   }
 
   function clear() {
@@ -169,6 +331,49 @@
     </label>
   {/if}
 
+  <div class="fp-field sets">
+    <span class="fp-label" id={`${setsId}-label`}>{m.reports_sets_menu()}</span>
+    <!-- Focus and Escape handling for the whole panel; the interactive parts are the summary and the buttons. -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <details bind:this={setsPanel} class="picker" onfocusout={closeSetsOnLeave} onkeydown={closeSetsOnEscape}>
+      <summary class="fp-input fp-control--sm summary" aria-labelledby={`${setsId}-label`} data-testid="report-sets">
+        <Bookmark class="fp-ico fp-ico--sm" aria-hidden="true" />
+        <span class="value">{activeSet ? m.reports_sets_active({ name: activeSet.name }) : m.reports_sets_menu()}</span>
+        <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
+      </summary>
+      <div class="fp-popover list sets-list" role="group" aria-label={m.reports_sets_list_label()}>
+        <ul class="sets-items">
+          {#each sets as s (s.id)}
+            <li class="set" data-testid="report-set">
+              <button
+                type="button"
+                class="apply"
+                aria-current={activeSet?.id === s.id ? "true" : undefined}
+                aria-label={m.reports_sets_apply({ name: s.name })}
+                onclick={() => applySaved(s)}
+              >
+                <span class="set-name">{s.name}</span>
+                {#if s.isDefault}<span class="fp-badge fp-badge--accent">{m.reports_sets_default_badge()}</span>{/if}
+              </button>
+              <IconButton size="sm" icon={Pencil} label={m.reports_sets_rename_action({ name: s.name })} onclick={() => openRename(s)} />
+              <IconButton size="sm" icon={RefreshCw} label={m.reports_sets_update_action({ name: s.name })} onclick={() => openUpdate(s)} />
+              <IconButton
+                size="sm"
+                icon={s.isDefault ? StarOff : Star}
+                label={s.isDefault ? m.reports_sets_default_clear_action({ name: s.name }) : m.reports_sets_default_action({ name: s.name })}
+                onclick={() => toggleDefault(s)}
+              />
+              <IconButton size="sm" icon={Trash2} label={m.reports_sets_delete_action({ name: s.name })} onclick={() => openDelete(s)} />
+            </li>
+          {:else}
+            <li class="fp-muted empty">{m.reports_sets_empty()}</li>
+          {/each}
+        </ul>
+        <Button variant="quiet" onclick={openSave}>{m.reports_sets_save()}</Button>
+      </div>
+    </details>
+  </div>
+
   {#if filtered}
     <Button variant="quiet" icon={ListFilter} onclick={clear}>{m.reports_clear()}</Button>
   {/if}
@@ -177,6 +382,52 @@
     <p class="fp-hint fp-hint--error range" role="alert">{m.reports_range_invalid()}</p>
   {/if}
 </div>
+
+<Dialog
+  bind:open={saveOpen}
+  title={m.reports_sets_save_title()}
+  description={m.reports_sets_save_text()}
+  confirmLabel={m.reports_sets_save_confirm()}
+  onconfirm={confirmSave}
+>
+  <div class="dialog-form">
+    <TextField
+      label={m.reports_sets_name_label()}
+      placeholder={m.reports_sets_name_placeholder()}
+      maxlength={MAX_SET_NAME}
+      bind:value={saveName}
+      error={saveError}
+      data-autofocus
+      oninput={() => (saveError = "")}
+    />
+    {#if customPeriod}<p class="fp-hint" role="note" data-testid="report-sets-period-note">{m.reports_sets_period_not_saved()}</p>{/if}
+  </div>
+</Dialog>
+
+<Dialog bind:open={renameOpen} title={m.reports_sets_rename_title()} confirmLabel={m.reports_sets_rename_confirm()} onconfirm={confirmRename}>
+  <div class="dialog-form">
+    <TextField label={m.reports_sets_name_label()} maxlength={MAX_SET_NAME} bind:value={renameName} error={renameError} data-autofocus oninput={() => (renameError = "")} />
+  </div>
+</Dialog>
+
+<Dialog
+  bind:open={updateOpen}
+  title={m.reports_sets_update_title({ name: updateTarget?.name ?? "" })}
+  description={m.reports_sets_update_text()}
+  confirmLabel={m.reports_sets_update_confirm()}
+  onconfirm={confirmUpdate}
+>
+  {#if customPeriod}<p class="fp-hint" role="note">{m.reports_sets_period_not_saved()}</p>{/if}
+</Dialog>
+
+<Dialog
+  bind:open={deleteOpen}
+  tone="danger"
+  title={m.reports_sets_delete_title({ name: deleteTarget?.name ?? "" })}
+  description={m.reports_sets_delete_text()}
+  confirmLabel={m.reports_sets_delete_confirm()}
+  onconfirm={confirmDelete}
+/>
 
 <style>
   .bar {
@@ -248,6 +499,63 @@
     height: 34px;
     font-size: 13px;
     cursor: pointer;
+  }
+  .sets {
+    position: relative;
+    min-width: 200px;
+  }
+  .sets-list {
+    min-width: 340px;
+    gap: var(--space-2);
+  }
+  .sets-items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .set {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .apply {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .apply:hover {
+    background: var(--surface-hover);
+  }
+  .apply:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .apply[aria-current="true"] {
+    font-weight: 600;
+  }
+  .set-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dialog-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
   .range {
     flex-basis: 100%;

@@ -10,6 +10,7 @@ import { createImportBackend } from "./imports";
 import { createReviewBackend } from "./review";
 import { createRuleBackend } from "./rules";
 import { createReportBackend } from "./reports";
+import { filterSetsUsingAccount } from "./reportSets";
 import { createTagBackend } from "./tags";
 
 type AccountType = "asset" | "liability" | "income" | "expense" | "equity";
@@ -352,6 +353,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const account = editable(list, id);
       if (list.some((a) => a.parentId === id)) fail("account_has_children", { account_id: id });
       if (account.entries > 0) fail("account_has_splits", { account_id: id });
+      const sets = filterSetsUsingAccount(ledgerId(), id);
+      if (sets > 0) fail("account_in_filter_set", { account_id: id, count: sets });
       stores.set(ledgerId()!, list.filter((a) => a.id !== id));
       return ok(undefined);
     },

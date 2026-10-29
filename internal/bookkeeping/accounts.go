@@ -34,6 +34,8 @@ var (
 	ErrAccountTypeMismatch = errs.New("account_type_mismatch")
 	ErrAccountCycle        = errs.New("account_cycle")
 	ErrAccountHasSplits    = errs.New("account_has_splits")
+	// ErrAccountInFilterSet: a saved report filter uses the account. Params: account_id, count.
+	ErrAccountInFilterSet = errs.New("account_in_filter_set")
 	ErrAccountHasChildren  = errs.New("account_has_children")
 	ErrBalanceNotZero      = errs.New("account_balance_not_zero")
 	ErrOpenChildren        = errs.New("account_has_open_children")
@@ -469,6 +471,13 @@ func DeleteAccount(ctx context.Context, conn TxBeginner, id int64) error {
 		}
 		if splits > 0 {
 			return ErrAccountHasSplits.With("account_id", id, "count", splits)
+		}
+		sets, err := db.CountReportFilterSetsOfAccount(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if sets > 0 {
+			return ErrAccountInFilterSet.With("account_id", id, "count", sets)
 		}
 		return db.DeleteAccount(ctx, tx, id)
 	})
