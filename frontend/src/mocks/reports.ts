@@ -235,6 +235,7 @@ export function createReportBackend(deps: Deps) {
         return { month, date: monthEnd < end ? monthEnd : end, assets, liabilities: -raw, net: assets + raw };
       });
       return ok({ points });
+    },
 
     SpendingByTagMonthly: (f: ReportFilter, kind: string, parentId: number) => {
       check(f, kind);
