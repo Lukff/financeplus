@@ -6,7 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 and M2 are done and archived in [`backlog/`](backlog/) (one file per milestone). M3 and M4 are detailed with acceptance criteria.
 > M5 is an outline, to be detailed when its milestone starts.
-> Last updated: 26/10/2026
+> Last updated: 28/10/2026
 
 ---
 
@@ -1026,17 +1026,49 @@ Previstos, showing the schedule of a transaction, stale installment descriptions
   - **Out of scope:** redesigning screens, changing behavior, or doing this in the middle of M4;
     fix the reported case when it appears (done for the cases above).
 
-- **T4: Previstos of the register show one month by default (requested 27/10/2026; to be
-  detailed before it starts).** Today the register's Previstos section lists every forecast the
-  12-month horizon generated (12 rows for one monthly schedule), closed by default only when
-  there are more than three. Wanted instead: the default view covers the **next month** only,
-  and the user can widen the period (for example 3 months, 6 months, the whole horizon) from the
-  section itself. To decide when detailing: the period options and where the choice lives (a
-  small selector in the section header next to the count), whether it is remembered per account
-  or per session, what the count in the title says ("3 de 12" so nothing looks missing), and
-  whether the same default applies to the "coming" lists of Agendados and Home. The horizon of
-  forecast generation itself (12 months, `ScheduleHorizonMonths`) does not change; this is only
-  what the screen shows. Keeps the collapse toggle and the list's minimum height already built.
+- **T4: Previstos of the register show one month by default (requested 27/10/2026; detailed
+  28/10/2026, not started).** Today the register's Previstos section (`Register.svelte`, the
+  `upcoming` list) shows every forecast the 12-month horizon generated (12 rows for one monthly
+  schedule), open by default only when there are three or fewer. Wanted: the default view covers
+  the **next month** only, and the user widens it from the section itself. The horizon of forecast
+  generation (12 months, `ScheduleHorizonMonths`) does not change; this is only what the screen
+  shows. The collapse toggle and the list's minimum height stay.
+
+  **Decisions (proposed, confirm before starting):**
+  - **Period:** "Próximo mês" (default), "3 meses", "6 meses", "Tudo". "Próximo mês" means forecasts
+    dated up to `today + 1 month` (a rolling window, not the calendar month, so on the 30th the
+    screen is not empty); "N meses" is the same rule with N. Always counted from today, never from
+    the last visible forecast. A forecast already past due and still open (late) always shows,
+    whatever the period, so nothing overdue hides.
+  - **Where the choice lives:** a small `Select` in the section header, next to the count. Kept for
+    the session in memory only (a module-level value shared by all registers, like the other view
+    choices that are not data), not saved in `localStorage` and not per account; closing the app
+    returns to "Próximo mês". The collapse choice (`upcomingChoice`) stays per screen as today.
+  - **Count in the title:** "Previstos (3 de 12)" when the period hides some, "Previstos (12)" when
+    it shows all, so nothing looks missing. Next to the selector, no extra explanation text.
+  - **Default open state:** open when the visible list has three or fewer rows (was: the whole
+    list), so the common case (one month of a few schedules) opens by itself.
+  - **Filters:** as today the section is hidden while a filter is active (`!filtered`); unchanged.
+  - **Other lists:** Agendados "coming" and Home keep their own windows; this story does not touch
+    them (if the user wants the same rule there it is a separate request).
+
+  **Acceptance criteria:**
+  - [ ] With a monthly schedule over 12 months the register opens showing one forecast (plus any
+    overdue) and the title says "3 de 12" style counts correctly.
+  - [ ] Choosing 3 months, 6 months or Tudo widens the list at once, without reloading the
+    real entries; the count follows.
+  - [ ] An overdue open forecast shows under every period.
+  - [ ] The choice survives navigating to another account and back during the session and is gone
+    after a restart.
+  - [ ] Nothing in generation, matching or balances changes (forecasts still never count in
+    balances).
+  - [ ] Filtering is client-side over the list the screen already loads (no new binding), unless the
+    list is large enough to justify a `RegisterService` parameter; decide when starting.
+  - [ ] Vitest for the window rule (`lib/` helper with today as a parameter: month-end days, 31 →
+    shorter month, overdue, empty), a Playwright spec on mock bindings (default one month, widen,
+    count text), PT-BR messages through Paraglide, and the `docs/` rows (this file, the register
+    section of `technical-decisions.md` if it describes the list).
+  - **Out of scope:** changing `ScheduleHorizonMonths`, per-account memory, Agendados and Home.
 
 - **T5: Schedules adjust for weekends only; drop the holidays feature (decided and done
   27/10/2026).** After validating M4 in the real window the user did not like the holidays feature
@@ -1070,8 +1102,8 @@ Previstos, showing the schedule of a transaction, stale installment descriptions
   - **Out of scope:** any other schedule behavior; adding holidays back as an optional extra later
     (it can return as an idea if a real need appears).
 
-- **T6: Show which schedule a transaction belongs to (requested 27/10/2026; to be detailed before it
-  starts).** A transaction knows its schedule (`transactions.schedule_id`, set when a schedule
+- **T6: Show which schedule a transaction belongs to (requested 27/10/2026; detailed 28/10/2026,
+  not started).** A transaction knows its schedule (`transactions.schedule_id`, set when a schedule
   realizes a forecast, when a suggestion is turned into a schedule and links the old charges, and
   when an import promotes a forecast), and `RegisterService` already returns `scheduleId` on every
   row, but no screen shows it: only the Previstos list uses it, for its actions. So "Criar
@@ -1083,8 +1115,48 @@ Previstos, showing the schedule of a transaction, stale installment descriptions
   filtered by schedule, and what shows when the schedule was deleted (the link is removed, the
   transaction stays). Found while validating M4-S8 in the real window.
 
-- **T7: Renumbering the installments of a plan leaves their descriptions stale (found 28/10/2026; to be
-  detailed before it starts).** Installment transactions are named "<name> - Parcela n/N" when a plan
+  **Decisions (proposed, confirm before starting):**
+  - **Badge:** on posted rows of the register, a link-style badge `fp-badge fp-badge--accent`
+    with a calendar-repeat Lucide icon and the schedule's **name** (truncated with the full name in
+    `title`/aria), placed after the description like the installment badge. A row that is both
+    scheduled and an installment shows both. Forecast rows in Previstos already have their actions
+    and keep them; they do not get the badge (it would repeat what the section says).
+  - **Click:** goes to Agendados with that schedule's edit dialog open (route parameter, like the
+    plan filter `initialPlanId`), because the badge's question is "what rule created this?". The
+    click does not open the transaction details.
+  - **Details panel:** a read-only line "Agendamento: <name>" with the same link, in the panel
+    header next to the date and status; nothing editable (the link is set by the schedule, not by
+    hand).
+  - **Name source:** `RegisterService` returns `scheduleName` beside `scheduleId` (one `LEFT JOIN`
+    on `scheduled_transactions` in the register and statement queries that already
+    `COALESCE(t.schedule_id, 0)`); the frontend never makes a call per row.
+  - **Deleted schedule:** the link is already cleared (`schedule_id` goes `NULL`, the transaction
+    stays), so the badge simply does not show; no "deleted schedule" placeholder. Confirm in a test
+    that deleting a schedule leaves its posted transactions and drops the badge.
+  - **Filter by schedule:** yes, small: Agendados rows get a "Ver lançamentos" action that opens
+    the register of the schedule's account with `?agendamento=<id>`, shown as a removable chip like
+    the plan and payee filters. No filter control inside the register's filter bar for now.
+  - **Statements (cards):** the fatura view already has `scheduleId` on rows; it shows the same
+    badge so a card charge made by a schedule looks the same everywhere.
+
+  **Acceptance criteria:**
+  - [ ] A transaction realized from a schedule, one linked by "Criar agendamento" from a suggestion
+    (old charges) and one promoted by an import all show the badge with the schedule's name.
+  - [ ] The badge opens Agendados on that schedule's edit dialog; Esc/closing returns to a sane
+    state; keyboard operable with an accessible name.
+  - [ ] The details panel shows the schedule line and link.
+  - [ ] `?agendamento=<id>` filters the register, shows a chip, is cleared with the other filters
+    and combines with them.
+  - [ ] Deleting a schedule leaves its transactions and removes the badge (Go test for the join and
+    the cleared link).
+  - [ ] Mock bindings return `scheduleName`; Go test for the new field; Playwright spec for badge,
+    click-through and filter; PT-BR messages; `docs/` rows (this file, the register contract in
+    `technical-decisions.md`).
+  - **Out of scope:** changing a transaction's schedule by hand, unlinking from the badge, a
+    schedule history page.
+
+- **T7: Renumbering the installments of a plan leaves their descriptions stale (found 28/10/2026;
+  detailed 28/10/2026, not started).** Installment transactions are named "<name> - Parcela n/N" when a plan
   writes them, but a later change to the plan only updates `installment_no` and `count`: taking an
   installment out of a purchase ("Tirar da compra") renumbers the rest by date, and resizing changes
   N, while the description keeps the old text. Seen in the user's ledger: a plan of 2 installments
@@ -1097,6 +1169,55 @@ Previstos, showing the schedule of a transaction, stale installment descriptions
   what to do with an imported installment whose description is the bank's text (it is kept as the
   bank wrote it), whether "Mudar quantidade ou total" counts, and a Go test per operation (detach,
   resize, group, cancel the rest) plus the mock port.
+
+  **Decisions (proposed, confirm before starting):**
+  - **One helper, one rule.** `planWriter.post` builds `"<plan.description> - Parcela n/N"`
+    (`internal/bookkeeping/installments.go`). Add the inverse in the same place:
+    `refreshInstallmentDescriptions(ctx, tx, plan)` reloads the plan's installments (forecast and
+    posted) and, for each, rewrites the description **only if it equals the generated form for the
+    number and count it had before the change** (`"<plan.description> - Parcela <old no>/<old
+    count>"`); then writes the new form. Any other text (a name the user edited, the bank's own
+    text of an imported installment, a description that carries a different base name) is left
+    untouched. Because the comparison is against the old values, the helper takes the old
+    `(no, count)` pairs captured before the renumbering, not a regex over the new text.
+  - **Operations that call it** (each already runs in one DB transaction and bumps
+    `change_counter` once, so the rewrite joins that same transaction): `DetachInstallment`
+    ("Tirar da compra", renumbers the rest by date), `ResizeInstallmentPlan` ("Mudar quantidade ou
+    total": yes, N changes, so it counts), `CancelRemainingInstallments` (the plan's count shrinks
+    to what is left), `GroupAsInstallments` (when lines join an existing plan or are numbered by
+    date), `EditInstallments` and `AnticipateInstallments` (check each: call the helper only if
+    it changes numbers or the count).
+  - **Imported installments:** an installment promoted from a statement keeps the bank's text as
+    its description (it no longer matches the generated form, so the rule above leaves it alone).
+    The badge in the register already shows the plan's `n/N` from the columns, so the marker
+    never disagrees with the badge; only the text can differ from the number, and that is the
+    bank's wording, kept on purpose.
+  - **Payee and base name:** the plan's `description` is the base; if the plan itself is renamed
+    elsewhere, that is a different operation (not in scope).
+  - **Existing data:** a one-off repair for ledgers already carrying stale descriptions (the user's
+    "Cadeira - Parcela 3/3" case) is not a migration; it is fixed by hand with the details panel,
+    or by a "Corrigir descrições" action on the plan dialog only if the user asks. Do not add a
+    migration that rewrites descriptions.
+  - **Matching is unaffected:** it uses `installment_no` and `count`, not the text. A Go test pins
+    that matching still works after a rewrite.
+
+  **Acceptance criteria:**
+  - [ ] After detaching installment 2 of 3, the former 3 is numbered 2 and its description says
+    "Parcela 2/2" (also when it is still a forecast); the detached one leaves the plan and keeps
+    its own text (it is no longer a plan installment).
+  - [ ] Resizing a plan (count and/or total) rewrites "n/N" of every generated description, for
+    forecast and posted installments alike; new installments created by the resize use the new N.
+  - [ ] Cancelling the remaining installments and grouping lines into a plan leave every
+    description consistent with the plan's numbers.
+  - [ ] A description the user edited, and an imported installment with the bank's text, are never
+    rewritten; a test per case.
+  - [ ] One Go test per operation (detach, resize, group, cancel the rest, edit, anticipate) that
+    also runs `CheckIntegrity` and asserts `change_counter` rose by exactly one.
+  - [ ] The mock port (`frontend/src/mocks/installments.ts`) applies the same rule, with a
+    Vitest case; one Playwright check on "Tirar da compra" showing the register text updated.
+  - [ ] `docs/` rows: this file, and the installments section of `technical-decisions.md` (the
+    description is generated, rewritten only while it still has the generated form).
+  - **Out of scope:** rewriting the bank's text, a data migration, renaming a plan.
 
 ---
 
@@ -1212,3 +1333,4 @@ Previstos, showing the schedule of a transaction, stale installment descriptions
 | 28/10/2026 | **M4 walked through by the user in the real Wails window (test livro, synthetic files).** Blocks checked: cards and statements (create the card with its days, spend on both sides of the closing, the Faturas screen, Registrar pagamento from a bank account), an installment purchase (preview, installments in their statements, anticipation with the discount as its own line, change the next ones, cancel the rest, take one out), scheduled transactions (fixed, estimated and "a definir" amounts, realize an occurrence, the 12-month forecasts), recurrence suggestions (find, create a schedule that links the old charges, ignore, bring back, ignored stays ignored after reopening), import matching to forecasts (offer, never merged silently, replace, the overdue list, undo brings the forecast back) and the card statement with an anticipation (installment matched and marked Antecipada, discount joined to its plan, plan created from a marker, undo clean). Found and fixed on the way: the empty states of Agendados, Sugestões and Faturas off-center; month and weekday toggles as round buttons and segmented options that overflowed their buttons; a Salvar that stayed disabled without saying why, caused by the default account not being picked when the account list arrived late; the Previstos list pushing the entries out of the register; the Configurações layout; the plan dialog too narrow for 12 installments; a card inside a card in Sugestões; the Pagar fatura wording (now Registrar pagamento). Decisions: holidays dropped for a weekend-only adjustment (T5). Notes opened: T3, T4, T6, T7. | Checked by the user by hand, with a test livro and synthetic files in `local/validacao/` (git-ignored). **Not claimed:** the user's real livro, real statements, five real recurring items, or any flow the user did not run (the plan dialog's tags and payee editing, the Home line of the open fatura, the toast after an import that finds new suggestions, and the card-days edit that moves forecast dates were not walked through). The commits are local; nothing was pushed. |
 | 28/10/2026 | **T7 noted (installment descriptions after renumbering).** Recorded in Technical tasks after the real-window validation of M4 found a plan whose installment kept an old "Parcela 3/3" after one was taken out. | Docs only; nothing built. |
 | 27/10/2026 | **T6 noted (show the schedule of a transaction).** Recorded in Technical tasks: the link to the schedule exists in the data and the service, but no screen shows it. | Docs only; nothing built. |
+| 28/10/2026 | **T4, T6 and T7 detailed.** Each got proposed decisions and acceptance criteria in Technical tasks (T4: one-month default and period selector; T6: schedule badge, details line, click-through and filter; T7: one helper that rewrites generated "Parcela n/N" markers on every renumbering operation). | Docs only; nothing built. The decisions are proposals to confirm before any of them starts. |
