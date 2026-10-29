@@ -126,7 +126,7 @@
   </div>
 
   <div class="fp-card filters">
-    <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar"} onchange={changeFilter} />
+    <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar" && tab !== "caixa"} onchange={changeFilter} />
   </div>
 
   {#if tab === "caixa"}
