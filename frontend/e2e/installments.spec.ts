@@ -224,3 +224,13 @@ test("the plan opens from the transaction details and the register can show only
   await page.getByRole("button", { name: "Mostrar tudo" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Café" })).toBeVisible();
 });
+
+test("a long plan opens with its whole table inside the dialog, no sideways scroll", async ({ page }) => {
+  await setup(page);
+  await buyInInstallments(page, "Visa", "Casa Exemplo", "166800", "12x");
+  await openRegister(page, "Visa");
+  await page.getByTestId("plan-badge").first().click();
+  const plan = page.getByRole("dialog", { name: /^Compra parcelada: Casa Exemplo/ });
+  await expect(plan.getByTestId("plan-row-12")).toBeVisible();
+  expect(await plan.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
