@@ -27,7 +27,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
 one Home that summarizes it.
 
-**Status:** detailed 28/10/2026; **S1 to S8 and S10 built 29/10/2026**; S9 (Home) in progress. The main decisions were **confirmed by the user
+**Status:** detailed 28/10/2026; **all ten stories built 29/10/2026 (automated checks green); the definition of done below is not met yet: it asks for the user's validation on the real livro in the real window, which is still pending.** Follow-ups found while building are listed as T9. The main decisions were **confirmed by the user
 on 28/10/2026** (marked *Confirmed* below); the rest are **proposals to confirm before each story
 starts** (same convention as T4 to T7). Stories are numbered in dependency order;
 the outline numbering (S1 to S9) was reshuffled once, before any work: the shared filter model moved
@@ -370,12 +370,12 @@ at a glance.
 - Layout follows the design system grid; no new colors; works from the narrowest window width.
 
 **Acceptance criteria:**
-- [ ] Each card has a Go-backed service call (reusing S4, S5, S7, S8) and an empty state; the
+- [x] Each card has a Go-backed service call (reusing S4, S5, S7, S8) and an empty state; the
   budget card count equals S4's.
-- [ ] The customize dialog toggles and reorders and persists in the ledger (one write, counter +1,
+- [x] The customize dialog toggles and reorders and persists in the ledger (one write, counter +1,
   integrity unchanged); after a send and a receive the other computer shows the same layout.
-- [ ] A failing card shows an inline error without hiding the others (Playwright, one mocked failure).
-- [ ] The existing Home e2e keeps passing; layout checked at the common widths in light and dark.
+- [x] A failing card shows an inline error without hiding the others (Playwright, one mocked failure).
+- [x] The existing Home e2e keeps passing; layout checked at the common widths in light and dark.
 - **Out of scope:** drag-and-drop layout; a per-machine layout.
 
 ---
@@ -747,6 +747,26 @@ Playwright on mock bindings.
   - [ ] `docs/` rows: this file, and the installments section of `technical-decisions.md` (the
     description is generated, rewritten only while it still has the generated form).
   - **Out of scope:** rewriting the bank's text, a data migration, renaming a plan.
+
+- **T9: Follow-ups of M5 (found 29/10/2026; to be detailed before it starts).** Small items left
+  by the M5 build, none of which blocks the milestone:
+  - **Register links from reports:** the register is per account, has no all-accounts view and
+    ignores `de`/`ate` in the URL, so the links from Gastos, Orçamentos and Comparar tags open one
+    account without the period. Wanted: the register reads `de`/`ate`, and a cross-account list
+    (or a clear rule for which account opens). This also unblocks S5's open criterion "the distinct
+    total equals the register's total" (add that test).
+  - **Caixa tab filter bar:** the period control of the shared bar does nothing on the Caixa tab
+    (the tag control is already hidden); the saved-filters menu lives in the same bar. Hide the
+    period control for that tab through a per-tab prop, and mark the lowest point on the chart (today
+    it is in the summary and the table only). Add a service-level Go test for cash flow.
+  - **Budgets:** the realized amount costs one query per budget (bounded, fine today); installments
+    are tested as card entries on different dates, not through the installment-plan API.
+  - **Reports on the Gastos tab:** the mock logs an unhandled `report_filter_unknown_tag` while the
+    tags load after a reload; harmless in the tests, worth removing.
+  - **Fixtures in git worktrees:** the Mercado Pago PDF fixtures are converted to CRLF in a fresh
+    worktree because there is no `.gitattributes`; add `*.pdf binary` (and the other fixtures) so
+    parallel work in worktrees runs the full Go suite.
+  - **Out of scope:** new report types and the M5 validation itself (the user's).
 
 - **T8: Update the README (requested 28/10/2026; to be detailed before it starts).** `README.md`
   (25 lines) still describes the project as it was at M1-S1: it only lists dev, build, test, vet
