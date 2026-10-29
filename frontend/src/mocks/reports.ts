@@ -235,6 +235,84 @@ export function createReportBackend(deps: Deps) {
         return { month, date: monthEnd < end ? monthEnd : end, assets, liabilities: -raw, net: assets + raw };
       });
       return ok({ points });
+
+    SpendingByTagMonthly: (f: ReportFilter, kind: string, parentId: number) => {
+      check(f, kind);
+      const tags = deps.tags();
+      if (parentId !== 0 && !tags.some((t) => t.id === parentId)) fail("report_filter_unknown_tag", { tag_id: parentId });
+      const sign = signOf(kind);
+      const months = monthsBetween(f.from, f.to);
+      const pos = new Map(months.map((m, i) => [m, i]));
+      const splits = scoped(f, kind);
+      type Cell = { amounts: number[]; count: number };
+      const fresh = (): Cell => ({ amounts: months.map(() => 0), count: 0 });
+      // Per tag (0 = no tag), the splits carrying exactly that tag, month by month.
+      const own = new Map<number, Cell>();
+      const add = (id: number, i: number, amount: number) => {
+        const c = own.get(id) ?? fresh();
+        c.amounts[i] += amount;
+        c.count++;
+        own.set(id, c);
+      };
+      for (const { date, split } of splits) {
+        const i = pos.get(date.slice(0, 7))!;
+        const amount = sign * split.raw;
+        if (split.tagIds.length === 0) add(0, i, amount);
+        for (const id of split.tagIds) add(id, i, amount);
+      }
+      const children = (id: number) => tags.filter((t) => t.parentId === id);
+      const rolled = (id: number): Cell => {
+        const out = fresh();
+        const r = own.get(id);
+        if (r) (r.amounts.forEach((a, i) => (out.amounts[i] += a)), (out.count = r.count));
+        for (const c of children(id)) {
+          const k = rolled(c.id);
+          k.amounts.forEach((a, i) => (out.amounts[i] += a));
+          out.count += k.count;
+        }
+        return out;
+      };
+      const series = (id: number, c: Cell) => {
+        const t = tags.find((x) => x.id === id);
+        return {
+          tagId: id,
+          name: t?.name ?? "",
+          hidden: t?.hidden ?? false,
+          hasChildren: t ? children(id).length > 0 : false,
+          amounts: c.amounts,
+          total: c.amounts.reduce((s, a) => s + a, 0),
+          count: c.count,
+        };
+      };
+      const list = children(parentId)
+        .map((t) => series(t.id, rolled(t.id)))
+        .filter((s) => s.count > 0)
+        .sort((a, b) => b.total - a.total || a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.tagId - b.tagId);
+      if (parentId === 0) {
+        const totals = months.map(() => 0);
+        for (const { date, split } of splits) totals[pos.get(date.slice(0, 7))!] += sign * split.raw;
+        return ok({
+          parentId,
+          months,
+          series: list,
+          direct: series(0, fresh()),
+          untagged: series(0, own.get(0) ?? fresh()),
+          totals,
+          total: totals.reduce((s, a) => s + a, 0),
+          count: splits.length,
+        });
+      }
+      const all = rolled(parentId);
+      return ok({
+        parentId,
+        months,
+        series: list,
+        direct: series(parentId, own.get(parentId) ?? fresh()),
+        untagged: series(0, fresh()),
+        totals: all.amounts,
+        total: all.amounts.reduce((s, a) => s + a, 0),
+        count: all.count,
+      });
     },
 
     TagOverlap: (f: ReportFilter, kind: string, tagA: number, tagB: number) => {

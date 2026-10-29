@@ -9,6 +9,8 @@
   import { accountState } from "$lib/accounts.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import ReportFilterBar from "$lib/components/ReportFilterBar.svelte";
+  import { carrySpendingState } from "$lib/reportSpending";
+  import ReportsSpending from "./ReportsSpending.svelte";
   import { m } from "$lib/paraglide/messages";
   import { todayISO } from "$lib/opening";
   import { parseReportPath, reportsPath, tabUsesTags, type ReportFilterState, type ReportTab } from "$lib/reportFilter";
@@ -66,9 +68,14 @@
   }
 
   // Filters change often (every date typed), so they replace the history entry; a tab is a place.
-  // The net worth tab keeps its own range choice (`meses`) until the period itself is changed.
+  // The net worth tab keeps its own range choice (`meses`) until the period itself is changed;
+  // the spending tab keeps its node and trees.
   const changeFilter = (next: ReportFilterState) => {
     const path = reportsPath(tab, next);
+    if (tab === "gastos") {
+      router.replace(carrySpendingState(router.path, path));
+      return;
+    }
     const samePeriod = next.period === filter.period && next.from === filter.from && next.to === filter.to;
     router.replace(tab === "patrimonio" && samePeriod ? withMeses(path, parseMonths(router.path)) : path);
   };
@@ -114,8 +121,12 @@
       <ReportsNetWorth {filter} {today} />
     </div>
   {:else}
-    <div id="reports-panel" class="fp-card body" role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
-      <EmptyState icon={active.icon} title={m.reports_soon_title()} text={m.reports_soon_text()} />
+    <div id="reports-panel" class={["body", tab !== "gastos" && "fp-card"]} role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
+      {#if tab === "gastos"}
+        <ReportsSpending {filter} />
+      {:else}
+        <EmptyState icon={active.icon} title={m.reports_soon_title()} text={m.reports_soon_text()} />
+      {/if}
     </div>
   {/if}
 </section>

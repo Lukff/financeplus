@@ -75,3 +75,14 @@ func (s *ReportService) NetWorth(filter ReportFilter) (reports.NetWorthSeries, e
 	}
 	return reports.NetWorth(context.Background(), conn, filter.core(), s.now().Format("2006-01-02"))
 }
+
+// SpendingByTagMonthly breaks kind down by the tags under parentID (0 = the top of the trees) and
+// by calendar month of the range: the series of a stacked chart for that level.
+func (s *ReportService) SpendingByTagMonthly(filter ReportFilter, kind string, parentID int64) (reports.TagMonthly, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return reports.TagMonthly{}, err
+	}
+	return reports.SpendingByTagMonthly(context.Background(), conn, filter.core(), reports.Kind(kind),
+		reports.Grouping{ParentID: parentID})
+}

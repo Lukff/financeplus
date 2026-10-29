@@ -18,6 +18,9 @@ export interface RegisterLink {
   batchId?: number;
   /** Shows only the transactions of this installment plan (the plan dialog links here). */
   planId?: number;
+  /** A period (YYYY-MM-DD, inclusive) the link was built for: `de` and `ate` in the path. The reports use it; the register screen does not read it yet. */
+  from?: string;
+  to?: string;
 }
 
 /** The hash path of an account's register, optionally with filters (`?tag=12`, `?sem-tags=1`). */
@@ -28,6 +31,8 @@ export function registerPath(accountId: number, link: RegisterLink = {}): string
   if (link.payeeId) params.set("favorecido", String(link.payeeId));
   if (link.batchId) params.set("importacao", String(link.batchId));
   if (link.planId) params.set("compra", String(link.planId));
+  if (link.from) params.set("de", link.from);
+  if (link.to) params.set("ate", link.to);
   const query = params.toString();
   return `${REGISTER_PREFIX}${accountId}${query ? `?${query}` : ""}`;
 }
@@ -48,6 +53,11 @@ export function registerLinkFromPath(path: string): RegisterLink {
   if (batchId) link.batchId = batchId;
   const planId = id(params.get("compra"));
   if (planId) link.planId = planId;
+  const date = (value: string | null) => (value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
+  const from = date(params.get("de"));
+  if (from) link.from = from;
+  const to = date(params.get("ate"));
+  if (to) link.to = to;
   return link;
 }
 

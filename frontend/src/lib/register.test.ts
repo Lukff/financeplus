@@ -97,4 +97,10 @@ describe("windowing", () => {
     expect(pagesFor(100, 200, 100)).toEqual([1]);
     expect(pagesFor(5, 5, 100)).toEqual([]);
   });
+
+  it("carries a period as de and ate", () => {
+    expect(registerPath(5, { tagId: 12, from: "2026-01-01", to: "2026-03-31" })).toBe("/contas/5?tag=12&de=2026-01-01&ate=2026-03-31");
+    expect(registerLinkFromPath("/contas/5?tag=12&de=2026-01-01&ate=2026-03-31")).toEqual({ tagId: 12, from: "2026-01-01", to: "2026-03-31" });
+    expect(registerLinkFromPath("/contas/5?de=ontem")).toEqual({});
+  });
 });

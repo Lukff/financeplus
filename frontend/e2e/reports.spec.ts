@@ -28,7 +28,7 @@ test("the shell has the four tabs, each with the shared filters and a placeholde
   await expect(page).toHaveURL(/#\/relatorios$/);
   for (const name of ["Gastos", "Comparar tags", "Patrimônio", "Caixa"]) await expect(tab(page, name)).toBeVisible();
   await expect(tab(page, "Gastos")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("report-panel")).toContainText("Este relatório chega em breve");
+  await expect(page.getByTestId("report-panel")).toContainText("Nenhum gasto neste período");
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
 
