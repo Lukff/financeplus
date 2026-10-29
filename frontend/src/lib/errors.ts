@@ -106,6 +106,7 @@ const translators: Record<string, Translator> = {
   budget_not_default: () => m.error_budget_not_default(),
   budget_exception_exists: () => m.error_budget_exception_exists(),
   budget_history_months_invalid: () => m.budget_progress_error_months(),
+  home_layout_invalid: () => m.home_dash_error_layout_invalid(),
   filter_set_name_invalid: (p) => m.error_filter_set_name_invalid({ max: String(p.max) }),
   filter_set_name_duplicate: () => m.error_filter_set_name_duplicate(),
   filter_set_not_found: () => m.error_filter_set_not_found(),

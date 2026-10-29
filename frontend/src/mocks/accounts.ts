@@ -5,6 +5,7 @@ import { addDays, addMonths, closing as cardClosing, due as cardDue, period as c
 import { foldName } from "../lib/payees";
 import { createInstallmentBackend } from "./installments";
 import { createScheduleBackend } from "./schedules";
+import { createHomeDashboardBackend } from "./homeDashboard";
 import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
 import { createReviewBackend } from "./review";
@@ -1091,7 +1092,15 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return { total: s.total, due: s.due, end: s.end };
   }
 
+  // The Home dashboard calls (layout in the ledger, next bills) live in ./homeDashboard.
+  const homeDashboard = createHomeDashboardBackend({
+    ledgerId, accounts: () => store(), today: () => todayIso(),
+    due: (days) => ScheduleService.Due(days) as never,
+    statement: (cardId, month, today) => statementView(cardId, month, today),
+  });
+
   const HomeService = {
+    ...homeDashboard,
     Summary: () => {
       const list = store();
       const d = new Date();

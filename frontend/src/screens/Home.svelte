@@ -2,6 +2,7 @@
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Wallet from "@lucide/svelte/icons/wallet";
   import { HomeService, ScheduleService } from "$bindings";
   import type { DueView, HomeAccountView, HomeSummaryView } from "$bindings";
@@ -9,6 +10,7 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatCount, formatDate, formatMonthLong } from "$lib/format";
   import { hasNoAccounts, resultTone, untaggedAccount, untaggedLink } from "$lib/home";
+  import { cleanLayout, defaultLayout } from "$lib/homeDashboard";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
@@ -16,6 +18,12 @@
   import { router } from "$lib/router.svelte";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import HomeBudgetCard from "./home/HomeBudgetCard.svelte";
+  import HomeCashCard from "./home/HomeCashCard.svelte";
+  import HomeCustomizeDialog from "./home/HomeCustomizeDialog.svelte";
+  import HomeNetWorthCard from "./home/HomeNetWorthCard.svelte";
+  import HomeSpendingCard from "./home/HomeSpendingCard.svelte";
+  import HomeUpcomingCard from "./home/HomeUpcomingCard.svelte";
 
   let summary = $state.raw<HomeSummaryView | null>(null);
   let loadError = $state("");
@@ -35,6 +43,16 @@
         loadError = "";
       },
       (error) => (loadError = errorMessage(error)),
+    );
+  });
+
+  /** The dashboard cards the user chose, in order: stored in the ledger; the default until it loads. */
+  let layout = $state<string[]>(defaultLayout());
+  let customizeOpen = $state(false);
+  $effect(() => {
+    HomeService.Layout().then(
+      (ids) => (layout = cleanLayout(ids ?? [])),
+      () => (layout = defaultLayout()), // the cards are not worth hiding because the layout failed to load
     );
   });
 
@@ -127,6 +145,24 @@
       </div>
     </div>
 
+    <section class="dash" aria-label={m.home_dash_section()} data-testid="home-dashboard">
+      <div class="dash-head">
+        <Button variant="ghost" size="sm" icon={SlidersHorizontal} onclick={() => (customizeOpen = true)}>{m.home_dash_customize()}</Button>
+      </div>
+      {#if layout.length > 0}
+        <div class="dash-grid">
+          {#each layout as id (id)}
+            {#if id === "budget"}<HomeBudgetCard />
+            {:else if id === "spending"}<HomeSpendingCard />
+            {:else if id === "networth"}<HomeNetWorthCard />
+            {:else if id === "upcoming"}<HomeUpcomingCard />
+            {:else if id === "cashflow"}<HomeCashCard />
+            {/if}
+          {/each}
+        </div>
+      {/if}
+    </section>
+
     <div class="lists">
       {@render accountList(m.home_have_title(), summary.assets ?? [], summary.assetsTotal, m.home_have_empty())}
       {@render accountList(m.home_owe_title(), summary.liabilities ?? [], summary.liabilitiesTotal, m.home_owe_empty())}
@@ -190,6 +226,8 @@
   {/if}
 </section>
 
+<HomeCustomizeDialog bind:open={customizeOpen} {layout} onsaved={(ids) => (layout = cleanLayout(ids))} />
+
 <style>
   .next {
     list-style: none;
@@ -213,6 +251,21 @@
   }
   h1 {
     margin: 0;
+  }
+  .dash {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .dash-head {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .dash-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+    gap: var(--space-4);
+    align-items: stretch;
   }
   .top,
   .lists {
