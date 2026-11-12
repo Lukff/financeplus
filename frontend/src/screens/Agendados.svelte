@@ -178,7 +178,7 @@
             {/snippet}
             {#snippet middle()}
               {#if s.paused}<Badge>{m.sched_paused()}</Badge>{/if}
-              {#if s.overdue > 0}<Badge tone="negative">{m.sched_overdue_count({ count: String(s.overdue) })}</Badge>{/if}
+              {#if s.overdue > 0}<Badge tone="negative">{s.overdue === 1 ? m.sched_overdue_count_one() : m.sched_overdue_count({ count: String(s.overdue) })}</Badge>{/if}
             {/snippet}
             {#snippet end()}
               <span class="fp-muted">{s.nextDate ? m.sched_next({ date: formatDate(s.nextDate) }) : m.sched_no_next()}</span>

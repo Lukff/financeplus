@@ -1529,6 +1529,7 @@
   "sched_amount_unknown": "valor a definir",
   "sched_amount_unknown_estimate": "valor a definir (~{amount} pela média)",
   "sched_overdue_count": "{count} atrasados",
+  "sched_overdue_count_one": "1 atrasado",
   "sched_edit_aria": "Editar o agendamento {name}",
   "sched_pause": "Pausar",
   "sched_resume": "Retomar",
