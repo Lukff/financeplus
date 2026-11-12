@@ -870,7 +870,7 @@ badge, a sentence and a pill; the net worth axis starts at 0 and flattens a 26k 
 - Net worth chart: automatic y domain (with padding), or a toggle "a partir de zero".
 
 **Acceptance criteria:**
-- [x] No duplicated period control; the "meses" URL parameter keeps working (redirect or mapping).
+- [ ] No duplicated period control (Patrimônio done; *reopened 12/11/2026:* in the real window Caixa still shows the shared "Período" and "Contas" of the filter bar next to its own 3/6/12-month horizon and accounts button); the "meses" URL parameter keeps working (redirect or mapping).
 - [x] The value label never says "Hoje" for a past date.
 - [x] No text wraps inside a segmented control at 960 px.
 - [x] One "Projeção" indication on Caixa.

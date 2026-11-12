@@ -40,6 +40,14 @@ test("shows the net worth with the variations, a chart and no tag filter", async
   await expect(page.getByTestId("networth-vs-start")).toContainText("Desde o início do período");
 
   await expect(panel(page).locator(".lc-root-container").first()).toBeAttached();
+  // The data-driven y axis (UX1-S12) must not let the area fill spill below the plot (seen in the
+  // real window, where zero lay outside the domain).
+  const svg = panel(page).locator(".lc-root-container svg").first();
+  const plot = await svg.boundingBox();
+  for (const path of await panel(page).locator(".lc-root-container path.lc-area-path, .lc-root-container path[class*='area']").all()) {
+    const box = await path.boundingBox();
+    if (box && plot) expect(box.y + box.height).toBeLessThanOrEqual(plot.y + plot.height + 1);
+  }
   await expect(panel(page).getByRole("list", { name: "Legenda" })).toContainText("Patrimônio");
   await expect(page.getByTestId("report-filters").getByRole("button", { name: "Tags", exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);

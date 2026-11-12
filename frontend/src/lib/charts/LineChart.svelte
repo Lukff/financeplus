@@ -78,7 +78,12 @@
       // first and last and drop the ones that would overlap.
       xAxis: { tickOcclusion: { padding: 16, priority: "start-end" as const } },
       spline: step ? { curve: stepAfter } : undefined,
-      area: step ? { curve: stepAfter } : undefined,
+      // With a data-driven domain the area must stop at the bottom of the domain, not at zero: zero
+      // lies outside the plot and the fill would spill below the chart (seen in the real window).
+      area: {
+        ...(step ? { curve: stepAfter } : {}),
+        ...(!zeroBased && yDomain ? { y0: () => yDomain[0] } : {}),
+      },
     },
   });
 
