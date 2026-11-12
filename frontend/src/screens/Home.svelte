@@ -151,11 +151,11 @@
         <dl class="stats" data-testid="month-stats">
           <div class="fp-metric">
             <dt class="fp-card-label">{m.home_month_income()}</dt>
-            <dd class="fp-amount fp-amount--lg fp-amount--income" data-testid="month-income">{formatBRL(summary.income)}</dd>
+            <dd class="fp-amount metric-amount fp-amount--income" data-testid="month-income">{formatBRL(summary.income)}</dd>
           </div>
           <div class="fp-metric">
             <dt class="fp-card-label">{m.home_month_expenses()}</dt>
-            <dd class="fp-amount fp-amount--lg" data-testid="month-expenses">{formatBRL(summary.expenses)}</dd>
+            <dd class="fp-amount metric-amount" data-testid="month-expenses">{formatBRL(summary.expenses)}</dd>
           </div>
           <div class="fp-metric">
             <dt class="fp-card-label">
@@ -166,7 +166,7 @@
                 </span>
               {/if}
             </dt>
-            <dd class={["fp-amount fp-amount--lg", tone === "positive" && "fp-amount--income", tone === "negative" && "neg"]} data-testid="month-result">
+            <dd class={["fp-amount metric-amount", tone === "positive" && "fp-amount--income", tone === "negative" && "neg"]} data-testid="month-result">
               {formatBRL(Math.abs(summary.result))}
             </dd>
           </div>
@@ -325,8 +325,6 @@
   }
   .month {
     container-type: inline-size;
-    /* A row of its own, so three big amounts fit side by side. */
-    grid-column: 1 / -1;
   }
   .stats {
     /* Three metrics of the same size side by side; when the card is narrow they stack as a group. */
@@ -335,10 +333,16 @@
     gap: var(--space-3) var(--space-6);
     margin: 0;
   }
-  @container (max-width: 720px) {
+  @container (max-width: 440px) {
     .stats {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  /* Pomar MetricCard: the net worth is the one display number; the other card figures are 18–24 px. */
+  .stats :global(.metric-amount) {
+    font-size: 22px;
+    line-height: 28px;
+    letter-spacing: -0.01em;
   }
   .stats .fp-metric {
     min-width: 0;

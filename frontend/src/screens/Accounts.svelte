@@ -157,6 +157,7 @@
                       <Button
                         variant="ghost"
                         size="sm"
+                        class="adjust"
                         icon={Scale}
                         aria-label={m.opening_adjust_aria({ name: account.name })}
                         onclick={() => startOpening(account)}
@@ -230,12 +231,28 @@
     flex-direction: column;
     gap: 2px;
   }
+  /* The rare "Ajustar saldo inicial" is quiet until the row is hovered or holds the keyboard focus (Pomar:
+     actions per row appear on hover and focus, never only on hover); it stays in the Tab order. */
+  .list :global(.fp-acc .adjust) {
+    opacity: 0;
+  }
+  .list :global(.fp-acc:hover .adjust),
+  .list :global(.fp-acc:focus-within .adjust) {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .list :global(.fp-acc .adjust) {
+      opacity: 1;
+    }
+  }
   .list :global(.fp-acc) {
-    /* The adjust action carries a label: in a narrow window it drops to its own line, never past the edge. */
+    /* In a narrow window the row may still wrap rather than run past the edge. */
     flex-wrap: wrap;
   }
   .list :global(.fp-acc-name) {
-    flex: 1 1 8rem;
+    /* The name gives way first (it truncates), so the actions stay on the row. */
+    flex: 1 1 0;
+    min-width: 6rem;
   }
   .link {
     color: inherit;
