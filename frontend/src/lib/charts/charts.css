@@ -109,15 +109,8 @@
 .lc-tooltip-content * {
   font-family: var(--font-sans);
 }
-/* LayerChart's default container paints its own near-black box (with padding and a shadow) around our
-   card: that was the dark frame seen on hover. Our .lc-tooltip-content is the only surface. */
-.fp-chart .lc-tooltip-container,
-.lc-tooltip-container[data-variant] {
-  background: transparent !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  backdrop-filter: none !important;
-}
+/* The transparent tooltip container (our .lc-tooltip-content is the only surface) is in the vendored
+   bundle.css. */
 .lc-tooltip-content {
   background: var(--surface);
   color: var(--ink);

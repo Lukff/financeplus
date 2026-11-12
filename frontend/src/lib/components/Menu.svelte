@@ -125,7 +125,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<span class="menu" bind:this={root} onkeydown={onKey}>
+<span class="fp-menu" bind:this={root} onkeydown={onKey}>
   <button
     bind:this={button}
     type="button"
@@ -150,19 +150,19 @@
       popover="manual"
       role="menu"
       aria-label={label}
-      class="fp-popover popup"
+      class="fp-popover fp-menu-pop"
       style:top={pos ? `${pos.top}px` : "0"}
       style:left={pos ? `${pos.left}px` : "0"}
       style:visibility={pos ? "visible" : "hidden"}
       onmousedown={(event) => event.preventDefault()}
     >
       {#each ordered as item, index (item.label)}
-        {#if index === firstNegative && index > 0}<hr class="sep" />{/if}
+        {#if index === firstNegative && index > 0}<hr class="fp-menu-sep" />{/if}
         <button
           type="button"
           role="menuitem"
           tabindex="-1"
-          class={["fp-option item", item.tone === "negative" && "negative"]}
+          class={["fp-option", item.tone === "negative" && "fp-option--negative"]}
           aria-label={item.ariaLabel}
           onclick={() => select(item)}
         >
@@ -173,52 +173,3 @@
     </div>
   {/if}
 </span>
-
-<style>
-  .menu {
-    display: inline-flex;
-  }
-  .popup {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    border: 0;
-    min-width: 200px;
-    width: max-content;
-    max-width: calc(100vw - 16px);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    overflow: visible;
-    color: var(--ink);
-  }
-  /* The item is the Pomar's .fp-option (list item of a popover); only the button reset is local. */
-  .item {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    color: var(--ink);
-    font-family: inherit;
-    text-align: left;
-  }
-  .item:focus-visible {
-    background: var(--surface-hover);
-  }
-  .item:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-  .item.negative {
-    color: var(--negative);
-  }
-  .item.negative:hover,
-  .item.negative:focus-visible {
-    background: var(--negative-soft);
-  }
-  .sep {
-    height: 1px;
-    margin: 4px 2px;
-    border: 0;
-    background: var(--line);
-  }
-</style>

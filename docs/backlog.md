@@ -1044,11 +1044,13 @@ acceptance criteria did not already add them:
   icon, `calendar-days`).
 
 **Acceptance criteria:**
-- [ ] The Pomar artifact (`https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ`) and the vendored
+- [x] The Pomar artifact (`https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ`) and the vendored
   `frontend/src/lib/design/` agree (tokens, `bundle.css`, README sections).
-- [ ] `docs/technical-decisions.md` has the changelog rows of the vendored snapshot changes.
+- [x] `docs/technical-decisions.md` has the changelog rows of the vendored snapshot changes.
 - [ ] A final pass in the real window, light and dark, of the screens touched by UX1 (recorded in
   the progress log).
+
+**Shipped 12/11/2026:** Pomar version 1794486686-776d: "Valores em contas devedoras" (valores.md), the new palette, validation rules, "a cor pertence à tag" and tones (dados.md), row actions, "não repita o padrão nem mostre zero" and "um controle por decisão" (densidade.md), the creation dialog pattern (new dialogos.md), the six screens, shortcuts (Ctrl+K and "/" marked planned) and icons (README), `size-content`, and in bundle.css `fp-page`, `fp-strip`, `fp-menu`/row actions, the segment no-wrap, one focus ring, select options, `fp-money` at `text-amount-lg`, toasts that let clicks through and the transparent chart tooltip container; new Menu, Strip and Page READMEs. The vendored `tokens.json` and `bundle.css` are byte-identical to the Pomar; `app.css` keeps only `--page-pad` and the html/body/#app rules, and Menu, RowActions, MoneyInput and ToastHost lost the local styles that moved to the bundle.
 
 **Depends on:** the other UX1 stories (it can be done piecemeal as each one lands).
 

@@ -63,7 +63,7 @@
 
 /* valor em dinheiro */
 .fp-money { height: 52px; padding: 0 8px 0 6px; border-radius: var(--radius-lg); }
-.fp-money .fp-input { font-size: 24px; letter-spacing: -0.01em; }
+.fp-money .fp-input { font-size: 30px; line-height: 36px; letter-spacing: -0.02em; } /* text-amount-lg */
 .fp-money .fp-affix { font-size: 15px; }
 .fp-sign { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-md); background: var(--surface-sunken); }
 .fp-sign button { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-muted); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
@@ -257,19 +257,19 @@
 .fp-splits { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 12px; font-size: 12.5px; }
 .fp-split { display: grid; grid-template-columns: minmax(0,1fr) 58px 70px; gap: 8px; align-items: start; }
 .fp-split code { font-family: var(--font-mono); font-size: 11.5px; }
-.fp-toast { display: flex; align-items: center; gap: 12px; min-width: 320px; max-width: 420px; padding: 12px 12px 12px 14px; border-radius: var(--radius-lg); background: var(--ink); color: var(--bg); box-shadow: var(--shadow-pop); font-size: 13px; font-weight: 600; }
+.fp-toast { pointer-events: none; display: flex; align-items: center; gap: 12px; min-width: 320px; max-width: 420px; padding: 12px 12px 12px 14px; border-radius: var(--radius-lg); background: var(--ink); color: var(--bg); box-shadow: var(--shadow-pop); font-size: 13px; font-weight: 600; }
 .fp-toast-ico { display: inline-flex; color: var(--toast-ico, inherit); }
 .fp-toast--success { --toast-ico: var(--positive); }
 .fp-toast--error { --toast-ico: var(--negative); }
 .fp-toast-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fp-toast-text small { font-weight: 500; opacity: 0.8; }
-.fp-toast button { height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+.fp-toast button { pointer-events: auto; height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
 .fp-palette { width: 100%; max-width: 560px; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-pop); overflow: hidden; }
 .fp-palette-input { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .fp-palette-input input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; }
 .fp-palette-list { padding: 6px; }
 .fp-segment { display: flex; padding: 4px; gap: 4px; border-radius: var(--radius-lg); background: var(--surface-sunken); }
-.fp-segment button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 10px; line-height: 1.2; text-align: center; text-wrap: balance; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.fp-segment button { flex: 1 0 auto; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 10px; line-height: 1.2; text-align: center; white-space: nowrap; text-wrap: nowrap; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .fp-segment button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
 
 /* estado vazio */
@@ -277,3 +277,43 @@
 .fp-empty-ico { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
 .fp-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 800; }
 .fp-empty p { margin: 0; font-size: 13.5px; color: var(--ink-muted); }
+
+/* ---------- foco único dentro do campo ---------- */
+/* O anel é do .fp-control (:focus-within); o controle de dentro não soma o contorno genérico de ".fp :focus-visible". */
+.fp .fp-control input:focus-visible, .fp .fp-control select:focus-visible, .fp .fp-control textarea:focus-visible { outline: none; }
+
+/* ---------- listas nativas (select) e widgets no tema ativo ---------- */
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { color-scheme: dark; } }
+select option, select optgroup { background-color: var(--surface); color: var(--ink); }
+select option:disabled { color: var(--ink-muted); }
+
+/* ---------- página (Page) ---------- */
+/* A margem de space-8 em volta é da área que contém a página (o <main> do app). */
+.fp-page { width: 100%; max-width: var(--size-content); margin-inline: auto; }
+.fp-page-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); }
+.fp-page-title { margin: 0; line-height: var(--size-control); } /* da altura de um controle, para alinhar com os botões ao lado */
+
+/* ---------- faixa de aviso da página (Strip) ---------- */
+.fp-strip { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-lg); font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.fp-strip--info { background: var(--info-soft); }
+.fp-strip--warning { background: var(--warning-soft); }
+.fp-strip--negative { background: var(--negative-soft); }
+.fp-strip--forecast { background: var(--forecast-soft); }
+
+/* ---------- menu "⋯" e ações da linha (Menu) ---------- */
+/* A lista é um .fp-popover (popover="manual", camada de cima) e cada item um .fp-option. */
+.fp-row-actions { display: inline-flex; align-items: center; gap: var(--space-1); }
+.fp-menu { display: inline-flex; }
+.fp-menu-pop { position: fixed; inset: auto; margin: 0; border: 0; min-width: 200px; width: max-content; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 2px; overflow: visible; color: var(--ink); }
+.fp-menu-pop .fp-option { width: 100%; border: 0; background: transparent; color: var(--ink); font-family: inherit; text-align: left; }
+.fp-menu-pop .fp-option:hover, .fp-menu-pop .fp-option:focus-visible { background: var(--surface-hover); }
+.fp-menu-pop .fp-option:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.fp-menu-pop .fp-option--negative { color: var(--negative); }
+.fp-menu-pop .fp-option--negative:hover, .fp-menu-pop .fp-option--negative:focus-visible { background: var(--negative-soft); }
+.fp-menu-sep { height: 1px; margin: 4px 2px; border: 0; background: var(--line); }
+
+/* ---------- dica do gráfico (LayerChart) ---------- */
+/* O contêiner padrão da dica pinta uma caixa escura em volta do cartão: a única superfície é o cartão. */
+.fp-chart .lc-tooltip-container, .lc-tooltip-container[data-variant] { background: transparent !important; box-shadow: none !important; padding: 0 !important; backdrop-filter: none !important; }
