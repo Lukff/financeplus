@@ -587,7 +587,7 @@ tree is red and reads like an overspending alert.
   each slot, the slots must differ by **hue family** and keep lightness room for the tones.
   Light-theme fills measured on 11/11/2026 (WCAG contrast on `#ffffff`; CIEDE2000 distances):
   1 `#2a78d6` (4.4) · 2 `#e8612c` (3.4) · 3 `#1b9a6c` (3.6) · 4 `#b07d00` (3.6) · 5 `#d4558c` (3.8) ·
-  6 `#8a5a2b` (5.9) · 7 `#0089a3` (4.1, unchanged) · 8 `#a23c9b` (5.7). Against today's palette: the smallest
+  6 `#8a5a2b` (5.9) · 7 `#0089a3` (4.1, unchanged) · 8 `#a23c9b` (5.7). *Amended 11/11/2026 with the user:* this order failed the Pomar neighbour rule for deuteranopia (7 and 8), so the same colours ship as 1 blue, 2 orange, 3 green, 4 pink, 5 amber, 6 teal, 7 brown, 8 magenta. Against today's palette: the smallest
   distance between two slots in normal vision goes from 13.3 to 16.1; every fill is at least 3.4:1
   (today: amber 2.2, rose 2.7, mint 2.8); slot 8 is no longer 11 away from `negative`.
 - Known costs, accepted: orange and amber (slots 2 and 4) get closer in deuteranopia (9.6 to 3.9) and

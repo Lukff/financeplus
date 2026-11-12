@@ -9,7 +9,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const file = resolve(dirname(fileURLToPath(import.meta.url)), "../src/lib/design/tokens.json");
-const LIGHT_FILLS = process.env.FILLS ? JSON.parse(process.env.FILLS) : ["#2a78d6", "#e8612c", "#1b9a6c", "#b07d00", "#d4558c", "#8a5a2b", "#0089a3", "#a23c9b"];
+const LIGHT_FILLS = process.env.FILLS ? JSON.parse(process.env.FILLS) : ["#2a78d6", "#e8612c", "#1b9a6c", "#d4558c", "#b07d00", "#0089a3", "#8a5a2b", "#a23c9b"];
 const MIN_FILL = 3, MIN_CHIP = 4.5, MIN_DELTA = 10;
 
 const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
