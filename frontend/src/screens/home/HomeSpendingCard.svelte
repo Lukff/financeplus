@@ -9,6 +9,8 @@
   import { spendingLink, spendingWindow } from "$lib/homeDashboard";
   import { todayISO } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
+  import { tagState } from "$lib/tags.svelte";
+  import { treeInfoLookup } from "$lib/tags";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { barItems, treesShown, type Labels, type TagBreakdownData } from "$lib/reportSpending";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -20,6 +22,7 @@
 
   $effect(() => {
     void quickEntry.saved;
+    if (!tagState.loaded) tagState.refresh().catch(() => {});
     loader.run(async () => (await ReportService.SpendingByTag(spendingWindow(today), "expense", 0)) as unknown as TagBreakdownData);
   });
 
@@ -30,7 +33,8 @@
     hidden: (name) => m.reports_spending_hidden({ name }),
   };
 
-  const items = $derived(loader.data ? [...barItems(loader.data, labels)].sort((a, b) => b.value - a.value).slice(0, TOP) : []);
+  const info = $derived(treeInfoLookup(tagState.tree));
+  const items = $derived(loader.data ? [...barItems(loader.data, labels, undefined, info)].sort((a, b) => b.value - a.value).slice(0, TOP) : []);
   const showOverlap = $derived(!!loader.data && treesShown(loader.data) > 1);
 </script>
 

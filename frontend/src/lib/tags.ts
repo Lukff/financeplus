@@ -206,3 +206,23 @@ export function creationSwap(tree: readonly TagNode[], selected: readonly number
 export function newPath(parent: TagNode | undefined, names: readonly string[]): string {
   return [...(parent ? [parent.path] : []), ...names].join(PATH_SEP);
 }
+
+/** Where a tag sits in its tree: the root's id and the effective color slot. */
+export interface TagTreeInfo {
+  rootId: number;
+  slot: number;
+}
+
+/** A lookup from tag id to its tree (root id) and color slot; unknown ids give null. */
+export function treeInfoLookup(tree: readonly TagNode[] | null | undefined): (id: number) => TagTreeInfo | null {
+  const map = new Map<number, TagTreeInfo>();
+  const walk = (nodes: readonly TagNode[] | null | undefined, rootId: number | null) => {
+    for (const t of nodes ?? []) {
+      const root = rootId ?? t.id;
+      map.set(t.id, { rootId: root, slot: t.colorSlot });
+      walk(t.children, root);
+    }
+  };
+  walk(tree, null);
+  return (id) => map.get(id) ?? null;
+}

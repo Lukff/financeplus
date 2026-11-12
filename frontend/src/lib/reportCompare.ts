@@ -2,7 +2,7 @@
 // of the service result into chart, table and overlap rows. No Svelte here so they are cheap to
 // unit test. Money is integer centavos.
 
-import { tagColor } from "./charts/chartColors";
+import { tagSlotColor, tagToneColor } from "./charts/chartColors";
 import type { ChartCategory, ChartSeries } from "./charts/chartData";
 import { monthLabel } from "./reportSpending";
 
@@ -88,8 +88,26 @@ export function compareIdOfKey(key: string): number | null {
   return key.startsWith("tag:") ? Number(key.slice(4)) || null : null;
 }
 
-/** One color slot per chosen tag, by position in the selection. */
-export const compareColor = (index: number) => tagColor(index + 1);
+/**
+ * The color of each compared tag, in selection order. A tag alone in its tree takes the tree's slot
+ * color (the same as its chip); tags of one tree take tones of that color (the first keeps the slot
+ * color). `info` says where a tag sits (root id and slot); an unknown tag is neutral.
+ */
+export function compareColors(ids: readonly number[], info: (id: number) => { rootId: number; slot: number } | null): string[] {
+  const perTree = new Map<number, number>();
+  for (const id of ids) {
+    const root = info(id)?.rootId;
+    if (root !== undefined) perTree.set(root, (perTree.get(root) ?? 0) + 1);
+  }
+  const seen = new Map<number, number>();
+  return ids.map((id) => {
+    const at = info(id);
+    if (!at) return tagSlotColor(null);
+    const n = seen.get(at.rootId) ?? 0;
+    seen.set(at.rootId, n + 1);
+    return tagToneColor(at.slot, n, perTree.get(at.rootId) ?? 1);
+  });
+}
 
 export interface CompareLabels {
   hidden: (name: string) => string;
@@ -98,8 +116,13 @@ export interface CompareLabels {
 const nameOf = (s: { name: string; hidden: boolean }, labels: CompareLabels) => (s.hidden ? labels.hidden(s.name) : s.name);
 
 /** The grouped chart: months across, one series (and color) per chosen tag. */
-export function compareChart(data: TagComparisonData, labels: CompareLabels): { categories: ChartCategory[]; series: ChartSeries[] } {
-  const series: ChartSeries[] = data.series.map((s, i) => ({ key: compareSeriesKey(s.tagId), label: nameOf(s, labels), color: compareColor(i) }));
+export function compareChart(
+  data: TagComparisonData,
+  labels: CompareLabels,
+  info: (id: number) => { rootId: number; slot: number } | null,
+): { categories: ChartCategory[]; series: ChartSeries[] } {
+  const colors = compareColors(data.series.map((s) => s.tagId), info);
+  const series: ChartSeries[] = data.series.map((s, i) => ({ key: compareSeriesKey(s.tagId), label: nameOf(s, labels), color: colors[i] }));
   const years = new Set(data.months.map((m) => m.slice(0, 4))).size > 1;
   const categories: ChartCategory[] = data.months.map((key, i) => ({
     key,

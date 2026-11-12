@@ -40,6 +40,7 @@
   } from "$lib/reportSpending";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
+  import { treeInfoLookup } from "$lib/tags";
 
   interface Props {
     filter: ReportFilterState;
@@ -93,10 +94,11 @@
     );
   });
 
-  const items = $derived(breakdown ? barItems(breakdown, labels, onlyRoots) : []);
+  const info = $derived(treeInfoLookup(tagState.tree));
+  const items = $derived(breakdown ? barItems(breakdown, labels, onlyRoots, info) : []);
   const sum = $derived(barsSum(items));
   const showOverlap = $derived(!!breakdown && treesShown(breakdown, onlyRoots) > 1);
-  const stack = $derived(monthly ? stackedData(monthly, labels, { onlyRoots }) : { categories: [], series: [] });
+  const stack = $derived(monthly ? stackedData(monthly, labels, { onlyRoots, info }) : { categories: [], series: [] });
   const isEmpty = $derived(!breakdown || (breakdown.count === 0 && items.length === 0));
   const monthlyEmpty = $derived(!monthly || monthly.count === 0);
 

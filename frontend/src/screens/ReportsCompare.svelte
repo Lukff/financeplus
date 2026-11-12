@@ -19,7 +19,7 @@
     canCompare,
     COMPARE_MAX,
     compareChart,
-    compareColor,
+    compareColors,
     compareIdOfKey,
     existingIds,
     hasOverlap,
@@ -34,6 +34,7 @@
   import { toServiceFilter, type ReportFilterState } from "$lib/reportFilter";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
+  import { treeInfoLookup } from "$lib/tags";
 
   interface Props {
     filter: ReportFilterState;
@@ -83,7 +84,9 @@
     router.replace(withCompare(router.path, next));
   }
 
-  const chart = $derived(data ? compareChart(data, labels) : { categories: [], series: [] });
+  const info = $derived(treeInfoLookup(tagState.tree));
+  const dotColors = $derived(data ? compareColors(data.series.map((s) => s.tagId), info) : []);
+  const chart = $derived(data ? compareChart(data, labels, info) : { categories: [], series: [] });
   const pairs = $derived(data ? pairRows(data, labels, (a, b) => isAncestor(flat, a, b)) : []);
   const sum = $derived(data ? data.series.reduce((acc, s) => acc + s.total, 0) : 0);
   const isEmpty = $derived(!data || data.count === 0);
@@ -163,7 +166,7 @@
                 {@const href = registerHref(s.tagId)}
                 <tr data-testid="compare-row">
                   <th scope="row">
-                    <span class="dot" style:background={compareColor(i)} aria-hidden="true"></span>
+                    <span class="dot" style:background={dotColors[i]} aria-hidden="true"></span>
                     {#if href}
                       <a {href} title={m.reports_compare_open_register({ name: s.name })}>{nameOf(s)}</a>
                     {:else}

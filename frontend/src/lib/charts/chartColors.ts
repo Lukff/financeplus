@@ -27,6 +27,40 @@ export function tagColor(slot: number | null | undefined): string {
   return `var(--tag-${slotFor(slot)})`;
 }
 
+/**
+ * The color of a tag tree on every chart surface (bar, stacked column, legend dot, tooltip): the
+ * slot of the tree, the same as its chip. Ranking decides order only, never color. No slot is neutral.
+ */
+export const tagSlotColor = tagColor;
+
+/**
+ * Tone steps of a slot, as `color-mix` of the slot color with white (lighter) or black (darker). The
+ * mix happens in OKLab, where lightness is linear in the percentage, so every step keeps a known
+ * lightness gap from its neighbours in both themes (the base color is a token that changes per theme).
+ * Index 0 is the slot color itself.
+ */
+export const TONE_STEPS: readonly { with: "white" | "black"; pct: number }[] = [
+  { with: "white", pct: 0 },
+  { with: "white", pct: 45 },
+  { with: "black", pct: 40 },
+  { with: "white", pct: 72 },
+];
+
+/**
+ * A tone of a slot color for the `index`-th of `count` things inside one tree (children of a tag,
+ * several compared tags of one tree). The first is the slot color; the next ones are lighter and
+ * darker steps. Past the last step the tone repeats, so the label must stay as a cue. `count` caps
+ * the index (a lone item is always the slot color).
+ */
+export function tagToneColor(slot: number | null | undefined, index: number, count: number): string {
+  const base = tagSlotColor(slot);
+  if (base === NEUTRAL_COLOR) return base;
+  const i = Math.min(Math.max(0, Math.trunc(index)), Math.max(1, Math.trunc(count)) - 1, TONE_STEPS.length - 1);
+  const step = TONE_STEPS[i];
+  if (step.pct === 0) return base;
+  return `color-mix(in oklab, ${base} ${100 - step.pct}%, ${step.with})`;
+}
+
 /** The soft background and readable ink of a slot, for legends and chips next to a chart. */
 export function tagSoftColors(slot: number | null | undefined): { bg: string; ink: string } {
   if (slot == null || !Number.isFinite(slot) || slot < 1) return { bg: "var(--surface-sunken)", ink: "var(--ink-muted)" };

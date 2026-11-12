@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NEUTRAL_COLOR, tagToneColor } from "./charts/chartColors";
 import {
   barItems,
   barsSum,
@@ -19,6 +20,7 @@ import {
   type TagMonthlyData,
   type TagRowData,
   type TagSeriesData,
+  type TreeInfo,
 } from "./reportSpending";
 
 const tag = (id: number, parentId: number, name: string, hidden = false): FlatTag => ({ id, parentId, name, hidden });
@@ -110,7 +112,20 @@ const row = (tagId: number, name: string, amount: number, over: Partial<TagRowDa
 });
 const none = row(0, "", 0);
 
+// Tag 1 Casa (slot 3, child 2 and 5), tag 4 Lazer (slot 6).
+const info: TreeInfo = (id) => ({ 1: { rootId: 1, slot: 3 }, 2: { rootId: 1, slot: 3 }, 5: { rootId: 1, slot: 3 }, 4: { rootId: 4, slot: 6 } })[id] ?? null;
+
 describe("bars", () => {
+  it("colors root bars by the tree's slot whatever the rank, and the drill by tones of it", () => {
+    const top: TagBreakdownData = { parentId: 0, rows: [row(4, "Lazer", 900), row(1, "Casa", 500)], direct: none, untagged: row(0, "", 10), total: 1410, count: 3 };
+    expect(barItems(top, labels, undefined, info).map((i) => i.color)).toEqual(["var(--tag-6)", "var(--tag-3)", NEUTRAL_COLOR]);
+    expect(barItems(top, labels).map((i) => i.color)).toEqual([NEUTRAL_COLOR, NEUTRAL_COLOR, NEUTRAL_COLOR]); // unknown tags: neutral
+    const node: TagBreakdownData = { parentId: 1, rows: [row(2, "Mercado", 900), row(5, "Contas", 300)], direct: row(1, "Casa", 300), untagged: none, total: 1500, count: 5 };
+    const colors = barItems(node, labels, undefined, info).map((i) => i.color);
+    expect(colors[0]).toBe("var(--tag-3)");
+    expect(new Set(colors).size).toBe(3);
+  });
+
   const top: TagBreakdownData = {
     parentId: 0,
     rows: [row(1, "Casa", 1500, { hasChildren: true }), row(4, "Lazer", 1300, { hidden: true })],
@@ -175,11 +190,22 @@ describe("stacked chart", () => {
       parentId: 1, months, series: [s(2, "Mercado", [100, 0]), s(5, "Contas", [0, 50])],
       direct: s(1, "Casa", [10, 20]), untagged: { ...s(0, "", [0, 0]), count: 0 }, totals: [110, 70], total: 180, count: 4,
     };
-    const { categories, series } = stackedData(data, labels);
+    const { categories, series } = stackedData(data, labels, { info });
     expect(series.map((x) => x.label)).toEqual(["Mercado", "Contas", "Direto em Casa"]);
     expect(categories.map((c) => c.label)).toEqual(["dez/25", "jan/26"]);
     expect(categories[1].values).toEqual({ "tag:2": 0, "tag:5": 50, direct: 20 });
     expect(new Set(series.map((x) => x.color)).size).toBe(3);
+    expect(series[0].color).toBe("var(--tag-3)"); // first child: the parent's slot color, then tones
+    expect(series[1].color).toBe(tagToneColor(3, 1, 3));
+  });
+
+  it("colors root series by the tree's slot, not by rank", () => {
+    const data: TagMonthlyData = {
+      parentId: 0, months: ["2026-01"], series: [s(4, "Lazer", [70]), s(1, "Casa", [50])], direct: { ...s(0, "", [0]), count: 0 },
+      untagged: s(0, "", [3]), totals: [123], total: 123, count: 3,
+    };
+    const { series } = stackedData(data, labels, { info });
+    expect(series.map((x) => x.color)).toEqual(["var(--tag-6)", "var(--tag-3)", NEUTRAL_COLOR]);
   });
 
   it("merges the tail beyond seven series into Outras and adds Sem tags at the top", () => {

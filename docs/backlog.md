@@ -558,14 +558,16 @@ same color everywhere".
   tone of the last step plus the label.
 
 **Acceptance criteria:**
-- [ ] A root tag has the same color in Tags, the register, Orçamento, the Início card, every
+- [x] A root tag has the same color in Tags, the register, Orçamento, the Início card, every
   Relatórios tab and the legends.
-- [ ] `rankColor` is no longer used for root series; a single helper (`tagSlotColor`) is used by the
+- [x] `rankColor` is no longer used for root series; a single helper (`tagSlotColor`) is used by the
   Home card, Gastos (bars and stack) and Comparar tags.
-- [ ] Drill and same-tree comparison use the tone helper, covered by Vitest (steps are distinct
+- [x] Drill and same-tree comparison use the tone helper, covered by Vitest (steps are distinct
   at 2, 3 and 4 children in both themes; the first tone equals the slot color).
-- [ ] Playwright: the color of a root bar equals the chip color of the same tag.
-- [ ] Pomar rule in "Data visualization": "the tag's slot defines its color on every surface".
+- [x] Playwright: the color of a root bar equals the chip color of the same tag.
+- [ ] (left to UX1-S17) Pomar rule in "Data visualization": "the tag's slot defines its color on every surface".
+
+**Shipped 11/11/2026:** `tagSlotColor` and `tagToneColor` in `frontend/src/lib/charts/chartColors.ts`; tones are CSS `color-mix(in oklab, var(--tag-N) …, white|black)` steps (0, 45 % white, 40 % black, 72 % white), so they follow the theme with no JS; "Direto em X" in a drill takes the next tone.
 
 **Out of scope:** changing the palette itself (UX1-S3).
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { tagToneColor } from "../lib/charts/chartColors";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
 import { createReportBackend } from "./reports";
 import type { MockTag } from "./tags";
@@ -95,9 +96,9 @@ describe("reportCompare helpers", () => {
   it("shapes the chart and the pair rows", async () => {
     const c = (await reports.SpendingByTags(range, "expense", [1, 2, 3, 4])) as unknown as TagComparisonData;
     const labels = { hidden: (name: string) => `${name} (oculta)` };
-    const chart = compareChart(c, labels);
+    const chart = compareChart(c, labels, (id) => ({ rootId: id <= 2 ? 1 : id, slot: id <= 2 ? 2 : id }));
     expect(chart.series.map((s) => s.key)).toEqual(["tag:1", "tag:2", "tag:3", "tag:4"]);
-    expect(chart.series.map((s) => s.color)).toEqual(["var(--tag-1)", "var(--tag-2)", "var(--tag-3)", "var(--tag-4)"]);
+    expect(chart.series.map((s) => s.color)).toEqual([tagToneColor(2, 0, 2), tagToneColor(2, 1, 2), "var(--tag-3)", "var(--tag-4)"]);
     expect(chart.categories[0].values["tag:1"]).toBe(1400);
     const rows = pairRows(c, labels, (a, b) => isAncestor(tags, a, b));
     expect(rows.map((r) => r.key)).toEqual(["1-2", "3-4"]); // biggest shared figure first; empty non-nested pairs left out

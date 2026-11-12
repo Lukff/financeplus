@@ -2,7 +2,7 @@
 // breadcrumb, the chart window and the shaping of the service results into chart data. No Svelte
 // here so they are cheap to unit test. Money is integer centavos.
 
-import { NEUTRAL_COLOR, tagColor } from "./charts/chartColors";
+import { NEUTRAL_COLOR, tagSlotColor, tagToneColor } from "./charts/chartColors";
 import type { BarListItem, ChartCategory, ChartSeries } from "./charts/chartData";
 
 /** The tab's state kept in the URL next to the shared filter keys. Defaults are left out. */
@@ -195,10 +195,22 @@ export function tagIdOfKey(key: string): number | null {
 /** Top series that get a slot of their own in the stacked chart; the rest merge into "Outras tags". */
 export const MAX_SERIES = 7;
 
-/** Slot color by position: seven slots, then the neutral color. */
-export const rankColor = (index: number) => (index < MAX_SERIES ? tagColor(index + 1) : NEUTRAL_COLOR);
-/** The color of the "Direto" bucket (the eighth slot); "Sem tags" is neutral. */
-export const DIRECT_COLOR = tagColor(8);
+/**
+ * Where a tag sits in its tree (root id and slot), or null when unknown. Colors come from here, never
+ * from the rank: the ranking decides the order only.
+ */
+export type TreeInfo = (tagId: number) => { rootId: number; slot: number } | null;
+
+/**
+ * The colors of the children of one level. At the top each tree takes its own slot color; inside a
+ * node the children (and "Direto") take tones of the node's slot color, in rank order. An unknown tag
+ * is neutral.
+ */
+function levelColors(parentId: number, ids: readonly number[], extra: number, info: TreeInfo | undefined): string[] {
+  if (parentId === 0) return ids.map((id) => tagSlotColor(info?.(id)?.slot));
+  const slot = info?.(parentId)?.slot;
+  return ids.map((_, i) => tagToneColor(slot, i, ids.length + extra));
+}
 
 export interface Labels {
   direct: (name: string) => string;
@@ -213,11 +225,13 @@ const nameOf = (name: string, hidden: boolean, labels: Labels) => (hidden ? labe
  * The bars of one level: the children ranked, then "Direto em <tag>" (inside a node) or "Sem tags"
  * (at the top) when they have spending. Colors follow the rank, the same as the stacked chart.
  */
-export function barItems(data: TagBreakdownData, labels: Labels, onlyRoots?: readonly number[]): BarListItem[] {
+export function barItems(data: TagBreakdownData, labels: Labels, onlyRoots?: readonly number[], info?: TreeInfo): BarListItem[] {
   const rows = onlyRoots && onlyRoots.length && data.parentId === 0 ? data.rows.filter((r) => onlyRoots.includes(r.tagId)) : data.rows;
-  const items: BarListItem[] = rows.map((r, i) => ({ key: tagKey(r.tagId), label: nameOf(r.name, r.hidden, labels), value: r.amount, color: rankColor(i) }));
-  if (data.parentId !== 0 && data.direct.count > 0) {
-    items.push({ key: DIRECT_KEY, label: labels.direct(data.direct.name), value: data.direct.amount, color: DIRECT_COLOR });
+  const hasDirect = data.parentId !== 0 && data.direct.count > 0;
+  const colors = levelColors(data.parentId, rows.map((r) => r.tagId), hasDirect ? 1 : 0, info);
+  const items: BarListItem[] = rows.map((r, i) => ({ key: tagKey(r.tagId), label: nameOf(r.name, r.hidden, labels), value: r.amount, color: colors[i] }));
+  if (hasDirect) {
+    items.push({ key: DIRECT_KEY, label: labels.direct(data.direct.name), value: data.direct.amount, color: tagToneColor(info?.(data.parentId)?.slot, rows.length, rows.length + 1) });
   }
   if (data.parentId === 0 && data.untagged.count > 0) {
     items.push({ key: UNTAGGED_KEY, label: labels.untagged, value: data.untagged.amount, color: NEUTRAL_COLOR });
@@ -240,7 +254,7 @@ export function treesShown(data: TagBreakdownData, onlyRoots?: readonly number[]
 export function stackedData(
   data: TagMonthlyData,
   labels: Labels,
-  options: { onlyRoots?: readonly number[] } = {},
+  options: { onlyRoots?: readonly number[]; info?: TreeInfo } = {},
 ): { categories: ChartCategory[]; series: ChartSeries[] } {
   const only = options.onlyRoots && options.onlyRoots.length && data.parentId === 0 ? options.onlyRoots : null;
   const kids = only ? data.series.filter((s) => only.includes(s.tagId)) : data.series;
@@ -250,10 +264,13 @@ export function stackedData(
     series.push({ key, label, color });
     values[key] = amounts;
   };
-  kids.slice(0, MAX_SERIES).forEach((s, i) => add(tagKey(s.tagId), nameOf(s.name, s.hidden, labels), rankColor(i), s.amounts));
+  const shown = kids.slice(0, MAX_SERIES);
+  const hasDirect = data.parentId !== 0 && data.direct.count > 0;
+  const colors = levelColors(data.parentId, shown.map((s) => s.tagId), hasDirect ? 1 : 0, options.info);
+  shown.forEach((s, i) => add(tagKey(s.tagId), nameOf(s.name, s.hidden, labels), colors[i], s.amounts));
   const rest = kids.slice(MAX_SERIES);
   if (rest.length) add(OTHERS_KEY, labels.others, NEUTRAL_COLOR, data.months.map((_, i) => rest.reduce((acc, s) => acc + s.amounts[i], 0)));
-  if (data.parentId !== 0 && data.direct.count > 0) add(DIRECT_KEY, labels.direct(data.direct.name), DIRECT_COLOR, data.direct.amounts);
+  if (hasDirect) add(DIRECT_KEY, labels.direct(data.direct.name), tagToneColor(options.info?.(data.parentId)?.slot, shown.length, shown.length + 1), data.direct.amounts);
   if (data.parentId === 0 && data.untagged.count > 0) add(UNTAGGED_KEY, labels.untagged, NEUTRAL_COLOR, data.untagged.amounts);
   const years = new Set(data.months.map((m) => m.slice(0, 4))).size > 1;
   const categories: ChartCategory[] = data.months.map((key, i) => ({

@@ -7,7 +7,10 @@ import {
   seriesColors,
   slotFor,
   tagColor,
+  tagSlotColor,
   tagSoftColors,
+  tagToneColor,
+  TONE_STEPS,
 } from "./chartColors";
 
 describe("slotFor", () => {
@@ -90,5 +93,68 @@ describe("diverging scale", () => {
   it("clamps beyond the range", () => {
     expect(divergingColor(1000, 100)).toBe("var(--div-pos-3)");
     expect(divergingColor(-1000, 100)).toBe("var(--div-neg-3)");
+  });
+});
+
+// --- tag slot and tone colors (UX1-S2) ---------------------------------------------------------
+
+// Slot values of both themes (tokens.css), to check lightness gaps of the tones.
+const LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#0089a3", "#e34948"];
+const DARK = ["#3987e5"];
+
+function oklabL(hex: string): number {
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16)));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+}
+
+/** Lightness of a tone: parses the color-mix the helper returns and mixes in OKLab lightness. */
+function toneLightness(tone: string, base: string): number {
+  const baseL = oklabL(base);
+  if (tone === "var(--tag-1)" || !tone.startsWith("color-mix")) return baseL;
+  const match = /color-mix\(in oklab, var\(--tag-\d\) (\d+)%, (white|black)\)/.exec(tone)!;
+  const keep = Number(match[1]) / 100;
+  return keep * baseL + (1 - keep) * (match[2] === "white" ? 1 : 0);
+}
+
+describe("tagSlotColor", () => {
+  it("is the slot token, neutral without a slot", () => {
+    expect(tagSlotColor(3)).toBe("var(--tag-3)");
+    expect(tagSlotColor(0)).toBe(NEUTRAL_COLOR);
+    expect(tagSlotColor(null)).toBe(NEUTRAL_COLOR);
+  });
+});
+
+describe("tagToneColor", () => {
+  it("makes the first tone the slot color", () => {
+    for (let slot = 1; slot <= 8; slot++) for (const count of [1, 2, 3, 4, 6]) expect(tagToneColor(slot, 0, count)).toBe(tagSlotColor(slot));
+  });
+
+  it.each([2, 3, 4])("gives %i children distinct tones with a lightness gap, in both themes", (count) => {
+    for (const bases of [LIGHT, DARK]) {
+      bases.forEach((base, k) => {
+        const slot = k + 1;
+        const tones = Array.from({ length: count }, (_, i) => tagToneColor(slot, i, count));
+        expect(new Set(tones).size).toBe(count);
+        const ls = tones.map((t) => toneLightness(t.replace(`--tag-${slot}`, "--tag-1"), base)).sort((a, b) => a - b);
+        for (let i = 1; i < ls.length; i++) expect(ls[i] - ls[i - 1]).toBeGreaterThan(0.05);
+      });
+    }
+  });
+
+  it("keeps the last step for more children than steps, and is neutral without a slot", () => {
+    const last = tagToneColor(2, TONE_STEPS.length - 1, 9);
+    expect(tagToneColor(2, 7, 9)).toBe(last);
+    expect(tagToneColor(0, 2, 3)).toBe(NEUTRAL_COLOR);
+  });
+
+  it("clamps the index to the count (a lone item is the slot color)", () => {
+    expect(tagToneColor(5, 3, 1)).toBe(tagSlotColor(5));
   });
 });
