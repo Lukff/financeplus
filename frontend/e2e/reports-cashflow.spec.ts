@@ -81,7 +81,8 @@ test("with nothing planned the projection says so and is labeled as a projection
   await openCash(page);
 
   // One indication only: a single strip, not a badge plus a sentence plus a pill.
-  await expect(page.getByTestId("cashflow-strip")).toContainText("Projeção: não é o saldo real");
+  await expect(page.getByTestId("cashflow-strip")).toContainText("Projeção");
+  await expect(page.getByTestId("cashflow-strip")).toContainText("Não é o saldo real");
   await expect(panel(page).getByText(/Projeção/)).toHaveCount(1);
   await expect(page.getByTestId("cashflow-horizon").getByRole("button", { name: "6 meses" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Nada previsto neste horizonte" })).toBeVisible();

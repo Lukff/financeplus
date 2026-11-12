@@ -136,8 +136,8 @@
       </details>
     {/if}
   </div>
-  <div class="strip" role="note" data-testid="cashflow-strip">
-    <Info class="fp-ico fp-ico--sm" aria-hidden="true" />
+  <div class="fp-strip fp-strip--info" role="note" data-testid="cashflow-strip">
+    <span class="fp-badge fp-badge--info"><Info class="fp-ico fp-ico--sm" aria-hidden="true" />{m.reports_cashflow_projection()}</span>
     <span>{m.reports_cashflow_note()}</span>
   </div>
 
@@ -310,21 +310,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .strip {
-    display: flex;
-    gap: var(--space-2);
-    align-items: flex-start;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    background: var(--info-soft);
-    color: var(--info);
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .strip :global(svg) {
-    flex: none;
-    margin-top: 2px;
   }
   .list {
     position: absolute;

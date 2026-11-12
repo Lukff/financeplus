@@ -37,8 +37,26 @@ body {
    Route.layout and set on the container as data-layout; both share the origin and the width cap. */
 :root {
   --size-content: 1280px;
-  --page-pad: clamp(var(--space-4), 3vw, var(--space-8));
+  /* Pomar: "Telas amplas: margens space-8"; the same margin on every screen and window width. */
+  --page-pad: var(--space-8);
 }
+
+/* Page strip (UX1 proposal "fp-strip", not yet in the vendored Pomar): one place for a page-level
+   notice (projection, queue, divergence), a badge with icon and word followed by one sentence. */
+.fp-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.fp-strip--info { background: var(--info-soft); }
+.fp-strip--warning { background: var(--warning-soft); }
+.fp-strip--negative { background: var(--negative-soft); }
+.fp-strip--forecast { background: var(--forecast-soft); }
 
 .fp-page {
   width: 100%;

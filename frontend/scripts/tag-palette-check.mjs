@@ -9,7 +9,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const file = resolve(dirname(fileURLToPath(import.meta.url)), "../src/lib/design/tokens.json");
-const LIGHT_FILLS = ["#2a78d6", "#e8612c", "#1b9a6c", "#b07d00", "#d4558c", "#8a5a2b", "#0089a3", "#a23c9b"];
+const LIGHT_FILLS = process.env.FILLS ? JSON.parse(process.env.FILLS) : ["#2a78d6", "#e8612c", "#1b9a6c", "#b07d00", "#d4558c", "#8a5a2b", "#0089a3", "#a23c9b"];
 const MIN_FILL = 3, MIN_CHIP = 4.5, MIN_DELTA = 10;
 
 const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -120,6 +120,31 @@ for (const theme of ["light", "dark"]) {
     check(d >= MIN_DELTA, `tag-${i + 1}/tag-${j + 1} ${theme} distance ${d.toFixed(1)}`);
   }
 }
+// Pomar ("Visualização de dados"): each pair of neighbouring slots passes ΔE ≥ 19 in normal vision
+// and ΔE ≥ 8.4 under colour-vision deficiency. Machado et al. (2009) full-severity matrices, in
+// linear RGB.
+const CVD = {
+  protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+  deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+  tritan: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]],
+};
+const simulate = (h, m) => { const c = hex2rgb(h).map(lin); return rgb2hex(m.map((r) => delin(Math.min(1, Math.max(0, r[0] * c[0] + r[1] * c[1] + r[2] * c[2]))))); };
+const MIN_NEIGHBOUR = 19, MIN_NEIGHBOUR_CVD = 8.4;
+let minNb = 99, minNbCvd = 99;
+for (const theme of ["light", "dark"]) {
+  for (let i = 0; i < 7; i++) {
+    const a = slots[i][theme].fill, b = slots[i + 1][theme].fill;
+    const d = de2000(a, b);
+    minNb = Math.min(minNb, d);
+    check(d >= MIN_NEIGHBOUR, `neighbours tag-${i + 1}/tag-${i + 2} ${theme} normal-vision distance ${d.toFixed(1)} < ${MIN_NEIGHBOUR}`);
+    for (const [kind, m] of Object.entries(CVD)) {
+      const dc = de2000(simulate(a, m), simulate(b, m));
+      minNbCvd = Math.min(minNbCvd, dc);
+      check(dc >= MIN_NEIGHBOUR_CVD, `neighbours tag-${i + 1}/tag-${i + 2} ${theme} ${kind} distance ${dc.toFixed(1)} < ${MIN_NEIGHBOUR_CVD}`);
+    }
+  }
+}
+console.log(`\nNeighbours: min normal-vision dE ${minNb.toFixed(1)} (threshold ${MIN_NEIGHBOUR}), min colour-deficient dE ${minNbCvd.toFixed(1)} (threshold ${MIN_NEIGHBOUR_CVD})`);
 console.log(`\nSummary: min fill contrast ${minFill.toFixed(2)}, min chip contrast ${minChip.toFixed(2)}, min slot-slot dE ${minPair.toFixed(1)}, min slot-negative dE ${minNeg.toFixed(1)} (thresholds ${MIN_FILL} / ${MIN_CHIP} / ${MIN_DELTA})`);
 
 if (process.argv.includes("--write")) {

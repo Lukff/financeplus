@@ -611,7 +611,7 @@
           {#if owes}
             <span class="fp-muted">{m.register_owe_now()} <strong class="fp-amount text-amount-lg" data-testid="register-owe-now">{formatBRL(account.balance)}</strong></span>
           {:else}
-            <span class="fp-muted">{m.register_balance()} <strong class="fp-amount">{formatBRL(account.balance)}</strong></span>
+            <span class="fp-muted">{m.register_balance()} <strong class="fp-amount text-amount-lg" data-testid="register-balance">{formatBRL(account.balance)}</strong></span>
           {/if}
           {#if adjustable && hasOpening === false}
             <!-- Inline, next to the balance: a quiet hint that costs the list no room. -->

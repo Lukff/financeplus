@@ -129,7 +129,7 @@
   <button
     bind:this={button}
     type="button"
-    class="fp-iconbtn fp-iconbtn--sm"
+    class={["fp-iconbtn fp-iconbtn--sm", open && "fp-iconbtn--soft"]}
     aria-label={label}
     title={label}
     aria-haspopup="menu"
@@ -162,7 +162,7 @@
           type="button"
           role="menuitem"
           tabindex="-1"
-          class={["item", item.tone === "negative" && "negative"]}
+          class={["fp-option item", item.tone === "negative" && "negative"]}
           aria-label={item.ariaLabel}
           onclick={() => select(item)}
         >
@@ -192,22 +192,15 @@
     overflow: visible;
     color: var(--ink);
   }
+  /* The item is the Pomar's .fp-option (list item of a popover); only the button reset is local. */
   .item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     width: 100%;
-    padding: 8px 10px;
     border: 0;
-    border-radius: var(--radius-md);
     background: transparent;
     color: var(--ink);
-    font: inherit;
-    font-size: 13px;
+    font-family: inherit;
     text-align: left;
-    cursor: pointer;
   }
-  .item:hover,
   .item:focus-visible {
     background: var(--surface-hover);
   }

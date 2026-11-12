@@ -640,7 +640,7 @@ empty, and the cards of Tags and Configurações are narrow and glued to the lef
 - [x] The existing screens keep their content; no screen-specific margins remain.
 - [ ] (left to UX1-S17) Pomar: `fp-page`, `size-content` and the two layouts documented.
 
-**Shipped 11/11/2026:** `<main>` owns the padding (`--page-pad`, `clamp(space-4, 3vw, space-8)`) and wraps every screen in `.fp-page` (`data-layout` from `Route.layout`, `max-width: var(--size-content)` = 1280 px, defined in `app.css`); titles are `fp-page-title`. *Deviation from the proposal:* `wide` pages are left-aligned like `work` ones, not centered, because a centered column would move the `h1` away from the shared position; both layouts share the 1280 px cap, which also gives the register and the review a readable line on a 2560 px window. The register and card statement back buttons moved to the right-hand actions so the title keeps its x. The import review has no "Hora" column, so only the register changed. `Sync`, `SyncChoice` and the dev screens keep their narrow blocks.
+**Shipped 11/11/2026:** `<main>` owns the padding (`--page-pad` = `space-8`, as the Pomar asks; first shipped as a clamp and corrected the same day) and wraps every screen in `.fp-page` (`data-layout` from `Route.layout`, `max-width: var(--size-content)` = 1280 px, defined in `app.css`); titles are `fp-page-title`. *Deviation from the proposal:* `wide` pages are left-aligned like `work` ones, not centered, because a centered column would move the `h1` away from the shared position; both layouts share the 1280 px cap, which also gives the register and the review a readable line on a 2560 px window. The register and card statement back buttons moved to the right-hand actions so the title keeps its x. The import review has no "Hora" column, so only the register changed. `Sync`, `SyncChoice` and the dev screens keep their narrow blocks.
 
 **Out of scope:** the sidebar (UX1-S14).
 
@@ -877,7 +877,7 @@ badge, a sentence and a pill; the net worth axis starts at 0 and flattens a 26k 
 - [x] Specs for Patrimônio and Caixa updated; shared filter spec still passes.
 - [ ] (left to UX1-S17) Pomar: `fp-seg`, `fp-strip` and "one control per decision".
 
-**Shipped 11/11/2026:** the shared period gains "Últimos 24 meses" and "Tudo", offered only on Patrimônio (saved filter sets cannot hold them, like a custom range); an old `meses` link (6, 12, 24, `todos`) maps onto that period when no `periodo`/`de`/`ate` is given; the net worth y axis follows the data with 15 % padding (`LineChart` `zeroBased={false}`); `.fp-segment` buttons never wrap (override in `app.css`, the vendored snapshot is unchanged); the strip is a local style with the `info` tokens until the Pomar has `fp-strip`.
+**Shipped 11/11/2026:** the shared period gains "Últimos 24 meses" and "Tudo", offered only on Patrimônio (saved filter sets cannot hold them, like a custom range); an old `meses` link (6, 12, 24, `todos`) maps onto that period when no `periodo`/`de`/`ate` is given; the net worth y axis follows the data with 15 % padding (`LineChart` `zeroBased={false}`); `.fp-segment` buttons never wrap (override in `app.css`, the vendored snapshot is unchanged); the strip is the app-level `fp-strip` (variants info, warning, negative, forecast) with an `fp-badge--info` "Projeção" and one sentence, as the review canvas proposes, until the Pomar has it.
 
 **Depends on:** none (UX1-S4 helps with spacing).
 

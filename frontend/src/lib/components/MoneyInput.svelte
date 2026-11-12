@@ -40,7 +40,7 @@
 
 <div class="fp-field money">
   <label class="fp-label" for={id}>{label}</label>
-  <div class={["fp-control", error && "fp-control--error", size === "lg" && "money-lg"]} data-tone={tone} data-size={size}>
+  <div class={["fp-control", error && "fp-control--error", size === "lg" && "fp-money money-lg"]} data-tone={tone} data-size={size}>
     <span class="fp-affix" aria-hidden="true">{tone === "negative" ? "−R$" : "R$"}</span>
     <input
       {id}
@@ -72,12 +72,9 @@
     color: var(--ink-muted);
     font-weight: 700;
   }
-  /* Main amount of a dialog: the number is the subject (30 px, text-amount-lg on the input). */
-  .money-lg {
-    height: 52px;
-    border-radius: var(--radius-lg);
-  }
-  /* Same values as .text-amount-lg; the class alone loses to .fp-input in the vendored bundle. */
+  /* Main amount of a dialog: the Pomar's .fp-money field (52 px, radius-lg) with the number at
+     text-amount-lg (30 px), as the UX1 proposal "campo de valor" asks. .fp-money sets 24 px on the
+     input and the class alone loses to it, so the text-amount-lg values are repeated here. */
   .money-lg .fp-input.text-amount-lg {
     font-size: 30px;
     line-height: 36px;
