@@ -2,16 +2,17 @@
   "name": "frontend",
   "private": true,
   "version": "0.0.0",
+  "packageManager": "pnpm@12.4.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build:dev": "vite build --minify false --mode development",
     "build": "vite build --mode production",
     "preview": "vite preview",
-    "check": "npm run i18n:compile && svelte-check --tsconfig ./tsconfig.json",
+    "check": "pnpm run i18n:compile && svelte-check --tsconfig ./tsconfig.json",
     "design:tokens": "node scripts/design-tokens.mjs",
     "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
-    "test": "npm run i18n:compile && vitest run",
+    "test": "pnpm run i18n:compile && vitest run",
     "e2e": "playwright test"
   },
   "dependencies": {

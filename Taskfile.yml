@@ -3,7 +3,7 @@ version: '3'
 vars:
   APP_NAME: "financeplus"
   BIN_DIR: "bin"
-  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
+  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "pnpm"}}'
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
   # Target OS for build/package/run. Defaults to the host OS, and is overridden
   # by `wails3 build GOOS=...` (or the GOOS env var) for cross-compilation. The
@@ -41,7 +41,7 @@ tasks:
     summary: Runs the Go and frontend unit tests
     cmds:
       - go test ./...
-      - npm --prefix frontend test
+      - pnpm --dir frontend test
 
   vet:
     summary: Runs go vet
@@ -52,17 +52,17 @@ tasks:
     summary: Type-checks the frontend (svelte-check), after generating the Wails bindings it imports
     cmds:
       - task: common:generate:bindings
-      - npm --prefix frontend run check
+      - pnpm --dir frontend run check
 
   e2e:
     summary: Runs the Playwright tests on the Vite dev server with mock bindings (no Go, no window)
     cmds:
-      - npm --prefix frontend run e2e
+      - pnpm --dir frontend run e2e
 
   design:tokens:
     summary: Regenerates frontend/src/lib/design/tokens.css from tokens.json
     cmds:
-      - npm --prefix frontend run design:tokens
+      - pnpm --dir frontend run design:tokens
 
   setup:docker:
     summary: Builds Docker image for cross-compilation (~800MB download)

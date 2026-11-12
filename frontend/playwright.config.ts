@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 // The frontend runs on the Vite dev server with in-memory mock bindings (VITE_MOCK_BINDINGS=1):
-// no Go, no window. Tests use Playwright's bundled Chromium (`npx playwright install chromium`).
+// no Go, no window. Tests use Playwright's bundled Chromium (`pnpm exec playwright install chromium`).
 // Do NOT default to the installed Edge or Chrome on Windows: every launch of a full branded browser
 // with a fresh profile makes a failed Windows logon (its blank-password check), and parallel runs
 // hit the account lockout threshold and lock the user out of the machine.
@@ -27,7 +27,7 @@ export default defineConfig({
     trace: (process.env.PW_TRACE as "off" | "on" | "retain-on-failure" | "on-first-retry" | undefined) || "off",
   },
   webServer: {
-    command: `npx vite --port ${port} --strictPort`,
+    command: `pnpm exec vite --port ${port} --strictPort`,
     env: { VITE_MOCK_BINDINGS: "1", WAILS_VITE_PORT: String(port) },
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
