@@ -21,6 +21,29 @@ body {
   outline: none;
 }
 
+/* Native <select> lists: the closed control is transparent (.fp-input), so the option list inherited a
+   transparent background and light text on a light popup in the dark theme. Paint the options from
+   the tokens, and keep the native widgets (popup, scrollbars, date pickers) on the active theme. */
+:root {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+  }
+}
+select option,
+select optgroup {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+select option:disabled {
+  color: var(--ink-muted);
+}
+
 /* Segmented buttons never wrap their text: each keeps its natural width (UX1-S12). The vendored
    .fp-segment balances text across lines; this app-level override turns that off. */
 .fp-segment > button {
@@ -61,6 +84,9 @@ body {
 .fp-page {
   width: 100%;
   max-width: var(--size-content);
+  /* Centered in the main area (the sidebar is not part of it): the title sits in the same place on
+     every screen at a given window width. */
+  margin-inline: auto;
 }
 
 /* The title row: the title always sits at the top-left of the page, whatever the row holds

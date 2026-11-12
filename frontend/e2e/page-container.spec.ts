@@ -52,6 +52,17 @@ for (const width of WIDTHS) {
   });
 }
 
+test("the page is centered in the main area, so the margins match on both sides", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await openLedger(page);
+  const margins = await page.locator(".fp-page").evaluate((el) => {
+    const main = el.closest("main")!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { left: r.left - main.left, right: main.right - r.right };
+  });
+  expect(Math.abs(margins.left - margins.right)).toBeLessThanOrEqual(1);
+});
+
 test("the work screens keep a readable line length on a 2560px window", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1000 });
   await openLedger(page);

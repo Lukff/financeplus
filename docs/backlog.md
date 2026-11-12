@@ -1054,6 +1054,24 @@ acceptance criteria did not already add them:
 
 ---
 
+### UX1-S18: Follow-ups from the user's review of 12/11/2026 (to detail before starting)
+
+Observed by the user in the real window; each needs a design decision first (proposal, then confirm):
+- [ ] **"Alterações não enviadas" is in a bad place:** the sync status sits under the livro button at the
+  top of the sidebar, small and easy to miss or misread. Decide where the sync state lives (sidebar foot next
+  to "Recolher", a `SyncStatus` chip in the page header, or the livro menu) and what it says and links to.
+- [ ] **Expand charts:** let a chart open larger (a full-width or dialog view, with the table) from Início
+  and Relatórios cards. Decide the gesture (button in the card header, click on the title) and whether the
+  expanded view keeps the filters.
+- [ ] **A subtler "Recolher":** the collapse control at the sidebar foot uses text and weight it does not need.
+  Proposal: an icon-only button (Lucide `panel-left-close` / `panel-left-open`) with `aria-label`, a tooltip
+  and the Ctrl+B hint, aligned with the foot items; check the rail.
+- [ ] **Layout width toggle:** the content is capped at `size-content` and centered on wider windows (done
+  12/11/2026); add a preference to switch between "centralizado" and "largura total" (content to the edges, to
+  use a wide screen), stored per machine like the theme, in Configurações and maybe as a header button.
+
+---
+
 ### UX1 definition of done
 
 The 17 findings of the 11/11/2026 review are closed or consciously dropped (each dropped one

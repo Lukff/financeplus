@@ -349,16 +349,20 @@
   </div>
 
   {#if showTags}
-    <label class="switch">
-      <input
-        type="checkbox"
-        class="fp-switch"
-        role="switch"
-        checked={filter.includeUntagged}
-        onchange={(e) => onchange({ ...filter, includeUntagged: e.currentTarget.checked })}
-      />
-      {m.reports_untagged_label()}
-    </label>
+    <!-- The invisible label keeps the switch on the same row as the controls of the other fields. -->
+    <div class="fp-field">
+      <span class="fp-label" aria-hidden="true">&nbsp;</span>
+      <label class="switch">
+        <input
+          type="checkbox"
+          class="fp-switch"
+          role="switch"
+          checked={filter.includeUntagged}
+          onchange={(e) => onchange({ ...filter, includeUntagged: e.currentTarget.checked })}
+        />
+        {m.reports_untagged_label()}
+      </label>
+    </div>
   {/if}
 
   <div class="fp-field sets">
@@ -460,17 +464,23 @@
 />
 
 <style>
+  /* Every field is label-over-control: the labels share one line at the top and every control has the
+     same height, so the controls share one line too (a hint under a field only makes that field taller). */
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: var(--space-3);
+  }
+  .bar :global(.fp-control--sm) {
+    height: var(--size-control);
   }
   .select {
     cursor: pointer;
     appearance: auto;
   }
   .tags {
+    align-self: flex-start;
     min-width: 220px;
     flex: 1 1 220px;
     max-width: 360px;
@@ -483,6 +493,12 @@
     position: relative;
   }
   .summary {
+    box-sizing: border-box;
+    height: var(--size-control);
+    padding: 0 12px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -526,7 +542,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    height: 34px;
+    height: var(--size-control);
     font-size: 13px;
     cursor: pointer;
   }

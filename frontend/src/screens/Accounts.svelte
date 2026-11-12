@@ -152,28 +152,30 @@
                         data-testid="account-queue-{account.id}"
                       >{m.accounts_to_review({ count: String(reviewState.byAccount[account.id]) })}</a>
                     {/if}
-                    {#if note(account)}<small class="fp-muted">{note(account)}</small>{/if}
-                    {#if canAdjustOpening(account)}
-                      <Button
-                        variant="ghost"
+                    <span class="end">
+                      {#if canAdjustOpening(account)}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          class="adjust"
+                          icon={Scale}
+                          aria-label={m.opening_adjust_aria({ name: account.name })}
+                          onclick={() => startOpening(account)}
+                        >
+                          {m.opening_adjust()}
+                        </Button>
+                      {/if}
+                      {#if note(account)}<small class="fp-muted note">{note(account)}</small>{/if}
+                      <span class={["fp-amount", "amount", account.placeholder && "fp-muted"]}>
+                        {formatBRL(account.placeholder ? account.total : account.balance)}
+                      </span>
+                      <IconButton
+                        icon={Pencil}
                         size="sm"
-                        class="adjust"
-                        icon={Scale}
-                        aria-label={m.opening_adjust_aria({ name: account.name })}
-                        onclick={() => startOpening(account)}
-                      >
-                        {m.opening_adjust()}
-                      </Button>
-                    {/if}
-                    <span class={["fp-amount", account.placeholder && "fp-muted"]}>
-                      {formatBRL(account.placeholder ? account.total : account.balance)}
+                        label={m.accounts_edit_aria({ name: account.name })}
+                        onclick={() => startEdit(account)}
+                      />
                     </span>
-                    <IconButton
-                      icon={Pencil}
-                      size="sm"
-                      label={m.accounts_edit_aria({ name: account.name })}
-                      onclick={() => startEdit(account)}
-                    />
                   </li>
                 {/each}
               </ul>
@@ -205,10 +207,12 @@
   .cards {
     display: grid;
     gap: var(--space-4);
-    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(540px, 100%), 1fr));
     align-items: start;
   }
   .head {
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
     font-size: 13px;
     padding: 0 6px var(--space-2);
     align-items: baseline;
@@ -246,8 +250,24 @@
     }
   }
   .list :global(.fp-acc) {
-    /* In a narrow window the row may still wrap rather than run past the edge. */
+    /* In a narrow window the row may still wrap (the amount and the edit button wrap together, they are one block). */
     flex-wrap: wrap;
+  }
+  /* Caption + amount stay together at the right edge, the caption right next to the amount (Pomar:
+     liabilities show the owed amount without sign and a muted word that gives the sense). */
+  .end {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+  .amount {
+    min-width: 6.5rem;
+    text-align: right;
   }
   .list :global(.fp-acc-name) {
     /* The name gives way first (it truncates), so the actions stay on the row. */
@@ -255,6 +275,10 @@
     min-width: 6rem;
   }
   .link {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: inherit;
     text-decoration: none;
   }

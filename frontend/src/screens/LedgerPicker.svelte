@@ -517,7 +517,9 @@
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-start;
+    gap: var(--space-3);
   }
   .center {
     display: flex;

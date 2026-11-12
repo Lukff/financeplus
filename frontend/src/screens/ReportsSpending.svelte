@@ -301,11 +301,15 @@
     font-weight: 700;
     padding: 2px 4px;
   }
+  /* Label over the chips, like every other field: the chips sit on the controls' line. */
   .trees {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: 6px var(--space-2);
+  }
+  .trees > .fp-label {
+    flex: 1 1 100%;
   }
   .tree {
     cursor: pointer;

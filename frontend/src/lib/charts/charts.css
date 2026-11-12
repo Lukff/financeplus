@@ -46,10 +46,25 @@
   stroke: var(--viz-axis);
 }
 
-/* Bars: flat, no outline */
+/* Bars: flat, no outline, also while hovered, pressed or highlighted. */
 .fp-chart .lc-bars-bar,
-.fp-chart .lc-bar {
+.fp-chart .lc-bar,
+.fp-chart .lc-bar:hover,
+.fp-chart .lc-highlight-area,
+.fp-chart .lc-highlight-bar,
+.fp-chart .lc-highlight-shadow {
   stroke: none;
+}
+/* No browser outline on the drawing or on anything inside the frame while the pointer works it: the
+   keyboard ring is drawn by the frame on :focus-visible only (ChartFrame.svelte). */
+.fp-chart svg,
+.fp-chart svg *,
+.fp-chart .lc-tooltip-context,
+.fp-chart .lc-tooltip-context * {
+  outline: none;
+}
+.fp-chart:focus:not(:focus-visible) {
+  outline: none;
 }
 .fp-chart .lc-highlight-area,
 .fp-chart .lc-highlight-bar {
