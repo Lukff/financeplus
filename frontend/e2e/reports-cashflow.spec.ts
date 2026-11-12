@@ -32,7 +32,7 @@ async function createCard(page: Page, name: string) {
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
   await page.getByRole("button", { name: "Cartão de crédito" }).click();
-  await page.getByLabel("Nome da conta").fill(name);
+  await page.getByLabel("Nome", { exact: true }).fill(name);
   await page.getByLabel("Fecha dia").selectOption("10");
   await page.getByLabel("Vence dia").selectOption("17");
   await page.getByRole("button", { name: "Criar conta" }).click();
@@ -135,9 +135,15 @@ test("a forecast without an amount is listed apart and links to the schedule", a
 
   const pending = page.getByTestId("cashflow-pending");
   await expect(pending).toContainText("Fora da projeção");
-  await expect(pending.getByTestId("cashflow-pending-item").first()).toContainText("sem valor definido");
+  // Six monthly occurrences are one row with the count and the date range, and one link.
+  const items = pending.getByTestId("cashflow-pending-item");
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText("Conta de luz");
+  await expect(items.first()).toContainText(/6 ocorrências sem valor definido, de 25\/04\/2026 a 25\/09\/2026/);
+  await expect(pending).toContainText("Fora da projeção (1)");
+  await expect(pending.getByRole("link")).toHaveCount(1);
   await expect(page.getByTestId("cashflow-event")).toHaveCount(0);
-  await pending.getByRole("link", { name: /^Resolver/ }).first().click();
+  await pending.getByRole("link", { name: "Definir valor de Conta de luz" }).click();
   await expect(page).toHaveURL(/#\/agendados/);
 });
 
@@ -150,6 +156,9 @@ test("a card that was never paid asks which account pays it, once, and then coun
 
   const ask = page.getByTestId(/cashflow-payer-/);
   await expect(ask).toContainText("De qual conta você paga a fatura?");
+  // The question is a row of the list, below the summary numbers.
+  const summaryBox = (await page.getByTestId("cashflow-summary").boundingBox())!;
+  expect((await ask.boundingBox())!.y).toBeGreaterThan(summaryBox.y + summaryBox.height - 1);
   await expect(page.getByTestId("cashflow-event")).toHaveCount(0);
   await ask.getByLabel("Conta que paga Visa").selectOption({ label: "Nubank" });
 

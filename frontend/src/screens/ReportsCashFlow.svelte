@@ -26,6 +26,7 @@
     cashFlowPath,
     defaultHorizon,
     eventLink,
+    groupPending,
     horizonOptions,
     parseHorizon,
     payersList,
@@ -33,6 +34,7 @@
     toggleAccount,
     type CashFlowResult,
     type Horizon,
+    type PendingGroup,
   } from "$lib/cashFlow";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
@@ -102,13 +104,18 @@
   const otherPayer = $derived((result?.cards ?? []).filter((c) => c.payerAccountId && !c.payerSelected && !c.cycleMissing));
   const noCycle = $derived((result?.cards ?? []).filter((c) => c.cycleMissing));
 
-  const pendingText = (p: NonNullable<typeof result>["pending"][number]) =>
-    p.kind === "no_amount"
-      ? m.reports_cashflow_pending_no_amount()
-      : p.kind === "overdue"
-        ? m.reports_cashflow_pending_overdue({ date: formatDate(p.date) })
-        : m.reports_cashflow_pending_statement({ date: formatDate(p.date), amount: formatBRL(p.amount ?? 0) });
-  const pendingName = (p: NonNullable<typeof result>["pending"][number]) => (p.kind === "statement_overdue" ? m.reports_cashflow_statement({ card: p.accountName }) : p.description);
+  const groups = $derived(groupPending(result?.pending ?? []));
+  const groupName = (g: PendingGroup) => (g.kind === "statement_overdue" ? m.reports_cashflow_statement({ card: g.name }) : g.name);
+  function groupText(g: PendingGroup): string {
+    const p = g.first;
+    if (g.count > 1) {
+      const range = { count: g.count, from: formatDate(g.from), to: formatDate(g.to) };
+      return g.kind === "overdue" ? m.reports_cashflow_pending_overdue_many(range) : m.reports_cashflow_pending_no_amount_many(range);
+    }
+    if (g.kind === "no_amount") return m.reports_cashflow_pending_no_amount();
+    if (g.kind === "overdue") return m.reports_cashflow_pending_overdue({ date: formatDate(p.date) });
+    return m.reports_cashflow_pending_statement({ date: formatDate(p.date), amount: formatBRL(p.amount ?? 0) });
+  }
 </script>
 
 <div class="wrap" data-testid="cashflow">
@@ -146,20 +153,6 @@
   {:else if result && result.accounts.length === 0 && !loading}
     <EmptyState icon={Banknote} title={m.reports_cashflow_no_accounts_title()} text={m.reports_cashflow_no_accounts_text()} />
   {:else}
-    {#each needPayer as card (card.accountId)}
-      <div class="fp-card payer" data-testid="cashflow-payer-{card.accountId}">
-        <h3 class="fp-card-title">{m.reports_cashflow_payer_title()}</h3>
-        <p class="fp-muted">{m.reports_cashflow_payer_text({ card: card.name })}</p>
-        <label class="fp-label" for="payer-{card.accountId}">{m.reports_cashflow_payer_label({ card: card.name })}</label>
-        <select id="payer-{card.accountId}" class="fp-input" onchange={(e) => choosePayer(card.accountId, Number(e.currentTarget.value))}>
-          <option value="0">{m.reports_cashflow_payer_choose()}</option>
-          {#each result?.accounts ?? [] as account (account.id)}
-            <option value={account.id}>{account.name}</option>
-          {/each}
-        </select>
-      </div>
-    {/each}
-
     {#if result && !loading && result.firstNegativeDate}
       <div class="warning" role="alert" data-testid="cashflow-warning">
         <TriangleAlert class="fp-ico" aria-hidden="true" />
@@ -171,22 +164,6 @@
           })}
         </span>
       </div>
-    {/if}
-
-    {#if result && !loading && result.pending.length}
-      <section class="fp-card pending" aria-labelledby="cashflow-pending-title" data-testid="cashflow-pending">
-        <h3 class="fp-card-title" id="cashflow-pending-title">{m.reports_cashflow_pending_title({ count: result.pending.length })}</h3>
-        <p class="fp-muted">{m.reports_cashflow_pending_text()}</p>
-        <ul>
-          {#each result.pending as p (`${p.kind}-${p.transactionId}-${p.cardAccountId}-${p.month}`)}
-            <li data-testid="cashflow-pending-item">
-              <span class="what">{pendingName(p)}</span>
-              <span class="fp-muted">{pendingText(p)}</span>
-              <a class="link" href={`#${pendingLink(p)}`} aria-label={m.reports_cashflow_pending_fix_label({ name: pendingName(p) })}>{m.reports_cashflow_pending_fix()}</a>
-            </li>
-          {/each}
-        </ul>
-      </section>
     {/if}
 
     {#if result && !loading}
@@ -204,6 +181,48 @@
           <span class={["fp-amount fp-amount--lg", endBalance < 0 && "neg"]} data-testid="cashflow-end">{formatBRL(endBalance)}</span>
         </div>
       </div>
+    {/if}
+
+    {#if result && !loading && (groups.length || needPayer.length)}
+      <section class="fp-card pending" aria-labelledby="cashflow-pending-title" data-testid="cashflow-pending">
+        <h3 class="fp-card-title" id="cashflow-pending-title">{m.reports_cashflow_pending_title({ count: groups.length + needPayer.length })}</h3>
+        <p class="fp-muted">{m.reports_cashflow_pending_text()}</p>
+        <ul>
+          {#each groups as g (g.key)}
+            <li data-testid="cashflow-pending-item">
+              <span class={["fp-badge", g.kind === "no_amount" ? "fp-badge--dashed fp-badge--warning" : "fp-badge--warning"]}>
+                {g.kind === "no_amount" ? m.reports_cashflow_pending_badge_no_amount() : m.reports_cashflow_pending_badge_late()}
+              </span>
+              <span class="what">{groupName(g)}</span>
+              <span class="fp-muted grow">{groupText(g)}</span>
+              <a
+                class="fp-btn fp-btn--secondary fp-btn--sm"
+                href={`#${pendingLink(g.first)}`}
+                aria-label={g.kind === "no_amount" ? m.reports_cashflow_pending_define_label({ name: groupName(g) }) : m.reports_cashflow_pending_fix_label({ name: groupName(g) })}
+              >
+                {g.kind === "no_amount" ? m.reports_cashflow_pending_define() : m.reports_cashflow_pending_fix()}
+              </a>
+            </li>
+          {/each}
+          {#each needPayer as card (card.accountId)}
+            <li data-testid="cashflow-payer-{card.accountId}">
+              <span class="fp-badge fp-badge--info">{m.reports_cashflow_pending_badge_question()}</span>
+              <span class="what">{card.name}</span>
+              <span class="fp-muted grow">{m.reports_cashflow_payer_text()}</span>
+              <select
+                class="fp-input fp-control--sm payer-select"
+                aria-label={m.reports_cashflow_payer_label({ card: card.name })}
+                onchange={(e) => choosePayer(card.accountId, Number(e.currentTarget.value))}
+              >
+                <option value="0">{m.reports_cashflow_payer_choose()}</option>
+                {#each result?.accounts ?? [] as account (account.id)}
+                  <option value={account.id}>{account.name}</option>
+                {/each}
+              </select>
+            </li>
+          {/each}
+        </ul>
+      </section>
     {/if}
 
     <ChartCard
@@ -344,17 +363,20 @@
   .pending li {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: var(--space-1) var(--space-3);
+  }
+  .grow {
+    flex: 1 1 240px;
+  }
+  .payer-select {
+    min-width: 190px;
+  }
+  .pending a.fp-btn {
+    text-decoration: none;
   }
   .what {
     font-weight: 700;
-  }
-  .payer {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    max-width: 420px;
   }
   .summary {
     display: flex;

@@ -147,6 +147,44 @@ export function pendingLink(p: CashFlowPending): string {
   return registerPath(p.accountId);
 }
 
+/** One row of "Fora da projeção": what repeats under one schedule is a single item. */
+export interface PendingGroup {
+  key: string;
+  kind: CashFlowPending["kind"];
+  name: string; // the schedule or entry (the card, for a statement)
+  count: number;
+  from: string; // earliest date of the group
+  to: string; // latest date of the group
+  first: CashFlowPending; // the earliest item: its link and its texts
+}
+
+/**
+ * Groups the pending items by what has to be fixed: occurrences of one schedule with the same
+ * problem are one row (the fix is the schedule, not each occurrence); anything else stays alone.
+ * Order of first appearance is kept.
+ */
+export function groupPending(items: CashFlowPending[]): PendingGroup[] {
+  const groups = new Map<string, PendingGroup>();
+  for (const p of items) {
+    const name = p.kind === "statement_overdue" ? p.accountName : p.description;
+    const key = p.scheduleId
+      ? `${p.kind}-schedule-${p.scheduleId}`
+      : `${p.kind}-${p.transactionId}-${p.cardAccountId}-${p.month}-${p.installmentPlanId}-${p.accountId}`;
+    const found = groups.get(key);
+    if (!found) {
+      groups.set(key, { key, kind: p.kind, name, count: 1, from: p.date, to: p.date, first: p });
+      continue;
+    }
+    found.count += 1;
+    if (p.date < found.from) {
+      found.from = p.date;
+      found.first = p;
+    }
+    if (p.date > found.to) found.to = p.date;
+  }
+  return [...groups.values()];
+}
+
 /** Where an event comes from: the statement of a card, or the entry's account. */
 export function eventLink(e: CashFlowEvent): string {
   if (e.kind === "statement") return statementsPath(e.cardAccountId);
