@@ -64,6 +64,9 @@
     annotations,
     props: {
       yAxis: { format: formatAxisReaisValue, ticks: 4 },
+      // One label per data point (cash flow has dozens) would print on top of each other: keep the
+      // first and last and drop the ones that would overlap.
+      xAxis: { tickOcclusion: { padding: 16, priority: "start-end" as const } },
       spline: step ? { curve: stepAfter } : undefined,
       area: step ? { curve: stepAfter } : undefined,
     },

@@ -315,7 +315,11 @@
   .monthname {
     min-width: 11ch;
     text-align: center;
-    text-transform: capitalize;
+    display: inline-block;
+  }
+  /* Only the first letter: `capitalize` would also turn "de" into "De" ("Novembro De 2026"). */
+  .monthname::first-letter {
+    text-transform: uppercase;
   }
   .monthinput {
     width: auto;
@@ -323,7 +327,26 @@
   }
   .list {
     padding: 0;
-    --cols: minmax(0, 1fr) minmax(0, 2fr) minmax(150px, auto);
+    /* The actions column has a fixed width: every row is its own grid, so an `auto` column would
+       shrink on a row without "Mudar só neste mês" (an exception) and shift the progress column. */
+    --cols: minmax(0, 1fr) minmax(0, 2fr) 320px;
+  }
+  /* A budget row stacks several lines (figures, bar, what is left, forecast), so it grows with its
+     content instead of keeping the fixed row height and the clipped, single-line cells of .fp-tr. */
+  .fp-tr--body {
+    height: auto;
+    min-height: var(--size-row);
+    padding-block: var(--space-2);
+    align-items: start;
+  }
+  .tagcell,
+  .progress,
+  .actions {
+    overflow: visible;
+    white-space: normal;
+  }
+  .actions {
+    align-self: center;
   }
   .summary {
     display: flex;

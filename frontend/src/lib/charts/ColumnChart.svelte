@@ -73,6 +73,9 @@
     grid={{ x: false }}
     props={{
       yAxis: { format: formatAxisReaisValue, ticks: 4 },
+      // With 12 or 24 months the labels ("dez/2025") are wider than their column and print on top of
+      // each other: keep the first and last and drop the ones that would overlap.
+      xAxis: { tickOcclusion: { padding: 16, priority: "start-end" } },
       bars: { radius: 4 },
     }}
     onBarClick={(_e: MouseEvent, detail: any) => onselect?.({ key: String(detail.data.key), seriesKey: detail.series?.key })}
