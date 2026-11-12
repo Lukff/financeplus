@@ -178,7 +178,7 @@
   const layout = $derived(route?.id === "plan" && tabParam(router.path) === "orcamento" ? "wide" : (route?.layout ?? "wide"));
   const registerId = $derived(accountIdFromPath(router.path));
   const registerLink = $derived(registerLinkFromPath(router.path));
-  const showDev = $derived(import.meta.env.DEV && router.path === "/dev/componentes");
+  const showDev = $derived((import.meta.env.DEV || __MOCK_BINDINGS__) && router.path === "/dev/componentes");
 
   async function switchLedger() {
     try {

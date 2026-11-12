@@ -222,7 +222,7 @@ test("a reconciled line asks for an explicit confirmation before a batch delete"
 test("with 10,000 entries, select all filtered totals every row and one batch edit applies to all", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await page.evaluate(async () => {
-    const { AccountService, EntryService } = await import("/src/mocks/services.ts");
+    const { AccountService, EntryService } = (window as unknown as { __mocks: typeof import("../src/mocks/services") }).__mocks;
     const accounts = await AccountService.List();
     const bank = accounts.find((a: { name: string }) => a.name === "Nubank");
     for (let i = 0; i < 10_000; i++) {

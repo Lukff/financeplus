@@ -196,6 +196,9 @@ export const { service: BudgetService } = createBudgetBackend({
 };
 export const { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, ReconcileService, RegisterService, ReportService, ReviewService, RuleService, TagService, TransactionService } = backend;
 
+// Hook for E2E specs (the built mock app has no /src/ modules to import): same instances the app uses.
+(globalThis as { __mocks?: unknown }).__mocks = { AccountService, EntryService };
+
 export const AppService = {
   Version: () => ok("mock"),
   /** Counts the quits so a test can tell the app was asked to end. */

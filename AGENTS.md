@@ -123,7 +123,7 @@ docs/
   the integrity check.
 - Importers tested against anonymized fixtures in `testdata/importers/<source>/`.
 - Recurrence rules: port the `finances-core` scheduler test catalog before implementing.
-- Frontend E2E with Playwright on the Vite dev server with **mocked bindings**.
+- Frontend E2E with Playwright on a **mock build** (`VITE_MOCK_BINDINGS=1`, built into `frontend/.e2e-dist` and served by `vite preview`); `E2E_DEV=1` runs it on the Vite dev server instead, for debugging.
 - E2E runs on Playwright's **bundled Chromium** (`pnpm exec playwright install chromium` once). Never
   switch it to the installed Edge or Chrome (`channel: "msedge"`/`"chrome"`): on Windows each launch
   of a branded browser with a fresh profile counts as a failed logon, and a parallel run locks the
@@ -138,7 +138,7 @@ go test ./...       # Go tests
 go vet ./...        # before committing
 task test           # Go tests + frontend unit tests (Vitest)
 task check          # frontend type check (compiles i18n messages first)
-task e2e            # Playwright tests on the Vite dev server with mock bindings
+task e2e            # Playwright tests on a mock build served by vite preview (E2E_DEV=1: dev server)
 task design:tokens  # regenerate tokens.css from the design system tokens.json
 ```
 

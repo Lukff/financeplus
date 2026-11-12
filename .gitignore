@@ -45,3 +45,4 @@ frontend/bindings/
 frontend/src/lib/paraglide/
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 build/linux/appimage/build
+frontend/.e2e-dist/
