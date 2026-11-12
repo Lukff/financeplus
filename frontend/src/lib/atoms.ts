@@ -1,0 +1,36 @@
+// Pure helpers behind the Amount and Badge atoms (UX2-S1): which value, text and Pomar classes they
+// render. Kept out of the .svelte files so the props that change the output are unit-tested.
+
+import { formatBRL } from "./format";
+import { amountToneClass, amountView } from "./liability";
+import type { AccountRef } from "./register";
+
+/** Sizes that exist in the Pomar bundle: no class (the surrounding text size), `md` (13px) and `lg` (30px). */
+export type AmountSize = "md" | "lg";
+
+/** Tones of `fp-badge` defined by the Pomar bundle. No tone is the neutral badge. */
+export type BadgeTone = "positive" | "negative" | "warning" | "info" | "accent" | "forecast" | "dashed" | "plain";
+
+export interface AmountInput {
+  /** Centavos. */
+  value: number;
+  size?: AmountSize;
+  muted?: boolean;
+  /** With `account`, the value is a register amount in natural sign and is read through `amountView`. */
+  account?: { type: string };
+  counterpart?: AccountRef;
+}
+
+/** The text and the classes of an amount. */
+export function amountParts({ value, size, muted = false, account, counterpart }: AmountInput): { text: string; classes: string[] } {
+  const view = account ? amountView(value, account, counterpart) : { value, tone: "plain" as const };
+  const classes = ["fp-amount", amountToneClass(view.tone), size && `fp-amount--${size}`, muted && "fp-muted"].filter(
+    (c): c is string => Boolean(c),
+  );
+  return { text: formatBRL(view.value), classes };
+}
+
+/** The classes of a badge. */
+export function badgeClasses(tone?: BadgeTone): string[] {
+  return tone ? ["fp-badge", `fp-badge--${tone}`] : ["fp-badge"];
+}

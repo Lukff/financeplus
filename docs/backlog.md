@@ -709,11 +709,11 @@ Visible behavior does not change, except where a story says so. Agreed with the 
 reading and tones are decided in one place.
 
 **Acceptance criteria:**
-- [ ] `Amount.svelte`: centavos in, `formatBRL` with `−`, sizes sm/md/lg (Pomar `fp-amount`, `fp-money`),
+- [x] `Amount.svelte`: centavos in, `formatBRL` with `−`, sizes in the Pomar bundle only (none, `md`, `lg`; there is no `sm` class),
   optional liability reading through `lib/liability.ts`, muted variant.
-- [ ] `Badge.svelte`: closed tone set from the Pomar (no new variants), optional `href` (renders a link).
-- [ ] Both shown in `DevComponents`; Vitest for the props that change the output.
-- [ ] Accounts uses them (first consumer); no visible change.
+- [x] `Badge.svelte`: closed tone set from the Pomar (no new variants), optional `href` (renders a link).
+- [x] Both shown in `DevComponents`; Vitest for the props that change the output.
+- [x] Accounts uses them (first consumer); no visible change.
 
 ### UX2-S2: `ListRow` and `AccountRow` (fixes the Contas narrow-window bug)
 

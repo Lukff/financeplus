@@ -8,7 +8,6 @@
   import { accountIcon, displayName, rootLabel, rootTerm, type AccountType } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
-  import { formatBRL } from "$lib/format";
   import { canAdjustOpening } from "$lib/opening";
   import { importPath } from "$lib/importing";
   import { quickEntry } from "$lib/quickEntry.svelte";
@@ -17,6 +16,8 @@
   import { reviewState } from "$lib/review.svelte";
   import { router } from "$lib/router.svelte";
   import { m } from "$lib/paraglide/messages";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
@@ -120,7 +121,7 @@
                 {rootLabel(section.type)}
                 {#if advanced}<small class="fp-muted term">{rootTerm(section.type)}</small>{/if}
               </span>
-              <span class="fp-amount">{formatBRL(section.root.total)}</span>
+              <Amount value={section.root.total} />
             </div>
 
             {#if section.type === "income" || section.type === "expense"}
@@ -142,15 +143,16 @@
                         <a class="name link" href={`#${registerPath(account.id)}`} aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</a>
                       {/if}
                     </span>
-                    {#if account.hidden}<span class="fp-badge">{m.accounts_badge_hidden()}</span>{/if}
-                    {#if account.closed}<span class="fp-badge">{m.accounts_badge_closed()}</span>{/if}
+                    {#if account.hidden}<Badge>{m.accounts_badge_hidden()}</Badge>{/if}
+                    {#if account.closed}<Badge>{m.accounts_badge_closed()}</Badge>{/if}
                     {#if reviewState.byAccount[account.id]}
-                      <a
-                        class="fp-badge fp-badge--warning queue"
+                      <Badge
+                        tone="warning"
+                        class="queue"
                         href={`#${reviewPath({ accountId: account.id })}`}
                         aria-label={m.accounts_to_review_aria({ count: String(reviewState.byAccount[account.id]), name: account.name })}
                         data-testid="account-queue-{account.id}"
-                      >{m.accounts_to_review({ count: String(reviewState.byAccount[account.id]) })}</a>
+                      >{m.accounts_to_review({ count: String(reviewState.byAccount[account.id]) })}</Badge>
                     {/if}
                     <span class="end">
                       {#if canAdjustOpening(account)}
@@ -166,9 +168,7 @@
                         </Button>
                       {/if}
                       {#if note(account)}<small class="fp-muted note">{note(account)}</small>{/if}
-                      <span class={["fp-amount", "amount", account.placeholder && "fp-muted"]}>
-                        {formatBRL(account.placeholder ? account.total : account.balance)}
-                      </span>
+                      <Amount class="amount" value={account.placeholder ? account.total : account.balance} muted={account.placeholder} />
                       <IconButton
                         icon={Pencil}
                         size="sm"
@@ -265,7 +265,7 @@
     align-items: center;
     gap: var(--space-1) var(--space-2);
   }
-  .amount {
+  .list :global(.amount) {
     min-width: 6.5rem;
     text-align: right;
   }
@@ -284,9 +284,6 @@
   }
   .link:hover {
     text-decoration: underline;
-  }
-  .queue {
-    text-decoration: none;
   }
   .name.group {
     font-weight: 800;

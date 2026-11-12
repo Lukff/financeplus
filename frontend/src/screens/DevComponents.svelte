@@ -7,6 +7,8 @@
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -61,6 +63,22 @@
       <IconButton icon={Plus} label={m.nav_home()} variant="soft" />
       <IconButton icon={Plus} label={m.nav_home()} variant="accent" />
       <IconButton icon={X} label={m.action_close()} size="sm" />
+    </div>
+    <div class="fp-row" data-testid="dev-atoms">
+      <Amount value={123456} size="lg" />
+      <Amount value={-4590} size="md" />
+      <Amount value={-4590} />
+      <Amount value={4590} muted />
+      <Amount value={4590} account={{ type: "liability" }} />
+      <Badge>{m.nav_accounts()}</Badge>
+      <Badge tone="positive">{m.nav_home()}</Badge>
+      <Badge tone="negative">{m.nav_tags()}</Badge>
+      <Badge tone="warning" href="#/dev">{m.nav_import()}</Badge>
+      <Badge tone="info">{m.nav_reports()}</Badge>
+      <Badge tone="accent">{m.nav_home()}</Badge>
+      <Badge tone="forecast">{m.nav_reports()}</Badge>
+      <Badge tone="dashed">{m.nav_tags()}</Badge>
+      <Badge tone="plain">{m.nav_tags()}</Badge>
     </div>
     <div class="fields">
       <TextField label={m.dev_field_label()} bind:value={name} hint={m.dev_field_hint()} />
