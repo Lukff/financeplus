@@ -62,7 +62,7 @@ test("save the current filters, change one by hand, apply the set back", async (
   await expect(menu(page)).toContainText("Em uso: Mercado da casa");
 
   // A set is per tab: another tab has none.
-  await tab(page, "Caixa").click();
+  await tab(page, "Patrimônio").click();
   await openMenu(page);
   await expect(page.getByText("Nenhum filtro salvo nesta aba ainda.")).toBeVisible();
 });

@@ -122,7 +122,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 560px;
   }
   h2,
   p {

@@ -23,7 +23,7 @@ const filters = (page: Page) => page.getByTestId("report-filters");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const hash = (page: Page) => new URL(page.url()).hash;
 
-test("the shell has the four tabs, each with the shared filters and a placeholder", async ({ page }) => {
+test("the shell has the four tabs; Caixa has its own controls instead of the shared filters", async ({ page }) => {
   await openReports(page);
   await expect(page).toHaveURL(/#\/relatorios$/);
   for (const name of ["Gastos", "Comparar tags", "Patrimônio", "Caixa"]) await expect(tab(page, name)).toBeVisible();
@@ -35,7 +35,8 @@ test("the shell has the four tabs, each with the shared filters and a placeholde
   await tab(page, "Caixa").click();
   expect(hash(page)).toBe("#/relatorios?aba=caixa");
   await expect(tab(page, "Caixa")).toHaveAttribute("aria-selected", "true");
-  await expect(filters(page)).toBeVisible();
+  // One control per decision (UX1-S12): Caixa ignores the period and has its own accounts control.
+  await expect(filters(page)).toHaveCount(0);
   await expect(page.getByTestId("cashflow")).toBeVisible();
 });
 

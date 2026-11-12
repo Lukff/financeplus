@@ -122,9 +122,13 @@
     {/each}
   </div>
 
-  <div class="fp-card filters">
-    <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar" && tab !== "caixa"} onchange={changeFilter} />
-  </div>
+  <!-- Caixa has its own horizon and accounts controls and ignores the period, so the shared bar
+       would be a second control for the same decision (UX1-S12, "one control per decision"). -->
+  {#if tab !== "caixa"}
+    <div class="fp-card filters">
+      <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar"} onchange={changeFilter} />
+    </div>
+  {/if}
 
   {#if tab === "caixa"}
     <div id="reports-panel" role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">

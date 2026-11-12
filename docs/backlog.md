@@ -637,7 +637,7 @@ empty, and the cards of Tags and Configurações are narrow and glued to the lef
   (a Playwright test measures it across the routes).
 - [x] The register and the import review keep readable line length on a 2560 px window.
 - [x] "Hora" hidden when empty (register and review).
-- [ ] *Found 12/11/2026 in the real window:* the "Cópias de segurança" card of Configurações is still narrow while the other cards take the container width.
+- [x] *Found and fixed 12/11/2026 in the real window:* the "Cópias de segurança" card of Configurações is still narrow while the other cards take the container width.
 - [x] The existing screens keep their content; no screen-specific margins remain.
 - [ ] (left to UX1-S17) Pomar: `fp-page`, `size-content` and the two layouts documented.
 
@@ -871,7 +871,7 @@ badge, a sentence and a pill; the net worth axis starts at 0 and flattens a 26k 
 - Net worth chart: automatic y domain (with padding), or a toggle "a partir de zero".
 
 **Acceptance criteria:**
-- [ ] No duplicated period control (Patrimônio done; *reopened 12/11/2026:* in the real window Caixa still shows the shared "Período" and "Contas" of the filter bar next to its own 3/6/12-month horizon and accounts button); the "meses" URL parameter keeps working (redirect or mapping).
+- [x] No duplicated period control (Patrimônio done; *reopened and fixed 12/11/2026, the shared filter bar is hidden on Caixa:* in the real window Caixa still shows the shared "Período" and "Contas" of the filter bar next to its own 3/6/12-month horizon and accounts button); the "meses" URL parameter keeps working (redirect or mapping).
 - [x] The value label never says "Hoje" for a past date.
 - [x] No text wraps inside a segmented control at 960 px.
 - [x] One "Projeção" indication on Caixa.
