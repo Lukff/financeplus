@@ -1086,6 +1086,18 @@ Observed by the user in the real window; each needs a design decision first (pro
 
 ---
 
+**Decided with the user (12/11/2026):**
+- *Upcoming on Início:* merge into one "Próximas contas" card: overdue first ("Atrasada" badge and a count),
+  then scheduled entries (known amount, "~" estimated or "valor a definir") and card statements, up to 5 rows,
+  "Ver todos" to Planejar; the old M3 "próximos agendados" block goes away.
+- *Sync status:* a `SyncStatus` chip at the sidebar foot, above Organizar/Configurações (icon, state word,
+  and "Enviar" when there is something to send); in the rail only the icon with a dot. Leaves the spot under
+  the livro button.
+- *Expand charts:* an "expandir" icon button in the chart card header, next to "Ver como tabela", opens the
+  chart full width in a large dialog with the table below; Esc closes. Início and Relatórios.
+- *Width toggle:* "Largura do conteúdo: Centralizado · Largura total" in Configurações, stored per machine like
+  the theme, plus a keyboard shortcut listed in the shortcuts dialog.
+
 ### UX1 definition of done
 
 The 17 findings of the 11/11/2026 review are closed or consciously dropped (each dropped one
