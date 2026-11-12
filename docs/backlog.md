@@ -1175,7 +1175,11 @@ and one list screen in the real window.
 - Command palette (Ctrl+K) and a global search shortcut ("/"): described by the Pomar and the design
   brief but not built. To decide: what it searches (screens, accounts, tags, payees, entries), whether
   it also runs actions (new entry, import, go to an account), and how it ranks recent items
-  (follow-up of UX1-S16).
+  (follow-up of UX1-S16). The user asked for it on 12/11/2026, together with the next item.
+- Customizable shortcuts in Configurações (requested 12/11/2026): change the key of each global shortcut
+  (N, G/R/T/C, I, Ctrl+1…6, Ctrl+B, ?…). To decide: which shortcuts can change, conflict handling, reset to
+  default, and where it is stored (per machine, like the content width). The shortcut registry that already
+  feeds the sidebar and the shortcuts list would be the single source.
 - One-time import of history from GnuCash.
 - Envelope / zero-based budgets with rollover.
 - Multi-currency UI.
