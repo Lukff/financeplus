@@ -675,6 +675,16 @@ lives) and a dot in the rail; every `ChartCard` has "Expandir gráfico" opening 
 chart, legend and table (the Início spending card is a `BarList` and has no expand); "Largura do conteúdo"
 in Configurações (`contentWidth.svelte.ts`, `data-width` on `<html>`, per machine) with Ctrl+Shift+L.
 
+### Open: Contas rows in a narrow window (found 12/11/2026)
+
+In a narrow window (about 1440 px with the sidebar) an account row breaks: the amount and the pencil drop to a
+second line when the row also holds "16 a revisar" or the hidden "Ajustar saldo inicial", and card rows
+show "a pagar · amount" on a line of its own. Tried and reverted: floating the quiet button over the row
+(it covers the "a revisar" badge on hover). To be solved in the component refactor: the account row as one
+component with one visible action and the rest (including "Ajustar saldo inicial") in the row menu.
+
+---
+
 ### UX1 definition of done
 
 The 17 findings of the 11/11/2026 review are closed or consciously dropped (each dropped one
