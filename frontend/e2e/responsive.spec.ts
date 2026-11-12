@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountRow, createCard, createChecking, goTo, openLedger, openRegister } from "./helpers";
+import { accountRow, createCard, createChecking, goTo, openLedger, openRegister, clickRowAction } from "./helpers";
 
 // A lightweight guard against layout regressions: the main screens at a few window widths never
 // scroll the page sideways, and the controls that matter stay on screen. One page, one browser.
@@ -82,7 +82,7 @@ test("at 1440x900 a card row keeps name, 'a pagar' and amount on one line", asyn
   await openLedger(page);
   await createCard(page, "Visa");
   await goTo(page, "Contas");
-  await accountRow(page, "Visa").getByRole("button", { name: "Mais ações: Visa", exact: true }).click();
+  await clickRowAction(accountRow(page, "Visa").getByRole("button", { name: "Mais ações: Visa", exact: true }));
   await page.getByRole("menuitem", { name: "Ajustar saldo inicial" }).click();
   const dialog = page.getByRole("dialog", { name: "Saldo inicial de “Visa”" });
   await dialog.getByLabel("Quanto você devia nela?").fill("80000");

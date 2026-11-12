@@ -63,9 +63,28 @@
   .end:has(:global([aria-expanded="true"])) :global(.fp-iconbtn) {
     opacity: 1;
   }
+  /* When the actions are only icons, they take no room until shown, so the amounts sit at the row's edge;
+     on hover or focus the amount of that row moves left to make room (max-width keeps them in the Tab order). */
+  .end :global(.fp-row-actions:not(:has(.fp-btn))) {
+    max-width: 0;
+    overflow: hidden;
+    margin-left: calc(-1 * var(--space-2));
+  }
+  .fp-list-row:hover .end :global(.fp-row-actions),
+  .fp-list-row:focus-within .end :global(.fp-row-actions),
+  .end:has(:global([aria-expanded="true"])) :global(.fp-row-actions) {
+    max-width: none;
+    overflow: visible;
+    margin-left: 0;
+  }
   @media (hover: none) {
     .end :global(.fp-iconbtn) {
       opacity: 1;
+    }
+    .end :global(.fp-row-actions:not(:has(.fp-btn))) {
+      max-width: none;
+      overflow: visible;
+      margin-left: 0;
     }
   }
 </style>

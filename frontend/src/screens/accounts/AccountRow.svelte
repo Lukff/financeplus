@@ -66,15 +66,10 @@
         <IconButton icon={Pencil} size="sm" label={m.accounts_edit_aria({ name: account.name })} onclick={() => onedit(account)} />
       {/snippet}
     </RowActions>
-    <!-- Rows without a menu keep its slot, so amounts line up in one column. -->
-    {#if items.length === 0}<span class="menu-slot" aria-hidden="true"></span>{/if}
   {/snippet}
 </ListRow>
 
 <style>
-  .menu-slot {
-    flex: 0 0 var(--size-control-sm);
-  }
   :global(.fp-acc .amount) {
     min-width: 6.5rem;
     text-align: right;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, pickFromRowMenu } from "./helpers";
+import { createChecking, goTo, openLedger, pickFromRowMenu, clickRowAction } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday: the dates are the same every day.
 // 2026-04-05 is a Sunday.
@@ -187,7 +187,7 @@ test("editing asks which dates change, and deleting keeps what was realized", as
   await page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" }).getByRole("button", { name: "Realizar" }).click();
   await expect(page.getByText("Lançamento realizado.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Editar o agendamento Aluguel" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Aluguel" }));
   const form = page.getByRole("dialog", { name: "Editar agendamento" });
   await form.getByLabel("Valor", { exact: true }).fill("170000");
   await form.getByRole("button", { name: "Salvar" }).click();
@@ -285,7 +285,7 @@ test("Repete is a sentence: each of the five modes adapts it and shows its next 
   await dialog.getByLabel("Valor", { exact: true }).fill("1000");
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Reunião" })).toContainText("toda 2ª terça-feira do mês");
-  await page.getByRole("button", { name: "Editar o agendamento Reunião" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Reunião" }));
   const edit = page.getByRole("dialog", { name: "Editar agendamento" });
   await expect(edit.getByRole("combobox", { name: "Repete" })).toHaveValue("nth");
   await expect(edit.getByLabel("Qual")).toHaveValue("2");
@@ -305,7 +305,7 @@ test("an existing schedule opens on its sentence, and the interval sentence roun
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Academia" })).toContainText("todo dia 5, a cada 3 meses");
 
-  await page.getByRole("button", { name: "Editar o agendamento Academia" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Academia" }));
   const edit = page.getByRole("dialog", { name: "Editar agendamento" });
   await expect(edit.getByRole("combobox", { name: "Repete" })).toHaveValue("interval");
   await expect(edit.getByLabel("A cada", { exact: true })).toHaveValue("3");
@@ -370,7 +370,7 @@ test("Mais opções: every option round-trips through create and edit, and the t
   await expect(page.getByRole("dialog")).toBeHidden();
 
   // The panel was left open: the next dialog starts open (per session).
-  await page.getByRole("button", { name: "Editar o agendamento Internet" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Internet" }));
   const edit = page.getByRole("dialog", { name: "Editar agendamento" });
   await expect(edit.getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
   await expect(edit.getByLabel("Começa em")).toHaveValue("2026-05-12");
@@ -388,6 +388,6 @@ test("Mais opções: every option round-trips through create and edit, and the t
   await edit.getByRole("button", { name: "Cancelar" }).click();
 
   // An edited schedule that uses an option opens the panel even when the session left it closed.
-  await page.getByRole("button", { name: "Editar o agendamento Internet" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Internet" }));
   await expect(page.getByRole("dialog", { name: "Editar agendamento" }).getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
 });

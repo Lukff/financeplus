@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { accountRow, createChecking, goTo, openLedger, openRegister } from "./helpers";
+import { accountRow, createChecking, goTo, openLedger, openRegister, clickRowAction } from "./helpers";
 
 // UX1-S6: small consistency fixes (Início metrics and button, the adjust-balance action, the picker).
 
@@ -43,7 +43,7 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
   await openLedger(page);
   await createChecking(page, "Nubank", "100000");
   await goTo(page, "Contas");
-  await accountRow(page, "Nubank").getByRole("button", { name: "Mais ações: Nubank", exact: true }).click();
+  await clickRowAction(accountRow(page, "Nubank").getByRole("button", { name: "Mais ações: Nubank", exact: true }));
   const adjust = page.getByRole("menuitem", { name: "Ajustar saldo inicial" });
   await expect(adjust).toContainText("Ajustar saldo inicial");
   await expect(adjust.locator("svg.lucide-scale")).toHaveCount(1);

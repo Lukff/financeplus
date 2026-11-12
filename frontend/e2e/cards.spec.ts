@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { createChecking, goTo, openLedger, clickRowAction } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday so the faturas are the same every day.
 const TODAY = "2026-04-05";
@@ -97,14 +97,14 @@ test("the days of an existing card are edited from the account dialog", async ({
   await openLedger(page);
   await createCard(page, "Visa", "10", "17");
   await goTo(page, "Contas");
-  await page.getByRole("button", { name: "Editar a conta Visa" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a conta Visa" }));
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Fecha dia")).toHaveValue("10");
   await dialog.getByLabel("Fecha dia").selectOption("20");
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  await page.getByRole("button", { name: "Editar a conta Visa" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a conta Visa" }));
   await expect(page.getByRole("dialog").getByLabel("Fecha dia")).toHaveValue("20");
 });
 
