@@ -96,3 +96,22 @@ test("inside a tree the children are tones of its slot, the first being the slot
   expect(first).toBe(await tokenColor(page, slot));
   expect(second).not.toBe(first);
 });
+
+// The chart tooltip has one surface: LayerChart's own container must not paint a dark frame
+// around our card (seen in the real window on 12/11/2026).
+test("the chart tooltip has no dark frame around its card", async ({ page }) => {
+  await goTo(page, "Relatórios");
+  const frame = page.locator(".fp-chart").last();
+  await frame.focus();
+  await page.keyboard.press("ArrowRight");
+  const card = page.locator(".lc-tooltip-content").first();
+  await expect(card).toBeVisible();
+  const style = await page.evaluate(() => {
+    const el = document.querySelector(".lc-tooltip-content")!.parentElement!;
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundColor, shadow: s.boxShadow, padding: s.padding };
+  });
+  expect(style.bg).toBe("rgba(0, 0, 0, 0)");
+  expect(style.shadow).toBe("none");
+  expect(style.padding).toBe("0px");
+});
