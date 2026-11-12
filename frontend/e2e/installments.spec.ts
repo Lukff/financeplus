@@ -87,6 +87,12 @@ test("a purchase on the card can be split into installments, shown before saving
   await expect(upcoming.getByTestId("upcoming-row")).toHaveCount(3);
   await expect(upcoming).toContainText("Fogão");
   await expect(page.getByText("Devo agora").first()).toBeVisible();
+  // UX1-S18: the group already says "Previstos", so rows carry no visible "Previsto" badge (only a
+  // screen-reader word), and a future installment on a card reads as spending, with "−".
+  const row = upcoming.getByTestId("upcoming-row").first();
+  await expect(row.locator(".fp-badge--forecast")).toHaveCount(0);
+  await expect(row.locator(".fp-sr")).toHaveText("Previsto");
+  await expect(row.locator(".fp-amount")).toContainText("−R$");
 });
 
 test("an installment purchase asks for a name and the card's days", async ({ page }) => {

@@ -1065,19 +1065,21 @@ Observed by the user in the real window; each needs a design decision first (pro
 - [ ] **Expand charts:** let a chart open larger (a full-width or dialog view, with the table) from Início
   and Relatórios cards. Decide the gesture (button in the card header, click on the title) and whether the
   expanded view keeps the filters.
-- [ ] **A subtler "Recolher":** the collapse control at the sidebar foot uses text and weight it does not need.
+- [x] **A subtler "Recolher":** the collapse control at the sidebar foot uses text and weight it does not need.
   Proposal: an icon-only button (Lucide `panel-left-close` / `panel-left-open`) with `aria-label`, a tooltip
-  and the Ctrl+B hint, aligned with the foot items; check the rail.
+  and the Ctrl+B hint, aligned with the foot items; check the rail. *Done 12/11/2026:* icon-only in both forms, name and Ctrl+B in the tooltip; Pomar SidebarItem updated (version 1794504555-4efa).
+
 - [ ] **Início: "Próximas contas" and the upcoming schedules overlap:** the user sees two Início blocks that
   seem to do the same thing (upcoming bills and upcoming scheduled entries). Check what each shows and where
   each links; propose one block (or a clear split, e.g. bills to pay vs. income expected) and update the
   home layout (`home_layout`) without losing a card the user placed.
-- [ ] **Register "Previstos" group repeats the "Previsto" badge on every row:** the group header already says
+- [x] **Register "Previstos" group repeats the "Previsto" badge on every row:** the group header already says
   "Previstos (8) · Ainda não entram no saldo", so the badge on each line is the default repeated (the rule "não
   repita o padrão" of densidade.md). Review whether the rows drop it (keeping the forecast color, the dashed
   clock in the status column and the "3 de 10" installment badge). While there, check that forecast amounts in
   a card register follow the liability reading (a future installment reads "−R$ 300,00" in ink, not
-  "R$ 300,00" unsigned).
+  "R$ 300,00" unsigned). *Done 12/11/2026:* rows keep only a screen-reader "Previsto"; card forecasts read "−R$".
+
 - [ ] **Layout width toggle:** the content is capped at `size-content` and centered on wider windows (done
   12/11/2026); add a preference to switch between "centralizado" and "largura total" (content to the edges, to
   use a wide screen), stored per machine like the theme, in Configurações and maybe as a header button.

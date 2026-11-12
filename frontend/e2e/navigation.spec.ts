@@ -117,3 +117,13 @@ test("the collapsed rail keeps the six destinations", async ({ page }) => {
   await nav.getByRole("link", { name: "Organizar" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Organizar" })).toBeVisible();
 });
+
+// UX1-S18: the collapse control is a quiet icon-only button; its name and Ctrl+B live in the tooltip.
+test("the collapse control is icon-only with an accessible name", async ({ page }) => {
+  const toggle = page.getByRole("button", { name: "Recolher barra lateral" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toHaveText("");
+  await expect(toggle).toHaveAttribute("title", /Ctrl/);
+  await toggle.click();
+  await expect(page.getByRole("button", { name: "Expandir barra lateral" })).toHaveAttribute("aria-expanded", "false");
+});

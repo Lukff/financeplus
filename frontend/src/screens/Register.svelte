@@ -758,7 +758,8 @@
                 <span class="fp-tnum">{formatDate(u.date)}</span>
                 <span class="udesc">
                   {u.payee || u.description}
-                  <span class="fp-badge fp-badge--forecast">{m.cards_row_forecast()}</span>
+                  <!-- The group says "Previstos": no badge repeated on every row (Pomar: não repita o padrão). -->
+                  <span class="fp-sr">{m.cards_row_forecast()}</span>
                   {#if u.installmentPlanId}
                     <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
                       aria-label={m.inst_badge_aria({ no: String(u.installmentNo), count: String(u.installmentCount) })}
@@ -766,7 +767,7 @@
                   {/if}
                 </span>
                 <span class="fp-num fp-amount">
-                  {#if u.amount === null}{m.register_upcoming_unknown()}{:else}{u.estimated ? "~" : ""}{formatBRL(u.amount)}{/if}
+                  {#if u.amount === null}{m.register_upcoming_unknown()}{:else}{u.estimated ? "~" : ""}{formatBRL(owes ? -u.amount : u.amount)}{/if}
                 </span>
                 {#if u.scheduleId}
                   <span class="uact"><ForecastActions transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} onchanged={() => quickEntry.saved++} /></span>

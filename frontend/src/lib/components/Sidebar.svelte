@@ -82,15 +82,14 @@
     class={["fp-navitem", "toggle", collapsed && "fp-navitem--rail"]}
     aria-label={toggleLabel}
     aria-expanded={!collapsed}
-    title={collapsed ? `${toggleLabel} · ${keyLabel("ctrl+b")}` : undefined}
+    title={`${toggleLabel} · ${keyLabel("ctrl+b")}`}
     onclick={ontoggle}
   >
+    <!-- Icon only, in both forms: a quiet control (UX1-S18); the label and Ctrl+B live in the tooltip. -->
     {#if collapsed}
       <PanelLeftOpen class="fp-ico fp-ico--lg" aria-hidden="true" />
     {:else}
       <PanelLeftClose class="fp-ico fp-ico--lg" aria-hidden="true" />
-      {m.sidebar_collapse_short()}
-      <kbd class="fp-kbd push">{keyLabel("ctrl+b")}</kbd>
     {/if}
   </button>
 </nav>
@@ -161,7 +160,9 @@
     background: var(--surface-hover);
     color: var(--ink);
   }
-  .push {
-    margin-left: auto;
+  /* Icon only: as small as the icon, at the start of the foot row. */
+  .toggle:not(.fp-navitem--rail) {
+    align-self: flex-start;
+    width: auto;
   }
 </style>
