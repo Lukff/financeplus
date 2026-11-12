@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createCard, createChecking, goTo, openLedger } from "./helpers";
+import { createCard, createChecking, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
@@ -54,19 +54,19 @@ test("empty state, then a default budget shows in every month with the mark", as
   await createBudget(page, { tag: "Lazer", digits: "50000" });
   await expect(dialog(page)).toBeHidden();
   await expect(row(page, "Lazer")).toContainText("R$");
-  await expect(row(page, "Lazer")).toContainText("Todo mês");
+  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
   await expect(row(page, "Lazer")).toContainText("Todas as contas");
   // The default also shows in another month, and the month is kept in the URL.
   await page.getByRole("button", { name: "Próximo mês" }).click();
   await expect(page.getByTestId("budget-month")).toContainText("junho de 2026");
   expect(new URL(page.url()).hash).toContain("mes=2026-06");
-  await expect(row(page, "Lazer")).toContainText("Todo mês");
+  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
 });
 
 test("'Mudar só neste mês' makes an exception that leaves other months alone; deleting it falls back", async ({ page }) => {
   await openBudgets(page);
   await createBudget(page, { tag: "Lazer", digits: "50000" });
-  await row(page, "Lazer").getByRole("button", { name: "Mudar só neste mês o orçamento de Lazer" }).click();
+  await pickFromRowMenu(page, row(page, "Lazer"), "Lazer", "Mudar só neste mês");
   await dialog(page).getByLabel("Limite do mês").fill("90000");
   await dialog(page).getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog(page)).toBeHidden();
@@ -74,11 +74,11 @@ test("'Mudar só neste mês' makes an exception that leaves other months alone; 
   await expect(row(page, "Lazer")).toContainText("900,00");
   await page.getByRole("button", { name: "Próximo mês" }).click();
   await expect(row(page, "Lazer")).toContainText("500,00");
-  await expect(row(page, "Lazer")).toContainText("Todo mês");
+  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
   await page.getByRole("button", { name: "Mês anterior" }).click();
-  await row(page, "Lazer").getByRole("button", { name: "Excluir o orçamento de Lazer" }).click();
+  await pickFromRowMenu(page, row(page, "Lazer"), "Lazer", /Excluir o orçamento de Lazer/);
   await dialog(page).getByRole("button", { name: "Excluir orçamento" }).click();
-  await expect(row(page, "Lazer")).toContainText("Todo mês");
+  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
   await expect(row(page, "Lazer")).toContainText("500,00");
 });
 
@@ -143,4 +143,68 @@ test("the screen works from the keyboard: Ctrl+7 opens it and the dialog takes t
   await expect(dialog(page).getByLabel("Limite do mês")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
+});
+
+test("one month control: arrows around the text, the text opens the calendar, the URL parameter works", async ({ page }) => {
+  await openBudgets(page, "2026-05");
+  const bar = page.getByRole("group", { name: "Mês do orçamento" });
+  await expect(bar.getByTestId("budget-month")).toHaveText("maio de 2026");
+  // Exactly three controls (previous, month, next): no second month field, no lone calendar icon.
+  await expect(bar.getByRole("button")).toHaveCount(3);
+  await expect(bar.locator('input[type="month"]')).toHaveAttribute("aria-hidden", "true"); // only hosts the calendar
+  await expect(bar.locator('input[type="month"]')).toHaveAttribute("tabindex", "-1");
+  // Keyboard: the order is previous, month, next, Enter on an arrow moves the month.
+  await bar.getByRole("button", { name: "Próximo mês" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(bar.getByTestId("budget-month")).toHaveText("junho de 2026");
+  expect(new URL(page.url()).hash).toContain("mes=2026-06");
+  await page.keyboard.press("Shift+Tab");
+  await expect(bar.getByTestId("budget-month")).toBeFocused();
+  // The text opens the calendar.
+  await page.evaluate(() => {
+    const w = window as unknown as { __picker: number };
+    w.__picker = 0;
+    HTMLInputElement.prototype.showPicker = function () {
+      w.__picker++;
+    };
+  });
+  await page.keyboard.press("Enter");
+  expect(await page.evaluate(() => (window as unknown as { __picker: number }).__picker)).toBe(1);
+  // Choosing in the calendar moves the month.
+  await bar.locator('input[type="month"]').evaluate((el: HTMLInputElement) => {
+    el.value = "2027-01";
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(bar.getByTestId("budget-month")).toHaveText("janeiro de 2027");
+});
+
+test("the row menu holds 'Mudar só neste mês' and, last, 'Excluir orçamento'; an exception has no 'Mudar só neste mês'", async ({ page }) => {
+  await openBudgets(page);
+  await createBudget(page, { tag: "Lazer", digits: "50000" });
+  await expect(dialog(page)).toBeHidden();
+  await expect(row(page, "Lazer").getByRole("button", { name: "Histórico do orçamento de Lazer" })).toBeVisible();
+  await expect(row(page, "Lazer").getByRole("button", { name: /Mudar só neste mês/ })).toHaveCount(0);
+  await row(page, "Lazer").getByRole("button", { name: "Mais ações: Lazer", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Mudar só neste mês", "Excluir orçamento"]);
+  await page.keyboard.press("Escape");
+  await pickFromRowMenu(page, row(page, "Lazer"), "Lazer", "Mudar só neste mês");
+  await dialog(page).getByLabel("Limite do mês").fill("90000");
+  await dialog(page).getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+  await row(page, "Lazer").getByRole("button", { name: "Mais ações: Lazer", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Excluir orçamento"]);
+});
+
+test("rows are not clipped in a 960 px window", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 700 });
+  await openBudgets(page);
+  await createBudget(page, { tag: "Lazer", digits: "50000", accounts: ["Cartão A", "Cartão B"] });
+  await expect(dialog(page)).toBeHidden();
+  const r = row(page, "Lazer");
+  await expect(r.getByRole("button", { name: "Histórico do orçamento de Lazer" })).toBeVisible();
+  const box = await r.boundingBox();
+  const last = await r.getByRole("button", { name: "Mais ações: Lazer", exact: true }).boundingBox();
+  expect(last!.x + last!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  const clipped = await r.evaluate((el) => Array.from(el.querySelectorAll("[role=cell]")).some((c) => c.scrollWidth > c.clientWidth + 1));
+  expect(clipped).toBe(false);
 });

@@ -123,7 +123,8 @@ test("the current month shows what is still forecast, apart from the realized am
   await openBudgets(page, previous);
   await openBudgets(page, month);
   const lazer = row(page, "Lazer");
-  await expect(lazer.getByTestId("budget-forecast")).toContainText(/Previstos neste mês: R\$\s25,00/);
+  await expect(lazer.getByTestId("budget-forecast")).toContainText(/Previstos neste mês: R\$\s25,00/); // full figures for screen readers
+  await expect(lazer.getByTestId("budget-forecast")).toContainText(/Previstos R\$\s25,00/); // short, on the "Restam" line;
   await expect(lazer.getByTestId("budget-state")).toHaveText(/Dentro do limite/);
   await expect(lazer.getByTestId("budget-left")).toHaveText(/Restam R\$\s100,00/);
   // A past month has no forecast line.

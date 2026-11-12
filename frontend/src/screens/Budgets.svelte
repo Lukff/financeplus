@@ -4,6 +4,7 @@
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Target from "@lucide/svelte/icons/target";
+  import CalendarDays from "@lucide/svelte/icons/calendar-days";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { BudgetService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
@@ -43,6 +44,7 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import BudgetDialog from "./BudgetDialog.svelte";
   import BudgetHistoryDialog from "./BudgetHistoryDialog.svelte";
@@ -56,6 +58,17 @@
   let loadError = $state("");
 
   const setMonth = (next: string) => router.replace(budgetsPath(next));
+
+  // The month text is the one control that opens the calendar. The native month field only hosts
+  // the picker: it is hidden from sight and from the tab order.
+  let monthField = $state<HTMLInputElement>();
+  function pickMonth() {
+    try {
+      monthField?.showPicker();
+    } catch {
+      monthField?.focus(); // a browser without showPicker(): the field is still reachable
+    }
+  }
 
   // One call per month: the rows keep showing while the next month loads, and the tags and
   // accounts are not read again.
@@ -166,12 +179,21 @@
 
   <div class="monthbar" role="group" aria-label={m.budget_month_nav()}>
     <IconButton icon={ChevronLeft} label={m.budget_month_prev()} onclick={() => setMonth(shiftMonth(month, -1))} />
-    <strong class="monthname" aria-live="polite" data-testid="budget-month">{monthLabel(month)}</strong>
+    <button
+      type="button"
+      class="monthname"
+      aria-label={m.budget_month_pick({ month: monthLabel(month) })}
+      aria-live="polite"
+      data-testid="budget-month"
+      onclick={pickMonth}
+    >{monthLabel(month)}</button>
     <IconButton icon={ChevronRight} label={m.budget_month_next()} onclick={() => setMonth(shiftMonth(month, 1))} />
     <input
+      bind:this={monthField}
       type="month"
-      class="fp-input fp-control--sm monthinput"
-      aria-label={m.budget_month_input()}
+      class="fp-sr"
+      tabindex="-1"
+      aria-hidden="true"
       value={month}
       onchange={(e) => /^\d{4}-\d{2}$/.test(e.currentTarget.value) && setMonth(e.currentTarget.value)}
     />
@@ -231,9 +253,7 @@
                   <span class="fp-muted">{m.budget_progress_of_limit({ limit: formatBRL(row.planned) })}</span>
                   <span class="fp-muted">· {m.budget_progress_percent({ percent: row.percent })}</span>
                 </span>
-                {#if row.fromDefault}
-                  <span class="fp-badge" title={m.budget_mark_default_title()}>{m.budget_mark_default()}</span>
-                {:else}
+                {#if !row.fromDefault}
                   <span class="fp-badge fp-badge--warning" title={m.budget_mark_exception_title()}>{m.budget_mark_exception()}</span>
                 {/if}
               </span>
@@ -247,26 +267,35 @@
               >
                 <span class="fill" style:width="{barWidth(row)}%"></span>
               </span>
-              <span class={["left", row.state === "over" && "left--over"]} data-testid="budget-left">
-                {row.state === "over" ? m.budget_progress_exceeded({ amount: formatBRL(exceededBy(row)) }) : m.budget_progress_remaining({ amount: formatBRL(row.remaining) })}
-              </span>
-              {#if row.forecastAhead !== null}
-                <span class="fp-muted small" data-testid="budget-forecast" title={m.budget_progress_forecast_hint()}>
-                  {m.budget_progress_forecast({ amount: formatBRL(row.forecastAhead) })}
+              <span class="leftline">
+                <span class={["left", row.state === "over" && "left--over"]} data-testid="budget-left">
+                  {row.state === "over" ? m.budget_progress_exceeded({ amount: formatBRL(exceededBy(row)) }) : m.budget_progress_remaining({ amount: formatBRL(row.remaining) })}
                 </span>
-              {/if}
+                {#if row.forecastAhead !== null && row.forecastAhead > 0}
+                  <span class="fp-muted left" data-testid="budget-forecast" title={m.budget_progress_forecast_hint()}>
+                    <span aria-hidden="true">· {m.budget_progress_forecast_short({ amount: formatBRL(row.forecastAhead) })}</span>
+                    <span class="fp-sr">{m.budget_progress_forecast({ amount: formatBRL(row.forecastAhead) })}</span>
+                  </span>
+                {/if}
+              </span>
             </span>
             <span role="cell" class="actions">
-              <Button size="sm" variant="ghost" icon={ChartColumn} aria-label={m.budget_progress_history_aria({ tag: tagName(row.tagId) })} onclick={() => showHistory(row)}>
-                {m.budget_progress_history()}
-              </Button>
-              {#if row.fromDefault}
-                <Button size="sm" aria-label={m.budget_only_month_aria({ tag: tagName(row.tagId) })} onclick={() => onlyThisMonth(row)}>
-                  {m.budget_only_month()}
-                </Button>
-              {/if}
-              <IconButton icon={Pencil} size="sm" label={m.budget_edit_aria({ tag: tagName(row.tagId) })} onclick={() => edit(row)} />
-              <IconButton icon={Trash2} size="sm" label={m.budget_delete_aria({ tag: tagName(row.tagId) })} onclick={() => remove(row)} />
+              <RowActions
+                label={m.row_menu_aria({ name: tagName(row.tagId) })}
+                items={[
+                  ...(row.fromDefault
+                    ? [{ label: m.budget_only_month(), ariaLabel: m.budget_only_month_aria({ tag: tagName(row.tagId) }), icon: CalendarDays, onselect: () => onlyThisMonth(row) }]
+                    : []),
+                  { label: m.budget_row_menu_delete(), ariaLabel: m.budget_delete_aria({ tag: tagName(row.tagId) }), icon: Trash2, tone: "negative" as const, onselect: () => remove(row) },
+                ]}
+              >
+                {#snippet primary()}
+                  <Button size="sm" variant="ghost" icon={ChartColumn} aria-label={m.budget_progress_history_aria({ tag: tagName(row.tagId) })} onclick={() => showHistory(row)}>
+                    {m.budget_progress_history()}
+                  </Button>
+                  <IconButton icon={Pencil} size="sm" label={m.budget_edit_aria({ tag: tagName(row.tagId) })} onclick={() => edit(row)} />
+                {/snippet}
+              </RowActions>
             </span>
           </div>
         {/each}
@@ -309,20 +338,27 @@
     min-width: 11ch;
     text-align: center;
     display: inline-block;
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .monthname:hover {
+    background: var(--surface-sunken);
   }
   /* Only the first letter: `capitalize` would also turn "de" into "De" ("Novembro De 2026"). */
   .monthname::first-letter {
     text-transform: uppercase;
   }
-  .monthinput {
-    width: auto;
-    margin-left: var(--space-3);
-  }
   .list {
     padding: 0;
     /* The actions column has a fixed width: every row is its own grid, so an `auto` column would
        shrink on a row without "Mudar só neste mês" (an exception) and shift the progress column. */
-    --cols: minmax(0, 1fr) minmax(0, 2fr) 320px;
+    --cols: minmax(0, 1fr) minmax(0, 2fr) 200px;
   }
   /* A budget row stacks several lines (figures, bar, what is left, forecast), so it grows with its
      content instead of keeping the fixed row height and the clipped, single-line cells of .fp-tr. */
@@ -387,6 +423,12 @@
   }
   .bar--over .fill {
     background: var(--negative);
+  }
+  .leftline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-1, 4px);
   }
   .left {
     font-size: 13px;
