@@ -9,10 +9,12 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatCount, formatDate, formatTimestampDate } from "$lib/format";
-  import { historyPath, lineRegisterPath, lineResult, resultBadgeClass } from "$lib/importing";
+  import { historyPath, lineRegisterPath, lineResult, resultBadgeTone } from "$lib/importing";
   import { m } from "$lib/paraglide/messages";
   import { registerPath } from "$lib/register";
   import { router } from "$lib/router.svelte";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import ImportUndoDialog from "./ImportUndoDialog.svelte";
@@ -76,10 +78,10 @@
     detail ? [...(detail.lines ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.lineNo - b.lineNo) : [],
   );
 
-  function amountClass(b: ImportBatchSummary, line: ImportBatchLine): string {
+  function amountTone(b: ImportBatchSummary, line: ImportBatchLine): "income" | "transfer" | undefined {
     const result = lineResult(line);
-    if (b.undone || result === "duplicate" || result === "skipped" || result === "linked") return "fp-amount--transfer";
-    return line.amount > 0 ? "fp-amount--income" : "";
+    if (b.undone || result === "duplicate" || result === "skipped" || result === "linked") return "transfer";
+    return line.amount > 0 ? "income" : undefined;
   }
 
   function undone() {
@@ -108,7 +110,7 @@
             <span class="fp-muted">{m.imp_hist_meta({ source: b.sourceName, date: formatTimestampDate(b.createdAt) })}</span>
           </div>
           {#if b.undone}
-            <span class="fp-badge" data-testid="batch-undone">{m.imp_hist_undone()}</span>
+            <Badge data-testid="batch-undone">{m.imp_hist_undone()}</Badge>
           {:else}
             <span class="actions">
               {#if b.created > 0}
@@ -148,8 +150,8 @@
                   <span class="fp-muted hint">{m.imp_hist_line_gone()}</span>
                 {/if}
               </span>
-              <span role="cell" class={["fp-num fp-amount", amountClass(b, line)]}>{formatBRL(line.amount, { symbol: false, sign: true })}</span>
-              <span role="cell"><span class={resultBadgeClass(result)}>{resultLabel[result]()}</span></span>
+              <Amount role="cell" class="fp-num" tone={amountTone(b, line)} text={formatBRL(line.amount, { symbol: false, sign: true })} />
+              <span role="cell"><Badge tone={resultBadgeTone(result)}>{resultLabel[result]()}</Badge></span>
               <span role="cell" class="open">
                 {#if href}
                   <a class="fp-btn fp-btn--ghost fp-btn--sm iconlink" href={`#${href}`} aria-label={m.imp_hist_line_open({ description: line.description })} title={m.imp_hist_view_register()}>
@@ -201,7 +203,7 @@
             <span role="cell" class="fp-tnum period">{periodText(b.periodStart, b.periodEnd)}</span>
             <span role="cell" class="result">
               <span>{counts(b)}</span>
-              {#if b.undone}<span class="fp-badge">{m.imp_hist_undone()}</span>{/if}
+              {#if b.undone}<Badge>{m.imp_hist_undone()}</Badge>{/if}
             </span>
           </div>
         {/each}

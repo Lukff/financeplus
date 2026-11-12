@@ -74,6 +74,8 @@
       <Amount value={-4590} />
       <Amount value={4590} muted />
       <Amount value={4590} account={{ type: "liability" }} />
+      <Amount text="~ R$ 10,00" />
+      <Amount value={4590} tone="income" />
       <Badge>{m.nav_accounts()}</Badge>
       <Badge tone="positive">{m.nav_home()}</Badge>
       <Badge tone="negative">{m.nav_tags()}</Badge>

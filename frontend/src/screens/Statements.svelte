@@ -19,6 +19,8 @@
   import { m } from "$lib/paraglide/messages";
   import { router } from "$lib/router.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -174,7 +176,7 @@
         {#if kind === "open"}· {daysLeft(s)}{/if}
       </span>
       <span class="card-total">
-        <strong class="fp-amount fp-num" data-testid="statement-total-{s.month}">{formatBRL(s.total)}</strong>
+        <Amount class="fp-num" value={s.total} data-testid="statement-total-{s.month}" />
         {#if s.forecastCount > 0}
           <span class="fp-muted forecast">{m.cards_forecast_line({ amount: formatBRL(s.forecast) })}</span>
         {/if}
@@ -185,13 +187,13 @@
       <span class="badges">
         <!-- One status per statement (Pomar "Um estado, um selo"): paid wins, then partly paid, then open, else due. -->
         {#if s.paymentState === "paid"}
-          <span class="fp-badge fp-badge--positive" data-testid="payment-state-{s.month}">{m.cards_state_paid()}</span>
+          <Badge tone="positive" data-testid="payment-state-{s.month}">{m.cards_state_paid()}</Badge>
         {:else if s.paymentState === "partial"}
-          <span class="fp-badge fp-badge--warning" data-testid="payment-state-{s.month}">{m.cards_state_partial()}</span>
+          <Badge tone="warning" data-testid="payment-state-{s.month}">{m.cards_state_partial()}</Badge>
         {:else if s.state === "open"}
-          <span class="fp-badge fp-badge--accent">{m.cards_state_open()}</span>
+          <Badge tone="accent">{m.cards_state_open()}</Badge>
         {:else}
-          <span class="fp-badge fp-badge--warning">{m.cards_state_due()}</span>
+          <Badge tone="warning">{m.cards_state_due()}</Badge>
         {/if}
         {#if s.paymentState === "partial"}
           <span class="fp-muted forecast" data-testid="remaining-{s.month}">{m.cards_remaining({ amount: formatBRL(s.remaining) })}</span>
@@ -215,7 +217,7 @@
             <div class="pay-row">
               <span class="fp-num">{formatDate(p.date)}</span>
               <span>{p.description}</span>
-              <span class="fp-num fp-amount">{formatBRL(p.amount)}</span>
+              <Amount class="fp-num" value={p.amount} />
               <Button variant="secondary" onclick={() => link(s.month, p)} aria-label={m.cards_payment_link_aria({ date: formatDate(p.date) })}>{m.cards_payment_link_action()}</Button>
             </div>
           {:else}
@@ -230,7 +232,7 @@
             <div class="pay-row">
               <span class="fp-num">{formatDate(p.date)}</span>
               <span>{p.description}</span>
-              <span class="fp-num fp-amount">{formatBRL(p.amount)}</span>
+              <Amount class="fp-num" value={p.amount} />
               <Button variant="ghost" onclick={() => unlink(p)} aria-label={m.cards_payment_unlink_aria({ date: formatDate(p.date) })}>{m.cards_payment_unlink()}</Button>
             </div>
           {/each}
@@ -242,17 +244,15 @@
             <span role="cell" class="fp-num date">{formatDate(r.date)}</span>
             <span role="cell" class="desc">
               {r.payee || r.description}
-              {#if r.forecast}<span class="fp-badge fp-badge--forecast">{m.cards_row_forecast()}</span>{/if}
+              {#if r.forecast}<Badge tone="forecast">{m.cards_row_forecast()}</Badge>{/if}
               {#if r.installmentPlanId}
                 <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
                   aria-label={r.installmentNo > 0 ? m.inst_badge_aria({ no: String(r.installmentNo), count: String(r.installmentCount) }) : m.inst_discount_badge_aria()}
                   onclick={() => planDialog.show(r.installmentPlanId)}>{r.installmentNo > 0 ? installmentLabel(r.installmentNo, r.installmentCount) : m.inst_discount_badge()}</button>
               {/if}
-              {#if r.payment}<span class="fp-badge">{m.cards_row_payment()}</span>{/if}
+              {#if r.payment}<Badge>{m.cards_row_payment()}</Badge>{/if}
             </span>
-            <span role="cell" class="fp-num fp-amount amount">
-              {r.amount === null ? m.cards_row_amount_unknown() : formatBRL(r.amount)}
-            </span>
+            <Amount role="cell" class="fp-num" text={r.amount === null ? m.cards_row_amount_unknown() : formatBRL(r.amount)} />
             {#if r.forecast && r.scheduleId}
               <span class="ract"><ForecastActions transactionId={r.transactionId} name={r.payee || r.description} date={r.date} amount={r.amount} onchanged={refresh} /></span>
             {/if}
@@ -440,9 +440,6 @@
     align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
-  }
-  .amount {
-    text-align: right;
   }
   .empty-rows {
     margin: var(--space-2) 0;

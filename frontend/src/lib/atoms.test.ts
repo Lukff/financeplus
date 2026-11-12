@@ -12,6 +12,11 @@ describe("amountParts", () => {
     expect(amountParts({ value: 1, size: "lg", muted: true }).classes).toEqual(["fp-amount", "fp-amount--lg", "fp-muted"]);
   });
 
+  it("takes a fixed tone without an account", () => {
+    expect(amountParts({ value: 1, tone: "income" }).classes).toContain("fp-amount--income");
+    expect(amountParts({ value: 1, tone: "transfer" }).classes).toContain("fp-amount--transfer");
+  });
+
   it("reads a liability register amount as debt", () => {
     const card = { type: "liability" };
     expect(amountParts({ value: 5000, account: card }).text).toBe("−R$ 50,00");

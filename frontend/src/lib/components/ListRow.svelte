@@ -2,7 +2,9 @@
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
 
-  interface Props extends Omit<HTMLAttributes<HTMLLIElement>, "children"> {
+  interface Props extends Omit<HTMLAttributes<HTMLElement>, "children"> {
+    /** The element: an `li` (default) in a plain list, or a `div` when the row sits inside an `li` that also holds nested rows (the tag tree). */
+    as?: "li" | "div";
     /** Tile and name. The name truncates first, whatever the width. */
     start: Snippet;
     /** Badges. They may shrink and clip, but never push the end block. */
@@ -11,14 +13,14 @@
     end?: Snippet;
   }
 
-  let { start, middle, end, class: className, ...rest }: Props = $props();
+  let { as: tag = "li", start, middle, end, class: className, ...rest }: Props = $props();
 </script>
 
-<li class={["fp-acc", "fp-list-row", className]} {...rest}>
+<svelte:element this={tag} class={["fp-acc", "fp-list-row", className]} {...rest}>
   <span class="start">{@render start()}</span>
   {#if middle}<span class="middle">{@render middle()}</span>{/if}
   {#if end}<span class="end">{@render end()}</span>{/if}
-</li>
+</svelte:element>
 
 <style>
   /* One line, always: the start gives way (the name truncates), then the badges clip; the end block keeps its size. */

@@ -513,10 +513,10 @@ export function lineResult(line: { outcome: string; linked: boolean }): "created
 }
 
 /** Existing badge variants only: created = accent, linked = info, duplicate and skipped = default. */
-export function resultBadgeClass(result: ReturnType<typeof lineResult>): string {
-  if (result === "created") return "fp-badge fp-badge--accent";
-  if (result === "linked") return "fp-badge fp-badge--info";
-  return "fp-badge";
+export function resultBadgeTone(result: ReturnType<typeof lineResult>): "accent" | "info" | undefined {
+  if (result === "created") return "accent";
+  if (result === "linked") return "info";
+  return undefined;
 }
 
 /** The register a past line opens, or "" when it has nothing to open (the undo removed it, or it was left out). */

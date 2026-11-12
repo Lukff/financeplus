@@ -31,6 +31,8 @@
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import { txDetails } from "$lib/txDetails.svelte";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -414,11 +416,11 @@
                 {#if entry.accountName}
                   <a class="account" href={`#${registerPath(entry.accountId, { untagged: true })}`} data-no-select>{entry.accountName}</a>
                 {/if}
-                {#if entry.importBatchId > 0}<span class="fp-badge">{m.rev_imported()}</span>{/if}
+                {#if entry.importBatchId > 0}<Badge>{m.rev_imported()}</Badge>{/if}
               </span>
               {#if entry.suggestion}
                 <span class="suggest" data-testid="suggestion">
-                  <span class="fp-badge fp-badge--dashed" title={why(entry)}>{m.imp_suggestion_label()}</span>
+                  <Badge tone="dashed" title={why(entry)}>{m.imp_suggestion_label()}</Badge>
                   <TagChip tag={entry.suggestion.tag} />
                   <Button
                     variant="secondary"
@@ -433,7 +435,7 @@
                 </span>
               {/if}
             </span>
-            <span role="cell" class={["fp-num", "fp-amount", entry.amount > 0 && "fp-amount--income"]} data-testid="amount">{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
+            <Amount role="cell" class="fp-num" tone={entry.amount > 0 ? "income" : undefined} data-testid="amount" text={formatBRL(entry.amount, { symbol: false, sign: true })} />
             <span role="cell" class="actions" data-no-select>
               {#if editing === entry.transactionId}
                 <span class="picker">

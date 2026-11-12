@@ -20,6 +20,7 @@
   import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -209,9 +210,9 @@
           <div class="main">
             <div class="title">
               <strong class="name" data-testid="rule-name">{r.name}</strong>
-              {#if !r.enabled}<span class="fp-badge">{m.rules_badge_off()}</span>{/if}
-              {#if broken}<span class="fp-badge fp-badge--warning" data-testid="rule-broken">{m.rules_badge_broken()}</span>{/if}
-              {#if r.continue}<span class="fp-badge fp-badge--info">{m.rules_badge_continue()}</span>{/if}
+              {#if !r.enabled}<Badge>{m.rules_badge_off()}</Badge>{/if}
+              {#if broken}<Badge tone="warning" data-testid="rule-broken">{m.rules_badge_broken()}</Badge>{/if}
+              {#if r.continue}<Badge tone="info">{m.rules_badge_continue()}</Badge>{/if}
             </div>
             <p class="line"><span class="fp-muted">{m.rules_when()}</span> {conditionsText(r)}</p>
             <p class="line acts">

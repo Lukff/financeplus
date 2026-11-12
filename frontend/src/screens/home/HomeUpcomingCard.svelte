@@ -8,7 +8,10 @@
   import { mergeUpcoming, type DueRow, type UpcomingMerge, type UpcomingRow } from "$lib/homeDashboard";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import ListRow from "$lib/components/ListRow.svelte";
   import HomeCard from "./HomeCard.svelte";
 
   const LIMIT = 5;
@@ -48,21 +51,25 @@
     {/if}
     <ul class="next">
       {#each rows as row (row.key)}
-        <li data-testid="home-upcoming-row" data-kind={row.kind} data-overdue={row.overdue}>
-          <span class="fp-tnum date">{formatDate(row.date)}</span>
-          <span class="what">
-            <span>
-              <a class="link" href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</a>
-              {#if row.overdue}<span class="fp-badge fp-badge--negative" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</span>{/if}
+        <ListRow data-testid="home-upcoming-row" data-kind={row.kind} data-overdue={row.overdue}>
+          {#snippet start()}
+            <span class="fp-tnum date">{formatDate(row.date)}</span>
+            <span class="what">
+              <span>
+                <a class="link" href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</a>
+                {#if row.overdue}<Badge tone="negative" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</Badge>{/if}
+              </span>
+              {#if row.estimated && !row.unknown}<small class="fp-muted">{m.home_dash_upcoming_estimated()}</small>{/if}
             </span>
-            {#if row.estimated && !row.unknown}<small class="fp-muted">{m.home_dash_upcoming_estimated()}</small>{/if}
-          </span>
-          {#if row.unknown}
-            <span class="fp-muted unknown">{m.sched_amount_unknown()}</span>
-          {:else}
-            <span class="fp-num fp-amount">{row.estimated ? "~ " : ""}{formatBRL(row.amount)}</span>
-          {/if}
-        </li>
+          {/snippet}
+          {#snippet end()}
+            {#if row.unknown}
+              <span class="fp-muted unknown">{m.sched_amount_unknown()}</span>
+            {:else}
+              <Amount class="fp-num" text={`${row.estimated ? "~ " : ""}${formatBRL(row.amount)}`} />
+            {/if}
+          {/snippet}
+        </ListRow>
       {/each}
     </ul>
   {/if}
@@ -77,12 +84,8 @@
     flex-direction: column;
     gap: 4px;
   }
-  .next li {
-    display: grid;
-    grid-template-columns: 78px minmax(0, 1fr) auto;
-    gap: var(--space-3);
-    align-items: baseline;
-    padding: 4px 0;
+  .date {
+    flex: 0 0 78px;
   }
   .count {
     margin: 0;

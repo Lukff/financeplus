@@ -9,8 +9,11 @@
   import type { Rule } from "$lib/recurrence";
   import { describeRule, type Adjust } from "$lib/schedule";
   import { toasts } from "$lib/toasts.svelte";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import ListRow from "$lib/components/ListRow.svelte";
   import ScheduleDialog from "./ScheduleDialog.svelte";
 
   interface Props {
@@ -102,19 +105,25 @@
   {:else}
     <ul class="list">
       {#each found as s (s.key)}
-        <li data-testid="suggestion-row">
-          <span class="what">
-            <strong>{name(s)}</strong>
-            <span class="fp-muted">{describeRule(s.rule as unknown as Rule, s.adjust as Adjust)}</span>
-            <span class="fp-muted">{m.sugg_count({ count: String(s.count) })} · {m.sugg_next({ date: formatDate(s.next) })}</span>
-          </span>
-          <span class="fp-num fp-amount">{amountText(s)}</span>
-          <span class="fp-badge">{confidence[s.confidence]?.() ?? s.confidence}</span>
-          <span class="btns">
-            <Button variant="primary" size="sm" onclick={() => create(s)} aria-label={m.sugg_create_aria({ name: name(s) })}>{m.sugg_create()}</Button>
-            <Button variant="ghost" size="sm" onclick={() => ignore(s)} aria-label={m.sugg_ignore_aria({ name: name(s) })}>{m.sugg_ignore()}</Button>
-          </span>
-        </li>
+        <ListRow data-testid="suggestion-row">
+          {#snippet start()}
+            <span class="what">
+              <strong>{name(s)}</strong>
+              <span class="fp-muted">{describeRule(s.rule as unknown as Rule, s.adjust as Adjust)}</span>
+              <span class="fp-muted">{m.sugg_count({ count: String(s.count) })} · {m.sugg_next({ date: formatDate(s.next) })}</span>
+            </span>
+          {/snippet}
+          {#snippet middle()}
+            <Badge>{confidence[s.confidence]?.() ?? s.confidence}</Badge>
+          {/snippet}
+          {#snippet end()}
+            <Amount class="fp-num" text={amountText(s)} />
+            <span class="btns">
+              <Button variant="primary" size="sm" onclick={() => create(s)} aria-label={m.sugg_create_aria({ name: name(s) })}>{m.sugg_create()}</Button>
+              <Button variant="ghost" size="sm" onclick={() => ignore(s)} aria-label={m.sugg_ignore_aria({ name: name(s) })}>{m.sugg_ignore()}</Button>
+            </span>
+          {/snippet}
+        </ListRow>
       {/each}
     </ul>
   {/if}
@@ -123,12 +132,12 @@
     <h3 class="text-title-3">{m.sugg_dismissed_title()}</h3>
     <ul class="list" data-testid="dismissed">
       {#each dismissed as d (d.key)}
-        <li>
-          <span class="what">{d.label}</span>
-          <span></span>
-          <span></span>
-          <Button variant="ghost" size="sm" onclick={() => restore(d)} aria-label={m.sugg_restore_aria({ name: d.label })}>{m.sugg_restore()}</Button>
-        </li>
+        <ListRow>
+          {#snippet start()}<span class="what">{d.label}</span>{/snippet}
+          {#snippet end()}
+            <Button variant="ghost" size="sm" onclick={() => restore(d)} aria-label={m.sugg_restore_aria({ name: d.label })}>{m.sugg_restore()}</Button>
+          {/snippet}
+        </ListRow>
       {/each}
     </ul>
   {/if}
@@ -155,14 +164,6 @@
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-  .list li {
-    display: grid;
-    grid-template-columns: 1fr auto auto auto;
-    gap: var(--space-3);
-    align-items: center;
-    padding: 8px 0;
-    border-top: 1px solid var(--line);
   }
   .what {
     display: flex;

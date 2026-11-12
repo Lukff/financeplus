@@ -15,11 +15,14 @@
   import type { Rule } from "$lib/recurrence";
   import { describeRule, type Adjust } from "$lib/schedule";
   import { toasts } from "$lib/toasts.svelte";
+  import Amount from "$lib/components/Amount.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import ListRow from "$lib/components/ListRow.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import ScheduleDialog from "./ScheduleDialog.svelte";
 
@@ -137,22 +140,26 @@
       {:else}
         <ul class="list">
           {#each due as d (d.transactionId)}
-            <li data-testid="due-row" class={[d.overdue && "overdue"]}>
-              <span class="fp-tnum date">{formatDate(d.date)}</span>
-              <span class="what">
-                {d.payee || d.description}
-                {#if d.overdue}<span class="fp-badge fp-badge--negative" data-testid="overdue-badge">{m.sched_overdue()}</span>{/if}
-              </span>
-              <span class="fp-num fp-amount">{dueAmount(d)}</span>
-              <ForecastActions
-                transactionId={d.transactionId}
-                name={d.payee || d.description}
-                date={d.date}
-                amount={d.unknown ? null : d.amount}
-                estimate={d.estimate}
-                onchanged={load}
-              />
-            </li>
+            <ListRow data-testid="due-row" class={[d.overdue && "overdue"]}>
+              {#snippet start()}
+                <span class="fp-tnum date">{formatDate(d.date)}</span>
+                <span class="what">
+                  {d.payee || d.description}
+                  {#if d.overdue}<Badge tone="negative" data-testid="overdue-badge">{m.sched_overdue()}</Badge>{/if}
+                </span>
+              {/snippet}
+              {#snippet end()}
+                <Amount class="fp-num" text={dueAmount(d)} />
+                <ForecastActions
+                  transactionId={d.transactionId}
+                  name={d.payee || d.description}
+                  date={d.date}
+                  amount={d.unknown ? null : d.amount}
+                  estimate={d.estimate}
+                  onchanged={load}
+                />
+              {/snippet}
+            </ListRow>
           {/each}
         </ul>
       {/if}
@@ -162,37 +169,41 @@
       <h2 class="text-title-3">{m.sched_list_title()}</h2>
       <ul class="list">
         {#each schedules as s (s.id)}
-          <li data-testid="schedule-row" class={[s.paused && "paused"]}>
-            <span class="what">
-              <strong>{s.name}</strong>
-              <span class="fp-muted">{describeRule(s.rule as unknown as Rule, s.adjust as Adjust)}</span>
-            </span>
-            <span class="fp-muted">{s.nextDate ? m.sched_next({ date: formatDate(s.nextDate) }) : m.sched_no_next()}</span>
-            <span class="fp-num fp-amount">{amountText(s)}</span>
-            <span class="badges">
-              {#if s.paused}<span class="fp-badge">{m.sched_paused()}</span>{/if}
-              {#if s.overdue > 0}<span class="fp-badge fp-badge--negative">{m.sched_overdue_count({ count: String(s.overdue) })}</span>{/if}
-            </span>
-            <RowActions
-              label={m.row_menu_aria({ name: s.name })}
-              items={[
-                s.paused
-                  ? { label: m.sched_resume(), ariaLabel: m.sched_resume_aria({ name: s.name }), icon: Play, onselect: () => togglePause(s) }
-                  : { label: m.sched_pause(), ariaLabel: m.sched_pause_aria({ name: s.name }), icon: Pause, onselect: () => togglePause(s) },
-                {
-                  label: m.sched_delete_item(),
-                  ariaLabel: m.sched_delete_aria({ name: s.name }),
-                  icon: Trash2,
-                  tone: "negative",
-                  onselect: () => ((target = s), (deleteOpen = true)),
-                },
-              ]}
-            >
-              {#snippet primary()}
-                <IconButton icon={Pencil} size="sm" label={m.sched_edit_aria({ name: s.name })} onclick={() => startEdit(s)} />
-              {/snippet}
-            </RowActions>
-          </li>
+          <ListRow data-testid="schedule-row" class={[s.paused && "paused"]}>
+            {#snippet start()}
+              <span class="what">
+                <strong>{s.name}</strong>
+                <span class="fp-muted">{describeRule(s.rule as unknown as Rule, s.adjust as Adjust)}</span>
+              </span>
+            {/snippet}
+            {#snippet middle()}
+              {#if s.paused}<Badge>{m.sched_paused()}</Badge>{/if}
+              {#if s.overdue > 0}<Badge tone="negative">{m.sched_overdue_count({ count: String(s.overdue) })}</Badge>{/if}
+            {/snippet}
+            {#snippet end()}
+              <span class="fp-muted">{s.nextDate ? m.sched_next({ date: formatDate(s.nextDate) }) : m.sched_no_next()}</span>
+              <Amount class="fp-num" text={amountText(s)} />
+              <RowActions
+                label={m.row_menu_aria({ name: s.name })}
+                items={[
+                  s.paused
+                    ? { label: m.sched_resume(), ariaLabel: m.sched_resume_aria({ name: s.name }), icon: Play, onselect: () => togglePause(s) }
+                    : { label: m.sched_pause(), ariaLabel: m.sched_pause_aria({ name: s.name }), icon: Pause, onselect: () => togglePause(s) },
+                  {
+                    label: m.sched_delete_item(),
+                    ariaLabel: m.sched_delete_aria({ name: s.name }),
+                    icon: Trash2,
+                    tone: "negative",
+                    onselect: () => ((target = s), (deleteOpen = true)),
+                  },
+                ]}
+              >
+                {#snippet primary()}
+                  <IconButton icon={Pencil} size="sm" label={m.sched_edit_aria({ name: s.name })} onclick={() => startEdit(s)} />
+                {/snippet}
+              </RowActions>
+            {/snippet}
+          </ListRow>
         {/each}
       </ul>
     </div>
@@ -244,21 +255,10 @@
     margin: 0;
     padding: 0;
   }
-  .list li {
-    display: grid;
-    grid-template-columns: 90px 1fr auto auto;
-    gap: var(--space-3);
-    align-items: center;
-    padding: 8px 0;
-    border-top: 1px solid var(--line);
-  }
-  [data-testid="sched-list"] .list li {
-    grid-template-columns: 1fr auto auto auto auto;
-  }
-  .list li.overdue {
+  .list :global(li.overdue) {
     background: var(--negative-soft);
   }
-  .list li.paused {
+  .list :global(li.paused) {
     color: var(--ink-muted);
   }
   .what {
@@ -271,17 +271,8 @@
     flex-direction: row;
     align-items: center;
     gap: var(--space-2);
-    flex-wrap: wrap;
   }
-  .badges {
-    display: inline-flex;
-    gap: var(--space-2);
-    align-items: center;
-  }
-  @media (max-width: 860px) {
-    .list li,
-    [data-testid="sched-list"] .list li {
-      grid-template-columns: 1fr auto;
-    }
+  .date {
+    flex: 0 0 auto;
   }
 </style>

@@ -33,7 +33,7 @@ import {
   payeesFor,
   prefilledSuggestion,
   proposedTags,
-  resultBadgeClass,
+  resultBadgeTone,
   ruleFormFromLine,
   ruleNames,
   ruleText,
@@ -65,9 +65,9 @@ describe("import history helpers", () => {
     expect(lineResult({ outcome: "created", linked: true })).toBe("linked");
     expect(lineResult({ outcome: "duplicate", linked: false })).toBe("duplicate");
     expect(lineResult({ outcome: "skipped", linked: false })).toBe("skipped");
-    expect(resultBadgeClass("created")).toBe("fp-badge fp-badge--accent");
-    expect(resultBadgeClass("linked")).toBe("fp-badge fp-badge--info");
-    expect(resultBadgeClass("skipped")).toBe("fp-badge");
+    expect(resultBadgeTone("created")).toBe("accent");
+    expect(resultBadgeTone("linked")).toBe("info");
+    expect(resultBadgeTone("skipped")).toBeUndefined();
   });
 
   it("links created lines to the register, nothing after an undo", () => {

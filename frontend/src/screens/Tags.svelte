@@ -9,10 +9,12 @@
   import { m } from "$lib/paraglide/messages";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import ListRow from "$lib/components/ListRow.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagDialog from "./TagDialog.svelte";
 
@@ -66,15 +68,19 @@
 
 {#snippet node(tag: TagNode, depth: number)}
   <li>
-    <div class={["trow", tag.hidden && "dim"]} style:padding-left="{6 + depth * 22}px">
-      <TagChip {tag} showParent={false} />
-      {#if tag.hidden}<span class="fp-badge">{m.tags_hidden_badge()}</span>{/if}
-      <span class="fp-muted usage" title={m.tags_usage_title()}>{tag.totalUsage > 0 ? usageText(tag.totalUsage) : m.tags_usage_none()}</span>
-      <span class="actions">
-        <IconButton icon={Plus} size="sm" label={m.tags_new_subtag_aria({ name: tag.name })} onclick={() => newTag(tag.id)} />
-        <IconButton icon={Pencil} size="sm" label={m.tags_edit_tag_aria({ name: tag.name })} onclick={() => editTag(tag)} />
-      </span>
-    </div>
+    <ListRow as="div" class={["trow", tag.hidden && "dim"]} style={`padding-left: ${6 + depth * 22}px`}>
+      {#snippet start()}<TagChip {tag} showParent={false} />{/snippet}
+      {#snippet middle()}
+        {#if tag.hidden}<Badge>{m.tags_hidden_badge()}</Badge>{/if}
+      {/snippet}
+      {#snippet end()}
+        <span class="fp-muted usage" title={m.tags_usage_title()}>{tag.totalUsage > 0 ? usageText(tag.totalUsage) : m.tags_usage_none()}</span>
+        <span class="actions">
+          <IconButton icon={Plus} size="sm" label={m.tags_new_subtag_aria({ name: tag.name })} onclick={() => newTag(tag.id)} />
+          <IconButton icon={Pencil} size="sm" label={m.tags_edit_tag_aria({ name: tag.name })} onclick={() => editTag(tag)} />
+        </span>
+      {/snippet}
+    </ListRow>
     {#if tag.children?.length}
       <ul class="tree">
         {#each tag.children as child (child.id)}
@@ -161,26 +167,17 @@
     flex-direction: column;
     gap: 2px;
   }
-  .trow {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+  .tree :global(.trow) {
     min-height: 36px;
-    padding-right: 6px;
-    border-radius: var(--radius-md);
   }
-  .trow:hover {
-    background: var(--surface-hover);
-  }
-  .trow.dim :global(.fp-chip) {
+  .tree :global(.trow.dim .fp-chip) {
     opacity: 0.6;
   }
-  .trow :global(.fp-chip) {
+  .tree :global(.trow .fp-chip) {
     /* long tag names shrink with an ellipsis instead of pushing the usage and actions out */
     min-width: 0;
   }
   .usage {
-    margin-left: auto;
     flex: none;
     font-size: 12px;
     white-space: nowrap;

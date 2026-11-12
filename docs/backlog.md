@@ -736,7 +736,11 @@ Contas reads well in a narrow window.
 
 ### UX2-S4: Move the remaining lists to `ListRow`
 
-- [ ] Agendados, Faturas, ImportaÃ§Ãµes, Regras, Favorecidos, Tags and RevisÃ£o use `ListRow`.
+- [x] Every list that is a row list uses `ListRow`; amounts and badges everywhere use `Amount` and `Badge`.
+  Pending: the real-window check.
+  - Moved to `ListRow`: Agendados (due and schedule lists), Sugestões de agendamento (found and dismissed), "Próximas contas" on Início, Tags (tree rows, `as="div"` inside the nested `li`).
+  - Left as they are, with amounts and badges moved to the atoms: Faturas (accordion heads and table-like statement rows; the plan badge stays a `button.fp-badge` because `Badge` has no button form), Importações (two real tables), Revisão (selectable grid with inline editing), Regras (multi-line cards with six controls and a wrap layout, not a one-line row), Favorecidos (two real tables, no badges or amounts, so nothing to change).
+  - `ListRow` gained `as` (`li` or `div`); `Amount` gained `text` (verbatim text such as "~ R$ 10,00" or "a definir") and `tone` (`income`/`transfer`) for values not read through an account.
 
 ### UX2-S5: Guard against hand-built elements
 
