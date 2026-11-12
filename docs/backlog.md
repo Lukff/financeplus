@@ -637,6 +637,7 @@ empty, and the cards of Tags and Configurações are narrow and glued to the lef
   (a Playwright test measures it across the routes).
 - [x] The register and the import review keep readable line length on a 2560 px window.
 - [x] "Hora" hidden when empty (register and review).
+- [ ] *Found 12/11/2026 in the real window:* the "Cópias de segurança" card of Configurações is still narrow while the other cards take the container width.
 - [x] The existing screens keep their content; no screen-specific margins remain.
 - [ ] (left to UX1-S17) Pomar: `fp-page`, `size-content` and the two layouts documented.
 
