@@ -18,7 +18,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 - [M1: Ledger core](backlog/M1-ledger-core.md): stories M1-S1 to M1-S15. Only the Linux build check of M1-S1 is open.
 - [M2: Import + categorization](backlog/M2-import-categorization.md): stories M2-S1 to M2-S14. Verified by the user on 23/10/2026.
 - [M3: Sync](backlog/M3-sync.md): stories M3-S1 to M3-S8. Checked by the user on Windows and Linux; the detailed vault checks and a half-synced file from a real cloud folder are still open.
-- [M4: Cards + recurrences](backlog/M4-cards-recurrences.md): stories M4-S1 to M4-S8. Built and walked through by the user on a test livro; the validations on the real livro are still pending.
+- [M4: Cards + recurrences](backlog/M4-cards-recurrences.md): stories M4-S1 to M4-S8. Built and walked through by the user on a test livro; validated by the user on 12/11/2026.
 
 ---
 
@@ -28,7 +28,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
 one Home that summarizes it.
 
-**Status:** detailed 28/10/2026; **all ten stories built 29/10/2026 (automated checks green); the definition of done below is not met yet: it asks for the user's validation on the real livro in the real window, which is still pending.** Follow-ups found while building are listed as T9. The main decisions were **confirmed by the user
+**Status:** detailed 28/10/2026; **all ten stories built 29/10/2026 (automated checks green); validated by the user on 12/11/2026; the milestone is done.** Follow-ups found while building are listed as T9. The main decisions were **confirmed by the user
 on 28/10/2026** (marked *Confirmed* below); the rest are **proposals to confirm before each story
 starts** (same convention as T4 to T7). Stories are numbered in dependency order;
 the outline numbering (S1 to S9) was reshuffled once, before any work: the shared filter model moved
@@ -444,7 +444,7 @@ children and the total matches the register; a two-tree comparison shows the ove
 the last 12 months ends at the Home figure; the projected cash flow reflects the real scheduled items
 and the next fatura without counting it twice; the Home shows the budget status, spending, net worth
 and the next bills, and can be customized; a filter set saved on the Gastos tab comes back with one
-click, and the one marked as default opens with the tab. Checked by the user in the real Wails window. Automated
+click, and the one marked as default opens with the tab. Checked by the user in the real Wails window. **Validated by the user on 12/11/2026.** Automated
 coverage: the Go query tests per report (including property tests for overlap and children + direct
 = parent), the budget rules tests, the benchmark on 10,000 entries, Vitest for the pure helpers and
 Playwright on mock bindings.

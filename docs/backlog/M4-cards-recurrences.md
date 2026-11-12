@@ -413,3 +413,5 @@ log). The definition of done above is **not met as written**: it asks for the us
 real recurring items and the next real statements, none of which has been tried. Holidays were taken
 out (T5) and the open follow-ups are T3, T4, T6 and T7 (layout abstractions, one-month default for
 Previstos, showing the schedule of a transaction, stale installment descriptions).
+
+**Validated by the user on 12/11/2026:** the milestone is done.
