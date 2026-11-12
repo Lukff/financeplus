@@ -24,9 +24,11 @@
     format?: (centavos: number) => string;
     ariaLabel: string;
     height?: number;
+    /** The y axis always includes zero (default). False: it follows the data with some padding. */
+    zeroBased?: boolean;
   }
 
-  let { categories, series, area = false, step = false, threshold, onselect, format = (c) => formatBRL(c), ariaLabel, height = 260 }: Props = $props();
+  let { categories, series, area = false, step = false, threshold, onselect, format = (c) => formatBRL(c), ariaLabel, height = 260, zeroBased = true }: Props = $props();
 
   const rows = $derived(plotRows(categories, series));
   const lcSeries = $derived(series.map((s) => ({ key: s.key, label: s.label, color: s.color })));
@@ -48,6 +50,14 @@
     const values = rows.flatMap((r) => series.map((s) => Number(r[s.key])));
     if (threshold) values.push(threshold.value / 100);
     if (!values.length) return undefined;
+    if (!zeroBased) {
+      // Automatic domain: the data's own range with padding, so a small change over a large total
+      // is not flattened against zero.
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const pad = max > min ? (max - min) * 0.15 : Math.max(Math.abs(max) * 0.1, 10);
+      return [min - pad, max + pad] as [number, number];
+    }
     const low = Math.min(0, ...values);
     const high = Math.max(0, ...values);
     // Room below the lowest point, so the x labels do not sit on a threshold or a negative value.

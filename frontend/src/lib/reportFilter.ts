@@ -8,8 +8,14 @@ export type ReportTab = "gastos" | "comparar" | "patrimonio" | "caixa";
 export const reportTabs: readonly ReportTab[] = ["gastos", "comparar", "patrimonio", "caixa"];
 export const defaultReportTab: ReportTab = "gastos";
 
-export type ReportPeriod = "este-mes" | "mes-passado" | "3-meses" | "6-meses" | "12-meses" | "este-ano" | "personalizado";
-export const reportPeriods: readonly ReportPeriod[] = ["este-mes", "mes-passado", "3-meses", "6-meses", "12-meses", "este-ano", "personalizado"];
+export type ReportPeriod = "este-mes" | "mes-passado" | "3-meses" | "6-meses" | "12-meses" | "24-meses" | "tudo" | "este-ano" | "personalizado";
+export const reportPeriods: readonly ReportPeriod[] = ["este-mes", "mes-passado", "3-meses", "6-meses", "12-meses", "24-meses", "tudo", "este-ano", "personalizado"];
+
+/**
+ * Periods only the net worth tab offers: 24 months and "tudo" (from the first movement, an empty
+ * `from`). Saved filter sets cannot hold them, like a custom range.
+ */
+export const netWorthOnlyPeriods: readonly ReportPeriod[] = ["24-meses", "tudo"];
 export const defaultReportPeriod: ReportPeriod = "12-meses";
 
 /** What the filter bar edits. `from` and `to` are always a valid, ordered range. */
@@ -67,7 +73,8 @@ function monthEnd(today: string, back: number): string {
 /**
  * The range of a shortcut. Ranges are whole calendar months, since the reports group by month:
  * "últimos N meses" is the current month plus the N-1 before it, "este ano" runs from January to
- * the end of the current month. "personalizado" has no range of its own (null).
+ * the end of the current month, "tudo" has no start (the first movement of the ledger).
+ * "personalizado" has no range of its own (null).
  */
 export function periodRange(period: ReportPeriod, today: string): { from: string; to: string } | null {
   switch (period) {
@@ -81,6 +88,10 @@ export function periodRange(period: ReportPeriod, today: string): { from: string
       return { from: monthStart(today, 5), to: monthEnd(today, 0) };
     case "12-meses":
       return { from: monthStart(today, 11), to: monthEnd(today, 0) };
+    case "24-meses":
+      return { from: monthStart(today, 23), to: monthEnd(today, 0) };
+    case "tudo":
+      return { from: "", to: monthEnd(today, 0) };
     case "este-ano":
       return { from: iso(parts(today)[0], 1, 1), to: monthEnd(today, 0) };
     case "personalizado":
@@ -166,7 +177,12 @@ export function parseReportPath(path: string, today: string): { tab: ReportTab; 
 
   let filter = defaultFilter(today);
   const periodParam = params.get("periodo");
-  const period = reportPeriods.find((p) => p === periodParam);
+  let period = reportPeriods.find((p) => p === periodParam);
+  if (period && netWorthOnlyPeriods.includes(period) && tab !== "patrimonio") period = undefined;
+  // The net worth tab used to have its own `meses` range; an old link maps onto the shared period.
+  if (!periodParam && tab === "patrimonio" && !params.has("de") && !params.has("ate")) {
+    period = periodOfMeses(params.get("meses")) ?? period;
+  }
   if (period === "personalizado") {
     filter = withCustomRange(filter, params.get("de") ?? "", params.get("ate") ?? "") ?? filter;
   } else if (period) {
@@ -177,6 +193,11 @@ export function parseReportPath(path: string, today: string): { tab: ReportTab; 
   }
   filter = { ...filter, tagIds: parseIds(params.get("tags")), accountIds: parseIds(params.get("contas")), includeUntagged: params.get("sem-tags") === "1" };
   return { tab, filter };
+}
+
+/** The period an old net worth `meses` value (6, 12, 24, todos) stands for; null for anything else. */
+export function periodOfMeses(value: string | null): ReportPeriod | null {
+  return value === "6" ? "6-meses" : value === "12" ? "12-meses" : value === "24" ? "24-meses" : value === "todos" ? "tudo" : null;
 }
 
 /** Whether a tab filters by tags (the net worth tab does not). */

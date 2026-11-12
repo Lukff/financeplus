@@ -61,43 +61,92 @@ test("the table has the three columns and the last row is today", async ({ page 
   await expect(panel(page).getByRole("table")).toHaveCount(0);
 });
 
-test("range options live in the URL and change the number of months", async ({ page }) => {
-  await openNetWorth(page, "100000");
-  const months = page.getByTestId("networth-months");
-  await expect(months.getByRole("button", { name: "12 meses" })).toHaveAttribute("aria-pressed", "true");
+const period = (page: Page) => page.getByTestId("report-filters").getByLabel("Período");
 
-  await months.getByRole("button", { name: "6 meses" }).click();
-  expect(hash(page)).toBe("#/relatorios?aba=patrimonio&meses=6");
-  await expect(months.getByRole("button", { name: "6 meses" })).toHaveAttribute("aria-pressed", "true");
+test("the period is the shared control only: no second range buttons, 24 months and tudo in the select", async ({ page }) => {
+  await openNetWorth(page, "100000");
+  await expect(page.getByTestId("networth-months")).toHaveCount(0);
+  await expect(period(page).locator("option")).toHaveText([
+    "Este mês", "Mês passado", "Últimos 3 meses", "Últimos 6 meses", "Últimos 12 meses", "Últimos 24 meses", "Tudo", "Este ano", "Personalizado",
+  ]);
+
+  await period(page).selectOption("6-meses");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?aba=patrimonio&periodo=6-meses");
   await expect(await tableRows(page)).toHaveCount(6);
 
-  await months.getByRole("button", { name: "24 meses" }).click();
-  expect(hash(page)).toBe("#/relatorios?aba=patrimonio&meses=24");
+  await period(page).selectOption("24-meses");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?aba=patrimonio&periodo=24-meses");
   await expect(await tableRows(page)).toHaveCount(24);
 
   // "Tudo" starts at the first movement: only this month in a new ledger, nothing to compare.
-  await months.getByRole("button", { name: "Tudo" }).click();
-  expect(hash(page)).toBe("#/relatorios?aba=patrimonio&meses=todos");
+  await period(page).selectOption("tudo");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?aba=patrimonio&periodo=tudo");
   await expect(await tableRows(page)).toHaveCount(1);
   await expect(page.getByTestId("networth-vs-previous")).toHaveCount(0);
 
-  // The choice survives a change of the account filter and is dropped by a new period.
-  await months.getByRole("button", { name: "6 meses" }).click();
+  // The account filter keeps the period; the other tabs do not offer 24 months or tudo.
   await page.getByTestId("report-filters").getByTestId("report-accounts").click();
   await page.getByRole("checkbox", { name: "Nubank" }).check();
   await page.keyboard.press("Escape");
-  await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?aba=patrimonio&contas=\d+&meses=6$/);
-  await page.getByTestId("report-filters").getByLabel("Período").selectOption("este-ano");
-  await expect.poll(() => hash(page)).not.toContain("meses=");
+  await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?aba=patrimonio&periodo=tudo&contas=\d+$/);
+  await tab(page, "Gastos").click();
+  await expect(period(page).locator("option", { hasText: "Últimos 24 meses" })).toHaveCount(0);
 });
 
-test("a link with meses opens the chosen range after a reload", async ({ page }) => {
+test("an old link with meses maps onto the shared period, also after a reload", async ({ page }) => {
   await openNetWorth(page, "100000");
-  await panel(page).getByRole("button", { name: "24 meses" }).click();
+  await page.evaluate(() => (location.hash = "#/relatorios?aba=patrimonio&meses=24"));
+  await expect(period(page)).toHaveValue("24-meses");
+  await expect(await tableRows(page)).toHaveCount(24);
+  await page.evaluate(() => (location.hash = "#/relatorios?aba=patrimonio&meses=todos"));
+  await expect(period(page)).toHaveValue("tudo");
+  await expect(await tableRows(page)).toHaveCount(1);
+
+  await period(page).selectOption("24-meses");
   await page.reload();
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await expect(tab(page, "Patrimônio")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("networth-months").getByRole("button", { name: "24 meses" })).toHaveAttribute("aria-pressed", "true");
+  await expect(period(page)).toHaveValue("24-meses");
+});
+
+test("the value label says Hoje only when the period ends today, otherwise the date", async ({ page }) => {
+  await openNetWorth(page, "100000");
+  // A purchase last month, so the past period has something to show.
+  const now = new Date();
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const date = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}-01`;
+  await goTo(page, "Início");
+  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await page.getByLabel("Quanto").fill("2500");
+  await page.getByLabel("Descrição").fill("Compra antiga");
+  await page.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  await page.getByRole("button", { name: "Outra data" }).click();
+  await page.getByLabel("Escolha a data").fill(date);
+  await page.getByRole("button", { name: /^Salvar/ }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await goTo(page, "Relatórios");
+  await tab(page, "Patrimônio").click();
+  const label = page.getByTestId("networth-current-label");
+  await expect(label).toHaveText("Hoje");
+
+  await period(page).selectOption("mes-passado");
+  await expect(label).toHaveText(/^Em \d{2}\/\d{2}\/\d{4}$/);
+  await expect(label).not.toHaveText("Hoje");
+
+  await period(page).selectOption("este-mes");
+  await expect(label).toHaveText("Hoje");
+});
+
+test("segmented buttons do not wrap their text at 960 px", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 800 });
+  await openNetWorth(page, "100000");
+  const buttons = page.getByTestId("networth-view").getByRole("button");
+  await expect(buttons).toHaveCount(2);
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveCSS("white-space", "nowrap");
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeLessThan(44); // one line (min-height 36px), not two
+  }
 });
 
 test("the assets and debts view swaps the chart and keeps the table", async ({ page }) => {

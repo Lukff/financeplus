@@ -13,6 +13,7 @@
   import { m } from "$lib/paraglide/messages";
   import {
     isFiltered,
+    netWorthOnlyPeriods,
     withCustomRange,
     withPeriod,
     type ReportFilterState,
@@ -54,9 +55,14 @@
     { value: "3-meses", label: () => m.reports_period_3_months() },
     { value: "6-meses", label: () => m.reports_period_6_months() },
     { value: "12-meses", label: () => m.reports_period_12_months() },
+    { value: "24-meses", label: () => m.reports_period_24_months() },
+    { value: "tudo", label: () => m.reports_period_all() },
     { value: "este-ano", label: () => m.reports_period_this_year() },
     { value: "personalizado", label: () => m.reports_period_custom() },
   ];
+
+  // 24 months and "tudo" exist only on the net worth tab.
+  const shownPeriods = $derived(periods.filter((p) => tab === "patrimonio" || !netWorthOnlyPeriods.includes(p.value)));
 
   // Real accounts only (bank, wallet, card, loan...); the groups that only hold other accounts and
   // the Income/Expenses sides are not something an entry sits on. Closed and hidden ones stay: their
@@ -282,7 +288,7 @@
     <label class="fp-label" for={periodId}>{m.reports_period_label()}</label>
     <div class="fp-control fp-control--sm">
       <select id={periodId} class="fp-input select" value={filter.period} onchange={pickPeriod}>
-        {#each periods as p (p.value)}
+        {#each shownPeriods as p (p.value)}
           <option value={p.value} selected={p.value === filter.period}>{p.label()}</option>
         {/each}
       </select>

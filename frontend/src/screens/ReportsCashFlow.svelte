@@ -10,6 +10,8 @@
   // what the projection could not count. Go owns the numbers; this only draws them. Everything on
   // screen is a projection, and says so.
   import Banknote from "@lucide/svelte/icons/banknote";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Info from "@lucide/svelte/icons/info";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { ReportService } from "$bindings";
   import ChartCard from "$lib/charts/ChartCard.svelte";
@@ -118,7 +120,10 @@
     </div>
     {#if result && result.accounts.length}
       <details class="accounts" data-testid="cashflow-accounts">
-        <summary class="fp-btn fp-btn--soft">{m.reports_cashflow_accounts()}: {accountsSummary}</summary>
+        <summary class="fp-input fp-control--sm summary" data-testid="cashflow-accounts-button">
+          <span class="value">{m.reports_cashflow_accounts()}: {accountsSummary}</span>
+          <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
+        </summary>
         <div class="fp-card list" role="group" aria-label={m.reports_cashflow_accounts_label()}>
           {#each result.accounts as account (account.id)}
             <label class="fp-check">
@@ -130,9 +135,11 @@
         </div>
       </details>
     {/if}
-    <span class="fp-badge fp-badge--forecast" data-testid="cashflow-badge">{m.reports_cashflow_projection()}</span>
   </div>
-  <p class="fp-muted note">{m.reports_cashflow_note()}</p>
+  <div class="strip" role="note" data-testid="cashflow-strip">
+    <Info class="fp-ico fp-ico--sm" aria-hidden="true" />
+    <span>{m.reports_cashflow_note()}</span>
+  </div>
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.reports_cashflow_load_failed()} {loadError}</p>
@@ -284,8 +291,40 @@
     position: relative;
   }
   .accounts summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 220px;
     cursor: pointer;
     list-style: none;
+  }
+  .accounts summary::-webkit-details-marker {
+    display: none;
+  }
+  .accounts summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .strip {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--info-soft);
+    color: var(--info);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .strip :global(svg) {
+    flex: none;
+    margin-top: 2px;
   }
   .list {
     position: absolute;

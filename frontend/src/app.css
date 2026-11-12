@@ -20,3 +20,12 @@ body {
 .fp .fp-control textarea:focus-visible {
   outline: none;
 }
+
+/* Segmented buttons never wrap their text: each keeps its natural width (UX1-S12). The vendored
+   .fp-segment balances text across lines; this app-level override turns that off. */
+.fp-segment > button {
+  flex: 1 0 auto;
+  min-width: max-content;
+  white-space: nowrap;
+  text-wrap: nowrap;
+}

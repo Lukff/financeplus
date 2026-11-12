@@ -51,6 +51,22 @@ async function spendOnCard(page: Page, digits: string, from: string, date: strin
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
+test("segmented buttons do not wrap at 960 px and the accounts control looks like a select", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 800 });
+  await openLedger(page);
+  await createChecking(page, "Nubank", "100000");
+  await openCash(page);
+  const buttons = page.getByTestId("cashflow-horizon").getByRole("button");
+  await expect(buttons).toHaveCount(3);
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveCSS("white-space", "nowrap");
+    expect((await button.boundingBox())!.height).toBeLessThan(44);
+  }
+  const accounts = page.getByTestId("cashflow-accounts-button");
+  await expect(accounts).toHaveClass(/fp-input/);
+  await expect(accounts).toContainText("Contas: Todas as contas de caixa");
+});
+
 async function openCash(page: Page) {
   await goTo(page, "Relatórios");
   await page.getByRole("tab", { name: "Caixa", exact: true }).click();
@@ -64,8 +80,9 @@ test("with nothing planned the projection says so and is labeled as a projection
   await createChecking(page, "Nubank", "100000");
   await openCash(page);
 
-  await expect(page.getByTestId("cashflow-badge")).toHaveText("Projeção");
-  await expect(panel(page)).toContainText("Isto é uma projeção");
+  // One indication only: a single strip, not a badge plus a sentence plus a pill.
+  await expect(page.getByTestId("cashflow-strip")).toContainText("Projeção: não é o saldo real");
+  await expect(panel(page).getByText(/Projeção/)).toHaveCount(1);
   await expect(page.getByTestId("cashflow-horizon").getByRole("button", { name: "6 meses" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Nada previsto neste horizonte" })).toBeVisible();
   await expect(page.getByTestId("cashflow-warning")).toHaveCount(0);

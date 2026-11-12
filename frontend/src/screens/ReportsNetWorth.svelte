@@ -14,22 +14,10 @@
   import type { ChartCategory, ChartSeries } from "$lib/charts/chartData";
   import { columnsTable } from "$lib/charts/tables";
   import { errorMessage } from "$lib/errors";
-  import { formatBRL, formatMonthShort } from "$lib/format";
-  import {
-    activeMonths,
-    isEmptySeries,
-    netWorthMonthsOptions,
-    netWorthPath,
-    netWorthServiceFilter,
-    netWorthVariations,
-    parseMonths,
-    type NetWorthMonths,
-    type NetWorthPoint,
-    type Variation,
-  } from "$lib/netWorth";
+  import { formatBRL, formatDate, formatMonthShort } from "$lib/format";
+  import { isEmptySeries, netWorthServiceFilter, netWorthVariations, type NetWorthPoint, type Variation } from "$lib/netWorth";
   import { m } from "$lib/paraglide/messages";
   import type { ReportFilterState } from "$lib/reportFilter";
-  import { router } from "$lib/router.svelte";
 
   interface Props {
     filter: ReportFilterState;
@@ -42,9 +30,7 @@
   type View = "net" | "split";
   let view = $state<View>("net");
 
-  const meses = $derived(parseMonths(router.path));
-  const active = $derived(activeMonths(filter, meses));
-  const serviceFilter = $derived(netWorthServiceFilter(filter, meses));
+  const serviceFilter = $derived(netWorthServiceFilter(filter));
 
   let points = $state.raw<NetWorthPoint[]>([]);
   let loading = $state(true);
@@ -70,13 +56,6 @@
       },
     );
   });
-
-  const optionLabel = (option: NetWorthMonths) =>
-    option === 6 ? m.reports_networth_months_6() : option === 12 ? m.reports_networth_months_12() : option === 24 ? m.reports_networth_months_24() : m.reports_networth_months_all();
-
-  function chooseMonths(option: NetWorthMonths) {
-    router.replace(netWorthPath(filter, option));
-  }
 
   const label = (p: NetWorthPoint) => (p.date === today ? m.reports_networth_today() : formatMonthShort(`${p.month}-01`));
 
@@ -108,11 +87,6 @@
 
 <div class="wrap" data-testid="networth">
   <div class="bar">
-    <div class="fp-segment" role="group" aria-label={m.reports_networth_months_label()} data-testid="networth-months">
-      {#each netWorthMonthsOptions as option (option)}
-        <button type="button" aria-pressed={active === option} onclick={() => chooseMonths(option)}>{optionLabel(option)}</button>
-      {/each}
-    </div>
     <div class="fp-segment" role="group" aria-label={m.reports_networth_view_label()} data-testid="networth-view">
       <button type="button" aria-pressed={view === "net"} onclick={() => (view = "net")}>{m.reports_networth_view_net()}</button>
       <button type="button" aria-pressed={view === "split"} onclick={() => (view = "split")}>{m.reports_networth_view_split()}</button>
@@ -126,7 +100,7 @@
       <div class="summary" data-testid="networth-summary">
         <h2 class="fp-card-title title">{m.reports_networth_title()}</h2>
         <div>
-          <span class="fp-card-label">{m.reports_networth_now()}</span>
+          <span class="fp-card-label" data-testid="networth-current-label">{current.date === today ? m.reports_networth_now() : m.reports_networth_on({ date: formatDate(current.date) })}</span>
           <span class="fp-amount fp-amount--lg" data-testid="networth-current">{formatBRL(current.net)}</span>
         </div>
         {#if variations.month && variations.period}
@@ -147,7 +121,7 @@
       emptyText={m.reports_networth_empty_text()}
     >
       {#if view === "net"}
-        <LineChart {categories} series={netSeries} area ariaLabel={m.reports_networth_card_net()} />
+        <LineChart {categories} series={netSeries} area zeroBased={false} ariaLabel={m.reports_networth_card_net()} />
       {:else}
         <ColumnChart {categories} series={splitSeries} ariaLabel={m.reports_networth_card_split()} />
       {/if}
@@ -177,7 +151,7 @@
   .bar {
     display: flex;
     flex-wrap: wrap;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: var(--space-3);
   }
   .summary {

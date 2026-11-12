@@ -140,3 +140,29 @@ describe("isFiltered and toServiceFilter", () => {
     expect(tabUsesTags("patrimonio")).toBe(false);
   });
 });
+
+describe("net worth periods (24 months, tudo) and the old meses parameter", () => {
+  const day = "2026-10-28";
+  it("24-meses and tudo are ranges ending this month", () => {
+    expect(periodRange("24-meses", day)).toEqual({ from: "2024-11-01", to: "2026-10-31" });
+    expect(periodRange("tudo", day)).toEqual({ from: "", to: "2026-10-31" });
+  });
+
+  it("maps meses onto the shared period on the net worth tab only when no period is given", () => {
+    const at = (path: string) => parseReportPath(path, day).filter;
+    expect(at("/relatorios?aba=patrimonio&meses=6").period).toBe("6-meses");
+    expect(at("/relatorios?aba=patrimonio&meses=12").period).toBe("12-meses");
+    expect(at("/relatorios?aba=patrimonio&meses=24")).toMatchObject({ period: "24-meses", from: "2024-11-01" });
+    expect(at("/relatorios?aba=patrimonio&meses=todos")).toMatchObject({ period: "tudo", from: "" });
+    expect(at("/relatorios?aba=patrimonio&meses=7").period).toBe("12-meses");
+    expect(at("/relatorios?aba=patrimonio&periodo=3-meses&meses=24").period).toBe("3-meses");
+    // The spending tab has its own `meses`; it never touches the period.
+    expect(at("/relatorios?aba=gastos&meses=6").period).toBe("12-meses");
+  });
+
+  it("24-meses and tudo exist only on the net worth tab", () => {
+    expect(parseReportPath("/relatorios?aba=patrimonio&periodo=tudo", day).filter.period).toBe("tudo");
+    expect(parseReportPath("/relatorios?aba=gastos&periodo=tudo", day).filter.period).toBe("12-meses");
+    expect(parseReportPath("/relatorios?aba=caixa&periodo=24-meses", day).filter.period).toBe("12-meses");
+  });
+});

@@ -113,7 +113,7 @@ export function spendingWindow(today: string) {
 }
 
 export const spendingLink = (today: string): string => reportsPath("gastos", withPeriod(defaultFilter(today), "este-mes", today));
-export const netWorthLink = (today: string): string => netWorthPath(defaultFilter(today), 6);
+export const netWorthLink = (today: string): string => netWorthPath(withPeriod(defaultFilter(today), "6-meses", today));
 export const cashLink = (): string => cashFlowPath([], 3);
 
 // --- upcoming card ----------------------------------------------------------------------------

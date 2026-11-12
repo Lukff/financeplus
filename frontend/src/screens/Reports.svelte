@@ -20,7 +20,6 @@
   import { reportSetState } from "$lib/reportSets.svelte";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
-  import { parseMonths, withMeses } from "$lib/netWorth";
   import ReportsNetWorth from "./ReportsNetWorth.svelte";
   import ReportsCashFlow from "./ReportsCashFlow.svelte";
   import { parseHorizon } from "$lib/cashFlow";
@@ -72,8 +71,7 @@
   }
 
   // Filters change often (every date typed), so they replace the history entry; a tab is a place.
-  // The net worth tab keeps its own range choice (`meses`) until the period itself is changed;
-  // the spending tab keeps its node and trees.
+  // The spending tab keeps its node and trees.
   const changeFilter = (next: ReportFilterState) => {
     const path = reportsPath(tab, next);
     if (tab === "gastos") {
@@ -89,8 +87,7 @@
       router.replace(horizonte ? `${path}${path.includes("?") ? "&" : "?"}horizonte=${horizonte}` : path);
       return;
     }
-    const samePeriod = next.period === filter.period && next.from === filter.from && next.to === filter.to;
-    router.replace(tab === "patrimonio" && samePeriod ? withMeses(path, parseMonths(router.path)) : path);
+    router.replace(path);
   };
   const openTab = (id: ReportTab) => router.go(reportsPath(id, filter));
 

@@ -3,6 +3,7 @@
 // unit test. The service shapes mirror internal/reportsets.
 
 import {
+  netWorthOnlyPeriods,
   reportPeriods,
   withPeriod,
   type ReportFilterState,
@@ -33,17 +34,18 @@ export const MAX_SET_NAME = 60;
 /** The filter on screen as a save or update sends it. A custom range travels as "personalizado". */
 export function toSetInput(filter: ReportFilterState, options: { tags?: boolean } = {}): SetFilterInput {
   const tags = options.tags ?? true;
-  return { period: filter.period, tagIds: tags ? [...filter.tagIds] : [], accountIds: [...filter.accountIds] };
+  const period = periodWillNotBeSaved(filter) ? "personalizado" : filter.period;
+  return { period, tagIds: tags ? [...filter.tagIds] : [], accountIds: [...filter.accountIds] };
 }
 
-/** Whether the period on screen is a custom range, which a set cannot hold. */
+/** Whether the period on screen is a custom range (or a net-worth-only one), which a set cannot hold. */
 export function periodWillNotBeSaved(filter: ReportFilterState): boolean {
-  return filter.period === "personalizado";
+  return filter.period === "personalizado" || netWorthOnlyPeriods.includes(filter.period);
 }
 
 function shortcut(period: string): ReportPeriod | null {
   const found = reportPeriods.find((p) => p === period);
-  return found && found !== "personalizado" ? found : null;
+  return found && found !== "personalizado" && !netWorthOnlyPeriods.includes(found) ? found : null;
 }
 
 /**

@@ -866,12 +866,14 @@ badge, a sentence and a pill; the net worth axis starts at 0 and flattens a 26k 
 - Net worth chart: automatic y domain (with padding), or a toggle "a partir de zero".
 
 **Acceptance criteria:**
-- [ ] No duplicated period control; the "meses" URL parameter keeps working (redirect or mapping).
-- [ ] The value label never says "Hoje" for a past date.
-- [ ] No text wraps inside a segmented control at 960 px.
-- [ ] One "Projeção" indication on Caixa.
-- [ ] Specs for Patrimônio and Caixa updated; shared filter spec still passes.
-- [ ] Pomar: `fp-seg`, `fp-strip` and "one control per decision".
+- [x] No duplicated period control; the "meses" URL parameter keeps working (redirect or mapping).
+- [x] The value label never says "Hoje" for a past date.
+- [x] No text wraps inside a segmented control at 960 px.
+- [x] One "Projeção" indication on Caixa.
+- [x] Specs for Patrimônio and Caixa updated; shared filter spec still passes.
+- [ ] (left to UX1-S17) Pomar: `fp-seg`, `fp-strip` and "one control per decision".
+
+**Shipped 11/11/2026:** the shared period gains "Últimos 24 meses" and "Tudo", offered only on Patrimônio (saved filter sets cannot hold them, like a custom range); an old `meses` link (6, 12, 24, `todos`) maps onto that period when no `periodo`/`de`/`ate` is given; the net worth y axis follows the data with 15 % padding (`LineChart` `zeroBased={false}`); `.fp-segment` buttons never wrap (override in `app.css`, the vendored snapshot is unchanged); the strip is a local style with the `info` tokens until the Pomar has `fp-strip`.
 
 **Depends on:** none (UX1-S4 helps with spacing).
 
