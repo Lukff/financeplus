@@ -818,13 +818,15 @@ screen stays short.
 - No box inside a box: at most one container level inside the dialog.
 
 **Acceptance criteria:**
-- [ ] All the fields of today are reachable and saved as before (the month filter, start, end, weekend
+- [x] All the fields of today are reachable and saved as before (the month filter, start, end, weekend
   rule, tags and favorecido round-trip through create and edit).
-- [ ] The expanded dialog scrolls inside the dialog only when the window is shorter than 700 px.
-- [ ] The state of the panel is open when the edited schedule uses any of these options.
-- [ ] Keyboard: the panel toggle is a button with `aria-expanded`; Tab order follows the visual order.
-- [ ] Pomar: "creation dialog pattern" (at most 6 visible controls when opening where possible, optional
+- [ ] (not measured) The expanded dialog scrolls inside the dialog only when the window is shorter than 700 px.
+- [x] The state of the panel is open when the edited schedule uses any of these options.
+- [x] Keyboard: the panel toggle is a button with `aria-expanded`; Tab order follows the visual order.
+- [ ] (left to UX1-S17) Pomar: "creation dialog pattern" (at most 6 visible controls when opening where possible, optional
   fields in "Mais opções", at most one container level, one support line per field).
+
+**Shipped 12/11/2026:** closed, the panel shows the summary line ("Internet · ~R$ 119,90 · todo mês, no dia 12", without the amount when unknown); open: Tags, Favorecido, "Começa em" beside "Termina" (select nunca / em uma data / depois de N vezes), "Meses" as "Todos os meses · escolher meses" revealing the 12 toggles, and the weekend rule. Opens by itself on edit when an option is used; remembers its state in memory until the app closes.
 
 **Depends on:** UX1-S9.
 

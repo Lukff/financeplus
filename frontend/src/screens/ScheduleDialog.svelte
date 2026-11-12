@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** Whether "Mais opções" was left open; kept for the session (until the app closes), never saved. */
+  let moreRemembered = false;
+</script>
+
 <script lang="ts">
   import { untrack } from "svelte";
   import { AccountService, ScheduleService } from "$bindings";
@@ -7,11 +12,12 @@
   import { pathLabel, rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
+  import { formatBRL } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { payeeFields, selectionFromDetail, type PayeeSelection } from "$lib/payees";
   import type { Rule } from "$lib/recurrence";
   import {
-    emptyForm, formFromRule, joinNames, monthName, ruleFromForm, weekdayDate, weekdayName, RECURRENCE_MODES,
+    describeRule, emptyForm, formFromRule, joinNames, monthName, ruleFromForm, weekdayDate, weekdayName, RECURRENCE_MODES,
     type AmountState, type Adjust, type Pattern, type RuleForm,
   } from "$lib/schedule";
   import { tagState } from "$lib/tags.svelte";
@@ -52,6 +58,8 @@
   let scopeAsk = $state(false);
   /** The optional fields (tags, favorecido, start, end, months, weekend rule); a schedule that uses any of them opens it. */
   let moreOpen = $state(false);
+  /** The twelve month toggles show only after the click on "Todos os meses · escolher meses". */
+  let monthsOpen = $state(false);
 
   function isoToday(): string {
     const override = (globalThis as { __mockToday?: string }).__mockToday;
@@ -81,7 +89,8 @@
     error = "";
     scopeAsk = false;
     scopeChoice = "next";
-    moreOpen = false;
+    moreOpen = moreRemembered;
+    monthsOpen = false;
     accountState.refresh().catch(() => {});
     tagState.refresh().catch(() => {});
     if (schedule) {
@@ -95,7 +104,8 @@
       tagIds = [...(schedule.tagIds ?? [])];
       adjust = schedule.adjust as Adjust;
       form = formFromRule(schedule.rule as unknown as Rule, isoToday());
-      moreOpen = tagIds.length > 0 || !!payee || adjust !== "none" || form.months.length > 0 || form.end !== "never";
+      monthsOpen = form.months.length > 0;
+      moreOpen = moreRemembered || tagIds.length > 0 || !!payee || adjust !== "none" || form.months.length > 0 || form.end !== "never";
     } else if (from) {
       name = from.payeeName || from.description;
       kind = from.kind as Kind;
@@ -149,6 +159,27 @@
   }
 
   const rule = $derived(ruleFromForm(form));
+
+  const endOptions = [
+    { value: "never", label: m.sched_form_end_never() },
+    { value: "date", label: m.sched_form_end_date() },
+    { value: "count", label: m.sched_form_end_count() },
+  ];
+
+  /** "Internet · ~R$ 119,90 · todo mês, no dia 12": what the schedule is, kept in view while the options are closed. */
+  const summary = $derived.by(() => {
+    if (!name.trim() || !rule) return "";
+    const parts = [name.trim()];
+    if (amountState === "fixed" && amount) parts.push(formatBRL(amount));
+    else if (amountState === "estimated" && amount) parts.push(m.sched_amount_estimated({ amount: formatBRL(amount) }));
+    parts.push(describeRule(rule as unknown as Rule, adjust));
+    return parts.join(" · ");
+  });
+  const monthsText = $derived(
+    form.months.length === 0
+      ? m.sched_form_months_all()
+      : m.sched_form_months_some({ months: [...form.months].sort((a, b) => a - b).map((n) => monthName(n).slice(0, 3).toLowerCase()).join(", ") }),
+  );
 
   // The next dates follow the rule and the adjustment, a moment after the last change.
   $effect(() => {
@@ -367,16 +398,22 @@
       </div>
     </div>
 
-    <button
-      type="button"
-      class="fp-btn fp-btn--quiet fp-btn--sm more"
-      aria-expanded={moreOpen}
-      aria-controls="sched-more"
-      onclick={() => (moreOpen = !moreOpen)}
-    >
-      {m.sched_form_more()}
-      {#if moreOpen}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
-    </button>
+    <div class="morebar">
+      <button
+        type="button"
+        class="fp-btn fp-btn--quiet fp-btn--sm more"
+        aria-expanded={moreOpen}
+        aria-controls="sched-more"
+        onclick={() => {
+          moreOpen = !moreOpen;
+          moreRemembered = moreOpen;
+        }}
+      >
+        {m.sched_form_more()}
+        {#if moreOpen}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
+      </button>
+      {#if !moreOpen && summary}<span class="fp-hint" data-testid="sched-summary">{summary}</span>{/if}
+    </div>
 
     {#if moreOpen}
       <div class="options" id="sched-more">
@@ -385,39 +422,12 @@
         {/if}
         <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
 
-        {#if form.pattern !== "interval"}
-          <div class="months" role="group" aria-labelledby="sched-months-label">
-            <span class="fp-label" id="sched-months-label">{m.sched_form_months()}</span>
-            <div class="dots">
-              {#each monthNumbers as mo (mo)}
-                <button
-                  type="button"
-                  class="dot"
-                  aria-pressed={form.months.includes(mo)}
-                  aria-label={monthName(mo)}
-                  title={monthName(mo)}
-                  onclick={() => (form.months = toggle(form.months, mo))}
-                >
-                  {monthName(mo).slice(0, 3)}
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-
         <div class="row">
           <div class="fp-field">
             <label class="fp-label" for="sched-start">{m.sched_form_start()}</label>
             <div class="fp-control"><input id="sched-start" class="fp-input" type="date" bind:value={form.start} /></div>
           </div>
-          <div class="fp-field">
-            <span class="fp-label" id="end-label">{m.sched_form_end()}</span>
-            <div class="fp-segment wrap" role="group" aria-labelledby="end-label">
-              <button type="button" aria-pressed={form.end === "never"} onclick={() => (form.end = "never")}>{m.sched_form_end_never()}</button>
-              <button type="button" aria-pressed={form.end === "date"} onclick={() => (form.end = "date")}>{m.sched_form_end_date()}</button>
-              <button type="button" aria-pressed={form.end === "count"} onclick={() => (form.end = "count")}>{m.sched_form_end_count()}</button>
-            </div>
-          </div>
+          <Select label={m.sched_form_end()} options={endOptions} bind:value={form.end} id="sched-end" />
         </div>
         {#if form.end === "date"}
           <div class="fp-field">
@@ -429,6 +439,37 @@
             <span class="fp-label">{m.sched_form_count()}</span>
             <span class="fp-control"><input class="fp-input" type="number" min="1" max="999" bind:value={form.count} aria-label={m.sched_form_count()} /></span>
           </label>
+        {/if}
+
+        {#if form.pattern !== "interval"}
+          <div class="months" role="group" aria-labelledby="sched-months-label">
+            <span class="fp-label" id="sched-months-label">{m.sched_form_months()}</span>
+            <button
+              type="button"
+              class="fp-btn fp-btn--quiet fp-btn--sm monthsbtn"
+              aria-expanded={monthsOpen}
+              aria-controls="sched-months"
+              onclick={() => (monthsOpen = !monthsOpen)}
+            >
+              {monthsText} · {m.sched_form_months_pick()}
+            </button>
+            {#if monthsOpen}
+              <div class="dots" id="sched-months">
+                {#each monthNumbers as mo (mo)}
+                  <button
+                    type="button"
+                    class="dot"
+                    aria-pressed={form.months.includes(mo)}
+                    aria-label={monthName(mo)}
+                    title={monthName(mo)}
+                    onclick={() => (form.months = toggle(form.months, mo))}
+                  >
+                    {monthName(mo).slice(0, 3)}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
         {/if}
 
         <Select label={m.sched_form_adjust()} options={adjustOptions} bind:value={adjust} id="sched-adjust" />
@@ -506,7 +547,16 @@
     content: "·";
     margin-right: 4px;
   }
+  .morebar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
   .more {
+    margin-left: -12px;
+  }
+  .monthsbtn {
     align-self: flex-start;
     margin-left: -12px;
   }
@@ -553,13 +603,5 @@
     background: var(--accent);
     border-color: var(--accent);
     color: var(--on-accent);
-  }
-  /* Options that do not fit one row go to the next, whole: their text is never cut or squeezed. */
-  .wrap {
-    flex-wrap: wrap;
-  }
-  .wrap :global(button) {
-    flex: 1 1 auto;
-    white-space: nowrap;
   }
 </style>

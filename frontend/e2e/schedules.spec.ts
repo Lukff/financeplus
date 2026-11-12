@@ -325,3 +325,69 @@ test("the default dialog fits a 700 px window without scrolling, with Mais opç�
   await expect(dialog.getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
   await expect(dialog.getByLabel("Quando cair em fim de semana")).toBeAttached();
 });
+
+test("Mais opções: every option round-trips through create and edit, and the toggle is a button", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await setup(page);
+  await goTo(page, "Tags");
+  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
+  await page.getByLabel("Nome da tag").fill("Casa");
+  await page.getByRole("button", { name: "Criar tag" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await goTo(page, "Agendados");
+  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
+  const more = dialog.getByRole("button", { name: "Mais opções" });
+  await dialog.getByLabel("Nome", { exact: true }).fill("Internet");
+  await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  await dialog.getByLabel("Valor", { exact: true }).fill("11990");
+  await dialog.getByRole("button", { name: "uma estimativa" }).click();
+  await dialog.getByLabel("Dia do mês").fill("12");
+
+  // Closed: the summary line keeps the schedule in view.
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(dialog.getByTestId("sched-summary")).toHaveText(/^Internet · ~R\$\s119,90 · .*12/);
+  await expect(dialog.getByLabel("Quando cair em fim de semana")).toHaveCount(0);
+
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(dialog.getByTestId("sched-summary")).toHaveCount(0);
+  // The twelve months show only after the click.
+  await expect(dialog.getByRole("button", { name: "janeiro" })).toHaveCount(0);
+  await dialog.getByRole("combobox", { name: "Favorecido" }).fill("Provedor Teste");
+  await page.getByRole("option", { name: /Provedor Teste/ }).click();
+  await dialog.getByRole("button", { name: "Tags", exact: true }).click();
+  await page.getByRole("option", { name: "Casa", exact: true }).click();
+  await dialog.getByLabel("Começa em").click();
+  await dialog.getByLabel("Começa em").fill("2026-05-12");
+  await dialog.getByLabel("Termina").selectOption({ label: "depois de N vezes" });
+  await dialog.getByLabel("Quantas vezes").fill("6");
+  await dialog.getByRole("button", { name: /Todos os meses/ }).click();
+  await dialog.getByRole("button", { name: "janeiro" }).click();
+  await dialog.getByRole("button", { name: "março" }).click();
+  await dialog.getByLabel("Quando cair em fim de semana").selectOption({ label: rentAdjust });
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  // The panel was left open: the next dialog starts open (per session).
+  await page.getByRole("button", { name: "Editar o agendamento Internet" }).click();
+  const edit = page.getByRole("dialog", { name: "Editar agendamento" });
+  await expect(edit.getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
+  await expect(edit.getByLabel("Começa em")).toHaveValue("2026-05-12");
+  await expect(edit.getByLabel("Termina")).toHaveValue("count");
+  await expect(edit.getByLabel("Quantas vezes")).toHaveValue("6");
+  await expect(edit.getByLabel("Quando cair em fim de semana")).toHaveValue("next");
+  await expect(edit.getByRole("button", { name: "janeiro" })).toHaveAttribute("aria-pressed", "true");
+  await expect(edit.getByRole("button", { name: "fevereiro" })).toHaveAttribute("aria-pressed", "false");
+  await expect(edit.getByRole("button", { name: "março" })).toHaveAttribute("aria-pressed", "true");
+  await expect(edit.getByRole("combobox", { name: "Favorecido" })).toHaveValue("Provedor Teste");
+  await expect(edit.getByText("Casa", { exact: true })).toBeVisible();
+  await edit.getByRole("button", { name: "Mais opções" }).click();
+  await expect(edit.getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "false");
+  await expect(edit.getByTestId("sched-summary")).toBeVisible();
+  await edit.getByRole("button", { name: "Cancelar" }).click();
+
+  // An edited schedule that uses an option opens the panel even when the session left it closed.
+  await page.getByRole("button", { name: "Editar o agendamento Internet" }).click();
+  await expect(page.getByRole("dialog", { name: "Editar agendamento" }).getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
+});
