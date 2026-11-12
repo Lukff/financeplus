@@ -246,9 +246,9 @@
               {r.payee || r.description}
               {#if r.forecast}<Badge tone="forecast">{m.cards_row_forecast()}</Badge>{/if}
               {#if r.installmentPlanId}
-                <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
+                <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
                   aria-label={r.installmentNo > 0 ? m.inst_badge_aria({ no: String(r.installmentNo), count: String(r.installmentCount) }) : m.inst_discount_badge_aria()}
-                  onclick={() => planDialog.show(r.installmentPlanId)}>{r.installmentNo > 0 ? installmentLabel(r.installmentNo, r.installmentCount) : m.inst_discount_badge()}</button>
+                  onclick={() => planDialog.show(r.installmentPlanId)}>{r.installmentNo > 0 ? installmentLabel(r.installmentNo, r.installmentCount) : m.inst_discount_badge()}</Badge>
               {/if}
               {#if r.payment}<Badge>{m.cards_row_payment()}</Badge>{/if}
             </span>
@@ -382,7 +382,7 @@
   .note {
     margin: 0 var(--space-4) var(--space-3);
   }
-  .plan-badge {
+  :global(.plan-badge) {
     border: 0;
     cursor: pointer;
     font: inherit;

@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import Badge from "$lib/components/Badge.svelte";
   // The "Caixa" tab of Relatórios (M5-S8): the projected balance of the cash accounts over the next
   // 3, 6 or 12 months, with the lowest point, a warning when it goes below zero, the dated events and
   // what the projection could not count. Go owns the numbers; this only draws them. Everything on
@@ -146,7 +147,7 @@
     {/if}
   </div>
   <div class="fp-strip fp-strip--info" role="note" data-testid="cashflow-strip">
-    <span class="fp-badge fp-badge--info"><Info class="fp-ico fp-ico--sm" aria-hidden="true" />{m.reports_cashflow_projection()}</span>
+    <Badge tone="info"><Info class="fp-ico fp-ico--sm" aria-hidden="true" />{m.reports_cashflow_projection()}</Badge>
     <span>{m.reports_cashflow_note()}</span>
   </div>
 
@@ -195,9 +196,9 @@
         <ul>
           {#each groups as g (g.key)}
             <li data-testid="cashflow-pending-item">
-              <span class={["fp-badge", g.kind === "no_amount" ? "fp-badge--dashed fp-badge--warning" : "fp-badge--warning"]}>
+              <Badge tone="warning" class={g.kind === "no_amount" ? "fp-badge--dashed" : undefined}>
                 {g.kind === "no_amount" ? m.reports_cashflow_pending_badge_no_amount() : m.reports_cashflow_pending_badge_late()}
-              </span>
+              </Badge>
               <span class="what">{groupName(g)}</span>
               <span class="fp-muted grow">{groupText(g)}</span>
               <a
@@ -211,7 +212,7 @@
           {/each}
           {#each needPayer as card (card.accountId)}
             <li data-testid="cashflow-payer-{card.accountId}">
-              <span class="fp-badge fp-badge--info">{m.reports_cashflow_pending_badge_question()}</span>
+              <Badge tone="info">{m.reports_cashflow_pending_badge_question()}</Badge>
               <span class="what">{card.name}</span>
               <span class="fp-muted grow">{m.reports_cashflow_payer_text()}</span>
               <select
@@ -274,7 +275,7 @@
                   <td>
                     <a class="link" href={`#${eventLink(e)}`}>{e.kind === "statement" ? m.reports_cashflow_statement({ card: e.description }) : e.description}</a>
                     {#if e.date === result.lowest.date && e.balance === result.lowest.balance}
-                      <span class="fp-badge fp-badge--warning">{m.reports_cashflow_lowest()}</span>
+                      <Badge tone="warning">{m.reports_cashflow_lowest()}</Badge>
                     {/if}
                   </td>
                   <td>{e.accountName}</td>

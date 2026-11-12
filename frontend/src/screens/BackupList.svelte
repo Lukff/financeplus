@@ -10,6 +10,7 @@
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
+  import Badge from "$lib/components/Badge.svelte";
 
   let backups = $state<BackupView[] | null>(null);
   let target = $state<BackupView | null>(null);
@@ -84,7 +85,7 @@
             <strong>{kindLabel(backup.kind)}</strong>
             <span class="hint">{formatTimestampDateTime(backup.at)} · {formatBytes(backup.size)}</span>
             {#if !backup.readable}
-              <span class="fp-badge fp-badge--negative">{m.backup_unreadable()}</span>
+              <Badge tone="negative">{m.backup_unreadable()}</Badge>
             {:else if backup.encrypted}
               <span class="hint">{m.backup_encrypted()}</span>
             {:else if backup.transactions > 0}

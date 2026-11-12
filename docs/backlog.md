@@ -744,8 +744,8 @@ Contas reads well in a narrow window.
 
 ### UX2-S5: Guard against hand-built elements
 
-- [ ] A test fails when a file in `screens/` uses `fp-amount`, `fp-badge` or `fp-acc` directly.
-- [ ] `technical-decisions.md` records the rule "screens compose, components style".
+- [x] A test fails when a file in `screens/` uses `fp-amount`, `fp-badge` or `fp-acc` directly (`lib/design-guard.test.ts`, with a short allowlist of reasoned exceptions).
+- [x] `technical-decisions.md` records the rule "screens compose, components style".
 
 ### UX2 definition of done
 

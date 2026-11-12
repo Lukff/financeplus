@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Badge from "$lib/components/Badge.svelte";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -104,7 +105,7 @@
   const stateLabel = (s: BudgetState) =>
     s === "over" ? m.budget_progress_state_over() : s === "near" ? m.budget_progress_state_near() : m.budget_progress_state_within();
   const stateIcon = { within: CircleCheck, near: TriangleAlert, over: OctagonAlert } as const;
-  const stateBadge = { within: "fp-badge--positive", near: "fp-badge--warning", over: "fp-badge--negative" } as const;
+  const stateBadge = { within: "positive", near: "warning", over: "negative" } as const;
 
   // The realized figure opens the register of one account (the first narrowed one, else the first
   // open real account) with the tag and the month in the link. The register shows one account at
@@ -240,9 +241,9 @@
             </span>
             <span role="cell" class="progress">
               <span class="figures">
-                <span class={["fp-badge", stateBadge[row.state]]} data-testid="budget-state">
+                <Badge tone={stateBadge[row.state]} data-testid="budget-state">
                   <StateIcon class="fp-ico" aria-hidden="true" />{stateLabel(row.state)}
-                </span>
+                </Badge>
                 <span class="fp-num amount">
                   {#if href}
                     <a {href} class="realized" aria-label={m.budget_progress_realized_link({ tag: tagName(row.tagId) })}>{formatBRL(row.realized)}</a>
@@ -253,7 +254,7 @@
                   <span class="fp-muted">· {m.budget_progress_percent({ percent: row.percent })}</span>
                 </span>
                 {#if !row.fromDefault}
-                  <span class="fp-badge fp-badge--warning" title={m.budget_mark_exception_title()}>{m.budget_mark_exception()}</span>
+                  <Badge tone="warning" title={m.budget_mark_exception_title()}>{m.budget_mark_exception()}</Badge>
                 {/if}
               </span>
               <span

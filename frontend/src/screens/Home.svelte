@@ -31,6 +31,8 @@
   import HomeNetWorthCard from "./home/HomeNetWorthCard.svelte";
   import HomeSpendingCard from "./home/HomeSpendingCard.svelte";
   import HomeUpcomingCard from "./home/HomeUpcomingCard.svelte";
+  import Badge from "$lib/components/Badge.svelte";
+  import Amount from "$lib/components/Amount.svelte";
 
   let summary = $state.raw<HomeSummaryView | null>(null);
   let loadError = $state("");
@@ -86,7 +88,7 @@
     {@const owe = formatBRL(summary.liabilitiesTotal)}
     {#if reviewState.count > 0}
       <div class="fp-strip fp-strip--warning" role="note" data-testid="home-queue-strip">
-        <span class="fp-badge fp-badge--warning">{m.home_queue_badge()}</span>
+        <Badge tone="warning">{m.home_queue_badge()}</Badge>
         <span class="grow">{reviewState.count === 1 ? m.home_queue_one() : m.home_queue_many({ count: formatCount(reviewState.count) })}</span>
         <a class="fp-btn fp-btn--secondary fp-btn--sm" href={`#${reviewPath()}`}>{m.home_queue_action()}</a>
       </div>
@@ -119,13 +121,13 @@
                     <small data-testid="home-statement-{account.id}">{m.cards_home_open_statement({ amount: formatBRL(account.statement.total), date: formatDate(account.statement.due) })}</small>
                   {/if}
                 </span>
-                <span class="fp-amount">{formatBRL(account.balance)}</span>
+                <Amount value={account.balance} />
               </li>
             {/each}
           </ul>
           <div class="fp-listfoot total">
             <span>{m.home_list_total()}</span>
-            <span class="fp-amount fp-amount--md">{formatBRL(total)}</span>
+            <Amount value={total} size="md" />
           </div>
         {/if}
       </div>

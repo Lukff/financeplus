@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Badge from "$lib/components/Badge.svelte";
+  import type { BadgeTone } from "$lib/atoms";
+  import Amount from "$lib/components/Amount.svelte";
   import { onMount, tick, untrack } from "svelte";
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Download from "@lucide/svelte/icons/download";
@@ -375,16 +378,16 @@
     }
   }
 
-  function badgeClass(line: ImportPlanLine): string {
+  function badgeTone(line: ImportPlanLine): BadgeTone | undefined {
     switch (line.status) {
       case "duplicate":
-        return "fp-badge";
+        return undefined;
       case "possible_duplicate":
-        return "fp-badge fp-badge--warning";
+        return "warning";
       case "transfer_pair":
-        return "fp-badge fp-badge--info";
+        return "info";
       default:
-        return "fp-badge fp-badge--accent";
+        return "accent";
     }
   }
 
@@ -790,7 +793,7 @@
       <dl class="facts">
         <div><dt class="fp-card-label">{m.imp_sum_create()}</dt><dd data-testid="sum-create">{count.format(summary.create)}</dd></div>
         <div><dt class="fp-card-label">{m.imp_sum_in()}</dt><dd class="fp-amount fp-amount--income" data-testid="sum-in">{formatBRL(summary.inflow, { sign: true })}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_sum_out()}</dt><dd class="fp-amount" data-testid="sum-out">{formatBRL(summary.outflow)}</dd></div>
+        <div><dt class="fp-card-label">{m.imp_sum_out()}</dt><dd><Amount value={summary.outflow} data-testid="sum-out" /></dd></div>
         <div><dt class="fp-card-label">{m.imp_sum_period()}</dt><dd>{periodText(plan.periodStart, plan.periodEnd)}</dd></div>
       </dl>
       {#if summary.transfer > 0}
@@ -833,7 +836,7 @@
             <p>{m.imp_overdue_text()}</p>
             <ul>
               {#each plan.overdueForecasts ?? [] as c (c.transactionId)}
-                <li data-testid="overdue-forecast">{forecastLabel(c)} <span class="fp-badge fp-badge--negative">{m.sched_overdue()}</span></li>
+                <li data-testid="overdue-forecast">{forecastLabel(c)} <Badge tone="negative">{m.sched_overdue()}</Badge></li>
               {/each}
             </ul>
           </div>
@@ -854,8 +857,8 @@
         <dl class="facts">
           {#if inv.closingDate}<div><dt class="fp-card-label">{m.imp_invoice_closing()}</dt><dd data-testid="invoice-closing">{formatDate(inv.closingDate)}</dd></div>{/if}
           {#if inv.dueDate}<div><dt class="fp-card-label">{m.imp_invoice_due()}</dt><dd data-testid="invoice-due">{formatDate(inv.dueDate)}</dd></div>{/if}
-          <div><dt class="fp-card-label">{m.imp_invoice_total()}</dt><dd class="fp-amount" data-testid="invoice-total">{formatBRL(inv.total)}</dd></div>
-          <div><dt class="fp-card-label">{m.imp_invoice_previous()}</dt><dd class="fp-amount" data-testid="invoice-previous">{formatBRL(inv.previousTotal)}</dd></div>
+          <div><dt class="fp-card-label">{m.imp_invoice_total()}</dt><dd><Amount value={inv.total} data-testid="invoice-total" /></dd></div>
+          <div><dt class="fp-card-label">{m.imp_invoice_previous()}</dt><dd><Amount value={inv.previousTotal} data-testid="invoice-previous" /></dd></div>
         </dl>
         {#if inv.cards?.length}
           <ul class="invoice-cards" aria-label={m.imp_invoice_cards()} data-testid="invoice-cards">
@@ -965,7 +968,7 @@
                     {:else}
                       <span class="fp-muted">{counterpartLabel(line)}:</span>
                       <strong class="pname" data-testid="counterpart-name">{accountName(counterparts[line.index])}</strong>
-                      <span class="fp-badge fp-badge--info">{m.imp_counterpart_badge()}</span>
+                      <Badge tone="info">{m.imp_counterpart_badge()}</Badge>
                       <Button
                         variant="quiet"
                         size="sm"
@@ -1000,7 +1003,7 @@
                         <input type="radio" name="forecast-{line.index}" checked={!forecastChoices[line.index]} onchange={() => chooseForecast(line.index, 0)} />
                         {m.imp_forecast_create_new()}
                       </label>
-                      {#if f.anticipated}<span class="fp-badge fp-badge--info">{m.imp_forecast_anticipated()}</span>{/if}
+                      {#if f.anticipated}<Badge tone="info">{m.imp_forecast_anticipated()}</Badge>{/if}
                       {#if f.confidence !== "high"}<span class="fp-muted">{m.imp_forecast_low()}</span>{/if}
                     </span>
                   {/if}
@@ -1047,7 +1050,7 @@
                     {:else}
                       <span class="fp-muted">{m.imp_payee_label()}:</span>
                       <strong class="pname" data-testid="payee-name">{choice?.selection ? choice.selection.name : m.imp_payee_none()}</strong>
-                      {#if kind}<span class="fp-badge" data-kind={kind}>{payeeKindLabel(kind)}</span>{/if}
+                      {#if kind}<Badge data-kind={kind}>{payeeKindLabel(kind)}</Badge>{/if}
                       <Button variant="quiet" size="sm" aria-label={m.imp_payee_change_aria({ description: line.description })} onclick={() => (editingPayee = line.index)}>
                         {m.imp_payee_change()}
                       </Button>
@@ -1088,8 +1091,8 @@
                           {#if tag}<TagChip {tag} />{/if}
                         {/each}
                       {/if}
-                      {#if badge}<span class="fp-badge" data-testid="tags-origin">{badge}</span>{/if}
-                      {#if suggestedBadge(line)}<span class="fp-badge" data-testid="tags-suggested" title={suggestionWhy(line)}>{m.imp_tags_suggested()}</span>{/if}
+                      {#if badge}<Badge data-testid="tags-origin">{badge}</Badge>{/if}
+                      {#if suggestedBadge(line)}<Badge data-testid="tags-suggested" title={suggestionWhy(line)}>{m.imp_tags_suggested()}</Badge>{/if}
                       <Button variant="quiet" size="sm" aria-label={m.imp_tags_change_aria({ description: line.description })} onclick={() => (editingTags = line.index)}>
                         {m.imp_tags_change()}
                       </Button>
@@ -1097,7 +1100,7 @@
                   </span>
                   {#if offeredTag}
                     <span class="suggest" data-testid="suggestion">
-                      <span class="fp-badge fp-badge--dashed">{m.imp_suggestion_label()}</span>
+                      <Badge tone="dashed">{m.imp_suggestion_label()}</Badge>
                       <TagChip tag={offeredTag} />
                       <Button
                         variant="secondary"
@@ -1149,9 +1152,9 @@
               <span role="cell" class={["fp-num fp-amount", amountClass(line)]}>{formatBRL(line.amount, { symbol: false, sign: true })}</span>
               <span role="cell" class="status">
                 {#if action === "link"}
-                  <span class="fp-badge fp-badge--info">{m.imp_status_linked()}</span>
+                  <Badge tone="info">{m.imp_status_linked()}</Badge>
                 {:else}
-                  <span class={badgeClass(line)}>{statusLabel(line)}</span>
+                  <Badge tone={badgeTone(line)}>{statusLabel(line)}</Badge>
                 {/if}
               </span>
             </div>

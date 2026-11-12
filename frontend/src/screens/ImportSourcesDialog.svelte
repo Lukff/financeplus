@@ -2,6 +2,7 @@
   import type { ImportSource } from "$bindings";
   import { m } from "$lib/paraglide/messages";
   import Dialog from "$lib/components/Dialog.svelte";
+  import Badge from "$lib/components/Badge.svelte";
 
   interface Props {
     open: boolean;
@@ -30,7 +31,7 @@
           <strong>{text ? text.name() : source.name}</strong>
           <span class="types">
             {#each source.extensions ?? [] as ext (ext)}
-              <span class="fp-badge fp-badge--accent">{ext.toUpperCase()}</span>
+              <Badge tone="accent">{ext.toUpperCase()}</Badge>
             {/each}
           </span>
         </div>

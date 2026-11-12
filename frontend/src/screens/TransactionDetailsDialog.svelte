@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Badge from "$lib/components/Badge.svelte";
+  import Amount from "$lib/components/Amount.svelte";
   import { tick, untrack } from "svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -236,8 +238,8 @@
                 <button type="button" class={["plan-item", it.transactionId === detail.id && "current"]} onclick={() => load(it.transactionId, false, false)}>
                   <span>{installmentLabel(it.no, plan.count)}</span>
                   <span class="fp-tnum">{formatDate(it.date)}</span>
-                  <span class="fp-num fp-amount">{formatBRL(it.amount)}</span>
-                  <span class={["fp-badge", it.forecast && "fp-badge--forecast"]}>{it.forecast ? m.inst_state_forecast() : m.inst_state_posted()}</span>
+                  <Amount class="fp-num" value={it.amount} />
+                  <Badge tone={it.forecast ? "forecast" : undefined}>{it.forecast ? m.inst_state_forecast() : m.inst_state_posted()}</Badge>
                 </button>
               </li>
             {/each}
@@ -254,7 +256,7 @@
               <div class="line">
                 <span class="account">{nameOf(s.accountId, s.accountPath)}</span>
                 {#if s.amount !== null}
-                  <span class="fp-badge fp-badge--plain">{sideLabel(s.side)}</span>
+                  <Badge tone="plain">{sideLabel(s.side)}</Badge>
                   <span class="fp-num fp-amount">{formatBRL(Math.abs(s.amount), { symbol: false })}</span>
                 {:else}
                   <span class="fp-muted">—</span>
@@ -267,11 +269,11 @@
                     <TagChip {tag} />
                   {/each}
                   {#if s.reconcileState === "reconciled"}
-                    <span class="fp-badge fp-badge--positive">{m.txd_reconciled()}</span>
+                    <Badge tone="positive">{m.txd_reconciled()}</Badge>
                   {:else if s.reconcileState === "cleared"}
-                    <span class="fp-badge fp-badge--info">{m.txd_cleared()}</span>
+                    <Badge tone="info">{m.txd_cleared()}</Badge>
                   {/if}
-                  {#if s.estimated}<span class="fp-badge fp-badge--warning">{m.txd_estimated()}</span>{/if}
+                  {#if s.estimated}<Badge tone="warning">{m.txd_estimated()}</Badge>{/if}
                 </div>
               {/if}
             </li>
@@ -360,7 +362,7 @@
                   {m.txd_fill_rest()}
                 </Button>
                 {#if d.reconcileState === "reconciled"}
-                  <span class="fp-badge fp-badge--positive">{m.txd_reconciled()}</span>
+                  <Badge tone="positive">{m.txd_reconciled()}</Badge>
                 {/if}
               </div>
             </fieldset>

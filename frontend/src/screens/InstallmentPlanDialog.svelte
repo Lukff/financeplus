@@ -15,6 +15,8 @@
   import AnticipateDialog from "./AnticipateDialog.svelte";
   import EditInstallmentsDialog from "./EditInstallmentsDialog.svelte";
   import ResizePlanDialog from "./ResizePlanDialog.svelte";
+  import Badge from "$lib/components/Badge.svelte";
+  import Amount from "$lib/components/Amount.svelte";
 
   let plan = $state.raw<PlanView | null>(null);
   let error = $state("");
@@ -114,9 +116,9 @@
             <td>{it.no}/{plan.count}</td>
             <td class="fp-tnum">{formatDate(it.date)}</td>
             <td>{it.month ? monthLabel(it.month) : ""}</td>
-            <td class="fp-num fp-amount">{formatBRL(it.amount)}</td>
+            <td class="fp-num"><Amount value={it.amount} /></td>
             <td>
-              {#if it.forecast}<span class="fp-badge fp-badge--forecast">{m.inst_state_forecast()}</span>{:else}<span class="fp-badge">{m.inst_state_posted()}</span>{/if}
+              {#if it.forecast}<Badge tone="forecast">{m.inst_state_forecast()}</Badge>{:else}<Badge>{m.inst_state_posted()}</Badge>{/if}
             </td>
             <td class="act"><Button variant="ghost" size="sm" onclick={() => askDetach(it)} aria-label={m.inst_detach_aria({ no: String(it.no) })}>{m.inst_detach()}</Button></td>
           </tr>
@@ -132,7 +134,7 @@
             <tr>
               <td class="fp-tnum">{formatDate(it.date)}</td>
               <td>{it.description}</td>
-              <td class="fp-num fp-amount">{formatBRL(it.amount)}</td>
+              <td class="fp-num"><Amount value={it.amount} /></td>
               <td class="act"><Button variant="ghost" size="sm" onclick={() => askDetach(it)}>{m.inst_detach()}</Button></td>
             </tr>
           {/each}

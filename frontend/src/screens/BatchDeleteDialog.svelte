@@ -7,6 +7,7 @@
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
+  import Amount from "$lib/components/Amount.svelte";
 
   interface Props {
     open: boolean;
@@ -69,7 +70,7 @@
     <dd class="fp-tnum" data-testid="batch-delete-count">{ids.length}</dd>
     {#if total !== null}
       <dt>{m.batch_delete_total()}</dt>
-      <dd class="fp-amount" data-testid="batch-delete-total">{formatBRL(total)}</dd>
+      <dd><Amount value={total} data-testid="batch-delete-total" /></dd>
     {/if}
   </dl>
   {#if refusal}

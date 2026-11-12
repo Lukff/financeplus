@@ -12,6 +12,7 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import Amount from "$lib/components/Amount.svelte";
 
   interface Props {
     open: boolean;
@@ -150,19 +151,19 @@
       <dl class="sum" data-testid="reconcile-summary">
         <div>
           <dt>{m.reconcile_sum_statement()} · {formatDate(session.statementDate)}</dt>
-          <dd class="fp-amount" data-testid="reconcile-statement">{formatBRL(session.statementBalance)}</dd>
+          <dd><Amount value={session.statementBalance} data-testid="reconcile-statement" /></dd>
         </div>
         <div>
           <dt>{m.reconcile_sum_reconciled()}</dt>
-          <dd class="fp-amount" data-testid="reconcile-reconciled">{formatBRL(session.reconciledBalance)}</dd>
+          <dd><Amount value={session.reconciledBalance} data-testid="reconcile-reconciled" /></dd>
         </div>
         <div>
           <dt>{m.reconcile_sum_marked({ count: formatCount(marked.size) })}</dt>
-          <dd class="fp-amount" data-testid="reconcile-marked">{formatBRL(markedSum)}</dd>
+          <dd><Amount value={markedSum} data-testid="reconcile-marked" /></dd>
         </div>
         <div class={["diff", kind]}>
           <dt>{m.reconcile_sum_difference()}</dt>
-          <dd class="fp-amount" data-testid="reconcile-difference">{formatBRL(diff)}</dd>
+          <dd><Amount value={diff} data-testid="reconcile-difference" /></dd>
         </div>
       </dl>
       <p class={["status", kind]} role="status" data-testid="reconcile-status">

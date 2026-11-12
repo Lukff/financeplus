@@ -54,6 +54,8 @@
   import BatchEditDialog from "./BatchEditDialog.svelte";
   import OpeningBalanceDialog from "./OpeningBalanceDialog.svelte";
   import ReconcileDialog from "./ReconcileDialog.svelte";
+  import Badge from "$lib/components/Badge.svelte";
+  import Amount from "$lib/components/Amount.svelte";
 
   interface Props {
     accountId: number;
@@ -611,9 +613,9 @@
         <h1 class="text-title-2 fp-page-title">{account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
         {#if account}
           {#if owes}
-            <span class="fp-muted">{m.register_owe_now()} <strong class="fp-amount text-amount-lg" data-testid="register-owe-now">{formatBRL(account.balance)}</strong></span>
+            <span class="fp-muted">{m.register_owe_now()} <Amount class="text-amount-lg" value={account.balance} data-testid="register-owe-now" /></span>
           {:else}
-            <span class="fp-muted">{m.register_balance()} <strong class="fp-amount text-amount-lg" data-testid="register-balance">{formatBRL(account.balance)}</strong></span>
+            <span class="fp-muted">{m.register_balance()} <Amount class="text-amount-lg" value={account.balance} data-testid="register-balance" /></span>
           {/if}
           {#if adjustable && hasOpening === false}
             <!-- Inline, next to the balance: a quiet hint that costs the list no room. -->
@@ -761,9 +763,9 @@
                   <!-- The group says "Previstos": no badge repeated on every row (Pomar: não repita o padrão). -->
                   <span class="fp-sr">{m.cards_row_forecast()}</span>
                   {#if u.installmentPlanId}
-                    <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
+                    <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
                       aria-label={m.inst_badge_aria({ no: String(u.installmentNo), count: String(u.installmentCount) })}
-                      onclick={() => planDialog.show(u.installmentPlanId)}>{installmentLabel(u.installmentNo, u.installmentCount)}</button>
+                      onclick={() => planDialog.show(u.installmentPlanId)}>{installmentLabel(u.installmentNo, u.installmentCount)}</Badge>
                   {/if}
                 </span>
                 <span class="fp-num fp-amount">
@@ -859,10 +861,10 @@
                   <span role="cell" class="desc" title={entry.notes || undefined}>
                     <span class="dtext" title={label(entry)}>{label(entry)}</span>
                     {#if entry.installmentPlanId}
-                      <button type="button" class="fp-badge fp-badge--accent plan-badge" data-testid="plan-badge"
+                      <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
                         aria-label={entry.installmentNo > 0 ? m.inst_badge_aria({ no: String(entry.installmentNo), count: String(entry.installmentCount) }) : m.inst_discount_badge_aria()}
                         onclick={(event) => { event.stopPropagation(); planDialog.show(entry.installmentPlanId); }}
-                      >{entry.installmentNo > 0 ? installmentLabel(entry.installmentNo, entry.installmentCount) : m.inst_discount_badge()}</button>
+                      >{entry.installmentNo > 0 ? installmentLabel(entry.installmentNo, entry.installmentCount) : m.inst_discount_badge()}</Badge>
                     {/if}
                     {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span>{/if}
                   </span>
@@ -1039,7 +1041,7 @@
     gap: var(--space-2);
     min-width: 0;
   }
-  .plan-badge {
+  :global(.plan-badge) {
     border: 0;
     cursor: pointer;
     font: inherit;
