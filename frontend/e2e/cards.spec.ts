@@ -14,7 +14,7 @@ async function createCard(page: Page, name: string, closing?: string, due?: stri
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
   await page.getByRole("button", { name: "Cartão de crédito" }).click();
-  await page.getByLabel("Nome da conta").fill(name);
+  await page.getByLabel("Nome", { exact: true }).fill(name);
   if (closing) await page.getByLabel("Fecha dia").selectOption(closing);
   if (due) await page.getByLabel("Vence dia").selectOption(due);
   await page.getByRole("button", { name: "Criar conta" }).click();

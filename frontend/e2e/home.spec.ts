@@ -5,8 +5,8 @@ async function createCard(page: Page, name: string, owedDigits: string) {
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
   await page.getByRole("button", { name: "Cartão de crédito" }).click();
-  await page.getByLabel("Nome da conta").fill(name);
-  await page.getByLabel(/Quanto você deve nela hoje/).fill(owedDigits);
+  await page.getByLabel("Nome", { exact: true }).fill(name);
+  await page.getByLabel(/Quanto deve hoje/).fill(owedDigits);
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 }

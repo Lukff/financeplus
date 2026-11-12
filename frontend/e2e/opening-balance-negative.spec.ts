@@ -19,11 +19,11 @@ test("creating an account 'no vermelho' through the direction choice, then adjus
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });
-  await dialog.getByLabel("Nome da conta").fill("Santander");
+  await dialog.getByLabel("Nome", { exact: true }).fill("Santander");
   const direction = dialog.getByRole("group", { name: "A conta começou:" });
   await expect(direction).toHaveCount(0); // no amount, no direction
 
-  const amount = dialog.getByLabel(/Quanto você tem nela hoje/);
+  const amount = dialog.getByLabel(/Quanto tem nela hoje/);
   await amount.fill("125000");
   await expect(amount).toHaveValue("1.250,00");
   await expect(direction.getByRole("button", { name: "Com saldo" })).toHaveAttribute("aria-pressed", "true");
@@ -207,8 +207,8 @@ test("a negative opening balance shows the negative tone, in both themes, and cl
     await goTo(page, "Contas");
     await page.getByRole("button", { name: "Nova conta" }).first().click();
     const create = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });
-    await create.getByLabel("Nome da conta").fill(`Nova ${scheme}`);
-    const value = create.getByLabel(/Quanto você tem nela hoje/);
+    await create.getByLabel("Nome", { exact: true }).fill(`Nova ${scheme}`);
+    const value = create.getByLabel(/Quanto tem nela hoje/);
     await value.fill("125000");
     const field = value.locator("..");
     await expect(field).not.toHaveAttribute("data-tone", "negative");

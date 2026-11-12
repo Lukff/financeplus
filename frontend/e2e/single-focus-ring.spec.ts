@@ -54,8 +54,8 @@ test("Orçamento: the ceiling is large", async ({ page }) => {
 test("Nova conta: the name has one ring and the opening balance stays regular size", async ({ page }) => {
   await goTo(page, "Contas");
   const dialog = await openDialog(page, "Nova conta", "Qual conta vamos cadastrar?");
-  await expectSingleRing(dialog.getByLabel("Nome da conta"));
-  const balance = dialog.getByLabel(/Quanto você tem nela hoje/).first();
+  await expectSingleRing(dialog.getByLabel("Nome", { exact: true }));
+  const balance = dialog.getByLabel(/Quanto tem nela hoje/).first();
   await expectSingleRing(balance);
   expect(await fontSize(balance)).not.toBe("30px");
 });

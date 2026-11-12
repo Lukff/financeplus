@@ -17,8 +17,8 @@ export async function goTo(page: Page, name: string) {
 export async function createChecking(page: Page, name: string, openingDigits?: string) {
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
-  await page.getByLabel("Nome da conta").fill(name);
-  if (openingDigits) await page.getByLabel(/Quanto você tem nela hoje/).fill(openingDigits);
+  await page.getByLabel("Nome", { exact: true }).fill(name);
+  if (openingDigits) await page.getByLabel(/Quanto tem nela hoje/).fill(openingDigits);
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 }
@@ -78,7 +78,7 @@ export async function createCard(page: Page, name: string) {
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
   await page.getByRole("button", { name: "Cartão de crédito" }).click();
-  await page.getByLabel("Nome da conta").fill(name);
+  await page.getByLabel("Nome", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 }

@@ -755,11 +755,13 @@ for a card it adds "Fecha dia" and "Vence dia" and a long explanation. 11 contro
 - The create button keeps its label ("Criar conta").
 
 **Acceptance criteria:**
-- [ ] Three decisions visible for a bank account; four for a card (days in one row).
-- [ ] The suggested group is still applied when the person does not touch "mudar".
-- [ ] The accessible names of the types are the full names; keyboard order unchanged.
-- [ ] Specs for creating each kind still pass; a new one covers "mudar".
-- [ ] Texts in Paraglide; no accounting terms.
+- [x] Three decisions visible for a bank account; four for a card (days in one row).
+- [x] The suggested group is still applied when the person does not touch "mudar".
+- [x] The accessible names of the types are the full names; keyboard order unchanged.
+- [x] Specs for creating each kind still pass; a new one covers "mudar".
+- [x] Texts in Paraglide; no accounting terms.
+
+**Shipped 12/11/2026:** type chips in a 4×2 grid with short labels (full names as accessible name and `title`, no icons); "Nome"; "Quanto tem nela hoje? (opcional)" or, for a card, "Quanto deve hoje? (opcional)"; card days in one row with one line; the line "Entra em O que eu tenho › Bancos · mudar" ("mudar" swaps it for the existing picker, "Onde entra"). The dialog title stays "Qual conta vamos cadastrar?". `card_days_hint` is shorter everywhere it is used.
 
 **Depends on:** UX1-S7. **Out of scope:** the account tree screen.
 
@@ -788,13 +790,15 @@ dates.
 - The "faltam nome e valor" text moves to the footer.
 
 **Acceptance criteria:**
-- [ ] Every rule the five modes can express today can still be created, edited and shown (a
+- [x] Every rule the five modes can express today can still be created, edited and shown (a
   table-driven Vitest of sentence ↔ `Rule`, plus the existing Go catalog unchanged).
-- [ ] Opening an existing schedule shows its sentence; "Mudar só esta" and the occurrence dialog are
+- [x] Opening an existing schedule shows its sentence; "Mudar só esta" and the occurrence dialog are
   unaffected.
-- [ ] The default dialog fits 700 px of window height without scrolling when "Mais opções" is closed.
-- [ ] Playwright for each mode and for the preview.
-- [ ] Texts in Paraglide, no jargon ("vazio: todos", "nunca" disappear from the main view).
+- [x] The default dialog fits 700 px of window height without scrolling when "Mais opções" is closed.
+- [x] Playwright for each mode and for the preview.
+- [x] Texts in Paraglide, no jargon ("vazio: todos", "nunca" disappear from the main view).
+
+**Shipped 12/11/2026:** the sentence is the existing `RuleForm` (`ruleFromForm`/`formFromRule` in `frontend/src/lib/schedule.ts`, round-trip Vitest over 11 cases; `schedule.Rule` and Go untouched); preview of 5 dates with the weekday ("(era dom 05/04)" when moved); the optional fields sit unchanged behind a closed "Mais opções" until UX1-S10 (it opens when an edited schedule uses them); "Falta: nome e valor" in the footer through a new `footerNote` of `Dialog`. Not checked: the weekday and nth modes at 700 px.
 
 **Depends on:** UX1-S7. **Out of scope:** the options panel (S10).
 
@@ -842,11 +846,13 @@ column.
 - "Histórico", "Mudar só neste mês" and "Excluir" follow UX1-S5 (a visible "Histórico" and a menu).
 
 **Acceptance criteria:**
-- [ ] No "Todo mês" badge; exceptions are marked.
-- [ ] "Previstos" only when > 0; screen readers still get the full figures.
-- [ ] A single month control, keyboard operable; the URL parameter `mes` still works.
-- [ ] Existing budget and budget-progress specs updated (they read "Todo mês").
-- [ ] Rows are not clipped in a 960 px window.
+- [x] No "Todo mês" badge; exceptions are marked.
+- [x] "Previstos" only when > 0; screen readers still get the full figures.
+- [x] A single month control, keyboard operable; the URL parameter `mes` still works.
+- [x] Existing budget and budget-progress specs updated (they read "Todo mês").
+- [x] Rows are not clipped in a 960 px window.
+
+**Shipped 12/11/2026:** previous arrow, a month-text button that opens the native picker (the input stays only as the hidden host of the picker) and next arrow; "Restam R$ X · Previstos R$ Y" on one line; "Histórico" and the pencil visible, "Mudar só neste mês" and "Excluir orçamento" in `RowActions`.
 
 **Depends on:** UX1-S5 for the menu (the rest is independent).
 
@@ -900,10 +906,12 @@ narrower than the others.
   below the summary numbers, as a select; the choice is remembered as today (until the app closes).
 
 **Acceptance criteria:**
-- [ ] One row per item with the count and the date range; the link goes to the schedule.
-- [ ] The question appears below the summary and disappears once answered; the projection updates as
+- [x] One row per item with the count and the date range; the link goes to the schedule.
+- [x] The question appears below the summary and disappears once answered; the projection updates as
   today.
-- [ ] Spec for `reports-cashflow` updated; the Go cash flow is untouched.
+- [x] Spec for `reports-cashflow` updated; the Go cash flow is untouched.
+
+**Shipped 12/11/2026:** `groupPending()` in `frontend/src/lib/cashFlow.ts`; "Fora da projeção" is one card below the summary numbers with one row per item (badge, name, text, action), the payer question as a "pergunta" row with a select; overdue occurrences of one schedule also group ("N ocorrências que não aconteceram, de … a …", "Resolver"); items without a schedule stay one row each. "Definir valor" opens Agendados (not the schedule itself).
 
 **Depends on:** UX1-S12 (strip) is nice to have, not required.
 

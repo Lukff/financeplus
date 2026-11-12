@@ -18,18 +18,20 @@ export interface Kind {
   type: AccountType;
   icon: LucideIcon;
   label: () => string;
+  /** One-word label for the compact type picker; the full label stays the accessible name. */
+  short: () => string;
 }
 
 /** What the user says an account is. The Go core turns it into type, subtype and place. */
 export const kinds: readonly Kind[] = [
-  { id: "checking", type: "asset", icon: Landmark, label: () => m.account_kind_checking() },
-  { id: "savings", type: "asset", icon: PiggyBank, label: () => m.account_kind_savings() },
-  { id: "cash", type: "asset", icon: Banknote, label: () => m.account_kind_cash() },
-  { id: "credit_card", type: "liability", icon: CreditCard, label: () => m.account_kind_credit_card() },
-  { id: "investment", type: "asset", icon: TrendingUp, label: () => m.account_kind_investment() },
-  { id: "loan", type: "liability", icon: HandCoins, label: () => m.account_kind_loan() },
-  { id: "receivable", type: "asset", icon: Receipt, label: () => m.account_kind_receivable() },
-  { id: "income_source", type: "income", icon: Briefcase, label: () => m.account_kind_income_source() },
+  { id: "checking", type: "asset", icon: Landmark, label: () => m.account_kind_checking(), short: () => m.account_kind_short_checking() },
+  { id: "savings", type: "asset", icon: PiggyBank, label: () => m.account_kind_savings(), short: () => m.account_kind_short_savings() },
+  { id: "cash", type: "asset", icon: Banknote, label: () => m.account_kind_cash(), short: () => m.account_kind_short_cash() },
+  { id: "credit_card", type: "liability", icon: CreditCard, label: () => m.account_kind_credit_card(), short: () => m.account_kind_short_credit_card() },
+  { id: "investment", type: "asset", icon: TrendingUp, label: () => m.account_kind_investment(), short: () => m.account_kind_short_investment() },
+  { id: "loan", type: "liability", icon: HandCoins, label: () => m.account_kind_loan(), short: () => m.account_kind_short_loan() },
+  { id: "receivable", type: "asset", icon: Receipt, label: () => m.account_kind_receivable(), short: () => m.account_kind_short_receivable() },
+  { id: "income_source", type: "income", icon: Briefcase, label: () => m.account_kind_income_source(), short: () => m.account_kind_short_income_source() },
 ];
 
 const groupNames: Record<string, () => string> = {

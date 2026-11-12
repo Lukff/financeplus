@@ -29,6 +29,7 @@
   let nameError = $state("");
   let formError = $state("");
   let suggestion = $state<SuggestionView | null>(null);
+  let changingPlace = $state(false);
 
   const kindInfo = $derived(kinds.find((k) => k.id === kind) ?? kinds[0]);
   const canOpen = $derived(kindInfo.type === "asset" || kindInfo.type === "liability");
@@ -39,6 +40,7 @@
     kind = kinds[0].id;
     name = "";
     parentId = SUGGESTED;
+    changingPlace = false;
     closingDay = 0;
     dueDay = 0;
     opening = null;
@@ -88,6 +90,9 @@
       .map((a) => ({ value: a.id, label: pathLabel(accountState.list, a.id), group: undefined as string | undefined })),
   ]);
 
+  // Where the account lands: the suggestion until the person picks another parent.
+  const enterPath = $derived(parentId === SUGGESTED ? suggestedPath : pathLabel(accountState.list, parentId));
+
   async function create() {
     nameError = "";
     formError = "";
@@ -124,12 +129,11 @@
   onconfirm={create}
 >
   <div class="field">
-    <span class="fp-label" id="kind-label">{m.account_new_kind_label()}</span>
+    <span class="fp-label" id="kind-label">{m.account_new_kinds_label()}</span>
     <div class="kinds" role="group" aria-labelledby="kind-label">
       {#each kinds as k (k.id)}
-        <button type="button" class="kind" aria-pressed={k.id === kind} onclick={() => (kind = k.id)}>
-          <k.icon class="fp-ico" aria-hidden="true" />
-          {k.label()}
+        <button type="button" class="kind" aria-pressed={k.id === kind} aria-label={k.label()} title={k.label()} onclick={() => (kind = k.id)}>
+          {k.short()}
         </button>
       {/each}
     </div>
@@ -137,7 +141,7 @@
 
   <TextField
     label={m.account_new_name_label()}
-    hint={m.account_new_name_hint()}
+    placeholder={m.account_new_name_placeholder()}
     error={nameError}
     bind:value={name}
     oninput={() => (nameError = "")}
@@ -145,14 +149,8 @@
     autocomplete="off"
   />
 
-  <Select label={m.account_new_where_label()} options={whereOptions} bind:value={parentId} />
-
   {#if kind === "credit_card"}
     <CardDaysFields bind:closingDay bind:dueDay />
-  {/if}
-
-  {#if kindInfo.type === "income"}
-    <p class="fp-hint note">{m.accounts_categories_hint()}</p>
   {/if}
 
   {#if canOpen}
@@ -178,6 +176,20 @@
     </div>
   {/if}
 
+  {#if kindInfo.type === "income"}
+    <p class="fp-hint note">{m.accounts_categories_hint()}</p>
+  {/if}
+
+  {#if changingPlace}
+    <Select label={m.account_new_where_label()} options={whereOptions} bind:value={parentId} />
+  {:else}
+    <p class="fp-hint enters">
+      {m.account_new_enters({ path: enterPath })}
+      ·
+      <button type="button" class="fp-btn fp-btn--ghost fp-btn--sm change" onclick={() => (changingPlace = true)}>{m.account_new_change()}</button>
+    </p>
+  {/if}
+
   {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
 </Dialog>
 
@@ -189,14 +201,14 @@
   }
   .kinds {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: var(--space-2);
   }
   .kind {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: 0 var(--space-3);
+    justify-content: center;
+    padding: 0 var(--space-2);
     height: var(--size-control);
     border: 1.5px solid var(--line-strong);
     border-radius: var(--radius-md);
@@ -205,7 +217,8 @@
     font: inherit;
     font-size: 13px;
     font-weight: 600;
-    text-align: left;
+    text-align: center;
+    white-space: nowrap;
     cursor: pointer;
   }
   .kind[aria-pressed="true"] {
@@ -230,5 +243,8 @@
   }
   .note {
     margin: 0;
+  }
+  .change {
+    vertical-align: baseline;
   }
 </style>
