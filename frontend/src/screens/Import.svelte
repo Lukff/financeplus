@@ -47,7 +47,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2">{m.nav_import()}</h1>
+  <h1 class="text-title-2 fp-page-title">{m.nav_import()}</h1>
 
   <div class="fp-tabs" role="tablist" aria-label={m.imp_tabs_label()}>
     {#each tabs as t (t.id)}

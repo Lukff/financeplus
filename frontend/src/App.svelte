@@ -164,7 +164,8 @@
       onnew={() => quickEntry.show()}
       ontoggle={() => sidebar.toggle()}
     />
-    <main class={route?.layout === "work" ? "work" : "wide"}>
+    <main>
+    <div class="fp-page" data-layout={route?.layout ?? "wide"}>
     {#key ledgerState.generation}
       {#if showDev}
         <DevComponents />
@@ -209,6 +210,7 @@
         {/key}
       {/if}
     {/key}
+    </div>
     </main>
   </div>
 {/if}
@@ -238,11 +240,6 @@
     /* Containing block for absolutely positioned descendants (the visually hidden .fp-sr inputs):
        without it they anchor to the viewport and make the whole document scrollable. */
     position: relative;
-  }
-  main.wide {
-    padding: clamp(var(--space-4), 3vw, var(--space-8));
-  }
-  main.work {
-    padding: var(--space-4);
+    padding: var(--page-pad);
   }
 </style>

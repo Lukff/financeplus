@@ -119,8 +119,8 @@
 </script>
 
 <section class="screen">
-  <header>
-    <h1 class="text-title-1">{m.sched_title()}</h1>
+  <header class="fp-page-head">
+    <h1 class="text-title-2 fp-page-title">{m.sched_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={startNew}>{m.sched_new()}</Button>
   </header>
 
@@ -242,12 +242,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
   }
   header h1,
   .block h2 {

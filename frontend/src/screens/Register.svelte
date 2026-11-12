@@ -132,6 +132,8 @@
 
   // The windowed list: pages of PAGE rows are fetched when they come into view.
   let pages = $state.raw(new Map<number, RegisterEntry[]>());
+  /** The "Hora" column exists only while some loaded entry has a time (UX1-S4). */
+  const hasTime = $derived([...pages.values()].some((rows) => rows.some((e) => e.time)));
   let total = $state(0);
   let loadedOnce = $state(false);
   let loadError = $state("");
@@ -601,11 +603,10 @@
 </script>
 
 <section class="screen">
-  <header>
+  <header class="fp-page-head">
     <div class="title">
-      <IconButton icon={ArrowLeft} label={m.register_back()} onclick={() => router.go("/contas")} />
       <div>
-        <h1 class="text-title-2">{account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
+        <h1 class="text-title-2 fp-page-title">{account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
         {#if account}
           {#if owes}
             <span class="fp-muted">{m.register_owe_now()} <strong class="fp-amount text-amount-lg" data-testid="register-owe-now">{formatBRL(account.balance)}</strong></span>
@@ -622,8 +623,10 @@
         {/if}
       </div>
     </div>
-    {#if account}
-      <span class="head-actions">
+    <span class="head-actions">
+      <!-- At the end of the title row, so the title keeps the same origin as on every screen. -->
+      <IconButton icon={ArrowLeft} label={m.register_back()} onclick={() => router.go("/contas")} />
+      {#if account}
         {#if account.subtype === "credit_card"}
           <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}>{m.cards_open_faturas()}</Button>
         {/if}
@@ -634,8 +637,8 @@
           <Button variant="secondary" icon={CircleCheck} onclick={() => (reconcileOpen = true)}>{m.reconcile_open()}</Button>
         {/if}
         <Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>
-      </span>
-    {/if}
+      {/if}
+    </span>
   </header>
 
   {#if unknownAccount}
@@ -781,7 +784,7 @@
       <!-- A scrollable region must be reachable by keyboard to scroll with the arrow keys. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div
-        class="scroller fp-card"
+        class={["scroller fp-card", hasTime && "has-time"]}
         role="region"
         tabindex="0"
         aria-label={m.register_list_label({ name: account ? displayName(account) : "" })}
@@ -805,7 +808,9 @@
               />
             </span>
             <span role="columnheader">{m.register_col_date()}</span>
-            <span role="columnheader" class="c-time">{m.register_col_time()}</span>
+            {#if hasTime}
+              <span role="columnheader" class="c-time">{m.register_col_time()}</span>
+            {/if}
             <span role="columnheader">{m.register_col_description()}</span>
             <span role="columnheader">{m.register_col_tags()}</span>
             <span role="columnheader" class="c-counter">{m.register_col_counterpart()}</span>
@@ -844,7 +849,9 @@
                     />
                   </span>
                   <span role="cell" class="fp-tnum" title={entry.time ? `${formatDate(entry.date)} ${entry.time}` : undefined}>{formatDate(entry.date)}</span>
-                  <span role="cell" class="fp-muted fp-tnum c-time">{entry.time}</span>
+                  {#if hasTime}
+                    <span role="cell" class="fp-muted fp-tnum c-time">{entry.time}</span>
+                  {/if}
                   <span role="cell" class="desc" title={entry.notes || undefined}>
                     <span class="dtext" title={label(entry)}>{label(entry)}</span>
                     {#if entry.installmentPlanId}
@@ -983,17 +990,10 @@
     flex-direction: column;
     gap: var(--space-3);
     /* The list scrolls inside; the page itself does not. On short windows the page scrolls instead of squeezing the list. */
-    height: calc(100vh - 2 * var(--space-4));
+    height: calc(100vh - 2 * var(--page-pad));
     min-height: 540px;
     /* The columns adapt to the room the screen has (it depends on the sidebar form), not to the window. */
     container: register / inline-size;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
   }
   .title {
     display: flex;
@@ -1139,6 +1139,9 @@
     min-height: calc(var(--size-control-sm) + 6 * 32px);
     overflow: auto;
     padding: 0;
+    --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
+  }
+  .scroller.has-time {
     --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
   }
   .head {
@@ -1205,7 +1208,8 @@
     .c-time {
       display: none;
     }
-    .scroller {
+    .scroller,
+    .scroller.has-time {
       --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
     }
   }
@@ -1213,7 +1217,8 @@
     .c-counter {
       display: none;
     }
-    .scroller {
+    .scroller,
+    .scroller.has-time {
       --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) 120px 120px 40px 100px;
     }
   }
@@ -1221,12 +1226,14 @@
     .c-balance {
       display: none;
     }
-    .scroller {
+    .scroller,
+    .scroller.has-time {
       --cols: 28px 92px minmax(130px, 1fr) minmax(90px, 200px) 120px 40px 100px;
     }
   }
   @container register (max-width: 679px) {
-    .scroller {
+    .scroller,
+    .scroller.has-time {
       --cols: 28px 92px minmax(100px, 1fr) minmax(80px, 160px) 110px 40px 100px;
     }
   }

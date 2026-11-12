@@ -633,12 +633,14 @@ empty, and the cards of Tags and Configurações are narrow and glued to the lef
 - Cards of Tags and Configurações use the container's width, not a fixed narrow width.
 
 **Acceptance criteria:**
-- [ ] On every route the `h1` has the same left and top position (±1 px) at three window widths
+- [x] On every route the `h1` has the same left and top position (±1 px) at three window widths
   (a Playwright test measures it across the routes).
-- [ ] The register and the import review keep readable line length on a 2560 px window.
-- [ ] "Hora" hidden when empty (register and review).
-- [ ] The existing screens keep their content; no screen-specific margins remain.
-- [ ] Pomar: `fp-page`, `size-content` and the two layouts documented.
+- [x] The register and the import review keep readable line length on a 2560 px window.
+- [x] "Hora" hidden when empty (register and review).
+- [x] The existing screens keep their content; no screen-specific margins remain.
+- [ ] (left to UX1-S17) Pomar: `fp-page`, `size-content` and the two layouts documented.
+
+**Shipped 11/11/2026:** `<main>` owns the padding (`--page-pad`, `clamp(space-4, 3vw, space-8)`) and wraps every screen in `.fp-page` (`data-layout` from `Route.layout`, `max-width: var(--size-content)` = 1280 px, defined in `app.css`); titles are `fp-page-title`. *Deviation from the proposal:* `wide` pages are left-aligned like `work` ones, not centered, because a centered column would move the `h1` away from the shared position; both layouts share the 1280 px cap, which also gives the register and the review a readable line on a 2560 px window. The register and card statement back buttons moved to the right-hand actions so the title keeps its x. The import review has no "Hora" column, so only the register changed. `Sync`, `SyncChoice` and the dev screens keep their narrow blocks.
 
 **Out of scope:** the sidebar (UX1-S14).
 

@@ -62,7 +62,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-1">{m.nav_home()}</h1>
+  <h1 class="text-title-2 fp-page-title">{m.nav_home()}</h1>
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.home_load_failed()} {loadError}</p>

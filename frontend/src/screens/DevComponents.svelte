@@ -42,7 +42,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2">{m.dev_components_title()}</h1>
+  <h1 class="text-title-2 fp-page-title">{m.dev_components_title()}</h1>
   <p class="fp-muted">{m.dev_components_text()}</p>
 
   <div class="fp-card stack">

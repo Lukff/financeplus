@@ -7,7 +7,7 @@
 </script>
 
 <section class="screen">
-  <h1 class={route.layout === "wide" ? "text-title-1" : "text-title-2"}>{route.label()}</h1>
+  <h1 class="text-title-2 fp-page-title">{route.label()}</h1>
   <div class="fp-card body">
     <EmptyState icon={route.icon} title={m.placeholder_title()} text={m.placeholder_text()} />
   </div>

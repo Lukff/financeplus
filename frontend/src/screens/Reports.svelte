@@ -102,7 +102,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-1">{m.reports_title()}</h1>
+  <h1 class="text-title-2 fp-page-title">{m.reports_title()}</h1>
 
   <div class="fp-tabs" role="tablist" aria-label={m.reports_tabs_label()}>
     {#each tabs as t, i (t.id)}

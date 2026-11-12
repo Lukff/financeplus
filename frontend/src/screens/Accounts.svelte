@@ -76,8 +76,8 @@
 </script>
 
 <section class="screen">
-  <header>
-    <h1 class="text-title-2">{m.accounts_title()}</h1>
+  <header class="fp-page-head">
+    <h1 class="text-title-2 fp-page-title">{m.accounts_title()}</h1>
     <div class="fp-row tools">
       <label class="fp-check"><input type="checkbox" bind:checked={showHidden} />{m.accounts_show_hidden()}</label>
       <label class="fp-check"><input type="checkbox" bind:checked={advanced} />{m.accounts_advanced()}</label>
@@ -170,13 +170,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
   }
   h1 {
     margin: 0;

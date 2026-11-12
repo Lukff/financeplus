@@ -77,7 +77,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-1">{m.sync_choice_title()}</h1>
+  <h1 class="text-title-2 fp-page-title">{m.sync_choice_title()}</h1>
 
   {#if info}
     <div class="fp-card block">

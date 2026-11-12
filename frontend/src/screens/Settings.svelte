@@ -12,7 +12,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-1">{m.nav_settings()}</h1>
+  <h1 class="text-title-2 fp-page-title">{m.nav_settings()}</h1>
 
   <div class="fp-card block">
     <div class="head">
@@ -56,7 +56,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 560px;
   }
   .hint {
     color: var(--ink-muted);

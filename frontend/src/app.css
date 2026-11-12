@@ -29,3 +29,33 @@ body {
   white-space: nowrap;
   text-wrap: nowrap;
 }
+
+/* ---- Page container (UX1-S4) ----------------------------------------------------------------
+   One container for every screen, so the title and the content start in the same place and moving
+   between screens never makes the page jump. App-level on purpose: the vendored design snapshot
+   (src/lib/design) stays untouched. The "wide" (cards) and "work" (tables) layouts are declared by
+   Route.layout and set on the container as data-layout; both share the origin and the width cap. */
+:root {
+  --size-content: 1280px;
+  --page-pad: clamp(var(--space-4), 3vw, var(--space-8));
+}
+
+.fp-page {
+  width: 100%;
+  max-width: var(--size-content);
+}
+
+/* The title row: the title always sits at the top-left of the page, whatever the row holds
+   (actions, a back button, a second line under the title). */
+.fp-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.fp-page-title {
+  margin: 0;
+  /* As tall as a control, so that a title beside a button and a lone title line up. */
+  line-height: var(--size-control);
+}

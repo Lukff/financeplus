@@ -86,8 +86,8 @@
 {/snippet}
 
 <section class="screen">
-  <header>
-    <h1 class="text-title-2">{m.tags_title()}</h1>
+  <header class="fp-page-head">
+    <h1 class="text-title-2 fp-page-title">{m.tags_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={() => newTag()}>{m.tags_new_tag()}</Button>
   </header>
   <p class="fp-muted intro">{m.tags_intro()}</p>
@@ -145,22 +145,12 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-  }
   h1 {
     margin: 0;
   }
   .intro {
     margin: 0;
     max-width: 70ch;
-  }
-  .list {
-    max-width: 720px;
   }
   .tree {
     list-style: none;

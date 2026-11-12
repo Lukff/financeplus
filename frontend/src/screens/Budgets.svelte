@@ -158,8 +158,8 @@
 </script>
 
 <section class="screen">
-  <header>
-    <h1 class="text-title-2">{m.budget_title()}</h1>
+  <header class="fp-page-head">
+    <h1 class="text-title-2 fp-page-title">{m.budget_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={create}>{m.budget_new()}</Button>
   </header>
   <p class="fp-muted intro">{m.budget_intro()}</p>
@@ -291,13 +291,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
   }
   h1 {
     margin: 0;

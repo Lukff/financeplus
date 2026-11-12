@@ -5,6 +5,9 @@ import { ACCOUNT, createChecking, openLedger, openRegister, registerRow, review 
 // "Transferência recebida pelo Pix - MARIA TESTE DA SILVA" of R$ 3.200,00 on 04/03, and the
 // synthetic other-bank-account.ofx has the same movement leaving the other bank that day.
 
+// The register windows its rows, and the page margin (UX1-S4) leaves it a little less height: a taller window keeps the row in view.
+test.use({ viewport: { width: 1280, height: 900 } });
+
 const OTHER = "other-bank-account.ofx";
 const rows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
 const pixRow = (page: Page) => rows(page).filter({ hasText: "MARIA TESTE DA SILVA" }).filter({ hasText: "3.200,00" });

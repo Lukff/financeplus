@@ -139,7 +139,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-1">{m.sync_title()}</h1>
+  <h1 class="text-title-2 fp-page-title">{m.sync_title()}</h1>
 
   <div class="fp-card block">
     <p>{m.sync_intro()}</p>

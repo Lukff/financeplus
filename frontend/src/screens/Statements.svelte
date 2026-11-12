@@ -239,14 +239,16 @@
 {/snippet}
 
 <section class="screen">
-  <header>
+  <header class="fp-page-head">
     <div class="title">
-      <IconButton icon={ArrowLeft} label={m.register_back()} onclick={() => router.go(registerPath(accountId))} />
-      <h1 class="text-title-2">{account ? m.cards_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
+      <h1 class="text-title-2 fp-page-title">{account ? m.cards_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
     </div>
-    {#if view}
-      <Button variant="secondary" icon={Settings2} onclick={() => (daysOpen = true)}>{m.cards_edit_days_title()}</Button>
-    {/if}
+    <span class="head-actions">
+      <IconButton icon={ArrowLeft} label={m.register_back()} onclick={() => router.go(registerPath(accountId))} />
+      {#if view}
+        <Button variant="secondary" icon={Settings2} onclick={() => (daysOpen = true)}>{m.cards_edit_days_title()}</Button>
+      {/if}
+    </span>
   </header>
 
   {#if error}
@@ -298,12 +300,10 @@
     flex-direction: column;
     gap: var(--space-4);
   }
-  header {
+  .head-actions {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
     flex-wrap: wrap;
+    gap: var(--space-2);
   }
   .title {
     display: flex;

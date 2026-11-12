@@ -124,8 +124,8 @@
 </script>
 
 <section class="screen">
-  <header>
-    <h1 class="text-title-2">{m.payees_title()}</h1>
+  <header class="fp-page-head">
+    <h1 class="text-title-2 fp-page-title">{m.payees_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={newPayee}>{m.payees_new()}</Button>
   </header>
   <p class="fp-muted intro">{m.payees_intro()}</p>
@@ -180,7 +180,7 @@
     {/if}
 
     <section class="aliases" aria-labelledby="aliases-title" data-testid="aliases">
-      <header>
+      <header class="subhead">
         <h2 id="aliases-title" class="text-title-3">{m.payees_alias_title()}</h2>
         <Button icon={Plus} onclick={newAlias}>{m.payees_alias_new()}</Button>
       </header>
@@ -258,7 +258,7 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  header {
+  .subhead {
     display: flex;
     align-items: center;
     justify-content: space-between;
