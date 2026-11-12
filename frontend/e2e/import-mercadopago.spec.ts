@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, dropFile, goTo, openLedger } from "./helpers";
+import { dropFile, goTo, openLedger } from "./helpers";
 
 // The Mercado Pago account statement (CSV) on the mock bindings, with the synthetic sample of
 // testdata/importers/mercadopago: 8 lines, 2 of them yield (no payee), 1 the card statement payment.
@@ -27,8 +27,7 @@ async function review(page: Page, account: string) {
 }
 
 test("imports the Mercado Pago statement: review, payees, commit and no repeat", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Mercado Pago");
+  await openLedger(page, { accounts: [{ name: "Mercado Pago" }] });
 
   await review(page, "Mercado Pago");
   await expect(page.getByTestId("sum-create")).toHaveText("8");
@@ -57,16 +56,14 @@ test("imports the Mercado Pago statement: review, payees, commit and no repeat",
 });
 
 test("a statement whose balances do not add up is refused, naming the line", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Mercado Pago");
+  await openLedger(page, { accounts: [{ name: "Mercado Pago" }] });
   await drop(page, csv.replace(";-120,00;", ";-121,00;"));
   await expect(page.getByTestId("read-error")).toContainText("não fecha na linha 9");
   await expect(page.getByTestId("read-error")).toContainText("Nada foi importado");
 });
 
 test("a statement with no movements says it has no lines", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Mercado Pago");
+  await openLedger(page, { accounts: [{ name: "Mercado Pago" }] });
   const empty = csv.split("\n").slice(0, 4).join("\n").replace("1500,00;393,33;-888,40;1004,93", "10,00;0,00;0,00;10,00") + "\n";
   await drop(page, empty);
   await expect(page.getByTestId("read-error")).toContainText("não tem nenhum lançamento");

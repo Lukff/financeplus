@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountRow, createCard, createChecking, goTo, openLedger, pickFromRowMenu } from "./helpers";
+import { accountRow, createCard, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 // M2-S14 addition: an opening balance can start below zero (an overdrawn account, a credit on a
 // card). The amount is always typed as positive digits; the direction is an explicit choice.
@@ -14,7 +14,7 @@ async function adjustFromAccounts(page: Page, name: string) {
   await expect(openingDialog(page, name)).toBeVisible();
 }
 
-test("creating an account 'no vermelho' through the direction choice, then adjusting back to positive", async ({ page }) => {
+test("creating an account 'no vermelho' through the direction choice, adjusting back to positive, then adjusting to negative by keyboard only", async ({ page }) => {
   await openLedger(page);
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
@@ -57,47 +57,44 @@ test("creating an account 'no vermelho' through the direction choice, then adjus
   await expect(adjust).toBeHidden();
   await expect(accountRow(page, "Santander")).toContainText("R$ 1.250,00");
   await expect(accountRow(page, "Santander")).not.toContainText("−");
-});
 
-test("adjusting to a negative balance by choosing the direction, keyboard only", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Inter", "10000");
-  await adjustFromAccounts(page, "Inter");
-  const dialog = openingDialog(page, "Inter");
-  const amount = dialog.getByLabel("Quanto você tinha nela?");
-  await expect(amount).toBeFocused();
-  await expect(amount).toHaveValue("100,00");
-  const direction = dialog.getByRole("group", { name: "A conta começou:" });
-  await expect(direction.getByRole("button", { name: "Com saldo" })).toHaveAttribute("aria-pressed", "true");
+  // Adjusting to a negative balance by choosing the direction, keyboard only.
+  await adjustFromAccounts(page, "Santander");
+  const kdialog = openingDialog(page, "Santander");
+  const kamount = kdialog.getByLabel("Quanto você tinha nela?");
+  await expect(kamount).toBeFocused();
+  await expect(kamount).toHaveValue("1.250,00");
+  const kdirection = kdialog.getByRole("group", { name: "A conta começou:" });
+  await expect(kdirection.getByRole("button", { name: "Com saldo" })).toHaveAttribute("aria-pressed", "true");
 
   await page.keyboard.type("5"); // digits keep filling from the right
-  await expect(amount).toHaveValue("1.000,05");
+  await expect(kamount).toHaveValue("12.500,05");
   await page.keyboard.press("-"); // a minus is not a sign here: it is dropped
-  await expect(amount).toHaveValue("1.000,05");
+  await expect(kamount).toHaveValue("12.500,05");
 
   // Tab reaches the direction control (after the date parts) and its buttons work with the keyboard.
-  const first = direction.getByRole("button", { name: "Com saldo" });
+  const first = kdirection.getByRole("button", { name: "Com saldo" });
   for (let i = 0; i < 6 && !(await first.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press("Tab"); // the date input has day, month and year parts first
   }
-  await expect(direction.getByRole("button", { name: "Com saldo" })).toBeFocused();
+  await expect(kdirection.getByRole("button", { name: "Com saldo" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(direction.getByRole("button", { name: "No vermelho" })).toBeFocused();
+  await expect(kdirection.getByRole("button", { name: "No vermelho" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(direction.getByRole("button", { name: "No vermelho" })).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog.getByTestId("opening-preview")).toContainText("passa de R$ 100,00 para −R$ 1.000,05");
+  await expect(kdirection.getByRole("button", { name: "No vermelho" })).toHaveAttribute("aria-pressed", "true");
+  await expect(kdialog.getByTestId("opening-preview")).toContainText("passa de R$ 1.250,00 para −R$ 12.500,05");
 
-  await dialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(accountRow(page, "Inter")).toContainText("−R$ 1.000,05");
+  await kdialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
+  await expect(kdialog).toBeHidden();
+  await expect(accountRow(page, "Santander")).toContainText("−R$ 12.500,05");
 
   // Zero still removes it, from a negative value; the control disappears with the amount.
-  await adjustFromAccounts(page, "Inter");
-  await dialog.getByLabel("Quanto você tinha nela?").fill("");
-  await expect(direction).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
-  await page.getByRole("dialog", { name: "Remover o saldo inicial de “Inter”?" }).getByRole("button", { name: "Remover saldo inicial" }).click();
-  await expect(accountRow(page, "Inter")).toContainText("R$ 0,00");
+  await adjustFromAccounts(page, "Santander");
+  await kdialog.getByLabel("Quanto você tinha nela?").fill("");
+  await expect(kdirection).toHaveCount(0);
+  await kdialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
+  await page.getByRole("dialog", { name: "Remover o saldo inicial de “Santander”?" }).getByRole("button", { name: "Remover saldo inicial" }).click();
+  await expect(accountRow(page, "Santander")).toContainText("R$ 0,00");
 });
 
 test("a card takes a credit in the user's favor through the direction choice", async ({ page }) => {
@@ -128,8 +125,7 @@ test("a card takes a credit in the user's favor through the direction choice", a
 });
 
 test("money fields stay digits-only and reject a typed minus", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Caixa", "10000");
+  await openLedger(page, { accounts: [{ name: "Caixa", opening: 10000 }] });
   await adjustFromAccounts(page, "Caixa");
   const opening = openingDialog(page, "Caixa").getByLabel("Quanto você tinha nela?");
   await opening.fill("-1500");
@@ -151,11 +147,10 @@ test("a negative opening balance shows the negative tone, in both themes, and cl
   page.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
   page.on("pageerror", (err) => errors.push(err.message));
 
-  await openLedger(page);
-  await createChecking(page, "Itaú", "10000");
-  await createCard(page, "Elo");
+  await openLedger(page, { accounts: [{ name: "Itaú", opening: 10000 }, { name: "Elo", kind: "credit_card" }] });
 
-  for (const scheme of ["light", "dark"] as const) {
+  // Dark only (T11): the negative tone is a data-tone hook, the same in both themes.
+  for (const scheme of ["dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await adjustFromAccounts(page, "Itaú");
     const dialog = openingDialog(page, "Itaú");
@@ -202,7 +197,8 @@ test("a negative opening balance shows the negative tone, in both themes, and cl
   await page.keyboard.press("Escape");
 
   // Create dialog.
-  for (const scheme of ["light", "dark"] as const) {
+  // Dark only (T11): the negative tone is a data-tone hook, the same in both themes.
+  for (const scheme of ["dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await goTo(page, "Contas");
     await page.getByRole("button", { name: "Nova conta" }).first().click();

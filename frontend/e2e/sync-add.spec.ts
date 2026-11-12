@@ -41,14 +41,14 @@ const refusals: [string, RegExp][] = [
   ["/nuvem/varios", /cópias de mais de um livro/],
   ["/nuvem/dentro-dos-dados", /dentro da pasta onde este computador guarda os livros/],
 ];
-for (const [folder, message] of refusals) {
-  test(`${folder} is refused before asking for anything`, async ({ page }) => {
+test("an empty folder, one with several livros and one inside the data folder are refused before asking for anything", async ({ page }) => {
+  for (const [folder, message] of refusals) {
     await pickAndAdd(page, folder);
-    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
-  });
-}
+    await expect(page.getByRole("alert").filter({ hasText: message }), folder).toBeVisible();
+    await expect(page.getByRole("dialog"), folder).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" }), folder).toBeVisible();
+  }
+});
 
 test("an incomplete file and a newer app version are explained in the dialog and nothing is added", async ({ page }) => {
   await pickAndAdd(page, "/nuvem/incompleto");

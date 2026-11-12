@@ -1,20 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
-
-async function newTag(page: Page, name: string) {
-  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
+import { goTo, openLedger } from "./helpers";
 
 /** A ledger with one account and two tags, on the Relatórios screen. */
 async function openReports(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await goTo(page, "Tags");
-  await newTag(page, "Casa");
-  await newTag(page, "Lazer");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: [{ name: "Casa" }, { name: "Lazer" }] });
   await goTo(page, "Relatórios");
   await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible();
 }
@@ -24,6 +13,7 @@ const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: t
 const hash = (page: Page) => new URL(page.url()).hash;
 
 test("the shell has the four tabs; Caixa has its own controls instead of the shared filters", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
   await openReports(page);
   await expect(page).toHaveURL(/#\/relatorios$/);
   for (const name of ["Gastos", "Comparar tags", "Patrimônio", "Caixa"]) await expect(tab(page, name)).toBeVisible();
@@ -31,6 +21,17 @@ test("the shell has the four tabs; Caixa has its own controls instead of the sha
   await expect(page.getByTestId("report-panel")).toContainText("Nenhum gasto neste período");
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
+
+  // The filter labels share one line and the controls share another (ui-fixes).
+  const tops = await filters(page).locator(".fp-label").evaluateAll((els) =>
+    els.filter((el) => (el as HTMLElement).offsetParent && el.getAttribute("aria-hidden") !== "true").map((el) => Math.round(el.getBoundingClientRect().top)),
+  );
+  expect(tops.length).toBeGreaterThan(2);
+  expect(new Set(tops).size).toBe(1);
+  const controls = await filters(page).locator(".fp-control, summary").evaluateAll((els) =>
+    els.filter((el) => !el.closest(".fp-popover")).map((el) => Math.round(el.getBoundingClientRect().top)),
+  );
+  expect(new Set(controls).size).toBe(1);
 
   await tab(page, "Caixa").click();
   expect(hash(page)).toBe("#/relatorios?aba=caixa");

@@ -158,20 +158,3 @@ test("door 4: Esc cancels the drop, and a file drop is never left to the webview
   expect(prevented).toBe(true);
   await expect(page.getByTestId("drop-overlay")).toHaveCount(0);
 });
-
-test("at 1440x900 the amount shares the name's line on a row with a queue badge", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await createChecking(page, "Nubank", "10000");
-  await importUntagged(page, "Nubank");
-  await goTo(page, "Contas");
-  const row = page.locator("li.fp-acc").filter({ hasText: "Nubank" });
-  await expect(row.getByTestId(/account-queue-/)).toBeVisible();
-  const mid = async (loc: ReturnType<typeof row.locator>) => {
-    const b = (await loc.boundingBox())!;
-    return b.y + b.height / 2;
-  };
-  const name = await mid(row.getByRole("link", { name: /^Abrir/ }));
-  expect(Math.abs((await mid(row.locator(".amount"))) - name)).toBeLessThan(4);
-  expect(Math.abs((await mid(row.getByRole("button", { name: "Mais ações: Nubank", exact: true }))) - name)).toBeLessThan(4);
-  expect((await row.boundingBox())!.height).toBeLessThan(50);
-});

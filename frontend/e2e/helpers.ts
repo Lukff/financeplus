@@ -1,8 +1,19 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
+import type { MockSeed } from "../src/mocks/seed";
 
-/** Opens the app and enters the preselected ledger ("Pessoal" in the mock data). */
-export async function openLedger(page: Page) {
+export type { MockSeed };
+
+/**
+ * Opens the app and enters the preselected ledger ("Pessoal" in the mock data).
+ *
+ * With a `seed` the ledger starts with those accounts, tags and entries already in the mock
+ * bindings (frontend/src/mocks/seed.ts), instead of building them through dialogs. Use the seed
+ * when creating them is only the setup of the test; a test whose subject is the creation (the new
+ * account, tag or entry dialog) goes through the UI. Amounts are in centavos.
+ */
+export async function openLedger(page: Page, seed?: MockSeed) {
+  if (seed) await page.addInitScript((s) => ((globalThis as { __mockSeed?: unknown }).__mockSeed = s), seed);
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
@@ -131,4 +142,30 @@ export async function clickRowAction(button: Locator) {
 export async function pickFromRowMenu(page: Page, scope: Page | Locator, rowName: string, item: string | RegExp) {
   await clickRowAction(scope.getByRole("button", { name: `Mais ações: ${rowName}`, exact: true }));
   await page.getByRole("menuitem", { name: item }).click();
+}
+
+/** Creates a tag through the "Nova tag" dialog on the Tags screen (a subtag when `parent` is given). */
+export async function newTag(page: Page, name: string, parent?: string) {
+  if (parent) await page.getByRole("button", { name: `Adicionar uma subtag em ${parent}` }).click();
+  else await page.getByRole("button", { name: "Nova tag", exact: true }).click();
+  await page.getByLabel("Nome da tag").fill(name);
+  await page.getByRole("button", { name: "Criar tag" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+/** Records an expense ("Gastei") of `digits` centavos through the quick entry dialog, optionally with tags. */
+export async function spend(page: Page, digits: string, description: string, tags: string | string[] = []) {
+  const names = typeof tags === "string" ? [tags] : tags;
+  await goTo(page, "Início");
+  await page.getByRole("button", { name: /^Gastei/ }).click();
+  const dialog = page.getByRole("dialog");
+  await page.getByLabel("Quanto").fill(digits);
+  await page.getByLabel("Descrição").fill(description);
+  if (names.length) {
+    await dialog.getByRole("button", { name: "Tags", exact: true }).click();
+    for (const name of names) await page.getByRole("option", { name, exact: true }).click();
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button", { name: /^Salvar/ }).click();
+  await expect(dialog).toBeHidden();
 }

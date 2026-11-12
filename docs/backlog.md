@@ -1116,12 +1116,31 @@ and one list screen in the real window.
   check one component.
   Outcome: a recommendation, adopt or not, with a first component as proof.
 
-- **T11: Map the test suite and cut what is redundant (requested 12/11/2026; to be detailed before it starts).**
+- **T11: Map the test suite and cut what is redundant (requested 12/11/2026; done 12/11/2026).**
   The E2E suite has 344 tests and takes about 5 minutes. Map what each spec protects and find overlaps
   (the same behavior checked in several specs). Merge or drop what is redundant, and fix or replace the
   flaky chart tooltip spec (`tag-colors.spec.ts`). Also count the E2E tests that really check one component
   in isolation (menu keyboard, row actions, money field…): that number feeds the decision of T10.
   Outcome: a lighter suite with the same coverage of the domain rules and the main flows.
+
+  **Shipped 12/11/2026:** the suite is mapped test by test (class F user flow, C one component, L logic, V layout,
+  D duplicate). **344 tests / 216 s wall (4 workers) became 300 tests / about 198 s (3.3 min)**, all passing, with
+  the same domain-rule coverage: 44 fewer tests by merging tests that rebuilt the same ledger (sync, reports,
+  navigation, schedules, opening balance, review, tags, consistency) and by cutting true duplicates (two import
+  "fits the window" loops covered by `layout.spec.ts`, two ListRow "one line" checks covered by `ui-fixes.spec.ts`,
+  a repeated segmented-button check, the sidebar-vs-shortcuts order check folded into the shortcuts test);
+  layout, page-container and Início "fits" loops run the bracketing sizes (960 and a large scaled window) instead of
+  every combination. Every merge keeps all its assertions. **Test seed:** E2E tests start with accounts, tags and
+  entries already in the mock bindings (`openLedger(page, { accounts, tags, entries })`, see `technical-decisions.md`)
+  instead of building them through dialogs, in over 100 `openLedger` calls across 45 specs whose subject is not the creation; the tests of the
+  new account, tag and entry dialogs still go through the UI. `newTag` and `spend` live in `e2e/helpers.ts`. The
+  chart tooltip spec (`charts.spec.ts`) now waits for the bars and retries focus plus key, and no longer flakes
+  (5 of 5 alone, and in the full suite). **Feed for T10:** 33 tests really check one component (menus, row actions,
+  selection, chips, rail, chart components, dialog guards), 45 counting the borderline cases (Esc guards, the
+  one-per-tree picker, Personalizar reorder, subtag-inside keyboard); 9 more are logic that Vitest covers or can
+  cover, and 33 are pure layout checks that need a real browser. Not applied from the first proposals: the two
+  sync-add refusal/cancel checks stay (they exercise the add-from-folder door, not the configure-folder one; the
+  three refusals became one test) and the change-passphrase group became two tests instead of one.
 
 - **T12: Move component checks out of E2E (requested 12/11/2026; after T10 and T11).** Move the tests that
   T11 marked as component behavior to component tests as T10 decides (Vitest browser mode or plain Vitest), and record

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger } from "./helpers";
 
 // The Caixa tab of Relatórios (M5-S8) on mock bindings: the projection, the horizon, the pending
 // list, the payer chooser of a card that was never paid and the warning when the balance goes
@@ -53,8 +53,7 @@ async function spendOnCard(page: Page, digits: string, from: string, date: strin
 
 test("segmented buttons do not wrap at 960 px and the accounts control looks like a select", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 800 });
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await openCash(page);
   const buttons = page.getByTestId("cashflow-horizon").getByRole("button");
   await expect(buttons).toHaveCount(3);
@@ -76,8 +75,7 @@ async function openCash(page: Page) {
 test("with nothing planned the projection says so and is labeled as a projection", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await openCash(page);
 
   // One indication only: a single strip, not a badge plus a sentence plus a pill.
@@ -91,8 +89,7 @@ test("with nothing planned the projection says so and is labeled as a projection
 });
 
 test("a rent bigger than the balance warns, shows the lowest point and the event table", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await newSchedule(page, "Aluguel", "150000", { days: "20" });
   await openCash(page);
 
@@ -112,8 +109,7 @@ test("a rent bigger than the balance warns, shows the lowest point and the event
 });
 
 test("changing the horizon rewrites the URL and shows more of the future", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await newSchedule(page, "Aluguel", "150000", { days: "20" });
   await openCash(page);
 
@@ -128,8 +124,7 @@ test("changing the horizon rewrites the URL and shows more of the future", async
 });
 
 test("a forecast without an amount is listed apart and links to the schedule", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await newSchedule(page, "Conta de luz", "", { unknown: true, days: "25" });
   await openCash(page);
 
@@ -148,9 +143,7 @@ test("a forecast without an amount is listed apart and links to the schedule", a
 });
 
 test("a card that was never paid asks which account pays it, once, and then counts the fatura", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await createCard(page, "Visa");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
   await spendOnCard(page, "7000", "Visa", "2026-04-02");
   await openCash(page);
 

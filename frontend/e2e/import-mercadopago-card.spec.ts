@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { createCard, createChecking, dropFile, goTo, openLedger } from "./helpers";
+import { dropFile, goTo, openLedger } from "./helpers";
 
 // The Mercado Pago credit card invoice (PDF) on the mock bindings. The browser cannot parse a PDF, so
 // the mock recognises the synthetic invoice of testdata/importers/mercadopago and returns what the Go
@@ -43,9 +43,7 @@ async function importStatement(page: Page) {
 }
 
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Mercado Pago");
-  await createCard(page, "Mercado Pago cartão");
+  await openLedger(page, { accounts: [{ name: "Mercado Pago" }, { name: "Mercado Pago cartão", kind: "credit_card" }] });
 }
 
 test("imports the card invoice: summary, payment paired with the bank side, payees, commit and no repeat", async ({ page }) => {

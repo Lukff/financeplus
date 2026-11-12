@@ -1,33 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
+import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
 
 // Creating a tag inside a tree from the shared tag field (no trip to the Tags screen), on the mock
 // bindings: from an import review line, from a transaction edited in the register, and by keyboard.
 
-async function newTag(page: Page, name: string, parent?: string) {
-  if (parent) await page.getByRole("button", { name: `Adicionar uma subtag em ${parent}` }).click();
-  else await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
-
-/** Casa > Mercado, Casa > Aluguel and the unrelated Lazer, made on the Tags screen. */
-async function seedTags(page: Page) {
-  await goTo(page, "Tags");
-  await newTag(page, "Casa");
-  await newTag(page, "Mercado", "Casa");
-  await newTag(page, "Aluguel", "Casa");
-  await newTag(page, "Lazer");
-}
+/** Casa > Mercado, Casa > Aluguel and the unrelated Lazer. */
+const TAGS = [{ name: "Casa" }, { name: "Mercado", parent: "Casa" }, { name: "Aluguel", parent: "Casa" }, { name: "Lazer" }];
 
 const search = (page: Page) => page.locator(".fp-popover input");
 const importRows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
 
 test("import review: a subtag is created inside a tree from a line and selected on it", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await seedTags(page);
+  await openLedger(page, { accounts: [{ name: "Nubank" }], tags: TAGS });
 
   await review(page, ACCOUNT, "Nubank");
   const row = importRows(page).filter({ hasText: "EXEMPLO PEDAGIO" }).nth(0);
@@ -54,9 +38,7 @@ test("import review: a subtag is created inside a tree from a line and selected 
 });
 
 test("a transaction in an account: the new subtag replaces the chosen tag of the tree after confirmation", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await seedTags(page);
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: TAGS });
 
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill("5000");
@@ -101,9 +83,7 @@ test("a transaction in an account: the new subtag replaces the chosen tag of the
 });
 
 test("a typed path creates the missing names, a parent that exists is reused", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await seedTags(page);
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: TAGS });
 
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill("1000");
@@ -130,9 +110,7 @@ test("a typed path creates the missing names, a parent that exists is reused", a
 });
 
 test("a top-level tag is still created from the same field", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await seedTags(page);
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: TAGS });
 
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill("1000");
@@ -149,9 +127,7 @@ test("a top-level tag is still created from the same field", async ({ page }) =>
 });
 
 test("keyboard only: type, choose the parent, confirm the swap and go back with Esc", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await seedTags(page);
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: TAGS });
 
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill("2000");

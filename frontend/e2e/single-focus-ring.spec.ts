@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger } from "./helpers";
 
 // UX1-S7: a field has one focus ring (the wrapper's) and the main amount of a dialog is large.
 
@@ -23,8 +23,7 @@ async function openDialog(page: Page, button: string, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
 });
 
 test("Novo lançamento: one ring on the amount and the description, and a large amount", async ({ page }) => {

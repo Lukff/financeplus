@@ -91,3 +91,24 @@ test("the keyboard reaches rows and categories and picks them", async ({ page })
   await page.keyboard.press("Enter");
   await expect(panel.getByText("Escolhido: 2026-06").first()).toBeVisible();
 });
+
+// The chart tooltip has one surface: LayerChart's own container must not paint a dark frame
+// around our card (seen in the real window on 12/11/2026). Moved here from tag-colors.spec.ts (T11):
+// the dev page has deterministic data, and the test waits for the bars, then retries the focus and
+// the key (the frame ignores keys until LayerChart has measured its container).
+test("the chart tooltip has no dark frame around its card", async ({ page }) => {
+  const panel = await openCharts(page);
+  const frame = panel.getByRole("group", { name: /^Recebi e gastei\./ });
+  await expect(frame.locator(".lc-bars-bar").first()).toBeAttached();
+  // LayerChart may mount the tooltip outside the frame: look on the page, where only the focused chart shows one.
+  const card = page.locator(".lc-tooltip-content");
+  await expect(async () => {
+    await frame.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(card).toBeVisible({ timeout: 500 });
+  }).toPass();
+  const surface = card.locator("xpath=..");
+  await expect(surface).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(surface).toHaveCSS("box-shadow", "none");
+  await expect(surface).toHaveCSS("padding", "0px");
+});

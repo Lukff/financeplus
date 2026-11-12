@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, dropFile, goTo, openLedger } from "./helpers";
+import { dropFile, goTo, openLedger } from "./helpers";
 
 // An imported line that seems to be a forecast of a scheduled transaction is proposed, never merged
 // without the user's choice (the mock bindings port the matching of internal/importers).
@@ -73,8 +73,7 @@ async function reviewFile(page: Page, content: string) {
 }
 
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "1000000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 1000000 }] });
   await newRent(page);
 }
 

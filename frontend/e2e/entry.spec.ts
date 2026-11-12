@@ -3,7 +3,7 @@ import { accountRow, createChecking, goTo, openLedger } from "./helpers";
 
 test("create account → enter an expense → see the balance change", async ({ page }) => {
   await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await createChecking(page, "Nubank", "100000"); // through the dialog: creating it is the subject
   await expect(accountRow(page, "Nubank")).toContainText("R$ 1.000,00");
 
   await page.keyboard.press("n");
@@ -23,9 +23,8 @@ test("create account → enter an expense → see the balance change", async ({ 
 });
 
 test("G, R and T pick the form; Recebi raises a balance and Transferi moves money", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await createChecking(page, "Inter");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Inter" }] });
+  await goTo(page, "Contas");
 
   await page.keyboard.press("r");
   await expect(page.getByRole("button", { name: /Recebi/ })).toHaveAttribute("aria-pressed", "true");
@@ -45,8 +44,7 @@ test("G, R and T pick the form; Recebi raises a balance and Transferi moves mone
 });
 
 test("Ctrl+Enter saves and opens a clean form for the next entry", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
 
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill("1000");
@@ -66,8 +64,7 @@ test("Ctrl+Enter saves and opens a clean form for the next entry", async ({ page
 });
 
 test("Esc closes a clean form and asks before discarding a dirty one", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
 
   await page.keyboard.press("n");
   await page.keyboard.press("Escape");
@@ -89,9 +86,7 @@ test("Esc closes a clean form and asks before discarding a dirty one", async ({ 
 });
 
 test("an entry that the core refuses stays open with the translated message", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await createChecking(page, "Inter");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Inter" }] });
 
   await page.keyboard.press("t");
   await page.getByLabel("Quanto").fill("1000");

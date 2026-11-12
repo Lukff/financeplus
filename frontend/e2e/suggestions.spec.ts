@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
+import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
 
 // History suggestions and the rule offered from a correction (M2-S8) in the import review, on the
 // mock bindings: the account sample is imported once with a few categories, then again into another
@@ -24,9 +24,7 @@ async function pickTag(page: Page, row: Locator, category: string, opts: { creat
 }
 
 test("the history suggests tags, a low one is accepted and a rule is created from it", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createChecking(page, "Reserva");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Reserva" }] });
 
   // 1. First import: nothing to suggest yet. Choosing a tag is a correction, so a rule is
   // offered; "Agora não" stops the offer for the same description in this review.

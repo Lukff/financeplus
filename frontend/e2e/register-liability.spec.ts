@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createCard, createChecking, openLedger, openRegister, registerRow } from "./helpers";
+import { openLedger, openRegister, registerRow } from "./helpers";
 
 // UX1-S1: a liability register (card, loan) reads from the debt's side. A purchase is money out in
 // ink, a payment is neutral, and the balance is called "Devo", never "Saldo".
@@ -14,9 +14,7 @@ async function spend(page: import("@playwright/test").Page, digits: string, desc
 }
 
 test("a card register shows a purchase as money out and the balance as what is owed", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "500000");
-  await createCard(page, "Visa");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card" }] });
 
   await page.getByRole("link", { name: "Início" }).click();
   await spend(page, "52000", "Geladeira", "Visa");
@@ -46,8 +44,7 @@ test("a card register shows a purchase as money out and the balance as what is o
 });
 
 test("a bank register keeps its Saldo and the income colour", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await openRegister(page, "Nubank");
   await expect(page.getByText("Saldo", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Devo agora")).toHaveCount(0);

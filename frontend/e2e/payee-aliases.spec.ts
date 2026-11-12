@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ACCOUNT, CARD, createCard, createChecking, dropFile, goTo, openLedger, review } from "./helpers";
+import { ACCOUNT, CARD, createCard, dropFile, goTo, openLedger, review } from "./helpers";
 
 // Payees proposed from the raw description in the import review, and the aliases that remember
 // them (Favorecidos screen), on the mock bindings.
@@ -37,9 +37,7 @@ async function reviewTiny(page: Page, name: string, lines: Parameters<typeof car
 const aliasRows = (page: Page) => page.getByTestId("aliases").getByRole("row").filter({ hasNot: page.getByRole("columnheader") });
 
 test("the review proposes a clean payee from the raw description, keeping the raw text", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createCard(page, "Nubank cartão");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
 
   await review(page, ACCOUNT, "Nubank");
   // Pix out: the counterparty name, with the masked document and the bank kept apart.

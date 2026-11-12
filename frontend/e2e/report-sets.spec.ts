@@ -1,20 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
-
-async function newTag(page: Page, name: string) {
-  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
+import { goTo, openLedger } from "./helpers";
 
 /** A ledger with one account and two tags, on the Relatórios screen. */
 async function openReports(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await goTo(page, "Tags");
-  await newTag(page, "Casa");
-  await newTag(page, "Lazer");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: [{ name: "Casa" }, { name: "Lazer" }] });
   await goTo(page, "Relatórios");
   await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible();
 }

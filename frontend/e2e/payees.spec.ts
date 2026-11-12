@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister, registerRow } from "./helpers";
+import { goTo, openLedger, openRegister, registerRow } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
@@ -35,8 +35,7 @@ async function newPayee(page: Page, name: string) {
 const payeeRow = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
 
 test("a payee is created on the fly, reused by a differently written name, and shown in the register", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
 
   await startExpense(page, "4200", "Almoço");
   const field = dialog(page).getByRole("combobox", { name: "Favorecido" });
@@ -69,8 +68,7 @@ test("a payee is created on the fly, reused by a differently written name, and s
 });
 
 test("the payee shows in the details panel and can be changed or cleared there and in the edit form", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await spendTo(page, "4200", "Almoço", "Restaurante Sabor");
   await openRegister(page, "Nubank");
 
@@ -95,8 +93,7 @@ test("the payee shows in the details panel and can be changed or cleared there a
 });
 
 test("the register filters by payee and its text filter ignores case and accents", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await spendTo(page, "4200", "ALMOÇO executivo", "Restaurante Sabor");
   await spendTo(page, "800", "Pão", "Padaria");
   await spendTo(page, "1500", "Lanche", "Padaria");
@@ -123,8 +120,7 @@ test("the register filters by payee and its text filter ignores case and accents
 });
 
 test("two payees are merged after a confirmation that shows the counts", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await spendTo(page, "800", "Pão", "Padaria");
   await spendTo(page, "900", "Bolo", "Padaria");
   await spendTo(page, "1500", "Lanche", "Padaria Central");
@@ -147,8 +143,7 @@ test("two payees are merged after a confirmation that shows the counts", async (
 });
 
 test("rename refuses a taken name; delete is refused while in use and works once unused", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await spendTo(page, "800", "Pão", "Padaria");
   await goTo(page, "Favorecidos");
   await newPayee(page, "Sem uso");

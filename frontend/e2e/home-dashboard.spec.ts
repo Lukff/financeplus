@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger, spend } from "./helpers";
 
 // The Home dashboard (M5-S9) on the mock bindings: the cards with their empty states, data from
 // budgets, spending, schedules and the cash projection, the "Personalizar" dialog (toggle, reorder
@@ -9,25 +9,6 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const card = (page: Page, name: string) => page.getByTestId(`home-card-${name}`);
 const cardOrder = (page: Page) =>
   page.getByTestId("home-dashboard").locator('[data-testid^="home-card-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.replace("home-card-", "")));
-
-async function newTag(page: Page, name: string) {
-  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(dialog(page)).toBeHidden();
-}
-
-async function spend(page: Page, digits: string, description: string, tag: string) {
-  await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
-  await page.getByLabel("Quanto").fill(digits);
-  await page.getByLabel("Descrição").fill(description);
-  await dialog(page).getByRole("button", { name: "Tags", exact: true }).click();
-  await page.getByRole("option", { name: tag, exact: true }).click();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(dialog(page)).toBeHidden();
-}
 
 async function createBudget(page: Page, tag: string, digits: string) {
   await goTo(page, "Orçamentos");
@@ -51,12 +32,11 @@ async function newSchedule(page: Page, name: string, digits: string, day: string
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-test.beforeEach(async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-});
+const ACCOUNTS = [{ name: "Nubank", opening: 100000 }];
+const open = (page: Page) => openLedger(page, { accounts: ACCOUNTS });
 
 test("a fresh ledger shows every card with its empty state, and no cash card", async ({ page }) => {
+  await open(page);
   await goTo(page, "Início");
   await expect(page.getByTestId("home-dashboard")).toBeVisible();
   await expect.poll(() => cardOrder(page)).toEqual(["budget", "spending", "networth", "upcoming"]);
@@ -77,11 +57,14 @@ test("a fresh ledger shows every card with its empty state, and no cash card", a
 
 /** Two tags with spending and budgets (one within, one over), a rent that sinks the 3-month projection. */
 async function seed(page: Page) {
-  await goTo(page, "Tags");
-  await newTag(page, "Mercado");
-  await newTag(page, "Lazer");
-  await spend(page, "5000", "Feira", "Mercado"); // 50,00
-  await spend(page, "12000", "Cinema", "Lazer"); // 120,00
+  await openLedger(page, {
+    accounts: ACCOUNTS,
+    tags: [{ name: "Mercado" }, { name: "Lazer" }],
+    entries: [
+      { amount: 5000, description: "Feira", tags: ["Mercado"] }, // 50,00
+      { amount: 12000, description: "Cinema", tags: ["Lazer"] }, // 120,00
+    ],
+  });
   await createBudget(page, "Mercado", "10000"); // 50%: within
   await createBudget(page, "Lazer", "10000"); // 120%: over
   await newSchedule(page, "Aluguel", "500000", "28");
@@ -90,17 +73,16 @@ async function seed(page: Page) {
 
 test("the dashboard fits the window at the common widths (the app's minimum is 960px), in light and dark", async ({ page }) => {
   await seed(page);
-  for (const scheme of ["light", "dark"] as const) {
+  // The minimum window in light and a large one in dark (T11: two combinations bracket the rest).
+  for (const [scheme, width] of [["light", 960], ["dark", 1440]] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    for (const width of [640, 960, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await expect(page.getByTestId("home-card-cashflow")).toBeVisible();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow, `${scheme} at ${width}px`).toBeLessThanOrEqual(0);
-      for (const name of ["budget", "spending", "networth", "upcoming", "cashflow"]) {
-        const box = await card(page, name).boundingBox();
-        expect(box!.x + box!.width, `${name} at ${width}px (${scheme})`).toBeLessThanOrEqual(width + 0.5);
-      }
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByTestId("home-card-cashflow")).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${scheme} at ${width}px`).toBeLessThanOrEqual(0);
+    for (const name of ["budget", "spending", "networth", "upcoming", "cashflow"]) {
+      const box = await card(page, name).boundingBox();
+      expect(box!.x + box!.width, `${name} at ${width}px (${scheme})`).toBeLessThanOrEqual(width + 0.5);
     }
   }
 });
@@ -141,6 +123,7 @@ test("budget, spending, next bills and the cash warning follow the data", async 
 });
 
 test("Personalizar toggles and reorders the cards, with the keyboard, and keeps the choice after a reload", async ({ page }) => {
+  await open(page);
   await goTo(page, "Início");
   await expect.poll(() => cardOrder(page)).toEqual(["budget", "spending", "networth", "upcoming"]);
 
@@ -167,7 +150,6 @@ test("Personalizar toggles and reorders the cards, with the keyboard, and keeps 
   // The mock keeps the layout per ledger across a reload, the way the ledger file does.
   await page.reload();
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
-  await createChecking(page, "Nubank", "100000");
   await goTo(page, "Início");
   await expect.poll(() => cardOrder(page)).toEqual(["upcoming", "budget", "networth"]);
 
@@ -179,6 +161,7 @@ test("Personalizar toggles and reorders the cards, with the keyboard, and keeps 
 });
 
 test("turning every card off leaves the summary and says so in the dialog", async ({ page }) => {
+  await open(page);
   await goTo(page, "Início");
   await page.getByRole("button", { name: "Personalizar" }).click();
   const customize = page.getByRole("dialog", { name: "Personalizar o início" });
@@ -194,6 +177,8 @@ test("turning every card off leaves the summary and says so in the dialog", asyn
 });
 
 test("a failing card shows its error inline and the others keep working", async ({ page }) => {
+  await open(page);
+  await goTo(page, "Contas");
   await page.evaluate(() => ((window as unknown as { __mockHomeFail: string[] }).__mockHomeFail = ["Upcoming"]));
   await goTo(page, "Início");
   const upcoming = card(page, "upcoming");

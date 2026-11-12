@@ -1,14 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createCard, createChecking, goTo, openLedger, pickFromRowMenu } from "./helpers";
+import { goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
-
-async function newTag(page: Page, name: string) {
-  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(dialog(page)).toBeHidden();
-}
 
 /** Opens the Orçamento screen on a fixed month so the test does not depend on today's date. */
 async function openBudgets(page: Page, month = "2026-05") {
@@ -34,17 +27,10 @@ async function createBudget(page: Page, o: { tag: string | RegExp; digits: strin
 const row = (page: Page, tag: string) => page.getByRole("row").filter({ hasText: tag });
 
 test.beforeEach(async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await createCard(page, "Cartão A");
-  await createCard(page, "Cartão B");
-  await goTo(page, "Tags");
-  await newTag(page, "Casa");
-  await newTag(page, "Lazer");
-  await page.getByRole("button", { name: "Adicionar uma subtag em Casa" }).click();
-  await page.getByLabel("Nome da tag").fill("Mercado");
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(dialog(page)).toBeHidden();
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }, { name: "Cartão A", kind: "credit_card" }, { name: "Cartão B", kind: "credit_card" }],
+    tags: [{ name: "Casa" }, { name: "Lazer" }, { name: "Mercado", parent: "Casa" }],
+  });
   await goTo(page, "Orçamentos");
 });
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createCard, createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger, spend } from "./helpers";
 
 // Budget vs. realized (M5-S4) on the mock bindings: the three states with text and icon, the
 // remaining or exceeded line, the forecast line of the current month, the history panel, the
@@ -17,26 +17,6 @@ const previous = (() => {
 const dialog = (page: Page) => page.getByRole("dialog");
 const row = (page: Page, tag: string) => page.getByRole("row").filter({ hasText: tag });
 
-async function newTag(page: Page, name: string, parent?: string) {
-  if (parent) await page.getByRole("button", { name: `Adicionar uma subtag em ${parent}` }).click();
-  else await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(dialog(page)).toBeHidden();
-}
-
-async function spend(page: Page, digits: string, description: string, tag: string) {
-  await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
-  await page.getByLabel("Quanto").fill(digits);
-  await page.getByLabel("Descrição").fill(description);
-  await dialog(page).getByRole("button", { name: "Tags", exact: true }).click();
-  await page.getByRole("option", { name: tag, exact: true }).click();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(dialog(page)).toBeHidden();
-}
-
 async function openBudgets(page: Page, which = month) {
   await page.evaluate((m) => (window.location.hash = `/orcamentos?mes=${m}`), which);
   await expect(page.getByTestId("budget-month")).toBeVisible();
@@ -53,22 +33,22 @@ async function createBudget(page: Page, tag: string | RegExp, digits: string) {
 
 const badge = (page: Page) => page.getByRole("link", { name: /Planejar/ }).locator(".fp-count");
 
-test.beforeEach(async ({ page }) => {
+/** A ledger with the tags below and the entries given (centavos, posted today). */
+async function start(page: Page, entries: { amount: number; description: string; tags: string[] }[] = []) {
   await page.addInitScript((today) => ((window as unknown as { __mockToday: string }).__mockToday = today), `${month}-01`);
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await createCard(page, "Cartão A");
-  await goTo(page, "Tags");
-  await newTag(page, "Casa");
-  await newTag(page, "Lazer");
-  await newTag(page, "Viagem");
-  await newTag(page, "Mercado", "Casa");
-});
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }, { name: "Cartão A", kind: "credit_card" }],
+    tags: [{ name: "Casa" }, { name: "Lazer" }, { name: "Viagem" }, { name: "Mercado", parent: "Casa" }],
+    entries,
+  });
+}
 
 test("each state has text, an icon and a bar, with the remaining or exceeded amount", async ({ page }) => {
-  await spend(page, "7999", "Cinema", "Lazer"); // 79,99 of 100,00: within
-  await spend(page, "8000", "Feira", "Mercado"); // 80,00 of 100,00 (counts in Casa): near, exactly 80%
-  await spend(page, "10001", "Hotel", "Viagem"); // 100,01 of 100,00: over
+  await start(page, [
+    { amount: 7999, description: "Cinema", tags: ["Lazer"] }, // 79,99 of 100,00: within
+    { amount: 8000, description: "Feira", tags: ["Mercado"] }, // 80,00 of 100,00 (counts in Casa): near, exactly 80%
+    { amount: 10001, description: "Hotel", tags: ["Viagem"] }, // 100,01 of 100,00: over
+  ]);
   await goTo(page, "Orçamentos");
   await openBudgets(page);
   await createBudget(page, "Lazer", "10000");
@@ -99,6 +79,7 @@ test("each state has text, an icon and a bar, with the remaining or exceeded amo
 });
 
 test("the sidebar badge counts the budgets that went over and hides at zero", async ({ page }) => {
+  await start(page);
   await goTo(page, "Orçamentos");
   await openBudgets(page);
   await createBudget(page, "Lazer", "10000");
@@ -116,6 +97,7 @@ test("the sidebar badge counts the budgets that went over and hides at zero", as
 });
 
 test("the current month shows what is still forecast, apart from the realized amount", async ({ page }) => {
+  await start(page);
   await goTo(page, "Orçamentos");
   await openBudgets(page);
   await createBudget(page, "Lazer", "10000");
@@ -135,7 +117,7 @@ test("the current month shows what is still forecast, apart from the realized am
 });
 
 test("the history panel shows planned vs. realized for 12 months, with a table view and 6 or 24 months", async ({ page }) => {
-  await spend(page, "3000", "Cinema", "Lazer");
+  await start(page, [{ amount: 3000, description: "Cinema", tags: ["Lazer"] }]);
   await goTo(page, "Orçamentos");
   await openBudgets(page);
   await createBudget(page, "Lazer", "10000");
@@ -154,7 +136,7 @@ test("the history panel shows planned vs. realized for 12 months, with a table v
 });
 
 test("the realized amount opens the register on the tag, with the month in the link", async ({ page }) => {
-  await spend(page, "3000", "Cinema", "Lazer");
+  await start(page, [{ amount: 3000, description: "Cinema", tags: ["Lazer"] }]);
   await goTo(page, "Orçamentos");
   await openBudgets(page);
   await createBudget(page, "Lazer", "10000");
@@ -167,6 +149,7 @@ test("the realized amount opens the register on the tag, with the month in the l
 });
 
 test("an empty month explains how to start and months keep the tags loaded", async ({ page }) => {
+  await start(page);
   await goTo(page, "Orçamentos");
   await openBudgets(page);
   await expect(page.getByText("Nenhum orçamento neste mês")).toBeVisible();

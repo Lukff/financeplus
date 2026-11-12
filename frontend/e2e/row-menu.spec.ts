@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, registerRow, openRegister } from "./helpers";
+import { goTo, openLedger, registerRow, openRegister } from "./helpers";
 
 const TODAY = "2026-04-05";
 
@@ -10,8 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function withRent(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "1000000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 1000000 }] });
   await goTo(page, "Agendados");
   await page.getByRole("button", { name: "Novo agendamento" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
@@ -106,8 +105,7 @@ test("a press outside closes the menu, and Tab leaves it", async ({ page }) => {
 });
 
 test("register rows reveal details, edit and the menu on focus and keep deletion in the menu", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill("500");
   await page.getByLabel("Descrição").fill("Café");

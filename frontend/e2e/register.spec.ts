@@ -1,19 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister, pickFromRowMenu, registerRow } from "./helpers";
-
-async function spend(page: import("@playwright/test").Page, digits: string, description: string) {
-  await page.keyboard.press("g");
-  await page.getByLabel("Quanto").fill(digits);
-  await page.getByLabel("Descrição").fill(description);
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
+import { goTo, openLedger, openRegister, pickFromRowMenu, registerRow } from "./helpers";
 
 test("an expense shows in the register with the running balance, newest first", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await spend(page, "5000", "Almoço");
-  await spend(page, "1250", "Café");
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    entries: [
+      { amount: 5000, description: "Almoço" },
+      { amount: 1250, description: "Café" },
+    ],
+  });
 
   await openRegister(page, "Nubank");
   const rows = page.getByRole("row");
@@ -30,10 +25,13 @@ test("an expense shows in the register with the running balance, newest first", 
 });
 
 test("filters narrow the list by text and by amount", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await spend(page, "5000", "Almoço");
-  await spend(page, "1250", "Café");
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    entries: [
+      { amount: 5000, description: "Almoço" },
+      { amount: 1250, description: "Café" },
+    ],
+  });
   await openRegister(page, "Nubank");
 
   await page.getByLabel("Buscar").fill("almo");
@@ -52,9 +50,12 @@ test("filters narrow the list by text and by amount", async ({ page }) => {
 });
 
 test("edit changes the entry and the balance; delete asks first and moves it back", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await spend(page, "5000", "Almoço");
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    entries: [
+      { amount: 5000, description: "Almoço" },
+    ],
+  });
   await openRegister(page, "Nubank");
 
   await page.getByRole("button", { name: "Editar o lançamento Almoço" }).click();
@@ -83,9 +84,7 @@ test("edit changes the entry and the balance; delete asks first and moves it bac
 });
 
 test("a new entry from the register starts with its account", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await createChecking(page, "Inter");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Inter" }] });
   await openRegister(page, "Inter");
 
   await page.locator("header").getByRole("button", { name: "Novo lançamento" }).click();
@@ -100,15 +99,13 @@ test("a new entry from the register starts with its account", async ({ page }) =
 });
 
 test("an empty register invites the first entry", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Inter");
+  await openLedger(page, { accounts: [{ name: "Inter" }] });
   await openRegister(page, "Inter");
   await expect(page.getByText("Nenhum lançamento nesta conta")).toBeVisible();
 });
 
 test("a register with 10,000 entries renders a window of rows and loads more on scroll", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await page.evaluate(async () => {
     const { AccountService, EntryService } = await import("/src/mocks/services.ts");
     const accounts = await AccountService.List();

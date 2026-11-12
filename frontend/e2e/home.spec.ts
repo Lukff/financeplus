@@ -1,15 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, registerRow } from "./helpers";
-
-async function createCard(page: Page, name: string, owedDigits: string) {
-  await goTo(page, "Contas");
-  await page.getByRole("button", { name: "Nova conta" }).first().click();
-  await page.getByRole("button", { name: "Cartão de crédito" }).click();
-  await page.getByLabel("Nome", { exact: true }).fill(name);
-  await page.getByLabel(/Quanto deve hoje/).fill(owedDigits);
-  await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
+import { goTo, openLedger, registerRow } from "./helpers";
 
 async function spend(page: Page, digits: string, description: string, from?: string) {
   await page.getByRole("button", { name: /^Gastei/ }).click();
@@ -31,9 +21,7 @@ test("a ledger without accounts invites the user to create one", async ({ page }
 });
 
 test("balances, net worth and the month so far follow the entries", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await createCard(page, "Visa", "30000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Visa", kind: "credit_card", opening: 30000 }] });
   await goTo(page, "Início");
 
   await expect(page.getByRole("link", { name: "Abrir o extrato de Nubank" })).toBeVisible();
@@ -64,8 +52,7 @@ test("balances, net worth and the month so far follow the entries", async ({ pag
 });
 
 test("the untagged card links to the register filtered by what has no tags", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await goTo(page, "Início");
   const card = page.getByTestId("untagged-card");
   await expect(card).toContainText("Tudo com tags");

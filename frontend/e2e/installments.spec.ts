@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday so the dates are the same every day.
 const TODAY = "2026-04-05";
@@ -53,9 +53,7 @@ async function openRegister(page: Page, name: string) {
 }
 
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "500000");
-  await createCard(page, "Visa");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
 }
 
 test("a purchase on the card can be split into installments, shown before saving", async ({ page }) => {

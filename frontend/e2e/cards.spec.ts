@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, clickRowAction } from "./helpers";
+import { goTo, openLedger, clickRowAction } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday so the faturas are the same every day.
 const TODAY = "2026-04-05";
@@ -109,8 +109,7 @@ test("the days of an existing card are edited from the account dialog", async ({
 });
 
 test("only credit cards offer the faturas and the days", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
   await expect(page.getByRole("button", { name: "Faturas" })).toHaveCount(0);
@@ -123,8 +122,7 @@ test("only credit cards offer the faturas and the days", async ({ page }) => {
 });
 
 test("the Home shows the open fatura of a card that has its days", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await createCard(page, "Visa", "10", "17");
   await spendOn(page, "5990", "Mercado", "Visa", "2026-04-02");
   await goTo(page, "Início");
@@ -149,8 +147,7 @@ async function transferTo(page: Page, digits: string, description: string, from:
 }
 
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "500000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }] });
   await createCard(page, "Visa", "10", "17");
   await spendOn(page, "10000", "Mercado", "Visa", "2026-03-05");
   await spendOn(page, "2500", "Padaria", "Visa", "2026-03-09");

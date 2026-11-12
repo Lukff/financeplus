@@ -1,38 +1,25 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
+import { goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const bar = (page: Page) => page.getByRole("region", { name: "Seleção de lançamentos" });
 
-async function spend(page: Page, digits: string, description: string) {
-  await page.keyboard.press("g");
-  await page.getByLabel("Quanto").fill(digits);
-  await page.getByLabel("Descrição").fill(description);
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(dialog(page)).toBeHidden();
-}
-
-async function newTag(page: Page, name: string) {
-  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(dialog(page)).toBeHidden();
-}
-
 /** Nubank with R$ 1.000,00 and five expenses, newest first: Padaria, Uber, Mercado, Café, Almoço. */
-async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await goTo(page, "Tags");
-  await newTag(page, "Casa");
-  await newTag(page, "Lazer");
-  await spend(page, "5000", "Almoço");
-  await spend(page, "1250", "Café");
-  await spend(page, "20000", "Mercado");
-  await spend(page, "3000", "Uber");
-  await spend(page, "800", "Padaria");
+async function setup(page: Page, wallet = false) {
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }, ...(wallet ? [{ name: "Carteira", opening: 5000 }] : [])],
+    tags: [{ name: "Casa" }, { name: "Lazer" }],
+    entries: [
+      { amount: 5000, description: "Almoço" },
+      { amount: 1250, description: "Café" },
+      { amount: 20000, description: "Mercado" },
+      { amount: 3000, description: "Uber" },
+      { amount: 800, description: "Padaria" },
+      ...(wallet ? [{ kind: "transfer" as const, amount: 10000, description: "Dinheiro vivo", account: "Nubank", to: "Carteira" }] : []),
+    ],
+  });
   await openRegister(page, "Nubank");
-  await expect(page.getByText("6 lançamentos")).toBeVisible();
+  await expect(page.getByText(wallet ? "7 lançamentos" : "6 lançamentos")).toBeVisible();
 }
 
 const check = (page: Page, description: string) => page.getByRole("checkbox", { name: `Selecionar o lançamento ${description}` });
@@ -172,16 +159,7 @@ test("batch delete shows the count and total, then removes the rows and recalcul
 });
 
 test("a batch that cannot apply to every row is refused as a whole, naming the rows", async ({ page }) => {
-  await setup(page);
-  await createChecking(page, "Carteira", "5000");
-  await page.keyboard.press("t");
-  await page.getByLabel("Quanto").fill("10000");
-  await page.getByLabel("Saiu de").selectOption({ label: "Nubank" });
-  await page.getByLabel("Foi para").selectOption({ label: "Carteira" });
-  await page.getByLabel("Descrição").fill("Dinheiro vivo");
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(dialog(page)).toBeHidden();
-  await openRegister(page, "Nubank");
+  await setup(page, true);
 
   await check(page, "Dinheiro vivo").click();
   await check(page, "Padaria").click();
@@ -209,9 +187,7 @@ test("a batch that cannot apply to every row is refused as a whole, naming the r
 });
 
 test("changing the other account to a different kind of account is refused and nothing changes", async ({ page }) => {
-  await setup(page);
-  await createChecking(page, "Carteira", "5000");
-  await openRegister(page, "Nubank");
+  await setup(page, true);
 
   await check(page, "Padaria").click();
   await check(page, "Uber").click({ modifiers: ["Control"] });
@@ -244,8 +220,7 @@ test("a reconciled line asks for an explicit confirmation before a batch delete"
 });
 
 test("with 10,000 entries, select all filtered totals every row and one batch edit applies to all", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await page.evaluate(async () => {
     const { AccountService, EntryService } = await import("/src/mocks/services.ts");
     const accounts = await AccountService.List();

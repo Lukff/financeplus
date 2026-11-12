@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { createCard, createChecking, dropFile, goTo, openLedger, openRegister } from "./helpers";
+import { dropFile, goTo, openLedger, openRegister } from "./helpers";
 
 // The app shell fills the window exactly and never scrolls: only <main> does, and only vertically.
 // Guards the "page pans out of the screen" bug: visually hidden (.fp-sr, position: absolute) inputs
@@ -9,12 +9,10 @@ import { createCard, createChecking, dropFile, goTo, openLedger, openRegister } 
 
 const invoice = readFileSync(new URL("../../testdata/importers/mercadopago/card-invoice.pdf", import.meta.url));
 
+// The minimum window and a large scaled one bracket the sizes in between (T11).
 const SIZES = [
-  { width: 1280, height: 720, scale: 1 },
-  { width: 1600, height: 900, scale: 1.25 },
-  { width: 1920, height: 1080, scale: 1.5 },
   { width: 960, height: 600, scale: 1 },
-  { width: 640, height: 800, scale: 1.5 },
+  { width: 1920, height: 1080, scale: 1.5 },
 ];
 
 /** The document must not scroll at all, <main> must not scroll sideways, and panning does nothing. */
@@ -43,9 +41,7 @@ for (const { width, height, scale } of SIZES) {
     test.use({ viewport: { width, height }, deviceScaleFactor: scale });
 
     test("no screen scrolls the page; the import review keeps its action inside the window", async ({ page }) => {
-      await openLedger(page);
-      await createChecking(page, "Nubank", "123456789");
-      await createCard(page, "Mercado Pago cartão");
+      await openLedger(page, { accounts: [{ name: "Nubank", opening: 123456789 }, { name: "Mercado Pago cartão", kind: "credit_card" }] });
 
       for (const name of ["Início", "Contas", "Planejar", "Organizar", "Importar"]) {
         await goTo(page, name);

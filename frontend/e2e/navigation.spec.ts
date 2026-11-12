@@ -11,9 +11,23 @@ test.beforeEach(async ({ page }) => {
   await openLedger(page);
 });
 
-test("the sidebar has six destinations, with Organizar and Configurações at the foot", async ({ page }) => {
+test("the sidebar has six destinations, with Organizar and Configurações at the foot; it collapses to an icon-only rail that keeps them", async ({ page }) => {
   const names = await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link").allInnerTexts();
   expect(names.map((n) => n.replace(/\s*\d+$/, "").trim())).toEqual(["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]);
+
+  // UX1-S18: the collapse control is a quiet icon-only button; its name and Ctrl+B live in the tooltip.
+  const toggle = page.getByRole("button", { name: "Recolher barra lateral" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toHaveText("");
+  await expect(toggle).toHaveAttribute("title", /Ctrl/);
+  await toggle.click();
+  await expect(page.getByRole("button", { name: "Expandir barra lateral" })).toHaveAttribute("aria-expanded", "false");
+
+  // The collapsed rail keeps the six destinations.
+  const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  await expect(nav.getByRole("link")).toHaveCount(6);
+  await nav.getByRole("link", { name: "Organizar" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Organizar" })).toBeVisible();
 });
 
 test("Planejar has the tabs Contas fixas, Orçamento and Sugestões, each with its own address", async ({ page }) => {
@@ -95,35 +109,11 @@ test("the shortcuts dialog lists the six screens and the importer's I", async ({
   for (const screen of ["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]) {
     await expect(dialog.getByText(`Ir para ${screen}`, { exact: true })).toBeVisible();
   }
-});
 
-// UX1-S16: one source of truth. The sidebar, the Ctrl+number keys and the shortcuts dialog never drift apart.
-test("the sidebar and the shortcuts dialog list the same screens in the same order", async ({ page }) => {
-  const nav = page.getByRole("navigation", { name: "Navegação principal" });
-  const sidebar = (await nav.getByRole("link").allInnerTexts()).map((t) => t.split("\n")[0].trim()).filter(Boolean);
-  await page.keyboard.press("?");
-  const dialog = page.getByRole("dialog", { name: "Atalhos do teclado" });
+  // UX1-S16: one source of truth. The dialog lists the screens in the sidebar's order, keyed 1 to 6.
   const items = dialog.locator("li", { hasText: /^Ir para / });
   const names = (await items.allInnerTexts()).map((t) => t.split("\n")[0].replace(/^Ir para /, "").trim());
   const keys = await items.locator("kbd").allInnerTexts();
-  expect(names).toEqual(sidebar);
-  expect(keys.map((k) => k.replace(/\D/g, ""))).toEqual(sidebar.map((_, i) => String(i + 1)));
-});
-
-test("the collapsed rail keeps the six destinations", async ({ page }) => {
-  await page.keyboard.press("Control+b");
-  const nav = page.getByRole("navigation", { name: "Navegação principal" });
-  await expect(nav.getByRole("link")).toHaveCount(6);
-  await nav.getByRole("link", { name: "Organizar" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Organizar" })).toBeVisible();
-});
-
-// UX1-S18: the collapse control is a quiet icon-only button; its name and Ctrl+B live in the tooltip.
-test("the collapse control is icon-only with an accessible name", async ({ page }) => {
-  const toggle = page.getByRole("button", { name: "Recolher barra lateral" });
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(toggle).toHaveText("");
-  await expect(toggle).toHaveAttribute("title", /Ctrl/);
-  await toggle.click();
-  await expect(page.getByRole("button", { name: "Expandir barra lateral" })).toHaveAttribute("aria-expanded", "false");
+  expect(names).toEqual(["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]);
+  expect(keys.map((k) => k.replace(/\D/g, ""))).toEqual(["1", "2", "3", "4", "5", "6"]);
 });

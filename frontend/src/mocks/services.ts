@@ -2,6 +2,7 @@ import { createAccountBackend } from "./accounts";
 import { createBackupBackend } from "./backups";
 import { createBudgetBackend } from "./budgets";
 import { createReportSetBackend } from "./reportSets";
+import { applySeed } from "./seed";
 import { createSyncBackend } from "./sync";
 
 // In-memory stand-ins for the generated Wails bindings (frontend/bindings), selected with
@@ -67,11 +68,12 @@ export const LedgerService = {
     ledgers.push(created);
     return ok(created);
   },
-  Open: (id: string, password = "") => {
+  Open: async (id: string, password = "") => {
     const ledger = find(id);
     if (ledger.locked && passwords.get(id) !== password) fail("ledger_password_invalid");
     ledger.lastOpened = new Date().toISOString();
     current = ledger;
+    await applySeed(seedServices()); // E2E only: what a test left in window.__mockSeed
     return ok(ledger);
   },
   Current: () => ok(current),
@@ -125,6 +127,13 @@ export const LedgerService = {
 };
 
 const backend = createAccountBackend(() => current?.id ?? null);
+const seedServices = () => ({
+  accounts: () => backend.budgetFeed.accounts(),
+  tags: () => backend.budgetFeed.tags(),
+  createAccount: (input: unknown) => backend.AccountService.Create(input as never),
+  createTag: (input: { parentId: number; name: string; colorSlot: number }) => backend.TagService.CreateTag(input),
+  createEntry: (input: unknown) => backend.EntryService.Create(input as never),
+});
 export const { BackupService } = createBackupBackend((name) => {
   if (current) current.name = name; // the restored ledger carries the name it had
 });

@@ -22,8 +22,11 @@ const quit = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event(
 const quits = (page: Page) => page.evaluate(() => (globalThis as { __mockQuits?: number }).__mockQuits ?? 0);
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Enviar as alterações deste livro para a pasta antes de fechar?" });
 
-test("nothing is asked when there is nothing to send, sync is off, or the setting is off", async ({ page }) => {
+test("nothing is asked (and quitting is immediate) when there is nothing to send, sync is off, or the setting is off", async ({ page }) => {
   await openLedger(page); // sync off
+  await quit(page); // quitting with nothing to send quits at once
+  await expect.poll(() => quits(page)).toBe(1);
+  await expect(dialog(page)).toHaveCount(0);
   await switchLedger(page);
   await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
 
@@ -89,13 +92,6 @@ test("quitting asks the same question and quits only after the decision", async 
   await quit(page);
   await dialog(page).getByRole("button", { name: "Fechar sem enviar" }).click();
   await expect.poll(() => quits(page)).toBe(1);
-});
-
-test("quitting with nothing to send quits at once", async ({ page }) => {
-  await openLedger(page);
-  await quit(page);
-  await expect.poll(() => quits(page)).toBe(1);
-  await expect(dialog(page)).toHaveCount(0);
 });
 
 test("a send error is shown and Fechar mesmo assim then closes", async ({ page }) => {

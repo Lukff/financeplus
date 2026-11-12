@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, openLedger, review } from "./helpers";
+import { ACCOUNT, openLedger, review } from "./helpers";
 
 // A rule created from a correction in the import review reaches the other lines of the same
 // review that still carry only an automatic proposal (M2-S8 follow-up), on the mock bindings.
@@ -26,8 +26,7 @@ async function createRuleFrom(page: Page, row: Locator) {
 }
 
 test("a rule made from a corrected line tags the other matching lines, not the ones the user edited", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await review(page, ACCOUNT, "Nubank");
   const tolls = rowOf(page, TOLL);
   await expect(tolls).toHaveCount(3);
@@ -54,8 +53,7 @@ test("a rule made from a corrected line tags the other matching lines, not the o
 });
 
 test("the count of updated lines is plural, and the offer is not repeated", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await review(page, ACCOUNT, "Nubank");
   const tolls = rowOf(page, TOLL);
   await pickTag(page, tolls.nth(0), "Transporte", { create: true });
@@ -69,8 +67,7 @@ test("the count of updated lines is plural, and the offer is not repeated", asyn
 });
 
 test("a rule matching no other line shows only the creation message", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await review(page, ACCOUNT, "Nubank");
   await pickTag(page, rowOf(page, "ANA EXEMPLO COSTA"), "Presentes", { create: true });
   await createRuleFrom(page, rowOf(page, "ANA EXEMPLO COSTA"));

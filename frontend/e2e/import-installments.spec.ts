@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, dropFile, goTo, openLedger } from "./helpers";
+import { dropFile, goTo, openLedger } from "./helpers";
 
 // A card line with an installment marker can start the plan; a "Desconto Antecipação" credit joins the
 // plan it belongs to (the mock bindings port the offers of internal/importers).
@@ -78,9 +78,7 @@ async function openRegister(page: Page, name: string) {
 }
 
 test("an installment line offers the plan from its marker, and the undo takes it away", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "500000");
-  await createCard(page, "Visa");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
   await reviewFile(
     page,
     cardOfx([
@@ -155,9 +153,7 @@ async function anticipate(page: Page, plan: string) {
 }
 
 test("a Desconto Antecipação credit joins the plan it belongs to, and the undo is clean", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "500000");
-  await createCard(page, "Visa");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
   await buy(page, "Casa Exemplo", "10000", "4x");
   await anticipate(page, "Casa Exemplo");
 

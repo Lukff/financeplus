@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { accountRow, createChecking, goTo, openLedger, openRegister, clickRowAction } from "./helpers";
+import { accountRow, goTo, openLedger, openRegister, clickRowAction } from "./helpers";
 
 // UX1-S6: small consistency fixes (Início metrics and button, the adjust-balance action, the picker).
 
-test("Neste mês shows Recebi, Gastei and Sobrou as three metrics of the same size", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, stacked together in a narrow window; Personalizar is secondary", async ({ page }) => {
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await goTo(page, "Início");
   await expect(page.getByTestId("month-stats").locator(".fp-metric")).toHaveCount(3);
 
@@ -18,30 +17,20 @@ test("Neste mês shows Recebi, Gastei and Sobrou as three metrics of the same si
   expect(boxes).toHaveLength(3);
   expect(new Set(boxes.map((b) => b.size)).size).toBe(1);
   expect(new Set(boxes.map((b) => b.width)).size).toBe(1);
-});
 
-test("in a narrow window the three month metrics stack together, none left alone", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Personalizar" })).toHaveClass(/fp-btn--secondary/);
+
+  // In a narrow window the three metrics stack together, none left alone.
   await page.setViewportSize({ width: 560, height: 800 });
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await goTo(page, "Início");
-  await expect(page.getByTestId("month-stats").locator(".fp-metric")).toHaveCount(3);
   const tops = await page.getByTestId("month-stats").locator(".fp-metric").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   // Either all on one row or all on their own row: never two on a row and one alone.
   const rows = new Set(tops).size;
   expect([1, 3]).toContain(rows);
 });
 
-test("Personalizar is a secondary button", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await goTo(page, "Início");
-  await expect(page.getByRole("button", { name: "Personalizar" })).toHaveClass(/fp-btn--secondary/);
-});
-
-test("Ajustar saldo inicial has a visible label in the Contas list and in the register", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+test("Ajustar saldo inicial has a visible label in the Contas list and in the register; advanced Contas keeps every row on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Cartão X", kind: "credit_card" }] });
   await goTo(page, "Contas");
   await clickRowAction(accountRow(page, "Nubank").getByRole("button", { name: "Mais ações: Nubank", exact: true }));
   const adjust = page.getByRole("menuitem", { name: "Ajustar saldo inicial" });
@@ -51,9 +40,27 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
 
   await openRegister(page, "Nubank");
   await expect(page.getByRole("button", { name: "Ajustar saldo inicial" }).locator("svg.lucide-scale")).toHaveCount(1);
+
+  // Advanced mode (ui-fixes): every row stays on one line, the edit button included.
+  await goTo(page, "Contas");
+  await page.getByLabel("Modo avançado").check();
+  await expect(page.getByText("Patrimônio líquido")).toBeVisible();
+  const rows = await page.locator("li.fp-acc").evaluateAll((els) =>
+    els.map((el) => {
+      const row = el.getBoundingClientRect();
+      const edit = el.querySelector("button[aria-label^='Editar']")?.getBoundingClientRect();
+      return { height: row.height, editMidY: edit ? edit.top + edit.height / 2 - row.top : 0, overflow: el.scrollWidth > el.clientWidth + 1 };
+    }),
+  );
+  expect(rows.length).toBeGreaterThan(1);
+  for (const r of rows) {
+    expect(r.overflow).toBe(false);
+    expect(r.height).toBeLessThan(50);
+    expect(r.editMidY).toBeLessThan(r.height);
+  }
 });
 
-test("the picker keeps delete in the row menu and centers the column", async ({ page }) => {
+test("the picker keeps delete in the row menu, centers the column and spaces its buttons", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Excluir o livro Pessoal" })).toHaveCount(0);
   const column = page.locator("main.picker > ul");
@@ -64,6 +71,12 @@ test("the picker keeps delete in the row menu and centers the column", async ({ 
   const bottom = viewport.height - (box!.y + box!.height);
   expect(Math.abs(top - bottom)).toBeLessThan(viewport.height * 0.45);
   expect(top).toBeGreaterThan(60);
+
+  // The ledger picker buttons do not touch each other (ui-fixes).
+  const buttons = page.locator("main.picker .actions button");
+  await expect(buttons).toHaveCount(2);
+  const [a, b] = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+  expect(b.left - a.right).toBeGreaterThanOrEqual(8);
 
   await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
   await page.getByRole("menuitem", { name: "Excluir o livro Pessoal" }).click();

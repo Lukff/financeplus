@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger } from "./helpers";
 
 // UX1-S18 (decided 12/11/2026): the merged "Próximas contas" card, the sync status at the sidebar
 // foot, the expandable charts and the content width toggle.
@@ -26,8 +26,7 @@ async function newSchedule(page: Page, name: string, digits: string, day: string
 }
 
 test("Próximas contas merges overdue, scheduled and unknown amounts, and the old block is gone", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "1000000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 1000000 }] });
   await newSchedule(page, "Aluguel", "150000", "10");
   await newSchedule(page, "Luz", "", "12", true);
   await goTo(page, "Início");
@@ -79,8 +78,7 @@ test("the sync status sits at the sidebar foot, above Organizar and Configuraç�
 });
 
 test("a chart expands into a large dialog with its table, Esc closes and focus returns", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "1000000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 1000000 }] });
   await goTo(page, "Início");
   const card = page.getByTestId("home-card-networth");
   const expand = card.getByRole("button", { name: "Expandir gráfico" });

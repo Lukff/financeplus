@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
+import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
 
 // Tagging rules (M2-S7) on the mock bindings: the Regras tab, the tags they propose in the
 // import review, reordering and "Aplicar aos sem tags".
@@ -26,8 +26,7 @@ async function createRule(page: Page, name: string, text: string, category: stri
 }
 
 test("a rule created in the Regras tab proposes its tag in the import review", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await openRules(page);
   await expect(page.getByText("Nenhuma regra ainda")).toBeVisible();
 
@@ -108,8 +107,7 @@ test("rules are reordered with the buttons and the keyboard, turned off, duplica
 });
 
 test("Aplicar aos sem tags shows what changes and applies it at once", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await review(page, ACCOUNT, "Nubank");
   await importButton(page).click();
   await expect(page.getByRole("heading", { name: "Extrato de Nubank" })).toBeVisible();
@@ -141,8 +139,7 @@ test("Aplicar aos sem tags shows what changes and applies it at once", async ({ 
 });
 
 test("a rule whose tag was deleted is shown as broken and skipped", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await openRules(page);
   const dialog = await createRule(page, "Pedágio", "pedagio", "Transitória", { create: true });
   await dialog.getByRole("button", { name: "Criar regra" }).click();

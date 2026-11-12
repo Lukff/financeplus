@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, goTo, openLedger, review } from "./helpers";
+import { ACCOUNT, goTo, openLedger, review } from "./helpers";
 
 // The "A revisar" list (M2-S9) on the mock bindings. The account sample is imported into Nubank
 // with a few tags, then into Reserva, where the history pre-fills the tolls and only offers
@@ -23,9 +23,7 @@ async function pickTag(page: Page, row: Locator, category: string, opts: { creat
 
 /** Two imports of the same statement: Nubank with the tolls and Ana tagged, Reserva with nothing chosen. */
 async function setUp(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createChecking(page, "Reserva");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Reserva" }] });
 
   await review(page, ACCOUNT, "Nubank");
   const tolls = importRows(page).filter({ hasText: TOLL });
@@ -45,8 +43,7 @@ const rows = (page: Page) => page.getByRole("region", { name: "Lançamentos para
 const headerCount = (page: Page) => page.getByTestId("review-count");
 
 test("Início links to the list, which shows what is left and accepts a suggestion with a rule offer", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   // Nothing to review: the card has no link.
   await goTo(page, "Início");
   await expect(page.getByTestId("untagged-card")).toContainText("Tudo com tags");
@@ -101,7 +98,7 @@ test("Início links to the list, which shows what is left and accepts a suggesti
   await expect(page.getByTestId("untagged-card")).toContainText("36 lançamentos sem tags");
 });
 
-test("tags are picked for one row and the offer can be dismissed", async ({ page }) => {
+test("tags are picked for one row and the offer can be dismissed; several tags are added to one row at once", async ({ page }) => {
   await setUp(page);
   await goTo(page, "Importar");
   await page.getByRole("tab", { name: /^A revisar/ }).click();
@@ -132,6 +129,41 @@ test("tags are picked for one row and the offer can be dismissed", async ({ page
     found += await page.getByRole("row").filter({ hasText: "Amigos" }).count();
   }
   expect(found).toBe(1);
+
+  // Several tags are added to one row of the review list at once.
+  await goTo(page, "Importar");
+  await page.getByRole("tab", { name: /^A revisar/ }).click();
+  await expect(rows(page)).toHaveCount(36);
+
+  const target2 = rows(page).first();
+  const description2 = (await target2.locator(".dtext").textContent()) ?? "";
+  await target2.getByRole("button", { name: /^Adicionar tags a/ }).click();
+  await target2.getByRole("button", { name: "Tags", exact: true }).click();
+  // "Transporte" and "Presentes" exist from the imports (separate trees); pick one, see the other still open.
+  await page.getByRole("option", { name: "Transporte", exact: true }).click();
+  await page.getByRole("option", { name: "Presentes", exact: true }).click();
+  await expect(target2.locator(".fp-chip", { hasText: "Transporte" })).toBeVisible();
+  await expect(target2.locator(".fp-chip", { hasText: "Presentes" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await target2.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("1 lançamento com tags").last()).toBeVisible();
+  await expect(headerCount(page)).toHaveText("35 lançamentos para revisar");
+  await page.getByTestId("rule-offer").getByRole("button", { name: "Agora não" }).click();
+
+  // Both tags landed on the transaction.
+  let found2 = 0;
+  for (const name of ["Nubank", "Reserva"]) {
+    await goTo(page, "Contas");
+    await page.getByRole("link", { name: `Abrir o extrato de ${name}`, exact: true }).click();
+    await expect(page.getByRole("heading", { name: `Extrato de ${name}` })).toBeVisible();
+    // The register shows the first tag and "+1"; both names are in the row text plus the "+1" title.
+    const registerRows = page.getByRole("row").filter({ hasText: description2 }).filter({ has: page.getByTestId("tags-more") });
+    const row = registerRows.filter({ hasText: /Transporte|Presentes/ }).filter({
+      has: page.locator('[data-testid="tags-more"][title*="Transporte"], [data-testid="tags-more"][title*="Presentes"]'),
+    });
+    found2 += await row.count();
+  }
+  expect(found2).toBe(1);
 });
 
 test("filters by account, import and period; batch actions use the suggestions and add tags", async ({ page }) => {
@@ -190,41 +222,4 @@ test("filters by account, import and period; batch actions use the suggestions a
   await expect(page.getByText("2 lançamentos com tags")).toBeVisible();
   await expect(headerCount(page)).toHaveText("34 lançamentos para revisar");
   await expect(page.getByRole("tab", { name: "A revisar (34)" })).toBeVisible();
-});
-
-test("several tags are added to one row of the review list at once", async ({ page }) => {
-  await setUp(page);
-  await goTo(page, "Importar");
-  await page.getByRole("tab", { name: /^A revisar/ }).click();
-  await expect(rows(page)).toHaveCount(37);
-
-  const target = rows(page).first();
-  const description = (await target.locator(".dtext").textContent()) ?? "";
-  await target.getByRole("button", { name: /^Adicionar tags a/ }).click();
-  await target.getByRole("button", { name: "Tags", exact: true }).click();
-  // "Transporte" and "Presentes" exist from the imports (separate trees); pick one, see the other still open.
-  await page.getByRole("option", { name: "Transporte", exact: true }).click();
-  await page.getByRole("option", { name: "Presentes", exact: true }).click();
-  await expect(target.locator(".fp-chip", { hasText: "Transporte" })).toBeVisible();
-  await expect(target.locator(".fp-chip", { hasText: "Presentes" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await target.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("1 lançamento com tags")).toBeVisible();
-  await expect(headerCount(page)).toHaveText("36 lançamentos para revisar");
-  await page.getByTestId("rule-offer").getByRole("button", { name: "Agora não" }).click();
-
-  // Both tags landed on the transaction.
-  let found = 0;
-  for (const name of ["Nubank", "Reserva"]) {
-    await goTo(page, "Contas");
-    await page.getByRole("link", { name: `Abrir o extrato de ${name}`, exact: true }).click();
-    await expect(page.getByRole("heading", { name: `Extrato de ${name}` })).toBeVisible();
-    // The register shows the first tag and "+1"; both names are in the row text plus the "+1" title.
-    const rows = page.getByRole("row").filter({ hasText: description }).filter({ has: page.getByTestId("tags-more") });
-    const row = rows.filter({ hasText: /Transporte|Presentes/ }).filter({
-      has: page.locator('[data-testid="tags-more"][title*="Transporte"], [data-testid="tags-more"][title*="Presentes"]'),
-    });
-    found += await row.count();
-  }
-  expect(found).toBe(1);
 });

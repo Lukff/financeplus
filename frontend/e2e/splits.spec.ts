@@ -1,27 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
-
-async function newTag(page: Page, name: string) {
-  await page.getByRole("button", { name: "Nova tag", exact: true }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
-
-async function newSubtag(page: Page, parent: string, name: string) {
-  await page.getByRole("button", { name: `Adicionar uma subtag em ${parent}` }).click();
-  await page.getByLabel("Nome da tag").fill(name);
-  await page.getByRole("button", { name: "Criar tag" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
-
-async function spend(page: Page, digits: string, description: string) {
-  await page.keyboard.press("g");
-  await page.getByLabel("Quanto").fill(digits);
-  await page.getByLabel("Descrição").fill(description);
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
+import { openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
 
 const panel = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
 const part = (page: Page, n: number) => page.getByRole("group", { name: `Parte ${n}`, exact: true });
@@ -34,14 +12,11 @@ async function pickTag(page: Page, n: number, name: string) {
 
 /** A ledger with Nubank (R$ 1.000,00), two tags with a subtag each and a R$ 300,00 expense. */
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await goTo(page, "Tags");
-  await newTag(page, "Comida");
-  await newSubtag(page, "Comida", "Mercado");
-  await newTag(page, "Casa");
-  await newSubtag(page, "Casa", "Limpeza");
-  await spend(page, "30000", "Compras do mês");
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    tags: [{ name: "Comida" }, { name: "Mercado", parent: "Comida" }, { name: "Casa" }, { name: "Limpeza", parent: "Casa" }],
+    entries: [{ amount: 30000, description: "Compras do mês" }],
+  });
   await openRegister(page, "Nubank");
 }
 

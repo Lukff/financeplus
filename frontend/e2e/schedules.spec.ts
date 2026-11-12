@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, pickFromRowMenu, clickRowAction } from "./helpers";
+import { goTo, openLedger, pickFromRowMenu, clickRowAction } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday: the dates are the same every day.
 // 2026-04-05 is a Sunday.
@@ -12,8 +12,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "1000000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 1000000 }] });
   await goTo(page, "Agendados");
 }
 
@@ -35,19 +34,23 @@ async function newSchedule(page: Page, name: string, digits: string, opts: { adj
 
 const rentAdjust = "ir para o próximo dia útil";
 
-test("with nothing scheduled the screen invites the user to create one", async ({ page }) => {
+test("with nothing scheduled the screen invites the user to create one; a monthly rent is built with a form that names what is missing, previewed with the business-day adjustment and listed in words", async ({ page }) => {
   await setup(page);
   await expect(page.getByRole("heading", { name: "Nenhum agendamento ainda" })).toBeVisible();
   await expect(page.getByTestId("sched-list")).toHaveCount(0);
-});
 
-test("a monthly rent is built with a form, previewed with the business-day adjustment and listed in words", async ({ page }) => {
-  await setup(page);
   await page.getByRole("button", { name: "Novo agendamento" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
+  // The form names what is still missing while Salvar is disabled.
+  const hint = dialog.getByTestId("sched-missing");
+  await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  await expect(hint).toContainText("Falta: nome e valor");
   await dialog.getByLabel("Nome", { exact: true }).fill("Aluguel");
   await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
+  await expect(hint).toContainText("Falta: valor");
   await dialog.getByLabel("Valor", { exact: true }).fill("150000");
+  await expect(hint).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Salvar" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Mais opções" }).click();
   await dialog.getByLabel("Quando cair em fim de semana").selectOption({ label: rentAdjust });
 
@@ -220,21 +223,6 @@ test("what was not realized turns overdue, and the Home shows the next ones and 
   await goTo(page, "Agendados");
   await expect(page.getByTestId("overdue-badge")).toHaveCount(2);
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("2 atrasados");
-});
-
-test("the form names what is still missing while Salvar is disabled", async ({ page }) => {
-  await setup(page);
-  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
-  const hint = dialog.getByTestId("sched-missing");
-  await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
-  await expect(hint).toContainText("Falta: nome e valor");
-  await dialog.getByLabel("Nome", { exact: true }).fill("Aluguel");
-  await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
-  await expect(hint).toContainText("Falta: valor");
-  await dialog.getByLabel("Valor", { exact: true }).fill("150000");
-  await expect(hint).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Salvar" })).toBeEnabled();
 });
 
 test("Repete is a sentence: each of the five modes adapts it and shows its next dates", async ({ page }) => {

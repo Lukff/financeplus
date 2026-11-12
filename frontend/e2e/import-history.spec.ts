@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, CARD, createCard, createChecking, goTo, openLedger, openRegister, reconcileAll, registerRow, review } from "./helpers";
+import { ACCOUNT, CARD, goTo, openLedger, openRegister, reconcileAll, registerRow, review } from "./helpers";
 
 // The Histórico tab of the Importar screen and the undo dialog, on the mock bindings.
 
@@ -28,9 +28,7 @@ const undoDialog = (page: Page) => page.getByRole("dialog", { name: /^Desfazer a
 const lineRows = (page: Page) => page.getByRole("region", { name: "Linhas do arquivo" }).getByRole("row").filter({ hasNot: page.getByRole("columnheader") });
 
 test("the history lists imports newest first and opens one with its lines", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createCard(page, "Nubank cartão");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
   await importFile(page, ACCOUNT, "Nubank");
   await importFile(page, CARD, "Nubank cartão", true);
 
@@ -67,8 +65,7 @@ test("the history lists imports newest first and opens one with its lines", asyn
 });
 
 test("undoing a whole import deletes what it created, keeps the record and lets the file in again", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await importFile(page, ACCOUNT, "Nubank");
   await page.getByRole("button", { name: "Ver histórico" }).click();
   await expect(page.getByRole("heading", { name: ACCOUNT })).toBeVisible();
@@ -112,8 +109,7 @@ test("undoing a whole import deletes what it created, keeps the record and lets 
 });
 
 test("changes made after the import are listed and need an explicit confirmation", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await importFile(page, ACCOUNT, "Nubank");
   await page.getByRole("button", { name: /^Editar o lançamento Pagamento de boleto efetuado - ASSOCIACAO/ }).click();
   await page.getByLabel("Descrição").fill("Resgate da reserva");
@@ -138,8 +134,7 @@ test("changes made after the import are listed and need an explicit confirmation
 });
 
 test("an import with reconciled entries cannot be undone", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await importFile(page, ACCOUNT, "Nubank");
   await reconcileAll(page, "64740");
 
@@ -154,9 +149,7 @@ test("an import with reconciled entries cannot be undone", async ({ page }) => {
 test("a payment linked as a transfer goes back to how it was, and the earlier import waits for it", async ({ page }) => {
   // The register lists only the rows that fit; the header now holds "Importar extrato" too (UX1-S15), so give it room.
   await page.setViewportSize({ width: 1280, height: 900 });
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createCard(page, "Nubank cartão");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
   await importFile(page, ACCOUNT, "Nubank");
   await importFile(page, CARD, "Nubank cartão", true);
   await openRegister(page, "Nubank");
@@ -194,19 +187,4 @@ test("a payment linked as a transfer goes back to how it was, and the earlier im
   await dialog.getByRole("button", { name: "Desfazer importação" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("batch-undone")).toBeVisible();
-});
-
-test("the history fits the minimum window and the narrow sizes", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await importFile(page, ACCOUNT, "Nubank");
-  for (const [width, height] of [[960, 600], [640, 800], [1440, 800]]) {
-    await page.setViewportSize({ width, height });
-    await openHistory(page);
-    await expect(page.locator("[data-batch]")).toHaveCount(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole("link", { name: `Abrir a importação de ${ACCOUNT}` }).click();
-    await expect(lineRows(page)).toHaveCount(22);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  }
 });

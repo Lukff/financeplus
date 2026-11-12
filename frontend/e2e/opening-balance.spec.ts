@@ -26,8 +26,7 @@ async function spend(page: Page, digits: string, description: string) {
 }
 
 test("from the Contas screen: set, change, move and remove the opening balance", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await spend(page, "5000", "Almoço");
   await goTo(page, "Contas");
   await expect(accountRow(page, "Nubank")).toContainText("−R$ 50,00");
@@ -80,8 +79,7 @@ test("from the Contas screen: set, change, move and remove the opening balance",
 });
 
 test("from the register, keyboard only: the hint appears without an opening balance and goes away", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Inter");
+  await openLedger(page, { accounts: [{ name: "Inter" }] });
   await openRegister(page, "Inter");
   const hint = page.getByTestId("opening-hint");
   await expect(hint).toContainText("sem saldo inicial.");
@@ -113,8 +111,7 @@ test("from the register, keyboard only: the hint appears without an opening bala
 });
 
 test("an account created with an opening balance shows no hint; a card takes what is owed", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Itaú", "10000");
+  await openLedger(page, { accounts: [{ name: "Itaú", opening: 10000 }] });
   await openRegister(page, "Itaú");
   await expect(page.getByRole("button", { name: "Ajustar saldo inicial" })).toBeVisible();
   await expect(page.getByTestId("opening-hint")).toHaveCount(0);
@@ -131,7 +128,7 @@ test("an account created with an opening balance shows no hint; a card takes wha
 
 test("a reconciled opening balance cannot be adjusted", async ({ page }) => {
   await openLedger(page);
-  await createChecking(page, "Caixa", "10000");
+  await createChecking(page, "Caixa", "10000"); // through the dialog: creating it with an opening balance is the subject
   await openRegister(page, "Caixa");
   await reconcileAll(page, "10000");
   await page.getByRole("button", { name: "Ajustar saldo inicial" }).click();

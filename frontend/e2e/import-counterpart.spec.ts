@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, openLedger, openRegister, registerRow, review } from "./helpers";
+import { ACCOUNT, openLedger, openRegister, registerRow, review } from "./helpers";
 
 // A Pix the user made between two of their own banks, on the mock bindings: the Nubank sample has
 // "Transferência recebida pelo Pix - MARIA TESTE DA SILVA" of R$ 3.200,00 on 04/03, and the
@@ -13,9 +13,7 @@ const rows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole(
 const pixRow = (page: Page) => rows(page).filter({ hasText: "MARIA TESTE DA SILVA" }).filter({ hasText: "3.200,00" });
 
 test("a Pix between the user's own banks becomes a transfer, and the other bank's file does not repeat it", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createChecking(page, "Banco Exemplo");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Banco Exemplo" }] });
 
   await review(page, ACCOUNT, "Nubank");
   const row = pixRow(page);
@@ -70,9 +68,7 @@ test("a Pix between the user's own banks becomes a transfer, and the other bank'
 });
 
 test("a payment out reads Foi para, and the choice can be cancelled before picking", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createChecking(page, "Banco Exemplo");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Banco Exemplo" }] });
   await review(page, ACCOUNT, "Nubank");
 
   const out = rows(page).filter({ hasText: "LOJA EXEMPLO DE RELOGIOS" });

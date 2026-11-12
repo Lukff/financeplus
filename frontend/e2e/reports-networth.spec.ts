@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger } from "./helpers";
 
 // The Patrimônio tab of Relatórios (M5-S7) on mock bindings: the chart, the variation under the
 // title, the range options, the assets/debts view and the table.
@@ -9,8 +9,7 @@ const hash = (page: Page) => new URL(page.url()).hash;
 const panel = (page: Page) => page.getByTestId("networth");
 
 async function openNetWorth(page: Page, opening?: string) {
-  await openLedger(page);
-  if (opening) await createChecking(page, "Nubank", opening);
+  await openLedger(page, opening ? { accounts: [{ name: "Nubank", opening: Number(opening) }] } : undefined);
   await goTo(page, "Relatórios");
   await tab(page, "Patrimônio").click();
   await expect(panel(page)).toBeVisible();
@@ -143,18 +142,6 @@ test("the value label says Hoje only when the period ends today, otherwise the d
 
   await period(page).selectOption("este-mes");
   await expect(label).toHaveText("Hoje");
-});
-
-test("segmented buttons do not wrap their text at 960 px", async ({ page }) => {
-  await page.setViewportSize({ width: 960, height: 800 });
-  await openNetWorth(page, "100000");
-  const buttons = page.getByTestId("networth-view").getByRole("button");
-  await expect(buttons).toHaveCount(2);
-  for (const button of await buttons.all()) {
-    await expect(button).toHaveCSS("white-space", "nowrap");
-    const box = (await button.boundingBox())!;
-    expect(box.height).toBeLessThan(44); // one line (min-height 36px), not two
-  }
 });
 
 test("the assets and debts view swaps the chart and keeps the table", async ({ page }) => {

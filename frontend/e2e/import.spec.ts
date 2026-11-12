@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, CARD, createCard, createChecking, dropFile, goTo, openLedger, registerRow, review, sample } from "./helpers";
+import { ACCOUNT, CARD, dropFile, goTo, openLedger, registerRow, review, sample } from "./helpers";
 
 // The Importar screen on the mock bindings, with the synthetic Nubank OFX samples of
 // testdata/importers/ofx: the account file has 22 lines, the card file 43 (one of them, the
@@ -9,8 +9,7 @@ const rows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole(
 const confirm = (page: Page, label: string | RegExp) => page.getByRole("button", { name: label });
 
 test("imports the account sample, goes to the register of the batch and does not repeat it", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await goTo(page, "Importar");
 
   // The Histórico tab starts empty; the flow survives a visit to it (Regras moved to Organizar, UX1-S14).
@@ -62,9 +61,7 @@ test("imports the account sample, goes to the register of the batch and does not
 });
 
 test("a card file: the payment already imported can be linked as a transfer instead of duplicated", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createCard(page, "Nubank cartão");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
 
   await review(page, ACCOUNT, "Nubank");
   await confirm(page, "Importar 22 lançamentos").click();
@@ -111,9 +108,7 @@ test("a card file: the payment already imported can be linked as a transfer inst
 });
 
 test("without linking, the payment is simply created and the user can leave lines out", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createCard(page, "Nubank cartão");
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
   await review(page, ACCOUNT, "Nubank");
   await confirm(page, "Importar 22 lançamentos").click();
   await expect(page.getByRole("heading", { name: "Extrato de Nubank" })).toBeVisible();
@@ -127,8 +122,7 @@ test("without linking, the payment is simply created and the user can leave line
 });
 
 test("selecting rows shows their total, and select all / none work on the new lines", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await review(page, ACCOUNT, "Nubank");
 
   await page.getByRole("button", { name: "Desmarcar todas as novas" }).click();
@@ -175,8 +169,7 @@ test("selecting rows shows their total, and select all / none work on the new li
 });
 
 test("possible duplicates of manual entries start left out and can be forced in", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   // The first line of the file is a credit of 3,21 on 02/03/2026; a manual income of 3,21 a day later looks like it.
   await page.keyboard.press("r");
   const entry = page.getByRole("dialog", { name: "Novo lançamento" });
@@ -200,8 +193,7 @@ test("possible duplicates of manual entries start left out and can be forced in"
 });
 
 test("cancelling mid-way writes nothing and starts over", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await goTo(page, "Importar");
   await dropFile(page, ACCOUNT, sample(ACCOUNT));
   await page.getByRole("button", { name: "Cancelar" }).click();
@@ -217,8 +209,7 @@ test("cancelling mid-way writes nothing and starts over", async ({ page }) => {
 });
 
 test("the file chosen in the native dialog is read like a dropped one", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await goTo(page, "Importar");
 
   // Cancelled dialog: nothing happens.
@@ -235,8 +226,7 @@ test("the file chosen in the native dialog is read like a dropped one", async ({
 });
 
 test("a file that cannot be read shows the translated reason, never a blank screen", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
+  await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await goTo(page, "Importar");
 
   await dropFile(page, "notas.txt", "isto não é um extrato");
@@ -265,28 +255,4 @@ test("with no account of the right kind the screen offers to create one", async 
   await expect(page.getByText("Você ainda não tem um cartão de crédito")).toBeVisible();
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Contas" })).toBeVisible();
-});
-
-test("the review fits the minimum window and the responsive sizes", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await createCard(page, "Nubank cartão");
-  await review(page, ACCOUNT, "Nubank");
-  await confirm(page, "Importar 22 lançamentos").click();
-  await expect(page.getByRole("heading", { name: "Extrato de Nubank" })).toBeVisible();
-  await review(page, CARD, "Nubank cartão");
-
-  for (const [width, height] of [[960, 600], [640, 800], [1024, 800], [1440, 800]]) {
-    await page.setViewportSize({ width, height });
-    const overflow = await page.evaluate(() => {
-      const el = document.scrollingElement!;
-      const main = document.querySelector("main")!;
-      const list = document.querySelector(".list")!;
-      return { page: el.scrollWidth - el.clientWidth, main: main.scrollWidth - main.clientWidth, list: list.scrollWidth - list.clientWidth };
-    });
-    expect(overflow, `review at ${width}x${height}`).toEqual({ page: 0, main: 0, list: 0 });
-    const button = confirm(page, /^Importar \d+ lançamentos$/);
-    const box = (await button.boundingBox())!;
-    expect(box.x + box.width, `confirm button at ${width}`).toBeLessThanOrEqual(width);
-  }
 });

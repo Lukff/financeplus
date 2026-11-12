@@ -1,20 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow } from "./helpers";
-
-async function spend(page: Page, digits: string, description: string) {
-  await page.keyboard.press("g");
-  await page.getByLabel("Quanto").fill(digits);
-  await page.getByLabel("Descrição").fill(description);
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
+import { openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow } from "./helpers";
 
 /** Nubank with R$ 1.000,00, then Almoço (R$ 50,00) and Café (R$ 12,50): R$ 937,50 in all. */
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
-  await spend(page, "5000", "Almoço");
-  await spend(page, "1250", "Café");
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    entries: [
+      { amount: 5000, description: "Almoço" },
+      { amount: 1250, description: "Café" },
+    ],
+  });
   await openRegister(page, "Nubank");
   await expect(page.getByText("3 lançamentos")).toBeVisible();
 }
@@ -94,9 +89,12 @@ test("a full reconciliation: the difference is live and Concluir needs zero", as
 });
 
 test("the statement balance can be negative, and a wrong one cannot be finished", async ({ page }) => {
-  await openLedger(page);
-  await createChecking(page, "Nubank");
-  await spend(page, "5000", "Almoço");
+  await openLedger(page, {
+    accounts: [{ name: "Nubank" }],
+    entries: [
+      { amount: 5000, description: "Almoço" },
+    ],
+  });
   await openRegister(page, "Nubank");
 
   await page.getByRole("button", { name: "Conciliar", exact: true }).click();

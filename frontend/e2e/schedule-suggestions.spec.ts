@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { goTo, openLedger } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday: the dates are the same every day.
 const TODAY = "2026-04-20";
@@ -10,24 +10,14 @@ test.beforeEach(async ({ page }) => {
   }, TODAY);
 });
 
-async function spendOn(page: Page, digits: string, description: string, date: string) {
-  await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
-  await page.getByLabel("Quanto").fill(digits);
-  await page.getByLabel("Descrição").fill(description);
-  await page.getByLabel("Saiu de").selectOption({ label: "Nubank" });
-  await page.getByRole("button", { name: "Outra data" }).click();
-  await page.getByLabel("Escolha a data").fill(date);
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
-
 async function setup(page: Page) {
-  await openLedger(page);
-  await createChecking(page, "Nubank", "1000000");
-  for (const date of ["2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"]) await spendOn(page, "3990", "Streaming Exemplo", date);
-  // Something that does not repeat.
-  await spendOn(page, "1500", "Café", "2026-03-20");
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 1000000 }],
+    entries: [
+      ...["2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"].map((date) => ({ amount: 3990, description: "Streaming Exemplo", date })),
+      { amount: 1500, description: "Café", date: "2026-03-20" }, // something that does not repeat
+    ],
+  });
   await goTo(page, "Agendados");
   await page.getByRole("tab", { name: /^Sugestões/ }).click();
 }

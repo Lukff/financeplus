@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister } from "./helpers";
+import { goTo, openLedger, openRegister } from "./helpers";
 
 // UX1-S4: one page container. The title of every screen starts at the same x and y, at any window width.
 
 const ROUTES = ["Início", "Contas", "Importar", "Planejar", "Relatórios", "Organizar", "Configurações"];
-const WIDTHS = [1024, 1440, 2560];
+// 1024 and 2560 bracket the widths in between: the title position is one CSS container (T11).
+const WIDTHS = [1024, 2560];
 
 let lastTitle = "";
 
@@ -33,8 +34,7 @@ async function titleBox(page: Page) {
 for (const width of WIDTHS) {
   test(`every screen's title starts in the same place at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await openLedger(page);
-    await createChecking(page, "Nubank", "100000");
+    await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
 
     const seen: Record<string, { x: number; y: number }> = {};
     for (const name of ROUTES) {
@@ -52,21 +52,17 @@ for (const width of WIDTHS) {
   });
 }
 
-test("the page is centered in the main area, so the margins match on both sides", async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 900 });
-  await openLedger(page);
+test("the page is centered in the main area and keeps a readable line length on a 2560px window", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1000 });
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   const margins = await page.locator(".fp-page").evaluate((el) => {
     const main = el.closest("main")!.getBoundingClientRect();
     const r = el.getBoundingClientRect();
     return { left: r.left - main.left, right: main.right - r.right };
   });
   expect(Math.abs(margins.left - margins.right)).toBeLessThanOrEqual(1);
-});
 
-test("the work screens keep a readable line length on a 2560px window", async ({ page }) => {
-  await page.setViewportSize({ width: 2560, height: 1000 });
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  // The work screens (here the register) keep a readable line length too.
   await openRegister(page, "Nubank");
   const width = await page.locator(".fp-page").evaluate((el) => el.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(1280);
@@ -74,8 +70,7 @@ test("the work screens keep a readable line length on a 2560px window", async ({
 
 test('the "Hora" column appears only when some listed entry has a time', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
-  await openLedger(page);
-  await createChecking(page, "Nubank", "100000");
+  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
 
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill("5000");
