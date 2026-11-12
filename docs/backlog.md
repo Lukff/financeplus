@@ -1072,6 +1072,12 @@ Observed by the user in the real window; each needs a design decision first (pro
   seem to do the same thing (upcoming bills and upcoming scheduled entries). Check what each shows and where
   each links; propose one block (or a clear split, e.g. bills to pay vs. income expected) and update the
   home layout (`home_layout`) without losing a card the user placed.
+- [ ] **Register "Previstos" group repeats the "Previsto" badge on every row:** the group header already says
+  "Previstos (8) · Ainda não entram no saldo", so the badge on each line is the default repeated (the rule "não
+  repita o padrão" of densidade.md). Review whether the rows drop it (keeping the forecast color, the dashed
+  clock in the status column and the "3 de 10" installment badge). While there, check that forecast amounts in
+  a card register follow the liability reading (a future installment reads "−R$ 300,00" in ink, not
+  "R$ 300,00" unsigned).
 - [ ] **Layout width toggle:** the content is capped at `size-content` and centered on wider windows (done
   12/11/2026); add a preference to switch between "centralizado" and "largura total" (content to the edges, to
   use a wide screen), stored per machine like the theme, in Configurações and maybe as a header button.
