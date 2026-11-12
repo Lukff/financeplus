@@ -84,8 +84,8 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   await expect(editor).toBeHidden();
 
   // The register reloads: one line showing the tags of both parts, the balance is unchanged.
-  await expect(registerRow(page, "Compras do mês")).toContainText("Mercado");
   await expect(registerRow(page, "Compras do mês")).toContainText("Limpeza");
+  await expect(registerRow(page, "Compras do mês").getByTestId("tags-more")).toHaveAttribute("title", /Mercado/);
   await expect(registerRow(page, "Compras do mês")).toContainText("−300,00");
   await expect(page.getByText(/Saldo/).first()).toContainText("R$ 700,00");
 

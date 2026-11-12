@@ -52,6 +52,8 @@ test("a card with its days shows the open and the closed faturas", async ({ page
   await openStatements(page, "Visa");
   const open = page.getByTestId("statement-2026-04");
   await expect(open).toHaveAttribute("data-state", "open");
+  // One status per fatura: the open one says "Aberta" and nothing else.
+  await expect(open.locator(".fp-badge")).toHaveText(["Aberta"]);
   await expect(page.getByTestId("statement-total-2026-04")).toContainText("110,00");
   await expect(open).toContainText("Fecha em");
   await expect(open).toContainText("faltam 5 dias");
@@ -62,6 +64,8 @@ test("a card with its days shows the open and the closed faturas", async ({ page
 
   const march = page.getByTestId("statement-2026-03");
   await expect(march).toHaveAttribute("data-state", "closed");
+  // Closed and not paid: "A pagar", never "Fechada" next to a payment badge.
+  await expect(march.locator(".fp-badge")).toHaveText(["A pagar"]);
   await expect(page.getByTestId("statement-total-2026-03")).toContainText("125,00");
   await march.getByRole("button").first().click();
   await expect(march).toContainText("Fechamento de março");
@@ -166,6 +170,8 @@ test("paying a fatura in full marks it as paga", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await expect(page.getByTestId("payment-state-2026-03")).toHaveText("Paga");
+  await expect(march).not.toContainText("A pagar");
+  await expect(march).not.toContainText("Fechada");
   await expect(page.getByTestId("payments-2026-03")).toContainText("125,00");
   // The total of the fatura does not include the payment.
   await expect(page.getByTestId("statement-total-2026-03")).toContainText("125,00");

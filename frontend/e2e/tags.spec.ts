@@ -136,12 +136,14 @@ test("a second tag of a tree already chosen is blocked in the picker, tags of ot
   for (const name of ["Mercado", "Viagem", "Trabalho"]) await expect(dialog.locator(".fp-chip", { hasText: name })).toBeVisible();
   await save(page);
 
-  // A transaction with several tags shows them all in the register.
+  // A transaction with several tags shows the first one and "+N"; the full list is in the tooltip.
   await openRegister(page, "Nubank");
   const row = registerRow(page, "Pousada");
   await expect(row).toContainText(/Casa\s*›\s*Mercado/);
-  await expect(row).toContainText("Viagem");
-  await expect(row).toContainText("Trabalho");
+  const more = row.getByTestId("tags-more");
+  await expect(more).toHaveText("+2");
+  await expect(more).toHaveAttribute("title", /Viagem/);
+  await expect(more).toHaveAttribute("title", /Trabalho/);
   await expect(row).not.toContainText("Sem tags");
 
   // Taking the tag off frees its tree again.
@@ -171,7 +173,7 @@ test("an entry opens for edit with its tags and keeps them when saved", async ({
 
   await openRegister(page, "Nubank");
   await expect(registerRow(page, "Pousada")).toContainText("Casa");
-  await expect(registerRow(page, "Pousada")).toContainText("Praia");
+  await expect(registerRow(page, "Pousada").getByTestId("tags-more")).toHaveAttribute("title", /Praia/);
 
   await page.getByRole("button", { name: "Editar o lançamento Pousada" }).click();
   const dialog = page.getByRole("dialog", { name: "Editar lançamento" });
@@ -180,7 +182,7 @@ test("an entry opens for edit with its tags and keeps them when saved", async ({
   await dialog.getByLabel("Quanto").fill("6000");
   await save(page);
   await expect(registerRow(page, "Pousada")).toContainText("Casa");
-  await expect(registerRow(page, "Pousada")).toContainText("Praia");
+  await expect(registerRow(page, "Pousada").getByTestId("tags-more")).toHaveAttribute("title", /Praia/);
 
   // Removing a tag on edit clears it; removing the last one leaves the entry without tags.
   await page.getByRole("button", { name: "Editar o lançamento Pousada" }).click();

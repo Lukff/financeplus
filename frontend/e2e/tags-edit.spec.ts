@@ -36,7 +36,6 @@ test("one Tags field, tags are created on the fly while editing and combine as s
   await expect(page.getByRole("dialog")).toBeHidden();
 
   const row = registerRow(page, "Pousada");
-  await expect(row).toContainText("Lazer");
-  await expect(row).toContainText("Viagem");
   await expect(row).toContainText("Fim de semana");
+  await expect(row.getByTestId("tags-more")).toHaveAttribute("title", /Lazer.*Viagem|Viagem.*Lazer/);
 });

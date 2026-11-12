@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ArrowDown from "@lucide/svelte/icons/arrow-down";
+  import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
@@ -121,24 +123,26 @@
       <div class="fp-card month" aria-label={m.home_month_title()}>
         <h2 class="fp-card-title">{m.home_month_title()}</h2>
         <span class="fp-card-label">{m.home_month_until({ month: formatMonthLong(summary.monthStart) })}</span>
-        <dl class="stats">
-          <div>
+        <dl class="stats" data-testid="month-stats">
+          <div class="fp-metric">
             <dt class="fp-card-label">{m.home_month_income()}</dt>
             <dd class="fp-amount fp-amount--lg fp-amount--income" data-testid="month-income">{formatBRL(summary.income)}</dd>
           </div>
-          <div>
+          <div class="fp-metric">
             <dt class="fp-card-label">{m.home_month_expenses()}</dt>
             <dd class="fp-amount fp-amount--lg" data-testid="month-expenses">{formatBRL(summary.expenses)}</dd>
           </div>
-          <div>
-            <dt class="fp-card-label">{tone === "negative" ? m.home_month_result_negative() : m.home_month_result()}</dt>
-            <dd>
-              <span
-                class={["fp-delta", tone === "positive" && "fp-delta--up-good", tone === "negative" && "fp-delta--bad"]}
-                data-testid="month-result"
-              >
-                {formatBRL(Math.abs(summary.result))}
-              </span>
+          <div class="fp-metric">
+            <dt class="fp-card-label">
+              {tone === "negative" ? m.home_month_result_negative() : m.home_month_result()}
+              {#if tone !== "flat"}
+                <span class={["fp-delta", tone === "positive" && "fp-delta--up-good", tone === "negative" && "fp-delta--bad"]} aria-hidden="true">
+                  {#if tone === "positive"}<ArrowUp class="fp-ico fp-ico--sm" />{:else}<ArrowDown class="fp-ico fp-ico--sm" />{/if}
+                </span>
+              {/if}
+            </dt>
+            <dd class={["fp-amount fp-amount--lg", tone === "positive" && "fp-amount--income", tone === "negative" && "neg"]} data-testid="month-result">
+              {formatBRL(Math.abs(summary.result))}
             </dd>
           </div>
         </dl>
@@ -147,7 +151,7 @@
 
     <section class="dash" aria-label={m.home_dash_section()} data-testid="home-dashboard">
       <div class="dash-head">
-        <Button variant="ghost" size="sm" icon={SlidersHorizontal} onclick={() => (customizeOpen = true)}>{m.home_dash_customize()}</Button>
+        <Button variant="secondary" size="sm" icon={SlidersHorizontal} onclick={() => (customizeOpen = true)}>{m.home_dash_customize()}</Button>
       </div>
       {#if layout.length > 0}
         <div class="dash-grid">
@@ -282,15 +286,37 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+  .month {
+    container-type: inline-size;
+    /* A row of its own, so three big amounts fit side by side. */
+    grid-column: 1 / -1;
+  }
   .stats {
-    /* Figures wrap as whole blocks, so big amounts (R$ 1.234.567,89) never spill out of the card. */
-    display: flex;
-    flex-wrap: wrap;
+    /* Three metrics of the same size side by side; when the card is narrow they stack as a group. */
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3) var(--space-6);
     margin: 0;
   }
+  @container (max-width: 720px) {
+    .stats {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .stats .fp-metric {
+    min-width: 0;
+    gap: 4px;
+  }
+  .stats dt {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
   .stats dd {
-    margin: 4px 0 0;
+    margin: 0;
+  }
+  .stats .neg {
+    color: var(--negative);
   }
   .list {
     list-style: none;

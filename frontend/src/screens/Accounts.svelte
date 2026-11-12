@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Flag from "@lucide/svelte/icons/flag";
+  import Scale from "@lucide/svelte/icons/scale";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Wallet from "@lucide/svelte/icons/wallet";
@@ -131,19 +131,20 @@
                     {#if account.hidden}<span class="fp-badge">{m.accounts_badge_hidden()}</span>{/if}
                     {#if account.closed}<span class="fp-badge">{m.accounts_badge_closed()}</span>{/if}
                     {#if note(account)}<small class="fp-muted">{note(account)}</small>{/if}
+                    {#if canAdjustOpening(account)}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={Scale}
+                        aria-label={m.opening_adjust_aria({ name: account.name })}
+                        onclick={() => startOpening(account)}
+                      >
+                        {m.opening_adjust()}
+                      </Button>
+                    {/if}
                     <span class={["fp-amount", account.placeholder && "fp-muted"]}>
                       {formatBRL(account.placeholder ? account.total : account.balance)}
                     </span>
-                    {#if canAdjustOpening(account)}
-                      <IconButton
-                        icon={Flag}
-                        size="sm"
-                        label={m.opening_adjust_aria({ name: account.name })}
-                        onclick={() => startOpening(account)}
-                      />
-                    {:else}
-                      <span class="iconspace" aria-hidden="true"></span>
-                    {/if}
                     <IconButton
                       icon={Pencil}
                       size="sm"
@@ -207,6 +208,13 @@
     flex-direction: column;
     gap: 2px;
   }
+  .list :global(.fp-acc) {
+    /* The adjust action carries a label: in a narrow window it drops to its own line, never past the edge. */
+    flex-wrap: wrap;
+  }
+  .list :global(.fp-acc-name) {
+    flex: 1 1 8rem;
+  }
   .link {
     color: inherit;
     text-decoration: none;
@@ -216,9 +224,6 @@
   }
   .name.group {
     font-weight: 800;
-  }
-  .iconspace {
-    flex: 0 0 var(--size-control-sm);
   }
   .center {
     display: flex;

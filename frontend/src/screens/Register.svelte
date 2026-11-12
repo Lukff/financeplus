@@ -5,7 +5,7 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Circle from "@lucide/svelte/icons/circle";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import Flag from "@lucide/svelte/icons/flag";
+  import Scale from "@lucide/svelte/icons/scale";
   import Info from "@lucide/svelte/icons/info";
   import ListFilter from "@lucide/svelte/icons/list-filter";
   import Lock from "@lucide/svelte/icons/lock";
@@ -631,7 +631,7 @@
           <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}>{m.cards_open_faturas()}</Button>
         {/if}
         {#if adjustable}
-          <Button variant="secondary" icon={Flag} onclick={() => (openingOpen = true)}>{m.opening_adjust()}</Button>
+          <Button variant="secondary" icon={Scale} onclick={() => (openingOpen = true)}>{m.opening_adjust()}</Button>
         {/if}
         {#if canReconcile}
           <Button variant="secondary" icon={CircleCheck} onclick={() => (reconcileOpen = true)}>{m.reconcile_open()}</Button>
@@ -863,9 +863,12 @@
                     {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span>{/if}
                   </span>
                   <span role="cell" class="cats">
-                    {#each entry.tags ?? [] as tag (tag.id)}
+                    {#each (entry.tags ?? []).slice(0, 1) as tag (tag.id)}
                       <TagChip {tag} />
                     {/each}
+                    {#if (entry.tags ?? []).length > 1}
+                      <span class="fp-chip fp-chip--more" data-testid="tags-more" aria-label={(entry.tags ?? []).slice(1).map((t) => t.path).join(", ")} title={(entry.tags ?? []).slice(1).map((t) => t.path).join(", ")}>+{(entry.tags ?? []).length - 1}</span>
+                    {/if}
                     {#if entry.untagged}<span class="fp-chip fp-chip--empty">{m.register_untagged()}</span>{/if}
                   </span>
                   <span role="cell" class={[entry.multiple && "fp-muted", "c-counter"]} title={counterpartLabel(entry)}>{counterpartLabel(entry)}</span>
@@ -1112,6 +1115,13 @@
     gap: 4px;
     min-width: 0;
     overflow: hidden;
+  }
+  .cats :global(.fp-chip) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .cats :global(.fp-chip--more) {
+    flex: 0 0 auto;
   }
   .total {
     margin: 0;

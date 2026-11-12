@@ -17,6 +17,7 @@
   import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
@@ -261,7 +262,10 @@
           </div>
           <IconButton icon={KeyRound} label={m.ledger_password_named({ name: ledger.name })} onclick={() => startPassword(ledger)} />
           <IconButton icon={Pencil} label={m.ledger_rename_named({ name: ledger.name })} onclick={() => startRename(ledger)} />
-          <IconButton icon={Trash2} label={m.ledger_delete_named({ name: ledger.name })} onclick={() => startDelete(ledger)} />
+          <RowActions
+            label={m.row_menu_aria({ name: ledger.name })}
+            items={[{ label: m.ledger_delete(), ariaLabel: m.ledger_delete_named({ name: ledger.name }), icon: Trash2, tone: "negative", onselect: () => startDelete(ledger) }]}
+          />
           <!-- The most recently opened ledger comes first and is the preselected one: it has focus. -->
           <!-- svelte-ignore a11y_autofocus -->
           <Button
@@ -470,13 +474,15 @@
   .picker {
     box-sizing: border-box;
     width: 100%;
-    max-width: 640px;
+    max-width: 720px;
     height: 100%;
     margin: 0 auto;
-    padding: var(--space-12) clamp(var(--space-4), 5vw, var(--space-8)) var(--space-8);
+    padding: var(--space-8) clamp(var(--space-4), 5vw, var(--space-8));
     overflow: auto;
     display: flex;
     flex-direction: column;
+    /* Centered vertically, but "safe": a long list scrolls from the top instead of being cut. */
+    justify-content: safe center;
     gap: var(--space-6);
   }
   h1,

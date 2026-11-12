@@ -219,7 +219,11 @@ test("several tags are added to one row of the review list at once", async ({ pa
     await goTo(page, "Contas");
     await page.getByRole("link", { name: `Abrir o extrato de ${name}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: `Extrato de ${name}` })).toBeVisible();
-    const row = page.getByRole("row").filter({ hasText: description }).filter({ hasText: "Transporte" }).filter({ hasText: "Presentes" });
+    // The register shows the first tag and "+1"; both names are in the row text plus the "+1" title.
+    const rows = page.getByRole("row").filter({ hasText: description }).filter({ has: page.getByTestId("tags-more") });
+    const row = rows.filter({ hasText: /Transporte|Presentes/ }).filter({
+      has: page.locator('[data-testid="tags-more"][title*="Transporte"], [data-testid="tags-more"][title*="Presentes"]'),
+    });
     found += await row.count();
   }
   expect(found).toBe(1);
