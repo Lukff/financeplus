@@ -137,6 +137,75 @@ export const upcomingLink = (row: Pick<UpcomingRow, "kind" | "accountId">): stri
 
 export const upcomingKey = (row: UpcomingRow): string => (row.kind === "statement" ? `s${row.accountId}-${row.month}` : `f${row.transactionId}`);
 
+/** The part of ScheduleService.Due the merged card reads. */
+export interface DueRow {
+  transactionId: number;
+  date: string;
+  description: string;
+  payee: string;
+  amount: number;
+  unknown: boolean;
+  estimated: boolean;
+  overdue: boolean;
+}
+
+/** One row of the "Próximas contas" card: an overdue or scheduled entry, or a card statement. */
+export interface UpcomingBill {
+  key: string;
+  kind: "forecast" | "statement";
+  date: string;
+  description: string;
+  /** Positive centavos; meaningless when `unknown`. */
+  amount: number;
+  /** The amount is a guess ("~"). */
+  estimated: boolean;
+  /** No amount yet ("valor a definir"). */
+  unknown: boolean;
+  overdue: boolean;
+  /** Where the row leads. */
+  link: string;
+}
+
+export interface UpcomingMerge {
+  /** At most `limit` rows: overdue first, then by date. */
+  rows: UpcomingBill[];
+  /** All overdue entries, shown or not. */
+  overdueCount: number;
+}
+
+/**
+ * Combines ScheduleService.Due (overdue entries and the next days, amount unknown included) with
+ * HomeService.Upcoming (known-amount forecasts further ahead and card statements): overdue first
+ * (oldest first), then the rest by date. An entry in both lists counts once.
+ */
+export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly UpcomingRow[], limit: number): UpcomingMerge {
+  const bills: UpcomingBill[] = due.map((d) => ({
+    key: `f${d.transactionId}`,
+    kind: "forecast",
+    date: d.date,
+    description: d.payee || d.description,
+    amount: d.amount,
+    estimated: d.estimated,
+    unknown: d.unknown,
+    overdue: d.overdue,
+    link: "/planejar",
+  }));
+  const seen = new Set(bills.map((b) => b.key));
+  for (const row of upcoming) {
+    const key = upcomingKey(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    bills.push({
+      key, kind: row.kind, date: row.date, description: row.description, amount: row.amount, estimated: row.estimated,
+      unknown: false, overdue: false, link: upcomingLink(row),
+    });
+  }
+  const order = (a: UpcomingBill, b: UpcomingBill) =>
+    Number(b.overdue) - Number(a.overdue) || a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.key.localeCompare(b.key);
+  bills.sort(order);
+  return { rows: bills.slice(0, Math.max(0, limit)), overdueCount: bills.filter((b) => b.overdue).length };
+}
+
 // --- cash card --------------------------------------------------------------------------------
 
 /** The part of ReportService.CashFlow the warning reads. */

@@ -13,6 +13,8 @@
     wide?: boolean;
     /** Wider still, for editors with several columns (the transaction details). */
     xwide?: boolean;
+    /** The largest size, for a chart opened full width with its table below. */
+    full?: boolean;
     /** Without it the dialog is informational and has a single close button. */
     confirmLabel?: string;
     cancelLabel?: string;
@@ -44,6 +46,7 @@
     tone = "default",
     wide = false,
     xwide = false,
+    full = false,
     confirmLabel,
     cancelLabel,
     dismissible = true,
@@ -145,7 +148,7 @@
   <div class="fp-scrim backdrop" role="presentation" onmousedown={onScrimMousedown}>
     <div
       bind:this={dialog}
-      class={["fp-dialog", wide && "fp-dialog--wide", xwide && "fp-dialog--xwide"]}
+      class={["fp-dialog", wide && "fp-dialog--wide", xwide && "fp-dialog--xwide", full && "fp-dialog--full"]}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -190,6 +193,9 @@
   }
   .fp-dialog.fp-dialog--xwide {
     max-width: 760px;
+  }
+  .fp-dialog.fp-dialog--full {
+    max-width: min(1180px, 100%);
   }
   /* On short windows the content scrolls and the buttons stay in reach at the foot of the dialog.
      The negative margins cancel the dialog padding, so nothing moves when it all fits. */

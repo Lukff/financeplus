@@ -18,3 +18,8 @@ body {
 :root {
   --page-pad: var(--space-8);
 }
+
+/* "Largura total" (Configurações, Ctrl+Shift+L): the page column uses the whole window. */
+:root[data-width="full"] .fp-page {
+  max-width: none;
+}

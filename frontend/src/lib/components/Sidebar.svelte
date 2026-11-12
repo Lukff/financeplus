@@ -56,8 +56,6 @@
     </button>
   {/if}
 
-  <SyncChip rail={collapsed} />
-
   {#if collapsed}
     <IconButton icon={Plus} variant="soft" label={m.action_new_entry()} shortcut="N" onclick={onnew} />
   {:else}
@@ -70,11 +68,14 @@
     {/each}
   </div>
 
-  <!-- Seldom-used destinations sit apart, at the foot (Ctrl+5 and Ctrl+6 as well). -->
-  <div class="items foot">
-    {#each routes.filter((r) => r.foot) as route (route.id)}
-      {@render item(route)}
-    {/each}
+  <!-- The foot: the sync status, then the seldom-used destinations (Ctrl+5 and Ctrl+6 as well). -->
+  <div class="foot">
+    <SyncChip rail={collapsed} />
+    <div class="items">
+      {#each routes.filter((r) => r.foot) as route (route.id)}
+        {@render item(route)}
+      {/each}
+    </div>
   </div>
 
   <button
@@ -120,8 +121,14 @@
     gap: 4px;
     margin-top: var(--space-2);
   }
-  .items.foot {
+  .foot {
     margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .rail .foot {
+    align-items: center;
   }
   .rail {
     width: var(--size-rail);

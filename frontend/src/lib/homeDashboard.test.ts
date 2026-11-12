@@ -15,6 +15,9 @@ import {
   spendingWindow,
   toggleRow,
   upcomingLink,
+  mergeUpcoming,
+  type DueRow,
+  type UpcomingRow,
 } from "./homeDashboard";
 
 describe("cleanLayout", () => {
@@ -103,5 +106,51 @@ describe("links and cash warning", () => {
       lowestDate: "2026-11-20",
       lowestBalance: -3000,
     });
+  });
+});
+
+describe("mergeUpcoming", () => {
+  const due = (id: number, date: string, extra: Partial<DueRow> = {}): DueRow => ({
+    transactionId: id, date, description: `d${id}`, payee: "", amount: 1000, unknown: false, estimated: false, overdue: false, ...extra,
+  });
+  const up = (kind: "forecast" | "statement", date: string, extra: Partial<UpcomingRow> = {}): UpcomingRow => ({
+    kind, date, description: kind, amount: 500, estimated: false, flow: "expense", transactionId: 0, scheduleId: 0, accountId: 0, month: "", ...extra,
+  });
+
+  it.each([
+    {
+      name: "overdue first, then by date, statements included",
+      due: [due(1, "2026-11-20"), due(2, "2026-11-01", { overdue: true }), due(3, "2026-10-20", { overdue: true })],
+      upcoming: [up("statement", "2026-11-15", { accountId: 4, month: "2026-11" })],
+      limit: 5,
+      keys: ["f3", "f2", "s4-2026-11", "f1"],
+      overdue: 2,
+    },
+    {
+      name: "an entry in both lists counts once, and a farther forecast is added",
+      due: [due(1, "2026-11-20")],
+      upcoming: [up("forecast", "2026-11-20", { transactionId: 1 }), up("forecast", "2026-12-20", { transactionId: 9 })],
+      limit: 5,
+      keys: ["f1", "f9"],
+      overdue: 0,
+    },
+    {
+      name: "the limit cuts the rows but not the overdue count",
+      due: [due(1, "2026-10-01", { overdue: true }), due(2, "2026-10-02", { overdue: true }), due(3, "2026-11-20")],
+      upcoming: [],
+      limit: 1,
+      keys: ["f1"],
+      overdue: 2,
+    },
+    { name: "nothing", due: [], upcoming: [], limit: 5, keys: [], overdue: 0 },
+  ])("$name", ({ due: d, upcoming, limit, keys, overdue }) => {
+    const out = mergeUpcoming(d, upcoming, limit);
+    expect(out.rows.map((r) => r.key)).toEqual(keys);
+    expect(out.overdueCount).toBe(overdue);
+  });
+
+  it("names a scheduled entry by its payee and keeps unknown amounts", () => {
+    const out = mergeUpcoming([due(1, "2026-11-20", { payee: "Locadora", unknown: true, amount: 0 })], [], 5);
+    expect(out.rows[0]).toMatchObject({ description: "Locadora", unknown: true, link: "/planejar" });
   });
 });

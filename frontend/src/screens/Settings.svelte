@@ -2,12 +2,19 @@
   import { m } from "$lib/paraglide/messages";
   import { theme } from "$lib/theme.svelte";
   import { THEME_PREFERENCES, type ThemePreference } from "$lib/theme";
+  import { contentWidth } from "$lib/contentWidth.svelte";
+  import { CONTENT_WIDTHS, type ContentWidth } from "$lib/contentWidth";
   import BackupList from "./BackupList.svelte";
 
   const labels: Record<ThemePreference, () => string> = {
     light: () => m.settings_theme_light(),
     dark: () => m.settings_theme_dark(),
     system: () => m.settings_theme_system(),
+  };
+
+  const widthLabels: Record<ContentWidth, () => string> = {
+    centered: () => m.settings_width_centered(),
+    full: () => m.settings_width_full(),
   };
 </script>
 
@@ -23,6 +30,20 @@
       {#each THEME_PREFERENCES as option (option)}
         <button type="button" aria-pressed={theme.preference === option} onclick={() => theme.set(option)}>
           {labels[option]()}
+        </button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="fp-card block" data-testid="settings-width">
+    <div class="head">
+      <h2 class="text-title-3" id="width-title">{m.settings_width_title()}</h2>
+      <p class="hint">{m.settings_width_hint()}</p>
+    </div>
+    <div class="fp-segment choice" role="group" aria-labelledby="width-title">
+      {#each CONTENT_WIDTHS as option (option)}
+        <button type="button" aria-pressed={contentWidth.width === option} onclick={() => contentWidth.set(option)}>
+          {widthLabels[option]()}
         </button>
       {/each}
     </div>

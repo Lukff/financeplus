@@ -4,22 +4,27 @@
 export interface KeySpec {
   ctrl: boolean;
   alt: boolean;
+  /** Required only when the spec says "shift+": other specs ignore Shift ("?" already implies it). */
+  shift: boolean;
   key: string;
 }
 
 export function parseSpec(spec: string): KeySpec {
   const parts = spec.toLowerCase().split("+");
   const key = parts.pop() ?? "";
-  return { ctrl: parts.includes("ctrl"), alt: parts.includes("alt"), key };
+  return { ctrl: parts.includes("ctrl"), alt: parts.includes("alt"), shift: parts.includes("shift"), key };
 }
 
 /**
  * Whether a keydown matches the spec. Cmd counts as Ctrl so shortcuts work on macOS.
- * Shift is not compared: "?" already implies it, and no shortcut distinguishes Shift.
+ * Shift is only required when the spec asks for it ("ctrl+shift+l"): "?" already implies it.
  */
-export function matches(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">, spec: KeySpec): boolean {
+export function matches(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey"> & { shiftKey?: boolean }, spec: KeySpec): boolean {
   return (
-    (event.ctrlKey || event.metaKey) === spec.ctrl && event.altKey === spec.alt && event.key.toLowerCase() === spec.key
+    (event.ctrlKey || event.metaKey) === spec.ctrl &&
+    event.altKey === spec.alt &&
+    (!spec.shift || !!event.shiftKey) &&
+    event.key.toLowerCase() === spec.key
   );
 }
 

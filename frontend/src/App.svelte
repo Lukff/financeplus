@@ -17,6 +17,7 @@
   import { budgetAlerts } from "$lib/budgetAlerts.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { initTheme } from "$lib/theme.svelte";
+  import { contentWidth, initContentWidth } from "$lib/contentWidth.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import CloseGuardDialog from "./screens/CloseGuardDialog.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
@@ -44,6 +45,7 @@
   let helpOpen = $state(false);
 
   $effect(initTheme);
+  $effect(initContentWidth);
   $effect(() => router.listen());
   $effect(() => shortcuts.listen());
   $effect(() => {
@@ -121,6 +123,12 @@
         group: "general",
         label: () => m.shortcut_toggle_sidebar(),
         run: inLedger(() => sidebar.toggle()),
+      }),
+      shortcuts.register({
+        keys: "ctrl+shift+l",
+        group: "general",
+        label: () => m.shortcut_toggle_width(),
+        run: inLedger(() => contentWidth.toggle()),
       }),
       shortcuts.register({
         keys: "n",

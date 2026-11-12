@@ -1,25 +1,33 @@
 <script lang="ts">
-  // "Próximas contas" on the Home: the next 5 bills with a known amount, scheduled ones and card
-  // statement due dates, soonest first.
+  // "Próximas contas" on the Home: overdue entries first ("Atrasada", with a count), then scheduled
+  // entries (known, estimated or still to be defined) and card statement due dates, up to 5 rows.
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
-  import { HomeService } from "$bindings";
+  import { HomeService, ScheduleService } from "$bindings";
   import { CardLoader } from "$lib/cardLoader.svelte";
   import { formatBRL, formatDate } from "$lib/format";
-  import { upcomingKey, upcomingLink, type UpcomingRow } from "$lib/homeDashboard";
+  import { mergeUpcoming, type DueRow, type UpcomingMerge, type UpcomingRow } from "$lib/homeDashboard";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import HomeCard from "./HomeCard.svelte";
 
   const LIMIT = 5;
-  const loader = new CardLoader<UpcomingRow[]>();
+  const MAX_ROWS = 20; // bills asked for before the merge picks the first 5
+  const DUE_DAYS = 30;
+  const loader = new CardLoader<UpcomingMerge>();
 
   $effect(() => {
     void quickEntry.saved;
-    loader.run(async () => ((await HomeService.Upcoming(LIMIT)) ?? []) as UpcomingRow[]);
+    loader.run(async () => {
+      // The bills (statements, known amounts, 90 days) and what is scheduled or overdue (30 days)
+      // are two lists; the second failing only leaves its entries out.
+      const [upcoming, due] = await Promise.all([HomeService.Upcoming(MAX_ROWS), ScheduleService.Due(DUE_DAYS).catch(() => [])]);
+      return mergeUpcoming((due ?? []) as DueRow[], (upcoming ?? []) as UpcomingRow[], LIMIT);
+    });
   });
 
-  const rows = $derived(loader.data ?? []);
+  const rows = $derived(loader.data?.rows ?? []);
+  const overdueCount = $derived(loader.data?.overdueCount ?? 0);
 </script>
 
 <HomeCard
@@ -33,15 +41,27 @@
   {#if rows.length === 0}
     <EmptyState icon={CalendarClock} tone="neutral" title={m.home_dash_upcoming_empty_title()} text={m.home_dash_upcoming_empty_text()} />
   {:else}
+    {#if overdueCount > 0}
+      <p class="count" data-testid="home-overdue">
+        {overdueCount === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueCount) })}
+      </p>
+    {/if}
     <ul class="next">
-      {#each rows as row (upcomingKey(row))}
-        <li data-testid="home-upcoming-row" data-kind={row.kind}>
+      {#each rows as row (row.key)}
+        <li data-testid="home-upcoming-row" data-kind={row.kind} data-overdue={row.overdue}>
           <span class="fp-tnum date">{formatDate(row.date)}</span>
           <span class="what">
-            <a class="link" href={`#${upcomingLink(row)}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</a>
-            {#if row.estimated}<small class="fp-muted">{m.home_dash_upcoming_estimated()}</small>{/if}
+            <span>
+              <a class="link" href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</a>
+              {#if row.overdue}<span class="fp-badge fp-badge--negative" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</span>{/if}
+            </span>
+            {#if row.estimated && !row.unknown}<small class="fp-muted">{m.home_dash_upcoming_estimated()}</small>{/if}
           </span>
-          <span class="fp-num fp-amount">{formatBRL(row.amount)}</span>
+          {#if row.unknown}
+            <span class="fp-muted unknown">{m.sched_amount_unknown()}</span>
+          {:else}
+            <span class="fp-num fp-amount">{row.estimated ? "~ " : ""}{formatBRL(row.amount)}</span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -63,6 +83,14 @@
     gap: var(--space-3);
     align-items: baseline;
     padding: 4px 0;
+  }
+  .count {
+    margin: 0;
+    font-weight: 700;
+  }
+  .unknown {
+    font-size: 13px;
+    text-align: right;
   }
   .what {
     display: flex;

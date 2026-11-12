@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import ChartColumn from "@lucide/svelte/icons/chart-column";
+  import Maximize2 from "@lucide/svelte/icons/maximize-2";
   import Table from "@lucide/svelte/icons/table";
   import { m } from "$lib/paraglide/messages";
   import Button from "$lib/components/Button.svelte";
+  import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import IconButton from "$lib/components/IconButton.svelte";
   import ChartTable from "./ChartTable.svelte";
   import type { ChartSeries, ChartTable as ChartTableData } from "./chartData";
 
@@ -30,6 +33,8 @@
   let { title, period, table, legend = [], loading = false, empty = false, emptyTitle, emptyText, onselect, children }: Props = $props();
 
   let showTable = $state(false);
+  /** The chart opened full width in a dialog, with its table below. */
+  let expanded = $state(false);
   const titleId = $props.id();
   const canToggle = $derived(!loading && !empty);
 </script>
@@ -41,9 +46,12 @@
       {#if period}<span class="fp-card-label">{period}</span>{/if}
     </div>
     {#if canToggle}
-      <Button variant="quiet" size="sm" icon={showTable ? ChartColumn : Table} aria-pressed={showTable} onclick={() => (showTable = !showTable)}>
-        {showTable ? m.chart_view_chart() : m.chart_view_table()}
-      </Button>
+      <div class="tools">
+        <Button variant="quiet" size="sm" icon={showTable ? ChartColumn : Table} aria-pressed={showTable} onclick={() => (showTable = !showTable)}>
+          {showTable ? m.chart_view_chart() : m.chart_view_table()}
+        </Button>
+        <IconButton icon={Maximize2} size="sm" label={m.chart_expand()} data-testid="chart-expand" onclick={() => (expanded = true)} />
+      </div>
     {/if}
   </header>
 
@@ -70,7 +78,34 @@
   {/if}
 </section>
 
+<Dialog bind:open={expanded} title={title} full>
+  <div class="expanded" data-testid="chart-expanded">
+    {#if period}<span class="fp-card-label">{period}</span>{/if}
+    {@render children()}
+    {#if legend.length}
+      <ul class="legend" aria-label={m.chart_legend()}>
+        {#each legend as item (item.key)}
+          <li><span class="swatch" style:background={item.color} aria-hidden="true"></span>{item.label}</li>
+        {/each}
+      </ul>
+    {/if}
+    <ChartTable {table} label={title} {onselect} />
+  </div>
+</Dialog>
+
 <style>
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: 0 0 auto;
+  }
+  .expanded {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
   .card {
     display: flex;
     flex-direction: column;

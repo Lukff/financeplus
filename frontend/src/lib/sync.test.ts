@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SYNC_STATES, chipFor } from "./sync";
+import { SYNC_STATES, canSendFrom, chipFor } from "./sync";
 
 describe("chipFor", () => {
   it("shows no chip while sync is off or the state is unknown", () => {
@@ -33,5 +33,19 @@ describe("chipFor", () => {
       expect(chip!.hint().length, state).toBeGreaterThan(10);
       expect(chip!.badge, state).toMatch(/^fp-badge( fp-badge--(positive|negative|warning|info|accent))?$/);
     }
+  });
+});
+
+describe("canSendFrom", () => {
+  it.each([
+    ["local_changes", true],
+    ["not_sent", true],
+    ["in_sync", false],
+    ["remote_changed", false],
+    ["both_changed", false],
+    ["off", false],
+    [undefined, false],
+  ])("%s -> %s", (state, expected) => {
+    expect(canSendFrom(state)).toBe(expected);
   });
 });

@@ -214,8 +214,8 @@ test("what was not realized turns overdue, and the Home shows the next ones and 
     (window as unknown as { __mockToday: string }).__mockToday = "2026-05-12";
   });
   await goTo(page, "Início");
-  await expect(page.getByTestId("home-overdue")).toContainText("2 atrasados");
-  await expect(page.getByTestId("home-due-row").first()).toContainText("Atrasado");
+  await expect(page.getByTestId("home-overdue")).toContainText("2 contas atrasadas");
+  await expect(page.getByTestId("home-upcoming-row").first()).toContainText("Atrasada");
 
   await goTo(page, "Agendados");
   await expect(page.getByTestId("overdue-badge")).toHaveCount(2);

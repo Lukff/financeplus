@@ -10,6 +10,13 @@ const ev = (key: string, mods: { ctrlKey?: boolean; metaKey?: boolean; altKey?: 
 });
 
 describe("matches", () => {
+  it("requires Shift only when the spec has it", () => {
+    const spec = parseSpec("ctrl+shift+l");
+    expect(matches({ ...ev("L", { ctrlKey: true }), shiftKey: true }, spec)).toBe(true);
+    expect(matches(ev("l", { ctrlKey: true }), spec)).toBe(false);
+    expect(matches({ ...ev("b", { ctrlKey: true }), shiftKey: true }, parseSpec("ctrl+b"))).toBe(true);
+  });
+
   it("matches a ctrl chord, case-insensitively", () => {
     expect(matches(ev("b", { ctrlKey: true }), parseSpec("ctrl+b"))).toBe(true);
     expect(matches(ev("B", { ctrlKey: true }), parseSpec("ctrl+b"))).toBe(true);

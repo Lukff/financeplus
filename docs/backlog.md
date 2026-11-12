@@ -1059,17 +1059,17 @@ acceptance criteria did not already add them:
 ### UX1-S18: Follow-ups from the user's review of 12/11/2026 (to detail before starting)
 
 Observed by the user in the real window; each needs a design decision first (proposal, then confirm):
-- [ ] **"Alterações não enviadas" is in a bad place:** the sync status sits under the livro button at the
+- [x] **"Alterações não enviadas" is in a bad place:** the sync status sits under the livro button at the
   top of the sidebar, small and easy to miss or misread. Decide where the sync state lives (sidebar foot next
   to "Recolher", a `SyncStatus` chip in the page header, or the livro menu) and what it says and links to.
-- [ ] **Expand charts:** let a chart open larger (a full-width or dialog view, with the table) from Início
+- [x] **Expand charts:** let a chart open larger (a full-width or dialog view, with the table) from Início
   and Relatórios cards. Decide the gesture (button in the card header, click on the title) and whether the
   expanded view keeps the filters.
 - [x] **A subtler "Recolher":** the collapse control at the sidebar foot uses text and weight it does not need.
   Proposal: an icon-only button (Lucide `panel-left-close` / `panel-left-open`) with `aria-label`, a tooltip
   and the Ctrl+B hint, aligned with the foot items; check the rail. *Done 12/11/2026:* icon-only in both forms, name and Ctrl+B in the tooltip; Pomar SidebarItem updated (version 1794504555-4efa).
 
-- [ ] **Início: "Próximas contas" and the upcoming schedules overlap:** the user sees two Início blocks that
+- [x] **Início: "Próximas contas" and the upcoming schedules overlap:** the user sees two Início blocks that
   seem to do the same thing (upcoming bills and upcoming scheduled entries). Check what each shows and where
   each links; propose one block (or a clear split, e.g. bills to pay vs. income expected) and update the
   home layout (`home_layout`) without losing a card the user placed.
@@ -1080,7 +1080,7 @@ Observed by the user in the real window; each needs a design decision first (pro
   a card register follow the liability reading (a future installment reads "−R$ 300,00" in ink, not
   "R$ 300,00" unsigned). *Done 12/11/2026:* rows keep only a screen-reader "Previsto"; card forecasts read "−R$".
 
-- [ ] **Layout width toggle:** the content is capped at `size-content` and centered on wider windows (done
+- [x] **Layout width toggle:** the content is capped at `size-content` and centered on wider windows (done
   12/11/2026); add a preference to switch between "centralizado" and "largura total" (content to the edges, to
   use a wide screen), stored per machine like the theme, in Configurações and maybe as a header button.
 
@@ -1097,6 +1097,12 @@ Observed by the user in the real window; each needs a design decision first (pro
   chart full width in a large dialog with the table below; Esc closes. Início and Relatórios.
 - *Width toggle:* "Largura do conteúdo: Centralizado · Largura total" in Configurações, stored per machine like
   the theme, plus a keyboard shortcut listed in the shortcuts dialog.
+**Shipped 12/11/2026:** `mergeUpcoming` (`frontend/src/lib/homeDashboard.ts`) feeds one "Próximas contas" card
+from `HomeService.Upcoming` and `ScheduleService.Due` (overdue first, a count line, up to 5 rows); the
+`SyncChip` sits at the sidebar foot with "Enviar" (to the Sincronização screen, where the passphrase dialog
+lives) and a dot in the rail; every `ChartCard` has "Expandir gráfico" opening a full-size `Dialog` with
+chart, legend and table (the Início spending card is a `BarList` and has no expand); "Largura do conteúdo"
+in Configurações (`contentWidth.svelte.ts`, `data-width` on `<html>`, per machine) with Ctrl+Shift+L.
 
 ### UX1 definition of done
 

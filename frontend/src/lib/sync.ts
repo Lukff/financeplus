@@ -44,3 +44,8 @@ export function chipFor(state: string | undefined | null): SyncChip | null {
   if (!state || state === "off") return null;
   return Object.hasOwn(chips, state) ? chips[state as keyof typeof chips] : null;
 }
+
+/** States where the sidebar chip offers "Enviar": there is something on this computer the folder does not have. */
+export const SENDABLE_STATES: readonly string[] = ["local_changes", "not_sent"];
+
+export const canSendFrom = (state: string | undefined | null): boolean => !!state && SENDABLE_STATES.includes(state);
