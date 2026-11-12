@@ -1068,6 +1068,10 @@ Observed by the user in the real window; each needs a design decision first (pro
 - [ ] **A subtler "Recolher":** the collapse control at the sidebar foot uses text and weight it does not need.
   Proposal: an icon-only button (Lucide `panel-left-close` / `panel-left-open`) with `aria-label`, a tooltip
   and the Ctrl+B hint, aligned with the foot items; check the rail.
+- [ ] **Início: "Próximas contas" and the upcoming schedules overlap:** the user sees two Início blocks that
+  seem to do the same thing (upcoming bills and upcoming scheduled entries). Check what each shows and where
+  each links; propose one block (or a clear split, e.g. bills to pay vs. income expected) and update the
+  home layout (`home_layout`) without losing a card the user placed.
 - [ ] **Layout width toggle:** the content is capped at `size-content` and centered on wider windows (done
   12/11/2026); add a preference to switch between "centralizado" and "largura total" (content to the edges, to
   use a wide screen), stored per machine like the theme, in Configurações and maybe as a header button.
