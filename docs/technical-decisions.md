@@ -408,6 +408,16 @@ docs/
 - The mocks are a second implementation of the rules: they are for UI flows only. The Go tests stay
   the authority; a smoke suite against a real `wails3 dev` build can be added later.
 
+### Personal preferences live in the ledger *(Decided 12/11/2026)*
+
+A ledger works as a person's profile. Personal preferences are stored in the ledger (`meta`), so they
+follow the profile to every machine through sync: theme, content width, keyboard shortcuts, the Home
+layout (already there), and remembered choices such as the last kind of quick entry or the account that
+pays a card. What depends on the machine stays on the machine (`localStorage` or `internal/config`): the
+sidebar collapsed or expanded, window size, sync folder and per-machine sync state. The ledger picker runs
+before any ledger is open, so it uses the theme last used on this machine. Writing a preference counts
+as a change of the ledger only when the value really changes (as the Home layout does).
+
 ## Data model
 
 ### Money and dates *(Proposed)*
@@ -1528,3 +1538,4 @@ daily backups in M3.
 | 12/11/2026 | **E2E seed (T11).** A Playwright test can start with accounts, tags and entries already in the mock bindings: `openLedger(page, { accounts: [{ name, kind?, opening? }], tags: [{ name, parent? }], entries: [{ amount, description, tags?, account?, date? }] })` in `frontend/e2e/helpers.ts` sets `window.__mockSeed` with `page.addInitScript`, and `LedgerService.Open` in the mock (`frontend/src/mocks/seed.ts`, called from `mocks/services.ts`) applies it once through the same service methods the dialogs call (so balance, one-tag-per-tree and name rules hold). It exists only in mock mode: `seed.ts` is reached only from the mock services, which the build aliases in when `VITE_MOCK_BINDINGS=1`, so the production bundle never contains it. Amounts are centavos; entries default to expenses dated today from the first seeded account. **Use the seed for the setup** of a test (the ledger the test needs); **go through the UI** when the subject of the test is the creation itself (new account, opening balance at creation, tag dialog, quick entry) or the reaction to a change made mid-test. A ledger opened with a seed lands on Início, not on Contas. `newTag` and `spend` (UI versions) are in `e2e/helpers.ts`. Specs that mix state with the seed must not reload the page expecting data to survive (the mock is in memory; the seed is applied again on the next open). |
 | 12/11/2026 | **E2E runs against a mock build served by `vite preview`.** `playwright.config.ts` builds the frontend with `VITE_MOCK_BINDINGS=1` into `frontend/.e2e-dist` (git-ignored) and serves it with `vite preview --strictPort --port $E2E_PORT` (default 9247), instead of the Vite dev server (about 28 requests per page instead of 422). `E2E_DEV=1` runs the dev server instead, for debugging with HMR. Workers default to 4 (`PW_WORKERS` overrides; 6 and 8 measured about the same, with one flaky failure at 6). Dev-only assumptions removed: the `/dev/componentes` page is gated by `import.meta.env.DEV \|\| __MOCK_BINDINGS__` (absent from the production build), and specs reach the mock services through `window.__mocks`, installed by `src/mocks/services.ts` (mock builds only) instead of `import("/src/mocks/services.ts")`. A production build contains no mock code (checked: no `__mockSeed`, `__mocks` or `/dev/componentes`). | Done |
 | 12/11/2026 | **Vitest browser mode for component tests (T10, T12).** New devDependencies `@vitest/browser-playwright` and `vitest-browser-svelte`, with `vitest` all pinned to 5.0.5; `frontend/vitest.config.ts` now holds two projects (`unit`, `components`); the rule for where a test belongs (Node, browser mode, E2E) is in *Testing*; `currentValueLabel` moved from `ReportsNetWorth.svelte` to `lib/netWorth.ts` so Node tests cover it. No behavior change in the app. |
+| 12/11/2026 | **Personal preferences live in the ledger.** The ledger is the person's profile: theme, content width, shortcuts, Home layout and remembered choices are stored in its `meta` and travel with sync; the sidebar state, window size and sync settings stay per machine. Today theme, content width and the remembered choices are still in `localStorage` (to move: T13). |

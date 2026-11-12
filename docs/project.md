@@ -298,6 +298,9 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 - ~~Sample statement files for M2~~: resolved on 22/10/2026 for Nubank OFX (anonymized account
   and card fixtures in `testdata/importers/ofx/`). Mercado Pago and Santander samples are only
   needed if source-specific importers are brought back after M2.
+- **Rename "livro" to something friendlier (12/11/2026):** a ledger works as a person's profile (it holds
+  their accounts and their preferences). Decide whether the UI should call it "perfil" or another word,
+  and update the Pomar vocabulary with it.
 - **Importing history from GnuCash:** not planned. Decide whether a one-time import is worth it.
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).

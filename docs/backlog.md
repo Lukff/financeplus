@@ -1168,6 +1168,13 @@ and one list screen in the real window.
   that follow the sync state, charts, reports keyboard, budgets month control). Candidates for a later wave:
   `BudgetProgress` states and the month control, if they become components that take plain props.
 
+- **T13: Move personal preferences into the ledger (requested 12/11/2026; to be detailed before it starts).**
+  Per the decision in `technical-decisions.md` (Personal preferences live in the ledger): move theme,
+  content width and the remembered choices (last quick-entry kind, account that pays a card) from
+  `localStorage` to the ledger's `meta`, with a one-time copy of the current machine values into the open
+  ledger; the ledger picker keeps the last theme used on the machine; the sidebar state stays per machine.
+  The customizable shortcuts idea (below) stores its keys in the ledger too.
+
 ---
 
 ## Ideas (not committed)
@@ -1178,7 +1185,7 @@ and one list screen in the real window.
   (follow-up of UX1-S16). The user asked for it on 12/11/2026, together with the next item.
 - Customizable shortcuts in Configurações (requested 12/11/2026): change the key of each global shortcut
   (N, G/R/T/C, I, Ctrl+1…6, Ctrl+B, ?…). To decide: which shortcuts can change, conflict handling, reset to
-  default, and where it is stored (per machine, like the content width). The shortcut registry that already
+  default; stored in the ledger, like every personal preference (T13). The shortcut registry that already
   feeds the sidebar and the shortcuts list would be the single source.
 - One-time import of history from GnuCash.
 - Envelope / zero-based budgets with rollover.
