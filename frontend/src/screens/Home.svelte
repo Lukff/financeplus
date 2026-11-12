@@ -5,6 +5,7 @@
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import Download from "@lucide/svelte/icons/download";
   import Wallet from "@lucide/svelte/icons/wallet";
   import { HomeService, ScheduleService } from "$bindings";
   import type { DueView, HomeAccountView, HomeSummaryView } from "$bindings";
@@ -14,6 +15,8 @@
   import { hasNoAccounts, resultTone, untaggedAccount, untaggedLink } from "$lib/home";
   import { cleanLayout, defaultLayout } from "$lib/homeDashboard";
   import { m } from "$lib/paraglide/messages";
+  import { importPath } from "$lib/importing";
+  import { reviewState } from "$lib/review.svelte";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
   import { reviewPath } from "$lib/review";
@@ -59,6 +62,11 @@
   });
 
   const tone = $derived(summary ? resultTone(summary.result) : "flat");
+  // A livro that has accounts but nothing in them yet: the first thing to do is bring a statement.
+  const emptyLedger = $derived(
+    !!summary && !hasNoAccounts(summary) && [...(summary.assets ?? []), ...(summary.liabilities ?? [])].every((a) => a.balance === 0) &&
+      summary.income === 0 && summary.expenses === 0 && summary.untaggedCount === 0,
+  );
   const untaggedHref = $derived(summary ? untaggedLink(summary) : null);
   const untaggedAcc = $derived(summary ? untaggedAccount(summary) : undefined);
 </script>
@@ -78,6 +86,23 @@
       />
     </div>
   {:else if summary}
+    {#if reviewState.count > 0}
+      <div class="fp-strip fp-strip--warning" role="note" data-testid="home-queue-strip">
+        <span class="fp-badge fp-badge--warning">{m.home_queue_badge()}</span>
+        <span class="grow">{reviewState.count === 1 ? m.home_queue_one() : m.home_queue_many({ count: formatCount(reviewState.count) })}</span>
+        <a class="fp-btn fp-btn--secondary fp-btn--sm" href={`#${reviewPath()}`}>{m.home_queue_action()}</a>
+      </div>
+    {/if}
+    {#if emptyLedger}
+      <div class="fp-card start" data-testid="home-start">
+        <h2 class="fp-card-title">{m.home_start_title()}</h2>
+        <p class="fp-muted">{m.home_start_text()}</p>
+        <div class="fp-row">
+          <Button variant="primary" size="sm" icon={Download} onclick={() => router.go(importPath())}>{m.home_start_import()}</Button>
+          <Button variant="ghost" size="sm" onclick={() => quickEntry.show()}>{m.home_start_manual()}</Button>
+        </div>
+      </div>
+    {/if}
     {#snippet accountList(title: string, items: HomeAccountView[], total: number, emptyText: string)}
       <div class="fp-card list-card">
         <h2 class="fp-card-title">{title}</h2>
@@ -233,6 +258,18 @@
 <HomeCustomizeDialog bind:open={customizeOpen} {layout} onsaved={(ids) => (layout = cleanLayout(ids))} />
 
 <style>
+  .grow {
+    flex: 1;
+  }
+  .start {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+  }
+  .start p {
+    margin: 0;
+  }
   .next {
     list-style: none;
     margin: 0;

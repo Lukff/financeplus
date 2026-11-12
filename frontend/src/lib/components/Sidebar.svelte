@@ -70,7 +70,7 @@
     {/each}
   </div>
 
-  <!-- Seldom-used destinations sit apart, at the foot (Ctrl+6 and Ctrl+7 as well). -->
+  <!-- Seldom-used destinations sit apart, at the foot (Ctrl+5 and Ctrl+6 as well). -->
   <div class="items foot">
     {#each routes.filter((r) => r.foot) as route (route.id)}
       {@render item(route)}

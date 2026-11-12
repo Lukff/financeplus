@@ -609,3 +609,14 @@ export function newPlansFor(
     .filter(({ index }) => actions[index] === "create" && !isTransfer(counterparts, index) && !forecasts[index] && choices[index])
     .map(({ index }) => index);
 }
+
+/** The importer's address, optionally with the account that is already chosen (`?conta=3`). */
+export function importPath(accountId = 0): string {
+  return accountId > 0 ? `/importar?conta=${accountId}` : "/importar";
+}
+
+/** The account the importer was opened for (0: none). Only meaningful on the "Importar" tab. */
+export function importAccountFromPath(path: string): number {
+  const value = new URLSearchParams(path.split("?")[1] ?? "").get("conta");
+  return value !== null && /^[0-9]+$/.test(value) ? Number(value) : 0;
+}

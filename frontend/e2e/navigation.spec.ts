@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
 // UX1-S14: Planejar and Organizar are two sidebar items with flat tabs; the old paths redirect.
+// UX1-S15: Importar left the sidebar: six destinations, Ctrl+1…6, the importer opens from Contas (see import-doors.spec.ts).
 
 const hash = (page: import("@playwright/test").Page) => page.evaluate(() => window.location.hash);
 const open = (page: import("@playwright/test").Page, to: string) => page.evaluate((h) => (window.location.hash = h), to);
@@ -10,9 +11,9 @@ test.beforeEach(async ({ page }) => {
   await openLedger(page);
 });
 
-test("the sidebar has seven destinations, with Organizar and Configurações at the foot", async ({ page }) => {
+test("the sidebar has six destinations, with Organizar and Configurações at the foot", async ({ page }) => {
   const names = await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link").allInnerTexts();
-  expect(names.map((n) => n.replace(/\s*\d+$/, "").trim())).toEqual(["Início", "Contas", "Importar", "Planejar", "Relatórios", "Organizar", "Configurações"]);
+  expect(names.map((n) => n.replace(/\s*\d+$/, "").trim())).toEqual(["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]);
 });
 
 test("Planejar has the tabs Contas fixas, Orçamento and Sugestões, each with its own address", async ({ page }) => {
@@ -77,26 +78,29 @@ test("the import review keeps a link to Regras", async ({ page }) => {
   await expect.poll(() => hash(page)).toBe("#/organizar?aba=regras");
 });
 
-test("Ctrl+1 to Ctrl+7 follow the sidebar order", async ({ page }) => {
-  const expected = ["#/inicio", "#/contas", "#/importar", "#/planejar", "#/relatorios", "#/organizar", "#/configuracoes"];
+test("Ctrl+1 to Ctrl+6 follow the sidebar order", async ({ page }) => {
+  const expected = ["#/inicio", "#/contas", "#/planejar", "#/relatorios", "#/organizar", "#/configuracoes"];
   for (const [i, path] of expected.entries()) {
     await page.keyboard.press(`Control+${i + 1}`);
     await expect.poll(() => hash(page).then((h) => h.split("?")[0])).toBe(path);
   }
 });
 
-test("the shortcuts dialog lists the seven screens", async ({ page }) => {
+test("the shortcuts dialog lists the six screens and the importer's I", async ({ page }) => {
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog", { name: "Atalhos do teclado" });
-  for (const screen of ["Início", "Contas", "Importar", "Planejar", "Relatórios", "Organizar", "Configurações"]) {
+  await expect(dialog.getByText("Ir para Importar", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Importar extrato", { exact: true })).toBeVisible();
+  await expect(dialog.locator("li", { hasText: "Importar extrato" }).locator("kbd")).toHaveText("I");
+  for (const screen of ["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]) {
     await expect(dialog.getByText(`Ir para ${screen}`, { exact: true })).toBeVisible();
   }
 });
 
-test("the collapsed rail keeps the seven destinations", async ({ page }) => {
+test("the collapsed rail keeps the six destinations", async ({ page }) => {
   await page.keyboard.press("Control+b");
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
-  await expect(nav.getByRole("link")).toHaveCount(7);
+  await expect(nav.getByRole("link")).toHaveCount(6);
   await nav.getByRole("link", { name: "Organizar" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Organizar" })).toBeVisible();
 });

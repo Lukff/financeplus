@@ -987,14 +987,16 @@ button). The four doors below are proposals.
   (Importar, A revisar (n), Histórico); Regras moved to Organizar (UX1-S14).
 
 **Acceptance criteria:**
-- [ ] Doors 1 to 3 and the shortcut work; door 4 works in the real window or is dropped with a note
+- [x] Doors 1 to 3 and the shortcut work; door 4 works in the real window or is dropped with a note
   in the progress log (it is not needed to close the story).
-- [ ] The importer receives the account from the register and from the drop; without one it behaves
+- [x] The importer receives the account from the register and from the drop; without one it behaves
   as today.
-- [ ] The queue count agrees between the account row, the sidebar badge, the Início strip and the "A
+- [x] The queue count agrees between the account row, the sidebar badge, the Início strip and the "A
   revisar" tab.
-- [ ] The screen keeps the existing import specs passing (they now start from Contas).
-- [ ] Shortcuts dialog and Pomar updated; checked in the rail (collapsed) mode.
+- [x] The screen keeps the existing import specs passing (they now start from Contas).
+- [ ] Shortcuts dialog updated (done); Pomar left to UX1-S17; rail mode only shows a dot (not checked by eye).
+
+**Shipped 12/11/2026:** six destinations and Ctrl+1…6; `/importar` hidden, titled "Importar extrato", with a back arrow at the end of the title row (as in the register) and Contas marked; door 1 button with `I` and "n a revisar" per account (from `ReviewService.List` per account; tab, sidebar badge and Início strip from `ReviewService.Count`, all through `reviewState`); door 2 `/importar?conta=id`; door 3 strip and an empty-livro invitation (heuristic: accounts exist, all zero, nothing this month, no queue); door 4 overlay "Solte para importar" from any screen except the importer, with "Escolher depois" as default account, tested with synthetic drops only.
 
 **Depends on:** UX1-S14. **Out of scope:** changing how files are parsed or reviewed.
 

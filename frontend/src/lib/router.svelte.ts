@@ -13,12 +13,15 @@ function currentPath(): string {
 class Router {
   path = $state(currentPath());
 
+  /** The screen the importer was opened from (its back arrow returns there); Contas by default. */
+  origin = $state("/contas");
+
   /** The sidebar route for the current path, or undefined for screens outside the sidebar. */
   route = $derived<Route | undefined>(routeForPath(this.path));
 
   /** Starts listening to hash changes. Returns a cleanup. */
   listen(): () => void {
-    const update = () => (this.path = currentPath());
+    const update = () => this.arrive(currentPath());
     window.addEventListener("hashchange", update);
     update();
     return () => window.removeEventListener("hashchange", update);
@@ -27,7 +30,7 @@ class Router {
   go(path: string) {
     path = redirectPath(path);
     window.location.hash = path;
-    this.path = path; // now, not on the hashchange event: callers navigate and then keep working
+    this.arrive(path); // now, not on the hashchange event: callers navigate and then keep working
   }
 
   /** Like `go`, but replaces the history entry: for state kept in the query (filters), not for navigation. */
@@ -35,6 +38,13 @@ class Router {
     path = redirectPath(path);
     window.history.replaceState(null, "", `#${path}`);
     this.path = path;
+  }
+
+  /** Sets the path now, remembering where the importer was entered from (not moves inside it). */
+  private arrive(next: string) {
+    const importing = (p: string) => p.split("?")[0] === "/importar";
+    if (importing(next) && !importing(this.path)) this.origin = this.path;
+    this.path = next;
   }
 }
 

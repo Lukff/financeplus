@@ -23,13 +23,14 @@ export interface Route {
   layout: "wide" | "work";
   /** Sits at the foot of the sidebar, apart from the daily destinations. */
   foot?: boolean;
+  /** For a screen outside the sidebar: the item that stays marked while it is open. */
+  sidebar?: RouteId;
 }
 
-/** Sidebar order. Ctrl+1…7 follow it. */
+/** Sidebar order. Ctrl+1…6 follow it. */
 export const routes: readonly Route[] = [
   { id: "home", path: "/inicio", icon: House, label: () => m.nav_home(), layout: "wide" },
   { id: "accounts", path: "/contas", icon: Wallet, label: () => m.nav_accounts(), layout: "work" },
-  { id: "import", path: "/importar", icon: Download, label: () => m.nav_import(), layout: "work" },
   { id: "plan", path: "/planejar", icon: CalendarClock, label: () => m.nav_plan(), layout: "work" },
   { id: "reports", path: "/relatorios", icon: ChartColumn, label: () => m.nav_reports(), layout: "wide" },
   { id: "organize", path: "/organizar", icon: Tags, label: () => m.nav_organize(), layout: "work", foot: true },
@@ -38,6 +39,8 @@ export const routes: readonly Route[] = [
 
 /** Screens outside the sidebar (and its Ctrl+N shortcuts): reached from a chip or a link. */
 const hiddenRoutes: readonly Route[] = [
+  // Reached from Contas, an account's register, Início or a dropped file (UX1-S15); Contas stays marked.
+  { id: "import", path: "/importar", icon: Download, label: () => m.imp_title(), layout: "work", sidebar: "accounts" },
   { id: "sync", path: "/sincronizacao", icon: RefreshCw, label: () => m.sync_title(), layout: "wide" },
   { id: "sync", path: "/sincronizacao/escolher", icon: RefreshCw, label: () => m.sync_choice_title(), layout: "wide" },
 ];

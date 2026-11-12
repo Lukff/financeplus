@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import Download from "@lucide/svelte/icons/download";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Circle from "@lucide/svelte/icons/circle";
@@ -28,6 +29,7 @@
   import type { PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { asState, nextCleared, toggleNeedsConfirmation } from "$lib/reconcile";
+  import { importPath } from "$lib/importing";
   import { entryToForm, pagesFor, visibleRange, type AccountRef } from "$lib/register";
   import { amountToneClass, amountView, balanceKind } from "$lib/liability";
   import { allSelected, clampIndex, clickSelection, emptySelection, modsOf, selectAll, sumKnown, toggled, type SelectionState } from "$lib/selection";
@@ -636,6 +638,7 @@
         {#if canReconcile}
           <Button variant="secondary" icon={CircleCheck} onclick={() => (reconcileOpen = true)}>{m.reconcile_open()}</Button>
         {/if}
+        <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath(accountId))}>{m.imp_action()}</Button>
         <Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>
       {/if}
     </span>

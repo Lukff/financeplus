@@ -134,8 +134,8 @@ test("a tag with a budget cannot be deleted until the budget goes", async ({ pag
   await expect(page.getByText(/Essa tag tem 1 orçamentos/)).toBeVisible();
 });
 
-test("the screen works from the keyboard: Ctrl+4 opens Planejar and the dialog takes the amount first", async ({ page }) => {
-  await page.keyboard.press("Control+4");
+test("the screen works from the keyboard: Ctrl+3 opens Planejar and the dialog takes the amount first", async ({ page }) => {
+  await page.keyboard.press("Control+3");
   await page.getByRole("tab", { name: "Orçamento" }).click();
   await expect(page.getByRole("tab", { name: "Orçamento", selected: true })).toBeVisible();
   await page.getByRole("button", { name: "Novo orçamento" }).first().focus();

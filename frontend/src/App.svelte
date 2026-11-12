@@ -7,6 +7,8 @@
   import { closeGuard } from "$lib/closeGuard.svelte";
   import { isStatementsPath } from "$lib/cards";
   import { accountIdFromPath, registerLinkFromPath } from "$lib/register";
+  import { importPath } from "$lib/importing";
+  import { reviewState } from "$lib/review.svelte";
   import { routes, tabParam } from "$lib/routes";
   import { router } from "$lib/router.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
@@ -24,6 +26,7 @@
   import DevComponents from "./screens/DevComponents.svelte";
   import Home from "./screens/Home.svelte";
   import Import from "./screens/Import.svelte";
+  import ImportDrop from "./screens/ImportDrop.svelte";
   import LedgerPicker from "./screens/LedgerPicker.svelte";
   import Placeholder from "./screens/Placeholder.svelte";
   import QuickEntryDialog from "./screens/QuickEntryDialog.svelte";
@@ -74,6 +77,28 @@
     return () => window.removeEventListener("focus", onFocus);
   });
 
+  // The queue count behind the badge of Contas (and the strip on Início): kept in step with the
+  // screens, the ledger's writes and the window coming back into focus.
+  $effect(() => {
+    void router.path;
+    void quickEntry.saved;
+    if (ledgerState.current) reviewState.refresh().catch(() => {});
+  });
+  $effect(() => {
+    if (!ledgerState.current) return;
+    const onFocus = () => reviewState.refresh().catch(() => {});
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  });
+
+  // Dropping a file anywhere must never make the webview open it: the browser default is cancelled
+  // for every drag of files, on every screen and before a ledger is open. ImportDrop (door 4) and the
+  // importer's own drop zone decide what a drop means.
+  const hasFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
+  const keepFileOut = (event: DragEvent) => {
+    if (hasFiles(event)) event.preventDefault();
+  };
+
   // The window's close button: the Go shell hands the request over, and the app quits once the
   // user has decided what to do about unsent changes.
   $effect(() => onQuitRequested(() => void closeGuard.request(() => AppService.Quit())));
@@ -102,6 +127,13 @@
         group: "general",
         label: () => m.shortcut_new_entry(),
         run: inLedger(() => quickEntry.show()),
+      }),
+      shortcuts.register({
+        keys: "i",
+        group: "general",
+        label: () => m.shortcut_import(),
+        // From an account's register the importer opens with that account chosen.
+        run: inLedger(() => router.go(importPath(accountIdFromPath(router.path) ?? 0))),
       }),
       shortcuts.register({
         keys: "g",
@@ -149,6 +181,8 @@
   }
 </script>
 
+<svelte:window ondragover={keepFileOut} ondrop={keepFileOut} />
+
 {#if !ledgerState.ready}
   <!-- Waiting for the first answer from Go. -->
 {:else if !ledgerState.current}
@@ -157,9 +191,9 @@
   <div class="shell">
     <Sidebar
       collapsed={sidebar.collapsed}
-      current={route?.id}
+      current={route?.sidebar ?? route?.id}
       ledger={ledgerState.current}
-      pending={{ plan: budgetAlerts.over }}
+      pending={{ plan: budgetAlerts.over, accounts: reviewState.count }}
       onswitch={switchLedger}
       onnew={() => quickEntry.show()}
       ontoggle={() => sidebar.toggle()}
@@ -214,6 +248,7 @@
 {#if ledgerState.current}
   <QuickEntryDialog />
   <TransactionDetailsDialog />
+  <ImportDrop />
   <InstallmentPlanDialog />
 {/if}
 {#if ledgerState.current}

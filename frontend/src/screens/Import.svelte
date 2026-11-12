@@ -1,10 +1,13 @@
 <script lang="ts">
+  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { REVIEW_QUERY } from "$lib/review";
   import { reviewState } from "$lib/review.svelte";
   import { router } from "$lib/router.svelte";
-  import { batchIdFromPath } from "$lib/importing";
+  import { batchIdFromPath, importAccountFromPath } from "$lib/importing";
+  import { routeForPath } from "$lib/routes";
+  import IconButton from "$lib/components/IconButton.svelte";
   import ImportFlow from "./ImportFlow.svelte";
   import ImportHistory from "./ImportHistory.svelte";
   import Review from "./Review.svelte";
@@ -29,6 +32,11 @@
   });
 
   const batchId = $derived(batchIdFromPath(router.path));
+  // The account chosen by the door the user came through (an account's register, a dropped file).
+  const preferredAccountId = $derived(tab === "import" ? importAccountFromPath(router.path) : 0);
+  // Back goes to the screen the importer was opened from (Contas when it was a link or a typed address).
+  const origin = $derived(router.origin.split("?")[0] === "/importar" ? "/contas" : router.origin);
+  const originName = $derived(routeForPath(origin)?.label() ?? m.nav_accounts());
 
   function open(next: (typeof tabs)[number]) {
     router.go(next.query ? `/importar?aba=${next.query}` : "/importar");
@@ -45,7 +53,10 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.nav_import()}</h1>
+  <header class="fp-page-head">
+    <h1 class="text-title-2 fp-page-title">{m.imp_title()}</h1>
+    <IconButton icon={ArrowLeft} label={m.imp_back({ screen: originName })} onclick={() => router.go(origin)} />
+  </header>
 
   <div class="fp-tabs" role="tablist" aria-label={m.imp_tabs_label()}>
     {#each tabs as t (t.id)}
@@ -65,7 +76,7 @@
 
   <!-- The import flow stays mounted while another tab is open, so a review in progress is not lost. -->
   <div role="tabpanel" id="imp-panel-import" aria-labelledby="imp-tab-import" hidden={tab !== "import"}>
-    <ImportFlow />
+    <ImportFlow {preferredAccountId} />
   </div>
   {#if tab === "review"}
     <div role="tabpanel" id="imp-panel-review" aria-labelledby="imp-tab-review">
@@ -90,9 +101,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-  h1 {
-    margin: 0;
   }
   .rules-link {
     margin: 0 0 var(--space-3);

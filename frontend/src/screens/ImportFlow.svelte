@@ -9,6 +9,7 @@
   import Search from "@lucide/svelte/icons/search";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
+  import { pendingDrop } from "$lib/pendingDrop.svelte";
   import { suggestionState } from "$lib/suggestions.svelte";
   import type { ImportFile, ImportForecastCandidate, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
   import { displayName } from "$lib/accounts";
@@ -90,6 +91,13 @@
   import RuleOffer from "./RuleOffer.svelte";
 
   type Step = "pick" | "account" | "review";
+
+  interface Props {
+    /** The account already chosen by the door the user came through (register, drop); 0 for none. */
+    preferredAccountId?: number;
+  }
+
+  let { preferredAccountId = 0 }: Props = $props();
 
   const count = new Intl.NumberFormat("pt-BR");
 
@@ -178,7 +186,7 @@
     readError = null;
   }
 
-  async function load(name: string, data: string) {
+  async function load(name: string, data: string, prefer = preferredAccountId) {
     reading = true;
     readError = null;
     try {
@@ -188,7 +196,8 @@
       plan = null;
       confirmKind = false;
       const { matching, other } = targetAccounts(accountState.list, info.statement.accountKind);
-      accountId = [...matching, ...other].some((a) => a.id === info.suggestedAccountId) ? info.suggestedAccountId : 0;
+      const listed = (id: number) => id > 0 && [...matching, ...other].some((a) => a.id === id);
+      accountId = listed(prefer) ? prefer : listed(info.suggestedAccountId) ? info.suggestedAccountId : 0;
       step = "account";
     } catch (error) {
       readError = { file: name, message: errorMessage(error) };
@@ -209,6 +218,16 @@
       pickingDialog = false;
     }
   }
+
+  // A file dropped on the window while another screen was open (UX1-S15): the overlay chose the account.
+  $effect(() => {
+    const dropped = pendingDrop.file ? untrack(() => pendingDrop.take()) : null;
+    if (!dropped) return;
+    fileToBase64(dropped.file).then(
+      (data) => load(dropped.file.name, data, dropped.accountId || preferredAccountId),
+      (error) => (readError = { file: dropped.file.name, message: errorMessage(error) }),
+    );
+  });
 
   const hasFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
   const accepting = $derived(step !== "review" && !reading);
@@ -680,15 +699,7 @@
   const periodText = (from: string, to: string) => (from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "");
 </script>
 
-<svelte:window
-  ondragover={(event) => {
-    if (hasFiles(event)) event.preventDefault();
-  }}
-  ondrop={(event) => {
-    if (hasFiles(event)) event.preventDefault();
-  }}
-/>
-
+<!-- The window-level drop listener (so the webview never opens the file) lives in App.svelte. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="flow" {ondragover} {ondragleave} {ondrop}>
   {#if step === "pick"}

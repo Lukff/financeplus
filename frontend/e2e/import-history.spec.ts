@@ -152,6 +152,8 @@ test("an import with reconciled entries cannot be undone", async ({ page }) => {
 });
 
 test("a payment linked as a transfer goes back to how it was, and the earlier import waits for it", async ({ page }) => {
+  // The register lists only the rows that fit; the header now holds "Importar extrato" too (UX1-S15), so give it room.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await openLedger(page);
   await createChecking(page, "Nubank");
   await createCard(page, "Nubank cartão");

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Scale from "@lucide/svelte/icons/scale";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Download from "@lucide/svelte/icons/download";
   import Plus from "@lucide/svelte/icons/plus";
   import Wallet from "@lucide/svelte/icons/wallet";
   import type { AccountView } from "$bindings";
@@ -9,7 +10,12 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL } from "$lib/format";
   import { canAdjustOpening } from "$lib/opening";
+  import { importPath } from "$lib/importing";
+  import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
+  import { reviewPath } from "$lib/review";
+  import { reviewState } from "$lib/review.svelte";
+  import { router } from "$lib/router.svelte";
   import { m } from "$lib/paraglide/messages";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -56,6 +62,13 @@
     }),
   );
 
+  // The queue of each account row (the same list the "A revisar" tab shows, filtered by account).
+  $effect(() => {
+    void quickEntry.saved;
+    const ids = accountState.list.filter((a) => !a.root && !a.placeholder && (a.type === "asset" || a.type === "liability")).map((a) => a.id);
+    reviewState.refreshAccounts(ids).catch(() => {});
+  });
+
   const hasAccounts = $derived(accountState.list.some((a) => !a.root));
 
   function startEdit(account: AccountView) {
@@ -81,6 +94,7 @@
     <div class="fp-row tools">
       <label class="fp-check"><input type="checkbox" bind:checked={showHidden} />{m.accounts_show_hidden()}</label>
       <label class="fp-check"><input type="checkbox" bind:checked={advanced} />{m.accounts_advanced()}</label>
+      <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath())}>{m.imp_action()}</Button>
       <Button variant="primary" icon={Plus} onclick={() => (newOpen = true)}>{m.accounts_new()}</Button>
     </div>
   </header>
@@ -130,6 +144,14 @@
                     </span>
                     {#if account.hidden}<span class="fp-badge">{m.accounts_badge_hidden()}</span>{/if}
                     {#if account.closed}<span class="fp-badge">{m.accounts_badge_closed()}</span>{/if}
+                    {#if reviewState.byAccount[account.id]}
+                      <a
+                        class="fp-badge fp-badge--warning queue"
+                        href={`#${reviewPath({ accountId: account.id })}`}
+                        aria-label={m.accounts_to_review_aria({ count: String(reviewState.byAccount[account.id]), name: account.name })}
+                        data-testid="account-queue-{account.id}"
+                      >{m.accounts_to_review({ count: String(reviewState.byAccount[account.id]) })}</a>
+                    {/if}
                     {#if note(account)}<small class="fp-muted">{note(account)}</small>{/if}
                     {#if canAdjustOpening(account)}
                       <Button
@@ -221,6 +243,9 @@
   }
   .link:hover {
     text-decoration: underline;
+  }
+  .queue {
+    text-decoration: none;
   }
   .name.group {
     font-weight: 800;

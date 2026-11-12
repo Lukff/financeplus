@@ -18,10 +18,17 @@ const TABS: Record<string, { item: string; tab: string }> = {
 };
 
 /**
- * Goes to a sidebar screen without reloading (the mock data lives in the page). The old names of
+ * Goes to a sidebar screen (or "Importar", from the Contas list) without reloading (the mock data lives in the page). The old names of
  * the screens that are now tabs (Agendados, Orçamentos, Tags, Favorecidos, Regras) open that tab.
  */
 export async function goTo(page: Page, name: string) {
+  if (name === "Importar") {
+    // The importer has no sidebar item (UX1-S15): it opens from the Contas list.
+    await page.getByRole("link", { name: "Contas" }).click();
+    await page.getByRole("button", { name: "Importar extrato" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Importar extrato" })).toBeVisible();
+    return;
+  }
   const tabbed = TABS[name];
   if (!tabbed) {
     await page.getByRole("link", { name }).click();

@@ -46,7 +46,7 @@ test("main screens fit the window at narrow, default and wide sizes", async ({ p
 
     for (const screen of ["Início", "Contas", "Organizar", "Planejar", "Configurações", "Importar"]) {
       await goTo(page, screen);
-      await expect(page.getByRole("heading", { level: 1, name: screen })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: screen === "Importar" ? "Importar extrato" : screen })).toBeVisible();
       await expectNoPageOverflow(page, `${screen} at ${width}px`);
     }
 
