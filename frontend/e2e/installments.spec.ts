@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger } from "./helpers";
+import { goTo, openLedger, openQuickEntry } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday so the dates are the same every day.
 const TODAY = "2026-04-05";
@@ -23,7 +23,7 @@ async function createCard(page: Page, name: string) {
 
 async function openEntry(page: Page, digits: string, description: string, from: string, date: string) {
   await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await openQuickEntry(page, "Gastei");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill(description);
   await page.getByLabel("Saiu de").selectOption({ label: from });

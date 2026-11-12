@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, registerRow } from "./helpers";
+import { goTo, openLedger, openQuickEntry } from "./helpers";
 
 async function spend(page: Page, digits: string, description: string, from?: string) {
-  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await openQuickEntry(page, "Gastei");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill(description);
   if (from) await page.getByLabel("Saiu de").selectOption({ label: from });
@@ -13,7 +13,6 @@ async function spend(page: Page, digits: string, description: string, from?: str
 test("a ledger without accounts invites the user to create one", async ({ page }) => {
   await openLedger(page);
   await expect(page.getByRole("heading", { name: "Seu livro ainda não tem contas" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Gastei/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Cadastrar conta" }).click();
   await expect(page).toHaveURL(/#\/contas$/);
@@ -41,7 +40,7 @@ test("balances, net worth and the month so far follow the entries", async ({ pag
   await expect(page.getByTestId("month-result")).toContainText("70,00");
   await expect(page.getByText("Faltou")).toBeVisible();
 
-  await page.getByRole("button", { name: /^Recebi/ }).click();
+  await openQuickEntry(page, "Recebi");
   await page.getByLabel("Quanto").fill("200000");
   await page.getByLabel("Foi para").selectOption({ label: "Nubank" });
   await page.getByRole("button", { name: /^Salvar/ }).click();
@@ -51,18 +50,16 @@ test("balances, net worth and the month so far follow the entries", async ({ pag
   await expect(page.getByTestId("net-worth")).toContainText("2.630,00");
 });
 
-test("the untagged card links to the register filtered by what has no tags", async ({ page }) => {
+test("the queue strip counts what has no tags and leads to the review", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await goTo(page, "Início");
-  const card = page.getByTestId("untagged-card");
-  await expect(card).toContainText("Tudo com tags");
+  const strip = page.getByTestId("home-queue-strip");
+  await expect(strip).toHaveCount(0);
 
   await spend(page, "5000", "Feira");
   await spend(page, "1000", "Balinha");
-  await expect(card).toContainText("2 lançamentos sem tags");
+  await expect(strip).toContainText("2 lançamentos estão esperando tags");
 
-  await card.getByRole("link", { name: /Ver 2 em Nubank/ }).click();
-  await expect(page).toHaveURL(/#\/contas\/\d+\?sem-tags=1$/);
-  await expect(page.getByLabel("Só sem tags")).toBeChecked();
-  await expect(registerRow(page, "Balinha")).toBeVisible();
+  await strip.getByRole("link", { name: "Revisar agora" }).click();
+  await expect(page).toHaveURL(/#\/importar\?aba=revisar$/);
 });

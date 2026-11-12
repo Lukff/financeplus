@@ -44,10 +44,10 @@ const headerCount = (page: Page) => page.getByTestId("review-count");
 
 test("Início links to the list, which shows what is left and accepts a suggestion with a rule offer", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }] });
-  // Nothing to review: the card has no link.
+  // Nothing to review: the strip is not shown.
   await goTo(page, "Início");
-  await expect(page.getByTestId("untagged-card")).toContainText("Tudo com tags");
-  await expect(page.getByTestId("review-link")).toHaveCount(0);
+  await expect(page.getByTestId("net-worth")).toBeVisible();
+  await expect(page.getByTestId("home-queue-strip")).toHaveCount(0);
   await goTo(page, "Importar");
   await expect(page.getByRole("tab", { name: "A revisar" })).toBeVisible();
   await page.getByRole("tab", { name: "A revisar" }).click();
@@ -57,9 +57,9 @@ test("Início links to the list, which shows what is left and accepts a suggesti
 
   // 22 lines into Nubank (4 tagged) and 22 into Reserva (the 3 tolls pre-filled).
   await goTo(page, "Início");
-  const card = page.getByTestId("untagged-card");
-  await expect(card).toContainText("37 lançamentos sem tags");
-  await card.getByTestId("review-link").click();
+  const strip = page.getByTestId("home-queue-strip");
+  await expect(strip).toContainText("37 lançamentos estão esperando tags");
+  await strip.getByRole("link", { name: "Revisar agora" }).click();
   await expect(page).toHaveURL(/#\/importar\?aba=revisar$/);
   await expect(page.getByRole("tab", { name: "A revisar (37)" })).toHaveAttribute("aria-selected", "true");
   await expect(headerCount(page)).toHaveText("37 lançamentos para revisar");
@@ -95,7 +95,7 @@ test("Início links to the list, which shows what is left and accepts a suggesti
 
   // The count on Início follows.
   await goTo(page, "Início");
-  await expect(page.getByTestId("untagged-card")).toContainText("36 lançamentos sem tags");
+  await expect(page.getByTestId("home-queue-strip")).toContainText("36 lançamentos estão esperando tags");
 });
 
 test("tags are picked for one row and the offer can be dismissed; several tags are added to one row at once", async ({ page }) => {

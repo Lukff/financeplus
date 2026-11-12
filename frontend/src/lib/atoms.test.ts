@@ -15,6 +15,7 @@ describe("amountParts", () => {
   it("takes a fixed tone without an account", () => {
     expect(amountParts({ value: 1, tone: "income" }).classes).toContain("fp-amount--income");
     expect(amountParts({ value: 1, tone: "transfer" }).classes).toContain("fp-amount--transfer");
+    expect(amountParts({ value: 1, tone: "forecast" }).classes).toContain("fp-amount--forecast");
   });
 
   it("reads a liability register amount as debt", () => {

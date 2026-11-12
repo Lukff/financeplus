@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dropFile, goTo, openLedger } from "./helpers";
+import { dropFile, goTo, openLedger, openQuickEntry } from "./helpers";
 
 // A card line with an installment marker can start the plan; a "Desconto Antecipação" credit joins the
 // plan it belongs to (the mock bindings port the offers of internal/importers).
@@ -128,7 +128,7 @@ test("a card without closing and due day refuses the plan and imports nothing", 
 
 async function buy(page: Page, description: string, digits: string, count: string) {
   await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await openQuickEntry(page, "Gastei");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill(description);
   await page.getByLabel("Saiu de").selectOption({ label: "Visa" });

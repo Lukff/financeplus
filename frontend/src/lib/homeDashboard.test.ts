@@ -153,4 +153,13 @@ describe("mergeUpcoming", () => {
     const out = mergeUpcoming([due(1, "2026-11-20", { payee: "Locadora", unknown: true, amount: 0 })], [], 5);
     expect(out.rows[0]).toMatchObject({ description: "Locadora", unknown: true, link: "/planejar" });
   });
+
+  it("carries the direction: due kind, upcoming flow, statements always out", () => {
+    const out = mergeUpcoming(
+      [due(1, "2026-11-20", { kind: "income" }), due(2, "2026-11-21", { kind: "transfer" }), due(3, "2026-11-22")],
+      [up("forecast", "2026-11-23", { transactionId: 4, flow: "income" }), up("statement", "2026-11-24", { accountId: 5, month: "2026-11", flow: "income" })],
+      10,
+    );
+    expect(out.rows.map((r) => r.flow)).toEqual(["income", "transfer", "expense", "income", "expense"]);
+  });
 });

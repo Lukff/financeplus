@@ -34,6 +34,7 @@ test("Próximas contas merges overdue, scheduled and unknown amounts, and the ol
   const card = page.getByTestId("home-card-upcoming");
   await expect(page.getByTestId("home-scheduled")).toHaveCount(0);
   await expect(card.getByTestId("home-overdue")).toHaveCount(0);
+  await expect(card.getByText("A seguir")).toHaveCount(0);
   await expect(card.getByTestId("home-upcoming-row").first()).toContainText("Aluguel");
   await expect(card.getByTestId("home-upcoming-row").filter({ hasText: "Luz" })).toContainText("valor a definir");
 
@@ -48,6 +49,9 @@ test("Próximas contas merges overdue, scheduled and unknown amounts, and the ol
   await expect(rows.first()).toHaveAttribute("data-overdue", "true");
   await expect(rows.first().getByTestId("home-overdue-badge")).toHaveText("Atrasada");
   expect(await rows.count()).toBeLessThanOrEqual(5);
+  // The overdue block has its own "Resolver" link, and the label "A seguir" only shows when it has company.
+  await expect(card.getByTestId("home-overdue-block").getByRole("link", { name: "Resolver" })).toHaveAttribute("href", "#/agendados");
+  await expect(card.getByTestId("home-overdue-block").getByTestId("home-upcoming-row")).not.toHaveCount(0);
   await expect(card.getByRole("link", { name: "Ver todos" })).toHaveAttribute("href", "#/agendados");
 });
 

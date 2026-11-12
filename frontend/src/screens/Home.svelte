@@ -1,9 +1,6 @@
 <script lang="ts">
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
-  import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
-  import Minus from "@lucide/svelte/icons/minus";
-  import Plus from "@lucide/svelte/icons/plus";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Download from "@lucide/svelte/icons/download";
   import Wallet from "@lucide/svelte/icons/wallet";
@@ -12,7 +9,7 @@
   import { accountIcon } from "$lib/accounts";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatCount, formatDate, formatMonthLong } from "$lib/format";
-  import { hasNoAccounts, resultTone, untaggedAccount, untaggedLink } from "$lib/home";
+  import { hasNoAccounts, resultTone } from "$lib/home";
   import { cleanLayout, defaultLayout } from "$lib/homeDashboard";
   import { m } from "$lib/paraglide/messages";
   import { importPath } from "$lib/importing";
@@ -65,8 +62,6 @@
     !!summary && !hasNoAccounts(summary) && [...(summary.assets ?? []), ...(summary.liabilities ?? [])].every((a) => a.balance === 0) &&
       summary.income === 0 && summary.expenses === 0 && summary.untaggedCount === 0,
   );
-  const untaggedHref = $derived(summary ? untaggedLink(summary) : null);
-  const untaggedAcc = $derived(summary ? untaggedAccount(summary) : undefined);
 </script>
 
 <section class="screen">
@@ -193,42 +188,6 @@
       {@render accountList(m.home_have_title(), summary.assets ?? [], summary.assetsTotal, m.home_have_empty())}
       {@render accountList(m.home_owe_title(), summary.liabilities ?? [], summary.liabilitiesTotal, m.home_owe_empty())}
     </div>
-
-    <div class="fp-card untagged" data-testid="untagged-card">
-      <CardHeader title={m.home_untagged_title()} />
-      {#if summary.untaggedCount > 0}
-        <p class="count">
-          {summary.untaggedCount === 1 ? m.home_untagged_one() : m.home_untagged_many({ count: formatCount(summary.untaggedCount) })}
-        </p>
-        <p class="fp-muted">{m.home_untagged_text()}</p>
-        <div class="links">
-          <a class="fp-btn fp-btn--primary" href={`#${reviewPath()}`} data-testid="review-link">{m.home_untagged_review()}</a>
-          {#if untaggedHref && untaggedAcc}
-            <a class="fp-btn fp-btn--soft" href={`#${untaggedHref}`}>
-              {m.home_untagged_link({ count: formatCount(summary.untaggedInAccount), name: untaggedAcc.name })}
-            </a>
-          {/if}
-        </div>
-      {:else}
-        <p class="count">{m.home_untagged_none()}</p>
-        <p class="fp-muted">{m.home_untagged_none_text()}</p>
-      {/if}
-    </div>
-
-    <div class="fp-card quick">
-      <CardHeader title={m.home_quick_title()} />
-      <div class="fp-row">
-        <Button variant="secondary" icon={Minus} shortcut="G" onclick={() => quickEntry.show({ kind: "expense" })}>
-          {m.entry_expense()}
-        </Button>
-        <Button variant="secondary" icon={Plus} shortcut="R" onclick={() => quickEntry.show({ kind: "income" })}>
-          {m.entry_income()}
-        </Button>
-        <Button variant="secondary" icon={ArrowLeftRight} shortcut="T" onclick={() => quickEntry.show({ kind: "transfer" })}>
-          {m.entry_transfer()}
-        </Button>
-      </div>
-    </div>
   {/if}
 </section>
 
@@ -282,9 +241,7 @@
   }
   .networth,
   .month,
-  .list-card,
-  .untagged,
-  .quick {
+  .list-card {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -321,18 +278,6 @@
   }
   .total {
     justify-content: space-between;
-  }
-  .count {
-    margin: 0;
-    font-weight: 700;
-  }
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .untagged a {
-    text-decoration: none;
   }
   p {
     margin: 0;

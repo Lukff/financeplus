@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, clickRowAction } from "./helpers";
+import { goTo, openLedger, clickRowAction, openQuickEntry } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday so the faturas are the same every day.
 const TODAY = "2026-04-05";
@@ -23,7 +23,7 @@ async function createCard(page: Page, name: string, closing?: string, due?: stri
 
 async function spendOn(page: Page, digits: string, description: string, from: string, date: string) {
   await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await openQuickEntry(page, "Gastei");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill(description);
   await page.getByLabel("Saiu de").selectOption({ label: from });
@@ -135,7 +135,7 @@ test("the Home shows the open fatura of a card that has its days", async ({ page
 
 async function transferTo(page: Page, digits: string, description: string, from: string, to: string, date: string) {
   await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Transferi/ }).click();
+  await openQuickEntry(page, "Transferi");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill(description);
   await page.getByLabel("Saiu de").selectOption({ label: from });

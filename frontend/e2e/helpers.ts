@@ -157,7 +157,7 @@ export async function newTag(page: Page, name: string, parent?: string) {
 export async function spend(page: Page, digits: string, description: string, tags: string | string[] = []) {
   const names = typeof tags === "string" ? [tags] : tags;
   await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await openQuickEntry(page, "Gastei");
   const dialog = page.getByRole("dialog");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill(description);
@@ -168,4 +168,14 @@ export async function spend(page: Page, digits: string, description: string, tag
   }
   await page.getByRole("button", { name: /^Salvar/ }).click();
   await expect(dialog).toBeHidden();
+}
+
+/**
+ * Opens the quick entry already on `kind` with the global shortcut (G, R or T), the way a user
+ * would, with focus on the page and not in an input.
+ */
+export async function openQuickEntry(page: Page, kind: "Gastei" | "Recebi" | "Transferi") {
+  const key = { Gastei: "g", Recebi: "r", Transferi: "t" }[kind];
+  await page.keyboard.press(key);
+  await expect(page.getByRole("dialog")).toBeVisible();
 }

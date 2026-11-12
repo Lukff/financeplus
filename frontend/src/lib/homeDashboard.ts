@@ -147,7 +147,14 @@ export interface DueRow {
   unknown: boolean;
   estimated: boolean;
   overdue: boolean;
+  /** "expense", "income" or "transfer"; missing reads as an expense. */
+  kind?: string;
 }
+
+/** The direction of a bill: money out, money in or between the user's own accounts. */
+export type BillFlow = "expense" | "income" | "transfer";
+
+const billFlow = (value: string | undefined): BillFlow => (value === "income" || value === "transfer" ? value : "expense");
 
 /** One row of the "Próximas contas" card: an overdue or scheduled entry, or a card statement. */
 export interface UpcomingBill {
@@ -162,6 +169,8 @@ export interface UpcomingBill {
   /** No amount yet ("valor a definir"). */
   unknown: boolean;
   overdue: boolean;
+  /** Direction of the money; a card statement is always an expense. */
+  flow: BillFlow;
   /** Where the row leads. */
   link: string;
 }
@@ -188,6 +197,7 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
     estimated: d.estimated,
     unknown: d.unknown,
     overdue: d.overdue,
+    flow: billFlow(d.kind),
     link: "/planejar",
   }));
   const seen = new Set(bills.map((b) => b.key));
@@ -197,7 +207,7 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
     seen.add(key);
     bills.push({
       key, kind: row.kind, date: row.date, description: row.description, amount: row.amount, estimated: row.estimated,
-      unknown: false, overdue: false, link: upcomingLink(row),
+      unknown: false, overdue: false, flow: row.kind === "statement" ? "expense" : billFlow(row.flow), link: upcomingLink(row),
     });
   }
   const order = (a: UpcomingBill, b: UpcomingBill) =>

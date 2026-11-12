@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger } from "./helpers";
+import { goTo, openLedger, openQuickEntry } from "./helpers";
 
 // The Caixa tab of Relatórios (M5-S8) on mock bindings: the projection, the horizon, the pending
 // list, the payer chooser of a card that was never paid and the warning when the balance goes
@@ -41,7 +41,7 @@ async function createCard(page: Page, name: string) {
 
 async function spendOnCard(page: Page, digits: string, from: string, date: string) {
   await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await openQuickEntry(page, "Gastei");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill("Compra no cartão");
   await page.getByLabel("Saiu de").selectOption({ label: from });

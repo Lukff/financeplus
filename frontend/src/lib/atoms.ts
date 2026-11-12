@@ -17,7 +17,7 @@ export interface AmountInput {
   size?: AmountSize;
   muted?: boolean;
   /** Fixed tone for a value that is not read through an account (import lines): green income or muted transfer. Ignored with `account`. */
-  tone?: "income" | "transfer";
+  tone?: "income" | "transfer" | "forecast";
   /** With `account`, the value is a register amount in natural sign and is read through `amountView`. */
   account?: { type: string };
   counterpart?: AccountRef;
@@ -25,8 +25,8 @@ export interface AmountInput {
 
 /** The text and the classes of an amount. */
 export function amountParts({ value, size, muted = false, tone, account, counterpart }: AmountInput): { text: string; classes: string[] } {
-  const view = account ? amountView(value, account, counterpart) : { value, tone: tone ?? ("plain" as const) };
-  const classes = ["fp-amount", amountToneClass(view.tone), size && `fp-amount--${size}`, muted && "fp-muted"].filter(
+  const view = account ? amountView(value, account, counterpart) : { value, tone: tone === "forecast" ? ("plain" as const) : (tone ?? ("plain" as const)) };
+  const classes = ["fp-amount", amountToneClass(view.tone), !account && tone === "forecast" && "fp-amount--forecast", size && `fp-amount--${size}`, muted && "fp-muted"].filter(
     (c): c is string => Boolean(c),
   );
   return { text: formatBRL(view.value), classes };

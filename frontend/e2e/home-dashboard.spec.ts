@@ -48,7 +48,6 @@ test("a fresh ledger shows every card with its empty state, and no cash card", a
 
   // The existing blocks are still there.
   await expect(page.getByTestId("net-worth")).toContainText("1.000,00");
-  await expect(page.getByTestId("untagged-card")).toBeVisible();
   await expect(page.getByTestId("home-scheduled")).toHaveCount(0); // merged into "Próximas contas"
 
   await card(page, "budget").getByRole("button", { name: "Criar o primeiro orçamento" }).click();

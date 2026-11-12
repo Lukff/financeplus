@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { openLedger, openRegister, registerRow } from "./helpers";
+import { openLedger, openRegister, registerRow, openQuickEntry } from "./helpers";
 
 // UX1-S1: a liability register (card, loan) reads from the debt's side. A purchase is money out in
 // ink, a payment is neutral, and the balance is called "Devo", never "Saldo".
 
 async function spend(page: import("@playwright/test").Page, digits: string, description: string, from: string) {
-  await page.getByRole("button", { name: /^Gastei/ }).click();
+  await openQuickEntry(page, "Gastei");
   await page.getByLabel("Quanto").fill(digits);
   await page.getByLabel("Descrição").fill(description);
   await page.getByLabel("Saiu de").selectOption({ label: from });

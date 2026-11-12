@@ -12,8 +12,8 @@
     size?: AmountSize;
     /** Muted ink (placeholder rows). */
     muted?: boolean;
-    /** Fixed tone when `account` is not given: "income" (green) or "transfer" (muted). */
-    tone?: "income" | "transfer";
+    /** Fixed tone when `account` is not given: "income" (green), "transfer" (muted) or "forecast" (an estimate, blue). */
+    tone?: "income" | "transfer" | "forecast";
     /** When set, `value` is a register amount in natural sign and is read for this account (liabilities flip, UX1-S1). */
     account?: { type: string };
     /** The account on the other side of the register line; picks the transfer style. */
