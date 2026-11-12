@@ -1,4 +1,4 @@
-﻿# Backlog
+# Backlog
 
 > Stories grouped by milestone (see `docs/project.md` for scope and `docs/technical-decisions.md`
 > for technology choices; do not silently contradict them).
