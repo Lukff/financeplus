@@ -601,11 +601,13 @@ tree is red and reads like an overspending alert.
 - Existing tags keep their slot number, so their color changes; say so in the changelog.
 
 **Acceptance criteria:**
-- [ ] New `tag-1` to `tag-8` values in the Pomar and in `frontend/src/lib/design/tokens.css` and
+- [x] New `tag-1` to `tag-8` values in the Pomar and in `frontend/src/lib/design/tokens.css` and
   `tokens.json` (a deliberate change of the vendored snapshot, recorded in `technical-decisions.md`).
-- [ ] No tag slot is within a perceptual distance of `negative` or of another slot below the agreed
+- [x] No tag slot is within a perceptual distance of `negative` or of another slot below the agreed
   threshold (script in the story, result in the progress log).
 - [ ] Chips and charts verified in the real window, light and dark.
+
+**Shipped 11/11/2026:** `frontend/scripts/tag-palette-check.mjs` (no dependencies; `--write` updates `tokens.json`) derives the dark fills (raised only where under 3:1 on `surface`: slots 6 `#906031` and 8 `#a741a0`) and the chip `bg`/`ink` of both themes, and fails under 3:1 for fills, 4.5:1 for chips or a CIEDE2000 distance of 10 between slots or to `negative`. Result: min fill 3.06, min chip 6.01, min slot-slot 15.0, min slot-negative 16.4. The sequential (violet) and diverging (orange/blue) scales do not reuse the removed hues and were left as they were.
 
 **Depends on:** UX1-S2 (so that the new colors show everywhere at once). **Out of scope:** the number of
 slots.

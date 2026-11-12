@@ -99,7 +99,7 @@ describe("diverging scale", () => {
 // --- tag slot and tone colors (UX1-S2) ---------------------------------------------------------
 
 // Slot values of both themes (tokens.css), to check lightness gaps of the tones.
-const LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#0089a3", "#e34948"];
+const LIGHT = ["#2a78d6", "#e8612c", "#1b9a6c", "#b07d00", "#d4558c", "#8a5a2b", "#0089a3", "#a23c9b"];
 const DARK = ["#3987e5"];
 
 function oklabL(hex: string): number {
