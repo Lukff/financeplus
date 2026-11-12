@@ -55,11 +55,14 @@
           {#snippet start()}
             <span class="fp-tnum date">{formatDate(row.date)}</span>
             <span class="what">
-              <span>
-                <a class="link" href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</a>
-                {#if row.overdue}<Badge tone="negative" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</Badge>{/if}
-              </span>
-              {#if row.estimated && !row.unknown}<small class="fp-muted">{m.home_dash_upcoming_estimated()}</small>{/if}
+              <a class="link" href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</a>
+              <!-- The second line is always the row's state: overdue, or an estimated amount. -->
+              {#if row.overdue || (row.estimated && !row.unknown)}
+                <span class="meta">
+                  {#if row.overdue}<Badge tone="negative" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</Badge>{/if}
+                  {#if row.estimated && !row.unknown}<small class="fp-muted">{m.home_dash_upcoming_estimated()}</small>{/if}
+                </span>
+              {/if}
             </span>
           {/snippet}
           {#snippet end()}
@@ -85,7 +88,14 @@
     gap: 4px;
   }
   .date {
-    flex: 0 0 78px;
+    flex: 0 0 auto;
+    align-self: flex-start;
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: 2px;
   }
   .count {
     margin: 0;
@@ -103,7 +113,9 @@
   .link {
     color: inherit;
     text-decoration: none;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .link:hover {
     text-decoration: underline;
