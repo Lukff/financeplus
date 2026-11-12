@@ -25,7 +25,7 @@
       class={[chip.badge, "chip", rail && "rail"]}
       href="#/sincronizacao"
       aria-label={m.sync_chip_aria({ state: label })}
-      title={rail ? label : undefined}
+      title={label}
       data-testid="sync-chip"
     >
       <Icon class="fp-ico" aria-hidden="true" />
@@ -40,6 +40,7 @@
 <style>
   .sync {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
