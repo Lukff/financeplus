@@ -730,8 +730,9 @@ Contas reads well in a narrow window.
 
 ### UX2-S3: `CardHeader` and `Metric`
 
-- [ ] One card head (title, total or action, "Expandir") and one metric block (label, amount, change),
+- [x] One card head (title, total or action, "Expandir") and one metric block (label, amount, change),
   used by InÃ­cio and RelatÃ³rios.
+  `CardHeader.svelte` (title, heading level, subtitle, `aside` slot) and `Metric.svelte` (label, `Amount`, sizes display/lg/kpi, tone, caption and label-extra slots, `dl` mode) are in `DevComponents`. Pending: the real-window check of Início and Relatórios.
 
 ### UX2-S4: Move the remaining lists to `ListRow`
 

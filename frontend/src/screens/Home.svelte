@@ -22,6 +22,8 @@
   import { reviewPath } from "$lib/review";
   import { router } from "$lib/router.svelte";
   import Button from "$lib/components/Button.svelte";
+  import CardHeader from "$lib/components/CardHeader.svelte";
+  import Metric from "$lib/components/Metric.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import HomeBudgetCard from "./home/HomeBudgetCard.svelte";
   import HomeCashCard from "./home/HomeCashCard.svelte";
@@ -80,6 +82,8 @@
       />
     </div>
   {:else if summary}
+    {@const have = formatBRL(summary.assetsTotal)}
+    {@const owe = formatBRL(summary.liabilitiesTotal)}
     {#if reviewState.count > 0}
       <div class="fp-strip fp-strip--warning" role="note" data-testid="home-queue-strip">
         <span class="fp-badge fp-badge--warning">{m.home_queue_badge()}</span>
@@ -89,7 +93,7 @@
     {/if}
     {#if emptyLedger}
       <div class="fp-card start" data-testid="home-start">
-        <h2 class="fp-card-title">{m.home_start_title()}</h2>
+        <CardHeader title={m.home_start_title()} />
         <p class="fp-muted">{m.home_start_text()}</p>
         <div class="fp-row">
           <Button variant="primary" size="sm" icon={Download} onclick={() => router.go(importPath())}>{m.home_start_import()}</Button>
@@ -99,7 +103,7 @@
     {/if}
     {#snippet accountList(title: string, items: HomeAccountView[], total: number, emptyText: string)}
       <div class="fp-card list-card">
-        <h2 class="fp-card-title">{title}</h2>
+        <CardHeader {title} />
         {#if items.length === 0}
           <p class="fp-muted">{emptyText}</p>
         {:else}
@@ -128,42 +132,39 @@
     {/snippet}
 
     <div class="top">
-      <div class="fp-card fp-metric networth" aria-label={m.home_net_worth()}>
-        <span class="fp-card-label">{m.home_net_worth()}</span>
-        <span class="fp-metric-value fp-tnum" data-testid="net-worth">{formatBRL(summary.netWorth)}</span>
-        <span class="fp-metric-sub">
-          <span>{m.home_have_total({ amount: formatBRL(summary.assetsTotal) })}</span>
-          <span aria-hidden="true">·</span>
-          <span>{m.home_owe_total({ amount: formatBRL(summary.liabilitiesTotal) })}</span>
-        </span>
-        <span class="fp-metric-sub">{m.home_net_worth_sub()}</span>
+      <div class="fp-card networth" aria-label={m.home_net_worth()}>
+        <Metric label={m.home_net_worth()} value={summary.netWorth} size="display" valueTestid="net-worth">
+          {#snippet caption()}
+            <span class="fp-metric-sub">
+              <span>{m.home_have_total({ amount: have })}</span>
+              <span aria-hidden="true">·</span>
+              <span>{m.home_owe_total({ amount: owe })}</span>
+            </span>
+            <span class="fp-metric-sub">{m.home_net_worth_sub()}</span>
+          {/snippet}
+        </Metric>
       </div>
 
       <div class="fp-card month" aria-label={m.home_month_title()}>
-        <h2 class="fp-card-title">{m.home_month_title()}</h2>
-        <span class="fp-card-label">{m.home_month_until({ month: formatMonthLong(summary.monthStart) })}</span>
+        <CardHeader title={m.home_month_title()} subtitle={m.home_month_until({ month: formatMonthLong(summary.monthStart) })} />
         <dl class="stats" data-testid="month-stats">
-          <div class="fp-metric">
-            <dt class="fp-card-label">{m.home_month_income()}</dt>
-            <dd class="fp-amount metric-amount fp-amount--income" data-testid="month-income">{formatBRL(summary.income)}</dd>
-          </div>
-          <div class="fp-metric">
-            <dt class="fp-card-label">{m.home_month_expenses()}</dt>
-            <dd class="fp-amount metric-amount" data-testid="month-expenses">{formatBRL(summary.expenses)}</dd>
-          </div>
-          <div class="fp-metric">
-            <dt class="fp-card-label">
-              {tone === "negative" ? m.home_month_result_negative() : m.home_month_result()}
+          <Metric as="dl" label={m.home_month_income()} value={summary.income} tone="positive" valueTestid="month-income" />
+          <Metric as="dl" label={m.home_month_expenses()} value={summary.expenses} valueTestid="month-expenses" />
+          <Metric
+            as="dl"
+            label={tone === "negative" ? m.home_month_result_negative() : m.home_month_result()}
+            value={Math.abs(summary.result)}
+            tone={tone === "positive" ? "positive" : tone === "negative" ? "negative" : undefined}
+            valueTestid="month-result"
+          >
+            {#snippet labelExtra()}
               {#if tone !== "flat"}
                 <span class={["fp-delta", tone === "positive" && "fp-delta--up-good", tone === "negative" && "fp-delta--bad"]} aria-hidden="true">
                   {#if tone === "positive"}<ArrowUp class="fp-ico fp-ico--sm" />{:else}<ArrowDown class="fp-ico fp-ico--sm" />{/if}
                 </span>
               {/if}
-            </dt>
-            <dd class={["fp-amount metric-amount", tone === "positive" && "fp-amount--income", tone === "negative" && "neg"]} data-testid="month-result">
-              {formatBRL(Math.abs(summary.result))}
-            </dd>
-          </div>
+            {/snippet}
+          </Metric>
         </dl>
       </div>
     </div>
@@ -192,7 +193,7 @@
     </div>
 
     <div class="fp-card untagged" data-testid="untagged-card">
-      <h2 class="fp-card-title">{m.home_untagged_title()}</h2>
+      <CardHeader title={m.home_untagged_title()} />
       {#if summary.untaggedCount > 0}
         <p class="count">
           {summary.untaggedCount === 1 ? m.home_untagged_one() : m.home_untagged_many({ count: formatCount(summary.untaggedCount) })}
@@ -213,7 +214,7 @@
     </div>
 
     <div class="fp-card quick">
-      <h2 class="fp-card-title">{m.home_quick_title()}</h2>
+      <CardHeader title={m.home_quick_title()} />
       <div class="fp-row">
         <Button variant="secondary" icon={Minus} shortcut="G" onclick={() => quickEntry.show({ kind: "expense" })}>
           {m.entry_expense()}
@@ -300,27 +301,6 @@
     .stats {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  /* Pomar MetricCard: the net worth is the one display number; the other card figures are 18–24 px. */
-  .stats :global(.metric-amount) {
-    font-size: 22px;
-    line-height: 28px;
-    letter-spacing: -0.01em;
-  }
-  .stats .fp-metric {
-    min-width: 0;
-    gap: 4px;
-  }
-  .stats dt {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .stats dd {
-    margin: 0;
-  }
-  .stats .neg {
-    color: var(--negative);
   }
   .list {
     list-style: none;

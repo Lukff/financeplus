@@ -3,6 +3,7 @@
   // and a link to the full screen. Each card brings its data; this only frames it.
   import type { Snippet } from "svelte";
   import { m } from "$lib/paraglide/messages";
+  import CardHeader from "$lib/components/CardHeader.svelte";
 
   interface Props {
     title: string;
@@ -20,7 +21,7 @@
 </script>
 
 <section class="fp-card card" aria-labelledby={titleId} aria-busy={loading} data-testid={testid}>
-  <h2 class="fp-card-title" id={titleId}>{title}</h2>
+  <CardHeader {title} {titleId} />
   {#if error}
     <p class="fp-hint fp-hint--error" role="alert">{m.home_dash_error({ error })}</p>
   {:else if loading}

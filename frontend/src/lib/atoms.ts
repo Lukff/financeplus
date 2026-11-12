@@ -5,8 +5,8 @@ import { formatBRL } from "./format";
 import { amountToneClass, amountView } from "./liability";
 import type { AccountRef } from "./register";
 
-/** Sizes that exist in the Pomar bundle: no class (the surrounding text size), `md` (13px) and `lg` (30px). */
-export type AmountSize = "md" | "lg";
+/** Sizes that exist in the Pomar bundle: no class (the surrounding text size), `md` (13px), `lg` (30px) and `display` (32px). */
+export type AmountSize = "md" | "lg" | "display";
 
 /** Tones of `fp-badge` defined by the Pomar bundle. No tone is the neutral badge. */
 export type BadgeTone = "positive" | "negative" | "warning" | "info" | "accent" | "forecast" | "dashed" | "plain";

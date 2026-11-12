@@ -5,6 +5,7 @@
   import Table from "@lucide/svelte/icons/table";
   import { m } from "$lib/paraglide/messages";
   import Button from "$lib/components/Button.svelte";
+  import CardHeader from "$lib/components/CardHeader.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
@@ -40,20 +41,16 @@
 </script>
 
 <section class="fp-card card" aria-labelledby={titleId} aria-busy={loading}>
-  <header>
-    <div class="heading">
-      <h3 class="fp-card-title" id={titleId}>{title}</h3>
-      {#if period}<span class="fp-card-label">{period}</span>{/if}
-    </div>
-    {#if canToggle}
-      <div class="tools">
+  <CardHeader level={3} {title} {titleId} subtitle={period}>
+    {#snippet aside()}
+      {#if canToggle}
         <Button variant="quiet" size="sm" icon={showTable ? ChartColumn : Table} aria-pressed={showTable} onclick={() => (showTable = !showTable)}>
           {showTable ? m.chart_view_chart() : m.chart_view_table()}
         </Button>
         <IconButton icon={Maximize2} size="sm" label={m.chart_expand()} data-testid="chart-expand" onclick={() => (expanded = true)} />
-      </div>
-    {/if}
-  </header>
+      {/if}
+    {/snippet}
+  </CardHeader>
 
   {#if loading}
     <div class="loading" role="status">
@@ -94,12 +91,6 @@
 </Dialog>
 
 <style>
-  .tools {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    flex: 0 0 auto;
-  }
   .expanded {
     display: flex;
     flex-direction: column;
@@ -110,17 +101,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    min-width: 0;
-  }
-  header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-  .heading {
-    display: flex;
-    flex-direction: column;
     min-width: 0;
   }
   .legend {

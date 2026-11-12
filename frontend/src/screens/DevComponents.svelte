@@ -9,11 +9,13 @@
   import { toasts } from "$lib/toasts.svelte";
   import Amount from "$lib/components/Amount.svelte";
   import Badge from "$lib/components/Badge.svelte";
+  import CardHeader from "$lib/components/CardHeader.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import ListRow from "$lib/components/ListRow.svelte";
+  import Metric from "$lib/components/Metric.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import DevCharts from "./DevCharts.svelte";
@@ -81,6 +83,18 @@
       <Badge tone="forecast">{m.nav_reports()}</Badge>
       <Badge tone="dashed">{m.nav_tags()}</Badge>
       <Badge tone="plain">{m.nav_tags()}</Badge>
+    </div>
+    <div class="fp-card" data-testid="dev-card-head">
+      <CardHeader title={m.nav_reports()} subtitle={m.nav_home()}>
+        {#snippet aside()}<Amount value={123456} size="md" /><IconButton icon={X} size="sm" label={m.action_close()} />{/snippet}
+      </CardHeader>
+    </div>
+    <div class="fp-row" data-testid="dev-metrics">
+      <Metric label={m.nav_home()} value={1234567} size="display" />
+      <Metric label={m.nav_reports()} value={-4590} size="lg" tone="negative" />
+      <Metric label={m.nav_accounts()} value={4590} tone="positive">
+        {#snippet caption()}<span class="fp-metric-sub">{m.nav_tags()}</span>{/snippet}
+      </Metric>
     </div>
     <ul class="rows" data-testid="dev-list-row">
       <ListRow>

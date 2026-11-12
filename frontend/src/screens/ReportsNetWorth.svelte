@@ -7,6 +7,8 @@
   import Landmark from "@lucide/svelte/icons/landmark";
   import Minus from "@lucide/svelte/icons/minus";
   import { ReportService } from "$bindings";
+  import CardHeader from "$lib/components/CardHeader.svelte";
+  import Metric from "$lib/components/Metric.svelte";
   import ChartCard from "$lib/charts/ChartCard.svelte";
   import ColumnChart from "$lib/charts/ColumnChart.svelte";
   import LineChart from "$lib/charts/LineChart.svelte";
@@ -98,11 +100,14 @@
   {:else}
     {#if current && !loading && !empty}
       <div class="summary" data-testid="networth-summary">
-        <h2 class="fp-card-title title">{m.reports_networth_title()}</h2>
-        <div>
-          <span class="fp-card-label" data-testid="networth-current-label">{current.date === today ? m.reports_networth_now() : m.reports_networth_on({ date: formatDate(current.date) })}</span>
-          <span class="fp-amount fp-amount--lg" data-testid="networth-current">{formatBRL(current.net)}</span>
-        </div>
+        <CardHeader style="flex-basis: 100%" title={m.reports_networth_title()} />
+        <Metric
+          label={current.date === today ? m.reports_networth_now() : m.reports_networth_on({ date: formatDate(current.date) })}
+          value={current.net}
+          size="lg"
+          valueTestid="networth-current"
+          labelTestid="networth-current-label"
+        />
         {#if variations.month && variations.period}
           {@render change(m.reports_networth_vs_previous(), variations.month, "networth-vs-previous")}
           {@render change(m.reports_networth_vs_start(), variations.period, "networth-vs-start")}
@@ -131,14 +136,13 @@
 </div>
 
 {#snippet change(title: string, v: Variation, testid: string)}
-  <div data-testid={testid}>
-    <span class="fp-card-label">{title}</span>
+  <Metric label={title} data-testid={testid}>
     <span class={["fp-delta", v.direction === "up" && "fp-delta--up-good", v.direction === "down" && "fp-delta--bad"]}>
       {#if v.direction === "up"}<ArrowUp class="fp-ico fp-ico--sm" aria-hidden="true" />{:else if v.direction === "down"}<ArrowDown class="fp-ico fp-ico--sm" aria-hidden="true" />{:else}<Minus class="fp-ico fp-ico--sm" aria-hidden="true" />{/if}
       <span aria-hidden="true">{formatBRL(v.amount, { sign: true })}</span>
       <span class="fp-sr">{directionText(v)}</span>
     </span>
-  </div>
+  </Metric>
 {/snippet}
 
 <style>
@@ -159,16 +163,6 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-2) var(--space-6);
-  }
-  .title {
-    flex-basis: 100%;
-    margin: 0;
-  }
-  .summary > div {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    align-items: flex-start;
   }
   .note {
     margin: 0;

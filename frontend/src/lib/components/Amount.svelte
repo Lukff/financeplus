@@ -6,7 +6,7 @@
   interface Props extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
     /** Centavos. Negative reads "−R$ …". */
     value: number;
-    /** Pomar sizes: none (the surrounding text), "md" (13px) or "lg" (30px). */
+    /** Pomar sizes: none (the surrounding text), "md" (13px), "lg" (30px) or "display" (32px). */
     size?: AmountSize;
     /** Muted ink (placeholder rows). */
     muted?: boolean;

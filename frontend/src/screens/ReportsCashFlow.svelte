@@ -19,7 +19,9 @@
   import { tagColor } from "$lib/charts/chartColors";
   import type { ChartSeries } from "$lib/charts/chartData";
   import { columnsTable } from "$lib/charts/tables";
+  import CardHeader from "$lib/components/CardHeader.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import Metric from "$lib/components/Metric.svelte";
   import {
     cardsNeedingPayer,
     cashFlowCategories,
@@ -168,24 +170,27 @@
 
     {#if result && !loading}
       <div class="summary" data-testid="cashflow-summary">
-        <div>
-          <span class="fp-card-label">{m.reports_cashflow_balance_today()}</span>
-          <span class="fp-amount fp-amount--lg" data-testid="cashflow-start">{formatBRL(result.startBalance)}</span>
-        </div>
-        <div>
-          <span class="fp-card-label">{m.reports_cashflow_lowest()} · {m.reports_cashflow_lowest_on({ date: formatDate(result.lowest.date) })}</span>
-          <span class={["fp-amount fp-amount--lg", result.lowest.balance < 0 && "neg"]} data-testid="cashflow-lowest">{formatBRL(result.lowest.balance)}</span>
-        </div>
-        <div>
-          <span class="fp-card-label">{m.reports_cashflow_end({ date: formatDate(result.end) })}</span>
-          <span class={["fp-amount fp-amount--lg", endBalance < 0 && "neg"]} data-testid="cashflow-end">{formatBRL(endBalance)}</span>
-        </div>
+        <Metric label={m.reports_cashflow_balance_today()} value={result.startBalance} size="lg" valueTestid="cashflow-start" />
+        <Metric
+          label={`${m.reports_cashflow_lowest()} · ${m.reports_cashflow_lowest_on({ date: formatDate(result.lowest.date) })}`}
+          value={result.lowest.balance}
+          size="lg"
+          tone={result.lowest.balance < 0 ? "negative" : undefined}
+          valueTestid="cashflow-lowest"
+        />
+        <Metric
+          label={m.reports_cashflow_end({ date: formatDate(result.end) })}
+          value={endBalance}
+          size="lg"
+          tone={endBalance < 0 ? "negative" : undefined}
+          valueTestid="cashflow-end"
+        />
       </div>
     {/if}
 
     {#if result && !loading && (groups.length || needPayer.length)}
       <section class="fp-card pending" aria-labelledby="cashflow-pending-title" data-testid="cashflow-pending">
-        <h3 class="fp-card-title" id="cashflow-pending-title">{m.reports_cashflow_pending_title({ count: groups.length + needPayer.length })}</h3>
+        <CardHeader level={3} titleId="cashflow-pending-title" title={m.reports_cashflow_pending_title({ count: groups.length + needPayer.length })} />
         <p class="fp-muted">{m.reports_cashflow_pending_text()}</p>
         <ul>
           {#each groups as g (g.key)}
@@ -250,7 +255,7 @@
 
     {#if result && !loading && result.events.length}
       <section class="fp-card" aria-labelledby="cashflow-events-title">
-        <h3 class="fp-card-title" id="cashflow-events-title">{m.reports_cashflow_events_title()}</h3>
+        <CardHeader level={3} titleId="cashflow-events-title" title={m.reports_cashflow_events_title()} />
         <div class="scroll">
           <table data-testid="cashflow-events" aria-label={m.reports_cashflow_events_label()}>
             <thead>
@@ -382,11 +387,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-6);
-  }
-  .summary > div {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
   }
   .neg {
     color: var(--negative);

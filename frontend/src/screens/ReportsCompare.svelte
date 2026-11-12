@@ -8,6 +8,7 @@
   import ColumnChart from "$lib/charts/ColumnChart.svelte";
   import type { ChartSelection } from "$lib/charts/chartData";
   import { columnsTable } from "$lib/charts/tables";
+  import CardHeader from "$lib/components/CardHeader.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import { accountState } from "$lib/accounts.svelte";
@@ -151,7 +152,7 @@
       </ChartCard>
 
       <section class="fp-card side" aria-labelledby="compare-totals-title" aria-busy={loading}>
-        <h3 class="fp-card-title" id="compare-totals-title">{m.reports_compare_totals_title()}</h3>
+        <CardHeader level={3} titleId="compare-totals-title" title={m.reports_compare_totals_title()} />
         {#if data && !loading}
           <table aria-label={m.reports_compare_totals_label()} data-testid="compare-table">
             <thead>
