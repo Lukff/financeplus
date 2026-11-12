@@ -102,7 +102,7 @@ test("a chart expands into a large dialog with its table, Esc closes and focus r
   await expect(expand).toBeFocused();
 });
 
-test("the content width toggles from Configurações and from Ctrl+Shift+L, per machine", async ({ page }) => {
+test("the content width toggles from Configurações and from Ctrl+Shift+L, and is kept in the ledger", async ({ page }) => {
   await page.setViewportSize({ width: 2200, height: 900 });
   await openLedger(page);
   await page.getByRole("link", { name: "Configurações" }).click();
@@ -122,8 +122,10 @@ test("the content width toggles from Configurações and from Ctrl+Shift+L, per 
   await page.keyboard.press("Control+Shift+L");
   await expect(group.getByRole("button", { name: "Largura total" })).toHaveAttribute("aria-pressed", "true");
 
-  // Remembered between runs.
+  // Kept in the ledger: after a reload the picker has the default, and opening the ledger brings it back.
   await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-width", "centered");
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-width", "full");
 
   await page.keyboard.press("?");

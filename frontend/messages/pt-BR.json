@@ -2041,6 +2041,7 @@
   "home_dash_card_cashflow": "Caixa",
   "home_dash_loading": "Carregando…",
   "home_dash_error": "Não foi possível carregar este card. {error}",
+  "error_preference_save": "Não foi possível salvar essa preferência.",
   "home_dash_error_layout_invalid": "Não foi possível salvar a escolha dos cards do início.",
   "home_dash_budget_counts": "Orçamentos do mês por situação",
   "home_dash_budget_within": "{count} dentro do limite",

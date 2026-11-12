@@ -94,6 +94,7 @@ func main() {
 		Services: []application.Service{
 			application.NewServiceWithOptions(services.NewAppService(version, func() { application.Get().Quit() }), svcOpts),
 			application.NewServiceWithOptions(services.NewHomeService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewPreferenceService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewLedgerService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewAccountService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewBackupService(session), svcOpts),

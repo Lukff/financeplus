@@ -1,6 +1,7 @@
 import { createAccountBackend } from "./accounts";
 import { createBackupBackend } from "./backups";
 import { createBudgetBackend } from "./budgets";
+import { createPreferenceBackend } from "./preferences";
 import { createReportSetBackend } from "./reportSets";
 import { applySeed } from "./seed";
 import { createSyncBackend } from "./sync";
@@ -134,6 +135,7 @@ const seedServices = () => ({
   createTag: (input: { parentId: number; name: string; colorSlot: number }) => backend.TagService.CreateTag(input),
   createEntry: (input: unknown) => backend.EntryService.Create(input as never),
 });
+export const PreferenceService = createPreferenceBackend(() => current?.id ?? null);
 export const { BackupService } = createBackupBackend((name) => {
   if (current) current.name = name; // the restored ledger carries the name it had
 });

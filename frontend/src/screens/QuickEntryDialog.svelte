@@ -110,8 +110,7 @@
   function setKind(next: EntryKind) {
     kind = next;
     if (!editing) quickEntry.remember(next);
-    const ledgerId = ledgerState.current?.id ?? "";
-    const last = loadLastAccounts(ledgerId, next);
+    const last = loadLastAccounts(next);
     const real = realOptions.map((o) => o.value as number);
     const context = editing ? 0 : (quickEntry.request.accountId ?? 0);
     const pick = (wanted: number | undefined, avoid = 0) =>
@@ -249,8 +248,7 @@
         });
       } else await EntryService.Create(input);
       quickEntry.saved++;
-      const ledgerId = ledgerState.current?.id ?? "";
-      if (!editing) saveLastAccounts(ledgerId, kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
+      if (!editing) saveLastAccounts(kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
       const from = accountState.list.find((a) => a.id === fromId)?.name ?? rootLabel("income");
       const to = accountState.list.find((a) => a.id === toId)?.name ?? rootLabel("expense");
       toasts.push({

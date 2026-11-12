@@ -1,31 +1,15 @@
 import { parseContentWidth, toggleContentWidth, type ContentWidth } from "./contentWidth";
+import { PREF_CONTENT_WIDTH } from "./preferences";
+import { preferences } from "./preferences.svelte";
 
-const STORAGE_KEY = "financeplus.contentWidth";
-
-// Per-machine UI convenience only (like the theme): storage can be blocked or empty.
-function load(): ContentWidth {
-  try {
-    return parseContentWidth(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return "centered";
-  }
-}
-
-function save(width: ContentWidth) {
-  try {
-    localStorage.setItem(STORAGE_KEY, width);
-  } catch {
-    // ignore
-  }
-}
-
-/** How wide the page column is: centered (the Pomar column) or the whole window. Remembered between runs. */
+/** How wide the page column is: centered (the Pomar column) or the whole window. Stored in the ledger. */
 class ContentWidthState {
-  width = $state<ContentWidth>(load());
+  get width(): ContentWidth {
+    return parseContentWidth(preferences.get(PREF_CONTENT_WIDTH));
+  }
 
   set(width: ContentWidth) {
-    this.width = width;
-    save(width);
+    void preferences.set(PREF_CONTENT_WIDTH, width);
   }
 
   toggle() {

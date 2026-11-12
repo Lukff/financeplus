@@ -7,6 +7,8 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
+  import { payFromKey } from "$lib/preferences";
+  import { preferences } from "$lib/preferences.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
@@ -23,8 +25,7 @@
 
   let { open = $bindable(), accountId, statement, today, onpaid }: Props = $props();
 
-  // The bank account used last for this card is remembered on this computer (a convenience only).
-  const rememberKey = (id: number) => `financeplus.payFrom.${id}`;
+  // The bank account used last for this card is remembered in the ledger (a personal preference).
 
   let fromId = $state(0);
   let date = $state("");
@@ -41,12 +42,7 @@
     error = "";
     date = statement.due < today ? today : statement.due;
     amount = remaining > 0 ? remaining : null;
-    let remembered = 0;
-    try {
-      remembered = Number(localStorage.getItem(rememberKey(accountId)) ?? 0);
-    } catch {
-      // No storage: the first account is the default.
-    }
+    const remembered = Number(preferences.get(payFromKey(accountId)) ?? 0);
     fromId = sources.some((a) => a.id === remembered) ? remembered : (sources[0]?.id ?? 0);
   });
 
@@ -62,11 +58,7 @@
         amount,
         description: m.cards_pay_description({ month: monthLabel(statement.month) }),
       });
-      try {
-        localStorage.setItem(rememberKey(accountId), String(fromId));
-      } catch {
-        // Not remembering is fine.
-      }
+      void preferences.set(payFromKey(accountId), String(fromId));
       await accountState.refresh();
       toasts.push({ title: m.cards_toast_paid({ amount: formatBRL(amount) }), tone: "success" });
       onpaid?.();

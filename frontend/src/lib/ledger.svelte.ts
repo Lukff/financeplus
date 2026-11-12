@@ -1,6 +1,7 @@
 import { LedgerService, ScheduleService } from "$bindings";
 import { accountState } from "$lib/accounts.svelte";
 import { budgetAlerts } from "$lib/budgetAlerts.svelte";
+import { preferences } from "$lib/preferences.svelte";
 import { syncStatus } from "$lib/sync.svelte";
 import { tagState } from "$lib/tags.svelte";
 import { reportSetState } from "$lib/reportSets.svelte";
@@ -20,6 +21,7 @@ class LedgerState {
 
   async init() {
     this.current = await LedgerService.Current();
+    if (this.current) await preferences.load(this.current.id);
     this.ready = true;
   }
 
@@ -33,7 +35,9 @@ class LedgerState {
     reportSetState.reset();
     budgetAlerts.reset();
     syncStatus.reset();
+    preferences.reset();
     this.current = await LedgerService.Open(id, password);
+    await preferences.load(this.current.id); // before the screens: no flash of the wrong theme or width
     void syncStatus.refresh();
     // The 12-month horizon of the scheduled transactions moves on; the call writes only if something is due.
     ScheduleService.TopUp().catch(() => {});
@@ -83,6 +87,7 @@ class LedgerState {
     reportSetState.reset();
     budgetAlerts.reset();
     this.current = await LedgerService.Current();
+    if (this.current) await preferences.load(this.current.id); // the received file may carry other preferences
     this.generation++;
     await syncStatus.refresh();
   }
@@ -91,6 +96,7 @@ class LedgerState {
   async close() {
     await LedgerService.Close();
     this.current = null;
+    preferences.reset();
     accountState.reset();
     tagState.reset();
     reportSetState.reset();

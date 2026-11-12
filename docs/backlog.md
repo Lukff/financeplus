@@ -1168,12 +1168,13 @@ and one list screen in the real window.
   that follow the sync state, charts, reports keyboard, budgets month control). Candidates for a later wave:
   `BudgetProgress` states and the month control, if they become components that take plain props.
 
-- **T13: Move personal preferences into the ledger (requested 12/11/2026; to be detailed before it starts).**
+- [x] **T13: Move personal preferences into the ledger (requested 12/11/2026).**
   Per the decision in `technical-decisions.md` (Personal preferences live in the ledger): move theme,
   content width and the remembered choices (last quick-entry kind, account that pays a card) from
   `localStorage` to the ledger's `meta`, with a one-time copy of the current machine values into the open
   ledger; the ledger picker keeps the last theme used on the machine; the sidebar state stays per machine.
   The customizable shortcuts idea (below) stores its keys in the ledger too.
+  **Shipped:** `internal/bookkeeping/preferences.go` (whitelisted keys, validation, `pref.` prefix in `meta`, no counter bump when unchanged), `services/preferences.go` (`PreferenceService.All/Set`), `frontend/src/lib/preferences(.svelte).ts` (store, validation port, one-time migration), mock in `mocks/preferences.ts`. Keys: `theme`, `content_width`, `quick_entry.last_accounts` (JSON by kind), `pay_from.<cardId>`. Errors `preference_unknown` / `preference_invalid`. Not yet: the shortcuts keys (still an idea).
 
 ---
 

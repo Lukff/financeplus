@@ -1,3 +1,5 @@
+import { PREF_LAST_ACCOUNTS, mergeLastAccounts, parseLastAccounts, type LastAccounts } from "./preferences";
+import { preferences } from "./preferences.svelte";
 import type { EntryForm } from "./register";
 
 export type EntryKind = "expense" | "income" | "transfer";
@@ -42,30 +44,14 @@ class QuickEntryState {
 
 export const quickEntry = new QuickEntryState();
 
-// Last accounts used per ledger, so the next entry starts where the user usually is. Per-viewer
-// convenience only: storage can be unavailable and the dialog works without it.
-const key = (ledgerId: string) => `financeplus.ledger.${ledgerId}.lastAccounts`;
+// Last accounts used per kind of entry, so the next entry starts where the user usually is. They
+// are a personal preference, stored in the ledger (the key is the ledger's, not the machine's).
+export type { LastAccounts };
 
-export interface LastAccounts {
-  from?: number;
-  to?: number;
+export function loadLastAccounts(kind: EntryKind): LastAccounts {
+  return parseLastAccounts(preferences.get(PREF_LAST_ACCOUNTS))[kind] ?? {};
 }
 
-export function loadLastAccounts(ledgerId: string, kind: EntryKind): LastAccounts {
-  try {
-    const all = JSON.parse(localStorage.getItem(key(ledgerId)) ?? "{}");
-    return all[kind] ?? {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveLastAccounts(ledgerId: string, kind: EntryKind, accounts: LastAccounts) {
-  try {
-    const all = JSON.parse(localStorage.getItem(key(ledgerId)) ?? "{}");
-    all[kind] = accounts;
-    localStorage.setItem(key(ledgerId), JSON.stringify(all));
-  } catch {
-    // ignore
-  }
+export function saveLastAccounts(kind: EntryKind, accounts: LastAccounts) {
+  void preferences.set(PREF_LAST_ACCOUNTS, mergeLastAccounts(preferences.get(PREF_LAST_ACCOUNTS), kind, accounts));
 }
