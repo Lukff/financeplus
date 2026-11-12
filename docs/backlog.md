@@ -519,8 +519,9 @@ inverted for the reader.
 - [ ] Asset registers are unchanged (regression test on the existing register specs).
 - [ ] Vitest for the sign/label helper (card, loan, bank, wallet, receivable); Playwright on the
   mock bindings for a card register.
-- [ ] The min/max amount filters of a liability register are checked: they must match what the
-  reader sees (document the chosen sign).
+- [ ] The min/max amount filters of a liability register need no change: they compare the absolute
+  amount (`ABS(r.amt)` in `internal/db/register.go`), so they match what the reader sees whatever the
+  sign (checked 11/11/2026; keep a test that says so).
 - [ ] `docs/technical-decisions.md` changelog row; Pomar rule "values in liability accounts"
   (table: purchase/withdrawal, payment/deposit, what the balance is called).
 
@@ -544,19 +545,23 @@ same color everywhere".
 - Root level (the trees): the bar, stacked column, legend dot and tooltip use `tagColor(tag.colorSlot)`.
   The ranking decides the order only.
 - More trees than slots, or "Sem tags": neutral, as today.
-- Inside a drill (children of one tree) children have no slot of their own, so they use categorical
-  colors by rank, skipping the parent's slot; the breadcrumb and the parent chip show the tree's slot.
-- *Open:* in "Comparar tags" two selected tags may belong to the same tree (same color). Proposal:
-  keep the tree color for the first one and a lighter step of the same slot for the next ones, with the
-  tag name in the legend and tooltip (color is never the only cue).
+- *Confirmed 11/11/2026:* inside a drill (children of one tree) the children use **tones of the
+  parent's color** (lighter and darker steps of the same slot), as their chips already do (a child chip
+  takes the root's color). The bars keep their label and value, so tone is never the only cue.
+- *Confirmed 11/11/2026:* in "Comparar tags", two selected tags of the same tree also use **tones of
+  the tree's color**: the first keeps the slot color, the next ones take lighter or darker steps, and
+  the tag name stays in the legend and the tooltip.
+- The tone steps come from one helper (`tagToneColor(slot, index, count)`) with a minimum lightness
+  gap between steps, checked at 3 and 4 children; more children than steps fall back to the
+  tone of the last step plus the label.
 
 **Acceptance criteria:**
 - [ ] A root tag has the same color in Tags, the register, Orçamento, the Início card, every
   Relatórios tab and the legends.
 - [ ] `rankColor` is no longer used for root series; a single helper (`tagSlotColor`) is used by the
   Home card, Gastos (bars and stack) and Comparar tags.
-- [ ] Drill and same-tree comparison behave as decided above and are covered by Vitest on the
-  color assignment.
+- [ ] Drill and same-tree comparison use the tone helper, covered by Vitest (steps are distinct
+  at 2, 3 and 4 children in both themes; the first tone equals the slot color).
 - [ ] Playwright: the color of a root bar equals the chip color of the same tag.
 - [ ] Pomar rule in "Data visualization": "the tag's slot defines its color on every surface".
 
@@ -574,8 +579,19 @@ not to look like errors **so that** a tag is never read as a warning.
 tree is red and reads like an overspending alert.
 
 **Proposed decisions:**
-- Alternate hue families and keep neighbours apart in lightness; remove the red. Candidate to
-  validate with whoever keeps the Pomar: slot 6 brown (`#8a5a2b`), slot 8 magenta (`#a23c9b`).
+- *Confirmed 11/11/2026 (option B):* remove the red and the second green; since S2 derives tones from
+  each slot, the slots must differ by **hue family** and keep lightness room for the tones.
+  Light-theme fills measured on 11/11/2026 (WCAG contrast on `#ffffff`; CIEDE2000 distances):
+  1 `#2a78d6` (4.4) · 2 `#e8612c` (3.4) · 3 `#1b9a6c` (3.6) · 4 `#b07d00` (3.6) · 5 `#d4558c` (3.8) ·
+  6 `#8a5a2b` (5.9) · 7 `#0089a3` (4.1, unchanged) · 8 `#a23c9b` (5.7). Against today's palette: the smallest
+  distance between two slots in normal vision goes from 13.3 to 16.1; every fill is at least 3.4:1
+  (today: amber 2.2, rose 2.7, mint 2.8); slot 8 is no longer 11 away from `negative`.
+- Known costs, accepted: orange and amber (slots 2 and 4) get closer in deuteranopia (9.6 to 3.9) and
+  slot 6 (brown) leaves little room for darker tones; slot 8 (magenta) is 16 from the accent violet
+  `#6a45d8`. The labels on every chart cover the first; check the other two in the real window.
+- The dark theme values are derived from these (same hue, lightness raised until the fill reaches
+  3:1 on `surface`), with `tag-N-bg` and `tag-N-ink` recomputed to 4.5:1, and recorded with the light
+  ones.
 - Check chip text (`tag-N-ink` on `tag-N-bg`) at 4.5:1 in both themes and chart fills at 3:1 on
   `surface`, and run the same check on the sequential and diverging scales that reuse these hues.
 - Existing tags keep their slot number, so their color changes; say so in the changelog.
@@ -933,8 +949,11 @@ button). The four doors below are proposals.
   a queue; in an empty livro, an invitation "Comece trazendo o extrato do seu banco" with
   "Importar extrato" and "Prefiro lançar à mão".
 - Door 4, dropping a file anywhere on the window: an overlay "Solte para importar" with the account
-  choice. *To verify in Wails first* (file-drop events outside the importer's own drop zone, and that
-  the webview does not navigate to the file).
+  choice. *Checked 11/11/2026:* feasible with plain HTML5 drag and drop: `ImportFlow` already listens on
+  `<svelte:window>` (`ondragover`/`ondrop`, `preventDefault` so the webview does not open the file) and
+  reads the dropped `File`, with no Wails event involved. The listener has to move to the app level so it
+  works from any screen. *Still to check in the real window:* the importer's own drop zone must keep working and the
+  webview must not navigate to the file.
 - The screen is titled "Importar extrato", has a back arrow to the screen of origin and three tabs
   (Importar, A revisar (n), Histórico); Regras moved to Organizar (UX1-S14).
 
