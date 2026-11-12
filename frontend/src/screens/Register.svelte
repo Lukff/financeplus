@@ -28,7 +28,8 @@
   import type { PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { asState, nextCleared, toggleNeedsConfirmation } from "$lib/reconcile";
-  import { entryToForm, isTransferLine, pagesFor, visibleRange, type AccountRef } from "$lib/register";
+  import { entryToForm, pagesFor, visibleRange, type AccountRef } from "$lib/register";
+  import { amountToneClass, amountView, balanceKind } from "$lib/liability";
   import { allSelected, clampIndex, clickSelection, emptySelection, modsOf, selectAll, sumKnown, toggled, type SelectionState } from "$lib/selection";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
@@ -432,10 +433,9 @@
     return a ? displayName(a) : entry.counterpartName;
   }
 
-  function amountClass(entry: RegisterEntry): string {
-    if (isTransferLine(refOf(entry.counterpartId))) return "fp-amount--transfer";
-    return entry.amount > 0 ? "fp-amount--income" : "";
-  }
+  /** What the reader sees for a line: a liability (card, loan) is shown from the debt's side (UX1-S1). */
+  const viewOf = (entry: RegisterEntry) => amountView(entry.amount, account, entry.multiple ? undefined : refOf(entry.counterpartId));
+  const owes = $derived(balanceKind(account) === "owe");
 
   const label = (entry: RegisterEntry) => entry.description || m.register_untitled();
 
@@ -606,7 +606,11 @@
       <div>
         <h1 class="text-title-2">{account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
         {#if account}
-          <span class="fp-muted">{m.register_balance()} <strong class="fp-amount">{formatBRL(account.balance)}</strong></span>
+          {#if owes}
+            <span class="fp-muted">{m.register_owe_now()} <strong class="fp-amount text-amount-lg" data-testid="register-owe-now">{formatBRL(account.balance)}</strong></span>
+          {:else}
+            <span class="fp-muted">{m.register_balance()} <strong class="fp-amount">{formatBRL(account.balance)}</strong></span>
+          {/if}
           {#if adjustable && hasOpening === false}
             <!-- Inline, next to the balance: a quiet hint that costs the list no room. -->
             <span class="fp-muted" data-testid="opening-hint">
@@ -805,7 +809,7 @@
             <span role="columnheader">{m.register_col_tags()}</span>
             <span role="columnheader" class="c-counter">{m.register_col_counterpart()}</span>
             <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
-            <span role="columnheader" class="fp-num c-balance">{m.register_col_balance()}</span>
+            <span role="columnheader" class="fp-num c-balance">{owes ? m.register_col_owe_after() : m.register_col_balance()}</span>
             <span role="columnheader" class="fp-sr">{m.register_col_state()}</span>
             <span role="columnheader"></span>
           </div>
@@ -857,7 +861,7 @@
                     {#if entry.untagged}<span class="fp-chip fp-chip--empty">{m.register_untagged()}</span>{/if}
                   </span>
                   <span role="cell" class={[entry.multiple && "fp-muted", "c-counter"]} title={counterpartLabel(entry)}>{counterpartLabel(entry)}</span>
-                  <span role="cell" class={["fp-num fp-amount", amountClass(entry)]} title="{m.register_col_balance()}: {formatBRL(entry.balance)}">{formatBRL(entry.amount, { symbol: false, sign: true })}</span>
+                  <span role="cell" class={["fp-num fp-amount", amountToneClass(viewOf(entry).tone)]} title="{owes ? m.register_col_owe_after() : m.register_col_balance()}: {formatBRL(entry.balance)}">{formatBRL(viewOf(entry).value, { symbol: false, sign: true })}</span>
                   <span role="cell" class={["fp-num c-balance", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
                   <span role="cell" class="state" onclick={(event) => event.stopPropagation()}>

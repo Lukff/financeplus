@@ -513,17 +513,19 @@ inverted for the reader.
   invoice (Faturas) rows and the Início card "O que eu devo".
 
 **Acceptance criteria:**
-- [ ] In a card register a purchase is "−R$ …" in `ink`, a payment is neutral and a refund is
+- [x] In a card register a purchase is "−R$ …" in `ink`, a payment is neutral and a refund is
   neutral or positive without turning the row green by mistake.
-- [ ] The header shows "Devo agora" as the main number; the balance column is "Devo depois".
-- [ ] Asset registers are unchanged (regression test on the existing register specs).
-- [ ] Vitest for the sign/label helper (card, loan, bank, wallet, receivable); Playwright on the
+- [x] The header shows "Devo agora" as the main number; the balance column is "Devo depois".
+- [x] Asset registers are unchanged (regression test on the existing register specs).
+- [x] Vitest for the sign/label helper (card, loan, bank, wallet, receivable); Playwright on the
   mock bindings for a card register.
-- [ ] The min/max amount filters of a liability register need no change: they compare the absolute
+- [x] The min/max amount filters of a liability register need no change: they compare the absolute
   amount (`ABS(r.amt)` in `internal/db/register.go`), so they match what the reader sees whatever the
   sign (checked 11/11/2026; keep a test that says so).
-- [ ] `docs/technical-decisions.md` changelog row; Pomar rule "values in liability accounts"
+- [ ] `docs/technical-decisions.md` changelog row (done); Pomar rule (left to UX1-S17) "values in liability accounts"
   (table: purchase/withdrawal, payment/deposit, what the balance is called).
+
+**Shipped 11/11/2026:** `frontend/src/lib/liability.ts` (`amountView`, `balanceKind`) drives the register; the Início "O que eu devo" card, the Faturas rows and the card import review already showed debts unsigned or as statement amounts in `ink`, so they did not change.
 
 **Out of scope:** changing how splits are stored or how reports sum them; reconciliation rules.
 

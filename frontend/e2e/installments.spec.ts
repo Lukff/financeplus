@@ -86,7 +86,7 @@ test("a purchase on the card can be split into installments, shown before saving
   const upcoming = page.getByTestId("upcoming");
   await expect(upcoming.getByTestId("upcoming-row")).toHaveCount(3);
   await expect(upcoming).toContainText("Fogão");
-  await expect(page.getByText("Saldo").first()).toBeVisible();
+  await expect(page.getByText("Devo agora").first()).toBeVisible();
 });
 
 test("an installment purchase asks for a name and the card's days", async ({ page }) => {

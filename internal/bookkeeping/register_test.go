@@ -345,3 +345,44 @@ func TestDeleteTransaction(t *testing.T) {
 		t.Error("failed delete bumped counter")
 	}
 }
+
+// The min/max filters compare the absolute amount, so on a liability (card, loan) they match what
+// the reader sees whatever the sign of a purchase or a payment (UX1-S1).
+func TestRegisterAmountFilterOnLiabilityUsesAbsoluteAmount(t *testing.T) {
+	e := newEntryFixture(t)
+	ctx := context.Background()
+	for _, in := range []EntryInput{
+		{Kind: EntryExpense, Amount: 1000, FromID: e.visa, Date: "2026-10-02", Description: "Small purchase"},
+		{Kind: EntryExpense, Amount: 5000, FromID: e.visa, Date: "2026-10-03", Description: "Big purchase"},
+		{Kind: EntryTransfer, Amount: 2000, FromID: e.nubank, ToID: e.visa, Date: "2026-10-04", Description: "Payment"},
+	} {
+		if _, err := PostEntry(ctx, e.conn, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name string
+		f    db.RegisterFilter
+		want []string
+	}{
+		{"min 1500 keeps the payment and the big purchase", db.RegisterFilter{AmountMin: ip(1500)}, []string{"Payment", "Big purchase", ""}}, // "" is the fixture's opening balance
+		{"max 2000 keeps the small purchase and the payment", db.RegisterFilter{AmountMax: ip(2000)}, []string{"Payment", "Small purchase"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p := e.reg(t, e.visa, RegisterQuery{Filter: tc.f})
+			var got []string
+			for _, x := range p.Entries {
+				got = append(got, x.Description)
+			}
+			if len(got) != len(tc.want) {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Fatalf("got %v, want %v", got, tc.want)
+				}
+			}
+		})
+	}
+}

@@ -320,6 +320,8 @@
   "register_col_counterpart": "Outra conta",
   "register_col_amount": "Valor",
   "register_col_balance": "Saldo",
+  "register_owe_now": "Devo agora",
+  "register_col_owe_after": "Devo depois",
   "register_list_label": "Lançamentos de {name}",
   "register_filter_text": "Buscar",
   "register_filter_text_placeholder": "Descrição ou observação",
