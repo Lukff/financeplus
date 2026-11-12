@@ -50,9 +50,16 @@
     align-items: flex-end;
     pointer-events: none;
   }
+  /*
+   * A toast is a passive notice floating over the page: only its own buttons take the pointer.
+   * Its body lets clicks through, so a toast that is still on screen never swallows a click meant
+   * for a control underneath it (the stack covers the bottom right corner for up to 6 s each).
+   */
   .host > :global(.fp-toast) {
-    pointer-events: auto;
     animation: enter var(--duration-base) var(--easing-standard);
+  }
+  .host > :global(.fp-toast button) {
+    pointer-events: auto;
   }
   .close {
     display: inline-flex;

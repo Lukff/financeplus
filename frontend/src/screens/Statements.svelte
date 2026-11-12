@@ -79,13 +79,38 @@
     }
   }
 
-  /** Reloads the overview and keeps the opened statements open, with fresh details. */
+  let refreshSeq = 0;
+
+  /**
+   * Reloads the overview and keeps the opened statements open, with fresh details. Everything is
+   * fetched first and swapped in at once, and an older refresh that answers late is dropped: the
+   * lists never blink empty, so a button the user is pressing is not replaced under the pointer.
+   */
   async function refresh() {
+    const seq = ++refreshSeq;
     const openMonths = Object.keys(expanded).filter((k) => expanded[k]);
-    await load();
-    for (const month of openMonths) {
-      expanded[month] = true;
-      await loadDetails(month);
+    error = "";
+    missingCycle = false;
+    try {
+      const next = await CardService.Statements(accountId);
+      const months = [...new Set([next.open.month, ...openMonths])];
+      const nextRows: typeof rows = {};
+      const nextPayments: typeof payments = {};
+      for (const month of months) {
+        nextRows[month] = (await CardService.StatementRows(accountId, month)) ?? [];
+        nextPayments[month] = (await CardService.StatementPayments(accountId, month)) ?? [];
+      }
+      if (seq !== refreshSeq) return;
+      view = next;
+      expanded = Object.fromEntries(months.map((month) => [month, true]));
+      rows = nextRows;
+      payments = nextPayments;
+      suggestions = {};
+    } catch (e) {
+      if (seq !== refreshSeq) return;
+      view = null;
+      if (payloadOf(e)?.code === "card_cycle_missing") missingCycle = true;
+      else error = errorMessage(e);
     }
   }
 
@@ -158,13 +183,15 @@
         {/if}
       </span>
       <span class="badges">
-        <span class={["fp-badge", s.state === "open" ? "fp-badge--accent" : ""]}>
-          {s.state === "open" ? m.cards_state_open() : m.cards_state_closed()}
-        </span>
+        <!-- One status per statement (Pomar "Um estado, um selo"): paid wins, then partly paid, then open, else due. -->
         {#if s.paymentState === "paid"}
           <span class="fp-badge fp-badge--positive" data-testid="payment-state-{s.month}">{m.cards_state_paid()}</span>
         {:else if s.paymentState === "partial"}
           <span class="fp-badge fp-badge--warning" data-testid="payment-state-{s.month}">{m.cards_state_partial()}</span>
+        {:else if s.state === "open"}
+          <span class="fp-badge fp-badge--accent">{m.cards_state_open()}</span>
+        {:else}
+          <span class="fp-badge fp-badge--warning">{m.cards_state_due()}</span>
         {/if}
         {#if s.paymentState === "partial"}
           <span class="fp-muted forecast" data-testid="remaining-{s.month}">{m.cards_remaining({ amount: formatBRL(s.remaining) })}</span>
