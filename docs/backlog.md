@@ -465,7 +465,7 @@ Playwright on mock bindings.
   - **Complexity and size:** cyclomatic and cognitive complexity limits (`gocyclo`/`gocognit` or
     the linter's equivalents; thresholds set from today's code so the gate starts green and only
     ratchets down), duplicate-code detection (`dupl`/`jscpd`) and a file-length warning.
-  - **Security:** `govulncheck` (Go dependencies), `npm audit` for the frontend (production deps),
+  - **Security:** `govulncheck` (Go dependencies), `pnpm audit` for the frontend (production deps),
     `gosec` for the Go code (SQL built by string concatenation, weak crypto, file permissions),
     secret scanning (`gitleaks`) and a guard that no real statement, ledger database, snapshot or
     backup is staged (the privacy rule in `AGENTS.md`: `*.db`, `*.age`, `local/`, real `*.ofx`).
@@ -766,6 +766,16 @@ Playwright on mock bindings.
   - **Fixtures in git worktrees:** the Mercado Pago PDF fixtures are converted to CRLF in a fresh
     worktree because there is no `.gitattributes`; add `*.pdf binary` (and the other fixtures) so
     parallel work in worktrees runs the full Go suite.
+  - **Home "Gastos do mês" card (found 02/11/2026 during the validation):** the card draws one
+    bar per tag **tree** (root), so a spending tagged in two trees shows up twice (for example
+    Alimentação R$ 560,00 and Quem R$ 85,00 for a month whose total is R$ 560,00). It is correct
+    under the overlap rule and the card says so, but a root such as "Quem" says little about where
+    the money went. Wanted: decide whether the card should show the first-level tags inside the
+    main trees (or let the user pick which trees count), keeping the overlap notice.
+  - **Home "Próximas contas" and "Próximos agendados" repeat each other (found 02/11/2026 during
+    the validation):** the M5 card "Próximas contas" (forecasts with a known amount plus statements
+    due within 90 days) and the older M4 card "Próximos agendados" list almost the same entries; only
+    the new one has the statements. Wanted: decide whether to merge them or remove one.
   - **Out of scope:** new report types and the M5 validation itself (the user's).
 
 - **T8: Update the README (requested 28/10/2026; to be detailed before it starts).** `README.md`
@@ -778,7 +788,7 @@ Playwright on mock bindings.
   - **What it is:** a short description and the current feature list, taken from `docs/project.md`
     and the milestones actually done (M1 to M4 built; M5 outline), not from plans.
   - **Run it:** requirements and versions (Go, Node, Task, Wails v3 CLI, Playwright's bundled
-    Chromium with `npx playwright install chromium`), and the commands of `AGENTS.md` and the
+    Chromium with `pnpm exec playwright install chromium`), and the commands of `AGENTS.md` and the
     `Taskfile.yml` as they are today (`task e2e`, `task design:tokens`, `wails3 build`), checked by
     running them, not copied.
   - **Where things are:** a short map of the repo (`internal/`, `services/`, `frontend/`, `docs/`,
