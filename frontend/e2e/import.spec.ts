@@ -13,12 +13,13 @@ test("imports the account sample, goes to the register of the batch and does not
   await createChecking(page, "Nubank");
   await goTo(page, "Importar");
 
-  // The Histórico tab starts empty and Regras is a placeholder; the flow survives a visit to them.
+  // The Histórico tab starts empty; the flow survives a visit to it (Regras moved to Organizar, UX1-S14).
   await expect(page.getByRole("tab", { name: "Importar" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Histórico" }).click();
   await expect(page.getByText("Nenhuma importação ainda")).toBeVisible();
-  await page.getByRole("tab", { name: "Regras" }).click();
+  await goTo(page, "Regras");
   await expect(page.getByText("Nenhuma regra ainda")).toBeVisible();
+  await goTo(page, "Importar");
   await page.getByRole("tab", { name: "Importar" }).click();
 
   await review(page, ACCOUNT, "Nubank");

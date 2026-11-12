@@ -689,21 +689,23 @@ register shows four icons per row; the import review repeats "Adicionar tags / D
 wonder.
 
 **Items (each is a separate checkbox and can ship alone):**
-- [ ] **F12, register tag chips:** a chip is never cut ("Que…"); show the ones that fit and `fp-chip--more`
+- [x] **F12, register tag chips:** a chip is never cut ("Que…"); show the ones that fit and `fp-chip--more`
   "+N", with the full list in a tooltip.
-- [ ] **F13, Faturas:** one status per statement (Aberta, A pagar, Paga), not "Fechada" and "Paga"
+- [x] **F13, Faturas:** one status per statement (Aberta, A pagar, Paga), not "Fechada" and "Paga"
   stacked.
-- [ ] **F14, Início "Neste mês":** Recebi, Gastei and Sobrou are three metrics of the same size
+- [x] **F14, Início "Neste mês":** Recebi, Gastei and Sobrou are three metrics of the same size
   (`fp-metric`, delta as a badge); in a narrow window they wrap as a group, never leaving one alone.
-- [ ] **F15, "Ajustar saldo inicial":** replace the flag icon (Contas list and register) with a
+- [x] **F15, "Ajustar saldo inicial":** replace the flag icon (Contas list and register) with a
   coherent icon and a visible label for the rare action.
-- [ ] **F16, picker of livros:** center the column vertically and give it a comfortable width; delete
+- [x] **F16, picker of livros:** center the column vertically and give it a comfortable width; delete
   moves out of the row's quick actions (into the row menu of UX1-S5 or behind the pencil).
-- [ ] **Início:** the label of the "Personalizar" link and its place (it floats above the cards) are
+- [x] **Início:** the label of the "Personalizar" link and its place (it floats above the cards) are
   reviewed so it reads as a button.
 
 **Acceptance criteria:** each item above checked in the real window, light and dark; the specs that
 read the old texts updated; one progress-log row listing what shipped.
+
+**Shipped 12/11/2026:** the register shows the first tag and an `fp-chip--more` "+N" whose title and accessible name list the others; Faturas shows one badge (Paga, Paga em parte, Aberta or A pagar); "Neste mês" shows three `fp-metric` of the same size with an arrow on Sobrou/Faltou, stacking together in a narrow card; "Ajustar saldo inicial" uses Lucide `scale` with a visible label in Contas; the ledger picker is centered, 720 px wide, with delete in a "⋯" menu; "Personalizar" is a secondary button.
 
 **Depends on:** UX1-S5 for F16. **Out of scope:** new features.
 
@@ -941,14 +943,16 @@ import Regras are the same vocabulary of classification.
 - Existing screens become tabs without being rewritten.
 
 **Acceptance criteria:**
-- [ ] The two new routes with tabs, deep links and the browser back behaviour of the other tabbed
+- [x] The two new routes with tabs, deep links and the browser back behaviour of the other tabbed
   screens (Relatórios).
-- [ ] The old paths redirect; the budget month and tag filters in the URL survive.
-- [ ] `routes.ts`, the shortcuts (Ctrl+1…7) and the shortcuts dialog list match the sidebar.
-- [ ] The pending-count badges (budget overspending) show on Planejar.
-- [ ] E2E helpers (`goTo`) and the specs that name "Agendados", "Orçamentos", "Tags" or "Favorecidos"
+- [x] The old paths redirect; the budget month and tag filters in the URL survive.
+- [x] `routes.ts`, the shortcuts (Ctrl+1…7) and the shortcuts dialog list match the sidebar.
+- [x] The pending-count badges (budget overspending) show on Planejar.
+- [x] E2E helpers (`goTo`) and the specs that name "Agendados", "Orçamentos", "Tags" or "Favorecidos"
   updated; the rail (collapsed) variant checked.
-- [ ] Pomar: screens list and shortcuts; `technical-decisions.md` changelog row.
+- [ ] Pomar: screens list and shortcuts (left to UX1-S17); `technical-decisions.md` changelog row (done).
+
+**Shipped 12/11/2026:** `/planejar` (Contas fixas, `?aba=orcamento`, `?aba=sugestoes`) and `/organizar` (Tags, `?aba=favorecidos`, `?aba=regras`), each tab a navigation with a shared `PageTabs`; `redirectPath()` in `frontend/src/lib/routePaths.ts` rewrites `/agendados`, `/orcamentos`, `/tags`, `/favorecidos` and `/importar?aba=regras` in place keeping the query; the import review keeps a "Regras" link.
 
 **Depends on:** UX1-S4 (page container) is recommended. **Out of scope:** Importar (S15).
 

@@ -72,7 +72,7 @@ test("a fresh ledger shows every card with its empty state, and no cash card", a
   await expect(page.getByTestId("home-scheduled")).toBeVisible();
 
   await card(page, "budget").getByRole("button", { name: "Criar o primeiro orçamento" }).click();
-  await expect(page).toHaveURL(/#\/orcamentos/);
+  await expect(page).toHaveURL(/#\/planejar\?aba=orcamento/);
 });
 
 /** Two tags with spending and budgets (one within, one over), a rent that sinks the 3-month projection. */

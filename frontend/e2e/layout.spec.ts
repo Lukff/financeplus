@@ -47,7 +47,7 @@ for (const { width, height, scale } of SIZES) {
       await createChecking(page, "Nubank", "123456789");
       await createCard(page, "Mercado Pago cartão");
 
-      for (const name of ["Início", "Contas", "Favorecidos", "Importar"]) {
+      for (const name of ["Início", "Contas", "Planejar", "Organizar", "Importar"]) {
         await goTo(page, name);
         await expectShellFits(page, name);
       }
@@ -71,8 +71,8 @@ for (const { width, height, scale } of SIZES) {
 
       await page.getByRole("tab", { name: "Histórico" }).click();
       await expectShellFits(page, "Importar: Histórico");
-      await page.getByRole("tab", { name: "Regras" }).click();
-      await expectShellFits(page, "Importar: Regras");
+      await goTo(page, "Regras");
+      await expectShellFits(page, "Organizar: Regras");
 
       await openRegister(page, "Nubank");
       await expectShellFits(page, "Register");

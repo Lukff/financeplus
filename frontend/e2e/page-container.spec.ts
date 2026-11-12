@@ -3,7 +3,7 @@ import { createChecking, goTo, openLedger, openRegister } from "./helpers";
 
 // UX1-S4: one page container. The title of every screen starts at the same x and y, at any window width.
 
-const ROUTES = ["Início", "Contas", "Tags", "Favorecidos", "Importar", "Agendados", "Orçamentos", "Relatórios", "Configurações"];
+const ROUTES = ["Início", "Contas", "Importar", "Planejar", "Relatórios", "Organizar", "Configurações"];
 const WIDTHS = [1024, 1440, 2560];
 
 let lastTitle = "";

@@ -93,7 +93,7 @@ describe("ranges", () => {
 describe("links and cash warning", () => {
   it("a statement leads to the card, a forecast to the scheduled list", () => {
     expect(upcomingLink({ kind: "statement", accountId: 7 })).toBe("/contas/7?aba=faturas");
-    expect(upcomingLink({ kind: "forecast", accountId: 0 })).toBe("/agendados");
+    expect(upcomingLink({ kind: "forecast", accountId: 0 })).toBe("/planejar");
   });
   it("warns only when the balance goes negative", () => {
     expect(cashWarning(null)).toBeNull();

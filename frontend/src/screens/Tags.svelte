@@ -87,7 +87,6 @@
 
 <section class="screen">
   <header class="fp-page-head">
-    <h1 class="text-title-2 fp-page-title">{m.tags_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={() => newTag()}>{m.tags_new_tag()}</Button>
   </header>
   <p class="fp-muted intro">{m.tags_intro()}</p>
@@ -145,8 +144,8 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  h1 {
-    margin: 0;
+  .screen > .fp-page-head {
+    justify-content: flex-end;
   }
   .intro {
     margin: 0;

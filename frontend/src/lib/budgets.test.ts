@@ -24,10 +24,10 @@ describe("month helpers", () => {
   });
 
   it("reads ?mes= and falls back to the current month", () => {
-    expect(parseMonthParam("/orcamentos?mes=2026-03", "2026-10-28")).toBe("2026-03");
-    expect(parseMonthParam("/orcamentos?mes=abc", "2026-10-28")).toBe("2026-10");
-    expect(parseMonthParam("/orcamentos", "2026-10-28")).toBe("2026-10");
-    expect(budgetsPath("2026-03")).toBe("/orcamentos?mes=2026-03");
+    expect(parseMonthParam("/planejar?aba=orcamento&mes=2026-03", "2026-10-28")).toBe("2026-03");
+    expect(parseMonthParam("/planejar?aba=orcamento&mes=abc", "2026-10-28")).toBe("2026-10");
+    expect(parseMonthParam("/planejar?aba=orcamento", "2026-10-28")).toBe("2026-10");
+    expect(budgetsPath("2026-03")).toBe("/planejar?aba=orcamento&mes=2026-03");
   });
 });
 

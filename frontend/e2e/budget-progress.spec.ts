@@ -51,7 +51,7 @@ async function createBudget(page: Page, tag: string | RegExp, digits: string) {
   await expect(dialog(page)).toBeHidden();
 }
 
-const badge = (page: Page) => page.getByRole("link", { name: /Orçamentos/ }).locator(".fp-count");
+const badge = (page: Page) => page.getByRole("link", { name: /Planejar/ }).locator(".fp-count");
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((today) => ((window as unknown as { __mockToday: string }).__mockToday = today), `${month}-01`);

@@ -11,8 +11,7 @@
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
-  import { router } from "$lib/router.svelte";
-  import { suggestionState, SUGGESTIONS_PATH } from "$lib/suggestions.svelte";
+  import { suggestionState } from "$lib/suggestions.svelte";
   import type { Rule } from "$lib/recurrence";
   import { describeRule, type Adjust } from "$lib/schedule";
   import { toasts } from "$lib/toasts.svelte";
@@ -23,7 +22,6 @@
   import IconButton from "$lib/components/IconButton.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import ScheduleDialog from "./ScheduleDialog.svelte";
-  import ScheduleSuggestions from "./ScheduleSuggestions.svelte";
 
   let schedules = $state<ScheduleView[]>([]);
   let due = $state<DueView[]>([]);
@@ -34,9 +32,6 @@
   let pauseOpen = $state(false);
   let deleteOpen = $state(false);
   let target = $state.raw<ScheduleView | null>(null);
-
-  // The tab lives in the URL (`#/agendados?aba=sugestoes`) so a toast can link straight to it.
-  const tab = $derived(new URLSearchParams(router.path.split("?")[1] ?? "").get("aba") === "sugestoes" ? "suggestions" : "list");
 
   async function load() {
     try {
@@ -120,22 +115,12 @@
 
 <section class="screen">
   <header class="fp-page-head">
-    <h1 class="text-title-2 fp-page-title">{m.sched_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={startNew}>{m.sched_new()}</Button>
   </header>
 
-  <div class="fp-tabs" role="tablist" aria-label={m.sched_tabs_label()}>
-    <button type="button" class="fp-tab" role="tab" id="sched-tab-list" aria-selected={tab === "list"} onclick={() => router.go("/agendados")}>{m.sched_tab_list()}</button>
-    <button type="button" class="fp-tab" role="tab" id="sched-tab-suggestions" aria-selected={tab === "suggestions"} onclick={() => router.go(SUGGESTIONS_PATH)}>
-      {suggestionState.count > 0 ? m.sched_tab_suggestions_n({ count: String(suggestionState.count) }) : m.sched_tab_suggestions()}
-    </button>
-  </div>
-
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 
-  {#if tab === "suggestions"}
-    <ScheduleSuggestions oncount={(n) => suggestionState.set(n)} />
-  {:else if loaded && schedules.length === 0}
+  {#if loaded && schedules.length === 0}
     <div class="fp-card center">
       <EmptyState
         icon={CalendarClock}
@@ -243,7 +228,9 @@
     flex-direction: column;
     gap: var(--space-5);
   }
-  header h1,
+  header {
+    justify-content: flex-end;
+  }
   .block h2 {
     margin: 0;
   }

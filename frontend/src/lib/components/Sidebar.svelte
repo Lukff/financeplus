@@ -5,7 +5,7 @@
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
   import { keyLabel } from "$lib/keys";
   import { m } from "$lib/paraglide/messages";
-  import { routes, type RouteId } from "$lib/routes";
+  import { routes, type Route, type RouteId } from "$lib/routes";
   import Button from "./Button.svelte";
   import IconButton from "./IconButton.svelte";
   import SidebarItem from "./SidebarItem.svelte";
@@ -32,6 +32,17 @@
   const ledgerLabel = $derived(m.ledger_open_aria({ name: ledger.name }));
 </script>
 
+{#snippet item(route: Route)}
+  <SidebarItem
+    href={`#${route.path}`}
+    icon={route.icon}
+    label={route.label()}
+    count={pending[route.id]}
+    current={route.id === current}
+    rail={collapsed}
+  />
+{/snippet}
+
 <nav class={["fp-nav", collapsed && "rail"]} aria-label={m.nav_label()}>
   {#if collapsed}
     <button type="button" class="fp-iconbtn fp-iconbtn--accent avatar-only" aria-label={ledgerLabel} title={ledger.name} onclick={onswitch}>
@@ -54,15 +65,15 @@
   {/if}
 
   <div class="items">
-    {#each routes as route (route.id)}
-      <SidebarItem
-        href={`#${route.path}`}
-        icon={route.icon}
-        label={route.label()}
-        count={pending[route.id]}
-        current={route.id === current}
-        rail={collapsed}
-      />
+    {#each routes.filter((r) => !r.foot) as route (route.id)}
+      {@render item(route)}
+    {/each}
+  </div>
+
+  <!-- Seldom-used destinations sit apart, at the foot (Ctrl+6 and Ctrl+7 as well). -->
+  <div class="items foot">
+    {#each routes.filter((r) => r.foot) as route (route.id)}
+      {@render item(route)}
     {/each}
   </div>
 
@@ -110,6 +121,9 @@
     gap: 4px;
     margin-top: var(--space-2);
   }
+  .items.foot {
+    margin-top: auto;
+  }
   .rail {
     width: var(--size-rail);
     align-items: center;
@@ -134,7 +148,7 @@
     font-weight: 800;
   }
   .toggle {
-    margin-top: auto;
+    margin-top: var(--space-2);
     border: 0;
     background: transparent;
     font: inherit;

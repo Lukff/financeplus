@@ -48,7 +48,7 @@ export function parseMonthParam(path: string, today: string): string {
   return isMonth(asked) ? asked : monthOf(today);
 }
 
-export const budgetsPath = (month: string) => `/orcamentos?mes=${month}`;
+export const budgetsPath = (month: string) => `/planejar?aba=orcamento&mes=${month}`;
 
 /**
  * The tags above a budget's tag that also have a budget in the same list: the child's spending

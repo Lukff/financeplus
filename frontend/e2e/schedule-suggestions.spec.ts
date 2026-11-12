@@ -70,7 +70,7 @@ test("creating the schedule from a suggestion fills the form and links the old c
 
   // The suggestion is gone and nothing in the register changed.
   await expect(page.getByTestId("suggestion-row")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Agendados" }).click();
+  await page.getByRole("tab", { name: "Contas fixas" }).click();
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Streaming Exemplo" })).toContainText("todo dia 12");
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();

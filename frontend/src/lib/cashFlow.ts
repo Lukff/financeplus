@@ -142,7 +142,7 @@ export function cashFlowCategories(points: CashFlowPoint[], today: string, today
 /** Where a pending item can be fixed: the schedule, the card's statement, or the account register. */
 export function pendingLink(p: CashFlowPending): string {
   if (p.kind === "statement_overdue") return statementsPath(p.cardAccountId);
-  if (p.scheduleId) return "/agendados";
+  if (p.scheduleId) return "/planejar";
   if (p.installmentPlanId && p.accountId) return statementsPath(p.accountId);
   return registerPath(p.accountId);
 }
@@ -188,7 +188,7 @@ export function groupPending(items: CashFlowPending[]): PendingGroup[] {
 /** Where an event comes from: the statement of a card, or the entry's account. */
 export function eventLink(e: CashFlowEvent): string {
   if (e.kind === "statement") return statementsPath(e.cardAccountId);
-  return e.scheduleId ? "/agendados" : registerPath(e.accountId);
+  return e.scheduleId ? "/planejar" : registerPath(e.accountId);
 }
 
 /** Cards that still need the user to say which account pays them (and have not been answered). */

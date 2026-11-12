@@ -125,7 +125,6 @@
 
 <section class="screen">
   <header class="fp-page-head">
-    <h1 class="text-title-2 fp-page-title">{m.payees_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={newPayee}>{m.payees_new()}</Button>
   </header>
   <p class="fp-muted intro">{m.payees_intro()}</p>
@@ -265,8 +264,8 @@
     gap: var(--space-4);
     flex-wrap: wrap;
   }
-  h1 {
-    margin: 0;
+  .screen > .fp-page-head {
+    justify-content: flex-end;
   }
   .intro {
     margin: 0;

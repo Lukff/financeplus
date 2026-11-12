@@ -7,7 +7,7 @@
   import { closeGuard } from "$lib/closeGuard.svelte";
   import { isStatementsPath } from "$lib/cards";
   import { accountIdFromPath, registerLinkFromPath } from "$lib/register";
-  import { routes } from "$lib/routes";
+  import { routes, tabParam } from "$lib/routes";
   import { router } from "$lib/router.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
   import { quickEntry } from "$lib/quickEntry.svelte";
@@ -21,7 +21,6 @@
   import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
   import ToastHost from "$lib/components/ToastHost.svelte";
   import Accounts from "./screens/Accounts.svelte";
-  import Budgets from "./screens/Budgets.svelte";
   import DevComponents from "./screens/DevComponents.svelte";
   import Home from "./screens/Home.svelte";
   import Import from "./screens/Import.svelte";
@@ -31,13 +30,12 @@
   import Register from "./screens/Register.svelte";
   import Reports from "./screens/Reports.svelte";
   import InstallmentPlanDialog from "./screens/InstallmentPlanDialog.svelte";
-  import Agendados from "./screens/Agendados.svelte";
+  import Organizar from "./screens/Organizar.svelte";
+  import Planejar from "./screens/Planejar.svelte";
   import Statements from "./screens/Statements.svelte";
-  import Payees from "./screens/Payees.svelte";
   import Settings from "./screens/Settings.svelte";
   import Sync from "./screens/Sync.svelte";
   import SyncChoice from "./screens/SyncChoice.svelte";
-  import Tags from "./screens/Tags.svelte";
   import TransactionDetailsDialog from "./screens/TransactionDetailsDialog.svelte";
 
   let helpOpen = $state(false);
@@ -64,7 +62,7 @@
     void router.path;
     if (ledgerState.current) void syncStatus.refresh();
   });
-  // The "estourou" badge of Orçamentos follows the screens and the ledger's writes.
+  // The "estourou" badge of Planejar follows the screens and the ledger's writes.
   $effect(() => {
     void router.path;
     if (ledgerState.current) void budgetAlerts.refresh();
@@ -136,6 +134,8 @@
   });
 
   const route = $derived(router.route);
+  // The budget is a card screen, the other tabs of Planejar are tables.
+  const layout = $derived(route?.id === "plan" && tabParam(router.path) === "orcamento" ? "wide" : (route?.layout ?? "wide"));
   const registerId = $derived(accountIdFromPath(router.path));
   const registerLink = $derived(registerLinkFromPath(router.path));
   const showDev = $derived(import.meta.env.DEV && router.path === "/dev/componentes");
@@ -159,13 +159,13 @@
       collapsed={sidebar.collapsed}
       current={route?.id}
       ledger={ledgerState.current}
-      pending={{ budgets: budgetAlerts.over }}
+      pending={{ plan: budgetAlerts.over }}
       onswitch={switchLedger}
       onnew={() => quickEntry.show()}
       ontoggle={() => sidebar.toggle()}
     />
     <main>
-    <div class="fp-page" data-layout={route?.layout ?? "wide"}>
+    <div class="fp-page" data-layout={layout}>
     {#key ledgerState.generation}
       {#if showDev}
         <DevComponents />
@@ -184,16 +184,12 @@
         {:else}
           <Accounts />
         {/if}
-      {:else if route?.id === "tags"}
-        <Tags />
-      {:else if route?.id === "payees"}
-        <Payees />
-      {:else if route?.id === "scheduled"}
-        <Agendados />
+      {:else if route?.id === "plan"}
+        <Planejar />
+      {:else if route?.id === "organize"}
+        <Organizar />
       {:else if route?.id === "import"}
         <Import />
-      {:else if route?.id === "budgets"}
-        <Budgets />
       {:else if route?.id === "reports"}
         <Reports />
       {:else if route?.id === "settings"}

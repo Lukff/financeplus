@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, openLedger, openRegister, registerRow, review } from "./helpers";
+import { ACCOUNT, createChecking, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
 
 // Tagging rules (M2-S7) on the mock bindings: the Regras tab, the tags they propose in the
 // import review, reordering and "Aplicar aos sem tags".
@@ -9,8 +9,7 @@ const reviewRow = (page: Page, text: string | RegExp) => page.getByRole("row").f
 const ruleNames = (page: Page) => page.getByTestId("rules").getByTestId("rule-name");
 
 async function openRules(page: Page) {
-  await page.getByRole("link", { name: "Importar" }).click();
-  await page.getByRole("tab", { name: "Regras" }).click();
+  await goTo(page, "Regras");
 }
 
 /** Creates a rule "the text contains `text`" that adds the tag `category` (created on the fly when new). */
@@ -149,7 +148,7 @@ test("a rule whose tag was deleted is shown as broken and skipped", async ({ pag
   await dialog.getByRole("button", { name: "Criar regra" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  await page.getByRole("link", { name: "Tags" }).click();
+  await goTo(page, "Tags");
   await page.getByRole("button", { name: "Editar a tag Transitória" }).click();
   await page.getByRole("button", { name: "Excluir tag" }).click();
   await page.getByRole("dialog", { name: "Excluir a tag “Transitória”?" }).getByRole("button", { name: "Excluir", exact: true }).click();

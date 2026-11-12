@@ -12,8 +12,8 @@ async function newTag(page: Page, name: string) {
 
 /** Opens the Orçamento screen on a fixed month so the test does not depend on today's date. */
 async function openBudgets(page: Page, month = "2026-05") {
-  await page.evaluate((m) => (window.location.hash = `/orcamentos?mes=${m}`), month);
-  await expect(page.getByRole("heading", { name: "Orçamento", level: 1 })).toBeVisible();
+  await page.evaluate((m) => (window.location.hash = `/planejar?aba=orcamento&mes=${m}`), month);
+  await expect(page.getByRole("tab", { name: "Orçamento", selected: true })).toBeVisible();
 }
 
 async function pickTag(page: Page, name: string | RegExp) {
@@ -134,9 +134,10 @@ test("a tag with a budget cannot be deleted until the budget goes", async ({ pag
   await expect(page.getByText(/Essa tag tem 1 orçamentos/)).toBeVisible();
 });
 
-test("the screen works from the keyboard: Ctrl+7 opens it and the dialog takes the amount first", async ({ page }) => {
-  await page.keyboard.press("Control+7");
-  await expect(page.getByRole("heading", { name: "Orçamento", level: 1 })).toBeVisible();
+test("the screen works from the keyboard: Ctrl+4 opens Planejar and the dialog takes the amount first", async ({ page }) => {
+  await page.keyboard.press("Control+4");
+  await page.getByRole("tab", { name: "Orçamento" }).click();
+  await expect(page.getByRole("tab", { name: "Orçamento", selected: true })).toBeVisible();
   await page.getByRole("button", { name: "Novo orçamento" }).first().focus();
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeVisible();

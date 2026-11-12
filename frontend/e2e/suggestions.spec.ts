@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ACCOUNT, createChecking, openLedger, openRegister, registerRow, review } from "./helpers";
+import { ACCOUNT, createChecking, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
 
 // History suggestions and the rule offered from a correction (M2-S8) in the import review, on the
 // mock bindings: the account sample is imported once with a few categories, then again into another
@@ -96,7 +96,6 @@ test("the history suggests tags, a low one is accepted and a rule is created fro
   await expect(registerRow(page, ANA).filter({ hasText: "Presentes" })).toHaveCount(1);
 
   // The rule is in the Regras tab.
-  await page.getByRole("link", { name: "Importar" }).click();
-  await page.getByRole("tab", { name: "Regras" }).click();
+  await goTo(page, "Regras");
   await expect(page.getByTestId("rules").getByTestId("rule-name")).toHaveText(["Presentes da Ana"]);
 });

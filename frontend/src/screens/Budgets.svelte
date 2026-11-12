@@ -172,7 +172,6 @@
 
 <section class="screen">
   <header class="fp-page-head">
-    <h1 class="text-title-2 fp-page-title">{m.budget_title()}</h1>
     <Button variant="primary" icon={Plus} onclick={create}>{m.budget_new()}</Button>
   </header>
   <p class="fp-muted intro">{m.budget_intro()}</p>
@@ -321,8 +320,8 @@
     flex-direction: column;
     gap: var(--space-3);
   }
-  h1 {
-    margin: 0;
+  .screen > .fp-page-head {
+    justify-content: flex-end;
   }
   .intro {
     margin: 0;

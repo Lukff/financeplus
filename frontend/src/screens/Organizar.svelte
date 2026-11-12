@@ -1,0 +1,49 @@
+<script lang="ts">
+  import PageTabs from "$lib/components/PageTabs.svelte";
+  import { m } from "$lib/paraglide/messages";
+  import { router } from "$lib/router.svelte";
+  import { tabParam } from "$lib/routes";
+  import Payees from "./Payees.svelte";
+  import Rules from "./Rules.svelte";
+  import Tags from "./Tags.svelte";
+
+  type Tab = "tags" | "payees" | "rules";
+
+  // The tab lives in the URL (`#/organizar?aba=regras`): deep links and the browser back work.
+  const tab = $derived<Tab>(((): Tab => {
+    const aba = tabParam(router.path);
+    return aba === "favorecidos" ? "payees" : aba === "regras" ? "rules" : "tags";
+  })());
+
+  const tabs = $derived([
+    { id: "tags", label: m.org_tab_tags(), path: "/organizar" },
+    { id: "payees", label: m.org_tab_payees(), path: "/organizar?aba=favorecidos" },
+    { id: "rules", label: m.org_tab_rules(), path: "/organizar?aba=regras" },
+  ]);
+</script>
+
+<section class="screen">
+  <h1 class="text-title-2 fp-page-title">{m.nav_organize()}</h1>
+  <PageTabs {tabs} current={tab} label={m.org_tabs_label()} id="org" />
+
+  <div role="tabpanel" id="org-panel" aria-labelledby="org-tab-{tab}">
+    {#if tab === "payees"}
+      <Payees />
+    {:else if tab === "rules"}
+      <Rules />
+    {:else}
+      <Tags />
+    {/if}
+  </div>
+</section>
+
+<style>
+  .screen {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  h1 {
+    margin: 0;
+  }
+</style>

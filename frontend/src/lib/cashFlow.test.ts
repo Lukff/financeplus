@@ -40,7 +40,7 @@ describe("chart and links", () => {
 
   const base: CashFlowPending = { kind: "no_amount", date: "", description: "", accountId: 7, accountName: "", transactionId: 1, scheduleId: 0, installmentPlanId: 0, cardAccountId: 0, month: "", amount: null };
   it("sends a pending item to the schedule, the statements or the register", () => {
-    expect(pendingLink({ ...base, scheduleId: 4 })).toBe("/agendados");
+    expect(pendingLink({ ...base, scheduleId: 4 })).toBe("/planejar");
     expect(pendingLink({ ...base, kind: "statement_overdue", cardAccountId: 9 })).toBe("/contas/9?aba=faturas");
     expect(pendingLink(base)).toBe("/contas/7");
   });

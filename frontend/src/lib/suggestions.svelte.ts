@@ -3,14 +3,14 @@ import { m } from "$lib/paraglide/messages";
 import { router } from "$lib/router.svelte";
 import { toasts } from "$lib/toasts.svelte";
 
-/** The path of the suggestions tab of the Agendados screen. */
-export const SUGGESTIONS_PATH = "/agendados?aba=sugestoes";
+/** The path of the suggestions tab of the Planejar screen. */
+export const SUGGESTIONS_PATH = "/planejar?aba=sugestoes";
 
 /** How many suggestions of recurring charges there were the last time they were looked for. */
 class SuggestionState {
   count = $state(0);
 
-  /** Remembers the count the Agendados screen found. */
+  /** Remembers the count the Planejar screen found. */
   set(n: number) {
     this.count = n;
   }

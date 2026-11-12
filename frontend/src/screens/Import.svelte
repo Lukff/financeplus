@@ -8,15 +8,13 @@
   import ImportFlow from "./ImportFlow.svelte";
   import ImportHistory from "./ImportHistory.svelte";
   import Review from "./Review.svelte";
-  import Rules from "./Rules.svelte";
 
-  type Tab = "import" | "review" | "history" | "rules";
+  type Tab = "import" | "review" | "history";
 
   const tabs: { id: Tab; query: string; label: () => string }[] = [
     { id: "import", query: "", label: () => m.imp_tab_import() },
     { id: "review", query: REVIEW_QUERY, label: () => (reviewState.count > 0 ? m.imp_tab_review_n({ count: String(reviewState.count) }) : m.imp_tab_review()) },
     { id: "history", query: "historico", label: () => m.imp_tab_history() },
-    { id: "rules", query: "regras", label: () => m.imp_tab_rules() },
   ];
 
   // The tab lives in the URL (`#/importar?aba=historico`) so a toast can link straight to it.
@@ -71,6 +69,10 @@
   </div>
   {#if tab === "review"}
     <div role="tabpanel" id="imp-panel-review" aria-labelledby="imp-tab-review">
+      <!-- Rules moved to Organizar (UX1-S14); the review is where one wants to reach them. -->
+      <p class="rules-link fp-muted">
+        {m.imp_rules_hint()} <a href="#/organizar?aba=regras">{m.imp_rules_link()}</a>
+      </p>
       <!-- A new link (other filters) opens a fresh list. -->
       {#key router.path}
         <Review />
@@ -79,10 +81,6 @@
   {:else if tab === "history"}
     <div role="tabpanel" id="imp-panel-history" aria-labelledby="imp-tab-history">
       <ImportHistory {batchId} />
-    </div>
-  {:else if tab === "rules"}
-    <div role="tabpanel" id="imp-panel-rules" aria-labelledby="imp-tab-rules">
-      <Rules />
     </div>
   {/if}
 </section>
@@ -95,5 +93,8 @@
   }
   h1 {
     margin: 0;
+  }
+  .rules-link {
+    margin: 0 0 var(--space-3);
   }
 </style>

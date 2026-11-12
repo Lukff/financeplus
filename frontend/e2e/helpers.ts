@@ -8,9 +8,27 @@ export async function openLedger(page: Page) {
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
 }
 
-/** Goes to a sidebar screen without reloading (the mock data lives in the page). */
+/** Screens that became tabs of a sidebar item (UX1-S14): the item and the tab to open. */
+const TABS: Record<string, { item: string; tab: string }> = {
+  Agendados: { item: "Planejar", tab: "Contas fixas" },
+  Orçamentos: { item: "Planejar", tab: "Orçamento" },
+  Tags: { item: "Organizar", tab: "Tags" },
+  Favorecidos: { item: "Organizar", tab: "Favorecidos" },
+  Regras: { item: "Organizar", tab: "Regras" },
+};
+
+/**
+ * Goes to a sidebar screen without reloading (the mock data lives in the page). The old names of
+ * the screens that are now tabs (Agendados, Orçamentos, Tags, Favorecidos, Regras) open that tab.
+ */
 export async function goTo(page: Page, name: string) {
-  await page.getByRole("link", { name }).click();
+  const tabbed = TABS[name];
+  if (!tabbed) {
+    await page.getByRole("link", { name }).click();
+    return;
+  }
+  await page.getByRole("link", { name: tabbed.item }).click();
+  await page.getByRole("tab", { name: tabbed.tab, exact: true }).click();
 }
 
 /** Creates a checking account through the guided dialog, optionally with an opening balance. */

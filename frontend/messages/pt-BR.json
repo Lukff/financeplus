@@ -1353,7 +1353,7 @@
   "cards_total": "Total",
   "cards_forecast_line": "Previsto: {amount}",
   "cards_state_open": "Aberta",
-  "cards_state_closed": "Fechada",
+  "cards_state_due": "A pagar",
   "cards_bank_closing": "O banco fechou esta fatura em {date}.",
   "cards_empty_future": "Nada previsto para as próximas faturas.",
   "cards_empty_closed": "Ainda não há faturas fechadas.",
@@ -2068,5 +2068,18 @@
   "home_dash_upcoming_empty_title": "Nada a vencer por enquanto",
   "home_dash_upcoming_empty_text": "Contas agendadas com valor definido e faturas de cartão aparecem aqui.",
   "home_dash_cash_warning": "Pela projeção dos próximos 3 meses, o saldo das suas contas fica abaixo de zero a partir de {date}. O ponto mais baixo é {amount}, em {lowest}.",
-  "home_dash_cash_link": "Ver a projeção de caixa"
+  "home_dash_cash_link": "Ver a projeção de caixa",
+  "nav_plan": "Planejar",
+  "nav_organize": "Organizar",
+  "plan_tabs_label": "Seções de Planejar",
+  "plan_tab_fixed": "Contas fixas",
+  "plan_tab_budget": "Orçamento",
+  "plan_tab_suggestions": "Sugestões",
+  "plan_tab_suggestions_n": "Sugestões ({count})",
+  "org_tabs_label": "Seções de Organizar",
+  "org_tab_tags": "Tags",
+  "org_tab_payees": "Favorecidos",
+  "org_tab_rules": "Regras",
+  "imp_rules_hint": "As regras que sugerem tags ficam em Organizar.",
+  "imp_rules_link": "Regras"
 }

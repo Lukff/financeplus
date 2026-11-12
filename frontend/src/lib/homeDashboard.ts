@@ -133,7 +133,7 @@ export interface UpcomingRow {
 }
 
 /** Where a bill leads: the card's statements, or the scheduled list. */
-export const upcomingLink = (row: Pick<UpcomingRow, "kind" | "accountId">): string => (row.kind === "statement" ? statementsPath(row.accountId) : "/agendados");
+export const upcomingLink = (row: Pick<UpcomingRow, "kind" | "accountId">): string => (row.kind === "statement" ? statementsPath(row.accountId) : "/planejar");
 
 export const upcomingKey = (row: UpcomingRow): string => (row.kind === "statement" ? `s${row.accountId}-${row.month}` : `f${row.transactionId}`);
 

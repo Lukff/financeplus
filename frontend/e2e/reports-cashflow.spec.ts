@@ -144,7 +144,7 @@ test("a forecast without an amount is listed apart and links to the schedule", a
   await expect(pending.getByRole("link")).toHaveCount(1);
   await expect(page.getByTestId("cashflow-event")).toHaveCount(0);
   await pending.getByRole("link", { name: "Definir valor de Conta de luz" }).click();
-  await expect(page).toHaveURL(/#\/agendados/);
+  await expect(page).toHaveURL(/#\/planejar/);
 });
 
 test("a card that was never paid asks which account pays it, once, and then counts the fatura", async ({ page }) => {

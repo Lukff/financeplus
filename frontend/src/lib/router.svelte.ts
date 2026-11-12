@@ -1,7 +1,12 @@
+import { redirectPath } from "./routePaths";
 import { defaultRoute, routeForPath, type Route } from "./routes";
 
 function currentPath(): string {
-  return window.location.hash.replace(/^#/, "") || defaultRoute.path;
+  const raw = window.location.hash.replace(/^#/, "") || defaultRoute.path;
+  const path = redirectPath(raw);
+  // A path that moved (an old link, a typed hash) is rewritten in place: back does not return to it.
+  if (path !== raw) window.history.replaceState(null, "", `#${path}`);
+  return path;
 }
 
 /** Hash-based router: a desktop webview has no server to resolve real paths. */
@@ -20,12 +25,14 @@ class Router {
   }
 
   go(path: string) {
+    path = redirectPath(path);
     window.location.hash = path;
     this.path = path; // now, not on the hashchange event: callers navigate and then keep working
   }
 
   /** Like `go`, but replaces the history entry: for state kept in the query (filters), not for navigation. */
   replace(path: string) {
+    path = redirectPath(path);
     window.history.replaceState(null, "", `#${path}`);
     this.path = path;
   }
