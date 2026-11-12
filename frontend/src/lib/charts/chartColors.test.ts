@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { slotColor } from "../tags";
 import {
   NEUTRAL_COLOR,
   divergingColor,
@@ -8,6 +9,7 @@ import {
   slotFor,
   tagColor,
   tagSlotColor,
+  TAG_SLOTS,
   tagSoftColors,
   tagToneColor,
   TONE_STEPS,
@@ -156,5 +158,19 @@ describe("tagToneColor", () => {
 
   it("clamps the index to the count (a lone item is the slot color)", () => {
     expect(tagToneColor(5, 3, 1)).toBe(tagSlotColor(5));
+  });
+});
+
+// From e2e/tag-colors.spec.ts: a tag has one color on every surface. The slot is the tag's, never its rank.
+describe("one color per tag on every surface", () => {
+  it("the chip swatch and the chart color of a slot are the same token", () => {
+    for (let slot = 1; slot <= TAG_SLOTS; slot++) expect(tagSlotColor(slot)).toBe(slotColor(slot));
+    expect(tagSlotColor(null)).toBe(slotColor(0));
+  });
+
+  it("inside a tree the first child has the slot color and the next ones differ from it", () => {
+    const first = tagToneColor(1, 0, 2);
+    expect(first).toBe(tagSlotColor(1));
+    expect(tagToneColor(1, 1, 2)).not.toBe(first);
   });
 });

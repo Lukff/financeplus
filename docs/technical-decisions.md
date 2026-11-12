@@ -132,6 +132,18 @@
   `vitest.config.ts` because the Wails Vite plugin needs generated bindings; `@types/node`
   for the Vite config and generated Paraglide code. `@wailsio/runtime` is pinned to an exact
   version, not `latest`. `frontend/bindings/` is generated and git-ignored.
+- **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
+  devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
+  together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's
+  bundled Chromium, headless, no `channel`; it reuses the Chromium that `@playwright/test` already
+  installs, so no new browser download) and **`vitest-browser-svelte`** (mounts a Svelte 5 component
+  with runes in the page; `render`, `page` locators and retrying `expect.element`). Justification: a
+  design-system component that depends on focus, the top layer or computed CSS (menu, dialog, row
+  actions, money field) cannot be checked in Node, and an E2E test for it pays the page load and ledger
+  setup of the whole app. One `frontend/vitest.config.ts` holds two projects: `unit` (Node,
+  `src/**/*.test.ts`) and `components` (browser, `src/**/*.browser.test.ts`, with the Svelte and
+  Paraglide plugins and the design CSS loaded by `src/test/browser-setup.ts`). A composition that needs
+  Svelte snippets lives in `src/test/*.svelte` as a harness. `pnpm test` / `task test` run both.
 - **Go data layer** *(Decided, M1-S2)*: `pressly/goose/v3` and `modernc.org/sqlite`. Migrations
   go forward only (`Down` is a no-op: a ledger holds real data). `db.Open` refuses a file
   whose schema is newer than the app (`schema_too_new`) before touching it; `db.Create` makes
@@ -1390,6 +1402,16 @@ daily backups in M3.
   changed, never-synced cases, half-synced or truncated file, wrong passphrase, schema newer than
   the app, another ledger's file, interrupted send, folder unreachable, refusal to send over a
   changed folder, clock skew); the harness is described in `backlog.md` (*M3 shared rules*).
+- **Where a test belongs** *(Decided 12/11/2026, T12)*: pure logic (sentence building, routes, keys,
+  colors, formatting, reducers) goes in **Vitest Node** (`*.test.ts` next to the module; if the logic sits
+  inside a `.svelte` file, extract it to a `.ts` module first). **One design-system component** that needs a
+  real browser (focus, the top layer, computed CSS or layout of that component) goes in **Vitest browser
+  mode** (`*.browser.test.ts` next to the component), with a harness in `src/test/` when it needs a
+  composition. Anything that involves **mock services, routing or several screens** goes in **E2E**
+  (Playwright). Keep browser mode lean (about 10 to 15 tests): every browser test must fail when the
+  behavior it guards is removed (break the component on purpose, see it fail, restore it), and it does not
+  repeat what a Node test already checks. A regression that needs the real mouse sequence of the app
+  (the menu "press inside" case that crashed WebView2) stays in E2E.
 - **E2E tests with Playwright** *(Decided, from `financemin`)*: the Svelte frontend runs in a
   browser through the Vite dev server with the Wails bindings replaced by a **mocked bindings
   module** (in-memory fake of the services), covering the main flows (account creation, entry
@@ -1505,3 +1527,4 @@ daily backups in M3.
 | 12/11/2026 | **Screens compose, components style (UX2-S5).** A file under `frontend/src/screens/` does not hand-build an amount, a badge or an account row with the Pomar classes (`fp-amount`, `fp-badge`, `fp-acc`): it composes `Amount`, `Badge` (a `<button>` when given `onclick`, a link with `href`), `ListRow` and `AccountRow`, and the styling lives in the component. `lib/design-guard.test.ts` fails with `file:line` on any use in `screens/`; the few exceptions (amounts printed without the currency symbol or with an explicit sign, which `Amount` does not render; the dashed badge modifier; `<li>` badges; the Contas group header and the Início account list) are an explicit allowlist in that test with one reason each, and the test also fails when an entry allows more hits than the file has. A new exception means extending the atom first, and the allowlist only when that is not possible. |
 | 12/11/2026 | **E2E seed (T11).** A Playwright test can start with accounts, tags and entries already in the mock bindings: `openLedger(page, { accounts: [{ name, kind?, opening? }], tags: [{ name, parent? }], entries: [{ amount, description, tags?, account?, date? }] })` in `frontend/e2e/helpers.ts` sets `window.__mockSeed` with `page.addInitScript`, and `LedgerService.Open` in the mock (`frontend/src/mocks/seed.ts`, called from `mocks/services.ts`) applies it once through the same service methods the dialogs call (so balance, one-tag-per-tree and name rules hold). It exists only in mock mode: `seed.ts` is reached only from the mock services, which the build aliases in when `VITE_MOCK_BINDINGS=1`, so the production bundle never contains it. Amounts are centavos; entries default to expenses dated today from the first seeded account. **Use the seed for the setup** of a test (the ledger the test needs); **go through the UI** when the subject of the test is the creation itself (new account, opening balance at creation, tag dialog, quick entry) or the reaction to a change made mid-test. A ledger opened with a seed lands on Início, not on Contas. `newTag` and `spend` (UI versions) are in `e2e/helpers.ts`. Specs that mix state with the seed must not reload the page expecting data to survive (the mock is in memory; the seed is applied again on the next open). |
 | 12/11/2026 | **E2E runs against a mock build served by `vite preview`.** `playwright.config.ts` builds the frontend with `VITE_MOCK_BINDINGS=1` into `frontend/.e2e-dist` (git-ignored) and serves it with `vite preview --strictPort --port $E2E_PORT` (default 9247), instead of the Vite dev server (about 28 requests per page instead of 422). `E2E_DEV=1` runs the dev server instead, for debugging with HMR. Workers default to 4 (`PW_WORKERS` overrides; 6 and 8 measured about the same, with one flaky failure at 6). Dev-only assumptions removed: the `/dev/componentes` page is gated by `import.meta.env.DEV \|\| __MOCK_BINDINGS__` (absent from the production build), and specs reach the mock services through `window.__mocks`, installed by `src/mocks/services.ts` (mock builds only) instead of `import("/src/mocks/services.ts")`. A production build contains no mock code (checked: no `__mockSeed`, `__mocks` or `/dev/componentes`). | Done |
+| 12/11/2026 | **Vitest browser mode for component tests (T10, T12).** New devDependencies `@vitest/browser-playwright` and `vitest-browser-svelte`, with `vitest` all pinned to 5.0.5; `frontend/vitest.config.ts` now holds two projects (`unit`, `components`); the rule for where a test belongs (Node, browser mode, E2E) is in *Testing*; `currentValueLabel` moved from `ReportsNetWorth.svelte` to `lib/netWorth.ts` so Node tests cover it. No behavior change in the app. |

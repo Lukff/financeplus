@@ -38,7 +38,7 @@ tasks:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
   test:
-    summary: Runs the Go and frontend unit tests
+    summary: Runs the Go tests and the frontend Vitest projects (unit in Node, components in browser mode)
     cmds:
       - go test ./...
       - pnpm --dir frontend test
@@ -54,8 +54,13 @@ tasks:
       - task: common:generate:bindings
       - pnpm --dir frontend run check
 
+  test:components:
+    summary: Runs only the Vitest browser-mode component tests (bundled Chromium, headless; already part of task test)
+    cmds:
+      - pnpm --dir frontend run test:components
+
   e2e:
-    summary: Runs the Playwright tests on the Vite dev server with mock bindings (no Go, no window)
+    summary: Runs the Playwright tests on a mock build served by vite preview (no Go, no window; E2E_DEV=1 uses the dev server)
     cmds:
       - pnpm --dir frontend run e2e
 

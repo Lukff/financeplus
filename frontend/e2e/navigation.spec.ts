@@ -69,20 +69,11 @@ test("Organizar has the tabs Tags, Favorecidos and Regras, each with its own add
   await expect(page.getByRole("tab", { name: "Favorecidos", selected: true })).toBeVisible();
 });
 
-test("the old paths redirect to the new tab and keep the query", async ({ page }) => {
-  await open(page, "/agendados");
-  await expect.poll(() => hash(page)).toBe("#/planejar");
-  await open(page, "/agendados?aba=sugestoes");
-  await expect.poll(() => hash(page)).toBe("#/planejar?aba=sugestoes");
+test("an old path lands on its new tab (the path table is in routes.test.ts)", async ({ page }) => {
   await open(page, "/orcamentos?mes=2026-03");
   await expect.poll(() => hash(page)).toBe("#/planejar?aba=orcamento&mes=2026-03");
   await expect(page.getByTestId("budget-month")).toContainText(/março/i);
-  await open(page, "/tags");
-  await expect.poll(() => hash(page)).toBe("#/organizar");
-  await open(page, "/favorecidos");
-  await expect.poll(() => hash(page)).toBe("#/organizar?aba=favorecidos");
   await open(page, "/importar?aba=regras");
-  await expect.poll(() => hash(page)).toBe("#/organizar?aba=regras");
   await expect(page.getByRole("tab", { name: "Regras", selected: true })).toBeVisible();
 });
 

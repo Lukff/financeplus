@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEmptySeries, netWorthPath, netWorthServiceFilter, netWorthVariations, variationOf, type NetWorthPoint } from "./netWorth";
+import { currentValueLabel, isEmptySeries, netWorthPath, netWorthServiceFilter, netWorthVariations, variationOf, type NetWorthPoint } from "./netWorth";
 import { defaultFilter, withPeriod } from "./reportFilter";
 
 const today = "2026-10-28";
@@ -52,5 +52,17 @@ describe("empty series", () => {
     expect(isEmptySeries([])).toBe(true);
     expect(isEmptySeries([point("2026-10", 0, 0, 0)])).toBe(true);
     expect(isEmptySeries([point("2026-10", -50, 0, 50)])).toBe(false);
+  });
+});
+
+// Moved from e2e/reports-networth.spec.ts ("the value label says Hoje only when the period ends today ...").
+describe("current value label", () => {
+  it("says Hoje when the figures are as of today", () => {
+    expect(currentValueLabel(today, today)).toBe("Hoje");
+  });
+
+  it("says the date when the period ended before today", () => {
+    expect(currentValueLabel("2026-09-30", today)).toBe("Em 30/09/2026");
+    expect(currentValueLabel("2026-09-30", today)).not.toBe("Hoje");
   });
 });

@@ -16,8 +16,8 @@
   import type { ChartCategory, ChartSeries } from "$lib/charts/chartData";
   import { columnsTable } from "$lib/charts/tables";
   import { errorMessage } from "$lib/errors";
-  import { formatBRL, formatDate, formatMonthShort } from "$lib/format";
-  import { isEmptySeries, netWorthServiceFilter, netWorthVariations, type NetWorthPoint, type Variation } from "$lib/netWorth";
+  import { formatBRL, formatMonthShort } from "$lib/format";
+  import { currentValueLabel, isEmptySeries, netWorthServiceFilter, netWorthVariations, type NetWorthPoint, type Variation } from "$lib/netWorth";
   import { m } from "$lib/paraglide/messages";
   import type { ReportFilterState } from "$lib/reportFilter";
 
@@ -102,7 +102,7 @@
       <div class="summary" data-testid="networth-summary">
         <CardHeader style="flex-basis: 100%" title={m.reports_networth_title()} />
         <Metric
-          label={current.date === today ? m.reports_networth_now() : m.reports_networth_on({ date: formatDate(current.date) })}
+          label={currentValueLabel(current.date, today)}
           value={current.net}
           size="lg"
           valueTestid="networth-current"

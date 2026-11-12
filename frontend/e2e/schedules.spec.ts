@@ -225,47 +225,24 @@ test("what was not realized turns overdue, and the Home shows the next ones and 
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("2 atrasados");
 });
 
-test("Repete is a sentence: each of the five modes adapts it and shows its next dates", async ({ page }) => {
+test("Repete is a sentence: the dialog lists the five modes, saves one and reads it back (dates and sentences are in schedule.test.ts)", async ({ page }) => {
   await setup(page);
   await page.getByRole("button", { name: "Novo agendamento" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
   const mode = dialog.getByRole("combobox", { name: "Repete" });
-  const dates = dialog.getByTestId("sched-preview").getByRole("listitem");
   await expect(mode.locator("option")).toHaveText(["todo mês", "no último dia do mês", "a cada", "nos dias da semana", "num dia da semana do mês"]);
-
-  // todo mês, no dia 5 (the day of today, a Sunday)
   await expect(mode).toHaveValue("monthday");
   await expect(dialog.getByLabel("Dia do mês")).toHaveValue("5");
-  await expect(dates).toHaveText([/dom 05\/04/, "ter 05/05", "sex 05/06", "dom 05/07", "qua 05/08"]);
-  await dialog.getByLabel("Dia do mês").fill("10, 25");
-  await expect(dates).toHaveText(["sex 10/04", "sáb 25/04", "dom 10/05", "seg 25/05", "qua 10/06"]);
-
-  // no último dia do mês
+  await expect(dialog.getByTestId("sched-preview").getByRole("listitem")).toHaveCount(5);
   await mode.selectOption("lastday");
   await expect(dialog.getByLabel("Dia do mês")).toHaveCount(0);
-  await expect(dates).toHaveText(["qui 30/04", "dom 31/05", "ter 30/06", "sex 31/07", "seg 31/08"]);
 
-  // a cada 2 semanas, then a cada 3 meses
-  await mode.selectOption("interval");
-  await dialog.getByLabel("A cada", { exact: true }).fill("2");
-  await dialog.getByLabel("Unidade").selectOption({ label: "semanas" });
-  await expect(dates).toHaveText(["dom 05/04", "dom 19/04", "dom 03/05", "dom 17/05", "dom 31/05"]);
-  await dialog.getByLabel("A cada", { exact: true }).fill("3");
-  await dialog.getByLabel("Unidade").selectOption({ label: "meses" });
-  await expect(dates).toHaveText(["dom 05/04", "dom 05/07", "seg 05/10", "ter 05/01", "seg 05/04"]);
-
-  // nos dias da semana: terça e quinta
-  await mode.selectOption("weekdays");
-  await dialog.getByRole("button", { name: "terça-feira" }).click();
-  await dialog.getByRole("button", { name: "quinta-feira" }).click();
-  await dialog.getByRole("button", { name: "segunda-feira" }).click(); // the default, turned off
-  await expect(dates).toHaveText(["ter 07/04", "qui 09/04", "ter 14/04", "qui 16/04", "ter 21/04"]);
-
-  // num dia da semana do mês: a 2ª terça (quinta turned off)
-  await dialog.getByRole("button", { name: "quinta-feira" }).click();
+  // num dia da semana do mês: a 2ª terça
   await mode.selectOption("nth");
+  await dialog.getByRole("button", { name: "terça-feira" }).click();
+  await dialog.getByRole("button", { name: "segunda-feira" }).click(); // the default, turned off
   await dialog.getByLabel("Qual").selectOption({ label: "2ª" });
-  await expect(dates).toHaveText(["ter 14/04", "ter 12/05", "ter 09/06", "ter 14/07", "ter 11/08"]);
+  await expect(dialog.getByTestId("sched-preview").getByRole("listitem").first()).toHaveText("ter 14/04");
 
   // Saved, it is read back as the same sentence.
   await dialog.getByLabel("Nome", { exact: true }).fill("Reunião");
@@ -278,26 +255,6 @@ test("Repete is a sentence: each of the five modes adapts it and shows its next 
   await expect(edit.getByRole("combobox", { name: "Repete" })).toHaveValue("nth");
   await expect(edit.getByLabel("Qual")).toHaveValue("2");
   await expect(edit.getByRole("button", { name: "terça-feira" })).toHaveAttribute("aria-pressed", "true");
-});
-
-test("an existing schedule opens on its sentence, and the interval sentence round-trips", async ({ page }) => {
-  await setup(page);
-  await page.getByRole("button", { name: "Novo agendamento" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
-  await dialog.getByLabel("Nome", { exact: true }).fill("Academia");
-  await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
-  await dialog.getByLabel("Valor", { exact: true }).fill("9000");
-  await dialog.getByRole("combobox", { name: "Repete" }).selectOption("interval");
-  await dialog.getByLabel("A cada", { exact: true }).fill("3");
-  await dialog.getByLabel("Unidade").selectOption({ label: "meses" });
-  await dialog.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByTestId("schedule-row").filter({ hasText: "Academia" })).toContainText("todo dia 5, a cada 3 meses");
-
-  await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Academia" }));
-  const edit = page.getByRole("dialog", { name: "Editar agendamento" });
-  await expect(edit.getByRole("combobox", { name: "Repete" })).toHaveValue("interval");
-  await expect(edit.getByLabel("A cada", { exact: true })).toHaveValue("3");
-  await expect(edit.getByLabel("Unidade")).toHaveValue("months");
 });
 
 test("the default dialog fits a 700 px window without scrolling, with Mais opções closed", async ({ page }) => {

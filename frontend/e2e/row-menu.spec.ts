@@ -28,42 +28,15 @@ test("a row shows its main action and keeps the rest in a menu", async ({ page }
   const row = page.getByTestId("due-row").first();
   await expect(row.getByRole("button", { name: "Marcar como realizado: Aluguel" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Pular esta: Aluguel" })).toHaveCount(0);
-  await expect(trigger(page)).toHaveAttribute("aria-haspopup", "menu");
-  await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
-
+  // The menu itself (aria, items, deletion last) is tested in Menu.browser.test.ts.
   await trigger(page).click();
-  await expect(trigger(page)).toHaveAttribute("aria-expanded", "true");
-  const items = page.getByRole("menuitem");
-  await expect(items).toHaveText(["Mudar só esta", "Pular esta", "Excluir esta"]);
-  // The deletion is last and does not look like the neutral items.
-  const color = (name: string) => items.filter({ hasText: name }).evaluate((el) => getComputedStyle(el).color);
-  expect(await color("Excluir esta")).not.toBe(await color("Pular esta"));
-  await expect(page.getByRole("separator")).toHaveCount(1);
+  await expect(page.getByRole("menuitem")).toHaveText(["Mudar só esta", "Pular esta", "Excluir esta"]);
 });
 
-test("the keyboard opens the menu, moves between items and Esc returns the focus", async ({ page }) => {
+// Moving between items and Esc are tested in Menu.browser.test.ts; here the item opens a real dialog.
+test("Enter on a menu item runs it, and the dialog gives the focus back to the button when it closes", async ({ page }) => {
   await withRent(page);
   await trigger(page).focus();
-  await page.keyboard.press("Enter");
-  const items = page.getByRole("menuitem");
-  await expect(items.first()).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(items.nth(1)).toBeFocused();
-  await page.keyboard.press("End");
-  await expect(items.nth(2)).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(items.first()).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(items.nth(2)).toBeFocused();
-  await page.keyboard.press("Home");
-  await expect(items.first()).toBeFocused();
-
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(trigger(page)).toBeFocused();
-  await expect(trigger(page)).toHaveAttribute("aria-expanded", "false");
-
-  // Space opens too, and Enter on an item runs it (and the dialog gives the focus back when it closes).
   await page.keyboard.press("Space");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
@@ -90,18 +63,6 @@ test("a press inside the open menu, even on something that cannot take focus, do
   await page.mouse.click(sep.x + sep.width / 2, sep.y + sep.height / 2);
   await expect(menu).toBeVisible();
   await expect(trigger(page)).toHaveAttribute("aria-expanded", "true");
-});
-
-test("a press outside closes the menu, and Tab leaves it", async ({ page }) => {
-  await withRent(page);
-  await trigger(page).click();
-  await expect(page.getByRole("menu")).toBeVisible();
-  await page.getByRole("heading", { level: 1 }).click();
-  await expect(page.getByRole("menu")).toHaveCount(0);
-
-  await trigger(page).click();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
 test("register rows reveal details, edit and the menu on focus and keep deletion in the menu", async ({ page }) => {

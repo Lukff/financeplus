@@ -123,6 +123,11 @@ docs/
   the integrity check.
 - Importers tested against anonymized fixtures in `testdata/importers/<source>/`.
 - Recurrence rules: port the `finances-core` scheduler test catalog before implementing.
+- **Where a frontend test belongs** (details in `technical-decisions.md`, *Testing*): pure logic goes in
+  **Vitest Node** (`*.test.ts`); one design-system component that needs a real browser (focus, top layer,
+  computed CSS) goes in **Vitest browser mode** (`*.browser.test.ts`, kept lean, each test must fail when the
+  behavior it guards is broken); mock services, routes or several screens go in **E2E**. Browser mode runs on
+  the same bundled Chromium: never set a `channel` there either.
 - Frontend E2E with Playwright on a **mock build** (`VITE_MOCK_BINDINGS=1`, built into `frontend/.e2e-dist` and served by `vite preview`); `E2E_DEV=1` runs it on the Vite dev server instead, for debugging.
 - E2E runs on Playwright's **bundled Chromium** (`pnpm exec playwright install chromium` once). Never
   switch it to the installed Edge or Chrome (`channel: "msedge"`/`"chrome"`): on Windows each launch
@@ -136,7 +141,8 @@ wails3 dev          # app in dev mode (frontend hot reload)
 wails3 build        # build the app
 go test ./...       # Go tests
 go vet ./...        # before committing
-task test           # Go tests + frontend unit tests (Vitest)
+task test           # Go tests + frontend Vitest (unit in Node + component tests in browser mode)
+task test:components  # only the Vitest browser-mode component tests (bundled Chromium, headless)
 task check          # frontend type check (compiles i18n messages first)
 task e2e            # Playwright tests on a mock build served by vite preview (E2E_DEV=1: dev server)
 task design:tokens  # regenerate tokens.css from the design system tokens.json

@@ -2,6 +2,8 @@
 // ReportService.NetWorth (the period is the shared one, UX1-S12) and the variation shown under the
 // title. No Svelte here so they are cheap to unit test. Money is int64 centavos.
 
+import { formatDate } from "./format";
+import { m } from "$lib/paraglide/messages";
 import { reportsPath, type ReportFilterState, type ServiceReportFilter } from "./reportFilter";
 
 /** One month of ReportService.NetWorth (reports.NetWorthPoint). */
@@ -48,6 +50,11 @@ export function netWorthVariations(points: readonly NetWorthPoint[]): { month: V
   if (points.length < 2) return { month: null, period: null };
   const last = points[points.length - 1];
   return { month: variationOf(points[points.length - 2].net, last.net), period: variationOf(points[0].net, last.net) };
+}
+
+/** The label of the headline value: "Hoje" when the figures are as of today, otherwise "Em dd/mm/aaaa". */
+export function currentValueLabel(date: string, today: string): string {
+  return date === today ? m.reports_networth_now() : m.reports_networth_on({ date: formatDate(date) });
 }
 
 /** Whether the series says nothing: no points, or every figure is zero. */

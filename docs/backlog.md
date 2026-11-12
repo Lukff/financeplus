@@ -1108,13 +1108,22 @@ and one list screen in the real window.
     a change when the commands or requirements change.
   - **Out of scope:** application behavior, rewriting `docs/`, a contribution guide.
 
-- **T10: Evaluate Vitest browser mode for component tests (requested 12/11/2026; to be detailed before it starts).**
+- **T10: Evaluate Vitest browser mode for component tests (requested 12/11/2026; done 12/11/2026: adopted, narrow scope).**
   Check Vitest browser mode with `vitest-browser-svelte` on the bundled Playwright Chromium (never a branded
   browser) for testing the UX2 components (`Amount`, `Badge`, `ListRow`, `RowActions`, `Menu`, `MoneyInput`…)
   in isolation: Svelte 5 runes, Paraglide and the Pomar CSS, speed against the E2E equivalent, and the cost
   of the new dev dependencies per `technical-decisions.md`. Use the count from T11 of E2E tests that really
   check one component.
   Outcome: a recommendation, adopt or not, with a first component as proof.
+
+  **Shipped 12/11/2026 (decision: adopted, narrow scope).** `vitest-browser-svelte` and `@vitest/browser-playwright`
+  (both devDependencies, pinned with `vitest` to 5.0.5) run `*.browser.test.ts` files in Playwright's bundled
+  Chromium, headless, with the real Svelte 5 runes, Paraglide messages and the Pomar CSS. One `vitest.config.ts`
+  with two projects (`unit` in Node, `components` in the browser); `task test` runs both. Cost: a browser test
+  starts in about 0.1 s against 1.2 to 2 s of page load and ledger setup for the E2E equivalent (the 15 component
+  tests run in 1.7 s). Limits: Svelte snippets cannot be written in a `.ts` test (a harness in `src/test/` holds
+  such compositions), and it only pays for a component that needs focus, the top layer or computed CSS. Rules for
+  where a test belongs are in `technical-decisions.md` (*Testing*).
 
 - **T11: Map the test suite and cut what is redundant (requested 12/11/2026; done 12/11/2026).**
   The E2E suite has 344 tests and takes about 5 minutes. Map what each spec protects and find overlaps
@@ -1142,9 +1151,22 @@ and one list screen in the real window.
   sync-add refusal/cancel checks stay (they exercise the add-from-folder door, not the configure-folder one; the
   three refusals became one test) and the change-passphrase group became two tests instead of one.
 
-- **T12: Move component checks out of E2E (requested 12/11/2026; after T10 and T11).** Move the tests that
+- **T12: Move component checks out of E2E (requested 12/11/2026; done 12/11/2026, first wave).** Move the tests that
   T11 marked as component behavior to component tests as T10 decides (Vitest browser mode or plain Vitest), and record
   in `technical-decisions.md` the rule for where a new test belongs (domain, component, flow).
+
+  **Shipped 12/11/2026:** the rule is in `technical-decisions.md` (*Testing*) and `AGENTS.md`. Moved to Vitest Node
+  (extending `schedule.test.ts`, `netWorth.test.ts`, `chartColors.test.ts`): the next dates and sentences of the five
+  "Repete" modes, the net worth value label ("Hoje" or the date; `currentValueLabel` extracted from
+  `ReportsNetWorth.svelte`), and the chip/chart color equality. Browser mode: 15 tests (Menu 7, Dialog 3, ListRow 2,
+  MoneyInput 2, Amount 1), every one checked by breaking the component on purpose. E2E went 300 to 297 tests
+  (66 s wall, was 79 to 100 s): the old-path redirects, the `meses` mapping and the net worth label were already
+  logic in Node; the menu keyboard and outside/Tab checks run in the browser project. **Left, on purpose:** Ctrl+1 to
+  Ctrl+6 (the wiring of `App.svelte` to the route order; `routes.ts` cannot load in Node because of the Svelte
+  icons), the tag-colors spec (it checks that the screens use the slot color; only the token equality moved), and
+  most of the other 33 C-class tests, which need mock services, routes or several screens (register rows, chips
+  that follow the sync state, charts, reports keyboard, budgets month control). Candidates for a later wave:
+  `BudgetProgress` states and the month control, if they become components that take plain props.
 
 ---
 

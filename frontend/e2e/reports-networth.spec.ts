@@ -100,48 +100,13 @@ test("the period is the shared control only: no second range buttons, 24 months 
   await expect(period(page).locator("option", { hasText: "Últimos 24 meses" })).toHaveCount(0);
 });
 
-test("an old link with meses maps onto the shared period, also after a reload", async ({ page }) => {
+test("the chosen period survives a reload (the meses mapping is in reportFilter.test.ts)", async ({ page }) => {
   await openNetWorth(page, "100000");
-  await page.evaluate(() => (location.hash = "#/relatorios?aba=patrimonio&meses=24"));
-  await expect(period(page)).toHaveValue("24-meses");
-  await expect(await tableRows(page)).toHaveCount(24);
-  await page.evaluate(() => (location.hash = "#/relatorios?aba=patrimonio&meses=todos"));
-  await expect(period(page)).toHaveValue("tudo");
-  await expect(await tableRows(page)).toHaveCount(1);
-
   await period(page).selectOption("24-meses");
   await page.reload();
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await expect(tab(page, "Patrimônio")).toHaveAttribute("aria-selected", "true");
   await expect(period(page)).toHaveValue("24-meses");
-});
-
-test("the value label says Hoje only when the period ends today, otherwise the date", async ({ page }) => {
-  await openNetWorth(page, "100000");
-  // A purchase last month, so the past period has something to show.
-  const now = new Date();
-  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const date = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}-01`;
-  await goTo(page, "Início");
-  await page.getByRole("button", { name: /^Gastei/ }).click();
-  await page.getByLabel("Quanto").fill("2500");
-  await page.getByLabel("Descrição").fill("Compra antiga");
-  await page.getByLabel("Saiu de").selectOption({ label: "Nubank" });
-  await page.getByRole("button", { name: "Outra data" }).click();
-  await page.getByLabel("Escolha a data").fill(date);
-  await page.getByRole("button", { name: /^Salvar/ }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await goTo(page, "Relatórios");
-  await tab(page, "Patrimônio").click();
-  const label = page.getByTestId("networth-current-label");
-  await expect(label).toHaveText("Hoje");
-
-  await period(page).selectOption("mes-passado");
-  await expect(label).toHaveText(/^Em \d{2}\/\d{2}\/\d{4}$/);
-  await expect(label).not.toHaveText("Hoje");
-
-  await period(page).selectOption("este-mes");
-  await expect(label).toHaveText("Hoje");
 });
 
 test("the assets and debts view swaps the chart and keeps the table", async ({ page }) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { between, type Rule } from "./recurrence";
-import { describeRule, emptyForm, formFromRule, joinNames, parseDays, ruleFromForm, weekdayDate, type RuleForm } from "./schedule";
+import { RECURRENCE_MODES, describeRule, emptyForm, formFromRule, joinNames, parseDays, ruleFromForm, weekdayDate, type RuleForm } from "./schedule";
 
 describe("schedule form and words", () => {
   it("builds a monthly rule and says it in words", () => {
@@ -138,3 +138,48 @@ describe('the "Repete" sentence and the rule', () => {
     expect(joinNames(["nome", "valor", "repete"])).toBe("nome, valor e repete");
   });
 });
+
+// Moved from e2e/schedules.spec.ts ("Repete is a sentence ..." and "an existing schedule opens on its sentence ...").
+describe('the "Repete" sentence: next dates of each mode', () => {
+  // Today is Sunday 2026-04-05; the dialog previews the 5 dates from today on (Preview in the services).
+  const base = emptyForm("2026-04-05");
+  const next = (form: Partial<RuleForm>) =>
+    between(ruleFromForm({ ...base, ...form })!, "2026-04-04", "2031-04-05").slice(0, 5).map(weekdayDate);
+
+  it("lists the five modes in the order of the first select", () => {
+    expect(RECURRENCE_MODES).toEqual(["monthday", "lastday", "interval", "weekdays", "nth"]);
+  });
+
+  it("todo mês, no dia 5 (default) and nos dias 10 e 25", () => {
+    expect(base.days).toBe("5");
+    expect(next({})).toEqual(["dom 05/04", "ter 05/05", "sex 05/06", "dom 05/07", "qua 05/08"]);
+    expect(next({ days: "10, 25" })).toEqual(["sex 10/04", "sáb 25/04", "dom 10/05", "seg 25/05", "qua 10/06"]);
+  });
+
+  it("no último dia do mês", () => {
+    expect(next({ pattern: "lastday" })).toEqual(["qui 30/04", "dom 31/05", "ter 30/06", "sex 31/07", "seg 31/08"]);
+  });
+
+  it("a cada 2 semanas, then a cada 3 meses", () => {
+    expect(next({ pattern: "interval", every: 2, unit: "weeks" })).toEqual(["dom 05/04", "dom 19/04", "dom 03/05", "dom 17/05", "dom 31/05"]);
+    expect(next({ pattern: "interval", every: 3, unit: "months" })).toEqual(["dom 05/04", "dom 05/07", "seg 05/10", "ter 05/01", "seg 05/04"]);
+  });
+
+  it("nos dias da semana: terça e quinta", () => {
+    expect(next({ pattern: "weekdays", weekdays: [3, 5] })).toEqual(["ter 07/04", "qui 09/04", "ter 14/04", "qui 16/04", "ter 21/04"]);
+  });
+
+  it("num dia da semana do mês: a 2ª terça", () => {
+    expect(next({ pattern: "nth", weekdays: [3], nth: 2 })).toEqual(["ter 14/04", "ter 12/05", "ter 09/06", "ter 14/07", "ter 11/08"]);
+  });
+
+  it("reads back as the same sentence once saved", () => {
+    const nth = ruleFromForm({ ...base, pattern: "nth", weekdays: [3], nth: 2 })!;
+    expect(describeRule(nth, "none")).toBe("toda 2ª terça-feira do mês");
+    expect(formFromRule(nth, "2026-04-05")).toMatchObject({ pattern: "nth", nth: 2, weekdays: [3] });
+    const interval = ruleFromForm({ ...base, pattern: "interval", every: 3, unit: "months" })!;
+    expect(describeRule(interval, "none")).toBe("todo dia 5, a cada 3 meses");
+    expect(formFromRule(interval, "2026-04-05")).toMatchObject({ pattern: "interval", every: 3, unit: "months" });
+  });
+});
+

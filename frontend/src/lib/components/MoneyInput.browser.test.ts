@@ -1,0 +1,29 @@
+import { describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { render } from "vitest-browser-svelte";
+import MoneyInput from "./MoneyInput.svelte";
+
+// Ported from e2e/opening-balance-negative.spec.ts ("money fields stay digits-only and reject a typed minus").
+describe("MoneyInput", () => {
+  test("fills from the right, digits only; a typed minus is rejected", async () => {
+    render(MoneyInput, { label: "Quanto" });
+    const input = page.getByLabelText("Quanto");
+    await input.fill("-1500");
+    await expect.element(input).toHaveValue("15,00");
+    await userEvent.keyboard("-");
+    await expect.element(input).toHaveValue("15,00");
+    await input.fill("123456789");
+    await expect.element(input).toHaveValue("1.234.567,89");
+    await input.fill("");
+    await expect.element(input).toHaveValue("");
+  });
+
+  test("negative tone is a data hook plus a screen-reader note, not only a color", async () => {
+    render(MoneyInput, { label: "Saldo", value: 10000, tone: "negative", toneNote: "Saldo negativo" });
+    await expect.element(page.getByLabelText("Saldo")).toHaveValue("100,00");
+    const control = page.getByLabelText("Saldo").element().closest(".fp-control")!;
+    expect(control.getAttribute("data-tone")).toBe("negative");
+    expect(control.textContent).toContain("−R$");
+    await expect.element(page.getByLabelText("Saldo")).toHaveAccessibleDescription("Saldo negativo");
+  });
+});
