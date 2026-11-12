@@ -51,4 +51,21 @@
     gap: var(--space-2);
     white-space: nowrap;
   }
+  /* Pomar row actions: the icon actions (pencil, "⋯") show on hover and on keyboard focus, never only on hover.
+     Opacity only, so they keep their place (amounts stay in one column) and the Tab order. Text buttons
+     ("Marcar como realizado") are the row's main action and always show. Touch screens have no hover: always shown. */
+  .end :global(.fp-iconbtn) {
+    opacity: 0;
+    transition: opacity var(--duration-fast) ease;
+  }
+  .fp-list-row:hover .end :global(.fp-iconbtn),
+  .fp-list-row:focus-within .end :global(.fp-iconbtn),
+  .end:has(:global([aria-expanded="true"])) :global(.fp-iconbtn) {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .end :global(.fp-iconbtn) {
+      opacity: 1;
+    }
+  }
 </style>
