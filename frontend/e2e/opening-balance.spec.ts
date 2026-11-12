@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountRow, createCard, createChecking, goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
+import { accountRow, createCard, createChecking, goTo, openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow } from "./helpers";
 
 // M2-S14: set or adjust an account's opening balance at any time.
 
@@ -12,7 +12,7 @@ function openingDialog(page: Page, name: string) {
 
 async function adjustFromAccounts(page: Page, name: string) {
   await goTo(page, "Contas");
-  await page.getByRole("button", { name: `Ajustar o saldo inicial de ${name}` }).click();
+  await pickFromRowMenu(page, accountRow(page, name), name, "Ajustar saldo inicial");
   await expect(openingDialog(page, name)).toBeVisible();
 }
 

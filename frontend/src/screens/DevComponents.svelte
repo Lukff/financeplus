@@ -13,6 +13,8 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import ListRow from "$lib/components/ListRow.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import DevCharts from "./DevCharts.svelte";
 
@@ -80,6 +82,18 @@
       <Badge tone="dashed">{m.nav_tags()}</Badge>
       <Badge tone="plain">{m.nav_tags()}</Badge>
     </div>
+    <ul class="rows" data-testid="dev-list-row">
+      <ListRow>
+        {#snippet start()}<span class="fp-tile"><Plus class="fp-ico fp-ico--sm" aria-hidden="true" /></span><span class="fp-acc-name">{m.nav_accounts()}</span>{/snippet}
+        {#snippet middle()}<Badge tone="warning">{m.nav_import()}</Badge>{/snippet}
+        {#snippet end()}
+          <Amount value={-4590} />
+          <RowActions label={m.nav_accounts()} items={[{ label: m.nav_tags(), onselect: () => {} }]}>
+            {#snippet primary()}<IconButton icon={X} size="sm" label={m.action_close()} />{/snippet}
+          </RowActions>
+        {/snippet}
+      </ListRow>
+    </ul>
     <div class="fields">
       <TextField label={m.dev_field_label()} bind:value={name} hint={m.dev_field_hint()} />
       <TextField label={m.dev_field_label()} value={name} error={m.dev_field_error()} />
@@ -127,6 +141,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+  }
+  .rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
   .fields {
     display: grid;

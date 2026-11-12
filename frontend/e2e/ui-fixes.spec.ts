@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { accountRow, createCard, createChecking, goTo, openLedger } from "./helpers";
+import { accountRow, createCard, createChecking, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 // Seven UI fixes seen in the real app: advanced Contas, native select options, "a pagar" caption,
 // chart hover outline, report filter alignment, centered page, ledger picker gap.
@@ -33,7 +33,7 @@ test('"a pagar" sits right next to the amount on a card row', async ({ page }) =
   await createChecking(page, "Itaú", "10000");
   await createCard(page, "Visa");
   await goTo(page, "Contas");
-  await page.getByRole("button", { name: "Ajustar o saldo inicial de Visa" }).click();
+  await pickFromRowMenu(page, accountRow(page, "Visa"), "Visa", "Ajustar saldo inicial");
   const dialog = page.getByRole("dialog", { name: "Saldo inicial de “Visa”" });
   await dialog.getByLabel("Quanto você devia nela?").fill("80000");
   await dialog.getByRole("button", { name: "Salvar saldo inicial" }).click();

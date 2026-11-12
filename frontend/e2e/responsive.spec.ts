@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister } from "./helpers";
+import { accountRow, createCard, createChecking, goTo, openLedger, openRegister } from "./helpers";
 
 // A lightweight guard against layout regressions: the main screens at a few window widths never
 // scroll the page sideways, and the controls that matter stay on screen. One page, one browser.
@@ -75,4 +75,26 @@ test("dialogs keep their buttons on screen in a short window", async ({ page }) 
   await page.getByRole("button", { name: "Nova conta" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });
   await expectInViewport(page, dialog.getByRole("button", { name: "Criar conta" }), "new account confirm button");
+});
+
+test("at 1440x900 a card row keeps name, 'a pagar' and amount on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openLedger(page);
+  await createCard(page, "Visa");
+  await goTo(page, "Contas");
+  await accountRow(page, "Visa").getByRole("button", { name: "Mais ações: Visa", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ajustar saldo inicial" }).click();
+  const dialog = page.getByRole("dialog", { name: "Saldo inicial de “Visa”" });
+  await dialog.getByLabel("Quanto você devia nela?").fill("80000");
+  await dialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
+  const row = accountRow(page, "Visa");
+  await expect(row.locator(".note")).toHaveText("a pagar");
+  const mid = async (loc: ReturnType<typeof row.locator>) => {
+    const b = (await loc.boundingBox())!;
+    return b.y + b.height / 2;
+  };
+  const name = await mid(row.getByRole("link", { name: /^Abrir/ }));
+  expect(Math.abs((await mid(row.locator(".note"))) - name)).toBeLessThan(4);
+  expect(Math.abs((await mid(row.locator(".amount"))) - name)).toBeLessThan(4);
+  expect((await row.boundingBox())!.height).toBeLessThan(50);
 });

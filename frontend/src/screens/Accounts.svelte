@@ -1,26 +1,20 @@
 <script lang="ts">
-  import Scale from "@lucide/svelte/icons/scale";
-  import Pencil from "@lucide/svelte/icons/pencil";
   import Download from "@lucide/svelte/icons/download";
   import Plus from "@lucide/svelte/icons/plus";
   import Wallet from "@lucide/svelte/icons/wallet";
   import type { AccountView } from "$bindings";
-  import { accountIcon, displayName, rootLabel, rootTerm, type AccountType } from "$lib/accounts";
+  import { rootLabel, rootTerm, type AccountType } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
-  import { canAdjustOpening } from "$lib/opening";
   import { importPath } from "$lib/importing";
   import { quickEntry } from "$lib/quickEntry.svelte";
-  import { registerPath } from "$lib/register";
-  import { reviewPath } from "$lib/review";
   import { reviewState } from "$lib/review.svelte";
   import { router } from "$lib/router.svelte";
   import { m } from "$lib/paraglide/messages";
   import Amount from "$lib/components/Amount.svelte";
-  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import IconButton from "$lib/components/IconButton.svelte";
+  import AccountRow from "./accounts/AccountRow.svelte";
   import AccountEditDialog from "./AccountEditDialog.svelte";
   import NewAccountDialog from "./NewAccountDialog.svelte";
   import OpeningBalanceDialog from "./OpeningBalanceDialog.svelte";
@@ -133,50 +127,13 @@
             {:else}
               <ul class="list">
                 {#each section.items as account (account.id)}
-                  {@const Icon = accountIcon(account)}
-                  <li class="fp-acc" style:padding-left={`${6 + (account.depth - 1) * 20}px`}>
-                    <span class="fp-tile"><Icon class="fp-ico fp-ico--sm" aria-hidden="true" /></span>
-                    <span class="fp-acc-name">
-                      {#if account.placeholder}
-                        <span class="name group">{displayName(account)}</span>
-                      {:else}
-                        <a class="name link" href={`#${registerPath(account.id)}`} aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</a>
-                      {/if}
-                    </span>
-                    {#if account.hidden}<Badge>{m.accounts_badge_hidden()}</Badge>{/if}
-                    {#if account.closed}<Badge>{m.accounts_badge_closed()}</Badge>{/if}
-                    {#if reviewState.byAccount[account.id]}
-                      <Badge
-                        tone="warning"
-                        class="queue"
-                        href={`#${reviewPath({ accountId: account.id })}`}
-                        aria-label={m.accounts_to_review_aria({ count: String(reviewState.byAccount[account.id]), name: account.name })}
-                        data-testid="account-queue-{account.id}"
-                      >{m.accounts_to_review({ count: String(reviewState.byAccount[account.id]) })}</Badge>
-                    {/if}
-                    <span class="end">
-                      {#if canAdjustOpening(account)}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          class="adjust"
-                          icon={Scale}
-                          aria-label={m.opening_adjust_aria({ name: account.name })}
-                          onclick={() => startOpening(account)}
-                        >
-                          {m.opening_adjust()}
-                        </Button>
-                      {/if}
-                      {#if note(account)}<small class="fp-muted note">{note(account)}</small>{/if}
-                      <Amount class="amount" value={account.placeholder ? account.total : account.balance} muted={account.placeholder} />
-                      <IconButton
-                        icon={Pencil}
-                        size="sm"
-                        label={m.accounts_edit_aria({ name: account.name })}
-                        onclick={() => startEdit(account)}
-                      />
-                    </span>
-                  </li>
+                  <AccountRow
+                    {account}
+                    queue={reviewState.byAccount[account.id] ?? 0}
+                    note={note(account)}
+                    onedit={startEdit}
+                    onadjust={startOpening}
+                  />
                 {/each}
               </ul>
             {/if}
@@ -234,59 +191,6 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-  }
-  /* The rare "Ajustar saldo inicial" is quiet until the row is hovered or holds the keyboard focus (Pomar:
-     actions per row appear on hover and focus, never only on hover); it stays in the Tab order. */
-  .list :global(.fp-acc .adjust) {
-    opacity: 0;
-  }
-  .list :global(.fp-acc:hover .adjust),
-  .list :global(.fp-acc:focus-within .adjust) {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .list :global(.fp-acc .adjust) {
-      opacity: 1;
-    }
-  }
-  .list :global(.fp-acc) {
-    /* In a narrow window the row may still wrap (the amount and the edit button wrap together, they are one block). */
-    flex-wrap: wrap;
-  }
-  /* Caption + amount stay together at the right edge, the caption right next to the amount (Pomar:
-     liabilities show the owed amount without sign and a muted word that gives the sense). */
-  .end {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin-left: auto;
-    display: inline-flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-  }
-  .list :global(.amount) {
-    min-width: 6.5rem;
-    text-align: right;
-  }
-  .list :global(.fp-acc-name) {
-    /* The name gives way first (it truncates), so the actions stay on the row. */
-    flex: 1 1 0;
-    min-width: 6rem;
-  }
-  .link {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: inherit;
-    text-decoration: none;
-  }
-  .link:hover {
-    text-decoration: underline;
-  }
-  .name.group {
-    font-weight: 800;
   }
   .center {
     display: flex;

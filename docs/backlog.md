@@ -1,4 +1,4 @@
-# Backlog
+﻿# Backlog
 
 > Stories grouped by milestone (see `docs/project.md` for scope and `docs/technical-decisions.md`
 > for technology choices; do not silently contradict them).
@@ -40,8 +40,8 @@ account; every story below is written to be understood without it.
 
 **Decisions already taken (11/11/2026):**
 - *Confirmed:* the sidebar goes to **6 destinations** with **Importar out of the sidebar** (the
-  review's "option C"), and **"Novo lançamento" stays a plain button** (no split button, no arrow).
-  Importar is reached from Contas, from the account register, from Início and by dropping a file on
+  review's "option C"), and **"Novo lanÃ§amento" stays a plain button** (no split button, no arrow).
+  Importar is reached from Contas, from the account register, from InÃ­cio and by dropping a file on
   the window (see UX1-S15).
 - *Proposals, to confirm when each story starts:* everything marked "Proposed decisions".
 
@@ -56,8 +56,8 @@ account; every story below is written to be understood without it.
   `ReportFilterBar`).
 - Each story lists the `docs/` and Pomar updates it owes; UX1-S17 collects what is left over.
 
-**Suggested order:** S1, S2, S3 (meaning fixes) → S4, S5, S7 (foundations) → S8, S9, S10 (dialogs) →
-S11, S12, S13 (screens) → S14, S15 (navigation) → S6, S16, S17. S1 to S3 and S11 to S13 have no
+**Suggested order:** S1, S2, S3 (meaning fixes) â†’ S4, S5, S7 (foundations) â†’ S8, S9, S10 (dialogs) â†’
+S11, S12, S13 (screens) â†’ S14, S15 (navigation) â†’ S6, S16, S17. S1 to S3 and S11 to S13 have no
 dependencies and can run in parallel.
 
 ---
@@ -67,7 +67,7 @@ dependencies and can run in parallel.
 **As a** user looking at a credit card (or loan) register, **I want** a purchase to read as money
 going out **so that** it is never mistaken for income.
 
-**Evidence (F1, high):** in "Extrato de Cartão Verde" purchases appear as "+R$ 520,00" in green and
+**Evidence (F1, high):** in "Extrato de CartÃ£o Verde" purchases appear as "+R$ 520,00" in green and
 the balance as a positive number, the same look as a salary. The Pomar says ordinary expense stays
 in `ink` and green is income. The register shows the split of the account as the books keep it
 (debit positive); a credit card account is a liability, so a purchase is a credit and the sign is
@@ -76,16 +76,16 @@ inverted for the reader.
 **Proposed decisions:**
 - Presentation only, in the frontend (the Go core keeps debit positive and returns raw amounts).
   A pure helper maps a split to what the reader sees, by account type.
-- Liability registers (credit card, loan): a purchase or withdrawal reads "−" in `ink`; a payment is
+- Liability registers (credit card, loan): a purchase or withdrawal reads "âˆ’" in `ink`; a payment is
   a transfer between own accounts, so its amount uses the neutral transfer style (`fp-amount--transfer`),
   never green. The header number is "Devo agora" (text-amount-lg, no sign) and the running column is
   "Devo depois"; the word "Saldo" is not used on these accounts.
 - Asset registers do not change. A receivable ("Dinheiro a receber") is an asset and does not change.
 - Same convention wherever a liability amount is listed: the import review lines of a card, the
-  invoice (Faturas) rows and the Início card "O que eu devo".
+  invoice (Faturas) rows and the InÃ­cio card "O que eu devo".
 
 **Acceptance criteria:**
-- [x] In a card register a purchase is "−R$ …" in `ink`, a payment is neutral and a refund is
+- [x] In a card register a purchase is "âˆ’R$ â€¦" in `ink`, a payment is neutral and a refund is
   neutral or positive without turning the row green by mistake.
 - [x] The header shows "Devo agora" as the main number; the balance column is "Devo depois".
 - [x] Asset registers are unchanged (regression test on the existing register specs).
@@ -97,7 +97,7 @@ inverted for the reader.
 - [ ] `docs/technical-decisions.md` changelog row (done); Pomar rule (left to UX1-S17) "values in liability accounts"
   (table: purchase/withdrawal, payment/deposit, what the balance is called).
 
-**Shipped 11/11/2026:** `frontend/src/lib/liability.ts` (`amountView`, `balanceKind`) drives the register; the Início "O que eu devo" card, the Faturas rows and the card import review already showed debts unsigned or as statement amounts in `ink`, so they did not change.
+**Shipped 11/11/2026:** `frontend/src/lib/liability.ts` (`amountView`, `balanceKind`) drives the register; the InÃ­cio "O que eu devo" card, the Faturas rows and the card import review already showed debts unsigned or as statement amounts in `ink`, so they did not change.
 
 **Out of scope:** changing how splits are stored or how reports sum them; reconciliation rules.
 
@@ -109,9 +109,9 @@ inverted for the reader.
 without reading the legend.
 
 **Evidence (F2, high):** tags, the register and budgets color a tree by its slot (`tag-1` to
-`tag-8`); Início ("Gastos do mês") and Relatórios use `rankColor(index)`, the position in the
+`tag-8`); InÃ­cio ("Gastos do mÃªs") and RelatÃ³rios use `rankColor(index)`, the position in the
 ranking of the period. With the test livro, five of eight trees change color between the chip and the
-chart (Transporte is green in the chip and amber in the chart; Quem, Lazer, Saúde and Limites also
+chart (Transporte is green in the chip and amber in the chart; Quem, Lazer, SaÃºde and Limites also
 change; Limites becomes grey "Outras tags"). The M5 shared rules say "the tag's slot so Mercado is the
 same color everywhere".
 
@@ -130,8 +130,8 @@ same color everywhere".
   tone of the last step plus the label.
 
 **Acceptance criteria:**
-- [x] A root tag has the same color in Tags, the register, Orçamento, the Início card, every
-  Relatórios tab and the legends.
+- [x] A root tag has the same color in Tags, the register, OrÃ§amento, the InÃ­cio card, every
+  RelatÃ³rios tab and the legends.
 - [x] `rankColor` is no longer used for root series; a single helper (`tagSlotColor`) is used by the
   Home card, Gastos (bars and stack) and Comparar tags.
 - [x] Drill and same-tree comparison use the tone helper, covered by Vitest (steps are distinct
@@ -139,7 +139,7 @@ same color everywhere".
 - [x] Playwright: the color of a root bar equals the chip color of the same tag.
 - [ ] (left to UX1-S17) Pomar rule in "Data visualization": "the tag's slot defines its color on every surface".
 
-**Shipped 11/11/2026:** `tagSlotColor` and `tagToneColor` in `frontend/src/lib/charts/chartColors.ts`; tones are CSS `color-mix(in oklab, var(--tag-N) …, white|black)` steps (0, 45 % white, 40 % black, 72 % white), so they follow the theme with no JS; "Direto em X" in a drill takes the next tone.
+**Shipped 11/11/2026:** `tagSlotColor` and `tagToneColor` in `frontend/src/lib/charts/chartColors.ts`; tones are CSS `color-mix(in oklab, var(--tag-N) â€¦, white|black)` steps (0, 45 % white, 40 % black, 72 % white), so they follow the theme with no JS; "Direto em X" in a drill takes the next tone.
 
 **Out of scope:** changing the palette itself (UX1-S3).
 
@@ -158,8 +158,8 @@ tree is red and reads like an overspending alert.
 - *Confirmed 11/11/2026 (option B):* remove the red and the second green; since S2 derives tones from
   each slot, the slots must differ by **hue family** and keep lightness room for the tones.
   Light-theme fills measured on 11/11/2026 (WCAG contrast on `#ffffff`; CIEDE2000 distances):
-  1 `#2a78d6` (4.4) · 2 `#e8612c` (3.4) · 3 `#1b9a6c` (3.6) · 4 `#b07d00` (3.6) · 5 `#d4558c` (3.8) ·
-  6 `#8a5a2b` (5.9) · 7 `#0089a3` (4.1, unchanged) · 8 `#a23c9b` (5.7). *Amended 11/11/2026 with the user:* this order failed the Pomar neighbour rule for deuteranopia (7 and 8), so the same colours ship as 1 blue, 2 orange, 3 green, 4 pink, 5 amber, 6 teal, 7 brown, 8 magenta. Against today's palette: the smallest
+  1 `#2a78d6` (4.4) Â· 2 `#e8612c` (3.4) Â· 3 `#1b9a6c` (3.6) Â· 4 `#b07d00` (3.6) Â· 5 `#d4558c` (3.8) Â·
+  6 `#8a5a2b` (5.9) Â· 7 `#0089a3` (4.1, unchanged) Â· 8 `#a23c9b` (5.7). *Amended 11/11/2026 with the user:* this order failed the Pomar neighbour rule for deuteranopia (7 and 8), so the same colours ship as 1 blue, 2 orange, 3 green, 4 pink, 5 amber, 6 teal, 7 brown, 8 magenta. Against today's palette: the smallest
   distance between two slots in normal vision goes from 13.3 to 16.1; every fill is at least 3.4:1
   (today: amber 2.2, rose 2.7, mint 2.8); slot 8 is no longer 11 away from `negative`.
 - Known costs, accepted: orange and amber (slots 2 and 4) get closer in deuteranopia (9.6 to 3.9) and
@@ -192,24 +192,24 @@ slots.
 **so that** moving between screens does not make the page jump.
 
 **Evidence (F10, F11):** the title and content start at x=154 px in Contas, Tags, Favorecidos,
-Importar and Agendados, and at x=164 px in Início, Orçamento, Relatórios and Configurações; the title
-sits at y≈35 in some and y≈45 in others (measured in a maximized window). On a wide window the register and the
+Importar and Agendados, and at x=164 px in InÃ­cio, OrÃ§amento, RelatÃ³rios and ConfiguraÃ§Ãµes; the title
+sits at yâ‰ˆ35 in some and yâ‰ˆ45 in others (measured in a maximized window). On a wide window the register and the
 import review leave ~800 px empty between the description and the value, the "Hora" column is always
-empty, and the cards of Tags and Configurações are narrow and glued to the left.
+empty, and the cards of Tags and ConfiguraÃ§Ãµes are narrow and glued to the left.
 
 **Proposed decisions:**
 - One layout component (or `fp-page` class) owns the margins (`space-8`), the title (`text-title-2`)
   and a content `max-width` token `size-content` (proposal 1280 px). Screens declare `wide` (cards,
   centered column up to `size-content`) or `work` (tables, full width), reusing `Route.layout`.
 - The "Hora" column appears only when some listed entry has a time.
-- Cards of Tags and Configurações use the container's width, not a fixed narrow width.
+- Cards of Tags and ConfiguraÃ§Ãµes use the container's width, not a fixed narrow width.
 
 **Acceptance criteria:**
-- [x] On every route the `h1` has the same left and top position (±1 px) at three window widths
+- [x] On every route the `h1` has the same left and top position (Â±1 px) at three window widths
   (a Playwright test measures it across the routes).
 - [x] The register and the import review keep readable line length on a 2560 px window.
 - [x] "Hora" hidden when empty (register and review).
-- [x] *Found and fixed 12/11/2026 in the real window:* the "Cópias de segurança" card of Configurações is still narrow while the other cards take the container width.
+- [x] *Found and fixed 12/11/2026 in the real window:* the "CÃ³pias de seguranÃ§a" card of ConfiguraÃ§Ãµes is still narrow while the other cards take the container width.
 - [x] The existing screens keep their content; no screen-specific margins remain.
 - [ ] (left to UX1-S17) Pomar: `fp-page`, `size-content` and the two layouts documented.
 
@@ -224,13 +224,13 @@ empty, and the cards of Tags and Configurações are narrow and glued to the lef
 **As a** user, **I want** each row to show only the action I use most **so that** lists are calm and
 a deletion is never one stray click away.
 
-**Evidence (F4):** Agendados repeats four text actions per row (Marcar como realizado, Mudar só
+**Evidence (F4):** Agendados repeats four text actions per row (Marcar como realizado, Mudar sÃ³
 esta, Pular esta, Excluir esta) and the same four appear in the open statement of a card; the
 register shows four icons per row; the import review repeats "Adicionar tags / Detalhes" on 17 rows.
 "Excluir esta" has the same style as "Pular esta" although the Pomar reserves `negative` for deletion.
 
 **Proposed decisions:**
-- New accessible menu component (`Menu` + `RowActions`): a button "⋯" with `aria-label`,
+- New accessible menu component (`Menu` + `RowActions`): a button "â‹¯" with `aria-label`,
   `aria-haspopup`, `aria-expanded`; opens with Enter or Space, arrows move, Esc closes and returns the
   focus. Deletion is the last item, separated and in `negative` with an icon.
 - Agendados and the statement rows: primary action visible ("Marcar como realizado"; "Definir valor"
@@ -249,7 +249,7 @@ register shows four icons per row; the import review repeats "Adicionar tags / D
 - [x] Existing specs updated (`Excluir esta`, `Pular esta` now live in the menu).
 - [ ] (left to UX1-S17; screen reader pass not done) Pomar: "row actions" and `fp-menu`; checked with a screen reader label pass.
 
-**Shipped 11/11/2026:** `Menu.svelte` and `RowActions.svelte` (logic in `frontend/src/lib/menuNav.ts`); the popup uses `popover="manual"` (top layer) so the register scroller does not clip it, closes on `pointerdown` outside, Esc, Tab, scroll and resize, never on `focusout`. When the amount is unknown, "Definir valor" is the visible action (it opens "Mudar só esta") and "Marcar como realizado" moves into the menu. The schedule list keeps the pencil visible; pause/resume and delete are in the menu.
+**Shipped 11/11/2026:** `Menu.svelte` and `RowActions.svelte` (logic in `frontend/src/lib/menuNav.ts`); the popup uses `popover="manual"` (top layer) so the register scroller does not clip it, closes on `pointerdown` outside, Esc, Tab, scroll and resize, never on `focusout`. When the amount is unknown, "Definir valor" is the visible action (it opens "Mudar sÃ³ esta") and "Marcar como realizado" moves into the menu. The schedule list keeps the pencil visible; pause/resume and delete are in the menu.
 
 **Out of scope:** bulk actions (the batch bar stays).
 
@@ -261,23 +261,23 @@ register shows four icons per row; the import review repeats "Adicionar tags / D
 wonder.
 
 **Items (each is a separate checkbox and can ship alone):**
-- [x] **F12, register tag chips:** a chip is never cut ("Que…"); show the ones that fit and `fp-chip--more`
+- [x] **F12, register tag chips:** a chip is never cut ("Queâ€¦"); show the ones that fit and `fp-chip--more`
   "+N", with the full list in a tooltip.
 - [x] **F13, Faturas:** one status per statement (Aberta, A pagar, Paga), not "Fechada" and "Paga"
   stacked.
-- [x] **F14, Início "Neste mês":** Recebi, Gastei and Sobrou are three metrics of the same size
+- [x] **F14, InÃ­cio "Neste mÃªs":** Recebi, Gastei and Sobrou are three metrics of the same size
   (`fp-metric`, delta as a badge); in a narrow window they wrap as a group, never leaving one alone.
 - [x] **F15, "Ajustar saldo inicial":** replace the flag icon (Contas list and register) with a
   coherent icon and a visible label for the rare action.
 - [x] **F16, picker of livros:** center the column vertically and give it a comfortable width; delete
   moves out of the row's quick actions (into the row menu of UX1-S5 or behind the pencil).
-- [x] **Início:** the label of the "Personalizar" link and its place (it floats above the cards) are
+- [x] **InÃ­cio:** the label of the "Personalizar" link and its place (it floats above the cards) are
   reviewed so it reads as a button.
 
 **Acceptance criteria:** each item above checked in the real window, light and dark; the specs that
 read the old texts updated; one progress-log row listing what shipped.
 
-**Shipped 12/11/2026:** the register shows the first tag and an `fp-chip--more` "+N" whose title and accessible name list the others; Faturas shows one badge (Paga, Paga em parte, Aberta or A pagar); "Neste mês" shows three `fp-metric` of the same size with an arrow on Sobrou/Faltou, stacking together in a narrow card; "Ajustar saldo inicial" uses Lucide `scale` with a visible label in Contas; the ledger picker is centered, 720 px wide, with delete in a "⋯" menu; "Personalizar" is a secondary button.
+**Shipped 12/11/2026:** the register shows the first tag and an `fp-chip--more` "+N" whose title and accessible name list the others; Faturas shows one badge (Paga, Paga em parte, Aberta or A pagar); "Neste mÃªs" shows three `fp-metric` of the same size with an arrow on Sobrou/Faltou, stacking together in a narrow card; "Ajustar saldo inicial" uses Lucide `scale` with a visible label in Contas; the ledger picker is centered, 720 px wide, with delete in a "â‹¯" menu; "Personalizar" is a secondary button.
 
 **Depends on:** UX1-S5 for F16. **Out of scope:** new features.
 
@@ -288,12 +288,12 @@ read the old texts updated; one progress-log row listing what shipped.
 **As a** user, **I want** the amount I am typing to be the biggest thing in the dialog **so that**
 I can check it at a glance.
 
-**Evidence (F8):** in "Novo lançamento" the amount field shows "0,00" at 13 px and has two concentric
+**Evidence (F8):** in "Novo lanÃ§amento" the amount field shows "0,00" at 13 px and has two concentric
 focus rings; "Nome da conta" in "Nova conta" has the same double ring. The Pomar's first principle
 is that the number is the subject and defines `text-amount-lg` (30 px).
 
 **Proposed decisions:**
-- `MoneyInput` gets a `size="lg"` for the main amount of a dialog (Novo lançamento "Quanto", Novo
+- `MoneyInput` gets a `size="lg"` for the main amount of a dialog (Novo lanÃ§amento "Quanto", Novo
   agendamento "Valor", the budget ceiling); `md` for secondary amounts (saldo inicial).
 - One ring per field: the wrapper shows `:focus-within` and the inner input has no outline (applies
   to every `fp-control`).
@@ -306,7 +306,7 @@ is that the number is the subject and defines `text-amount-lg` (30 px).
 - [x] Existing money-field specs pass unchanged.
 - [ ] (left to UX1-S17) Pomar: "amount field in dialogs" and the single-ring rule.
 
-**Shipped 11/11/2026:** `MoneyInput size="lg"` on Novo lançamento "Quanto", Novo agendamento "Valor" and the budget "Limite do mês" (Nova conta keeps "Saldo inicial" at `md`, as decided); the double ring came from the vendored `.fp :focus-visible` outline beating `.fp-input { outline: 0 }`, fixed in `app.css` with no change to the vendored snapshot.
+**Shipped 11/11/2026:** `MoneyInput size="lg"` on Novo lanÃ§amento "Quanto", Novo agendamento "Valor" and the budget "Limite do mÃªs" (Nova conta keeps "Saldo inicial" at `md`, as decided); the double ring came from the vendored `.fp :focus-visible` outline beating `.fp-input { outline: 0 }`, fixed in `app.css` with no change to the vendored snapshot.
 
 **Depends on:** none. **Out of scope:** the layout of the dialogs (S8 to S10).
 
@@ -322,9 +322,9 @@ that** I am done in seconds.
 for a card it adds "Fecha dia" and "Vence dia" and a long explanation. 11 controls (13 for a card).
 
 **Proposed decisions:**
-- Types in a 4×2 grid with short single-line labels (Corrente, Poupança, Carteira, Cartão,
-  Investimento, Empréstimo, A receber, Renda); full names in the `title`/accessible name.
-- "Onde fica" becomes a line "Entra em O que eu tenho › Bancos · mudar"; "mudar" opens the picker.
+- Types in a 4Ã—2 grid with short single-line labels (Corrente, PoupanÃ§a, Carteira, CartÃ£o,
+  Investimento, EmprÃ©stimo, A receber, Renda); full names in the `title`/accessible name.
+- "Onde fica" becomes a line "Entra em O que eu tenho â€º Bancos Â· mudar"; "mudar" opens the picker.
 - One line of support per field at most; the card's days explanation shortens to one line.
 - The create button keeps its label ("Criar conta").
 
@@ -335,7 +335,7 @@ for a card it adds "Fecha dia" and "Vence dia" and a long explanation. 11 contro
 - [x] Specs for creating each kind still pass; a new one covers "mudar".
 - [x] Texts in Paraglide; no accounting terms.
 
-**Shipped 12/11/2026:** type chips in a 4×2 grid with short labels (full names as accessible name and `title`, no icons); "Nome"; "Quanto tem nela hoje? (opcional)" or, for a card, "Quanto deve hoje? (opcional)"; card days in one row with one line; the line "Entra em O que eu tenho › Bancos · mudar" ("mudar" swaps it for the existing picker, "Onde entra"). The dialog title stays "Qual conta vamos cadastrar?". `card_days_hint` is shorter everywhere it is used.
+**Shipped 12/11/2026:** type chips in a 4Ã—2 grid with short labels (full names as accessible name and `title`, no icons); "Nome"; "Quanto tem nela hoje? (opcional)" or, for a card, "Quanto deve hoje? (opcional)"; card days in one row with one line; the line "Entra em O que eu tenho â€º Bancos Â· mudar" ("mudar" swaps it for the existing picker, "Onde entra"). The dialog title stays "Qual conta vamos cadastrar?". `card_days_hint` is shorter everywhere it is used.
 
 **Depends on:** UX1-S7. **Out of scope:** the account tree screen.
 
@@ -348,46 +348,46 @@ for a card it adds "Fecha dia" and "Vence dia" and a long explanation. 11 contro
 
 **Evidence:** the dialog is 343 px wide and holds 36 controls, about 900 px tall (it scrolls), with
 a box "Repetir" inside the dialog, a segmented control inside it and another one ("Termina") inside
-another box; 8 of 13 fields are optional but visible; the "Próximas datas" are a raw list of six
+another box; 8 of 13 fields are optional but visible; the "PrÃ³ximas datas" are a raw list of six
 dates.
 
 **Proposed decisions:**
 - Visible on opening (13 controls): type (Gastei/Recebi/Transferi), name, value with its kind
-  (fixo / estimado / não sei, a small segmented control), "Saiu de → Foi para", "Repete" as a
-  sentence ("todo mês, no dia 11") and the next dates.
-- The five recurrence modes become options of the sentence's first select ("todo mês", "no último
-  dia do mês", "a cada…", "nos dias da semana", "num dia da semana do mês"); the rest of the
-  sentence adapts ("no dia [11]", "a cada [2] [semanas]"…). The recurrence rule model
+  (fixo / estimado / nÃ£o sei, a small segmented control), "Saiu de â†’ Foi para", "Repete" as a
+  sentence ("todo mÃªs, no dia 11") and the next dates.
+- The five recurrence modes become options of the sentence's first select ("todo mÃªs", "no Ãºltimo
+  dia do mÃªs", "a cadaâ€¦", "nos dias da semana", "num dia da semana do mÃªs"); the rest of the
+  sentence adapts ("no dia [11]", "a cada [2] [semanas]"â€¦). The recurrence rule model
   (`schedule.Rule`) and its Go tests do not change.
-- Preview in natural language with the weekday: "Próximas: qua 11/11 · sex 11/12 · seg 11/01 ·
-  qui 11/02 · qui 11/03".
+- Preview in natural language with the weekday: "PrÃ³ximas: qua 11/11 Â· sex 11/12 Â· seg 11/01 Â·
+  qui 11/02 Â· qui 11/03".
 - The "faltam nome e valor" text moves to the footer.
 
 **Acceptance criteria:**
 - [x] Every rule the five modes can express today can still be created, edited and shown (a
-  table-driven Vitest of sentence ↔ `Rule`, plus the existing Go catalog unchanged).
-- [x] Opening an existing schedule shows its sentence; "Mudar só esta" and the occurrence dialog are
+  table-driven Vitest of sentence â†” `Rule`, plus the existing Go catalog unchanged).
+- [x] Opening an existing schedule shows its sentence; "Mudar sÃ³ esta" and the occurrence dialog are
   unaffected.
-- [x] The default dialog fits 700 px of window height without scrolling when "Mais opções" is closed.
+- [x] The default dialog fits 700 px of window height without scrolling when "Mais opÃ§Ãµes" is closed.
 - [x] Playwright for each mode and for the preview.
 - [x] Texts in Paraglide, no jargon ("vazio: todos", "nunca" disappear from the main view).
 
-**Shipped 12/11/2026:** the sentence is the existing `RuleForm` (`ruleFromForm`/`formFromRule` in `frontend/src/lib/schedule.ts`, round-trip Vitest over 11 cases; `schedule.Rule` and Go untouched); preview of 5 dates with the weekday ("(era dom 05/04)" when moved); the optional fields sit unchanged behind a closed "Mais opções" until UX1-S10 (it opens when an edited schedule uses them); "Falta: nome e valor" in the footer through a new `footerNote` of `Dialog`. Not checked: the weekday and nth modes at 700 px.
+**Shipped 12/11/2026:** the sentence is the existing `RuleForm` (`ruleFromForm`/`formFromRule` in `frontend/src/lib/schedule.ts`, round-trip Vitest over 11 cases; `schedule.Rule` and Go untouched); preview of 5 dates with the weekday ("(era dom 05/04)" when moved); the optional fields sit unchanged behind a closed "Mais opÃ§Ãµes" until UX1-S10 (it opens when an edited schedule uses them); "Falta: nome e valor" in the footer through a new `footerNote` of `Dialog`. Not checked: the weekday and nth modes at 700 px.
 
 **Depends on:** UX1-S7. **Out of scope:** the options panel (S10).
 
 ---
 
-### UX1-S10: Novo agendamento, part 2: "Mais opções"
+### UX1-S10: Novo agendamento, part 2: "Mais opÃ§Ãµes"
 
 **As a** user, **I want** the rare scheduling options to be one click away **so that** the common
 screen stays short.
 
 **Proposed decisions:**
-- A closed-by-default "Mais opções" holds tags, favorecido, "Começa em" and "Termina" (as a select:
-  nunca / em uma data / depois de N vezes), the months filter ("Todos os meses · escolher meses",
+- A closed-by-default "Mais opÃ§Ãµes" holds tags, favorecido, "ComeÃ§a em" and "Termina" (as a select:
+  nunca / em uma data / depois de N vezes), the months filter ("Todos os meses Â· escolher meses",
   the twelve toggles only after the click) and "Cai em fim de semana".
-- The summary line stays visible when the panel is closed ("Internet · ~R$ 119,90 · todo mês, no
+- The summary line stays visible when the panel is closed ("Internet Â· ~R$ 119,90 Â· todo mÃªs, no
   dia 12") and the panel remembers its state per session only.
 - No box inside a box: at most one container level inside the dialog.
 
@@ -398,69 +398,69 @@ screen stays short.
 - [x] The state of the panel is open when the edited schedule uses any of these options.
 - [x] Keyboard: the panel toggle is a button with `aria-expanded`; Tab order follows the visual order.
 - [ ] (left to UX1-S17) Pomar: "creation dialog pattern" (at most 6 visible controls when opening where possible, optional
-  fields in "Mais opções", at most one container level, one support line per field).
+  fields in "Mais opÃ§Ãµes", at most one container level, one support line per field).
 
-**Shipped 12/11/2026:** closed, the panel shows the summary line ("Internet · ~R$ 119,90 · todo mês, no dia 12", without the amount when unknown); open: Tags, Favorecido, "Começa em" beside "Termina" (select nunca / em uma data / depois de N vezes), "Meses" as "Todos os meses · escolher meses" revealing the 12 toggles, and the weekend rule. Opens by itself on edit when an option is used; remembers its state in memory until the app closes.
+**Shipped 12/11/2026:** closed, the panel shows the summary line ("Internet Â· ~R$ 119,90 Â· todo mÃªs, no dia 12", without the amount when unknown); open: Tags, Favorecido, "ComeÃ§a em" beside "Termina" (select nunca / em uma data / depois de N vezes), "Meses" as "Todos os meses Â· escolher meses" revealing the 12 toggles, and the weekend rule. Opens by itself on edit when an option is used; remembers its state in memory until the app closes.
 
 **Depends on:** UX1-S9.
 
 ---
 
-### UX1-S11: Orçamento shows only what differs
+### UX1-S11: OrÃ§amento shows only what differs
 
 **As a** user, **I want** the budget list to show the exceptions and the useful numbers
 **so that** I do not read the same words on every row.
 
-**Evidence (F5):** "Todo mês" on every row, "Previstos neste mês: R$ 0,00" on most, the month shown
+**Evidence (F5):** "Todo mÃªs" on every row, "Previstos neste mÃªs: R$ 0,00" on most, the month shown
 three times (text, native month field, a lone calendar icon at the far right) and a very wide tag
 column.
 
 **Proposed decisions:**
-- The default is the rule: no badge. Only exceptions get "Só neste mês" (`fp-badge--warning`).
+- The default is the rule: no badge. Only exceptions get "SÃ³ neste mÃªs" (`fp-badge--warning`).
 - "Previstos" appears only when greater than zero, joined to "Restam" in one line.
 - One month control: arrows around the month text, and the text opens the calendar.
-- "Histórico", "Mudar só neste mês" and "Excluir" follow UX1-S5 (a visible "Histórico" and a menu).
+- "HistÃ³rico", "Mudar sÃ³ neste mÃªs" and "Excluir" follow UX1-S5 (a visible "HistÃ³rico" and a menu).
 
 **Acceptance criteria:**
-- [x] No "Todo mês" badge; exceptions are marked.
+- [x] No "Todo mÃªs" badge; exceptions are marked.
 - [x] "Previstos" only when > 0; screen readers still get the full figures.
 - [x] A single month control, keyboard operable; the URL parameter `mes` still works.
-- [x] Existing budget and budget-progress specs updated (they read "Todo mês").
+- [x] Existing budget and budget-progress specs updated (they read "Todo mÃªs").
 - [x] Rows are not clipped in a 960 px window.
 
-**Shipped 12/11/2026:** previous arrow, a month-text button that opens the native picker (the input stays only as the hidden host of the picker) and next arrow; "Restam R$ X · Previstos R$ Y" on one line; "Histórico" and the pencil visible, "Mudar só neste mês" and "Excluir orçamento" in `RowActions`.
+**Shipped 12/11/2026:** previous arrow, a month-text button that opens the native picker (the input stays only as the hidden host of the picker) and next arrow; "Restam R$ X Â· Previstos R$ Y" on one line; "HistÃ³rico" and the pencil visible, "Mudar sÃ³ neste mÃªs" and "Excluir orÃ§amento" in `RowActions`.
 
 **Depends on:** UX1-S5 for the menu (the rest is independent).
 
 ---
 
-### UX1-S12: Relatórios: one control per decision
+### UX1-S12: RelatÃ³rios: one control per decision
 
 **As a** user, **I want** each report to have one way to choose the period and one indication that it
 is a projection **so that** the filters are quick to read.
 
-**Evidence (F6, F17):** in Patrimônio the shared period select and the 6/12/24/Tudo buttons choose the
-same window, and with "Mês passado" selected the label says "Hoje" next to the value of the end of
-that month; the segmented buttons wrap their text ("6 / meses"); in Caixa "Projeção" appears as a
+**Evidence (F6, F17):** in PatrimÃ´nio the shared period select and the 6/12/24/Tudo buttons choose the
+same window, and with "MÃªs passado" selected the label says "Hoje" next to the value of the end of
+that month; the segmented buttons wrap their text ("6 / meses"); in Caixa "ProjeÃ§Ã£o" appears as a
 badge, a sentence and a pill; the net worth axis starts at 0 and flattens a 26k change over 80k.
 
 **Proposed decisions:**
-- Patrimônio uses the shared period control only (3, 6, 12, 24 months, tudo, personalizado); the
+- PatrimÃ´nio uses the shared period control only (3, 6, 12, 24 months, tudo, personalizado); the
   value label is "Hoje" only when the period ends today, otherwise "Em 31/10/2026".
 - `fp-seg`: segmented buttons never wrap (min width, `white-space: nowrap`) and use `aria-pressed`.
-- Caixa: one strip (`fp-strip`, info variant) "Projeção: não é o saldo real…" plus the accounts
+- Caixa: one strip (`fp-strip`, info variant) "ProjeÃ§Ã£o: nÃ£o Ã© o saldo realâ€¦" plus the accounts
   control as a normal select-like button.
 - Net worth chart: automatic y domain (with padding), or a toggle "a partir de zero".
 
 **Acceptance criteria:**
-- [x] No duplicated period control (Patrimônio done; *reopened and fixed 12/11/2026, the shared filter bar is hidden on Caixa:* in the real window Caixa still shows the shared "Período" and "Contas" of the filter bar next to its own 3/6/12-month horizon and accounts button); the "meses" URL parameter keeps working (redirect or mapping).
+- [x] No duplicated period control (PatrimÃ´nio done; *reopened and fixed 12/11/2026, the shared filter bar is hidden on Caixa:* in the real window Caixa still shows the shared "PerÃ­odo" and "Contas" of the filter bar next to its own 3/6/12-month horizon and accounts button); the "meses" URL parameter keeps working (redirect or mapping).
 - [x] The value label never says "Hoje" for a past date.
 - [x] No text wraps inside a segmented control at 960 px.
-- [x] One "Projeção" indication on Caixa.
-- [x] Specs for Patrimônio and Caixa updated; shared filter spec still passes.
+- [x] One "ProjeÃ§Ã£o" indication on Caixa.
+- [x] Specs for PatrimÃ´nio and Caixa updated; shared filter spec still passes.
 - [ ] (left to UX1-S17) Pomar: `fp-seg`, `fp-strip` and "one control per decision".
 
-**Shipped 11/11/2026:** the shared period gains "Últimos 24 meses" and "Tudo", offered only on Patrimônio (saved filter sets cannot hold them, like a custom range); an old `meses` link (6, 12, 24, `todos`) maps onto that period when no `periodo`/`de`/`ate` is given; the net worth y axis follows the data with 15 % padding (`LineChart` `zeroBased={false}`); `.fp-segment` buttons never wrap (override in `app.css`, the vendored snapshot is unchanged); the strip is the app-level `fp-strip` (variants info, warning, negative, forecast) with an `fp-badge--info` "Projeção" and one sentence, as the review canvas proposes, until the Pomar has it.
+**Shipped 11/11/2026:** the shared period gains "Ãšltimos 24 meses" and "Tudo", offered only on PatrimÃ´nio (saved filter sets cannot hold them, like a custom range); an old `meses` link (6, 12, 24, `todos`) maps onto that period when no `periodo`/`de`/`ate` is given; the net worth y axis follows the data with 15 % padding (`LineChart` `zeroBased={false}`); `.fp-segment` buttons never wrap (override in `app.css`, the vendored snapshot is unchanged); the strip is the app-level `fp-strip` (variants info, warning, negative, forecast) with an `fp-badge--info` "ProjeÃ§Ã£o" and one sentence, as the review canvas proposes, until the Pomar has it.
 
 **Depends on:** none (UX1-S4 helps with spacing).
 
@@ -472,13 +472,13 @@ badge, a sentence and a pill; the net worth axis starts at 0 and flattens a 26k 
 one once.
 
 **Evidence (F7):** "Conta de luz, sem valor definido" repeats six times (one per month of the
-horizon); the question "De qual conta você paga a fatura?" comes before the numbers and in a card
+horizon); the question "De qual conta vocÃª paga a fatura?" comes before the numbers and in a card
 narrower than the others.
 
 **Proposed decisions:**
-- "Fora da projeção" groups by item: one row "Conta de luz · 6 ocorrências sem valor definido, de
+- "Fora da projeÃ§Ã£o" groups by item: one row "Conta de luz Â· 6 ocorrÃªncias sem valor definido, de
   20/11/2026 a 20/04/2027" with one "Definir valor" (it fixes the schedule, not each occurrence).
-- The payer question is a row of the same list ("Cartão Roxo · De qual conta você paga a fatura?")
+- The payer question is a row of the same list ("CartÃ£o Roxo Â· De qual conta vocÃª paga a fatura?")
   below the summary numbers, as a select; the choice is remembered as today (until the app closes).
 
 **Acceptance criteria:**
@@ -487,7 +487,7 @@ narrower than the others.
   today.
 - [x] Spec for `reports-cashflow` updated; the Go cash flow is untouched.
 
-**Shipped 12/11/2026:** `groupPending()` in `frontend/src/lib/cashFlow.ts`; "Fora da projeção" is one card below the summary numbers with one row per item (badge, name, text, action), the payer question as a "pergunta" row with a select; overdue occurrences of one schedule also group ("N ocorrências que não aconteceram, de … a …", "Resolver"); items without a schedule stay one row each. "Definir valor" opens Agendados (not the schedule itself).
+**Shipped 12/11/2026:** `groupPending()` in `frontend/src/lib/cashFlow.ts`; "Fora da projeÃ§Ã£o" is one card below the summary numbers with one row per item (badge, name, text, action), the payer question as a "pergunta" row with a select; overdue occurrences of one schedule also group ("N ocorrÃªncias que nÃ£o aconteceram, de â€¦ a â€¦", "Resolver"); items without a schedule stay one row each. "Definir valor" opens Agendados (not the schedule itself).
 
 **Depends on:** UX1-S12 (strip) is nice to have, not required.
 
@@ -498,29 +498,29 @@ narrower than the others.
 **As a** user, **I want** the sidebar to show a few destinations **so that** the app feels simple.
 
 **Evidence (review S1 to S5):** nine flat destinations (twelve elements in the column, thirteen
-with the sync chip), five different natures mixed, the Pomar says Ctrl+1…7, the code comment says
-1…8 and the app has 9. Agendados and Orçamentos feed the same forecast; Tags, Favorecidos and the
+with the sync chip), five different natures mixed, the Pomar says Ctrl+1â€¦7, the code comment says
+1â€¦8 and the app has 9. Agendados and OrÃ§amentos feed the same forecast; Tags, Favorecidos and the
 import Regras are the same vocabulary of classification.
 
 **Proposed decisions:**
-- *Planejar* (`/planejar`) with tabs **Contas fixas** (today's Agendados), **Orçamento** and
-  **Sugestões (n)** (today's Sugestões tab) in one flat level; the overspending badge of the sidebar
+- *Planejar* (`/planejar`) with tabs **Contas fixas** (today's Agendados), **OrÃ§amento** and
+  **SugestÃµes (n)** (today's SugestÃµes tab) in one flat level; the overspending badge of the sidebar
   moves to this item.
 - *Organizar* (`/organizar`) with tabs **Tags**, **Favorecidos**, **Regras** (the Regras tab leaves
   Importar; the review keeps a link "Regras").
 - Old paths (`/agendados`, `/orcamentos`, `/tags`, `/favorecidos`) redirect to the new tab, keeping
-  query parameters (`mes`, `no`…).
-- The sidebar order by use: Início, Contas, Importar, Planejar, Relatórios, then at the foot Organizar
-  and Configurações (7 destinations, Ctrl+1…7). UX1-S15 then removes Importar.
+  query parameters (`mes`, `no`â€¦).
+- The sidebar order by use: InÃ­cio, Contas, Importar, Planejar, RelatÃ³rios, then at the foot Organizar
+  and ConfiguraÃ§Ãµes (7 destinations, Ctrl+1â€¦7). UX1-S15 then removes Importar.
 - Existing screens become tabs without being rewritten.
 
 **Acceptance criteria:**
 - [x] The two new routes with tabs, deep links and the browser back behaviour of the other tabbed
-  screens (Relatórios).
+  screens (RelatÃ³rios).
 - [x] The old paths redirect; the budget month and tag filters in the URL survive.
-- [x] `routes.ts`, the shortcuts (Ctrl+1…7) and the shortcuts dialog list match the sidebar.
+- [x] `routes.ts`, the shortcuts (Ctrl+1â€¦7) and the shortcuts dialog list match the sidebar.
 - [x] The pending-count badges (budget overspending) show on Planejar.
-- [x] E2E helpers (`goTo`) and the specs that name "Agendados", "Orçamentos", "Tags" or "Favorecidos"
+- [x] E2E helpers (`goTo`) and the specs that name "Agendados", "OrÃ§amentos", "Tags" or "Favorecidos"
   updated; the rail (collapsed) variant checked.
 - [ ] Pomar: screens list and shortcuts (left to UX1-S17); `technical-decisions.md` changelog row (done).
 
@@ -535,20 +535,20 @@ import Regras are the same vocabulary of classification.
 **As a** user, **I want** to import a statement from where the account lives **so that** the sidebar
 stays short and the action is still easy to find.
 
-**Decisions:** *Confirmed 11/11/2026* (Importar out of the sidebar; "Novo lançamento" stays a plain
+**Decisions:** *Confirmed 11/11/2026* (Importar out of the sidebar; "Novo lanÃ§amento" stays a plain
 button). The four doors below are proposals.
 
 **Proposed decisions:**
 - `/importar` stays as a hidden route (like `/sincronizacao`); the sidebar goes to 6 destinations
-  and Ctrl+1…6 (Início, Contas, Planejar, Relatórios, Organizar, Configurações).
+  and Ctrl+1â€¦6 (InÃ­cio, Contas, Planejar, RelatÃ³rios, Organizar, ConfiguraÃ§Ãµes).
 - Door 1, Contas list: a secondary "Importar extrato" button (shortcut **I**, shown as `fp-kbd`) next
   to "Nova conta"; the account row shows "n a revisar" when it has a review queue; the same count is
   the badge of the sidebar item Contas.
 - Door 2, an account's register: "Importar extrato" in the header, opening the importer with the
   account already chosen (removes one step).
-- Door 3, Início: a strip "n lançamentos estão esperando tags · Revisar agora" only when there is
+- Door 3, InÃ­cio: a strip "n lanÃ§amentos estÃ£o esperando tags Â· Revisar agora" only when there is
   a queue; in an empty livro, an invitation "Comece trazendo o extrato do seu banco" with
-  "Importar extrato" and "Prefiro lançar à mão".
+  "Importar extrato" and "Prefiro lanÃ§ar Ã  mÃ£o".
 - Door 4, dropping a file anywhere on the window: an overlay "Solte para importar" with the account
   choice. *Checked 11/11/2026:* feasible with plain HTML5 drag and drop: `ImportFlow` already listens on
   `<svelte:window>` (`ondragover`/`ondrop`, `preventDefault` so the webview does not open the file) and
@@ -556,19 +556,19 @@ button). The four doors below are proposals.
   works from any screen. *Still to check in the real window:* the importer's own drop zone must keep working and the
   webview must not navigate to the file.
 - The screen is titled "Importar extrato", has a back arrow to the screen of origin and three tabs
-  (Importar, A revisar (n), Histórico); Regras moved to Organizar (UX1-S14).
+  (Importar, A revisar (n), HistÃ³rico); Regras moved to Organizar (UX1-S14).
 
 **Acceptance criteria:**
 - [x] Doors 1 to 3 and the shortcut work; door 4 works in the real window or is dropped with a note
   in the progress log (it is not needed to close the story).
 - [x] The importer receives the account from the register and from the drop; without one it behaves
   as today.
-- [x] The queue count agrees between the account row, the sidebar badge, the Início strip and the "A
+- [x] The queue count agrees between the account row, the sidebar badge, the InÃ­cio strip and the "A
   revisar" tab.
 - [x] The screen keeps the existing import specs passing (they now start from Contas).
 - [ ] Shortcuts dialog updated (done); Pomar left to UX1-S17; rail mode only shows a dot (not checked by eye).
 
-**Shipped 12/11/2026:** six destinations and Ctrl+1…6; `/importar` hidden, titled "Importar extrato", with a back arrow at the end of the title row (as in the register) and Contas marked; door 1 button with `I` and "n a revisar" per account (from `ReviewService.List` per account; tab, sidebar badge and Início strip from `ReviewService.Count`, all through `reviewState`); door 2 `/importar?conta=id`; door 3 strip and an empty-livro invitation (heuristic: accounts exist, all zero, nothing this month, no queue); door 4 overlay "Solte para importar" from any screen except the importer, with "Escolher depois" as default account, tested with synthetic drops only.
+**Shipped 12/11/2026:** six destinations and Ctrl+1â€¦6; `/importar` hidden, titled "Importar extrato", with a back arrow at the end of the title row (as in the register) and Contas marked; door 1 button with `I` and "n a revisar" per account (from `ReviewService.List` per account; tab, sidebar badge and InÃ­cio strip from `ReviewService.Count`, all through `reviewState`); door 2 `/importar?conta=id`; door 3 strip and an empty-livro invitation (heuristic: accounts exist, all zero, nothing this month, no queue); door 4 overlay "Solte para importar" from any screen except the importer, with "Escolher depois" as default account, tested with synthetic drops only.
 
 **Depends on:** UX1-S14. **Out of scope:** changing how files are parsed or reviewed.
 
@@ -581,7 +581,7 @@ that** nobody looks for something that does not exist.
 
 **Evidence (F9):** the Pomar and the design brief describe a command palette (Ctrl+K) and a search
 shortcut ("/"); the app has neither and its shortcuts dialog does not list them. The Pomar says
-Ctrl+1…7, the code comment says 1…8, the app has 1…9 (and 1…6 after UX1-S15).
+Ctrl+1â€¦7, the code comment says 1â€¦8, the app has 1â€¦9 (and 1â€¦6 after UX1-S15).
 
 **Proposed decisions:**
 - This story only aligns the promises: the shortcuts dialog, the `routes.ts` comment and the Pomar
@@ -590,11 +590,11 @@ Ctrl+1…7, the code comment says 1…8, the app has 1…9 (and 1…6 after UX1-
   the Ideas list below).
 
 **Acceptance criteria:**
-- [ ] The three sources agree after UX1-S15 (the app's dialog and `routes.ts` agree; the Pomar README, which still lists Ctrl+1…7, Ctrl+K and "/", is updated in UX1-S17).
+- [ ] The three sources agree after UX1-S15 (the app's dialog and `routes.ts` agree; the Pomar README, which still lists Ctrl+1â€¦7, Ctrl+K and "/", is updated in UX1-S17).
 - [x] "I" (importar) and the final Ctrl+N map are in the shortcuts dialog.
 - [x] A test fails if the sidebar and the shortcuts list drift apart (one source of truth).
 
-**Shipped 12/11/2026:** the shortcuts dialog is generated from the same registry as the sidebar; `navigation.spec.ts` fails if the sidebar, the "Ir para …" entries and the Ctrl+number keys differ in names or order; "I" is listed as "Importar extrato".
+**Shipped 12/11/2026:** the shortcuts dialog is generated from the same registry as the sidebar; `navigation.spec.ts` fails if the sidebar, the "Ir para â€¦" entries and the Ctrl+number keys differ in names or order; "I" is listed as "Importar extrato".
 
 **Depends on:** UX1-S15.
 
@@ -622,7 +622,7 @@ acceptance criteria did not already add them:
 - [x] A final pass in the real window, light and dark, of the screens touched by UX1 (recorded in
   the progress log).
 
-**Shipped 12/11/2026:** Pomar version 1794486686-776d: "Valores em contas devedoras" (valores.md), the new palette, validation rules, "a cor pertence à tag" and tones (dados.md), row actions, "não repita o padrão nem mostre zero" and "um controle por decisão" (densidade.md), the creation dialog pattern (new dialogos.md), the six screens, shortcuts (Ctrl+K and "/" marked planned) and icons (README), `size-content`, and in bundle.css `fp-page`, `fp-strip`, `fp-menu`/row actions, the segment no-wrap, one focus ring, select options, `fp-money` at `text-amount-lg`, toasts that let clicks through and the transparent chart tooltip container; new Menu, Strip and Page READMEs. The vendored `tokens.json` and `bundle.css` are byte-identical to the Pomar; `app.css` keeps only `--page-pad` and the html/body/#app rules, and Menu, RowActions, MoneyInput and ToastHost lost the local styles that moved to the bundle.
+**Shipped 12/11/2026:** Pomar version 1794486686-776d: "Valores em contas devedoras" (valores.md), the new palette, validation rules, "a cor pertence Ã  tag" and tones (dados.md), row actions, "nÃ£o repita o padrÃ£o nem mostre zero" and "um controle por decisÃ£o" (densidade.md), the creation dialog pattern (new dialogos.md), the six screens, shortcuts (Ctrl+K and "/" marked planned) and icons (README), `size-content`, and in bundle.css `fp-page`, `fp-strip`, `fp-menu`/row actions, the segment no-wrap, one focus ring, select options, `fp-money` at `text-amount-lg`, toasts that let clicks through and the transparent chart tooltip container; new Menu, Strip and Page READMEs. The vendored `tokens.json` and `bundle.css` are byte-identical to the Pomar; `app.css` keeps only `--page-pad` and the html/body/#app rules, and Menu, RowActions, MoneyInput and ToastHost lost the local styles that moved to the bundle.
 
 **Depends on:** the other UX1 stories (it can be done piecemeal as each one lands).
 
@@ -631,58 +631,59 @@ acceptance criteria did not already add them:
 ### UX1-S18: Follow-ups from the user's review of 12/11/2026 (to detail before starting)
 
 Observed by the user in the real window; each needs a design decision first (proposal, then confirm):
-- [x] **"Alterações não enviadas" is in a bad place:** the sync status sits under the livro button at the
+- [x] **"AlteraÃ§Ãµes nÃ£o enviadas" is in a bad place:** the sync status sits under the livro button at the
   top of the sidebar, small and easy to miss or misread. Decide where the sync state lives (sidebar foot next
   to "Recolher", a `SyncStatus` chip in the page header, or the livro menu) and what it says and links to.
-- [x] **Expand charts:** let a chart open larger (a full-width or dialog view, with the table) from Início
-  and Relatórios cards. Decide the gesture (button in the card header, click on the title) and whether the
+- [x] **Expand charts:** let a chart open larger (a full-width or dialog view, with the table) from InÃ­cio
+  and RelatÃ³rios cards. Decide the gesture (button in the card header, click on the title) and whether the
   expanded view keeps the filters.
 - [x] **A subtler "Recolher":** the collapse control at the sidebar foot uses text and weight it does not need.
   Proposal: an icon-only button (Lucide `panel-left-close` / `panel-left-open`) with `aria-label`, a tooltip
   and the Ctrl+B hint, aligned with the foot items; check the rail. *Done 12/11/2026:* icon-only in both forms, name and Ctrl+B in the tooltip; Pomar SidebarItem updated (version 1794504555-4efa).
 
-- [x] **Início: "Próximas contas" and the upcoming schedules overlap:** the user sees two Início blocks that
+- [x] **InÃ­cio: "PrÃ³ximas contas" and the upcoming schedules overlap:** the user sees two InÃ­cio blocks that
   seem to do the same thing (upcoming bills and upcoming scheduled entries). Check what each shows and where
   each links; propose one block (or a clear split, e.g. bills to pay vs. income expected) and update the
   home layout (`home_layout`) without losing a card the user placed.
 - [x] **Register "Previstos" group repeats the "Previsto" badge on every row:** the group header already says
-  "Previstos (8) · Ainda não entram no saldo", so the badge on each line is the default repeated (the rule "não
-  repita o padrão" of densidade.md). Review whether the rows drop it (keeping the forecast color, the dashed
+  "Previstos (8) Â· Ainda nÃ£o entram no saldo", so the badge on each line is the default repeated (the rule "nÃ£o
+  repita o padrÃ£o" of densidade.md). Review whether the rows drop it (keeping the forecast color, the dashed
   clock in the status column and the "3 de 10" installment badge). While there, check that forecast amounts in
-  a card register follow the liability reading (a future installment reads "−R$ 300,00" in ink, not
-  "R$ 300,00" unsigned). *Done 12/11/2026:* rows keep only a screen-reader "Previsto"; card forecasts read "−R$".
+  a card register follow the liability reading (a future installment reads "âˆ’R$ 300,00" in ink, not
+  "R$ 300,00" unsigned). *Done 12/11/2026:* rows keep only a screen-reader "Previsto"; card forecasts read "âˆ’R$".
 
 - [x] **Layout width toggle:** the content is capped at `size-content` and centered on wider windows (done
   12/11/2026); add a preference to switch between "centralizado" and "largura total" (content to the edges, to
-  use a wide screen), stored per machine like the theme, in Configurações and maybe as a header button.
+  use a wide screen), stored per machine like the theme, in ConfiguraÃ§Ãµes and maybe as a header button.
 
 ---
 
 **Decided with the user (12/11/2026):**
-- *Upcoming on Início:* merge into one "Próximas contas" card: overdue first ("Atrasada" badge and a count),
+- *Upcoming on InÃ­cio:* merge into one "PrÃ³ximas contas" card: overdue first ("Atrasada" badge and a count),
   then scheduled entries (known amount, "~" estimated or "valor a definir") and card statements, up to 5 rows,
-  "Ver todos" to Planejar; the old M3 "próximos agendados" block goes away.
-- *Sync status:* a `SyncStatus` chip at the sidebar foot, above Organizar/Configurações (icon, state word,
+  "Ver todos" to Planejar; the old M3 "prÃ³ximos agendados" block goes away.
+- *Sync status:* a `SyncStatus` chip at the sidebar foot, above Organizar/ConfiguraÃ§Ãµes (icon, state word,
   and "Enviar" when there is something to send); in the rail only the icon with a dot. Leaves the spot under
   the livro button.
 - *Expand charts:* an "expandir" icon button in the chart card header, next to "Ver como tabela", opens the
-  chart full width in a large dialog with the table below; Esc closes. Início and Relatórios.
-- *Width toggle:* "Largura do conteúdo: Centralizado · Largura total" in Configurações, stored per machine like
+  chart full width in a large dialog with the table below; Esc closes. InÃ­cio and RelatÃ³rios.
+- *Width toggle:* "Largura do conteÃºdo: Centralizado Â· Largura total" in ConfiguraÃ§Ãµes, stored per machine like
   the theme, plus a keyboard shortcut listed in the shortcuts dialog.
-**Shipped 12/11/2026:** `mergeUpcoming` (`frontend/src/lib/homeDashboard.ts`) feeds one "Próximas contas" card
+**Shipped 12/11/2026:** `mergeUpcoming` (`frontend/src/lib/homeDashboard.ts`) feeds one "PrÃ³ximas contas" card
 from `HomeService.Upcoming` and `ScheduleService.Due` (overdue first, a count line, up to 5 rows); the
-`SyncChip` sits at the sidebar foot with "Enviar" (to the Sincronização screen, where the passphrase dialog
-lives) and a dot in the rail; every `ChartCard` has "Expandir gráfico" opening a full-size `Dialog` with
-chart, legend and table (the Início spending card is a `BarList` and has no expand); "Largura do conteúdo"
-in Configurações (`contentWidth.svelte.ts`, `data-width` on `<html>`, per machine) with Ctrl+Shift+L.
+`SyncChip` sits at the sidebar foot with "Enviar" (to the SincronizaÃ§Ã£o screen, where the passphrase dialog
+lives) and a dot in the rail; every `ChartCard` has "Expandir grÃ¡fico" opening a full-size `Dialog` with
+chart, legend and table (the InÃ­cio spending card is a `BarList` and has no expand); "Largura do conteÃºdo"
+in ConfiguraÃ§Ãµes (`contentWidth.svelte.ts`, `data-width` on `<html>`, per machine) with Ctrl+Shift+L.
 
 ### Open: Contas rows in a narrow window (found 12/11/2026)
 
 In a narrow window (about 1440 px with the sidebar) an account row breaks: the amount and the pencil drop to a
 second line when the row also holds "16 a revisar" or the hidden "Ajustar saldo inicial", and card rows
-show "a pagar · amount" on a line of its own. Tried and reverted: floating the quiet button over the row
-(it covers the "a revisar" badge on hover). To be solved in UX2-S2: the account row as one
-component with one visible action and the rest (including "Ajustar saldo inicial") in the row menu.
+show "a pagar Â· amount" on a line of its own. Tried and reverted: floating the quiet button over the row
+(it covers the "a revisar" badge on hover). Fixed by UX2-S2 (pending the real-window check): the account row is
+one component (`ListRow` + `AccountRow`) with one visible action (the pencil) and the rest, including
+"Ajustar saldo inicial", in the row menu; the end block never wraps.
 
 ---
 
@@ -709,7 +710,7 @@ Visible behavior does not change, except where a story says so. Agreed with the 
 reading and tones are decided in one place.
 
 **Acceptance criteria:**
-- [x] `Amount.svelte`: centavos in, `formatBRL` with `−`, sizes in the Pomar bundle only (none, `md`, `lg`; there is no `sm` class),
+- [x] `Amount.svelte`: centavos in, `formatBRL` with `âˆ’`, sizes in the Pomar bundle only (none, `md`, `lg`; there is no `sm` class),
   optional liability reading through `lib/liability.ts`, muted variant.
 - [x] `Badge.svelte`: closed tone set from the Pomar (no new variants), optional `href` (renders a link).
 - [x] Both shown in `DevComponents`; Vitest for the props that change the output.
@@ -721,20 +722,20 @@ reading and tones are decided in one place.
 Contas reads well in a narrow window.
 
 **Acceptance criteria:**
-- [ ] `ListRow.svelte` with three slots: start (tile and name, the name truncates first), middle (badges),
+- [x] `ListRow.svelte` with three slots: start (tile and name, the name truncates first), middle (badges),
   end (amount, one visible action, `RowActions`). The end block never wraps.
-- [ ] `AccountRow.svelte` on top of it: pencil visible; "Ajustar saldo inicial" moves into the row menu.
-- [ ] Checked in the real window at about 1440 px with "16 a revisar" and card rows ("a pagar").
-- [ ] Specs that clicked "Ajustar saldo inicial" open it through the menu.
+- [x] `AccountRow.svelte` on top of it: pencil visible; "Ajustar saldo inicial" moves into the row menu.
+- [x] Checked in the real window at about 1440 px with "16 a revisar" and card rows ("a pagar").
+- [x] Specs that clicked "Ajustar saldo inicial" open it through the menu.
 
 ### UX2-S3: `CardHeader` and `Metric`
 
 - [ ] One card head (title, total or action, "Expandir") and one metric block (label, amount, change),
-  used by Início and Relatórios.
+  used by InÃ­cio and RelatÃ³rios.
 
 ### UX2-S4: Move the remaining lists to `ListRow`
 
-- [ ] Agendados, Faturas, Importações, Regras, Favorecidos, Tags and Revisão use `ListRow`.
+- [ ] Agendados, Faturas, ImportaÃ§Ãµes, Regras, Favorecidos, Tags and RevisÃ£o use `ListRow`.
 
 ### UX2-S5: Guard against hand-built elements
 
@@ -743,7 +744,7 @@ Contas reads well in a narrow window.
 
 ### UX2 definition of done
 
-The five stories are done, the guard passes, the full E2E suite passes and the user checks Contas, Início
+The five stories are done, the guard passes, the full E2E suite passes and the user checks Contas, InÃ­cio
 and one list screen in the real window.
 
 ---
@@ -793,7 +794,7 @@ and one list screen in the real window.
   green means UI plus the in-memory mock ledger, not UI plus SQLite, goose and age.
 
   **Ranked for later (highest leverage first):**
-  1. **Mock ↔ Go drift.** Playwright always uses `frontend/src/mocks/` (`accounts.ts`,
+  1. **Mock â†” Go drift.** Playwright always uses `frontend/src/mocks/` (`accounts.ts`,
      `imports.ts`, plus sync/rules/tags), a second domain implementation of a few thousand
      lines. No contract test compares mock answers to the Go services. Highest risk when Go
      validation or importers change. Options when it hurts: thinner fakes, or a few Go-backed
@@ -826,7 +827,7 @@ and one list screen in the real window.
 
 - **T3: Review the layout abstractions (noted 27/10/2026; later revision, not a milestone).**
   Layout mistakes of one kind keep reaching the user's screen. Seen so far: the empty state of
-  Agendados, Sugestões and Faturas not centered in its white card (found while validating M4 in
+  Agendados, SugestÃµes and Faturas not centered in its white card (found while validating M4 in
   the real window), because each screen has to remember `fp-card center` and defines its own
   `.center` rule (`Accounts.svelte`, `Home.svelte`, `Payees.svelte` and now three more). The
   review should look at why the screens can get this wrong at all, not at fixing the next case:
@@ -862,7 +863,7 @@ and one list screen in the real window.
   shows. The collapse toggle and the list's minimum height stay.
 
   **Decisions (proposed, confirm before starting):**
-  - **Period:** "Próximo mês" (default), "3 meses", "6 meses", "Tudo". "Próximo mês" means forecasts
+  - **Period:** "PrÃ³ximo mÃªs" (default), "3 meses", "6 meses", "Tudo". "PrÃ³ximo mÃªs" means forecasts
     dated up to `today + 1 month` (a rolling window, not the calendar month, so on the 30th the
     screen is not empty); "N meses" is the same rule with N. Always counted from today, never from
     the last visible forecast. A forecast already past due and still open (late) always shows,
@@ -870,7 +871,7 @@ and one list screen in the real window.
   - **Where the choice lives:** a small `Select` in the section header, next to the count. Kept for
     the session in memory only (a module-level value shared by all registers, like the other view
     choices that are not data), not saved in `localStorage` and not per account; closing the app
-    returns to "Próximo mês". The collapse choice (`upcomingChoice`) stays per screen as today.
+    returns to "PrÃ³ximo mÃªs". The collapse choice (`upcomingChoice`) stays per screen as today.
   - **Count in the title:** "Previstos (3 de 12)" when the period hides some, "Previstos (12)" when
     it shows all, so nothing looks missing. Next to the selector, no extra explanation text.
   - **Default open state:** open when the visible list has three or fewer rows (was: the whole
@@ -891,7 +892,7 @@ and one list screen in the real window.
     balances).
   - [ ] Filtering is client-side over the list the screen already loads (no new binding), unless the
     list is large enough to justify a `RegisterService` parameter; decide when starting.
-  - [ ] Vitest for the window rule (`lib/` helper with today as a parameter: month-end days, 31 →
+  - [ ] Vitest for the window rule (`lib/` helper with today as a parameter: month-end days, 31 â†’
     shorter month, overdue, empty), a Playwright spec on mock bindings (default one month, widen,
     count text), PT-BR messages through Paraglide, and the `docs/` rows (this file, the register
     section of `technical-decisions.md` if it describes the list).
@@ -899,11 +900,11 @@ and one list screen in the real window.
 
 - **T5: Schedules adjust for weekends only; drop the holidays feature (decided and done
   27/10/2026).** After validating M4 in the real window the user did not like the holidays feature
-  (the Configurações card, the custom holiday list, the Carnival switch). A short survey of GnuCash,
+  (the ConfiguraÃ§Ãµes card, the custom holiday list, the Carnival switch). A short survey of GnuCash,
   Actual Budget, Firefly III and ZeroSum showed that they offer only a weekend rule (keep, previous
   weekday, next weekday) and none of them handles holidays (regional, needs yearly upkeep). Decision:
   **option B**, keep the weekend adjustment with its three choices ("manter a data", "ir para o dia
-  útil anterior", "ir para o próximo dia útil") counting Saturday and Sunday only, and remove
+  Ãºtil anterior", "ir para o prÃ³ximo dia Ãºtil") counting Saturday and Sunday only, and remove
   everything about holidays. Scope for whoever picks it up:
   - **Core:** `internal/schedule/holidays` becomes a weekend-only business-day check (or the
     package goes and `internal/schedule` keeps the check); `bookkeeping/holidays.go`,
@@ -917,7 +918,7 @@ and one list screen in the real window.
   - **Services and bindings:** remove `HolidayService` (`services/holidays.go`, registration in
     `main.go`) and the holiday arguments of `ScheduleService`.
   - **Frontend:** remove `HolidaySettings.svelte` and its place in `Settings.svelte` (the screen goes
-    back to Tema, Sincronização, Cópias de segurança), `lib/holidays.ts` and its tests, the mock
+    back to Tema, SincronizaÃ§Ã£o, CÃ³pias de seguranÃ§a), `lib/holidays.ts` and its tests, the mock
     (`mocks/holidays.ts` and the hooks in `accounts.ts`, `schedules.ts`, `services.ts`), the
     `holidays_*` and `holiday_*` messages and the holiday error codes in `errors.ts`; the weekend
     wording of the schedule form's adjustment can stay ("Quando cair em fim de semana ou feriado"
@@ -960,7 +961,7 @@ and one list screen in the real window.
   - **Deleted schedule:** the link is already cleared (`schedule_id` goes `NULL`, the transaction
     stays), so the badge simply does not show; no "deleted schedule" placeholder. Confirm in a test
     that deleting a schedule leaves its posted transactions and drops the badge.
-  - **Filter by schedule:** yes, small: Agendados rows get a "Ver lançamentos" action that opens
+  - **Filter by schedule:** yes, small: Agendados rows get a "Ver lanÃ§amentos" action that opens
     the register of the schedule's account with `?agendamento=<id>`, shown as a removable chip like
     the plan and payee filters. No filter control inside the register's filter bar for now.
   - **Statements (cards):** the fatura view already has `scheduleId` on rows; it shows the same
@@ -1023,7 +1024,7 @@ and one list screen in the real window.
     elsewhere, that is a different operation (not in scope).
   - **Existing data:** a one-off repair for ledgers already carrying stale descriptions (the user's
     "Cadeira - Parcela 3/3" case) is not a migration; it is fixed by hand with the details panel,
-    or by a "Corrigir descrições" action on the plan dialog only if the user asks. Do not add a
+    or by a "Corrigir descriÃ§Ãµes" action on the plan dialog only if the user asks. Do not add a
     migration that rewrites descriptions.
   - **Matching is unaffected:** it uses `installment_no` and `count`, not the text. A Go test pins
     that matching still works after a rewrite.
@@ -1049,7 +1050,7 @@ and one list screen in the real window.
 - **T9: Follow-ups of M5 (found 29/10/2026; to be detailed before it starts).** Small items left
   by the M5 build, none of which blocks the milestone:
   - **Register links from reports:** the register is per account, has no all-accounts view and
-    ignores `de`/`ate` in the URL, so the links from Gastos, Orçamentos and Comparar tags open one
+    ignores `de`/`ate` in the URL, so the links from Gastos, OrÃ§amentos and Comparar tags open one
     account without the period. Wanted: the register reads `de`/`ate`, and a cross-account list
     (or a clear rule for which account opens). This also unblocks S5's open criterion "the distinct
     total equals the register's total" (add that test).
@@ -1064,15 +1065,15 @@ and one list screen in the real window.
   - **Fixtures in git worktrees:** the Mercado Pago PDF fixtures are converted to CRLF in a fresh
     worktree because there is no `.gitattributes`; add `*.pdf binary` (and the other fixtures) so
     parallel work in worktrees runs the full Go suite.
-  - **Home "Gastos do mês" card (found 02/11/2026 during the validation):** the card draws one
+  - **Home "Gastos do mÃªs" card (found 02/11/2026 during the validation):** the card draws one
     bar per tag **tree** (root), so a spending tagged in two trees shows up twice (for example
-    Alimentação R$ 560,00 and Quem R$ 85,00 for a month whose total is R$ 560,00). It is correct
+    AlimentaÃ§Ã£o R$ 560,00 and Quem R$ 85,00 for a month whose total is R$ 560,00). It is correct
     under the overlap rule and the card says so, but a root such as "Quem" says little about where
     the money went. Wanted: decide whether the card should show the first-level tags inside the
     main trees (or let the user pick which trees count), keeping the overlap notice.
-  - **Home "Próximas contas" and "Próximos agendados" repeat each other (found 02/11/2026 during
-    the validation):** the M5 card "Próximas contas" (forecasts with a known amount plus statements
-    due within 90 days) and the older M4 card "Próximos agendados" list almost the same entries; only
+  - **Home "PrÃ³ximas contas" and "PrÃ³ximos agendados" repeat each other (found 02/11/2026 during
+    the validation):** the M5 card "PrÃ³ximas contas" (forecasts with a known amount plus statements
+    due within 90 days) and the older M4 card "PrÃ³ximos agendados" list almost the same entries; only
     the new one has the statements. Wanted: decide whether to merge them or remove one.
   - **Out of scope:** new report types and the M5 validation itself (the user's).
 

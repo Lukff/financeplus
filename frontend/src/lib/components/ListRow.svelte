@@ -1,0 +1,52 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import type { HTMLAttributes } from "svelte/elements";
+
+  interface Props extends Omit<HTMLAttributes<HTMLLIElement>, "children"> {
+    /** Tile and name. The name truncates first, whatever the width. */
+    start: Snippet;
+    /** Badges. They may shrink and clip, but never push the end block. */
+    middle?: Snippet;
+    /** Caption, amount, one visible action and `RowActions`. It never wraps. */
+    end?: Snippet;
+  }
+
+  let { start, middle, end, class: className, ...rest }: Props = $props();
+</script>
+
+<li class={["fp-acc", "fp-list-row", className]} {...rest}>
+  <span class="start">{@render start()}</span>
+  {#if middle}<span class="middle">{@render middle()}</span>{/if}
+  {#if end}<span class="end">{@render end()}</span>{/if}
+</li>
+
+<style>
+  /* One line, always: the start gives way (the name truncates), then the badges clip; the end block keeps its size. */
+  .fp-list-row {
+    flex-wrap: nowrap;
+  }
+  .start {
+    flex: 1 1 0;
+    min-width: 5rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .middle {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .end {
+    flex: 0 0 auto;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+</style>

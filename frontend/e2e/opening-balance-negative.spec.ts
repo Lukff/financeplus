@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountRow, createCard, createChecking, goTo, openLedger } from "./helpers";
+import { accountRow, createCard, createChecking, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 // M2-S14 addition: an opening balance can start below zero (an overdrawn account, a credit on a
 // card). The amount is always typed as positive digits; the direction is an explicit choice.
@@ -10,7 +10,7 @@ function openingDialog(page: Page, name: string) {
 
 async function adjustFromAccounts(page: Page, name: string) {
   await goTo(page, "Contas");
-  await page.getByRole("button", { name: `Ajustar o saldo inicial de ${name}` }).click();
+  await pickFromRowMenu(page, accountRow(page, name), name, "Ajustar saldo inicial");
   await expect(openingDialog(page, name)).toBeVisible();
 }
 
