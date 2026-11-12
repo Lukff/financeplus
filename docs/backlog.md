@@ -6,6 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M5 are archived in [`backlog/`](backlog/) (one file per milestone).
 > UX1 (interface consistency and simplification, from the design review of 11/11/2026) runs alongside the milestones: 17 stories, proposals to confirm before each one starts.
+> UX2 (atomic components, 12/11/2026) follows UX1: 5 stories, the first two fix the Contas narrow-window bug.
 > Last updated: 12/11/2026
 
 ---
@@ -680,7 +681,7 @@ in Configurações (`contentWidth.svelte.ts`, `data-width` on `<html>`, per mach
 In a narrow window (about 1440 px with the sidebar) an account row breaks: the amount and the pencil drop to a
 second line when the row also holds "16 a revisar" or the hidden "Ajustar saldo inicial", and card rows
 show "a pagar · amount" on a line of its own. Tried and reverted: floating the quiet button over the row
-(it covers the "a revisar" badge on hover). To be solved in the component refactor: the account row as one
+(it covers the "a revisar" badge on hover). To be solved in UX2-S2: the account row as one
 component with one visible action and the rest (including "Ajustar saldo inicial") in the row menu.
 
 ---
@@ -692,6 +693,58 @@ recorded in the progress log with the reason); the sidebar has 6 destinations; t
 dialogs follow the pattern; the register of a card reads as spending; a tag has one color; the Pomar and the
 app describe the same thing. Checked by the user in the real window with the test livros and then
 with the real livro.
+
+---
+
+## UX2: Atomic components
+
+Screens build rows, amounts, badges and card heads by hand with `fp-*` classes and local CSS (about 200 uses in
+43 files), so the same element drifts from screen to screen and a layout fix has to be repeated. UX2 moves
+those patterns into components that map one to one to Pomar classes; screens compose, components style.
+Visible behavior does not change, except where a story says so. Agreed with the user on 12/11/2026.
+
+### UX2-S1: `Amount` and `Badge` atoms
+
+**As a** developer, **I want** one component for an amount and one for a badge **so that** sign, liability
+reading and tones are decided in one place.
+
+**Acceptance criteria:**
+- [ ] `Amount.svelte`: centavos in, `formatBRL` with `−`, sizes sm/md/lg (Pomar `fp-amount`, `fp-money`),
+  optional liability reading through `lib/liability.ts`, muted variant.
+- [ ] `Badge.svelte`: closed tone set from the Pomar (no new variants), optional `href` (renders a link).
+- [ ] Both shown in `DevComponents`; Vitest for the props that change the output.
+- [ ] Accounts uses them (first consumer); no visible change.
+
+### UX2-S2: `ListRow` and `AccountRow` (fixes the Contas narrow-window bug)
+
+**As a** user, **I want** account rows to keep the amount on the same line as the name **so that**
+Contas reads well in a narrow window.
+
+**Acceptance criteria:**
+- [ ] `ListRow.svelte` with three slots: start (tile and name, the name truncates first), middle (badges),
+  end (amount, one visible action, `RowActions`). The end block never wraps.
+- [ ] `AccountRow.svelte` on top of it: pencil visible; "Ajustar saldo inicial" moves into the row menu.
+- [ ] Checked in the real window at about 1440 px with "16 a revisar" and card rows ("a pagar").
+- [ ] Specs that clicked "Ajustar saldo inicial" open it through the menu.
+
+### UX2-S3: `CardHeader` and `Metric`
+
+- [ ] One card head (title, total or action, "Expandir") and one metric block (label, amount, change),
+  used by Início and Relatórios.
+
+### UX2-S4: Move the remaining lists to `ListRow`
+
+- [ ] Agendados, Faturas, Importações, Regras, Favorecidos, Tags and Revisão use `ListRow`.
+
+### UX2-S5: Guard against hand-built elements
+
+- [ ] A test fails when a file in `screens/` uses `fp-amount`, `fp-badge` or `fp-acc` directly.
+- [ ] `technical-decisions.md` records the rule "screens compose, components style".
+
+### UX2 definition of done
+
+The five stories are done, the guard passes, the full E2E suite passes and the user checks Contas, Início
+and one list screen in the real window.
 
 ---
 
