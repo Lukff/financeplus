@@ -97,6 +97,19 @@ test("the shortcuts dialog lists the six screens and the importer's I", async ({
   }
 });
 
+// UX1-S16: one source of truth. The sidebar, the Ctrl+number keys and the shortcuts dialog never drift apart.
+test("the sidebar and the shortcuts dialog list the same screens in the same order", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  const sidebar = (await nav.getByRole("link").allInnerTexts()).map((t) => t.split("\n")[0].trim()).filter(Boolean);
+  await page.keyboard.press("?");
+  const dialog = page.getByRole("dialog", { name: "Atalhos do teclado" });
+  const items = dialog.locator("li", { hasText: /^Ir para / });
+  const names = (await items.allInnerTexts()).map((t) => t.split("\n")[0].replace(/^Ir para /, "").trim());
+  const keys = await items.locator("kbd").allInnerTexts();
+  expect(names).toEqual(sidebar);
+  expect(keys.map((k) => k.replace(/\D/g, ""))).toEqual(sidebar.map((_, i) => String(i + 1)));
+});
+
 test("the collapsed rail keeps the six destinations", async ({ page }) => {
   await page.keyboard.press("Control+b");
   const nav = page.getByRole("navigation", { name: "Navegação principal" });

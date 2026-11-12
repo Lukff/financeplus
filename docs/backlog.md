@@ -1018,9 +1018,11 @@ Ctrl+1…7, the code comment says 1…8, the app has 1…9 (and 1…6 after UX1-
   the Ideas list below).
 
 **Acceptance criteria:**
-- [ ] The three sources agree after UX1-S15.
-- [ ] "I" (importar) and the final Ctrl+N map are in the shortcuts dialog.
-- [ ] A test fails if the sidebar and the shortcuts list drift apart (one source of truth).
+- [ ] The three sources agree after UX1-S15 (the app's dialog and `routes.ts` agree; the Pomar README, which still lists Ctrl+1…7, Ctrl+K and "/", is updated in UX1-S17).
+- [x] "I" (importar) and the final Ctrl+N map are in the shortcuts dialog.
+- [x] A test fails if the sidebar and the shortcuts list drift apart (one source of truth).
+
+**Shipped 12/11/2026:** the shortcuts dialog is generated from the same registry as the sidebar; `navigation.spec.ts` fails if the sidebar, the "Ir para …" entries and the Ctrl+number keys differ in names or order; "I" is listed as "Importar extrato".
 
 **Depends on:** UX1-S15.
 
