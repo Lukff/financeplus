@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, goTo, openLedger } from "./helpers";
+import { createChecking, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday: the dates are the same every day.
 // 2026-04-05 is a Sunday.
@@ -125,19 +125,19 @@ test("skip, change one and delete one act on a single occurrence", async ({ page
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
 
-  await page.getByTestId("due-row").first().getByRole("button", { name: "Mudar só esta: Aluguel" }).click();
+  await pickFromRowMenu(page, page.getByTestId("due-row").first(), "Aluguel", "Mudar só esta");
   const change = page.getByRole("dialog", { name: "Mudar só esta: Aluguel" });
   await change.getByLabel("Novo valor (deixe vazio para manter)").fill("160000");
   await change.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByTestId("due-row").first()).toContainText("R$ 1.600,00");
   await expect(page.getByTestId("due-row").nth(1)).toContainText("R$ 1.500,00");
 
-  await page.getByTestId("due-row").first().getByRole("button", { name: "Pular esta: Aluguel" }).click();
+  await pickFromRowMenu(page, page.getByTestId("due-row").first(), "Aluguel", "Pular esta");
   await page.getByRole("dialog", { name: "Pular esta ocorrência?" }).getByRole("button", { name: "Pular" }).click();
   await expect(page.getByText("Ocorrência pulada.")).toBeVisible();
   await expect(page.getByTestId("due-row")).toHaveCount(1);
 
-  await page.getByTestId("due-row").first().getByRole("button", { name: "Excluir esta: Aluguel" }).click();
+  await pickFromRowMenu(page, page.getByTestId("due-row").first(), "Aluguel", "Excluir esta");
   await page.getByRole("dialog", { name: "Excluir esta ocorrência?" }).getByRole("button", { name: "Excluir ocorrência" }).click();
   await expect(page.getByText("Nada previsto para os próximos 30 dias.")).toBeVisible();
 });
@@ -149,7 +149,10 @@ test("an amount not defined yet shows as such and asks for the real one when rea
   await expect(row).toContainText("valor a definir");
   const due = page.getByTestId("due-row").first();
   await expect(due).toContainText("valor a definir");
-  await due.getByRole("button", { name: "Marcar como realizado: Luz" }).click();
+  // With the amount unknown the visible action is "Definir valor"; realizing is in the menu.
+  await expect(due.getByRole("button", { name: "Marcar como realizado: Luz" })).toHaveCount(0);
+  await expect(due.getByRole("button", { name: "Definir valor: Luz" })).toBeVisible();
+  await pickFromRowMenu(page, due, "Luz", "Marcar como realizado");
   const dialog = page.getByRole("dialog", { name: "Marcar como realizado: Luz" });
   await expect(dialog.getByRole("button", { name: "Realizar" })).toBeDisabled();
   await dialog.getByLabel("Valor real").fill("9870");
@@ -163,12 +166,12 @@ test("an amount not defined yet shows as such and asks for the real one when rea
 test("pausing removes the coming forecasts after a confirmation, resuming brings them back", async ({ page }) => {
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
-  await page.getByRole("button", { name: "Pausar o agendamento Aluguel" }).click();
+  await pickFromRowMenu(page, page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }), "Aluguel", "Pausar o agendamento Aluguel");
   await page.getByRole("dialog", { name: /^Pausar o agendamento/ }).getByRole("button", { name: "Pausar" }).click();
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("Pausado");
   await expect(page.getByText("Nada previsto para os próximos 30 dias.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Retomar o agendamento Aluguel" }).click();
+  await pickFromRowMenu(page, page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }), "Aluguel", "Retomar o agendamento Aluguel");
   await expect(page.getByTestId("due-row")).toHaveCount(2);
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).not.toContainText("Pausado");
 });
@@ -189,7 +192,7 @@ test("editing asks which dates change, and deleting keeps what was realized", as
   await expect(page.getByText("Agendamento atualizado.")).toBeVisible();
   await expect(page.getByTestId("due-row").first()).toContainText("R$ 1.700,00");
 
-  await page.getByRole("button", { name: "Excluir o agendamento Aluguel" }).click();
+  await pickFromRowMenu(page, page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }), "Aluguel", "Excluir o agendamento Aluguel");
   await page.getByRole("dialog", { name: /^Excluir o agendamento/ }).getByRole("button", { name: "Excluir agendamento" }).click();
   await expect(page.getByRole("heading", { name: "Nenhum agendamento ainda" })).toBeVisible();
   // What was realized is still in the register.

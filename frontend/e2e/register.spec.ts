@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createChecking, goTo, openLedger, openRegister, registerRow } from "./helpers";
+import { createChecking, goTo, openLedger, openRegister, pickFromRowMenu, registerRow } from "./helpers";
 
 async function spend(page: import("@playwright/test").Page, digits: string, description: string) {
   await page.keyboard.press("g");
@@ -71,12 +71,12 @@ test("edit changes the entry and the balance; delete asks first and moves it bac
   await expect(registerRow(page, "Almoço longo")).toContainText("−70,00");
   await expect(registerRow(page, "Almoço longo")).toContainText("930,00");
 
-  await page.getByRole("button", { name: "Excluir o lançamento Almoço longo" }).click();
+  await pickFromRowMenu(page, page, "Almoço longo", "Excluir o lançamento Almoço longo");
   await expect(page.getByRole("dialog", { name: /Excluir o lançamento/ })).toBeVisible();
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(registerRow(page, "Almoço longo")).toBeVisible();
 
-  await page.getByRole("button", { name: "Excluir o lançamento Almoço longo" }).click();
+  await pickFromRowMenu(page, page, "Almoço longo", "Excluir o lançamento Almoço longo");
   await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
   await expect(registerRow(page, "Almoço longo")).toHaveCount(0);
   await expect(page.getByText(/Saldo/).first()).toContainText("R$ 1.000,00");

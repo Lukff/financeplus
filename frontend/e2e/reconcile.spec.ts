@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createChecking, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
+import { createChecking, openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow } from "./helpers";
 
 async function spend(page: Page, digits: string, description: string) {
   await page.keyboard.press("g");
@@ -136,14 +136,14 @@ test("editing or deleting a reconciled entry asks for confirmation", async ({ pa
   await expect(page.getByRole("button", { name: /^Conciliado em .*: Café/ })).toBeVisible();
 
   // Deleting a reconciled line asks twice: the usual question, then the reconciled one.
-  await page.getByRole("button", { name: "Excluir o lançamento Café" }).click();
+  await pickFromRowMenu(page, page, "Café", "Excluir o lançamento Café");
   await page.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }).click();
   const second = page.getByRole("dialog", { name: "Excluir um lançamento já conciliado?" });
   await expect(second).toBeVisible();
   await second.getByRole("button", { name: "Cancelar" }).click();
   await expect(registerRow(page, "Café")).toBeVisible();
 
-  await page.getByRole("button", { name: "Excluir o lançamento Café" }).click();
+  await pickFromRowMenu(page, page, "Café", "Excluir o lançamento Café");
   await page.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }).click();
   await page.getByRole("dialog", { name: "Excluir um lançamento já conciliado?" }).getByRole("button", { name: "Excluir mesmo assim" }).click();
   await expect(registerRow(page, "Café")).toHaveCount(0);

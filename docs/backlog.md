@@ -667,12 +667,14 @@ register shows four icons per row; the import review repeats "Adicionar tags / D
   `focusout` while a pointer press is inside it (the 11/11/2026 crash).
 
 **Acceptance criteria:**
-- [ ] The menu component with Vitest/Playwright for keyboard, focus return and the press-inside
+- [x] The menu component with Vitest/Playwright for keyboard, focus return and the press-inside
   case.
-- [ ] Agendados (both lists), the statement rows, the register and the review use it.
-- [ ] No deletion shares the style of a neutral action.
-- [ ] Existing specs updated (`Excluir esta`, `Pular esta` now live in the menu).
-- [ ] Pomar: "row actions" and `fp-menu`; checked with a screen reader label pass.
+- [x] Agendados (both lists), the statement rows, the register and the review use it.
+- [x] No deletion shares the style of a neutral action.
+- [x] Existing specs updated (`Excluir esta`, `Pular esta` now live in the menu).
+- [ ] (left to UX1-S17; screen reader pass not done) Pomar: "row actions" and `fp-menu`; checked with a screen reader label pass.
+
+**Shipped 11/11/2026:** `Menu.svelte` and `RowActions.svelte` (logic in `frontend/src/lib/menuNav.ts`); the popup uses `popover="manual"` (top layer) so the register scroller does not clip it, closes on `pointerdown` outside, Esc, Tab, scroll and resize, never on `focusout`. When the amount is unknown, "Definir valor" is the visible action (it opens "Mudar só esta") and "Marcar como realizado" moves into the menu. The schedule list keeps the pencil visible; pause/resume and delete are in the menu.
 
 **Out of scope:** bulk actions (the batch bar stays).
 

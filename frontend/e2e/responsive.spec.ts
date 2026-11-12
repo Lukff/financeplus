@@ -55,7 +55,7 @@ test("main screens fit the window at narrow, default and wide sizes", async ({ p
     await expectInViewport(page, page.getByRole("button", { name: "Novo lançamento" }).last(), `new entry button at ${width}px`);
     // From the minimum window width up, the row actions stay reachable without scrolling the list sideways.
     if (width >= 1024) {
-      await expectInViewport(page, page.getByRole("button", { name: /^Excluir o lançamento Compra grande/ }), `row actions at ${width}px`);
+      await expectInViewport(page, page.getByRole("button", { name: /^Mais ações: Compra grande/ }), `row actions at ${width}px`);
     }
   }
 });

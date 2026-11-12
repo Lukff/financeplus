@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Opens the app and enters the preselected ledger ("Pessoal" in the mock data). */
 export async function openLedger(page: Page) {
@@ -91,4 +91,10 @@ export async function review(page: Page, file: string, account: string) {
   await page.getByLabel("Em qual conta entra?").selectOption({ label: account });
   await page.getByRole("button", { name: "Revisar lançamentos" }).click();
   await expect(page.getByRole("heading", { name: "Revisar antes de importar" })).toBeVisible();
+}
+
+/** Opens the "⋯" menu of a row (named in its accessible name) and picks one of its items. */
+export async function pickFromRowMenu(page: Page, scope: Page | Locator, rowName: string, item: string | RegExp) {
+  await scope.getByRole("button", { name: `Mais ações: ${rowName}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
 }

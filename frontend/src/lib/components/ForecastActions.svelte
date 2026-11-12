@@ -4,7 +4,13 @@
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import CalendarCheck from "@lucide/svelte/icons/calendar-check";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import SkipForward from "@lucide/svelte/icons/skip-forward";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import Button from "$lib/components/Button.svelte";
+  import type { MenuItem } from "$lib/components/Menu.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
 
@@ -74,16 +80,27 @@
       () => ScheduleService.UpdateOccurrence({ transactionId, date: newDate === date ? "" : newDate, amount: newAmount, tagIds: null }),
       m.sched_toast_changed(),
     );
+  // The one action the row shows depends on whether the amount is known; the rest live in the menu.
+  // "Definir valor" and "Mudar só esta" open the same dialog, so only one of them is listed.
+  const unknown = $derived(amount === null);
+  const items = $derived<MenuItem[]>([
+    ...(unknown ? [{ label: m.sched_realize(), icon: CalendarCheck, onselect: openRealize }] : [{ label: m.sched_change_one(), icon: Pencil, onselect: openChange }]),
+    { label: m.sched_skip(), icon: SkipForward, onselect: () => (skipOpen = true) },
+    { label: m.sched_delete_one(), icon: Trash2, tone: "negative", onselect: () => (deleteOpen = true) },
+  ]);
   const skip = () => run(() => ScheduleService.Skip(transactionId), m.sched_toast_skipped());
   const remove = () => run(() => ScheduleService.DeleteOccurrence(transactionId), m.sched_toast_deleted_one());
 </script>
 
-<span class="actions">
-  <Button variant="secondary" size="sm" onclick={openRealize} aria-label="{m.sched_realize()}: {name}">{m.sched_realize()}</Button>
-  <Button variant="ghost" size="sm" onclick={openChange} aria-label="{m.sched_change_one()}: {name}">{m.sched_change_one()}</Button>
-  <Button variant="ghost" size="sm" onclick={() => (skipOpen = true)} aria-label="{m.sched_skip()}: {name}">{m.sched_skip()}</Button>
-  <Button variant="ghost" size="sm" onclick={() => (deleteOpen = true)} aria-label="{m.sched_delete_one()}: {name}">{m.sched_delete_one()}</Button>
-</span>
+<RowActions label={m.row_menu_aria({ name })} {items}>
+  {#snippet primary()}
+    {#if unknown}
+      <Button variant="primary" size="sm" onclick={openChange} aria-label="{m.sched_set_value()}: {name}">{m.sched_set_value()}</Button>
+    {:else}
+      <Button variant="secondary" size="sm" onclick={openRealize} aria-label="{m.sched_realize()}: {name}">{m.sched_realize()}</Button>
+    {/if}
+  {/snippet}
+</RowActions>
 
 <Dialog bind:open={realizeOpen} title={m.sched_realize_title({ name })} confirmLabel={m.sched_realize_confirm()} confirmDisabled={!realAmount || !realDate} onconfirm={realize}>
   <div class="fp-field">
@@ -110,11 +127,3 @@
 <Dialog bind:open={deleteOpen} tone="danger" title={m.sched_delete_one_title()} description={m.sched_delete_one_text()} confirmLabel={m.sched_delete_one_confirm()} onconfirm={remove}>
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>
-
-<style>
-  .actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-  }
-</style>

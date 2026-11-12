@@ -21,6 +21,7 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import ScheduleDialog from "./ScheduleDialog.svelte";
   import ScheduleSuggestions from "./ScheduleSuggestions.svelte";
 
@@ -187,16 +188,25 @@
               {#if s.paused}<span class="fp-badge">{m.sched_paused()}</span>{/if}
               {#if s.overdue > 0}<span class="fp-badge fp-badge--negative">{m.sched_overdue_count({ count: String(s.overdue) })}</span>{/if}
             </span>
-            <span class="row-actions">
-              <IconButton icon={Pencil} size="sm" label={m.sched_edit_aria({ name: s.name })} onclick={() => startEdit(s)} />
-              <IconButton
-                icon={s.paused ? Play : Pause}
-                size="sm"
-                label={s.paused ? m.sched_resume_aria({ name: s.name }) : m.sched_pause_aria({ name: s.name })}
-                onclick={() => togglePause(s)}
-              />
-              <IconButton icon={Trash2} size="sm" label={m.sched_delete_aria({ name: s.name })} onclick={() => ((target = s), (deleteOpen = true))} />
-            </span>
+            <RowActions
+              label={m.row_menu_aria({ name: s.name })}
+              items={[
+                s.paused
+                  ? { label: m.sched_resume(), ariaLabel: m.sched_resume_aria({ name: s.name }), icon: Play, onselect: () => togglePause(s) }
+                  : { label: m.sched_pause(), ariaLabel: m.sched_pause_aria({ name: s.name }), icon: Pause, onselect: () => togglePause(s) },
+                {
+                  label: m.sched_delete_item(),
+                  ariaLabel: m.sched_delete_aria({ name: s.name }),
+                  icon: Trash2,
+                  tone: "negative",
+                  onselect: () => ((target = s), (deleteOpen = true)),
+                },
+              ]}
+            >
+              {#snippet primary()}
+                <IconButton icon={Pencil} size="sm" label={m.sched_edit_aria({ name: s.name })} onclick={() => startEdit(s)} />
+              {/snippet}
+            </RowActions>
           </li>
         {/each}
       </ul>
@@ -282,8 +292,7 @@
     gap: var(--space-2);
     flex-wrap: wrap;
   }
-  .badges,
-  .row-actions {
+  .badges {
     display: inline-flex;
     gap: var(--space-2);
     align-items: center;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import Info from "@lucide/svelte/icons/info";
   import Search from "@lucide/svelte/icons/search";
   import { ImportService, ReviewService } from "$bindings";
   import type { ImportBatchSummary, ReviewEntry } from "$bindings";
@@ -33,6 +34,7 @@
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import Select from "$lib/components/Select.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
@@ -447,12 +449,23 @@
                 <Button variant="primary" size="sm" disabled={busy || rowPick.length === 0} onclick={() => applyPick(entry)}>{m.rev_pick_apply()}</Button>
                 <Button variant="quiet" size="sm" onclick={() => (editing = null)}>{m.rev_pick_cancel()}</Button>
               {:else}
-                <Button variant="secondary" size="sm" aria-label={m.rev_pick_aria({ description: entry.description })} onclick={() => startPick(entry)}>
-                  {m.rev_pick()}
-                </Button>
-                <Button variant="quiet" size="sm" aria-label={m.rev_details_aria({ description: entry.description })} onclick={() => txDetails.show({ transactionId: entry.transactionId })}>
-                  {m.rev_details()}
-                </Button>
+                <RowActions
+                  label={m.row_menu_aria({ name: entry.description })}
+                  items={[
+                    {
+                      label: m.rev_details(),
+                      ariaLabel: m.rev_details_aria({ description: entry.description }),
+                      icon: Info,
+                      onselect: () => txDetails.show({ transactionId: entry.transactionId }),
+                    },
+                  ]}
+                >
+                  {#snippet primary()}
+                    <Button variant="secondary" size="sm" aria-label={m.rev_pick_aria({ description: entry.description })} onclick={() => startPick(entry)}>
+                      {m.rev_pick()}
+                    </Button>
+                  {/snippet}
+                </RowActions>
               {/if}
             </span>
           </div>

@@ -38,6 +38,7 @@
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import Menu from "$lib/components/Menu.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
@@ -874,7 +875,7 @@
                     {/if}
                   </span>
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
-                  <span role="cell" class="actions" onclick={(event) => event.stopPropagation()}>
+                  <span role="cell" class="actions reveal" onclick={(event) => event.stopPropagation()}>
                     <IconButton
                       icon={Info}
                       size="sm"
@@ -887,11 +888,17 @@
                       label={form ? m.register_edit_aria({ description: label(entry) }) : m.register_edit_parts_aria({ description: label(entry) })}
                       onclick={() => startEdit(entry)}
                     />
-                    <IconButton
-                      icon={Trash2}
-                      size="sm"
-                      label={m.register_delete_aria({ description: label(entry) })}
-                      onclick={() => startDelete(entry)}
+                    <Menu
+                      label={m.row_menu_aria({ name: label(entry) })}
+                      items={[
+                        {
+                          label: m.register_delete_item(),
+                          ariaLabel: m.register_delete_aria({ description: label(entry) }),
+                          icon: Trash2,
+                          tone: "negative",
+                          onselect: () => startDelete(entry),
+                        },
+                      ]}
                     />
                   </span>
                 {:else}
@@ -1168,6 +1175,21 @@
     justify-content: flex-end;
     gap: 2px;
     overflow: visible;
+  }
+  /* Details, edit and the menu show on hover and on focus-within: they stay in the tab order, so a keyboard
+     user reaches them with Tab and the row shows them as soon as one has the focus. The state stays visible. */
+  .reveal {
+    opacity: 0;
+  }
+  .row:hover .reveal,
+  .row:focus-within .reveal,
+  .reveal:has(:global([aria-expanded="true"])) {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .reveal {
+      opacity: 1;
+    }
   }
   .skeleton {
     height: 10px;
