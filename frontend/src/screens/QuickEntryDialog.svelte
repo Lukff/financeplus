@@ -349,7 +349,7 @@
       </div>
       {/if}
 
-      <MoneyInput label={m.entry_amount()} bind:value={amount} error={amountError} autofocus />
+      <MoneyInput size="lg" label={m.entry_amount()} bind:value={amount} error={amountError} autofocus />
 
       <TextField label={m.entry_description()} bind:value={description} autocomplete="off" />
 

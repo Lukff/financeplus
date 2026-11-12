@@ -719,11 +719,13 @@ is that the number is the subject and defines `text-amount-lg` (30 px).
 - No change to parsing or to the centavos contract.
 
 **Acceptance criteria:**
-- [ ] The main amount of the three creation dialogs and the budget dialog is `text-amount-lg`.
-- [ ] No double ring in any input, select or money field (visual check in both themes; a Playwright
+- [x] The main amount of the three creation dialogs and the budget dialog is `text-amount-lg`.
+- [x] No double ring in any input, select or money field (visual check in both themes; a Playwright
   check that the inner element has no visible outline).
-- [ ] Existing money-field specs pass unchanged.
-- [ ] Pomar: "amount field in dialogs" and the single-ring rule.
+- [x] Existing money-field specs pass unchanged.
+- [ ] (left to UX1-S17) Pomar: "amount field in dialogs" and the single-ring rule.
+
+**Shipped 11/11/2026:** `MoneyInput size="lg"` on Novo lançamento "Quanto", Novo agendamento "Valor" and the budget "Limite do mês" (Nova conta keeps "Saldo inicial" at `md`, as decided); the double ring came from the vendored `.fp :focus-visible` outline beating `.fp-input { outline: 0 }`, fixed in `app.css` with no change to the vendored snapshot.
 
 **Depends on:** none. **Out of scope:** the layout of the dialogs (S8 to S10).
 

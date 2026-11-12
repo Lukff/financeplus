@@ -17,9 +17,11 @@
     tone?: "negative";
     /** Screen-reader description of the tone (color is never the only signal). */
     toneNote?: string;
+    /** "lg": the main amount of a dialog (text-amount-lg); "md": secondary amounts. */
+    size?: "md" | "lg";
   }
 
-  let { value = $bindable(null), label, hint, error, id: idProp, autofocus = false, tone, toneNote }: Props = $props();
+  let { value = $bindable(null), label, hint, error, id: idProp, autofocus = false, tone, toneNote, size = "md" }: Props = $props();
 
   const uid = $props.id();
   const id = $derived(idProp ?? `money-${uid}`);
@@ -38,11 +40,11 @@
 
 <div class="fp-field money">
   <label class="fp-label" for={id}>{label}</label>
-  <div class={["fp-control", error && "fp-control--error"]} data-tone={tone}>
+  <div class={["fp-control", error && "fp-control--error", size === "lg" && "money-lg"]} data-tone={tone} data-size={size}>
     <span class="fp-affix" aria-hidden="true">{tone === "negative" ? "−R$" : "R$"}</span>
     <input
       {id}
-      class="fp-input fp-input--num"
+      class={["fp-input fp-input--num", size === "lg" && "text-amount-lg"]}
       inputmode="decimal"
       autocomplete="off"
       placeholder="0,00"
@@ -69,6 +71,17 @@
   .fp-affix {
     color: var(--ink-muted);
     font-weight: 700;
+  }
+  /* Main amount of a dialog: the number is the subject (30 px, text-amount-lg on the input). */
+  .money-lg {
+    height: 52px;
+    border-radius: var(--radius-lg);
+  }
+  /* Same values as .text-amount-lg; the class alone loses to .fp-input in the vendored bundle. */
+  .money-lg .fp-input.text-amount-lg {
+    font-size: 30px;
+    line-height: 36px;
+    letter-spacing: -0.02em;
   }
   .fp-control[data-tone="negative"] {
     background: var(--negative-soft);

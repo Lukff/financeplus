@@ -286,7 +286,7 @@
       </div>
     </div>
     {#if amountState !== "unknown"}
-      <MoneyInput label={m.sched_form_amount()} bind:value={amount} />
+      <MoneyInput size="lg" label={m.sched_form_amount()} bind:value={amount} />
     {/if}
 
     {#if kind !== "transfer"}

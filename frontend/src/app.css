@@ -12,3 +12,11 @@ body {
 #app {
   height: 100%;
 }
+
+/* One focus ring per field: the .fp-control wrapper draws it (:focus-within); the control inside
+   (input, select, textarea) must not add the generic outline of ".fp :focus-visible". */
+.fp .fp-control input:focus-visible,
+.fp .fp-control select:focus-visible,
+.fp .fp-control textarea:focus-visible {
+  outline: none;
+}

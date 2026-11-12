@@ -96,7 +96,7 @@
     />
     {#if tagError}<p class="fp-hint fp-hint--error" role="alert">{tagError}</p>{/if}
 
-    <MoneyInput label={m.budget_amount()} bind:value={amount} error={amountError} autofocus />
+    <MoneyInput size="lg" label={m.budget_amount()} bind:value={amount} error={amountError} autofocus />
 
     <fieldset class="accounts">
       <legend class="fp-label">{m.budget_accounts()}</legend>
