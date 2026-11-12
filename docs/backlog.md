@@ -1108,6 +1108,25 @@ and one list screen in the real window.
     a change when the commands or requirements change.
   - **Out of scope:** application behavior, rewriting `docs/`, a contribution guide.
 
+- **T10: Evaluate Vitest browser mode for component tests (requested 12/11/2026; to be detailed before it starts).**
+  Check Vitest browser mode with `vitest-browser-svelte` on the bundled Playwright Chromium (never a branded
+  browser) for testing the UX2 components (`Amount`, `Badge`, `ListRow`, `RowActions`, `Menu`, `MoneyInput`…)
+  in isolation: Svelte 5 runes, Paraglide and the Pomar CSS, speed against the E2E equivalent, and the cost
+  of the new dev dependencies per `technical-decisions.md`. Use the count from T11 of E2E tests that really
+  check one component.
+  Outcome: a recommendation, adopt or not, with a first component as proof.
+
+- **T11: Map the test suite and cut what is redundant (requested 12/11/2026; to be detailed before it starts).**
+  The E2E suite has 344 tests and takes about 5 minutes. Map what each spec protects and find overlaps
+  (the same behavior checked in several specs). Merge or drop what is redundant, and fix or replace the
+  flaky chart tooltip spec (`tag-colors.spec.ts`). Also count the E2E tests that really check one component
+  in isolation (menu keyboard, row actions, money field…): that number feeds the decision of T10.
+  Outcome: a lighter suite with the same coverage of the domain rules and the main flows.
+
+- **T12: Move component checks out of E2E (requested 12/11/2026; after T10 and T11).** Move the tests that
+  T11 marked as component behavior to component tests as T10 decides (Vitest browser mode or plain Vitest), and record
+  in `technical-decisions.md` the rule for where a new test belongs (domain, component, flow).
+
 ---
 
 ## Ideas (not committed)
