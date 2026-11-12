@@ -63,7 +63,7 @@ test("creating the schedule from a suggestion fills the form and links the old c
   const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
   await expect(dialog.getByLabel("Nome", { exact: true })).toHaveValue("Streaming Exemplo");
   await expect(dialog.getByLabel("Valor", { exact: true })).toHaveValue("39,90");
-  await expect(dialog.getByTestId("sched-preview").getByRole("listitem").first()).toContainText("12/05/2026");
+  await expect(dialog.getByTestId("sched-preview").getByRole("listitem").first()).toContainText("ter 12/05");
   await dialog.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByText("Agendamento criado. 4 lançamentos antigos foram ligados a ele.")).toBeVisible();

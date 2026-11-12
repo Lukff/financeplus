@@ -2,14 +2,18 @@
   import { untrack } from "svelte";
   import { AccountService, ScheduleService } from "$bindings";
   import type { DateView, ScheduleSuggestionView, ScheduleView } from "$bindings";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import { pathLabel, rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
-  import { formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { payeeFields, selectionFromDetail, type PayeeSelection } from "$lib/payees";
   import type { Rule } from "$lib/recurrence";
-  import { emptyForm, formFromRule, monthName, ruleFromForm, weekdayName, type AmountState, type Adjust, type Pattern, type RuleForm } from "$lib/schedule";
+  import {
+    emptyForm, formFromRule, joinNames, monthName, ruleFromForm, weekdayDate, weekdayName, RECURRENCE_MODES,
+    type AmountState, type Adjust, type Pattern, type RuleForm,
+  } from "$lib/schedule";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
@@ -46,6 +50,8 @@
   let previewError = $state("");
   let error = $state("");
   let scopeAsk = $state(false);
+  /** The optional fields (tags, favorecido, start, end, months, weekend rule); a schedule that uses any of them opens it. */
+  let moreOpen = $state(false);
 
   function isoToday(): string {
     const override = (globalThis as { __mockToday?: string }).__mockToday;
@@ -75,6 +81,7 @@
     error = "";
     scopeAsk = false;
     scopeChoice = "next";
+    moreOpen = false;
     accountState.refresh().catch(() => {});
     tagState.refresh().catch(() => {});
     if (schedule) {
@@ -88,6 +95,7 @@
       tagIds = [...(schedule.tagIds ?? [])];
       adjust = schedule.adjust as Adjust;
       form = formFromRule(schedule.rule as unknown as Rule, isoToday());
+      moreOpen = tagIds.length > 0 || !!payee || adjust !== "none" || form.months.length > 0 || form.end !== "never";
     } else if (from) {
       name = from.payeeName || from.description;
       kind = from.kind as Kind;
@@ -153,7 +161,7 @@
       return;
     }
     const timer = setTimeout(() => {
-      ScheduleService.Preview(r as never, a, 6).then(
+      ScheduleService.Preview(r as never, a, 5).then(
         (rows) => {
           preview = rows ?? [];
           previewError = "";
@@ -211,17 +219,17 @@
     if (kind !== "expense" && !toId) out.push(m.entry_to());
     if (amountState !== "unknown" && !amount) out.push(m.sched_form_amount());
     if (!rule) out.push(m.sched_form_repeat());
-    return out;
+    return out.map((s) => s.toLowerCase());
   });
   const canSave = $derived(!!name.trim() && !!rule && (amountState === "unknown" || !!amount) && !!(kind === "income" || fromId) && !!(kind === "expense" || toId));
 
-  const patterns: { id: Pattern; label: () => string }[] = [
-    { id: "monthday", label: () => m.sched_form_pattern_monthday() },
-    { id: "lastday", label: () => m.sched_form_pattern_lastday() },
-    { id: "interval", label: () => m.sched_form_pattern_interval() },
-    { id: "weekdays", label: () => m.sched_form_pattern_weekdays() },
-    { id: "nth", label: () => m.sched_form_pattern_nth() },
-  ];
+  const modeLabels: Record<Pattern, () => string> = {
+    monthday: () => m.sched_form_pattern_monthday(),
+    lastday: () => m.sched_form_pattern_lastday(),
+    interval: () => m.sched_form_pattern_interval(),
+    weekdays: () => m.sched_form_pattern_weekdays(),
+    nth: () => m.sched_form_pattern_nth(),
+  };
   const nthOptions = [
     { value: 1, label: m.sched_form_nth_first() },
     { value: 2, label: m.sched_form_nth_second() },
@@ -251,7 +259,7 @@
   bind:open
   wide
   title={schedule ? m.sched_form_edit_title() : m.sched_form_new_title()}
-  confirmLabel={scopeAsk ? m.sched_form_save() : m.sched_form_save()}
+  confirmLabel={m.sched_form_save()}
   confirmDisabled={!canSave}
   onconfirm={confirm}
 >
@@ -270,52 +278,63 @@
       <button type="button" aria-pressed={kind === "transfer"} onclick={() => pickKind("transfer")}>{m.entry_transfer()}</button>
     </div>
 
-    <TextField label={m.sched_form_name()} hint={m.sched_form_name_hint()} bind:value={name} autocomplete="off" data-autofocus />
+    <TextField label={m.sched_form_name()} placeholder={m.sched_form_name_placeholder()} bind:value={name} autocomplete="off" data-autofocus />
+
+    <!-- The kind of value sits on the label row of the amount, small: it is a detail of the amount, not a field of its own. -->
+    <div class="value">
+      <div class="kind fp-segment" role="group" aria-label={m.sched_form_amount_state()}>
+        <button type="button" aria-label={m.sched_form_state_fixed()} aria-pressed={amountState === "fixed"} onclick={() => (amountState = "fixed")}>{m.sched_form_state_fixed_short()}</button>
+        <button type="button" aria-label={m.sched_form_state_estimated()} aria-pressed={amountState === "estimated"} onclick={() => (amountState = "estimated")}>{m.sched_form_state_estimated_short()}</button>
+        <button type="button" aria-label={m.sched_form_state_unknown()} aria-pressed={amountState === "unknown"} onclick={() => (amountState = "unknown")}>{m.sched_form_state_unknown_short()}</button>
+      </div>
+      {#if amountState !== "unknown"}
+        <MoneyInput size="lg" label={m.sched_form_amount()} bind:value={amount} />
+      {:else}
+        <span class="fp-label">{m.sched_form_amount()}</span>
+        <span class="fp-hint">{m.sched_form_amount_unknown_hint()}</span>
+      {/if}
+    </div>
 
     <div class="flow">
       <Select label={kind === "income" ? m.entry_from_income() : m.entry_from_expense()} options={fromOptions} bind:value={fromId} id="sched-from" />
       <Select label={m.entry_to()} options={toOptions} bind:value={toId} id="sched-to" />
     </div>
 
+    <!-- "Repete" is a sentence: the first select picks the mode, the rest of the line adapts to it. -->
     <div class="fp-field">
-      <span class="fp-label" id="state-label">{m.sched_form_amount_state()}</span>
-      <div class="fp-segment" role="group" aria-labelledby="state-label">
-        <button type="button" aria-pressed={amountState === "fixed"} onclick={() => (amountState = "fixed")}>{m.sched_form_state_fixed()}</button>
-        <button type="button" aria-pressed={amountState === "estimated"} onclick={() => (amountState = "estimated")}>{m.sched_form_state_estimated()}</button>
-        <button type="button" aria-pressed={amountState === "unknown"} onclick={() => (amountState = "unknown")}>{m.sched_form_state_unknown()}</button>
-      </div>
-    </div>
-    {#if amountState !== "unknown"}
-      <MoneyInput size="lg" label={m.sched_form_amount()} bind:value={amount} />
-    {/if}
-
-    {#if kind !== "transfer"}
-      <TagPicker label={m.entry_tags()} bind:selected={tagIds} multiple placeholder={m.entry_tags_placeholder()} emptyText={m.entry_tags_empty()} />
-    {/if}
-    <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
-
-    <fieldset class="repeat">
-      <legend class="text-title-3">{m.sched_form_repeat()}</legend>
-      <div class="fp-segment wrap" role="group" aria-label={m.sched_form_repeat()}>
-        {#each patterns as p (p.id)}
-          <button type="button" aria-pressed={form.pattern === p.id} onclick={() => (form.pattern = p.id)}>{p.label()}</button>
-        {/each}
-      </div>
-
-      {#if form.pattern === "monthday"}
-        <TextField label={m.sched_form_days()} hint={m.sched_form_days_hint()} bind:value={form.days} autocomplete="off" />
-      {:else if form.pattern === "interval"}
-        <div class="row">
-          <label class="fp-field">
-            <span class="fp-label">{m.sched_form_every()}</span>
-            <span class="fp-control"><input class="fp-input" type="number" min="1" max="999" bind:value={form.every} aria-label={m.sched_form_every()} /></span>
-          </label>
-          <Select label={" "} options={unitOptions} bind:value={form.unit} id="sched-unit" />
+      <span class="fp-label">{m.sched_form_repeat()}</span>
+      <div class="sent">
+        <div class="fp-control fp-control--sm">
+          <select class="fp-input" aria-label={m.sched_form_repeat()} bind:value={form.pattern}>
+            {#each RECURRENCE_MODES as mode (mode)}
+              <option value={mode}>{modeLabels[mode]()}</option>
+            {/each}
+          </select>
         </div>
-      {:else if form.pattern === "weekdays" || form.pattern === "nth"}
-        {#if form.pattern === "nth"}
-          <Select label={m.sched_form_nth()} options={nthOptions} bind:value={form.nth} id="sched-nth" />
+        {#if form.pattern === "monthday"}
+          <span>{m.sched_form_day_prefix()}</span>
+          <div class="fp-control fp-control--sm days">
+            <input class="fp-input" aria-label={m.sched_form_days()} title={m.sched_form_days_hint()} placeholder="5, 20" autocomplete="off" bind:value={form.days} />
+          </div>
+        {:else if form.pattern === "interval"}
+          <div class="fp-control fp-control--sm count">
+            <input class="fp-input fp-input--num" type="number" min="1" max="999" aria-label={m.sched_form_every()} bind:value={form.every} />
+          </div>
+          <div class="fp-control fp-control--sm">
+            <select class="fp-input" aria-label={m.sched_form_unit()} bind:value={form.unit}>
+              {#each unitOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+            </select>
+          </div>
+        {:else if form.pattern === "nth"}
+          <div class="fp-control fp-control--sm">
+            <select class="fp-input" aria-label={m.sched_form_nth()} bind:value={form.nth}>
+              {#each nthOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+            </select>
+          </div>
         {/if}
+      </div>
+
+      {#if form.pattern === "weekdays" || form.pattern === "nth"}
         <div class="dots week" role="group" aria-label={m.sched_form_weekdays()}>
           {#each weekdayNumbers as w (w)}
             <button
@@ -332,78 +351,97 @@
         </div>
       {/if}
 
-      {#if form.pattern !== "interval"}
-        <div class="months" role="group" aria-labelledby="sched-months-label">
-          <span class="fp-label" id="sched-months-label">{m.sched_form_months()}</span>
-          <div class="dots">
-            {#each monthNumbers as mo (mo)}
-              <button
-                type="button"
-                class="dot"
-                aria-pressed={form.months.includes(mo)}
-                aria-label={monthName(mo)}
-                title={monthName(mo)}
-                onclick={() => (form.months = toggle(form.months, mo))}
-              >
-                {monthName(mo).slice(0, 3)}
-              </button>
+      <div class="preview" data-testid="sched-preview" aria-live="polite">
+        {#if previewError}
+          <span class="fp-hint fp-hint--error" role="alert">{previewError}</span>
+        {:else if preview.length === 0}
+          <span class="fp-hint">{m.sched_form_incomplete()}</span>
+        {:else}
+          <span>{m.sched_form_next_dates()}</span>
+          <ul>
+            {#each preview as p (p.nominal)}
+              <li>{weekdayDate(p.date)}{#if p.adjusted} <span class="fp-muted">({m.sched_form_preview_adjusted({ date: weekdayDate(p.nominal) })})</span>{/if}</li>
             {/each}
-          </div>
-        </div>
-      {/if}
-
-      <div class="row">
-        <div class="fp-field">
-          <label class="fp-label" for="sched-start">{m.sched_form_start()}</label>
-          <div class="fp-control"><input id="sched-start" class="fp-input" type="date" bind:value={form.start} /></div>
-        </div>
-        <div class="fp-field">
-          <span class="fp-label" id="end-label">{m.sched_form_end()}</span>
-          <div class="fp-segment wrap" role="group" aria-labelledby="end-label">
-            <button type="button" aria-pressed={form.end === "never"} onclick={() => (form.end = "never")}>{m.sched_form_end_never()}</button>
-            <button type="button" aria-pressed={form.end === "date"} onclick={() => (form.end = "date")}>{m.sched_form_end_date()}</button>
-            <button type="button" aria-pressed={form.end === "count"} onclick={() => (form.end = "count")}>{m.sched_form_end_count()}</button>
-          </div>
-        </div>
+          </ul>
+        {/if}
       </div>
-      {#if form.end === "date"}
-        <div class="fp-field">
-          <label class="fp-label" for="sched-until">{m.sched_form_until()}</label>
-          <div class="fp-control"><input id="sched-until" class="fp-input" type="date" bind:value={form.until} /></div>
+    </div>
+
+    <button
+      type="button"
+      class="fp-btn fp-btn--quiet fp-btn--sm more"
+      aria-expanded={moreOpen}
+      aria-controls="sched-more"
+      onclick={() => (moreOpen = !moreOpen)}
+    >
+      {m.sched_form_more()}
+      {#if moreOpen}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
+    </button>
+
+    {#if moreOpen}
+      <div class="options" id="sched-more">
+        {#if kind !== "transfer"}
+          <TagPicker label={m.entry_tags()} bind:selected={tagIds} multiple placeholder={m.entry_tags_placeholder()} emptyText={m.entry_tags_empty()} />
+        {/if}
+        <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
+
+        {#if form.pattern !== "interval"}
+          <div class="months" role="group" aria-labelledby="sched-months-label">
+            <span class="fp-label" id="sched-months-label">{m.sched_form_months()}</span>
+            <div class="dots">
+              {#each monthNumbers as mo (mo)}
+                <button
+                  type="button"
+                  class="dot"
+                  aria-pressed={form.months.includes(mo)}
+                  aria-label={monthName(mo)}
+                  title={monthName(mo)}
+                  onclick={() => (form.months = toggle(form.months, mo))}
+                >
+                  {monthName(mo).slice(0, 3)}
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
+        <div class="row">
+          <div class="fp-field">
+            <label class="fp-label" for="sched-start">{m.sched_form_start()}</label>
+            <div class="fp-control"><input id="sched-start" class="fp-input" type="date" bind:value={form.start} /></div>
+          </div>
+          <div class="fp-field">
+            <span class="fp-label" id="end-label">{m.sched_form_end()}</span>
+            <div class="fp-segment wrap" role="group" aria-labelledby="end-label">
+              <button type="button" aria-pressed={form.end === "never"} onclick={() => (form.end = "never")}>{m.sched_form_end_never()}</button>
+              <button type="button" aria-pressed={form.end === "date"} onclick={() => (form.end = "date")}>{m.sched_form_end_date()}</button>
+              <button type="button" aria-pressed={form.end === "count"} onclick={() => (form.end = "count")}>{m.sched_form_end_count()}</button>
+            </div>
+          </div>
         </div>
-      {:else if form.end === "count"}
-        <label class="fp-field">
-          <span class="fp-label">{m.sched_form_count()}</span>
-          <span class="fp-control"><input class="fp-input" type="number" min="1" max="999" bind:value={form.count} aria-label={m.sched_form_count()} /></span>
-        </label>
-      {/if}
-    </fieldset>
+        {#if form.end === "date"}
+          <div class="fp-field">
+            <label class="fp-label" for="sched-until">{m.sched_form_until()}</label>
+            <div class="fp-control"><input id="sched-until" class="fp-input" type="date" bind:value={form.until} /></div>
+          </div>
+        {:else if form.end === "count"}
+          <label class="fp-field">
+            <span class="fp-label">{m.sched_form_count()}</span>
+            <span class="fp-control"><input class="fp-input" type="number" min="1" max="999" bind:value={form.count} aria-label={m.sched_form_count()} /></span>
+          </label>
+        {/if}
 
-    <Select label={m.sched_form_adjust()} options={adjustOptions} bind:value={adjust} id="sched-adjust" />
-
-    {#if missing.length > 0}
-      <p class="fp-hint" data-testid="sched-missing">{m.sched_form_missing({ fields: missing.join(", ") })}</p>
+        <Select label={m.sched_form_adjust()} options={adjustOptions} bind:value={adjust} id="sched-adjust" />
+      </div>
     {/if}
-
-    <section aria-label={m.sched_form_preview()} data-testid="sched-preview">
-      <h3 class="text-title-3">{m.sched_form_preview()}</h3>
-      {#if previewError}
-        <p class="fp-hint fp-hint--error" role="alert">{previewError}</p>
-      {:else if preview.length === 0}
-        <p class="fp-hint">{m.sched_form_incomplete()}</p>
-      {:else}
-        <ul class="dates">
-          {#each preview as p (p.nominal)}
-            <li>
-              <span class="fp-tnum">{formatDate(p.date)}</span>
-              {#if p.adjusted}<span class="fp-muted">{m.sched_form_preview_adjusted({ date: formatDate(p.nominal) })}</span>{/if}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </section>
   {/if}
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
+
+  {#snippet footerNote()}
+    {#if !scopeAsk && missing.length > 0}
+      <span class="fp-hint" data-testid="sched-missing">{m.sched_form_missing({ fields: joinNames(missing) })}</span>
+    {/if}
+  {/snippet}
 </Dialog>
 
 <style>
@@ -412,10 +450,67 @@
     grid-template-columns: 1fr 1fr;
     gap: var(--space-4);
   }
-  .repeat {
-    border: 1px solid var(--line);
+  .value {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  /* The small segmented control rides on the label row of the amount. */
+  .kind {
+    position: absolute;
+    top: -6px;
+    right: 0;
+    z-index: 1;
+    padding: 2px;
+    gap: 2px;
     border-radius: var(--radius-md);
-    padding: var(--space-3) var(--space-4);
+  }
+  .kind button {
+    min-height: 22px;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .sent {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 14px;
+  }
+  .sent .days {
+    width: 96px;
+  }
+  .sent .count {
+    width: 72px;
+  }
+  .sent select.fp-input {
+    cursor: pointer;
+  }
+  .preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 12.5px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .preview ul {
+    display: contents;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .preview li + li::before {
+    content: "·";
+    margin-right: 4px;
+  }
+  .more {
+    align-self: flex-start;
+    margin-left: -12px;
+  }
+  .options {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -433,6 +528,7 @@
   }
   .dots.week {
     grid-template-columns: repeat(7, 1fr);
+    margin-top: var(--space-2);
   }
   .dots {
     display: grid;
@@ -465,16 +561,5 @@
   .wrap :global(button) {
     flex: 1 1 auto;
     white-space: nowrap;
-  }
-  .dates {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  h3 {
-    margin: 0 0 var(--space-2);
   }
 </style>

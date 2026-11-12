@@ -190,3 +190,21 @@ export function formFromRule(rule: Rule, fallbackStart: string): RuleForm {
   }
   return f;
 }
+
+/** The five modes of the "Repete" sentence, in the order its first select lists them. */
+export const RECURRENCE_MODES: Pattern[] = ["monthday", "lastday", "interval", "weekdays", "nth"];
+
+const shortWeekdayFmt = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
+
+/** "2026-11-11" -> "qua 11/11": the weekday and the day, for the "Próximas" line (no year). */
+export function weekdayDate(iso: string): string {
+  const [y, mo, d] = iso.split("-").map(Number);
+  const weekday = shortWeekdayFmt.format(new Date(Date.UTC(y, mo - 1, d))).replace(".", "");
+  return `${weekday} ${String(d).padStart(2, "0")}/${String(mo).padStart(2, "0")}`;
+}
+
+/** "nome, valor e repete": names joined the way a sentence does. */
+export function joinNames(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} ${m.sched_rule_and()} ${items[items.length - 1]}`;
+}

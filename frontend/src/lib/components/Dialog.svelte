@@ -32,6 +32,8 @@
     hideActions?: boolean;
     /** Extra content at the end of the title row, e.g. a close button. */
     headerEnd?: Snippet;
+    /** A note at the start of the button row, e.g. what is still missing before the dialog can be confirmed. */
+    footerNote?: Snippet;
     children?: Snippet;
   }
 
@@ -51,6 +53,7 @@
     beforeCancel,
     hideActions = false,
     headerEnd,
+    footerNote,
     children,
   }: Props = $props();
 
@@ -158,6 +161,7 @@
       {@render children?.()}
       {#if !hideActions}
       <div class="fp-dialog-actions">
+        {#if footerNote}<div class="footer-note">{@render footerNote()}</div>{/if}
         <Button variant={confirmLabel ? "quiet" : "secondary"} onclick={cancel}>
           {cancelLabel ?? (confirmLabel ? m.action_cancel() : m.action_close())}
         </Button>
@@ -197,6 +201,11 @@
     margin: -6px -22px -22px;
     padding: 10px 22px 22px;
     background: var(--surface);
+  }
+  .footer-note {
+    margin-right: auto;
+    align-self: center;
+    min-width: 0;
   }
   .title-row {
     display: flex;
