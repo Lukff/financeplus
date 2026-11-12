@@ -91,7 +91,28 @@
     onchange({ ...filter, accountIds: ids });
   }
 
+  // Pressing the mouse on something that cannot take focus (the text of a label, a gap) moves the focus
+  // to nothing for a moment. Closing a panel from that focusout, with the button still down inside it,
+  // crashes the Edge WebView2 renderer (STATUS_BREAKPOINT). So while a press is going on inside a panel
+  // it stays open, and a press outside closes it right there instead of waiting for the focus to leave.
+  let pressing = false;
+
+  function onPress(event: PointerEvent) {
+    const target = event.target as Node;
+    pressing = false;
+    for (const p of [panel, setsPanel]) {
+      if (!p?.open) continue;
+      if (p.contains(target)) pressing = true;
+      else p.open = false;
+    }
+  }
+
+  function onRelease() {
+    pressing = false;
+  }
+
   function closePanelOnLeave(event: FocusEvent) {
+    if (pressing) return;
     if (panel?.open && !panel.contains(event.relatedTarget as Node | null)) panel.open = false;
   }
 
@@ -115,6 +136,7 @@
   });
 
   function closeSetsOnLeave(event: FocusEvent) {
+    if (pressing) return;
     if (setsPanel?.open && !setsPanel.contains(event.relatedTarget as Node | null)) setsPanel.open = false;
   }
 
@@ -252,6 +274,8 @@
     onchange(withPeriod({ ...filter, tagIds: [], accountIds: [], includeUntagged: false }, "12-meses", today));
   }
 </script>
+
+<svelte:window onpointerdown={onPress} onpointerup={onRelease} onpointercancel={onRelease} />
 
 <div class="bar" role="group" aria-label={m.reports_filters_label()} data-testid="report-filters">
   <div class="fp-field">

@@ -139,3 +139,30 @@ test("everything works from the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   expect(hash(page)).toBe("#/relatorios");
 });
+
+// Pressing the mouse on the text of an account (a label, not the checkbox) moves the focus to nothing
+// for a moment. The picker used to close itself right then, in the middle of the press, which crashed
+// the renderer (STATUS_BREAKPOINT in the Edge WebView2, "Target crashed" in Chromium).
+test("pressing on the text of an account picks it, keeps the picker open and does not crash the page", async ({ page }) => {
+  let crashed = false;
+  page.on("crash", () => (crashed = true));
+  await openReports(page);
+  const accounts = filters(page).getByTestId("report-accounts");
+  await accounts.click();
+
+  // A real press: the picker has to survive the mouse being down on the label.
+  const label = page.locator("details label", { hasText: "Nubank" });
+  const box = (await label.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 8, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeVisible();
+  await page.mouse.up();
+
+  await expect.poll(() => hash(page)).toMatch(/contas=\d+/);
+  await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeChecked();
+  expect(crashed).toBe(false);
+
+  // A press outside still closes it.
+  await page.getByRole("heading", { name: "Relatórios", level: 1 }).click();
+  await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeHidden();
+});
