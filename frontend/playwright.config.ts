@@ -6,7 +6,8 @@ import { defineConfig } from "@playwright/test";
 // with a fresh profile makes a failed Windows logon (its blank-password check), and parallel runs
 // hit the account lockout threshold and lock the user out of the machine.
 const channel = process.env.PW_CHANNEL || undefined;
-const port = 9247;
+// E2E_PORT lets parallel runs (several agents at once) use their own dev server.
+const port = Number(process.env.E2E_PORT) || 9247;
 // Playwright's default is half of the logical cores, which opens many Chromium instances at once
 // and saturates the CPU. Capped at 4; override with PW_WORKERS when a quieter or faster run is
 // wanted.
