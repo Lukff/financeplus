@@ -2098,5 +2098,6 @@
   "budget_progress_error_months": "O período do histórico vai de 1 a 60 meses.",
   "spend_limit_elsewhere": "Limite de {amount} só em {accounts}.",
   "spend_limit_elsewhere_tag": "{tag} tem limite de {amount} só em {accounts}.",
-  "spend_limit_elsewhere_action": "Ver só essas contas"
+  "spend_limit_elsewhere_action": "Ver só essas contas",
+  "ledger_more_add": "Outras formas de adicionar um livro"
 }

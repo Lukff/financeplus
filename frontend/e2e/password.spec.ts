@@ -12,7 +12,8 @@ async function switchLedger(page: Page, name = "Pessoal") {
 }
 
 async function lockPessoal(page: Page, password = PW) {
-  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
   const dialog = page.getByRole("dialog", { name: /Proteger o livro “Pessoal” com senha/ });
   await expect(dialog).toContainText("não é criptografado");
   await expect(dialog).toContainText("Não existe recuperação de senha");
@@ -27,7 +28,8 @@ test("setting a password locks the ledger and opening it asks for the password",
   await switchLedger(page);
 
   // Validation happens before anything is sent.
-  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
   let dialog = page.getByRole("dialog", { name: /Proteger o livro/ });
   await dialog.getByLabel("Nova senha", { exact: true }).fill("123");
   await dialog.getByLabel("Repita a nova senha").fill("123");
@@ -87,7 +89,8 @@ test("changing the password needs the current one and replaces it", async ({ pag
   await switchLedger(page);
   await lockPessoal(page);
 
-  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
   const manage = page.getByRole("dialog", { name: "Senha do livro “Pessoal”" });
   await expect(manage).toContainText("não é criptografado");
   await manage.getByRole("button", { name: "Trocar senha" }).click();
@@ -121,7 +124,8 @@ test("removing the password needs the current one and unlocks the ledger", async
   await switchLedger(page);
   await lockPessoal(page);
 
-  await page.getByRole("button", { name: "Senha do livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
   await page.getByRole("dialog", { name: "Senha do livro “Pessoal”" }).getByRole("button", { name: "Remover senha" }).click();
 
   const dialog = page.getByRole("dialog", { name: /Remover a senha do livro/ });

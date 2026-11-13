@@ -26,6 +26,10 @@ let ledgers: LedgerSummary[] = [
   { id: "mock-1", name: "Pessoal", lastOpened: "2026-10-20T21:10:00Z", locked: false },
   { id: "mock-2", name: "Família", lastOpened: "2026-10-12T09:30:00Z", locked: false },
 ];
+// Extra ledgers a test can ask for before the page loads (globalThis.__mockExtraLedgers = names).
+for (const [i, name] of (((globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers ?? []) as string[]).entries()) {
+  ledgers.push({ id: `mock-x${i}`, name, lastOpened: "2026-09-01T10:00:00Z", locked: false });
+}
 let current: LedgerSummary | null = null;
 let nextId = 3;
 // Open passwords by ledger id, kept apart from the summaries like the Go side keeps the hash in

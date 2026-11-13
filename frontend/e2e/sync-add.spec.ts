@@ -6,7 +6,8 @@ const PASS = "frase de teste 123";
 async function pickAndAdd(page: Page, folder: string) {
   await page.goto("/");
   await page.evaluate((f) => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = f), folder);
-  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+  await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
+  await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
 }
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
@@ -60,7 +61,8 @@ test("an incomplete file and a newer app version are explained in the dialog and
   await dialog.getByRole("button", { name: "Cancelar" }).click();
 
   await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/versao-nova"));
-  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+  await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
+  await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
   const second = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
   await second.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await second.getByRole("button", { name: "Adicionar" }).click();
@@ -71,7 +73,8 @@ test("an incomplete file and a newer app version are explained in the dialog and
 
 test("cancelling the folder dialog changes nothing", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+  await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
+  await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -85,7 +88,8 @@ test("a name already used here gets a number", async ({ page }) => {
   // Back to the picker (switch livro) and add another file of the same name.
   await switchLedger(page);
   await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/livro"));
-  await page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" }).click();
+  await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
+  await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
   dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Adicionar" }).click();

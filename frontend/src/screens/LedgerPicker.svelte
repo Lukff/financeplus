@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FolderSync from "@lucide/svelte/icons/folder-sync";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -223,9 +225,19 @@
 </script>
 
 <main class="picker">
-  <header>
-    <h1 class="text-title-1">{m.picker_title()}</h1>
-    <p class="fp-muted">{m.picker_text()}</p>
+  <header class="head">
+    <div class="title">
+      <h1 class="text-title-1">{m.picker_title()}</h1>
+      <p class="fp-muted">{m.picker_text()}</p>
+    </div>
+    {#if !loadError && ledgerState.ledgers.length > 0}
+      <!-- Next to the title, so they stay in view however long the list is. -->
+      <div class="actions">
+        <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
+        <!-- Adding a ledger from a sync folder is a once-per-machine step: it stays in this menu. -->
+        <RowActions label={m.ledger_more_add()} items={[{ label: m.sync_add_button(), icon: FolderSync, onselect: () => addFlow?.start() }]} />
+      </div>
+    {/if}
   </header>
 
   {#if loadError}
@@ -246,6 +258,16 @@
     <ul class="list">
       {#each ledgerState.ledgers as ledger, index (ledger.id)}
         <li class="fp-card row">
+          <!-- The whole row opens the ledger; the rest lives in the row menu. The most recently opened
+               ledger comes first and is the preselected one: it has focus. -->
+          <!-- svelte-ignore a11y_autofocus -->
+          <button
+            type="button"
+            class={["open", index === 0 && "open--first"]}
+            aria-label={m.ledger_open_named({ name: ledger.name })}
+            autofocus={index === 0}
+            onclick={() => open(ledger)}
+          >
           <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
           <div class="info">
             <strong class="text-body-strong name">
@@ -260,29 +282,19 @@
                 : m.ledger_never_opened()}
             </span>
           </div>
-          <IconButton icon={KeyRound} label={m.ledger_password_named({ name: ledger.name })} onclick={() => startPassword(ledger)} />
-          <IconButton icon={Pencil} label={m.ledger_rename_named({ name: ledger.name })} onclick={() => startRename(ledger)} />
+          <ChevronRight class="fp-ico go" aria-hidden="true" />
+          </button>
           <RowActions
             label={m.row_menu_aria({ name: ledger.name })}
-            items={[{ label: m.ledger_delete(), ariaLabel: m.ledger_delete_named({ name: ledger.name }), icon: Trash2, tone: "negative", onselect: () => startDelete(ledger) }]}
+            items={[
+              { label: m.ledger_rename(), ariaLabel: m.ledger_rename_named({ name: ledger.name }), icon: Pencil, onselect: () => startRename(ledger) },
+              { label: m.ledger_password_label(), ariaLabel: m.ledger_password_named({ name: ledger.name }), icon: KeyRound, onselect: () => startPassword(ledger) },
+              { label: m.ledger_delete(), ariaLabel: m.ledger_delete_named({ name: ledger.name }), icon: Trash2, tone: "negative", onselect: () => startDelete(ledger) },
+            ]}
           />
-          <!-- The most recently opened ledger comes first and is the preselected one: it has focus. -->
-          <!-- svelte-ignore a11y_autofocus -->
-          <Button
-            variant={index === 0 ? "primary" : "secondary"}
-            aria-label={m.ledger_open_named({ name: ledger.name })}
-            autofocus={index === 0}
-            onclick={() => open(ledger)}
-          >
-            {m.ledger_open()}
-          </Button>
         </li>
       {/each}
     </ul>
-    <div class="actions">
-      <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
-      <Button variant="secondary" onclick={() => addFlow?.start()}>{m.sync_add_button()}</Button>
-    </div>
   {/if}
 </main>
 
@@ -489,10 +501,26 @@
   p {
     margin: 0;
   }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+  }
+  .title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  /* A long list scrolls inside itself: the title and the add buttons stay in view. */
   .list {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     list-style: none;
     margin: 0;
-    padding: 0;
+    padding: 2px;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -500,9 +528,33 @@
   .row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
     gap: var(--space-3);
-    padding: var(--space-4);
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .open:hover {
+    background: var(--surface-hover);
+  }
+  .open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .open :global(.go) {
+    color: var(--ink-muted);
   }
   .info {
     flex: 1 1 9rem;
@@ -518,6 +570,8 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
     justify-content: flex-start;
     gap: var(--space-3);
   }
