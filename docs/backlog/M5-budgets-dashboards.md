@@ -1,6 +1,6 @@
 # M5: Budgets + dashboards
 
-> Milestone archived from [`backlog.md`](../backlog.md). Stories M5-S1 to M5-S10 are built and the milestone was validated by the user on 12/11/2026; follow-ups stay in the technical tasks (T9). Story IDs (for example `M5-S1`) stay valid; the progress log lives in [`../progress-log.md`](../progress-log.md).
+> Milestone archived from [`backlog.md`](../backlog.md). Stories M5-S1 to M5-S10 are built and the milestone was validated by the user on 12/11/2026; follow-ups stay in the technical tasks (T9). Story IDs (for example `M5-S1`) stay valid.
 
 **Goal:** the monthly review is done entirely in the app: set a ceiling per tag, see realized vs.
 planned, see where the money goes by tag tree, see net worth and the coming months' cash, all from
@@ -73,9 +73,9 @@ livro (as in M4), so the definition of done below is checked in one pass.
   forecast excluded, refund, installment, tag in two trees, hidden tag, empty ledger), the
   integrity check unchanged, Vitest for the pure helpers, Playwright on mock bindings (the mocks
   port the same rule; no more second implementation than each screen needs, see T2 note 1).
-  Real-window validation is the user's, recorded in the progress log.
+  Real-window validation is the user's, recorded in this file.
 - **i18n and docs.** PT-BR through Paraglide, design-system vocabulary ("livro", "Gastei", no
-  accounting terms). Each story adds a row to `docs/progress-log.md`, ticks its checkboxes here,
+  accounting terms). Each story ticks its checkboxes here,
   and records contracts in `technical-decisions.md` (changelog row).
 
 ---

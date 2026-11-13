@@ -1,7 +1,7 @@
 # M1: Ledger core
 
 > Completed milestone, archived from [`backlog.md`](../backlog.md). One criterion is still open: the Linux build check of M1-S1.
-> Story IDs (for example `M1-S3`) stay valid; the progress log lives in [`../progress-log.md`](../progress-log.md).
+> Story IDs (for example `M1-S3`) stay valid.
 
 
 **Goal:** keep the books manually for a month.

@@ -1,8 +1,8 @@
 # M4: Cards + recurrences
 
 > Milestone archived from [`backlog.md`](../backlog.md). Stories S1 to S8 are built and the user walked through all of them in the real Wails window on a **test livro** with synthetic fixtures (28/10/2026).
-> The definition of done below is **not met as written**: the **real validations are still pending** on the user's real livro (five real recurring items, the next real statements promoting forecasts and installments without duplicates, detection suggesting a real recurrence). Open follow-ups live in `backlog.md`: T3, T4, T6, T7.
-> Story IDs (for example `M4-S3`) stay valid; the progress log lives in [`../progress-log.md`](../progress-log.md).
+> Validated by the user on 12/11/2026 (definition of done met). Open follow-ups live in `backlog.md`: T3, T4, T6, T7.
+> Story IDs (for example `M4-S3`) stay valid.
 
 
 **Goal:** the next months' card statements and bills are visible ahead of time, and a real
@@ -408,8 +408,7 @@ Wails window. Automated coverage: the cycle and recurrence table tests, the port
 catalog, the generation and matching Go tests, and Playwright on mock bindings.
 
 **Status (28/10/2026):** every story S1 to S8 is built, and the user went through all of them in the
-real Wails window on a **test livro** ("Teste M4") with the synthetic fixtures (details in the progress
-log). The definition of done above is **not met as written**: it asks for the user's real livro, five
+real Wails window on a **test livro** ("Teste M4") with the synthetic fixtures. The definition of done above is **not met as written**: it asks for the user's real livro, five
 real recurring items and the next real statements, none of which has been tried. Holidays were taken
 out (T5) and the open follow-ups are T3, T4, T6 and T7 (layout abstractions, one-month default for
 Previstos, showing the schedule of a transaction, stale installment descriptions).

@@ -8,7 +8,7 @@
 > UX1 (interface consistency and simplification, from the design review of 11/11/2026) runs alongside the milestones: 17 stories, proposals to confirm before each one starts.
 > UX2 (atomic components, 12/11/2026) follows UX1: 5 stories, the first two fix the Contas narrow-window bug.
 > UX3 (spending and budgets together, 12/11/2026): 5 stories, one spending row with or without a limit.
-> Last updated: 12/11/2026
+> Last updated: 13/11/2026
 
 ---
 
@@ -21,6 +21,33 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 - [M3: Sync](backlog/M3-sync.md): stories M3-S1 to M3-S8. Checked by the user on Windows and Linux; the detailed vault checks and a half-synced file from a real cloud folder are still open.
 - [M4: Cards + recurrences](backlog/M4-cards-recurrences.md): stories M4-S1 to M4-S8. Built and walked through by the user on a test livro; validated by the user on 12/11/2026.
 - [M5: Budgets + dashboards](backlog/M5-budgets-dashboards.md): stories M5-S1 to M5-S10. Validated by the user on 12/11/2026.
+
+## Open checks
+
+Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
+own unchecked boxes too.
+
+- [ ] **Sync passphrase out of the log** (M3-S2, M3-S5): Wails may log binding call arguments at debug
+  level; confirm the passphrase never reaches the log file.
+- [ ] **Ask on close** (M3-S8): closing from the taskbar or an OS shutdown may bypass the question.
+- [ ] **Add from a sync folder** (M3-S7): a livro with an open password added through this path asks for
+  its password (only the picker's own unlock flow is tested).
+- [ ] **Forget on delete** (M3-S5): `LedgerService.Delete` with a vault that refuses to remove the entry
+  (untested; a missing entry is not an error).
+- [ ] **M3 definition of done:** the detailed vault checks and a half-synced file from a real cloud
+  folder ([M3](backlog/M3-sync.md)).
+- [ ] **M1-S1:** the Linux build check (the app ran on Linux during M3; how it was built was not recorded).
+- [ ] **Single instance** on macOS and Linux (checked on Windows only).
+- [ ] **Real window, light and dark,** for the changes of 12 and 13/11/2026 not seen there yet: Previstos
+  rows without the badge, Início "Próximas contas" rework, preferences in the ledger (T13), sidebar ledger
+  menu, the simpler ledger picker, row actions next to a text button.
+- [ ] **UX1-S15 door 4:** drop a file onto the real window; narrow windows below 960 px in the light theme.
+- [ ] **UX2 and UX3 definitions of done:** the user's real-window checks.
+- [ ] **Confirm or drop:** the sync state refreshes after writes that do not refresh the accounts (noted
+  for the old `SyncChip`; the sidebar ledger menu replaced it).
+- [ ] **Confirm or drop:** screens other than Orçamento with multi-line content in `.fp-tr` (Orçamento rows
+  overflowed on 03/11/2026; probably moot after the UX2 `ListRow` migration).
+- [ ] **Low:** page overscroll with a touchpad in the real WebView2.
 
 ---
 
@@ -50,8 +77,8 @@ account; every story below is written to be understood without it.
 - Same rules as the rest of the backlog: PT-BR through Paraglide, Pomar tokens and `fp-*` classes,
   Svelte 5 runes, English code and docs, one commit per story, `docs/` updated in the same change.
 - A story that changes behavior shared across screens adds a changelog row to
-  `docs/technical-decisions.md` and a row to `docs/progress-log.md` (what was verified and what
-  was not).
+  `docs/technical-decisions.md`; what was not verified stays unchecked in the story and goes to
+  *Open checks*.
 - Visual changes are checked in the real window in the light and the dark theme (the mocks run
   in Chromium, which does not catch WebView2 differences; see the 11/11/2026 crash fixed in
   `ReportFilterBar`).
@@ -177,7 +204,7 @@ tree is red and reads like an overspending alert.
 - [x] New `tag-1` to `tag-8` values in the Pomar and in `frontend/src/lib/design/tokens.css` and
   `tokens.json` (a deliberate change of the vendored snapshot, recorded in `technical-decisions.md`).
 - [x] No tag slot is within a perceptual distance of `negative` or of another slot below the agreed
-  threshold (script in the story, result in the progress log).
+  threshold (`frontend/scripts/tag-palette-check.mjs`).
 - [ ] Chips and charts verified in the real window, light and dark.
 
 **Shipped 11/11/2026:** `frontend/scripts/tag-palette-check.mjs` (no dependencies; `--write` updates `tokens.json`) derives the dark fills (raised only where under 3:1 on `surface`: slots 6 `#906031` and 8 `#a741a0`) and the chip `bg`/`ink` of both themes, and fails under 3:1 for fills, 4.5:1 for chips or a CIEDE2000 distance of 10 between slots or to `negative`. Result: min fill 3.06, min chip 6.01, min slot-slot 15.0, min slot-negative 16.4. The sequential (violet) and diverging (orange/blue) scales do not reuse the removed hues and were left as they were.
@@ -276,7 +303,7 @@ wonder.
   reviewed so it reads as a button.
 
 **Acceptance criteria:** each item above checked in the real window, light and dark; the specs that
-read the old texts updated; one progress-log row listing what shipped.
+read the old texts updated; a "Shipped" note listing what shipped.
 
 **Shipped 12/11/2026:** the register shows the first tag and an `fp-chip--more` "+N" whose title and accessible name list the others; Faturas shows one badge (Paga, Paga em parte, Aberta or A pagar); "Neste mês" shows three `fp-metric` of the same size with an arrow on Sobrou/Faltou, stacking together in a narrow card; "Ajustar saldo inicial" uses Lucide `scale` with a visible label in Contas; the ledger picker is centered, 720 px wide, with delete in a "⋯" menu; "Personalizar" is a secondary button.
 
@@ -561,7 +588,7 @@ button). The four doors below are proposals.
 
 **Acceptance criteria:**
 - [x] Doors 1 to 3 and the shortcut work; door 4 works in the real window or is dropped with a note
-  in the progress log (it is not needed to close the story).
+  in the story (it is not needed to close the story; see *Open checks*).
 - [x] The importer receives the account from the register and from the drop; without one it behaves
   as today.
 - [x] The queue count agrees between the account row, the sidebar badge, the Início strip and the "A
@@ -620,8 +647,8 @@ acceptance criteria did not already add them:
 - [x] The Pomar artifact (`https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ`) and the vendored
   `frontend/src/lib/design/` agree (tokens, `bundle.css`, README sections).
 - [x] `docs/technical-decisions.md` has the changelog rows of the vendored snapshot changes.
-- [x] A final pass in the real window, light and dark, of the screens touched by UX1 (recorded in
-  the progress log).
+- [x] A final pass in the real window, light and dark, of the screens touched by UX1 (done 12/11/2026;
+  see *Open checks* for what it did not cover).
 
 **Shipped 12/11/2026:** Pomar version 1794486686-776d: "Valores em contas devedoras" (valores.md), the new palette, validation rules, "a cor pertence à tag" and tones (dados.md), row actions, "não repita o padrão nem mostre zero" and "um controle por decisão" (densidade.md), the creation dialog pattern (new dialogos.md), the six screens, shortcuts (Ctrl+K and "/" marked planned) and icons (README), `size-content`, and in bundle.css `fp-page`, `fp-strip`, `fp-menu`/row actions, the segment no-wrap, one focus ring, select options, `fp-money` at `text-amount-lg`, toasts that let clicks through and the transparent chart tooltip container; new Menu, Strip and Page READMEs. The vendored `tokens.json` and `bundle.css` are byte-identical to the Pomar; `app.css` keeps only `--page-pad` and the html/body/#app rules, and Menu, RowActions, MoneyInput and ToastHost lost the local styles that moved to the bundle.
 
@@ -691,7 +718,7 @@ one component (`ListRow` + `AccountRow`) with one visible action (the pencil) an
 ### UX1 definition of done
 
 The 17 findings of the 11/11/2026 review are closed or consciously dropped (each dropped one
-recorded in the progress log with the reason); the sidebar has 6 destinations; the three creation
+with its reason); the sidebar has 6 destinations; the three creation
 dialogs follow the pattern; the register of a card reads as spending; a tag has one color; the Pomar and the
 app describe the same thing. Checked by the user in the real window with the test livros and then
 with the real livro.
@@ -1321,9 +1348,3 @@ user checks the three screens in the real window.
   decide: currency per account or per ledger, how transfers between currencies are recorded
   (exchange rate, the double-entry trading-account pattern), how reports and net worth convert, and
   formatting (`Intl.NumberFormat` with the currency).
----
-
-## Progress log
-
-The progress log (one row per change, with what was verified and what was not) lives in
-[`progress-log.md`](progress-log.md).

@@ -414,7 +414,7 @@ A ledger works as a person's profile. Personal preferences are stored in the led
 follow the profile to every machine through sync: theme, content width, keyboard shortcuts, the Home
 layout (already there), and remembered choices such as the last kind of quick entry or the account that
 pays a card. What depends on the machine stays on the machine (`localStorage` or `internal/config`): the
-sidebar collapsed or expanded, window size, sync folder and per-machine sync state. The ledger picker runs
+sidebar collapsed or expanded, the open or closed account groups in Contas, window size, sync folder and per-machine sync state. The ledger picker runs
 before any ledger is open, so it uses the theme last used on this machine. Writing a preference counts
 as a change of the ledger only when the value really changes (as the Home layout does).
 
@@ -1139,7 +1139,9 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
   other lines changed ("Regra aplicada em N outras linhas desta importação"); with none it stays
   quiet (the "Regra criada" toast stands). In "A revisar" the rows' suggestions are live (rules and
   history on every read), so saving a rule there only reloads the list; the rule tags nothing by
-  itself.
+  itself. Known limit: rules match the payee a line has when the rule is saved, not the payee a
+  rule will give it, so a rule with a payee condition may match a line only after that payee is
+  applied.
 
 ## Recurrence rules *(Decided: semantics from `finances-core`; Proposed: storage)*
 
@@ -1360,7 +1362,9 @@ fechar" is on and local changed, the app asks: "Enviar", "Fechar sem enviar", "C
 runs the normal send (passphrase prompt, or the both-changed choice, if needed); a failed send keeps
 the window open with the error and offers "Fechar mesmo assim". No prompt when sync is off, the folder
 is not configured or nothing changed. The Wails shell only hands the window-close request to the
-frontend.
+frontend; asking to close again within 3 s (`closeRetryWindow` in `main.go`) closes anyway, so a
+frontend that does not answer never traps the user. Closing from the taskbar or an OS shutdown is not
+known to be intercepted (see *Open checks* in the backlog).
 
 ### Add a ledger from a sync folder
 
@@ -1379,6 +1383,10 @@ into `<dataDir>/tmp/` (inner `ledger_id` equal to the file name's) → move to
 - **No merge:** whole-ledger replace only; the version set aside is kept as a backup.
 - **No automatic sync:** nothing is received on open or sent in the background or on a timer.
 - No machine identity, no history of versions in the folder (history lives in local backups).
+- **No recovery for two short crash windows:** a crash between the folder-file rename and the
+  stored sync state makes the next status see a different folder file (a receive or the both-changed
+  choice resolves it); a crash between the ledger file move and the registry write of "add from a
+  folder" leaves a ledger the registry rebuild registers under its own name, without a sync block.
 
 ## Backups *(Decided 24/10/2026)*
 
@@ -1546,3 +1554,4 @@ daily backups in M3.
 | 12/11/2026 | **Spending and limits together (UX3-S1 to S4).** One `SpendRow` (lib/components) everywhere a tag's spending shows; its state uses the Go rule (`budget.NearPercent` 80, over above 100%), mirrored in `lib/spendRow.ts`. A tag's limit on a row is the budget over exactly the accounts the report shows (no account filter = a budget over every account; a budget over other accounts is announced with "Ver só essas contas", never compared with other spending) and shows only for one-month periods; `budget.LimitsByMonth` / `BudgetService.LimitsByMonth(tagId, accountIds, first, last)` gives the limit in force each month for the "Mês a mês" step line. The Home cards "budget" and "spending" are merged: `HomeCards` is now spending, networth, upcoming, cashflow, and a stored `home_layout` with the retired id `budget` reads as `spending` in the first of their places (Go `cleanHomeLayout` and TS `cleanLayout`). |
 | 12/11/2026 | **One running copy of the app.** `application.Options.SingleInstance` (Wails) with the id `com.lukff.financeplus` (`.dev` for a dev build, so it can run next to an installed copy): a second launch brings the open window to the front (unminimise, show, focus) and exits, so the same ledger file is never open in two processes. |
 | 13/11/2026 | **Row actions next to a text button (revised).** A `ListRow`'s actions, its text button included ("Marcar como realizado"), take no room at rest and appear on hover or keyboard focus, the amount moving left to make room (the amount is not an action: it gives way, never covered). A primary button ("Definir valor") is the exception and stays visible; only its "⋯" follows the rule. Touch screens show everything. |
+| 13/11/2026 | **Progress log folded into the docs.** `docs/progress-log.md` is removed; the decisions that lived only there are recorded here: rules match the payee a line has when saved (*Categorization*), the 3 s close retry (*Ask on close*), two sync crash windows (*Deliberately not done*), account groups in Contas fold per machine (*Personal preferences*), and Início cards share one height (`--home-card-height`, 420 px; what does not fit scrolls inside the card). Unverified items now live in *Open checks* in `backlog.md`. |

@@ -1,7 +1,7 @@
 # M2: Import + categorization
 
 > Completed milestone, archived from [`backlog.md`](../backlog.md). Verified by the user on 23/10/2026.
-> Story IDs (for example `M1-S3`) stay valid; the progress log lives in [`../progress-log.md`](../progress-log.md).
+> Story IDs (for example `M1-S3`) stay valid.
 
 
 **Goal:** a month of real statements imported with little manual work.
@@ -405,7 +405,7 @@ rule when I correct it, **so that** it gets better with use without sending anyt
       Removing the category or going back to the proposal offers nothing. *Follow-up (23/10/2026):*
       once the rule is saved, the other lines of the open review are evaluated again with the
       whole rule set (`ImportService.SuggestLines`, one call for the lines that may change) and the
-      ones it matches get its tags and payee, marked "Regra: <name>"; see the progress log.
+      ones it matches get its tags and payee, marked "Regra: <name>".
 - [x] Performance: suggestions for a 500-line file over a history of 50 000 transactions in under
       one second on the dev machine (benchmark kept in the tests, not a pass/fail gate in CI).
       *As built:* `BenchmarkPlanSuggestions` (whole `Plan` over a SQLite ledger with 50 000

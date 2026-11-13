@@ -1,8 +1,8 @@
 # M3: Sync
 
 > Milestone archived from [`backlog.md`](../backlog.md). Stories S1 to S8 are built and the user checked sync on Windows and Linux in the real windows;
-> the definition of done below is **not fully met**: still open are the detailed vault checks (forgetting the frase-senha, the frase-senha changed on the other computer, a computer without a vault, restoring a folder backup with its frase-senha) and a file that arrives half-synced from a real cloud folder (see the progress log).
-> Story IDs (for example `M3-S2`) stay valid; the progress log lives in [`../progress-log.md`](../progress-log.md).
+> the definition of done below is **not fully met**: still open are the detailed vault checks (forgetting the frase-senha, the frase-senha changed on the other computer, a computer without a vault, restoring a folder backup with its frase-senha) and a file that arrives half-synced from a real cloud folder (listed in *Open checks* in [`backlog.md`](../backlog.md)).
+> Story IDs (for example `M3-S2`) stay valid.
 
 
 **Goal:** move one ledger safely between two machines through a folder that a cloud client keeps
