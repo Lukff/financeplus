@@ -6,16 +6,18 @@ FinancePlus: a **personal** finance desktop app (1 dev, no server of its own) wi
 **double-entry bookkeeping** underneath (GnuCash-like rigor) and an interface made for people who
 are not accountants. Runs locally; multiple **independent ledgers** (one SQLite file each);
 optional per-ledger sync to a cloud-synced folder (one encrypted file, sent and received manually);
-statement import (Nubank, Mercado Pago, Santander, generic OFX); classification through **tags**;
-budgets, recurrences, credit card statements/installments, dashboards.
+statement import (OFX from Nubank and other banks, Mercado Pago CSV and PDF); classification
+through **tags**; budgets, recurrences, credit card statements/installments, dashboards.
 
-**Sources of truth** (read before deciding anything):
+**Sources of truth** (open the one the task touches; the `technical-decisions.md` index first):
 - `docs/project.md`: scope, concepts, feature areas, milestones, open questions.
 - `docs/technical-decisions.md`: stack, conventions, architecture and core data model, plus the index
   of the per-area files in `docs/decisions/` (open the one for the area you touch). Do not silently
   contradict; if a choice needs to change, propose updating the document (with a row in
   `docs/decisions/changelog.md`).
-- `docs/backlog.md`: current and upcoming milestones and technical tasks; finished milestones are archived one file each in `docs/backlog/` (skill `archive-milestone`), finished technical tasks and changes without a story in `docs/backlog/technical-tasks-done.md`.
+- `docs/backlog.md`: current and upcoming milestones, technical tasks and *Open checks*; finished
+  milestones and tracks are archived one file each in `docs/backlog/` (skill `archive-milestone`),
+  finished technical tasks and changes without a story in `docs/backlog/technical-tasks-done.md`.
 - **Design system "FinancePlus Pomar"** (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ),
   vendored in `frontend/src/lib/design/`: tokens, components, and content rules for amounts,
   statuses, density, and data viz. UI work follows it; do not invent colors, sizes, or badge
@@ -78,14 +80,17 @@ internal/bookkeeping/ # domain: accounts, transactions, splits, balancing rules
 internal/ledgers/     # ledger registry, open password, add from sync folder
 internal/errs/        # typed domain errors (stable code + params)
 internal/db/          # SQLite open/WAL, goose migrations (embed.FS), repository functions
-internal/importers/   # Importer interface, registry, one subpackage per source
+internal/importers/   # Importer interface, registry, pipeline; ofx/ and mercadopago/ sources
 internal/categorize/  # rules engine + history-based suggestions
-internal/schedule/    # recurrence rules, holidays, forecasts, detection, matching
-internal/cards/       # statement cycles, installments
+internal/schedule/    # recurrence rules, forecasts, detection; businessday/ (weekend adjustment)
+internal/cards/       # statement cycles, payments, installment dates
+internal/installment/ # "Parcela n/N" marker parser
 internal/budget/      # budgets, realized vs. planned
 internal/reports/     # report queries for dashboards
+internal/reportsets/  # saved report filters
 internal/sync/        # send/receive of one encrypted file, state, encryption, both-changed choice
 internal/config/      # machine-local config (paths, machine id, keyring)
+internal/textfold/    # case- and accent-insensitive matching
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures
 docs/
@@ -116,7 +121,7 @@ docs/
   `Intl.NumberFormat('pt-BR')` and the minus sign `−` (U+2212).
 - **Design system:** use tokens (`var(--token)`) and `fp-*` classes; Lucide icons; Manrope
   self-hosted (no CDN: the app runs offline). Changes to the vendored snapshot are deliberate
-  and recorded in `technical-decisions.md`.
+  and recorded in `docs/decisions/frontend.md`.
 - Code, identifiers, documentation, and commit messages in **English**.
 - Wails v3 is alpha: the version is **pinned** in `go.mod`. Upgrading is a deliberate task,
   never in the middle of a feature.
@@ -132,7 +137,7 @@ docs/
   computed CSS) goes in **Vitest browser mode** (`*.browser.test.ts`, kept lean, each test must fail when the
   behavior it guards is broken); mock services, routes or several screens go in **E2E**. Browser mode runs on
   the same bundled Chromium: never set a `channel` there either.
-- Frontend E2E with Playwright on a **mock build** (`VITE_MOCK_BINDINGS=1`, built into `frontend/.e2e-dist` and served by `vite preview`); `E2E_DEV=1` runs it on the Vite dev server instead, for debugging.
+- Frontend E2E with Playwright on a **mock build** (`task e2e`; details in `docs/decisions/testing.md`).
 - E2E runs on Playwright's **bundled Chromium** (`pnpm exec playwright install chromium` once). Never
   switch it to the installed Edge or Chrome (`channel: "msedge"`/`"chrome"`): on Windows each launch
   of a branded browser with a fresh profile counts as a failed logon, and a parallel run locks the
