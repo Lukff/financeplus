@@ -278,10 +278,17 @@
     margin: 0;
     padding: 0;
   }
+  /* The block reaches 12px past the card's content on each side, so its rows keep the same columns
+     (date, name, amount, button) as the rows under "A seguir". */
   .overdue {
+    margin-inline: -12px;
     background: var(--negative-soft);
     border-radius: var(--radius-lg);
     padding: 12px 12px 6px;
+  }
+  .overdue-head,
+  .section-label {
+    padding-inline: 6px;
   }
   .overdue-head {
     display: flex;
