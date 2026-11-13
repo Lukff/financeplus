@@ -1300,6 +1300,13 @@ user checks the three screens in the real window.
   ledger file stays unencrypted as today, and a remembered password stays in the machine's keyring.
   Still to decide: the wording of the explicit "no password" choice and of the warning for an
   unencrypted sync file in a cloud folder.
+- A full audit of design inconsistencies (asked by the user on 13/11/2026). Several gaps showed up one
+  screen at a time (row actions next to a text button, overdue rows out of line, cards of different
+  heights, a hover tone that clashes inside a colored block). Go through every screen against the
+  Pomar rules (Tabelas e densidade, Ações da linha, Valores e números, Selos e status) and the shared
+  components, list each inconsistency with where it is and which rule it breaks, and turn the findings
+  into stories. Known items to include: the hover background of a row inside the red overdue block;
+  the ledger picker's "⋯" always visible while `ListRow` shows it only on hover or focus.
 ---
 
 ## Progress log
