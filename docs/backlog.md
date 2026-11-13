@@ -6,8 +6,8 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M5, UX1 and UX2 are archived in [`backlog/`](backlog/) (one file each).
 > UX3 (spending and budgets together, 12/11/2026): 5 stories, one spending row with or without a limit.
-> UX4 (layout consistency review, 13/11/2026): map the flows, walk them in the real window, list the
-> findings, propose one design per element; implementation stories after the proposal is approved.
+> UX4 (layout consistency review, 13/11/2026): freeze the layout debt in a test guard, measure it, one
+> pattern per element family, then migrate family by family.
 > Last updated: 13/11/2026
 
 ---
@@ -43,8 +43,7 @@ own unchecked boxes too.
 - [ ] **Real window, light and dark,** for the changes of 12 and 13/11/2026 not seen there yet: Previstos
   rows without the badge, Início "Próximas contas" rework, preferences in the ledger (T13), sidebar ledger
   menu, the simpler ledger picker, row actions next to a text button.
-- [ ] **UX1-S15 door 4:** drop a file onto the real window; narrow windows below 960 px in the light theme;
-  the rail mode shows only a dot.
+- [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
 - [ ] **Confirm or drop:** the sync state refreshes after writes that do not refresh the accounts (noted
@@ -124,63 +123,68 @@ user checks the three screens in the real window. **Done:** checked by the user 
 
 ## UX4: Layout consistency review
 
-UX1 to UX3 fixed the cases that reached the user one at a time; the same kind of slip keeps coming back
-(an element drawn one way on one screen and another way elsewhere, local CSS copies, empty states and
-lists placed by hand). UX4 reviews the whole app along its real flows, lists every inconsistency in one
-place, proposes one design for what needs it and standardizes the elements in the atomic scheme of UX2
-(atoms, molecules, organisms; screens compose, components style). Goal: layout consistency. Requested by
-the user on 13/11/2026. It absorbs **T3** (layout abstractions), whose cases become findings here.
+UX1 to UX3 fixed the cases that reached the user one at a time; the same kind of slip keeps coming back.
+The cause is that **screens own layout CSS**: about 3,600 lines of `<style>` in `screens/` against about
+1,100 in `lib/`, the same rules re-declared per screen (`.screen` in 17 files, `.list` 15, `.center` 15,
+`.head` 14), about 70 raw font sizes and 70 raw spacings, and structural `fp-*` classes written by hand.
+UX4 freezes that debt first, measures it, decides one pattern per element family and migrates family by
+family in the atomic scheme of UX2 (screens compose, components style), each wave tightening the guard so
+the debt cannot come back. Requested by the user on 13/11/2026; plan reviewed and revised the same day.
+It absorbs **T3** (layout abstractions), whose cases become findings here.
 
-Ground rules: the review runs on a **test livro** with synthetic data (no real statements, names or
-balances in screenshots, notes or commits); screenshots stay in `local/` (git-ignored); the findings and
-the proposal are text in `docs/`. The implementation stories (UX4-S5 onward) are written only after the
-user approves the proposal.
+Ground rules: the window floor is **960 × 600 px** (decided 13/11/2026, *Frontend › Window size*), so
+the review has one width, 960 px with the sidebar open, plus the default 1280 px; what must adapt reacts to
+its own space (`@container`), never to the window. Synthetic data only; screenshots stay in `local/`
+(git-ignored). Usability and accessibility notes met on the way are logged as separate backlog items, not
+part of this track. Counts above are approximate (regex passes on 13/11/2026).
 
-### UX4-S1: Map the main flows
+### UX4-S1: Freeze the debt
 
-- [ ] A flows document (docs/ux-review, flows): the main flows of the app, each as a short path of screens, dialogs and
-  states (start, steps, end, empty and error states met on the way). At least: first run and the ledger
-  picker (create, unlock, add from a sync folder), Início and Personalizar, quick entry (Gastei / Recebi /
-  Transferi / Comprei no cartão), the register and transaction details, Contas and an account, import
-  (all four doors, review, history), A revisar, tags and rules, Planejar (Orçamento, Agendados, Previstos),
-  cards and statements (Faturas, installments), Relatórios (Gastos, Mês a mês, saved filters),
-  Configurações and preferences, sync (send, receive, both changed).
-- [ ] Each flow lists the screens and components it touches, so the walkthrough covers every screen at
-  least once; screens no flow reaches are listed apart.
-- [ ] Reviewed with the user before the walkthrough.
+- [ ] `design-guard.test.ts` (UX2-S5) grows, at today's numbers, so they can only go down: a per-file budget
+  of `<style>` lines in `screens/`; no new re-declaration of the shared names (`.screen`, `.list`,
+  `.center`, `.head`, `.actions`, `.form`); in `screens/` and `lib/components/`, `color`, `background`,
+  `font-size`, `font-weight`, `border-radius`, `gap`, `padding` and `margin` use `var(--…)` or 0 (1–2 px
+  borders and grid column widths stay free), with a per-file allowlist.
+- [ ] A test that every component in `lib/components` is shown in `DevComponents`.
+- [ ] The media queries below 960 px (520, 639, 640, 720, 899) are removed or turned into container queries.
+- [ ] `AGENTS.md`: before writing UI, look in the catalog (`DevComponents`, the Pomar); a missing pattern
+  becomes a component (and a Pomar change), never local CSS; the guard is why.
 
-### UX4-S2: Walk the flows in the real window
+### UX4-S2: Inventory and style census
 
-- [ ] An agent with desktop control runs each flow of UX4-S1 in the real app (built from `main`), in the
-  light and dark themes and at a wide and a narrow window (below 960 px), with the empty, loaded and
-  error states the flow meets.
-- [ ] On every screen it notes the layout elements: tables, lists and rows, cards, headers and actions,
-  options and menus, dialogs, forms and fields, tabs, badges, amounts, empty states, charts.
-- [ ] Screenshots in `local/ux-review/` (git-ignored); app windows it opened are closed at the end.
+- [ ] Static inventory per screen: `<style>` lines, re-declared names, raw values, `fp-*` classes used
+  directly, components used.
+- [ ] A throwaway Playwright script on the mock build dumps the computed styles of each element family
+  per screen (font size and weight, padding, gap, row height, radius) and groups the variants. Screenshots:
+  one per screen (loaded, light, 960 px), plus dark and empty only where the census flags something.
+- [ ] Seed additions only as the census needs them: long names, large negative amounts, a 200-row list,
+  an empty livro.
+- [ ] A findings document in `docs/` (one table): id, screens, element family, what differs, the Pomar rule
+  it breaks or "question for the user", severity, screens affected. The open T3 cases are folded in.
+  Flows from first run to sync serve only as a coverage checklist, so every screen is reached.
 
-### UX4-S3: Findings
+### UX4-S3: One pattern per family
 
-- [ ] A findings document (docs/ux-review, findings): one row per finding with an id, screens, what is wrong, the kind
-  (**cross-screen inconsistency**, **Pomar violation** with the rule it breaks, **usability**,
-  **accessibility**, **layout bug**), severity, and the component or pattern it belongs to.
-- [ ] Findings grouped by element (row, card, header, table, empty state, dialog…) so one fix closes
-  many; the T3 cases and the open real-window checks that are layout items are folded in.
-- [ ] Reviewed with the user; what is dropped says why.
+- [ ] From the findings, one pattern per element family, mapped to atoms, molecules and organisms, with
+  the component inventory (keep, change, merge, new, remove) and the Pomar changes. Expected families: page
+  and page head, card and section, list and table, empty state (owns its card and centering), form and field
+  grid, dialog body and actions.
+- [ ] Families ranked by severity × screens affected; the top five or six become the waves (UX4-S4 onward,
+  written as stories when this is approved), the rest goes to the backlog.
+- [ ] Approved by the user.
 
-### UX4-S4: Proposal
+### UX4-S4 onward: Waves (one family each, written after UX4-S3)
 
-- [ ] A design proposal (canvas or Pomar draft) for the elements that need it: one pattern per element,
-  mapped to atoms, molecules and organisms, with the screens that use each one and the Pomar changes it
-  needs (new or changed components, tokens, rules in `dados.md`, `densidade.md`…).
-- [ ] Inventory of today's components against the proposal: keep, change, merge, new, remove.
-- [ ] Approved by the user; then UX4-S5 onward are written as stories (one element family each,
-  screens migrated with it), plus the layout check of T3 (empty state centered, main list in view) as a
-  test gate.
+Each wave: the component, every screen of that family migrated, the guard tightened (structural `fp-*`
+classes of that family banned in `screens/`, budgets lowered), the `DevComponents` entry, and the Pomar
+artifact updated and re-vendored. Worst screens first (`ImportFlow`, `Register`).
 
 ### UX4 definition of done
 
-Every finding is fixed or dropped with a reason; the Pomar and `lib/components` describe the same
-elements; the user checks the main flows in the real window.
+The waves of UX4-S3 are done and the guard holds them; `layout.spec.ts` asserts the empty state centered
+in its card, the main list in view with long content and no horizontal scroll at 960 px; the Pomar and
+`lib/components` describe the same elements; the user runs a short real-window pass (with the open
+real-window checks) and approves.
 
 ---
 

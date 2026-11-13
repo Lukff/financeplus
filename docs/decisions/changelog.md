@@ -118,3 +118,4 @@
 | 13/11/2026 | **Consistency checks (T14)** (*Testing*): `tools/docscheck` checks links, paths, the package map, indexes, size budgets, the changelog and Open checks in `go test`, plus no Wails import in the core; git hooks enforce the commit message and the changelog row for decision changes. |
 | 13/11/2026 | **Credits to an unrelated earlier project removed** (index, *Sync › Schema compatibility*): only the earlier finance projects `financemin` and `finances-core` stay credited. |
 | 13/11/2026 | **Pomar: spending row (UX3-S5)** (*Frontend › Design system*): the design system gains the SpendRow card and a "Linha de gasto" section in Dados (states, 80% threshold, order, one-month rule); ProgressBar is marked as replaced. No vendored file changed. |
+| 13/11/2026 | **Window floor 960 px** (*Frontend › Window size*): screens are designed and tested from 960 × 600 px up; media queries below it go, narrow areas use container queries. Decided for UX4. |

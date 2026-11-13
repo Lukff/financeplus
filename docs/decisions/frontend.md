@@ -53,6 +53,11 @@
   `vitest.config.ts` because the Wails Vite plugin needs generated bindings; `@types/node`
   for the Vite config and generated Paraglide code. `@wailsio/runtime` is pinned to an exact
   version, not `latest`. `frontend/bindings/` is generated and git-ignored.
+- **Window size** *(Decided 13/11/2026, UX4)*: the window floor is 960 × 600 px (`MinWidth`/`MinHeight` in
+  `main.go`), so no screen is designed or tested below 960 px wide; the narrowest real case is 960 px with the
+  sidebar open. Media queries below 960 px never fire in the app and are not used; a component that must adapt
+  to a narrow area reacts to its own space (`@container`). Narrower windows (half of a small laptop screen)
+  are out of scope until decided otherwise.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
   devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
   together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's
