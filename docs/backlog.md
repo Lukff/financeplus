@@ -175,19 +175,79 @@ was not captured yet: both are listed in the findings.
 
 ### UX4-S3: One pattern per family
 
-- [ ] From the findings, one pattern per element family, mapped to atoms, molecules and organisms, with
+- [x] From the findings, one pattern per element family, mapped to atoms, molecules and organisms, with
   the component inventory (keep, change, merge, new, remove) and the Pomar changes. Expected families: page
   and page head, card and section, list and table, empty state (owns its card and centering), form and field
   grid, dialog body and actions.
-- [ ] Families ranked by severity × screens affected; the top five or six become the waves (UX4-S4 onward,
+- [x] Families ranked by severity × screens affected; the top five or six become the waves (UX4-S4 onward,
   written as stories when this is approved), the rest goes to the backlog.
-- [ ] Approved by the user.
+- [x] Approved by the user (13/11/2026).
 
-### UX4-S4 onward: Waves (one family each, written after UX4-S3)
+Proposal 13/11/2026: [UX4 patterns](ux4-patterns.md). Decided with the user the same day: page intros move
+to a help icon next to the title; on an empty screen the primary action lives only in the empty state; every
+dialog has × plus a Cancelar footer; transaction details say "Saiu de / Foi para" (Débito / Crédito only in
+"Editar partes"). The rest restates Pomar rules the screens had drifted from.
 
-Each wave: the component, every screen of that family migrated, the guard tightened (structural `fp-*`
-classes of that family banned in `screens/`, budgets lowered), the `DevComponents` entry, and the Pomar
-artifact updated and re-vendored. Worst screens first (`ImportFlow`, `Register`).
+### UX4 waves: what every story includes
+
+Each wave (UX4-S4 to UX4-S9) delivers its components in `lib/components` and in `DevComponents`; migrates
+every screen of its family; tightens the design guard (budgets lowered with `GUARD_WRITE=1`, structural
+`fp-*` classes of the family banned in `screens/`); updates the Pomar artifact and re-vendors what changed;
+records the rule in `docs/decisions/frontend.md`; and updates the affected E2E. Patterns:
+[UX4 patterns](ux4-patterns.md). Worst screens first (`ImportFlow`, `Register`).
+
+### UX4-S4: Fields and filters
+
+- [ ] `Field` molecule: label, one control, hint or error; every control in it is `size-control` high with
+  `radius-md`. TextField, MoneyInput, Select (text left aligned), PayeeField and TagPicker follow it.
+- [ ] `DateInput` atom replaces every native date input.
+- [ ] `Switch` atom for on/off options; checkboxes only select items ("Mostrar limites" and the Contas view
+  options become switches or the "Exibir" menu of UX4-S5).
+- [ ] `FilterBar` organism (replaces `ReportFilterBar`): one row with search and period, the other filters in a
+  "Filtros" popover, active filters as pills with ×, "Limpar filtros", saved filters inside it. Register,
+  A revisar and Relatórios use it.
+- [ ] Segment buttons as wide as their text (Configurações); `OptionGrid` for the account type.
+- [ ] The new account dialog's fields line up (D6).
+
+### UX4-S5: Page head
+
+- [ ] `PageHead` organism: title at the left (one line, "…" with the full text in `title`), then secondary
+  actions, back and primary action at the right; an optional second line for one figure (register balance).
+- [ ] `HelpTip` atom: a `circle-help` IconButton next to the title opening a popover; every page or tab intro
+  paragraph moves into it.
+- [ ] On an empty screen the primary action lives only in the EmptyState; with data it is in the page head.
+- [ ] Contas view options become an "Exibir" menu in the page head; Início "Personalizar" moves to the page
+  head.
+- [ ] Every screen uses it; no screen re-declares `.head` or builds `fp-page-head` by hand.
+
+### UX4-S6: Tables and rows
+
+- [ ] `Table` organism (Pomar Table): 32 px rows, 28 px header, Pomar column widths, description truncates,
+  tags as the first chip plus "+N".
+- [ ] Register and A revisar use it; A revisar shows its extra data as columns, one line per entry.
+- [ ] Row actions: one visible action plus "⋯" on hover and focus in Contas, Tags, A revisar, Faturas, Regras.
+- [ ] Faturas: one card with groups (open, upcoming, closed); rows adapt to their width with a container query
+  (the date range hides, the month stays on one line); meta columns align at the end (Tags counts).
+
+### UX4-S7: Buttons, links and wording
+
+- [ ] Button size rule: `md` by default, `sm` in card heads, rows, filter bars and popovers, `lg` only for the
+  main action of a creation dialog; screens that break it are fixed.
+- [ ] `TextLink` atom (accent, underline on hover and focus) replaces browser-default links.
+- [ ] Budgets say "limite" everywhere ("+ Novo limite", "Nenhum limite neste mês").
+
+### UX4-S8: Cards and sections
+
+- [ ] `Card` organism with two paddings (`wide` 20 px, `work` 12 px) and `Section` organism (`h2` with
+  `text-title-3`); CardHeader titles follow the heading order.
+- [ ] No accent border on cards; every "nothing here" text is an EmptyState (compact variant in a section).
+- [ ] Every screen uses them; `.screen`, `.list`, `.center`, `.block` re-declarations go.
+
+### UX4-S9: Dialogs
+
+- [ ] Every dialog: × in the head, footer with Cancelar (`quiet`) and the action at the right, Esc and ×
+  cancel; creation dialogs may add a note at the left of the footer.
+- [ ] Transaction details say "Saiu de / Foi para"; "Débito / Crédito" only after "Editar partes".
 
 ### UX4 definition of done
 
