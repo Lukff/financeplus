@@ -45,7 +45,6 @@ own unchecked boxes too.
   the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
-- [ ] **UX3 definition of done:** the user's real-window checks.
 - [ ] **Confirm or drop:** the sync state refreshes after writes that do not refresh the accounts (noted
   for the old `SyncChip`; the sidebar ledger menu replaced it).
 - [ ] **Confirm or drop:** screens other than Orçamento with multi-line content in `.fp-tr` (Orçamento rows
@@ -116,7 +115,8 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
 ### UX3 definition of done
 
 The five stories are done; Início, Relatórios › Gastos and Planejar › Orçamento read the same row; the
-user checks the three screens in the real window.
+user checks the three screens in the real window. **Done:** checked by the user in the real window on
+13/11/2026.
 
 ---
 
