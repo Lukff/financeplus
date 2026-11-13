@@ -57,6 +57,14 @@
   let repeatPassword = $state("");
   let passwordError = $state("");
 
+  // The preselected row gets focus on startup (Enter opens it), but Chromium paints the focus ring
+  // for an autofocused element as if the keyboard put it there. The ring stays hidden until the user
+  // moves with the keyboard or the focus leaves that row.
+  let quietFocus = $state(true);
+  function wakeFocus(event: KeyboardEvent) {
+    if (event.key !== "Enter" && event.key !== " ") quietFocus = false;
+  }
+
   let loadError = $state("");
   let addFlow = $state<AddFromFolderFlow>();
 
@@ -224,6 +232,8 @@
   }
 </script>
 
+<svelte:window onkeydown={wakeFocus} />
+
 <main class="picker">
   <header class="head">
     <div class="title">
@@ -263,9 +273,10 @@
           <!-- svelte-ignore a11y_autofocus -->
           <button
             type="button"
-            class={["open", index === 0 && "open--first"]}
+            class={["open", index === 0 && "open--first", index === 0 && quietFocus && "open--quiet"]}
             aria-label={m.ledger_open_named({ name: ledger.name })}
             autofocus={index === 0}
+            onblur={index === 0 ? () => document.hasFocus() && (quietFocus = false) : undefined}
             onclick={() => open(ledger)}
           >
           <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
@@ -552,6 +563,9 @@
   .open:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
+  }
+  .open--quiet:focus-visible {
+    outline: none;
   }
   .open :global(.go) {
     color: var(--ink-muted);

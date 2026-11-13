@@ -15,6 +15,17 @@ test("a row opens its ledger; rename, password and delete are in the row menu", 
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
 });
 
+test("the preselected row has focus but no ring until the keyboard moves", async ({ page }) => {
+  await page.goto("/");
+  const first = page.getByRole("button", { name: "Abrir o livro Pessoal" });
+  await expect(first).toBeFocused();
+  await expect(first).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
+  await expect(first).toHaveCSS("outline-style", "solid");
+});
+
 test("many ledgers: the list scrolls and the add buttons stay reachable", async ({ page }) => {
   await page.addInitScript(() => {
     (globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers = Array.from({ length: 18 }, (_, i) => `Livro de teste ${i + 1}`);

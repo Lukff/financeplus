@@ -170,3 +170,5 @@
 - **13/11/2026, Início cards share one height** (`--home-card-height`, 420 px; content scrolls inside).
 - **13/11/2026, account groups fold in Contas:** a group opens and closes from its name; the closed
   groups are kept per machine.
+- **13/11/2026, no focus ring on the ledger picker at startup:** the last opened ledger keeps focus
+  (Enter opens it), but its ring shows only once the keyboard moves (Tab, arrows) or focus leaves it.
