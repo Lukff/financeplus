@@ -2095,5 +2095,8 @@
   "budget_this_month_only": "{amount} só em {month}",
   "budget_total": "Total dos limites",
   "budget_monthly_none": "—",
-  "budget_progress_error_months": "O período do histórico vai de 1 a 60 meses."
+  "budget_progress_error_months": "O período do histórico vai de 1 a 60 meses.",
+  "spend_limit_elsewhere": "Limite de {amount} só em {accounts}.",
+  "spend_limit_elsewhere_tag": "{tag} tem limite de {amount} só em {accounts}.",
+  "spend_limit_elsewhere_action": "Ver só essas contas"
 }

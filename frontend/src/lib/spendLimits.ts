@@ -22,15 +22,34 @@ export interface TagLimit {
   item: BudgetItem;
 }
 
-/** One limit per tag: the budget over every account wins over one narrowed to some accounts. */
-export function limitsByTag(items: readonly BudgetItem[]): Map<number, TagLimit> {
+export const sameAccounts = (a: readonly number[], b: readonly number[]) => {
+  const x = [...new Set(a)].sort((p, q) => p - q);
+  const y = [...new Set(b)].sort((p, q) => p - q);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+};
+
+/**
+ * One limit per tag: the budget over exactly the accounts the report shows (no account filter = a
+ * budget over every account). A budget over other accounts limits other spending, so it is left out
+ * here and announced by `otherLimits`.
+ */
+export function limitsByTag(items: readonly BudgetItem[], accountIds: readonly number[] = []): Map<number, TagLimit> {
   const out = new Map<number, TagLimit>();
   for (const item of items) {
-    const known = out.get(item.tagId);
-    if (known && (known.item.accountIds.length === 0 || item.accountIds.length > 0)) continue;
+    if (out.has(item.tagId) || !sameAccounts(item.accountIds, accountIds)) continue;
     out.set(item.tagId, { tagId: item.tagId, planned: item.planned, realized: item.realized, item });
   }
   return out;
+}
+
+/** The tag's budgets over another account set than the one shown (for "Limite só em …"); first one only. */
+export function otherLimit<B extends { tagId: number; accountIds: number[]; amount: number }>(
+  budgets: readonly B[],
+  tagId: number,
+  accountIds: readonly number[],
+): B | null {
+  if (budgets.some((b) => b.tagId === tagId && sameAccounts(b.accountIds, accountIds))) return null;
+  return budgets.find((b) => b.tagId === tagId) ?? null;
 }
 
 /** The tags under `parentId` (any depth) that have their own limit, in tree order. */

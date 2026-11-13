@@ -11,7 +11,8 @@
   import { columnsTable, rankedTable } from "$lib/charts/tables";
   import { nextIndex } from "$lib/charts/chartData";
   import type { BudgetProgress } from "$lib/budgets";
-  import { limitsByTag, singleMonth, subLimits, type TagLimit } from "$lib/spendLimits";
+  import { limitsByTag, otherLimit, singleMonth, subLimits, type TagLimit } from "$lib/spendLimits";
+  import { accountNames, type BudgetRow } from "$lib/budgets";
   import { limitTagOf, limitsFor, overMonths, withLimitColumn, type MonthLimit } from "$lib/limitLine";
   import Button from "$lib/components/Button.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
@@ -109,13 +110,14 @@
   $effect(() => {
     void limitsLoad;
     const asked = showLimits ? month : null;
+    const accounts = [...filter.accountIds]; // read here so a change of the account filter reloads
     if (!asked) {
       limits = new Map();
       return;
     }
     BudgetService.Progress(asked).then(
       (p) => {
-        if (asked === month) limits = limitsByTag((p as unknown as BudgetProgress).items ?? []);
+        if (asked === month) limits = limitsByTag((p as unknown as BudgetProgress).items ?? [], accounts);
       },
       () => (limits = new Map()),
     );
@@ -126,19 +128,36 @@
   $effect(() => {
     void limitsLoad;
     const tag = lineTag;
+    const accounts = [...filter.accountIds];
     const first = range.from.slice(0, 7);
     const last = range.to.slice(0, 7);
     if (!tag) {
       monthLimits = [];
       return;
     }
-    BudgetService.LimitsByMonth(tag, first, last).then(
+    BudgetService.LimitsByMonth(tag, accounts, first, last).then(
       (rows) => {
         if (tag === lineTag) monthLimits = (rows ?? []) as MonthLimit[];
       },
       () => (monthLimits = []),
     );
   });
+  // A limit over other accounts than the ones shown is not compared here, but it is announced, with a
+  // button that narrows the report to those accounts (where it then applies).
+  let defaults = $state.raw<BudgetRow[]>([]);
+  $effect(() => {
+    void limitsLoad;
+    if (!view.limits) return;
+    BudgetService.ListDefaults().then(
+      (rows) => (defaults = (rows ?? []) as BudgetRow[]),
+      () => (defaults = []),
+    );
+  });
+  const elsewhere = (tagId: number) => (view.limits ? otherLimit(defaults, tagId, filter.accountIds) : null);
+  const elsewhereText = (b: BudgetRow) => ({ amount: formatBRL(b.amount), accounts: accountNames(b.accountIds, accountState.list) });
+  function onlyAccounts(ids: readonly number[]) {
+    router.go(withSpendingState(reportsPath("gastos", { ...filter, accountIds: [...ids] }), view));
+  }
   let limitOpen = $state(false);
   let limitTag = $state(0);
   function defineLimit(tagId: number) {
@@ -190,6 +209,7 @@
             list: stack.categories.filter((_, i) => lineOver.over[i]).map((c) => c.label).join(", "),
           }),
   );
+  const lineElsewhere = $derived(lineTag && !lineOver.months ? elsewhere(lineTag) : null);
   const overTimeTable = $derived.by(() => {
     const table = columnsTable(stack.categories, stack.series, { total: true });
     return lineOver.months ? withLimitColumn(table, lineLimits, m.chart_column_limit()) : table;
@@ -318,6 +338,7 @@
           {@const tagId = tagIdOfKey(item.key)}
           {@const limit = showLimits && tagId ? limits.get(tagId) : undefined}
           {@const subs = showLimits && tagId ? subLimits(tagId, tagState.tree, limits) : []}
+          {@const other = showLimits && tagId && !limit ? elsewhere(tagId) : null}
           <li>
             <SpendRow
               label={item.label}
@@ -326,9 +347,15 @@
               {largest}
               color={item.color}
               onselect={() => pick(item.key)}
-              action={showLimits && tagId && !limit ? setLimitAction : undefined}
+              action={showLimits && tagId && !limit && !other ? setLimitAction : undefined}
               children={subs.length ? subRows : undefined}
             />
+            {#if other}
+              <p class="fp-muted elsewhere" data-testid="spending-limit-elsewhere">
+                {m.spend_limit_elsewhere(elsewhereText(other))}
+                <button type="button" class="link" onclick={() => onlyAccounts(other.accountIds)}>{m.spend_limit_elsewhere_action()}</button>
+              </p>
+            {/if}
             {#snippet setLimitAction()}
               <Button variant="ghost" size="sm" aria-label={m.spend_row_set_limit_label({ tag: item.label })} onclick={() => defineLimit(tagId!)}>{m.spend_row_set_limit()}</Button>
             {/snippet}
@@ -385,6 +412,12 @@
         over={lineOver.over}
       />
       {#if overText}<p class="fp-muted limit-note" data-testid="spending-limit-note">{overText}</p>{/if}
+      {#if lineElsewhere && lineTag}
+        <p class="fp-muted limit-note" data-testid="spending-line-elsewhere">
+          {m.spend_limit_elsewhere_tag({ tag: findTag(tagState.tree, lineTag)?.name ?? "", ...elsewhereText(lineElsewhere) })}
+          <button type="button" class="link" onclick={() => onlyAccounts(lineElsewhere.accountIds)}>{m.spend_limit_elsewhere_action()}</button>
+        </p>
+      {/if}
     </ChartCard>
   </div>
 </div>
@@ -401,6 +434,22 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .elsewhere {
+    margin: 0 0 var(--space-1);
+    padding: 0 10px 0 26px;
+    font-size: 12px;
+  }
+  .link {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink-link, var(--accent));
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .limit-note {
     margin: var(--space-2) 0 0;

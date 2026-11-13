@@ -242,3 +242,38 @@ test("a subtag's limit line: opening it from the list or filtering by it alone (
   await expect(page.getByTestId("limit-line")).toBeVisible();
   await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
 });
+
+test("a limit over some accounts is announced, and 'Ver só essas contas' narrows the report so it applies", async ({ page }) => {
+  await setup(page);
+  // Lazer (R$ 50 this month, all on Nubank) has a R$ 40 limit only on Nubank.
+  await page.evaluate(() => (window.location.hash = "/orcamentos"));
+  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await page.getByRole("option", { name: "Lazer" }).first().click();
+  await page.getByRole("dialog").getByLabel("Limite do mês").fill("4000");
+  await page.getByRole("dialog").getByLabel("Nubank").check();
+  await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  // One month, every account: the row says where the limit is instead of showing it.
+  await goTo(page, "Relatórios");
+  await page.getByTestId("report-filters").getByLabel("Período").selectOption("este-mes");
+  const note = page.getByTestId("spending-limit-elsewhere");
+  await expect(note).toContainText(/Limite de R\$\s40,00 só em Nubank/);
+  await expect(bar(page, "Lazer")).not.toHaveAccessibleName(/limite/);
+  await note.getByRole("button", { name: "Ver só essas contas" }).click();
+  await expect(page).toHaveURL(/contas=\d+/);
+  await expect(bar(page, "Lazer")).toHaveAccessibleName(/R\$\s10,00 acima do limite/);
+  await expect(page.getByTestId("spending-limit-elsewhere")).toHaveCount(0);
+
+  // The chart of the tag, over every account: the same notice, and the button brings the line.
+  await page.evaluate(() => (window.location.hash = "/relatorios?periodo=6-meses"));
+  await bar(page, "Lazer").click();
+  await expect(page.getByTestId("limit-line")).toHaveCount(0);
+  const lineNote = page.getByTestId("spending-line-elsewhere");
+  await expect(lineNote).toContainText(/Lazer tem limite de R\$\s40,00 só em Nubank/);
+  await lineNote.getByRole("button", { name: "Ver só essas contas" }).click();
+  await expect(page.getByTestId("limit-line")).toBeVisible();
+  await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
+});
+

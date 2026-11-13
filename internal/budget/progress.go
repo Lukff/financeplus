@@ -247,9 +247,10 @@ type MonthLimit struct {
 }
 
 // LimitsByMonth returns, for each month from first to last ("YYYY-MM", at most MaxHistoryMonths),
-// the limit of the tag over every account in force that month: the exception when there is one,
-// else the default. Budgets narrowed to some accounts are not the tag's limit and are left out.
-func LimitsByMonth(ctx context.Context, q db.Querier, tagID int64, first, last string) ([]MonthLimit, error) {
+// the limit of the tag for exactly the accounts given (none = every account) in force that month:
+// the exception when there is one, else the default. A budget over another account set is left out,
+// since the spending it limits is not the one the caller shows.
+func LimitsByMonth(ctx context.Context, q db.Querier, tagID int64, accountIDs []int64, first, last string) ([]MonthLimit, error) {
 	if !ValidMonth(first) {
 		return nil, ErrMonthInvalid.With("month", first)
 	}
@@ -272,7 +273,7 @@ func LimitsByMonth(ctx context.Context, q db.Querier, tagID int64, first, last s
 		m := addMonths(first, i)
 		p := MonthLimit{Month: m}
 		for _, r := range Effective(all, m) {
-			if r.TagID == tagID && len(r.AccountIDs) == 0 {
+			if r.TagID == tagID && sameSet(r.AccountIDs, accountIDs) {
 				p.Planned, p.Budgeted = r.Amount, true
 				break
 			}

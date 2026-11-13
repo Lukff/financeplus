@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
 import type { BudgetItem } from "./budgets";
-import { homeSpending, limitsByTag, singleMonth, subLimits } from "./spendLimits";
+import { homeSpending, limitsByTag, otherLimit, singleMonth, subLimits } from "./spendLimits";
 
 const item = (id: number, tagId: number, planned: number, accountIds: number[] = []): BudgetItem => ({
   id, tagId, planned, realized: planned / 2, amount: planned, accountIds, month: "", fromDefault: true, remaining: 0, percent: 0, state: "within", forecastAhead: null,
@@ -17,10 +17,12 @@ describe("singleMonth", () => {
 });
 
 describe("limitsByTag", () => {
-  it("prefers the budget over every account", () => {
-    const map = limitsByTag([item(1, 5, 100, [3]), item(2, 5, 200), item(3, 5, 300, [4]), item(4, 6, 50, [1])]);
-    expect(map.get(5)?.planned).toBe(200);
-    expect(map.get(6)?.planned).toBe(50);
+  it("takes only the budget over exactly the accounts shown", () => {
+    const items = [item(1, 5, 100, [3]), item(2, 5, 200), item(3, 5, 300, [4, 2]), item(4, 6, 50, [1])];
+    expect(limitsByTag(items).get(5)?.planned).toBe(200);
+    expect(limitsByTag(items).has(6)).toBe(false); // narrowed: not over every account
+    expect(limitsByTag(items, [2, 4]).get(5)?.planned).toBe(300);
+    expect(limitsByTag(items, [1]).get(6)?.planned).toBe(50);
   });
 });
 
@@ -48,5 +50,16 @@ describe("homeSpending", () => {
     const got = homeSpending(bars, limits, (id) => `t${id}`, () => undefined, 1);
     expect(got.limited.map((r) => r.label)).toEqual(["t2", "t3", "t1"]);
     expect(got.plain.map((r) => r.label)).toEqual(["E"]);
+  });
+});
+
+describe("otherLimit", () => {
+  const b = (tagId: number, amount: number, accountIds: number[]) => ({ tagId, amount, accountIds });
+  it("names a budget of the tag over other accounts only when none matches", () => {
+    const list = [b(7, 22800, [1, 2]), b(5, 100, [])];
+    expect(otherLimit(list, 7, [])?.amount).toBe(22800);
+    expect(otherLimit(list, 7, [2, 1])).toBeNull();
+    expect(otherLimit(list, 5, [])).toBeNull();
+    expect(otherLimit(list, 9, [])).toBeNull();
   });
 });

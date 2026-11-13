@@ -445,7 +445,7 @@ func TestLimitsByMonth(t *testing.T) {
 	// A budget narrowed to one account is not the tag's limit.
 	f.create(Input{TagID: f.fun, Amount: 999, AccountIDs: []int64{f.bank}})
 
-	got, err := LimitsByMonth(ctx, f.conn, f.food, "2026-08", "2026-10")
+	got, err := LimitsByMonth(ctx, f.conn, f.food, nil, "2026-08", "2026-10")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,13 +460,17 @@ func TestLimitsByMonth(t *testing.T) {
 	}
 
 	for _, tag := range []int64{f.fun, f.rst} { // only narrowed / no budget at all
-		none, err := LimitsByMonth(ctx, f.conn, tag, "2026-08", "2026-08")
+		none, err := LimitsByMonth(ctx, f.conn, tag, nil, "2026-08", "2026-08")
 		if err != nil || len(none) != 1 || none[0].Budgeted {
 			t.Errorf("tag %d without a limit: %+v %v", tag, none, err)
 		}
 	}
+	// With the same account set the narrowed budget is the limit.
+	if got, err := LimitsByMonth(ctx, f.conn, f.fun, []int64{f.bank}, "2026-08", "2026-08"); err != nil || !got[0].Budgeted || got[0].Planned != 999 {
+		t.Errorf("narrowed with its accounts: %+v %v", got, err)
+	}
 	for _, bad := range [][2]string{{"2026-13", "2026-12"}, {"2020-01", "2026-01"}} {
-		if _, err := LimitsByMonth(ctx, f.conn, f.food, bad[0], bad[1]); err == nil {
+		if _, err := LimitsByMonth(ctx, f.conn, f.food, nil, bad[0], bad[1]); err == nil {
 			t.Errorf("%v: want an error", bad)
 		}
 	}
