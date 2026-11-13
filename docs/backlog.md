@@ -1293,11 +1293,13 @@ user checks the three screens in the real window.
   - Changing it: the next send goes with the new password. A receive that fails to decrypt means it
     changed on the other machine, so the app asks for it again (the current "changed on the other
     computer" flow).
-  - Without a password the sync file is not encrypted. This contradicts the current decision (the sync
-    file is always age-encrypted) and needs a deliberate update of `technical-decisions.md`.
-  To decide: the migration of existing ledgers that have two different secrets (or only one); whether
-  "remembered" still protects the ledger file at rest (today the open password does not encrypt the
-  SQLite file); and the wording of the warning for an unencrypted sync file in a cloud folder.
+  - Without a password the sync file is not encrypted. Going without one is an explicit choice of the
+    user, never a default. This changes the current decision (the sync file is always age-encrypted)
+    and needs a deliberate update of `technical-decisions.md`.
+  Settled with the user on 12/11/2026: no migration (there are no real ledgers in use yet); the local
+  ledger file stays unencrypted as today, and a remembered password stays in the machine's keyring.
+  Still to decide: the wording of the explicit "no password" choice and of the warning for an
+  unencrypted sync file in a cloud folder.
 ---
 
 ## Progress log
