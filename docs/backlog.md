@@ -770,13 +770,13 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
 **As a** user, **I want** a tag's spending to look the same everywhere **so that** I read it at a glance.
 
 **Acceptance criteria:**
-- [ ] `SpendRow` component (UX2 style, in `lib/components`): tag dot, name, `Amount`, optional "de R$ Y",
+- [x] `SpendRow` component (UX2 style, in `lib/components`): tag dot, name, `Amount`, optional "de R$ Y",
   and a bar. Without a limit the bar is proportional to the largest amount in the list; with a limit it is
   progress to the limit. Tone only changes near the limit (warning, from the existing budget threshold) or
   over it (negative, with "R$ X acima"); never color alone (text says it).
-- [ ] Pure status logic (within / near / over, remaining, overshoot) in a tested TS module, reusing the
+- [x] Pure status logic (within / near / over, remaining, overshoot) in a tested TS module, reusing the
   budget rules already in the core.
-- [ ] Shown in `DevComponents`; browser test for the three states if it needs layout.
+- [x] Shown in `DevComponents`; browser test for the three states if it needs layout.
 
 ### UX3-S2: Relatórios › Gastos shows the limits
 

@@ -2108,5 +2108,12 @@
   "drop_account": "Em qual conta?",
   "drop_account_later": "Escolher depois",
   "drop_continue": "Continuar",
-  "drop_cancel": "Cancelar"
+  "drop_cancel": "Cancelar",
+  "spend_row_of": "de {limit}",
+  "spend_row_left": "restam {amount}",
+  "spend_row_over": "{amount} acima",
+  "spend_row_label_plain": "{tag}: {spent}",
+  "spend_row_label_within": "{tag}: {spent} de {limit}, {percent}% do limite",
+  "spend_row_label_near": "{tag}: {spent} de {limit}, perto do limite, restam {left}",
+  "spend_row_label_over": "{tag}: {spent} de {limit}, {over} acima do limite"
 }

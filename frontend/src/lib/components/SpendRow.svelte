@@ -1,0 +1,216 @@
+<script lang="ts">
+  // One tag's spending (UX3-S1), the same row on Início, Relatórios › Gastos and anywhere else:
+  // dot, name, amount, "de R$ Y" when the tag has a limit, and a bar. Without a limit the bar is
+  // proportional to the largest amount of the list; with one it is progress to the limit. The tone
+  // only changes near the limit (warning) or over it (negative), and the text always says so.
+  import type { Snippet } from "svelte";
+  import { formatBRL } from "$lib/format";
+  import { m } from "$lib/paraglide/messages";
+  import { spendStatus } from "$lib/spendRow";
+  import { tagColor } from "$lib/charts/chartColors";
+  import Amount from "./Amount.svelte";
+
+  interface Props {
+    label: string;
+    /** Centavos spent. */
+    value: number;
+    /** The tag's limit for the period, or null. */
+    limit?: number | null;
+    /** The largest amount of the list (bar scale of rows without a limit). */
+    largest: number;
+    /** CSS colour of the dot and of a plain bar. */
+    color?: string;
+    /** Smaller row, for a subtag inside its parent. */
+    sub?: boolean;
+    /** Makes the row a button. */
+    onselect?: () => void;
+    /** Shown on hover and focus at the end of the line ("+ Definir limite"). */
+    action?: Snippet;
+    /** Subtag rows under this one. */
+    children?: Snippet;
+    testid?: string;
+  }
+
+  let { label, value, limit = null, largest, color = tagColor(1), sub = false, onselect, action, children, testid }: Props = $props();
+
+  const status = $derived(spendStatus(value, limit, largest));
+  const spent = $derived(formatBRL(value));
+  const limitText = $derived(limit ? formatBRL(limit) : "");
+  const aria = $derived(
+    status.state === "plain"
+      ? m.spend_row_label_plain({ tag: label, spent })
+      : status.state === "over"
+        ? m.spend_row_label_over({ tag: label, spent, limit: limitText, over: formatBRL(status.over) })
+        : status.state === "near"
+          ? m.spend_row_label_near({ tag: label, spent, limit: limitText, left: formatBRL(status.remaining) })
+          : m.spend_row_label_within({ tag: label, spent, limit: limitText, percent: status.percent }),
+  );
+</script>
+
+{#snippet line()}
+  <span class="top" aria-hidden="true">
+    {#if !sub}<span class="dot" style:background={color}></span>{/if}
+    <span class="name">{label}</span>
+    <Amount {value} class="value" />
+    {#if status.state === "over"}
+      <span class="note note--over">{m.spend_row_over({ amount: formatBRL(status.over) })}</span>
+    {:else if status.state === "near"}
+      <span class="note note--near">{m.spend_row_left({ amount: formatBRL(status.remaining) })}</span>
+    {:else if status.state === "within"}
+      <span class="note">{m.spend_row_of({ limit: limitText })}</span>
+    {:else if action}
+      <span class="note"></span>
+    {/if}
+  </span>
+  {#if !sub}
+    <span class={["track", status.state !== "plain" && "track--limit"]} aria-hidden="true">
+      <span class={["fill", `fill--${status.state}`]} style:width="{status.bar}%" style:background={status.state === "plain" ? color : undefined}></span>
+    </span>
+  {/if}
+{/snippet}
+
+<div class={["spend", sub && "spend--sub"]} data-testid={testid} data-state={status.state}>
+  <div class="head">
+    {#if onselect}
+      <button type="button" class="row" aria-label={aria} onclick={onselect}>{@render line()}</button>
+    {:else}
+      <div class="row" role="group" aria-label={aria}>{@render line()}</div>
+    {/if}
+    {#if action}<span class="action">{@render action()}</span>{/if}
+  </div>
+  {#if children}<div class="subs">{@render children()}</div>{/if}
+</div>
+
+<style>
+  .spend {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-md);
+  }
+  .head {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+  }
+  .spend--sub .row {
+    padding: 4px 10px 4px 28px;
+  }
+  button.row {
+    cursor: pointer;
+  }
+  button.row:hover {
+    background: var(--surface-hover);
+  }
+  button.row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .top {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+  .dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    align-self: center;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .spend--sub .name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .top :global(.value) {
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .spend--sub .top :global(.value) {
+    font-weight: 700;
+  }
+  .note {
+    min-width: 92px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .note--near {
+    font-weight: 700;
+    color: var(--warning);
+  }
+  .note--over {
+    font-weight: 700;
+    color: var(--negative);
+  }
+  .track {
+    display: block;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+  }
+  .track--limit {
+    background: var(--surface-sunken);
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-pill);
+  }
+  .fill--within {
+    background: var(--positive);
+  }
+  .fill--near {
+    background: var(--warning);
+  }
+  .fill--over {
+    background: var(--negative);
+  }
+  /* "+ Definir limite" only on hover and focus, like the row actions of ListRow. */
+  .action {
+    position: absolute;
+    right: 10px;
+    top: 6px;
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .spend:hover .action,
+  .action:focus-within {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .action {
+      opacity: 1;
+    }
+  }
+  .subs {
+    display: flex;
+    flex-direction: column;
+  }
+</style>

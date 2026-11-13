@@ -17,6 +17,7 @@
   import ListRow from "$lib/components/ListRow.svelte";
   import Metric from "$lib/components/Metric.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
+  import SpendRow from "$lib/components/SpendRow.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import DevCharts from "./DevCharts.svelte";
 
@@ -110,6 +111,16 @@
         {/snippet}
       </ListRow>
     </ul>
+    <div class="spends" data-testid="dev-spend-row">
+      <SpendRow label={m.nav_home()} value={268000} limit={270000} largest={268000} testid="dev-spend-near" />
+      <SpendRow label={m.nav_reports()} value={194000} limit={180000} largest={268000} testid="dev-spend-over">
+        <SpendRow sub label={m.nav_tags()} value={46500} limit={30000} largest={268000} />
+      </SpendRow>
+      <SpendRow label={m.nav_accounts()} value={41000} limit={60000} largest={268000} testid="dev-spend-within" />
+      <SpendRow label={m.nav_import()} value={32000} largest={268000} testid="dev-spend-plain" onselect={() => {}}>
+        {#snippet action()}<Button variant="ghost" size="sm">+</Button>{/snippet}
+      </SpendRow>
+    </div>
     <div class="fields">
       <TextField label={m.dev_field_label()} bind:value={name} hint={m.dev_field_hint()} />
       <TextField label={m.dev_field_label()} value={name} error={m.dev_field_error()} />
@@ -144,6 +155,9 @@
 />
 
 <style>
+  .spends {
+    max-width: 460px;
+  }
   .screen {
     display: flex;
     flex-direction: column;
