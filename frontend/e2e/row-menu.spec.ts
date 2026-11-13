@@ -28,6 +28,11 @@ test("a row shows its main action and keeps the rest in a menu", async ({ page }
   const row = page.getByTestId("due-row").first();
   await expect(row.getByRole("button", { name: "Marcar como realizado: Aluguel" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Pular esta: Aluguel" })).toHaveCount(0);
+  // Next to a text button the hidden "⋯" takes no room: the button sits at the row's edge (UX2 rule).
+  await page.mouse.move(0, 0);
+  await expect.poll(() => trigger(page).evaluate((el) => (el.closest(".fp-menu") as HTMLElement).getBoundingClientRect().width)).toBe(0);
+  await row.hover();
+  await expect.poll(() => trigger(page).evaluate((el) => (el.closest(".fp-menu") as HTMLElement).getBoundingClientRect().width)).toBeGreaterThan(0);
   // The menu itself (aria, items, deletion last) is tested in Menu.browser.test.ts.
   await trigger(page).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Mudar só esta", "Pular esta", "Excluir esta"]);
@@ -49,6 +54,7 @@ test("Enter on a menu item runs it, and the dialog gives the focus back to the b
 
 test("a press inside the open menu, even on something that cannot take focus, does not close it", async ({ page }) => {
   await withRent(page);
+  await page.getByTestId("due-row").first().hover(); // the "⋯" takes room only on hover or focus
   await trigger(page).click();
   const menu = page.getByRole("menu");
   await expect(page.getByRole("menuitem").first()).toBeFocused();

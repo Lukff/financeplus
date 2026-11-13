@@ -63,6 +63,20 @@
   .end:has(:global([aria-expanded="true"])) :global(.fp-iconbtn) {
     opacity: 1;
   }
+  /* The same next to a text button ("Marcar como realizado"): the hidden "⋯" takes no room, so the
+     button sits at the row's edge like the amounts; it appears on hover or focus. */
+  .end :global(.fp-row-actions:has(.fp-btn) .fp-menu) {
+    max-width: 0;
+    overflow: hidden;
+    margin-left: calc(-1 * var(--space-1));
+  }
+  .fp-list-row:hover .end :global(.fp-row-actions:has(.fp-btn) .fp-menu),
+  .fp-list-row:focus-within .end :global(.fp-row-actions:has(.fp-btn) .fp-menu),
+  .end:has(:global([aria-expanded="true"])) :global(.fp-row-actions:has(.fp-btn) .fp-menu) {
+    max-width: none;
+    overflow: visible;
+    margin-left: 0;
+  }
   /* When the actions are only icons, they take no room until shown, so the amounts sit at the row's edge;
      on hover or focus the amount of that row moves left to make room (max-width keeps them in the Tab order). */
   .end :global(.fp-row-actions:not(:has(.fp-btn))) {
@@ -82,6 +96,11 @@
       opacity: 1;
     }
     .end :global(.fp-row-actions:not(:has(.fp-btn))) {
+      max-width: none;
+      overflow: visible;
+      margin-left: 0;
+    }
+    .end :global(.fp-row-actions:has(.fp-btn) .fp-menu) {
       max-width: none;
       overflow: visible;
       margin-left: 0;
