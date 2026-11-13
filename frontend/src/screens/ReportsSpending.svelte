@@ -270,7 +270,7 @@
     {/if}
 
     <label class="limits-switch" data-testid="spending-limits-switch">
-      <input type="checkbox" checked={showLimits} disabled={!month} onchange={setLimits} />
+      <input type="checkbox" checked={view.limits} onchange={setLimits} />
       {month ? m.reports_spending_limits() : m.reports_spending_limits_one_month()}
     </label>
 

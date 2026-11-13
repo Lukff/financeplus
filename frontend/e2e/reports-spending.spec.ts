@@ -170,7 +170,7 @@ test("one-month periods show each tag's limit on its row; the switch and longer 
 
   await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
   await expect(page.getByTestId("spending-limits-switch")).toContainText("Limites só em um mês");
-  await expect(page.getByTestId("spending-limits-switch").getByRole("checkbox")).toBeDisabled();
+  await expect(page.getByTestId("spending-limits-switch").getByRole("checkbox")).toBeChecked();
   await expect(bars(page).getByText(/acima/)).toHaveCount(0);
 });
 
@@ -191,6 +191,16 @@ test("Mês a mês of one tag draws each month's limit and counts the months over
   await bar(page, "Casa").click();
   await expect(page.getByTestId("limit-line")).toBeVisible();
   await expect(page.getByTestId("limit-over")).toHaveCount(1); // only this month (R$ 150 of R$ 100)
+  // Same scale as the columns: the R$ 100 line sits below the top of this month's R$ 150 column,
+  // at about two thirds of its height (the plot is in reais, the limits in centavos).
+  const geometry = await page.locator('[data-testid="limit-line"]').evaluate((svg) => {
+    const line = svg.querySelector("path")!.getBoundingClientRect();
+    const bars = Array.from(svg.parentElement!.querySelectorAll(".lc-bar")).map((el) => el.getBoundingClientRect());
+    // A stacked column is several segments: its top is the highest one, its base the lowest.
+    return { lineY: line.top, barTop: Math.min(...bars.map((r) => r.top)), barBottom: Math.max(...bars.map((r) => r.bottom)) };
+  });
+  expect(geometry.lineY).toBeGreaterThan(geometry.barTop);
+  expect(geometry.lineY).toBeLessThan(geometry.barBottom);
   await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
 
   await page.getByRole("button", { name: "Ver como tabela" }).nth(1).click();

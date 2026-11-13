@@ -40,7 +40,7 @@
       ...categories.map((c) => series.reduce((acc, s) => acc + Math.max(0, c.values[s.key] ?? 0), 0)),
       ...(limits ?? []).map((l) => l ?? 0),
     );
-    return [0, top * 1.08];
+    return [0, (top / 100) * 1.08]; // the plot is in reais (plotRows), the limits in centavos
   });
   const limitPoints = $derived.by(() => {
     if (!hasLimits || !context?.xScale?.bandwidth) return [];
@@ -53,7 +53,7 @@
       const l = limits?.[i];
       if (l == null) return null;
       const x0 = left + x(c.label) - gap;
-      return { x0, x1: x0 + step, y: top + context.yScale(l), over: !!over?.[i] };
+      return { x0, x1: x0 + step, y: top + context.yScale(l / 100), over: !!over?.[i] };
     });
   });
   let active: number | null = $state(null);
