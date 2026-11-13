@@ -12,6 +12,7 @@
   import { nextIndex } from "$lib/charts/chartData";
   import type { BudgetProgress } from "$lib/budgets";
   import { limitsByTag, singleMonth, subLimits, type TagLimit } from "$lib/spendLimits";
+  import { limitTagOf, limitsFor, overMonths, withLimitColumn, type MonthLimit } from "$lib/limitLine";
   import Button from "$lib/components/Button.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
   import BudgetDialog from "./BudgetDialog.svelte";
@@ -118,6 +119,25 @@
       () => (limits = new Map()),
     );
   });
+  // The limit line of "Mês a mês" (UX3-S3): one tag shown, each month with its own limit.
+  const lineTag = $derived(view.limits ? limitTagOf(node, onlyRoots, filter.tagIds) : null);
+  let monthLimits = $state.raw<MonthLimit[]>([]);
+  $effect(() => {
+    void limitsLoad;
+    const tag = lineTag;
+    const first = range.from.slice(0, 7);
+    const last = range.to.slice(0, 7);
+    if (!tag) {
+      monthLimits = [];
+      return;
+    }
+    BudgetService.LimitsByMonth(tag, first, last).then(
+      (rows) => {
+        if (tag === lineTag) monthLimits = (rows ?? []) as MonthLimit[];
+      },
+      () => (monthLimits = []),
+    );
+  });
   let limitOpen = $state(false);
   let limitTag = $state(0);
   function defineLimit(tagId: number) {
@@ -148,6 +168,23 @@
   }
   const showOverlap = $derived(!!breakdown && treesShown(breakdown, onlyRoots) > 1);
   const stack = $derived(monthly ? stackedData(monthly, labels, { onlyRoots, info }) : { categories: [], series: [] });
+  const lineLimits = $derived(lineTag ? limitsFor(stack.categories, monthLimits) : []);
+  const lineOver = $derived(overMonths(stack.categories, lineLimits));
+  const overText = $derived(
+    lineOver.months === 0
+      ? ""
+      : lineOver.count === 0
+        ? m.reports_spending_limit_within({ months: String(lineOver.months) })
+        : m.reports_spending_limit_over({
+            count: String(lineOver.count),
+            months: String(lineOver.months),
+            list: stack.categories.filter((_, i) => lineOver.over[i]).map((c) => c.label).join(", "),
+          }),
+  );
+  const overTimeTable = $derived.by(() => {
+    const table = columnsTable(stack.categories, stack.series, { total: true });
+    return lineOver.months ? withLimitColumn(table, lineLimits, m.chart_column_limit()) : table;
+  });
   const isEmpty = $derived(!breakdown || (breakdown.count === 0 && items.length === 0));
   const monthlyEmpty = $derived(!monthly || monthly.count === 0);
 
@@ -324,14 +361,22 @@
     <ChartCard
       title={node > 0 ? m.reports_spending_over_time_title_node({ name: nodeName }) : m.reports_spending_over_time_title()}
       period={chartPeriodText}
-      table={columnsTable(stack.categories, stack.series, { total: true })}
+      table={overTimeTable}
       legend={stack.series}
       {loading}
       empty={monthlyEmpty && !loading}
       emptyTitle={m.reports_spending_empty_title()}
       emptyText={m.reports_spending_empty_text()}
     >
-      <ColumnChart categories={stack.categories} series={stack.series} layout="stacked" ariaLabel={m.reports_spending_over_time_title()} />
+      <ColumnChart
+        categories={stack.categories}
+        series={stack.series}
+        layout="stacked"
+        ariaLabel={m.reports_spending_over_time_title()}
+        limits={lineOver.months ? lineLimits : undefined}
+        over={lineOver.over}
+      />
+      {#if overText}<p class="fp-muted limit-note" data-testid="spending-limit-note">{overText}</p>{/if}
     </ChartCard>
   </div>
 </div>
@@ -348,6 +393,10 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .limit-note {
+    margin: var(--space-2) 0 0;
+    font-size: 12px;
   }
   .limits-switch {
     display: inline-flex;

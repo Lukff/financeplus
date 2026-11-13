@@ -791,7 +791,7 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
 
 ### UX3-S3: Mês a mês draws the limit
 
-- [ ] When one tag is chosen in "Mês a mês", each month shows the limit that was in force **in that month**
+- [x] When one tag is chosen in "Mês a mês", each month shows the limit that was in force **in that month**
   (decided with the user on 12/11/2026): a dashed step line that follows changes of the limit and one-month
   exceptions, with no line in months without a limit. A sentence sums it up ("Passou do limite em 2 de 6
   meses: ago e nov"); months over their limit are marked without color alone. The chart table view gets a

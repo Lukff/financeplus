@@ -5,6 +5,7 @@
   import { formatBRL } from "$lib/format";
   import ChartFrame from "./ChartFrame.svelte";
   import ChartTooltip from "./ChartTooltip.svelte";
+  import { stepPath } from "$lib/limitLine";
   import { categoryTooltip, formatAxisReaisValue, nextIndex, plotRows, type ChartCategory, type ChartSelection, type ChartSeries } from "./chartData";
 
   interface Props {
@@ -18,14 +19,43 @@
     /** Names the chart for assistive technology. */
     ariaLabel: string;
     height?: number;
+    /** A limit per category (UX3-S3), drawn as a dashed step line; null where there is none. */
+    limits?: (number | null)[];
+    /** Categories over their own limit, marked with a triangle on the line (shape, not only colour). */
+    over?: boolean[];
   }
 
-  let { categories, series, layout = "grouped", onselect, format = (c) => formatBRL(c), ariaLabel, height = 260 }: Props = $props();
+  let { categories, series, layout = "grouped", onselect, format = (c) => formatBRL(c), ariaLabel, height = 260, limits, over }: Props = $props();
 
   const rows = $derived(plotRows(categories, series));
   const stacked = $derived(layout === "stacked");
 
   let context: any = $state();
+
+  // With a limit line the value axis must reach the highest limit too.
+  const hasLimits = $derived(!!limits?.some((l) => l != null));
+  const yDomain = $derived.by(() => {
+    if (!hasLimits) return undefined;
+    const top = Math.max(
+      ...categories.map((c) => series.reduce((acc, s) => acc + Math.max(0, c.values[s.key] ?? 0), 0)),
+      ...(limits ?? []).map((l) => l ?? 0),
+    );
+    return [0, top * 1.08];
+  });
+  const limitPoints = $derived.by(() => {
+    if (!hasLimits || !context?.xScale?.bandwidth) return [];
+    const x = context.xScale;
+    const step = x.step();
+    const gap = (step - x.bandwidth()) / 2;
+    const left = context.padding?.left ?? 0;
+    const top = context.padding?.top ?? 0;
+    return categories.map((c, i) => {
+      const l = limits?.[i];
+      if (l == null) return null;
+      const x0 = left + x(c.label) - gap;
+      return { x0, x1: x0 + step, y: top + context.yScale(l), over: !!over?.[i] };
+    });
+  });
   let active: number | null = $state(null);
 
   function describe(datum: any) {
@@ -66,6 +96,7 @@
     x="label"
     series={series.map((s) => ({ key: s.key, label: s.label, color: s.color }))}
     seriesLayout={stacked ? "stack" : "group"}
+    {yDomain}
     bandPadding={0.35}
     groupPadding={0.08}
     padding={{ left: 44, bottom: 24, top: 8, right: 8 }}
@@ -84,4 +115,33 @@
       <ChartTooltip context={tooltipContext} {describe} />
     {/snippet}
   </BarChart>
+  {#if limitPoints.length}
+    <svg class="limit-line" aria-hidden="true" data-testid="limit-line">
+      <path d={stepPath(limitPoints)} />
+      {#each limitPoints as p, i (i)}
+        {#if p?.over}<path class="over" data-testid="limit-over" d="M{(p.x0 + p.x1) / 2 - 5},{p.y - 4} l5,-8 l5,8 z" />{/if}
+      {/each}
+    </svg>
+  {/if}
 </ChartFrame>
+
+<style>
+  .limit-line {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .limit-line path {
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+  }
+  .limit-line path.over {
+    fill: var(--negative);
+    stroke: none;
+  }
+</style>

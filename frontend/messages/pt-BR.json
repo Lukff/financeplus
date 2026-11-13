@@ -2119,5 +2119,8 @@
   "reports_spending_limits": "Mostrar limites",
   "reports_spending_limits_one_month": "Limites só em um mês",
   "spend_row_set_limit": "+ Definir limite",
-  "spend_row_set_limit_label": "Definir limite para {tag}"
+  "spend_row_set_limit_label": "Definir limite para {tag}",
+  "reports_spending_limit_over": "Passou do limite em {count} de {months} meses: {list}.",
+  "reports_spending_limit_within": "Ficou dentro do limite em todos os meses com limite ({months}).",
+  "chart_column_limit": "Limite"
 }

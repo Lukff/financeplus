@@ -173,3 +173,28 @@ test("one-month periods show each tag's limit on its row; the switch and longer 
   await expect(page.getByTestId("spending-limits-switch").getByRole("checkbox")).toBeDisabled();
   await expect(bars(page).getByText(/acima/)).toHaveCount(0);
 });
+
+test("Mês a mês of one tag draws each month's limit and counts the months over it (UX3-S3)", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => (window.location.hash = "/orcamentos"));
+  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await page.getByRole("option", { name: /^Casa/ }).first().click();
+  await page.getByRole("dialog").getByLabel("Limite do mês").fill("10000");
+  await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await goTo(page, "Relatórios");
+  await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
+  // Several trees: no line.
+  await expect(page.getByTestId("limit-line")).toHaveCount(0);
+  await bar(page, "Casa").click();
+  await expect(page.getByTestId("limit-line")).toBeVisible();
+  await expect(page.getByTestId("limit-over")).toHaveCount(1); // only this month (R$ 150 of R$ 100)
+  await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
+
+  await page.getByRole("button", { name: "Ver como tabela" }).nth(1).click();
+  const table = page.getByRole("table", { name: /Casa/ }).last();
+  await expect(table.getByRole("columnheader", { name: "Limite" })).toBeVisible();
+  await expect(table).toContainText("100,00");
+});

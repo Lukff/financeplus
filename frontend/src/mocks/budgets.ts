@@ -284,6 +284,18 @@ export function createBudgetBackend(deps: Deps) {
       return ok({ tagId: b.tagId, accountIds: uniqueSorted(b.accountIds), points });
     },
 
+    LimitsByMonth: async (tagId: number, first: string, last: string) => {
+      const list = store();
+      for (const m of [first, last]) if (!validMonth(m)) fail("budget_month_invalid", { month: m });
+      const out = [];
+      for (let m = first; m <= last; m = addMonths(m, 1)) {
+        if (out.length >= 60) fail("budget_history_months_invalid", { months: out.length + 1 });
+        const hit = effective(list, m).find((r) => r.tagId === tagId && r.accountIds.length === 0);
+        out.push({ month: m, planned: hit?.amount ?? 0, budgeted: !!hit });
+      }
+      return ok(out);
+    },
+
     OverCount: async () => {
       const list = store();
       const month = todayIso().slice(0, 7);

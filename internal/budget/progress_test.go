@@ -430,3 +430,44 @@ func TestProgressWithTenThousandEntries(t *testing.T) {
 	}
 	f.integrity()
 }
+
+func TestLimitsByMonth(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	def := f.create(Input{TagID: f.food, Amount: 10000})
+	ex, err := CreateException(ctx, f.conn, def, "2026-09")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Update(ctx, f.conn, ex.ID, Change{TagID: f.food, Amount: 20000}); err != nil {
+		t.Fatal(err)
+	}
+	// A budget narrowed to one account is not the tag's limit.
+	f.create(Input{TagID: f.fun, Amount: 999, AccountIDs: []int64{f.bank}})
+
+	got, err := LimitsByMonth(ctx, f.conn, f.food, "2026-08", "2026-10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []MonthLimit{{"2026-08", 10000, true}, {"2026-09", 20000, true}, {"2026-10", 10000, true}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("month %d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+
+	for _, tag := range []int64{f.fun, f.rst} { // only narrowed / no budget at all
+		none, err := LimitsByMonth(ctx, f.conn, tag, "2026-08", "2026-08")
+		if err != nil || len(none) != 1 || none[0].Budgeted {
+			t.Errorf("tag %d without a limit: %+v %v", tag, none, err)
+		}
+	}
+	for _, bad := range [][2]string{{"2026-13", "2026-12"}, {"2020-01", "2026-01"}} {
+		if _, err := LimitsByMonth(ctx, f.conn, f.food, bad[0], bad[1]); err == nil {
+			t.Errorf("%v: want an error", bad)
+		}
+	}
+}

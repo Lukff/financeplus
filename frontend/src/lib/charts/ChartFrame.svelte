@@ -38,6 +38,7 @@
     outline-offset: 2px;
   }
   .plot {
+    position: relative;
     width: 100%;
     height: 100%;
   }

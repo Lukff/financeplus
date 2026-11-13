@@ -237,3 +237,47 @@ func HistoryOf(ctx context.Context, q db.Querier, budgetID int64, months int, to
 	}
 	return HistoryFor(ctx, q, b.TagID, b.AccountIDs, months, today)
 }
+
+// MonthLimit is the limit of a tag in force in one month (UX3-S3): Budgeted is false in a month
+// with neither a default nor an exception for the tag.
+type MonthLimit struct {
+	Month    string `json:"month"`
+	Planned  int64  `json:"planned"`
+	Budgeted bool   `json:"budgeted"`
+}
+
+// LimitsByMonth returns, for each month from first to last ("YYYY-MM", at most MaxHistoryMonths),
+// the limit of the tag over every account in force that month: the exception when there is one,
+// else the default. Budgets narrowed to some accounts are not the tag's limit and are left out.
+func LimitsByMonth(ctx context.Context, q db.Querier, tagID int64, first, last string) ([]MonthLimit, error) {
+	if !ValidMonth(first) {
+		return nil, ErrMonthInvalid.With("month", first)
+	}
+	if !ValidMonth(last) {
+		return nil, ErrMonthInvalid.With("month", last)
+	}
+	count := 0
+	for m := first; m <= last; m = addMonths(m, 1) {
+		count++
+		if count > MaxHistoryMonths {
+			return nil, ErrHistoryMonths.With("months", count)
+		}
+	}
+	all, err := db.ListBudgets(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]MonthLimit, 0, count)
+	for i := 0; i < count; i++ {
+		m := addMonths(first, i)
+		p := MonthLimit{Month: m}
+		for _, r := range Effective(all, m) {
+			if r.TagID == tagID && len(r.AccountIDs) == 0 {
+				p.Planned, p.Budgeted = r.Amount, true
+				break
+			}
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}

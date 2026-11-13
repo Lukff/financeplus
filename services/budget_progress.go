@@ -38,6 +38,19 @@ func (s *BudgetService) History(budgetID int64, months int) (BudgetHistory, erro
 	return budget.HistoryOf(context.Background(), conn, budgetID, months, budgetToday())
 }
 
+// MonthLimit is the limit of a tag in force in one month: {month, planned, budgeted}.
+type MonthLimit = budget.MonthLimit
+
+// LimitsByMonth returns the limit of a tag (over every account) in force in each month from first
+// to last ("YYYY-MM"), for the limit line of the "Mês a mês" chart.
+func (s *BudgetService) LimitsByMonth(tagID int64, first, last string) ([]MonthLimit, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	return budget.LimitsByMonth(context.Background(), conn, tagID, first, last)
+}
+
 // OverCount is the number of budgets of the current month that exceeded their ceiling (the sidebar
 // badge). Without an open ledger it is an error like the other methods.
 func (s *BudgetService) OverCount() (int, error) {
