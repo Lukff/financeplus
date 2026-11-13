@@ -18,11 +18,13 @@
     month: string;
     /** Set to edit this budget; otherwise a new one is created. */
     budget?: BudgetRow | null;
+    /** Tag preselected when creating ("+ Definir limite" on a spending row). */
+    tagId?: number;
     /** Called after a successful save, so the screen reloads its list. */
     onsaved?: () => void;
   }
 
-  let { open = $bindable(), month, budget = null, onsaved }: Props = $props();
+  let { open = $bindable(), month, budget = null, tagId: presetTag = 0, onsaved }: Props = $props();
 
   let tagIds = $state<number[]>([]);
   let amount = $state<number | null>(null);
@@ -38,7 +40,7 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
-      tagIds = budget ? [budget.tagId] : [];
+      tagIds = budget ? [budget.tagId] : presetTag ? [presetTag] : [];
       amount = budget?.amount ?? null;
       accountIds = budget ? [...budget.accountIds] : [];
       everyMonth = true;

@@ -137,3 +137,39 @@ test("bars work from the keyboard and the table view shows the same figures", as
   await expect(table).toContainText("Mercado");
   await expect(table).toContainText("100,00");
 });
+
+test("one-month periods show each tag's limit on its row; the switch and longer periods hide them (UX3-S2)", async ({ page }) => {
+  await setup(page);
+  // A limit of R$ 100 on Casa (spent R$ 150) and R$ 80 on Mercado (spent R$ 100, inside Casa).
+  for (const [tag, digits] of [[/^Casa/, "10000"], ["Mercado", "8000"]] as const) {
+    await page.evaluate(() => (window.location.hash = "/orcamentos"));
+    await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+    await page.getByRole("option", { name: tag }).first().click();
+    await page.getByRole("dialog").getByLabel("Limite do mês").fill(digits);
+    await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  await goTo(page, "Relatórios");
+  await page.getByTestId("report-filters").getByLabel("Período").selectOption("este-mes");
+
+  await expect(bar(page, "Casa")).toHaveAccessibleName(/R\$\s50,00 acima do limite/);
+  await expect(bars(page).getByText(/R\$\s50,00 acima/)).toBeVisible();
+  // The subtag with its own limit shows inside its parent.
+  await expect(bars(page).getByRole("group", { name: /^Mercado:.*R\$\s20,00 acima/ })).toBeVisible();
+  // A tag without a limit offers to define one, which opens the limit dialog with the tag chosen.
+  await bar(page, "Lazer").hover();
+  await page.getByRole("button", { name: "Definir limite para Lazer" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Lazer");
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("spending-limits-switch").getByRole("checkbox").uncheck();
+  await expect(page).toHaveURL(/limites=0/);
+  await expect(bars(page).getByText(/acima/)).toHaveCount(0);
+  await page.getByTestId("spending-limits-switch").getByRole("checkbox").check();
+
+  await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
+  await expect(page.getByTestId("spending-limits-switch")).toContainText("Limites só em um mês");
+  await expect(page.getByTestId("spending-limits-switch").getByRole("checkbox")).toBeDisabled();
+  await expect(bars(page).getByText(/acima/)).toHaveCount(0);
+});

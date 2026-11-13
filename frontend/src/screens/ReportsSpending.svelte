@@ -3,13 +3,18 @@
   // trees (plus "Sem tags"); a click on a bar opens its children, with "Direto em <tag>" for what is
   // tagged on the node itself. The current node, the trees shown and the chart window live in the
   // URL next to the shared filters.
-  import { ReportService } from "$bindings";
+  import { BudgetService, ReportService } from "$bindings";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ExternalLink from "@lucide/svelte/icons/external-link";
-  import BarList from "$lib/charts/BarList.svelte";
   import ChartCard from "$lib/charts/ChartCard.svelte";
   import ColumnChart from "$lib/charts/ColumnChart.svelte";
   import { columnsTable, rankedTable } from "$lib/charts/tables";
+  import { nextIndex } from "$lib/charts/chartData";
+  import type { BudgetProgress } from "$lib/budgets";
+  import { limitsByTag, singleMonth, subLimits, type TagLimit } from "$lib/spendLimits";
+  import Button from "$lib/components/Button.svelte";
+  import SpendRow from "$lib/components/SpendRow.svelte";
+  import BudgetDialog from "./BudgetDialog.svelte";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
@@ -94,9 +99,53 @@
     );
   });
 
+  // Limits (UX3-S2): only for a one-month period, from the budgets in force that month.
+  const month = $derived(singleMonth(filter.from, filter.to));
+  const showLimits = $derived(view.limits && !!month);
+  let limits = $state.raw<Map<number, TagLimit>>(new Map());
+  let limitsLoad = $state(0);
+  $effect(() => {
+    void limitsLoad;
+    const asked = showLimits ? month : null;
+    if (!asked) {
+      limits = new Map();
+      return;
+    }
+    BudgetService.Progress(asked).then(
+      (p) => {
+        if (asked === month) limits = limitsByTag((p as unknown as BudgetProgress).items ?? []);
+      },
+      () => (limits = new Map()),
+    );
+  });
+  let limitOpen = $state(false);
+  let limitTag = $state(0);
+  function defineLimit(tagId: number) {
+    limitTag = tagId;
+    limitOpen = true;
+  }
+
   const info = $derived(treeInfoLookup(tagState.tree));
   const items = $derived(breakdown ? barItems(breakdown, labels, onlyRoots, info) : []);
   const sum = $derived(barsSum(items));
+  const ranked = $derived([...items].sort((a, b) => b.value - a.value));
+  const largest = $derived(Math.max(0, ...ranked.map((i) => i.value)));
+  const listLabel = $derived(node > 0 ? m.reports_spending_bars_title_node({ name: nodeName }) : m.reports_spending_bars_title());
+
+  function setLimits(event: Event & { currentTarget: HTMLInputElement }) {
+    router.replace(pathFor({ limits: event.currentTarget.checked }));
+  }
+
+  let list: HTMLUListElement | undefined = $state();
+  function onListKey(event: KeyboardEvent) {
+    if (!list) return;
+    const rows = Array.from(list.querySelectorAll<HTMLButtonElement>("button.row"));
+    const current = rows.indexOf(document.activeElement as HTMLButtonElement);
+    const target = nextIndex(event.key, current < 0 ? null : current, rows.length);
+    if (target == null) return;
+    event.preventDefault();
+    rows[target]?.focus();
+  }
   const showOverlap = $derived(!!breakdown && treesShown(breakdown, onlyRoots) > 1);
   const stack = $derived(monthly ? stackedData(monthly, labels, { onlyRoots, info }) : { categories: [], series: [] });
   const isEmpty = $derived(!breakdown || (breakdown.count === 0 && items.length === 0));
@@ -183,6 +232,11 @@
       </div>
     {/if}
 
+    <label class="limits-switch" data-testid="spending-limits-switch">
+      <input type="checkbox" checked={showLimits} disabled={!month} onchange={setLimits} />
+      {month ? m.reports_spending_limits() : m.reports_spending_limits_one_month()}
+    </label>
+
     <div class="fp-field months">
       <label class="fp-label" for="spending-months-{uid}">{m.reports_spending_months_label()}</label>
       <div class="fp-control fp-control--sm">
@@ -212,7 +266,35 @@
       emptyText={m.reports_spending_empty_text()}
       onselect={pick}
     >
-      <BarList {items} onselect={(s) => pick(s.key)} ariaLabel={node > 0 ? m.reports_spending_bars_title_node({ name: nodeName }) : m.reports_spending_bars_title()} />
+      <!-- The arrow keys only move focus between the row buttons inside. -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <ul class="spend-list" bind:this={list} aria-label={listLabel} onkeydown={onListKey}>
+        {#each ranked as item (item.key)}
+          {@const tagId = tagIdOfKey(item.key)}
+          {@const limit = showLimits && tagId ? limits.get(tagId) : undefined}
+          {@const subs = showLimits && tagId ? subLimits(tagId, tagState.tree, limits) : []}
+          <li>
+            <SpendRow
+              label={item.label}
+              value={item.value}
+              limit={limit?.planned ?? null}
+              {largest}
+              color={item.color}
+              onselect={() => pick(item.key)}
+              action={showLimits && tagId && !limit ? setLimitAction : undefined}
+              children={subs.length ? subRows : undefined}
+            />
+            {#snippet setLimitAction()}
+              <Button variant="ghost" size="sm" aria-label={m.spend_row_set_limit_label({ tag: item.label })} onclick={() => defineLimit(tagId!)}>{m.spend_row_set_limit()}</Button>
+            {/snippet}
+            {#snippet subRows()}
+              {#each subs as s (s.tag.id)}
+                <SpendRow sub label={s.tag.name} value={s.limit.realized} limit={s.limit.planned} {largest} />
+              {/each}
+            {/snippet}
+          </li>
+        {/each}
+      </ul>
       <footer class="foot">
         <p class="fp-muted hint">{m.reports_spending_hint()}</p>
         <dl class="totals" data-testid="spending-totals">
@@ -254,7 +336,27 @@
   </div>
 </div>
 
+{#if month}
+  <BudgetDialog bind:open={limitOpen} {month} tagId={limitTag} onsaved={() => limitsLoad++} />
+{/if}
+
 <style>
+  .spend-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .limits-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
   .spending {
     display: flex;
     flex-direction: column;

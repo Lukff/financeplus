@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import type { TagNode } from "$bindings";
+import type { BudgetItem } from "./budgets";
+import { limitsByTag, singleMonth, subLimits } from "./spendLimits";
+
+const item = (id: number, tagId: number, planned: number, accountIds: number[] = []): BudgetItem => ({
+  id, tagId, planned, realized: planned / 2, amount: planned, accountIds, month: "", fromDefault: true, remaining: 0, percent: 0, state: "within", forecastAhead: null,
+});
+
+describe("singleMonth", () => {
+  it.each([
+    ["2026-11-01", "2026-11-30", "2026-11"],
+    ["2026-11-01", "2026-11-12", "2026-11"],
+    ["2026-11-02", "2026-11-30", null],
+    ["2026-10-01", "2026-11-30", null],
+  ])("%s..%s", (from, to, want) => expect(singleMonth(from, to)).toBe(want));
+});
+
+describe("limitsByTag", () => {
+  it("prefers the budget over every account", () => {
+    const map = limitsByTag([item(1, 5, 100, [3]), item(2, 5, 200), item(3, 5, 300, [4]), item(4, 6, 50, [1])]);
+    expect(map.get(5)?.planned).toBe(200);
+    expect(map.get(6)?.planned).toBe(50);
+  });
+});
+
+describe("subLimits", () => {
+  const tag = (id: number, children: TagNode[] = []) => ({ id, parentId: 0, name: `t${id}`, children }) as unknown as TagNode;
+  const tree = [tag(1, [tag(2, [tag(3)]), tag(4)]), tag(9)];
+  it("lists descendants with a limit in tree order", () => {
+    const limits = limitsByTag([item(1, 4, 10), item(2, 3, 20), item(3, 1, 99), item(4, 9, 5)]);
+    expect(subLimits(1, tree, limits).map((s) => s.tag.id)).toEqual([3, 4]);
+    expect(subLimits(9, tree, limits)).toEqual([]);
+  });
+});

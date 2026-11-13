@@ -13,15 +13,17 @@ export interface SpendingState {
   trees: number[];
   /** Months of the over-time chart: 0 follows the filter's period; otherwise 6, 12 or 24. */
   months: SpendingMonths;
+  /** "Mostrar limites" (UX3-S2): on by default; `limites=0` in the URL turns it off. */
+  limits: boolean;
 }
 
 export type SpendingMonths = 0 | 6 | 12 | 24;
 export const spendingMonthOptions: readonly SpendingMonths[] = [0, 6, 12, 24];
 
-/** Query keys owned by this tab: node, trees, months. */
-export const spendingKeys = ["no", "arvores", "meses"] as const;
+/** Query keys owned by this tab: node, trees, months, limits. */
+export const spendingKeys = ["no", "arvores", "meses", "limites"] as const;
 
-export const defaultSpendingState: SpendingState = { node: 0, trees: [], months: 0 };
+export const defaultSpendingState: SpendingState = { node: 0, trees: [], months: 0, limits: true };
 
 function ids(value: string | null): number[] {
   const out: number[] = [];
@@ -42,7 +44,7 @@ export function parseSpendingState(path: string): SpendingState {
   const params = queryOf(path);
   const node = ids(params.get("no"))[0] ?? 0;
   const months = spendingMonthOptions.find((o) => o !== 0 && String(o) === params.get("meses")) ?? 0;
-  return { node, trees: ids(params.get("arvores")), months };
+  return { node, trees: ids(params.get("arvores")), months, limits: params.get("limites") !== "0" };
 }
 
 /** The path with the tab's keys replaced by `state` (defaults omitted); other keys keep their order. */
@@ -53,6 +55,7 @@ export function withSpendingState(path: string, state: SpendingState): string {
   if (state.node > 0) params.set("no", String(state.node));
   if (state.trees.length) params.set("arvores", state.trees.join(","));
   if (state.months !== 0) params.set("meses", String(state.months));
+  if (!state.limits) params.set("limites", "0");
   const query = params.toString();
   return query ? `${path.slice(0, cut)}?${query}` : path.slice(0, cut);
 }

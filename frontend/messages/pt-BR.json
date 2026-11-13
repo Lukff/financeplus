@@ -2115,5 +2115,9 @@
   "spend_row_label_plain": "{tag}: {spent}",
   "spend_row_label_within": "{tag}: {spent} de {limit}, {percent}% do limite",
   "spend_row_label_near": "{tag}: {spent} de {limit}, perto do limite, restam {left}",
-  "spend_row_label_over": "{tag}: {spent} de {limit}, {over} acima do limite"
+  "spend_row_label_over": "{tag}: {spent} de {limit}, {over} acima do limite",
+  "reports_spending_limits": "Mostrar limites",
+  "reports_spending_limits_one_month": "Limites só em um mês",
+  "spend_row_set_limit": "+ Definir limite",
+  "spend_row_set_limit_label": "Definir limite para {tag}"
 }

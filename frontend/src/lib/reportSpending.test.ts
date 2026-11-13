@@ -30,25 +30,25 @@ const labels: Labels = { direct: (n) => `Direto em ${n}`, untagged: "Sem tags", 
 
 describe("URL state", () => {
   it("defaults leave the query alone", () => {
-    expect(parseSpendingState("/relatorios")).toEqual({ node: 0, trees: [], months: 0 });
-    expect(withSpendingState("/relatorios", { node: 0, trees: [], months: 0 })).toBe("/relatorios");
-    expect(withSpendingState("/relatorios?periodo=este-mes", { node: 0, trees: [], months: 0 })).toBe("/relatorios?periodo=este-mes");
+    expect(parseSpendingState("/relatorios")).toEqual({ node: 0, trees: [], months: 0, limits: true });
+    expect(withSpendingState("/relatorios", { node: 0, trees: [], months: 0, limits: true })).toBe("/relatorios");
+    expect(withSpendingState("/relatorios?periodo=este-mes", { node: 0, trees: [], months: 0, limits: true })).toBe("/relatorios?periodo=este-mes");
   });
 
   it("writes and reads node, trees and months next to the filter keys", () => {
-    const path = withSpendingState("/relatorios?periodo=6-meses", { node: 3, trees: [1, 4], months: 24 });
+    const path = withSpendingState("/relatorios?periodo=6-meses", { node: 3, trees: [1, 4], months: 24, limits: true });
     expect(path).toBe("/relatorios?periodo=6-meses&no=3&arvores=1%2C4&meses=24");
-    expect(parseSpendingState(path)).toEqual({ node: 3, trees: [1, 4], months: 24 });
+    expect(parseSpendingState(path)).toEqual({ node: 3, trees: [1, 4], months: 24, limits: true });
   });
 
   it("replaces its own keys and keeps the order of the others", () => {
-    const path = withSpendingState("/relatorios?no=3&tags=1&meses=6", { node: 2, trees: [], months: 0 });
+    const path = withSpendingState("/relatorios?no=3&tags=1&meses=6", { node: 2, trees: [], months: 0, limits: true });
     expect(path).toBe("/relatorios?tags=1&no=2");
   });
 
   it("ignores junk", () => {
-    expect(parseSpendingState("/relatorios?no=abc&arvores=1,x,,1,0&meses=7")).toEqual({ node: 0, trees: [1], months: 0 });
-    expect(parseSpendingState("/relatorios?no=-4")).toEqual({ node: 0, trees: [], months: 0 });
+    expect(parseSpendingState("/relatorios?no=abc&arvores=1,x,,1,0&meses=7")).toEqual({ node: 0, trees: [1], months: 0, limits: true });
+    expect(parseSpendingState("/relatorios?no=-4")).toEqual({ node: 0, trees: [], months: 0, limits: true });
   });
 
   it("carries the node over a new filter path", () => {
