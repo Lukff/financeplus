@@ -33,3 +33,11 @@
     {#if count}<span class="fp-count" aria-label={String(count)}>{count}</span>{/if}
   </a>
 {/if}
+
+<style>
+  /* The count is a soft tone in the sidebar: a quiet reminder, not a call for attention. */
+  .fp-count {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+</style>

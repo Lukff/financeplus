@@ -49,3 +49,18 @@ export function chipFor(state: string | undefined | null): SyncChip | null {
 export const SENDABLE_STATES: readonly string[] = ["local_changes", "not_sent"];
 
 export const canSendFrom = (state: string | undefined | null): boolean => !!state && SENDABLE_STATES.includes(state);
+
+export type SyncDotTone = "warning" | "info" | "negative";
+
+/**
+ * The dot on the ledger avatar: shown when the state needs attention (something to send, a version to
+ * receive, a conflict or a problem), never when in sync or when sync is off. Sendable states are the
+ * warning tone; the others keep the tone their chip had.
+ */
+export function syncDotFor(state: string | undefined | null): { tone: SyncDotTone; label: string } | null {
+  const chip = chipFor(state);
+  if (!chip || state === "in_sync") return null;
+  if (canSendFrom(state)) return { tone: "warning", label: chip.label() };
+  const tone = chip.badge.match(/fp-badge--(\w+)/)?.[1];
+  return { tone: tone === "info" || tone === "negative" ? tone : "warning", label: chip.label() };
+}

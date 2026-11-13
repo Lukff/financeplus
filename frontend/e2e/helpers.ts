@@ -179,3 +179,9 @@ export async function openQuickEntry(page: Page, kind: "Gastei" | "Recebi" | "Tr
   await page.keyboard.press(key);
   await expect(page.getByRole("dialog")).toBeVisible();
 }
+
+/** Opens the ledger menu of the sidebar and picks "Trocar de livro" (back to the picker). */
+export async function switchLedger(page: Page) {
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: /^Livro / }).click();
+  await page.getByRole("menuitem", { name: "Trocar de livro" }).click();
+}

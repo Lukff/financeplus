@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openLedger } from "./helpers";
+import { openLedger, switchLedger as openPicker } from "./helpers";
 
 const PASS = "frase de teste 123";
 
@@ -17,7 +17,7 @@ async function synced(page: Page, hook: Record<string, unknown> = { syncedHere: 
   await setMock(page, hook);
 }
 
-const switchLedger = (page: Page) => page.getByRole("button", { name: /Trocar de livro/ }).click();
+const switchLedger = (page: Page) => openPicker(page);
 const quit = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("mock:app-closing")));
 const quits = (page: Page) => page.evaluate(() => (globalThis as { __mockQuits?: number }).__mockQuits ?? 0);
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Enviar as alterações deste livro para a pasta antes de fechar?" });

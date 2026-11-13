@@ -55,30 +55,39 @@ test("Próximas contas merges overdue, scheduled and unknown amounts, and the ol
   await expect(card.getByRole("link", { name: "Ver todos" })).toHaveAttribute("href", "#/agendados");
 });
 
-test("the sync status sits at the sidebar foot, above Organizar and Configurações, with Enviar", async ({ page }) => {
+test("the sync state is a dot on the ledger avatar, the foot has only Organizar and Configurações, and the toggle sits in the top row", async ({ page }) => {
   await openLedger(page);
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await page.evaluate((f) => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = f), "/sync/pessoal");
   await page.getByRole("button", { name: "Escolher a pasta…" }).click();
 
-  const chip = page.getByTestId("sync-chip");
-  await expect(chip).toHaveText("Ainda não enviado");
-  const send = page.getByTestId("sync-send");
-  await expect(send).toHaveText("Enviar");
-  await expect(send).toHaveAttribute("href", "#/sincronizacao");
-
-  const y = async (el: ReturnType<Page["locator"]>) => (await el.boundingBox())!.y;
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
-  const livro = nav.getByRole("button", { name: /^Livro aberto/ });
-  expect(await y(chip)).toBeGreaterThan(await y(livro) + 100);
-  expect(await y(chip)).toBeLessThan(await y(nav.getByRole("link", { name: "Configurações" })));
-  expect(await y(chip)).toBeLessThan(await y(nav.getByRole("link", { name: "Organizar" })));
-
-  // Rail: icon only, with a dot.
-  await page.keyboard.press("Control+b");
-  await expect(chip).toHaveText("");
-  await expect(page.getByTestId("sync-dot")).toBeVisible();
+  const livro = nav.getByRole("button", { name: /^Livro / });
+  const dot = page.getByTestId("ledger-dot");
+  await expect(livro).toHaveAccessibleName("Livro Pessoal · ainda não enviado");
+  await expect(dot).toBeVisible();
+  await expect(dot).toHaveAttribute("data-tone", "warning");
+  // The old chip and its Enviar link are gone from the foot.
+  await expect(page.getByTestId("sync-chip")).toHaveCount(0);
   await expect(page.getByTestId("sync-send")).toHaveCount(0);
+
+  const box = async (el: ReturnType<Page["locator"]>) => (await el.boundingBox())!;
+  const toggle = nav.getByRole("button", { name: "Recolher barra lateral" });
+  // Full form: the toggle is at the right of the ledger row, not at the bottom.
+  expect(Math.abs((await box(toggle)).y + (await box(toggle)).height / 2 - ((await box(livro)).y + (await box(livro)).height / 2))).toBeLessThan(12);
+  expect((await box(toggle)).x).toBeGreaterThan((await box(livro)).x + (await box(livro)).width - 4);
+  expect((await box(toggle)).y).toBeLessThan((await box(nav.getByRole("link", { name: "Início" }))).y);
+
+  // Rail: the avatar keeps its dot and the expand toggle sits right below it.
+  await page.keyboard.press("Control+b");
+  await expect(dot).toBeVisible();
+  const expand = nav.getByRole("button", { name: "Expandir barra lateral" });
+  expect((await box(expand)).y).toBeGreaterThan((await box(livro)).y);
+  expect((await box(expand)).y).toBeLessThan((await box(nav.getByRole("link", { name: "Início" }))).y);
+  await livro.click();
+  await expect(page.getByTestId("ledger-send-now")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
 test("a chart expands into a large dialog with its table, Esc closes and focus returns", async ({ page }) => {

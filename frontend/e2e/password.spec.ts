@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openLedger } from "./helpers";
+import { openLedger, switchLedger as openPicker } from "./helpers";
 
 // The mock data lives in the page, so these tests never reload between steps.
 
 const PW = "senha-forte";
 
 async function switchLedger(page: Page, name = "Pessoal") {
-  await page.getByRole("button", { name: `Livro aberto: ${name}. Trocar de livro` }).click();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: `Livro ${name}` })).toBeVisible();
+  await openPicker(page);
   await expect(page.getByRole("heading", { name: "Qual livro vamos abrir?" })).toBeVisible();
 }
 

@@ -10,6 +10,8 @@ import type { SyncPassphrase, SyncStatus } from "$bindings";
 class SyncStatusStore {
   status = $state.raw<SyncStatus | null>(null);
   vault = $state.raw<SyncPassphrase | null>(null);
+  /** "Enviar agora" of the ledger menu: the sync screen picks it up on open and starts the send like its own button. */
+  sendRequested = $state(false);
   #seq = 0;
 
   /** Forgets everything: called when the open ledger changes. */
@@ -17,6 +19,7 @@ class SyncStatusStore {
     this.#seq++;
     this.status = null;
     this.vault = null;
+    this.sendRequested = false;
   }
 
   /** Reads the status again. A failure (no ledger open, a closing race) just clears it. */

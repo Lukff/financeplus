@@ -671,8 +671,8 @@ Observed by the user in the real window; each needs a design decision first (pro
   the theme, plus a keyboard shortcut listed in the shortcuts dialog.
 **Shipped 12/11/2026:** `mergeUpcoming` (`frontend/src/lib/homeDashboard.ts`) feeds one "Próximas contas" card
 from `HomeService.Upcoming` and `ScheduleService.Due` (overdue first, a count line, up to 5 rows); the
-`SyncChip` sits at the sidebar foot with "Enviar" (to the Sincronização screen, where the passphrase dialog
-lives) and a dot in the rail; every `ChartCard` has "Expandir gráfico" opening a full-size `Dialog` with
+the sync state first sat in a `SyncChip` at the sidebar foot (later replaced by a dot on the ledger avatar and
+the ledger menu, see `technical-decisions.md`); every `ChartCard` has "Expandir gráfico" opening a full-size `Dialog` with
 chart, legend and table (the Início spending card is a `BarList` and has no expand); "Largura do conteúdo"
 in Configurações (`contentWidth.svelte.ts`, `data-width` on `<html>`, per machine) with Ctrl+Shift+L.
 

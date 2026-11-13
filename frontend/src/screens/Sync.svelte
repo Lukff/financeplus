@@ -45,6 +45,14 @@
     void syncStatus.refresh();
   });
 
+  // "Enviar agora" in the ledger menu lands here: once the status is known, send as the button does.
+  $effect(() => {
+    if (syncStatus.sendRequested && status) {
+      syncStatus.sendRequested = false;
+      if (canSend) void act("send");
+    }
+  });
+
   /**
    * Send or receive: straight away when this computer remembers the frase-senha, otherwise (or when the
    * remembered one fails) through the dialog. The choice screen takes over when both sides changed.
