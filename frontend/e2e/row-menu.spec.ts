@@ -26,13 +26,20 @@ const trigger = (page: Page) => page.getByTestId("due-row").first().getByRole("b
 test("a row shows its main action and keeps the rest in a menu", async ({ page }) => {
   await withRent(page);
   const row = page.getByTestId("due-row").first();
+  await row.hover();
   await expect(row.getByRole("button", { name: "Marcar como realizado: Aluguel" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Pular esta: Aluguel" })).toHaveCount(0);
-  // Next to a text button the hidden "⋯" takes no room: the button sits at the row's edge (UX2 rule).
+  // At rest the actions, text button included, take no room and the amount sits at the row's edge; on
+  // hover they appear and the amount moves left (it gives way, it is never covered).
+  const actions = () => row.locator(".fp-row-actions").evaluate((el) => el.getBoundingClientRect().width);
+  const amountRight = () => row.locator(".fp-amount").evaluate((el) => el.getBoundingClientRect().right);
   await page.mouse.move(0, 0);
-  await expect.poll(() => trigger(page).evaluate((el) => (el.closest(".fp-menu") as HTMLElement).getBoundingClientRect().width)).toBe(0);
+  await expect.poll(actions).toBe(0);
+  const restRight = await amountRight();
   await row.hover();
-  await expect.poll(() => trigger(page).evaluate((el) => (el.closest(".fp-menu") as HTMLElement).getBoundingClientRect().width)).toBeGreaterThan(0);
+  await expect.poll(actions).toBeGreaterThan(0);
+  expect(await amountRight()).toBeLessThan(restRight);
+  await expect(row.locator(".fp-amount")).toBeVisible();
   // The menu itself (aria, items, deletion last) is tested in Menu.browser.test.ts.
   await trigger(page).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Mudar só esta", "Pular esta", "Excluir esta"]);

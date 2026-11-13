@@ -51,9 +51,13 @@
     gap: var(--space-2);
     white-space: nowrap;
   }
-  /* Pomar row actions: the icon actions (pencil, "⋯") show on hover and on keyboard focus, never only on hover.
-     Opacity only, so they keep their place (amounts stay in one column) and the Tab order. Text buttons
-     ("Marcar como realizado") are the row's main action and always show. Touch screens have no hover: always shown. */
+  /* Pomar row actions ("Tabelas e densidade", Ações da linha): the row's actions, text button included
+     ("Marcar como realizado"), appear on hover and on keyboard focus, never only on hover. At rest they
+     take no room, so the amount sits at the row's edge; when they appear the amount moves left to make
+     room. The amount is not an action, so it gives way instead of being covered (decided with the user on
+     13/11/2026). max-width keeps them in the Tab order, so focusing one reveals them.
+     The exception stays visible: a primary button ("Definir valor") marks a row that needs something,
+     and its "⋯" alone follows the rule. Touch screens have no hover: everything is shown. */
   .end :global(.fp-iconbtn) {
     opacity: 0;
     transition: opacity var(--duration-fast) ease;
@@ -63,30 +67,18 @@
   .end:has(:global([aria-expanded="true"])) :global(.fp-iconbtn) {
     opacity: 1;
   }
-  /* The same next to a text button ("Marcar como realizado"): the hidden "⋯" takes no room, so the
-     button sits at the row's edge like the amounts; it appears on hover or focus. */
-  .end :global(.fp-row-actions:has(.fp-btn) .fp-menu) {
-    max-width: 0;
-    overflow: hidden;
-    margin-left: calc(-1 * var(--space-1));
-  }
-  .fp-list-row:hover .end :global(.fp-row-actions:has(.fp-btn) .fp-menu),
-  .fp-list-row:focus-within .end :global(.fp-row-actions:has(.fp-btn) .fp-menu),
-  .end:has(:global([aria-expanded="true"])) :global(.fp-row-actions:has(.fp-btn) .fp-menu) {
-    max-width: none;
-    overflow: visible;
-    margin-left: 0;
-  }
-  /* When the actions are only icons, they take no room until shown, so the amounts sit at the row's edge;
-     on hover or focus the amount of that row moves left to make room (max-width keeps them in the Tab order). */
-  .end :global(.fp-row-actions:not(:has(.fp-btn))) {
+  .end :global(.fp-row-actions:not(:has(.fp-btn--primary))),
+  .end :global(.fp-row-actions:has(.fp-btn--primary) .fp-menu) {
     max-width: 0;
     overflow: hidden;
     margin-left: calc(-1 * var(--space-2));
   }
   .fp-list-row:hover .end :global(.fp-row-actions),
   .fp-list-row:focus-within .end :global(.fp-row-actions),
-  .end:has(:global([aria-expanded="true"])) :global(.fp-row-actions) {
+  .end:has(:global([aria-expanded="true"])) :global(.fp-row-actions),
+  .fp-list-row:hover .end :global(.fp-row-actions .fp-menu),
+  .fp-list-row:focus-within .end :global(.fp-row-actions .fp-menu),
+  .end:has(:global([aria-expanded="true"])) :global(.fp-row-actions .fp-menu) {
     max-width: none;
     overflow: visible;
     margin-left: 0;
@@ -95,12 +87,8 @@
     .end :global(.fp-iconbtn) {
       opacity: 1;
     }
-    .end :global(.fp-row-actions:not(:has(.fp-btn))) {
-      max-width: none;
-      overflow: visible;
-      margin-left: 0;
-    }
-    .end :global(.fp-row-actions:has(.fp-btn) .fp-menu) {
+    .end :global(.fp-row-actions),
+    .end :global(.fp-row-actions .fp-menu) {
       max-width: none;
       overflow: visible;
       margin-left: 0;

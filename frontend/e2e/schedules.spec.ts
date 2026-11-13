@@ -102,6 +102,7 @@ test("realizing a forecast posts it with the real amount and removes it from the
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
   const first = page.getByTestId("due-row").first();
+  await first.hover(); // the row's actions appear on hover or focus
   await first.getByRole("button", { name: "Marcar como realizado: Aluguel" }).click();
   const dialog = page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" });
   await expect(dialog.getByLabel("Valor real")).toHaveValue("1.500,00");
@@ -186,6 +187,7 @@ test("pausing removes the coming forecasts after a confirmation, resuming brings
 test("editing asks which dates change, and deleting keeps what was realized", async ({ page }) => {
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
+  await page.getByTestId("due-row").first().hover();
   await page.getByTestId("due-row").first().getByRole("button", { name: "Marcar como realizado: Aluguel" }).click();
   await page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" }).getByRole("button", { name: "Realizar" }).click();
   await expect(page.getByText("Lançamento realizado.")).toBeVisible();
