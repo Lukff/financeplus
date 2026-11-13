@@ -229,8 +229,8 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: var(--space-4);
-    /* Each card is as tall as its content: stretched cards left a block of empty space under the
-       shorter ones and pushed their link to the bottom. */
+    /* Every card has the same height: a longer content scrolls inside its card. */
+    --home-card-height: 420px;
     align-items: start;
   }
   .top,

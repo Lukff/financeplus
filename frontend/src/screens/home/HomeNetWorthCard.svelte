@@ -55,16 +55,20 @@
 {/if}
 
 <style>
+  /* Same height as the other dashboard cards (HomeCard), with the link at the bottom. */
   .wrap {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    height: var(--home-card-height, 420px);
   }
   .wrap > :global(section) {
     flex: 1;
+    min-height: 0;
+    overflow-y: auto;
   }
   .link {
-    margin-top: var(--space-3);
+    margin-top: auto;
     align-self: flex-start;
     display: inline-flex;
     text-decoration: none;
