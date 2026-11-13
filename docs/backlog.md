@@ -6,6 +6,8 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M5, UX1 and UX2 are archived in [`backlog/`](backlog/) (one file each).
 > UX3 (spending and budgets together, 12/11/2026): 5 stories, one spending row with or without a limit.
+> UX4 (layout consistency review, 13/11/2026): map the flows, walk them in the real window, list the
+> findings, propose one design per element; implementation stories after the proposal is approved.
 > Last updated: 13/11/2026
 
 ---
@@ -120,6 +122,68 @@ user checks the three screens in the real window. **Done:** checked by the user 
 
 ---
 
+## UX4: Layout consistency review
+
+UX1 to UX3 fixed the cases that reached the user one at a time; the same kind of slip keeps coming back
+(an element drawn one way on one screen and another way elsewhere, local CSS copies, empty states and
+lists placed by hand). UX4 reviews the whole app along its real flows, lists every inconsistency in one
+place, proposes one design for what needs it and standardizes the elements in the atomic scheme of UX2
+(atoms, molecules, organisms; screens compose, components style). Goal: layout consistency. Requested by
+the user on 13/11/2026. It absorbs **T3** (layout abstractions), whose cases become findings here.
+
+Ground rules: the review runs on a **test livro** with synthetic data (no real statements, names or
+balances in screenshots, notes or commits); screenshots stay in `local/` (git-ignored); the findings and
+the proposal are text in `docs/`. The implementation stories (UX4-S5 onward) are written only after the
+user approves the proposal.
+
+### UX4-S1: Map the main flows
+
+- [ ] A flows document (docs/ux-review, flows): the main flows of the app, each as a short path of screens, dialogs and
+  states (start, steps, end, empty and error states met on the way). At least: first run and the ledger
+  picker (create, unlock, add from a sync folder), Início and Personalizar, quick entry (Gastei / Recebi /
+  Transferi / Comprei no cartão), the register and transaction details, Contas and an account, import
+  (all four doors, review, history), A revisar, tags and rules, Planejar (Orçamento, Agendados, Previstos),
+  cards and statements (Faturas, installments), Relatórios (Gastos, Mês a mês, saved filters),
+  Configurações and preferences, sync (send, receive, both changed).
+- [ ] Each flow lists the screens and components it touches, so the walkthrough covers every screen at
+  least once; screens no flow reaches are listed apart.
+- [ ] Reviewed with the user before the walkthrough.
+
+### UX4-S2: Walk the flows in the real window
+
+- [ ] An agent with desktop control runs each flow of UX4-S1 in the real app (built from `main`), in the
+  light and dark themes and at a wide and a narrow window (below 960 px), with the empty, loaded and
+  error states the flow meets.
+- [ ] On every screen it notes the layout elements: tables, lists and rows, cards, headers and actions,
+  options and menus, dialogs, forms and fields, tabs, badges, amounts, empty states, charts.
+- [ ] Screenshots in `local/ux-review/` (git-ignored); app windows it opened are closed at the end.
+
+### UX4-S3: Findings
+
+- [ ] A findings document (docs/ux-review, findings): one row per finding with an id, screens, what is wrong, the kind
+  (**cross-screen inconsistency**, **Pomar violation** with the rule it breaks, **usability**,
+  **accessibility**, **layout bug**), severity, and the component or pattern it belongs to.
+- [ ] Findings grouped by element (row, card, header, table, empty state, dialog…) so one fix closes
+  many; the T3 cases and the open real-window checks that are layout items are folded in.
+- [ ] Reviewed with the user; what is dropped says why.
+
+### UX4-S4: Proposal
+
+- [ ] A design proposal (canvas or Pomar draft) for the elements that need it: one pattern per element,
+  mapped to atoms, molecules and organisms, with the screens that use each one and the Pomar changes it
+  needs (new or changed components, tokens, rules in `dados.md`, `densidade.md`…).
+- [ ] Inventory of today's components against the proposal: keep, change, merge, new, remove.
+- [ ] Approved by the user; then UX4-S5 onward are written as stories (one element family each,
+  screens migrated with it), plus the layout check of T3 (empty state centered, main list in view) as a
+  test gate.
+
+### UX4 definition of done
+
+Every finding is fixed or dropped with a reason; the Pomar and `lib/components` describe the same
+elements; the user checks the main flows in the real window.
+
+---
+
 ## Technical tasks (not tied to a milestone)
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
@@ -198,7 +262,7 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   **Out of scope for this note:** changing application behavior, inventing a new milestone,
   or blocking M4-S3 / M4-S5.
 
-- **T3: Review the layout abstractions (noted 27/10/2026; later revision, not a milestone).**
+- **T3: Review the layout abstractions (noted 27/10/2026; folded into UX4 on 13/11/2026).**
   Layout mistakes of one kind keep reaching the user's screen. Seen so far: the empty state of
   Agendados, Sugestões and Faturas not centered in its white card (found while validating M4 in
   the real window), because each screen has to remember `fp-card center` and defines its own
