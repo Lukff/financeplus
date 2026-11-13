@@ -1,0 +1,6 @@
+# Reasoned exceptions to the docs checks, one per line: rule | file | value.
+# An entry that matches nothing fails the check, so remove it when its reason goes away.
+
+# The skill shows the archive's header and index line as templates, relative to files it creates.
+links | .claude/skills/archive-milestone/SKILL.md | ../backlog.md
+links | .claude/skills/archive-milestone/SKILL.md | backlog/<file>

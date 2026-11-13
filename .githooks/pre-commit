@@ -1,0 +1,3 @@
+#!/bin/sh
+# Docs consistency on the staged files (T14). Enable with: task hooks
+exec go run ./tools/docscheck pre-commit

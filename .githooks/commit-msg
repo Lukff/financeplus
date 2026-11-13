@@ -1,0 +1,3 @@
+#!/bin/sh
+# Commit message rules of AGENTS.md (T14). Enable with: task hooks
+exec go run ./tools/docscheck commit-msg "$1"

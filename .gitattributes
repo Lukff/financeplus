@@ -1,0 +1,2 @@
+# Git hooks run under sh on every platform: keep LF even with core.autocrlf.
+.githooks/* text eol=lf

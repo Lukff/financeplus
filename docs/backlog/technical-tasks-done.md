@@ -107,6 +107,45 @@
   The customizable shortcuts idea (below) stores its keys in the ledger too.
   **Shipped:** `internal/bookkeeping/preferences.go` (whitelisted keys, validation, `pref.` prefix in `meta`, no counter bump when unchanged), `services/preferences.go` (`PreferenceService.All/Set`), `frontend/src/lib/preferences(.svelte).ts` (store, validation port, one-time migration), mock in `mocks/preferences.ts`. Keys: `theme`, `content_width`, `quick_entry.last_accounts` (JSON by kind), `pay_from.<cardId>`. Errors `preference_unknown` / `preference_invalid`. Not yet: the shortcuts keys (still an idea).
 
+- **T14: Deterministic checks for docs and workflow consistency** (requested 13/11/2026; done
+  13/11/2026). After the docs reorganization of 13/11/2026,
+  keep the structure from drifting with checks that always give the same answer and cost almost
+  nothing to run. No new dependency: a Go test with the standard library (for example
+  `tools/docscheck`), run by `go test ./...` and `task test`, under a second. Living docs are
+  `AGENTS.md`, `docs/technical-decisions.md`, `docs/decisions/*.md` except the changelog, and
+  `docs/backlog.md`; history files (`docs/decisions/changelog.md`, `docs/backlog/*.md`) are exempt
+  from the path checks. Exceptions live in an explicit allowlist that fails when an entry is no
+  longer needed (as the UX2-S5 design guard does). Thresholds start from today's numbers so the
+  check starts green.
+  - **Links:** every relative Markdown link in `docs/`, `AGENTS.md`, the READMEs and
+    `.claude/skills/` resolves to an existing file (template links in the skill allowlisted).
+  - **Paths in text:** `docs/…md` and `internal/…` paths mentioned in the living docs exist.
+  - **Package map:** the `internal/` tree in `AGENTS.md` lists exactly the directories under
+    `internal/`.
+  - **Indexes:** "Completed milestones and tracks" in `backlog.md` matches the files in
+    `docs/backlog/`, and the index of `technical-decisions.md` matches the files in `docs/decisions/`.
+  - **Size budgets:** `AGENTS.md` at most 14 KB, `technical-decisions.md` 25 KB, `backlog.md` 60 KB,
+    each `docs/decisions/*.md` 40 KB; the failure says to archive or split.
+  - **Changelog:** rows in date order; rows dated after 13/11/2026 at most about 600 characters.
+  - **Open checks:** only unchecked items (`- [ ]`); a checked one must leave the list.
+  - **Git hooks** in `.githooks/` (enabled once with `git config core.hooksPath .githooks`):
+    `commit-msg` refuses a message that is not one `type: description` line or that carries a
+    `Co-Authored-By` or other attribution line; `pre-commit` refuses a change to
+    `technical-decisions.md` or `docs/decisions/*.md` without a row in the changelog, and only warns
+    when code under `internal/`, `services/` or `frontend/src/` changes with nothing under `docs/`
+    (internal refactors need no row).
+  - **Decided 13/11/2026:** the Wails import check of T1 joins here (nothing under `internal/` or
+    `services/` imports Wails); the migration hash check is left out.
+  - **Out of scope:** Markdown style linting, spell checking, LLM-based checks, CI (no remote runner
+    yet; the same test and hooks run there later), the rest of T1.
+
+  **Shipped 13/11/2026:** `tools/docscheck` (`rules.go` pure rules with table tests, `repo.go` reading the
+  repository, `allowlist.txt` with the reasoned exceptions) runs in `go test ./...` in about 0.1 s and as
+  `go run ./tools/docscheck check`; `.githooks/commit-msg` and `.githooks/pre-commit` call it, `task hooks`
+  enables them, `.gitattributes` keeps the hooks LF. Rules and hooks are described in
+  `docs/decisions/testing.md` (*Consistency checks*). Added beyond the first scope: the Wails rule also
+  covers `services/`, and `DOCSCHECK_SKIP_CHANGELOG=1` for typo-level decision fixes with the user's OK.
+
 ## Changes without a story
 
 - **24/10/2026, bring back a deleted livro from its sync folder:** choosing a folder whose livro is not on

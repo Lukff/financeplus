@@ -155,6 +155,7 @@ task test:components  # only the Vitest browser-mode component tests (bundled Ch
 task check          # frontend type check (compiles i18n messages first)
 task e2e            # Playwright tests on a mock build served by vite preview (E2E_DEV=1: dev server)
 task design:tokens  # regenerate tokens.css from the design system tokens.json
+task hooks          # once per clone: enable the git hooks (commit message, docs consistency)
 ```
 
 (Update this list as the `Taskfile.yml` evolves.)
@@ -164,7 +165,8 @@ task design:tokens  # regenerate tokens.css from the design system tokens.json
 Single-line messages in semantic format (`type: description`), e.g.
 `feat: add balanced transaction writer`, `fix: correct OFX date parsing`,
 `docs: record sync lock decision`. Usual types: `feat`, `fix`, `docs`, `refactor`, `test`,
-`chore`.
+`chore`. The `commit-msg` and `pre-commit` hooks (`task hooks`) check these rules and the docs; never
+bypass them with `--no-verify`.
 
 **Commit at least once per backlog story** (or requested change), as soon as it is done and its
 checks pass, before starting the next one. Never accumulate several stories in one commit: it

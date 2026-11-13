@@ -48,6 +48,11 @@ tasks:
     cmds:
       - go vet ./...
 
+  hooks:
+    summary: Enables the repository git hooks in .githooks (T14), once per clone - commit message rules and docs consistency
+    cmds:
+      - git config core.hooksPath .githooks
+
   check:
     summary: Type-checks the frontend (svelte-check), after generating the Wails bindings it imports
     cmds:

@@ -443,38 +443,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
     the new one has the statements. Wanted: decide whether to merge them or remove one.
   - **Out of scope:** new report types and the M5 validation itself (the user's).
 
-- **T14: Deterministic checks for docs and workflow consistency** (requested 13/11/2026; to be
-  detailed with acceptance criteria before it starts). After the docs reorganization of 13/11/2026,
-  keep the structure from drifting with checks that always give the same answer and cost almost
-  nothing to run. No new dependency: a Go test with the standard library (for example
-  `tools/docscheck`), run by `go test ./...` and `task test`, under a second. Living docs are
-  `AGENTS.md`, `docs/technical-decisions.md`, `docs/decisions/*.md` except the changelog, and
-  `docs/backlog.md`; history files (`docs/decisions/changelog.md`, `docs/backlog/*.md`) are exempt
-  from the path checks. Exceptions live in an explicit allowlist that fails when an entry is no
-  longer needed (as the UX2-S5 design guard does). Thresholds start from today's numbers so the
-  check starts green.
-  - **Links:** every relative Markdown link in `docs/`, `AGENTS.md`, the READMEs and
-    `.claude/skills/` resolves to an existing file (template links in the skill allowlisted).
-  - **Paths in text:** `docs/…md` and `internal/…` paths mentioned in the living docs exist.
-  - **Package map:** the `internal/` tree in `AGENTS.md` lists exactly the directories under
-    `internal/`.
-  - **Indexes:** "Completed milestones and tracks" in `backlog.md` matches the files in
-    `docs/backlog/`, and the index of `technical-decisions.md` matches the files in `docs/decisions/`.
-  - **Size budgets:** `AGENTS.md` at most 14 KB, `technical-decisions.md` 25 KB, `backlog.md` 60 KB,
-    each `docs/decisions/*.md` 40 KB; the failure says to archive or split.
-  - **Changelog:** rows in date order; rows dated after 13/11/2026 at most about 600 characters.
-  - **Open checks:** only unchecked items (`- [ ]`); a checked one must leave the list.
-  - **Git hooks** in `.githooks/` (enabled once with `git config core.hooksPath .githooks`):
-    `commit-msg` refuses a message that is not one `type: description` line or that carries a
-    `Co-Authored-By` or other attribution line; `pre-commit` refuses a change to
-    `technical-decisions.md` or `docs/decisions/*.md` without a row in the changelog, and only warns
-    when code under `internal/`, `services/` or `frontend/src/` changes with nothing under `docs/`
-    (internal refactors need no row).
-  - **To decide when detailing:** whether two cheap code invariants from T1 join here (nothing under
-    `internal/` imports Wails; an applied migration never changes, through a file of hashes).
-  - **Out of scope:** Markdown style linting, spell checking, LLM-based checks, CI (no remote runner
-    yet; the same test and hooks run there later), the rest of T1.
-
 ---
 
 ## Ideas (not committed)

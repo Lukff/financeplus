@@ -52,3 +52,29 @@
   config): recording a trace for every test writes thousands of small artifact files under
   `frontend/test-results/`, which made the run noticeably slower; `PW_TRACE=retain-on-failure`
   turns it back on when a failure needs debugging.
+
+### Consistency checks *(Decided 13/11/2026, T14)*
+
+- `tools/docscheck` (Go, standard library only) holds deterministic rules for the docs and the
+  workflow. `go test ./...` runs them on the repository (`TestRepository`, well under a second), so
+  `task test` fails when the docs drift; each rule has table tests with a failing case.
+- **Docs rules:** relative Markdown links resolve; `docs/`, `internal/`, `services/` and `frontend/`
+  paths named in backticks in the living docs (`AGENTS.md`, `technical-decisions.md`,
+  `docs/decisions/*.md` except the changelog, `backlog.md`) exist; the `internal/` map in `AGENTS.md`
+  equals the directories under `internal/`; every file in `docs/backlog/` is linked from
+  `backlog.md` and every file in `docs/decisions/` from `technical-decisions.md`; size budgets
+  (`AGENTS.md` 14 KB, `technical-decisions.md` 25 KB, `backlog.md` 60 KB, each area file 40 KB;
+  over budget means archive or split); changelog rows in date order and, from 14/11/2026, at most
+  600 characters; *Open checks* holds only unchecked items. History files are exempt from the path
+  rule. Reasoned exceptions live in `tools/docscheck/allowlist.txt`; an entry that matches nothing
+  fails.
+- **Code layout:** nothing under `internal/` or `services/` imports Wails (thin-layer principle).
+  Migration hashes were left out on purpose (13/11/2026).
+- **Git hooks** in `.githooks/` (LF through `.gitattributes`), enabled once per clone with
+  `task hooks` (`core.hooksPath`): `commit-msg` refuses a message that is not one
+  `type: description` line or carries an attribution line; `pre-commit` refuses a change to
+  `technical-decisions.md` or `docs/decisions/*.md` without a changelog row, warns (does not refuse)
+  when code changes with nothing under `docs/` (tests excluded), then runs the docs rules. Each hook
+  is `go run ./tools/docscheck <hook>`, about a second with the build cache.
+  `DOCSCHECK_SKIP_CHANGELOG=1` lets a typo-level decisions fix through without a row, only with the
+  user's agreement; hooks are never skipped with `--no-verify`.
