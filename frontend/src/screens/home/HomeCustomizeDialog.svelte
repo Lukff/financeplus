@@ -43,7 +43,6 @@
   });
 
   const titles: Record<HomeCardId, () => string> = {
-    budget: m.home_dash_card_budget,
     spending: m.home_dash_card_spending,
     networth: m.home_dash_card_networth,
     upcoming: m.home_dash_card_upcoming,

@@ -7,10 +7,12 @@ import { statementsPath } from "./cards";
 import { reportsPath, defaultFilter, withPeriod } from "./reportFilter";
 import { netWorthPath } from "./netWorth";
 import { cashFlowPath } from "./cashFlow";
-import type { BudgetItem } from "./budgets";
 
 /** The dashboard cards, in the default order. The fixed blocks of the Home are not part of it. */
-export const HOME_CARDS = ["budget", "spending", "networth", "upcoming", "cashflow"] as const;
+export const HOME_CARDS = ["spending", "networth", "upcoming", "cashflow"] as const;
+
+/** Ids of cards merged into another (UX3-S4): the old "budget" card is now part of "spending". */
+const RETIRED: Record<string, HomeCardId> = { budget: "spending" };
 export type HomeCardId = (typeof HOME_CARDS)[number];
 
 /** More ids than this is refused by Go (home_layout_invalid). */
@@ -20,10 +22,13 @@ export const defaultLayout = (): HomeCardId[] => [...HOME_CARDS];
 
 const isCard = (id: unknown): id is HomeCardId => typeof id === "string" && (HOME_CARDS as readonly string[]).includes(id);
 
-/** Keeps the known ids, drops unknown and repeated ones, keeps the order. */
+/** Keeps the known ids (a retired id becomes its replacement), drops unknown and repeated ones, keeps the order. */
 export function cleanLayout(ids: readonly unknown[]): HomeCardId[] {
   const out: HomeCardId[] = [];
-  for (const id of ids) if (isCard(id) && !out.includes(id)) out.push(id);
+  for (const raw of ids) {
+    const id = typeof raw === "string" && RETIRED[raw] ? RETIRED[raw] : raw;
+    if (isCard(id) && !out.includes(id)) out.push(id);
+  }
   return out;
 }
 
@@ -69,26 +74,6 @@ export function moveRow(rows: readonly CustomizeRow[], id: HomeCardId, delta: -1
   const next = [...rows];
   [next[from], next[to]] = [next[to], next[from]];
   return next;
-}
-
-// --- budget card ------------------------------------------------------------------------------
-
-export interface BudgetCounts {
-  within: number;
-  near: number;
-  over: number;
-  total: number;
-}
-
-export function budgetCounts(items: readonly Pick<BudgetItem, "state">[]): BudgetCounts {
-  const counts: BudgetCounts = { within: 0, near: 0, over: 0, total: items.length };
-  for (const item of items) counts[item.state]++;
-  return counts;
-}
-
-/** The `n` budgets that used the most of their limit (highest percent first, then the larger spend). */
-export function mostUsed<T extends Pick<BudgetItem, "percent" | "realized" | "id">>(items: readonly T[], n = 3): T[] {
-  return [...items].sort((a, b) => b.percent - a.percent || b.realized - a.realized || a.id - b.id).slice(0, n);
 }
 
 // --- ranges and links -------------------------------------------------------------------------

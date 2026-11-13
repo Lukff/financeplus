@@ -22,9 +22,13 @@ const MaxHomeLayoutIDs = 32
 var ErrHomeLayoutInvalid = errs.New("home_layout_invalid")
 
 // HomeCards are the dashboard cards the user can turn on, off and reorder, in the default order.
-// The fixed blocks of the Home (net worth, the month, the accounts, "Sem tags", quick entry) are
-// not part of the layout.
-var HomeCards = []string{"budget", "spending", "networth", "upcoming", "cashflow"}
+// The fixed blocks of the Home are not part of the layout. "spending" is the one "Gastos do mês"
+// card with the limits (UX3-S4), which replaced the old "budget" card.
+var HomeCards = []string{"spending", "networth", "upcoming", "cashflow"}
+
+// retiredHomeCards maps ids of cards that were merged into another one: a stored layout with the
+// old id gets the new card in the first of their places.
+var retiredHomeCards = map[string]string{"budget": "spending"}
 
 // DefaultHomeLayout is what the Home shows when no layout was stored: every card, default order.
 func DefaultHomeLayout() []string { return slices.Clone(HomeCards) }
@@ -34,10 +38,14 @@ type storedHomeLayout struct {
 	Cards []string `json:"cards"`
 }
 
-// cleanHomeLayout keeps the known ids, drops the unknown ones and repeated ones, and keeps order.
+// cleanHomeLayout keeps the known ids (a retired id becomes its replacement), drops the unknown
+// ones and repeated ones, and keeps order.
 func cleanHomeLayout(ids []string) []string {
 	out := make([]string, 0, len(ids))
 	for _, id := range ids {
+		if next, ok := retiredHomeCards[id]; ok {
+			id = next
+		}
 		if slices.Contains(HomeCards, id) && !slices.Contains(out, id) {
 			out = append(out, id)
 		}

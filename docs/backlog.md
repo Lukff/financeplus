@@ -799,10 +799,10 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
 
 ### UX3-S4: Início has one "Gastos do mês" card
 
-- [ ] One card replaces "Orçamento" and "Gastos do mês": the month total, a summary ("1 limite estourado ·
+- [x] One card replaces "Orçamento" and "Gastos do mês": the month total, a summary ("1 limite estourado ·
   1 perto"), tags with a limit first (over, near, within), then a divider and the largest tags without a
   limit, and "Ver gastos" to Relatórios › Gastos.
-- [ ] Saved Início layouts that had either old card get the new one in the first of their places
+- [x] Saved Início layouts that had either old card get the new one in the first of their places
   (`HomeLayout` migration), and Personalizar lists only the new card.
 
 ### UX3-S5: Planejar › Orçamento is configuration only

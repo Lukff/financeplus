@@ -4,6 +4,7 @@
 import type { TagNode } from "$bindings";
 import type { BudgetItem } from "./budgets";
 import { findTag } from "./tags";
+import { spendStatus } from "./spendRow";
 
 /** "YYYY-MM" when `from`..`to` is one calendar month (from its first day, up to any day of it), else null. */
 export function singleMonth(from: string, to: string): string | null {
@@ -44,4 +45,39 @@ export function subLimits(parentId: number, tree: readonly TagNode[], limits: Re
   };
   walk(findTag(tree, parentId)?.children);
   return out;
+}
+
+export interface HomeSpendRow {
+  key: string;
+  label: string;
+  value: number;
+  limit: number | null;
+  color?: string;
+}
+
+/**
+ * The rows of the Início card (UX3-S4): every tag with a limit (over, near, within, using the
+ * budget's own realized amount), then the largest top-level tags without a limit (`top` at most).
+ * `bars` are the top-level rows of SpendingByTag (keys `tag:<id>`); other keys are left out.
+ */
+export function homeSpending(
+  bars: readonly { key: string; label: string; value: number; color?: string }[],
+  limits: ReadonlyMap<number, TagLimit>,
+  nameOf: (tagId: number) => string,
+  colorOf: (tagId: number) => string | undefined,
+  top = 4,
+): { limited: HomeSpendRow[]; plain: HomeSpendRow[] } {
+  const rank = (r: HomeSpendRow) => {
+    const s = spendStatus(r.value, r.limit, 0).state;
+    return s === "over" ? 0 : s === "near" ? 1 : 2;
+  };
+  const limited = [...limits.values()]
+    .map((l) => ({ key: `tag:${l.tagId}`, label: nameOf(l.tagId), value: l.realized, limit: l.planned, color: colorOf(l.tagId) }))
+    .sort((a, b) => rank(a) - rank(b) || b.value / b.limit - a.value / a.limit || a.label.localeCompare(b.label, "pt-BR"));
+  const plain = bars
+    .filter((b) => b.key.startsWith("tag:") && !limits.has(Number(b.key.slice(4))) && b.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, top)
+    .map((b) => ({ key: b.key, label: b.label, value: b.value, limit: null, color: b.color }));
+  return { limited, plain };
 }

@@ -26,9 +26,10 @@ func TestHomeLayoutDefaultSetGet(t *testing.T) {
 		in   []string
 		want []string
 	}{
-		{"reorder and hide", []string{"cashflow", "budget"}, []string{"cashflow", "budget"}},
+		{"reorder and hide", []string{"cashflow", "upcoming"}, []string{"cashflow", "upcoming"}},
 		{"unknown ids dropped", []string{"nope", "spending", "", "networth"}, []string{"spending", "networth"}},
-		{"duplicates dropped", []string{"budget", "budget", "upcoming", "budget"}, []string{"budget", "upcoming"}},
+		{"duplicates dropped", []string{"upcoming", "upcoming", "networth", "upcoming"}, []string{"upcoming", "networth"}},
+		{"the retired budget card becomes spending, in its first place", []string{"networth", "budget", "upcoming", "spending"}, []string{"networth", "spending", "upcoming"}},
 		{"everything off is valid", []string{}, []string{}},
 		{"nil is everything off", nil, []string{}},
 	}
@@ -46,6 +47,18 @@ func TestHomeLayoutDefaultSetGet(t *testing.T) {
 	}
 }
 
+func TestHomeLayoutStoredBeforeUX3(t *testing.T) {
+	ctx := context.Background()
+	f := newSchedFixture(t)
+	if err := db.SetMeta(ctx, f.conn, bookkeeping.MetaHomeLayout, `{"cards":["upcoming","budget","spending","cashflow"]}`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := bookkeeping.HomeLayout(ctx, f.conn)
+	if err != nil || !slices.Equal(got, []string{"upcoming", "spending", "cashflow"}) {
+		t.Errorf("old layout = %v, %v", got, err)
+	}
+}
+
 func TestSetHomeLayoutCounter(t *testing.T) {
 	ctx := context.Background()
 	f := newSchedFixture(t)
@@ -59,14 +72,14 @@ func TestSetHomeLayoutCounter(t *testing.T) {
 		t.Errorf("unchanged set bumped the counter: %d -> %d", start, f.counter())
 	}
 
-	if _, err := bookkeeping.SetHomeLayout(ctx, f.conn, []string{"spending", "budget"}); err != nil {
+	if _, err := bookkeeping.SetHomeLayout(ctx, f.conn, []string{"spending", "upcoming"}); err != nil {
 		t.Fatal(err)
 	}
 	if f.counter() != start+1 {
 		t.Errorf("changed set: counter %d, want %d", f.counter(), start+1)
 	}
 	// Same layout, even sent with noise that cleans to it: no write.
-	if _, err := bookkeeping.SetHomeLayout(ctx, f.conn, []string{"spending", "x", "budget", "spending"}); err != nil {
+	if _, err := bookkeeping.SetHomeLayout(ctx, f.conn, []string{"spending", "x", "upcoming", "spending", "budget"}); err != nil {
 		t.Fatal(err)
 	}
 	if f.counter() != start+1 {
@@ -105,7 +118,7 @@ func TestHomeLayoutCorruptMetaFallsBackToDefault(t *testing.T) {
 func TestHomeLayoutTravelsWithASnapshot(t *testing.T) {
 	ctx := context.Background()
 	f := newSchedFixture(t)
-	if _, err := bookkeeping.SetHomeLayout(ctx, f.conn, []string{"networth", "budget"}); err != nil {
+	if _, err := bookkeeping.SetHomeLayout(ctx, f.conn, []string{"networth", "upcoming"}); err != nil {
 		t.Fatal(err)
 	}
 	dest := filepath.Join(t.TempDir(), "copy.db")
@@ -118,7 +131,7 @@ func TestHomeLayoutTravelsWithASnapshot(t *testing.T) {
 	}
 	defer copyConn.Close()
 	got, err := bookkeeping.HomeLayout(ctx, copyConn)
-	if err != nil || !slices.Equal(got, []string{"networth", "budget"}) {
+	if err != nil || !slices.Equal(got, []string{"networth", "upcoming"}) {
 		t.Errorf("copy layout = %v, %v", got, err)
 	}
 }

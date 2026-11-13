@@ -1,29 +1,41 @@
 <script lang="ts">
-  // "Gastos do mês" on the Home: the groups (top-level tags) that weigh the most this month, as
-  // ranked bars, with a link to Relatórios > Gastos.
+  // "Gastos do mês" on the Home (UX3-S4): the month total, how many limits are over or near, the
+  // tags with a limit first (over, near, within), then the largest tags without one, and a link to
+  // Relatórios › Gastos. One card in place of the old "Orçamento" and "Gastos do mês".
   import ChartColumn from "@lucide/svelte/icons/chart-column";
-  import { ReportService } from "$bindings";
-  import BarList from "$lib/charts/BarList.svelte";
+  import { BudgetService, ReportService } from "$bindings";
+  import type { BudgetProgress } from "$lib/budgets";
   import { CardLoader } from "$lib/cardLoader.svelte";
+  import { tagSlotColor } from "$lib/charts/chartColors";
   import { formatMonthLong } from "$lib/format";
   import { spendingLink, spendingWindow } from "$lib/homeDashboard";
   import { todayISO } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
-  import { tagState } from "$lib/tags.svelte";
-  import { treeInfoLookup } from "$lib/tags";
   import { quickEntry } from "$lib/quickEntry.svelte";
-  import { barItems, treesShown, type Labels, type TagBreakdownData } from "$lib/reportSpending";
+  import { barItems, type Labels, type TagBreakdownData } from "$lib/reportSpending";
+  import { homeSpending, limitsByTag } from "$lib/spendLimits";
+  import { attentionCounts, spendStatus } from "$lib/spendRow";
+  import { findTag, treeInfoLookup } from "$lib/tags";
+  import { tagState } from "$lib/tags.svelte";
+  import Amount from "$lib/components/Amount.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import SpendRow from "$lib/components/SpendRow.svelte";
   import HomeCard from "./HomeCard.svelte";
 
   const today = todayISO();
-  const TOP = 5;
-  const loader = new CardLoader<TagBreakdownData>();
+  const month = today.slice(0, 7);
+  const loader = new CardLoader<{ breakdown: TagBreakdownData; progress: BudgetProgress }>();
 
   $effect(() => {
     void quickEntry.saved;
     if (!tagState.loaded) tagState.refresh().catch(() => {});
-    loader.run(async () => (await ReportService.SpendingByTag(spendingWindow(today), "expense", 0)) as unknown as TagBreakdownData);
+    loader.run(async () => {
+      const [breakdown, progress] = await Promise.all([
+        ReportService.SpendingByTag(spendingWindow(today), "expense", 0),
+        BudgetService.Progress(month),
+      ]);
+      return { breakdown: breakdown as unknown as TagBreakdownData, progress: progress as unknown as BudgetProgress };
+    });
   });
 
   const labels: Labels = {
@@ -34,8 +46,20 @@
   };
 
   const info = $derived(treeInfoLookup(tagState.tree));
-  const items = $derived(loader.data ? [...barItems(loader.data, labels, undefined, info)].sort((a, b) => b.value - a.value).slice(0, TOP) : []);
-  const showOverlap = $derived(!!loader.data && treesShown(loader.data) > 1);
+  const bars = $derived(loader.data ? barItems(loader.data.breakdown, labels, undefined, info) : []);
+  const limits = $derived(limitsByTag(loader.data?.progress.items ?? []));
+  const rows = $derived(
+    homeSpending(
+      bars,
+      limits,
+      (id) => findTag(tagState.tree, id)?.name ?? "",
+      (id) => tagSlotColor(info(id)?.slot),
+    ),
+  );
+  const largest = $derived(Math.max(0, ...rows.plain.map((r) => r.value)));
+  const counts = $derived(attentionCounts(rows.limited.map((r) => ({ status: spendStatus(r.value, r.limit, 0) }))));
+  const total = $derived(loader.data?.breakdown.total ?? 0);
+  const empty = $derived(rows.limited.length === 0 && rows.plain.length === 0);
 </script>
 
 <HomeCard
@@ -43,21 +67,69 @@
   testid="home-card-spending"
   loading={loader.loading}
   error={loader.error}
-  linkHref={items.length ? spendingLink(today) : undefined}
+  linkHref={empty ? undefined : spendingLink(today)}
   linkLabel={m.home_dash_spending_link()}
 >
-  {#if items.length === 0}
+  {#if empty}
     <EmptyState icon={ChartColumn} tone="neutral" title={m.home_dash_spending_empty_title()} text={m.home_dash_spending_empty_text()} />
   {:else}
-    <span class="fp-card-label">{formatMonthLong(`${today.slice(0, 7)}-01`)}</span>
-    <BarList {items} total={loader.data?.total} ariaLabel={m.home_dash_card_spending()} />
-    {#if showOverlap}<p class="fp-muted note">{m.reports_spending_overlap()}</p>{/if}
+    <span class="fp-card-label">{m.home_dash_spending_month({ month: formatMonthLong(`${month}-01`) })}</span>
+    <p class="summary" data-testid="home-spending-summary">
+      <Amount value={total} class="total" aria-label={m.home_dash_spending_total()} />
+      {#if counts.over}<span class="over">{counts.over === 1 ? m.home_dash_spending_over_one() : m.home_dash_spending_over_many({ count: String(counts.over) })}</span>{/if}
+      {#if counts.near}<span class="near">{counts.over ? "· " : ""}{m.home_dash_spending_near({ count: String(counts.near) })}</span>{/if}
+    </p>
+    {#if rows.limited.length}
+      <ul class="rows" aria-label={m.home_dash_spending_limited()}>
+        {#each rows.limited as r (r.key)}
+          <li><SpendRow label={r.label} value={r.value} limit={r.limit} {largest} color={r.color} testid="home-spend-row" /></li>
+        {/each}
+      </ul>
+    {/if}
+    {#if rows.limited.length && rows.plain.length}<hr class="divider" />{/if}
+    {#if rows.plain.length}
+      <ul class="rows" aria-label={m.home_dash_spending_others()}>
+        {#each rows.plain as r (r.key)}
+          <li><SpendRow label={r.label} value={r.value} {largest} color={r.color} testid="home-spend-row" /></li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
 </HomeCard>
 
 <style>
-  .note {
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px var(--space-2);
     margin: 0;
     font-size: 12px;
+    font-weight: 700;
+  }
+  .summary :global(.total) {
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 800;
+  }
+  .over {
+    color: var(--negative);
+  }
+  .near {
+    color: var(--warning);
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .divider {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--border-subtle, var(--surface-sunken));
   }
 </style>

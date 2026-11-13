@@ -22,7 +22,6 @@
   import CardHeader from "$lib/components/CardHeader.svelte";
   import Metric from "$lib/components/Metric.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import HomeBudgetCard from "./home/HomeBudgetCard.svelte";
   import HomeCashCard from "./home/HomeCashCard.svelte";
   import HomeCustomizeDialog from "./home/HomeCustomizeDialog.svelte";
   import HomeNetWorthCard from "./home/HomeNetWorthCard.svelte";
@@ -173,8 +172,7 @@
       {#if layout.length > 0}
         <div class="dash-grid">
           {#each layout as id (id)}
-            {#if id === "budget"}<HomeBudgetCard />
-            {:else if id === "spending"}<HomeSpendingCard />
+            {#if id === "spending"}<HomeSpendingCard />
             {:else if id === "networth"}<HomeNetWorthCard />
             {:else if id === "upcoming"}<HomeUpcomingCard />
             {:else if id === "cashflow"}<HomeCashCard />

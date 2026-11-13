@@ -14,7 +14,6 @@ const allowlist: Record<string, { max: number; reason: string }> = {
   "Accounts.svelte": { max: 1, reason: "group header row (fp-acc-group), not a data row" },
   "DevComponents.svelte": { max: 1, reason: "component gallery shows the raw class next to the atom" },
   "Home.svelte": { max: 2, reason: "net-worth account list: link row with fp-acc, not a ListRow" },
-  "home/HomeBudgetCard.svelte": { max: 3, reason: "badges are <li> items of a counts list" },
   "ImportFlow.svelte": { max: 4, reason: "amount tones (fn strings), signed amounts without symbol in grid and summary" },
   "ReconcileDialog.svelte": { max: 1, reason: "candidate amount without symbol and with sign" },
   "Register.svelte": { max: 2, reason: "register grid cells: signed amounts without symbol, tone from amountToneClass" },

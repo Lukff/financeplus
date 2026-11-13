@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   HOME_CARDS,
   canMoveRow,
-  budgetCounts,
   cashWarning,
   cleanLayout,
   defaultLayout,
   layoutFromRows,
   monthStartBack,
-  mostUsed,
   moveRow,
   netWorthWindow,
   rowsFromLayout,
@@ -22,8 +20,12 @@ import {
 
 describe("cleanLayout", () => {
   it("keeps known ids in order and drops unknown and repeated ones", () => {
-    expect(cleanLayout(["spending", "nope", "budget", "spending", 3, ""])).toEqual(["spending", "budget"]);
+    expect(cleanLayout(["spending", "nope", "upcoming", "spending", 3, ""])).toEqual(["spending", "upcoming"]);
     expect(cleanLayout([])).toEqual([]);
+  });
+  it("the retired budget card becomes the spending card, in the first of their places (UX3-S4)", () => {
+    expect(cleanLayout(["networth", "budget", "upcoming", "spending"])).toEqual(["networth", "spending", "upcoming"]);
+    expect(cleanLayout(["budget"])).toEqual(["spending"]);
   });
   it("default layout is every card, as a copy", () => {
     const a = defaultLayout();
@@ -34,50 +36,32 @@ describe("cleanLayout", () => {
 
 describe("customize rows", () => {
   it("lists the visible cards first, then the hidden ones in default order", () => {
-    const rows = rowsFromLayout(["cashflow", "budget"]);
-    expect(rows.map((r) => `${r.id}:${r.visible}`)).toEqual(["cashflow:true", "budget:true", "spending:false", "networth:false", "upcoming:false"]);
-    expect(layoutFromRows(rows)).toEqual(["cashflow", "budget"]);
+    const rows = rowsFromLayout(["cashflow", "upcoming"]);
+    expect(rows.map((r) => `${r.id}:${r.visible}`)).toEqual(["cashflow:true", "upcoming:true", "spending:false", "networth:false"]);
+    expect(layoutFromRows(rows)).toEqual(["cashflow", "upcoming"]);
   });
   it("toggles and moves rows, and stays put at the ends", () => {
     let rows = rowsFromLayout(defaultLayout());
-    rows = toggleRow(rows, "spending");
-    expect(layoutFromRows(rows)).toEqual(["budget", "networth", "upcoming", "cashflow"]);
+    rows = toggleRow(rows, "networth");
+    expect(layoutFromRows(rows)).toEqual(["spending", "upcoming", "cashflow"]);
     rows = moveRow(rows, "cashflow", -1);
-    expect(rows.map((r) => r.id)).toEqual(["budget", "spending", "networth", "cashflow", "upcoming"]);
-    expect(moveRow(rows, "budget", -1).map((r) => r.id)).toEqual(rows.map((r) => r.id));
+    expect(rows.map((r) => r.id)).toEqual(["spending", "networth", "cashflow", "upcoming"]);
+    expect(moveRow(rows, "spending", -1).map((r) => r.id)).toEqual(rows.map((r) => r.id));
     expect(moveRow(rows, "upcoming", 1).map((r) => r.id)).toEqual(rows.map((r) => r.id));
   });
   it("moves past hidden rows instead of swapping with them", () => {
-    const rows = toggleRow(rowsFromLayout(defaultLayout()), "spending");
-    expect(canMoveRow(rows, "networth", -1)).toBe(true);
-    expect(moveRow(rows, "networth", -1).map((r) => r.id)).toEqual(["networth", "spending", "budget", "upcoming", "cashflow"]);
+    const rows = toggleRow(rowsFromLayout(defaultLayout()), "networth");
+    expect(canMoveRow(rows, "upcoming", -1)).toBe(true);
+    expect(moveRow(rows, "upcoming", -1).map((r) => r.id)).toEqual(["upcoming", "networth", "spending", "cashflow"]);
+    expect(canMoveRow(rows, "networth", -1)).toBe(false);
+    expect(canMoveRow(rows, "networth", 1)).toBe(false);
     expect(canMoveRow(rows, "spending", -1)).toBe(false);
-    expect(canMoveRow(rows, "spending", 1)).toBe(false);
-    expect(canMoveRow(rows, "budget", -1)).toBe(false);
     expect(canMoveRow(rows, "cashflow", 1)).toBe(false);
   });
   it("turning everything off gives an empty layout", () => {
     let rows = rowsFromLayout(defaultLayout());
     for (const id of HOME_CARDS) rows = toggleRow(rows, id);
     expect(layoutFromRows(rows)).toEqual([]);
-  });
-});
-
-describe("budget card", () => {
-  it("counts by state", () => {
-    expect(budgetCounts([{ state: "within" }, { state: "over" }, { state: "over" }, { state: "near" }])).toEqual({ within: 1, near: 1, over: 2, total: 4 });
-    expect(budgetCounts([])).toEqual({ within: 0, near: 0, over: 0, total: 0 });
-  });
-  it("picks the three that used the most of their limit", () => {
-    const items = [
-      { id: 1, percent: 40, realized: 400 },
-      { id: 2, percent: 120, realized: 1200 },
-      { id: 3, percent: 90, realized: 900 },
-      { id: 4, percent: 90, realized: 9000 },
-      { id: 5, percent: 10, realized: 10 },
-    ];
-    expect(mostUsed(items).map((i) => i.id)).toEqual([2, 4, 3]);
-    expect(mostUsed(items, 1)).toHaveLength(1);
   });
 });
 

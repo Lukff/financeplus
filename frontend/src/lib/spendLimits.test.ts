@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
 import type { BudgetItem } from "./budgets";
-import { limitsByTag, singleMonth, subLimits } from "./spendLimits";
+import { homeSpending, limitsByTag, singleMonth, subLimits } from "./spendLimits";
 
 const item = (id: number, tagId: number, planned: number, accountIds: number[] = []): BudgetItem => ({
   id, tagId, planned, realized: planned / 2, amount: planned, accountIds, month: "", fromDefault: true, remaining: 0, percent: 0, state: "within", forecastAhead: null,
@@ -31,5 +31,22 @@ describe("subLimits", () => {
     const limits = limitsByTag([item(1, 4, 10), item(2, 3, 20), item(3, 1, 99), item(4, 9, 5)]);
     expect(subLimits(1, tree, limits).map((s) => s.tag.id)).toEqual([3, 4]);
     expect(subLimits(9, tree, limits)).toEqual([]);
+  });
+});
+
+describe("homeSpending", () => {
+  const withRealized = (id: number, tagId: number, planned: number, realized: number) => ({ ...item(id, tagId, planned), realized });
+  it("lists limited tags by attention, then the largest top-level tags without a limit", () => {
+    const limits = limitsByTag([withRealized(1, 1, 1000, 500), withRealized(2, 2, 1000, 1200), withRealized(3, 3, 1000, 900)]);
+    const bars = [
+      { key: "tag:1", label: "A", value: 500 },
+      { key: "tag:4", label: "D", value: 100 },
+      { key: "tag:5", label: "E", value: 300 },
+      { key: "untagged", label: "Sem tags", value: 999 },
+      { key: "tag:6", label: "F", value: 0 },
+    ];
+    const got = homeSpending(bars, limits, (id) => `t${id}`, () => undefined, 1);
+    expect(got.limited.map((r) => r.label)).toEqual(["t2", "t3", "t1"]);
+    expect(got.plain.map((r) => r.label)).toEqual(["E"]);
   });
 });

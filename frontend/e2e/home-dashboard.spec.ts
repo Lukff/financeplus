@@ -39,9 +39,9 @@ test("a fresh ledger shows every card with its empty state, and no cash card", a
   await open(page);
   await goTo(page, "Início");
   await expect(page.getByTestId("home-dashboard")).toBeVisible();
-  await expect.poll(() => cardOrder(page)).toEqual(["budget", "spending", "networth", "upcoming"]);
+  await expect.poll(() => cardOrder(page)).toEqual(["spending", "networth", "upcoming"]);
 
-  await expect(card(page, "budget").getByRole("heading", { name: "Nenhum orçamento neste mês" })).toBeVisible();
+  await expect(card(page, "budget")).toHaveCount(0); // merged into "Gastos do mês" (UX3-S4)
   await expect(card(page, "spending").getByRole("heading", { name: "Nenhum gasto neste mês" })).toBeVisible();
   await expect(card(page, "upcoming").getByRole("heading", { name: "Nada a vencer por enquanto" })).toBeVisible();
   await expect(card(page, "cashflow")).toHaveCount(0);
@@ -49,9 +49,6 @@ test("a fresh ledger shows every card with its empty state, and no cash card", a
   // The existing blocks are still there.
   await expect(page.getByTestId("net-worth")).toContainText("1.000,00");
   await expect(page.getByTestId("home-scheduled")).toHaveCount(0); // merged into "Próximas contas"
-
-  await card(page, "budget").getByRole("button", { name: "Criar o primeiro orçamento" }).click();
-  await expect(page).toHaveURL(/#\/planejar\?aba=orcamento/);
 });
 
 /** Two tags with spending and budgets (one within, one over), a rent that sinks the 3-month projection. */
@@ -79,7 +76,7 @@ test("the dashboard fits the window at the common widths (the app's minimum is 9
     await expect(page.getByTestId("home-card-cashflow")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${scheme} at ${width}px`).toBeLessThanOrEqual(0);
-    for (const name of ["budget", "spending", "networth", "upcoming", "cashflow"]) {
+    for (const name of ["spending", "networth", "upcoming", "cashflow"]) {
       const box = await card(page, name).boundingBox();
       expect(box!.x + box!.width, `${name} at ${width}px (${scheme})`).toBeLessThanOrEqual(width + 0.5);
     }
@@ -89,20 +86,18 @@ test("the dashboard fits the window at the common widths (the app's minimum is 9
 test("budget, spending, next bills and the cash warning follow the data", async ({ page }) => {
   await seed(page);
 
-  const budget = card(page, "budget");
-  await expect(budget.getByTestId("home-budget-within")).toContainText("1 dentro do limite");
-  await expect(budget.getByTestId("home-budget-near")).toContainText("0 perto do limite");
-  await expect(budget.getByTestId("home-budget-over")).toContainText("1 estourou");
-  const rows = budget.getByTestId("home-budget-row");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText("Lazer"); // the most used first
-  await expect(rows.first()).toHaveAttribute("data-state", "over");
-  await expect(budget.getByRole("link", { name: "Abrir o orçamento" })).toBeVisible();
-
+  // One card: the total, the summary, the tags with a limit first (over before within), then the rest.
   const spending = card(page, "spending");
-  await expect(spending.getByRole("group", { name: /^Lazer/ })).toContainText("120,00");
-  await expect(spending.getByRole("group", { name: /^Mercado/ })).toContainText("50,00");
-  await expect(spending.getByRole("link", { name: "Ver gastos detalhados" })).toHaveAttribute("href", /#\/relatorios\?.*periodo=este-mes/);
+  await expect(spending.getByTestId("home-spending-summary")).toContainText("170,00");
+  await expect(spending.getByTestId("home-spending-summary")).toContainText("1 limite estourado");
+  const rows = spending.getByTestId("home-spend-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toHaveAttribute("data-state", "over");
+  await expect(rows.first()).toContainText("Lazer");
+  await expect(rows.first()).toContainText("R$ 20,00 acima");
+  await expect(rows.nth(1)).toHaveAttribute("data-state", "within");
+  await expect(rows.nth(1)).toContainText("de R$ 100,00");
+  await expect(spending.getByRole("link", { name: "Ver gastos" })).toHaveAttribute("href", /#\/relatorios\?.*periodo=este-mes/);
 
   await expect(card(page, "networth")).toBeVisible();
   await expect(card(page, "networth").getByRole("link", { name: "Ver patrimônio" })).toHaveAttribute("href", /aba=patrimonio/);
@@ -117,46 +112,45 @@ test("budget, spending, next bills and the cash warning follow the data", async 
   // Saving an entry reloads the cards: the Lazer spend is lowered by a refund-like income? No:
   // a new expense in Mercado moves its bar.
   await spend(page, "4000", "Feira 2", "Mercado"); // 90,00 total: near
-  await expect(budget.getByTestId("home-budget-near")).toContainText("1 perto do limite");
-  await expect(budget.getByTestId("home-budget-within")).toContainText("0 dentro do limite");
+  await expect(spending.getByTestId("home-spending-summary")).toContainText("1 perto");
+  await expect(rows.nth(1)).toHaveAttribute("data-state", "near");
 });
 
 test("Personalizar toggles and reorders the cards, with the keyboard, and keeps the choice after a reload", async ({ page }) => {
   await open(page);
   await goTo(page, "Início");
-  await expect.poll(() => cardOrder(page)).toEqual(["budget", "spending", "networth", "upcoming"]);
+  await expect.poll(() => cardOrder(page)).toEqual(["spending", "networth", "upcoming"]);
 
   await page.getByRole("button", { name: "Personalizar" }).click();
   const customize = page.getByRole("dialog", { name: "Personalizar o início" });
   await expect(customize).toBeVisible();
   // The first card cannot go up and the last cannot go down.
-  await expect(customize.getByRole("button", { name: "Subir o card Orçamento" })).toBeDisabled();
+  await expect(customize.getByRole("button", { name: "Subir o card Gastos do mês" })).toBeDisabled();
   await expect(customize.getByRole("button", { name: "Descer o card Caixa" })).toBeDisabled();
 
-  await customize.getByRole("checkbox", { name: "Mostrar o card Gastos do mês" }).uncheck();
+  await customize.getByRole("checkbox", { name: "Mostrar o card Patrimônio" }).uncheck();
   // Reorder with the keyboard only: focus the button and press Enter.
-  const up = customize.getByRole("button", { name: "Subir o card Próximas contas" });
-  await up.focus();
-  await page.keyboard.press("Enter");
-  await expect(customize.getByRole("button", { name: "Subir o card Próximas contas" })).toBeFocused();
-  await page.keyboard.press("Enter");
+  const down = customize.getByRole("button", { name: "Descer o card Gastos do mês" });
+  await down.focus();
+  await page.keyboard.press("Enter"); // past the hidden Patrimônio, below Próximas contas
+  await expect(customize.getByRole("button", { name: "Descer o card Gastos do mês" })).toBeFocused();
   await customize.getByRole("button", { name: "Salvar" }).click();
   await expect(dialog(page)).toBeHidden();
 
-  await expect.poll(() => cardOrder(page)).toEqual(["upcoming", "budget", "networth"]);
-  await expect(card(page, "spending")).toHaveCount(0);
+  await expect.poll(() => cardOrder(page)).toEqual(["upcoming", "spending"]);
+  await expect(card(page, "networth")).toHaveCount(0);
 
   // The mock keeps the layout per ledger across a reload, the way the ledger file does.
   await page.reload();
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await goTo(page, "Início");
-  await expect.poll(() => cardOrder(page)).toEqual(["upcoming", "budget", "networth"]);
+  await expect.poll(() => cardOrder(page)).toEqual(["upcoming", "spending"]);
 
   // Back to the default.
   await page.getByRole("button", { name: "Personalizar" }).click();
   await page.getByRole("button", { name: "Voltar ao padrão" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
-  await expect.poll(() => cardOrder(page)).toEqual(["budget", "spending", "networth", "upcoming"]);
+  await expect.poll(() => cardOrder(page)).toEqual(["spending", "networth", "upcoming"]);
 });
 
 test("turning every card off leaves the summary and says so in the dialog", async ({ page }) => {
@@ -164,7 +158,7 @@ test("turning every card off leaves the summary and says so in the dialog", asyn
   await goTo(page, "Início");
   await page.getByRole("button", { name: "Personalizar" }).click();
   const customize = page.getByRole("dialog", { name: "Personalizar o início" });
-  for (const name of ["Orçamento", "Gastos do mês", "Patrimônio", "Próximas contas", "Caixa"]) {
+  for (const name of ["Gastos do mês", "Patrimônio", "Próximas contas", "Caixa"]) {
     await customize.getByRole("checkbox", { name: `Mostrar o card ${name}` }).uncheck();
   }
   await expect(customize.getByTestId("home-customize-none")).toBeVisible();
@@ -182,8 +176,6 @@ test("a failing card shows its error inline and the others keep working", async 
   await goTo(page, "Início");
   const upcoming = card(page, "upcoming");
   await expect(upcoming.getByRole("alert")).toContainText("Não foi possível carregar este card");
-  await expect(card(page, "budget")).toBeVisible();
-  await expect(card(page, "budget").getByRole("heading", { name: "Nenhum orçamento neste mês" })).toBeVisible();
   await expect(card(page, "spending").getByRole("heading", { name: "Nenhum gasto neste mês" })).toBeVisible();
   await expect(card(page, "networth")).toBeVisible();
   await expect(page.getByTestId("net-worth")).toBeVisible();
