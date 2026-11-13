@@ -7,6 +7,7 @@
 > M1 to M5 are archived in [`backlog/`](backlog/) (one file per milestone).
 > UX1 (interface consistency and simplification, from the design review of 11/11/2026) runs alongside the milestones: 17 stories, proposals to confirm before each one starts.
 > UX2 (atomic components, 12/11/2026) follows UX1: 5 stories, the first two fix the Contas narrow-window bug.
+> UX3 (spending and budgets together, 12/11/2026): 5 stories, one spending row with or without a limit.
 > Last updated: 12/11/2026
 
 ---
@@ -751,6 +752,68 @@ Contas reads well in a narrow window.
 
 The five stories are done, the guard passes, the full E2E suite passes and the user checks Contas, Início
 and one list screen in the real window.
+
+---
+
+## UX3: Spending and budgets together
+
+Today the same two questions ("how much did I spend on X?" and "am I within what I planned for X?") are
+answered in four places with four looks: the Início cards "Orçamento" and "Gastos do mês", Planejar ›
+Orçamento and Relatórios › Gastos. UX3 makes the limit a property of the spending row: one row per tag
+everywhere (name, amount, bar), and when the tag has a limit the bar runs up to the limit and the text says
+"de R$ Y". Tracking lives in Relatórios › Gastos and on Início; Planejar › Orçamento keeps only the
+configuration. Agreed with the user on 12/11/2026; the approved mockup is the canvas "Gastos e orçamento —
+proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
+
+### UX3-S1: One spending row, with or without a limit
+
+**As a** user, **I want** a tag's spending to look the same everywhere **so that** I read it at a glance.
+
+**Acceptance criteria:**
+- [ ] `SpendRow` component (UX2 style, in `lib/components`): tag dot, name, `Amount`, optional "de R$ Y",
+  and a bar. Without a limit the bar is proportional to the largest amount in the list; with a limit it is
+  progress to the limit. Tone only changes near the limit (warning, from the existing budget threshold) or
+  over it (negative, with "R$ X acima"); never color alone (text says it).
+- [ ] Pure status logic (within / near / over, remaining, overshoot) in a tested TS module, reusing the
+  budget rules already in the core.
+- [ ] Shown in `DevComponents`; browser test for the three states if it needs layout.
+
+### UX3-S2: Relatórios › Gastos shows the limits
+
+- [ ] "Para onde foi o dinheiro" uses `SpendRow`; tags with a limit show it, subtags with their own
+  limit show it inside the parent.
+- [ ] A "Mostrar limites" switch (on by default), kept with the report filters.
+- [ ] A period longer than one month compares the **average per month** with the monthly limit (proposal
+  to confirm with the user before the story starts; the alternative is the sum of the monthly limits).
+- [ ] On a tag without a limit, hover and focus show "+ Definir limite", which opens the same limit dialog
+  as Planejar › Orçamento.
+
+### UX3-S3: Mês a mês draws the limit
+
+- [ ] When one tag is chosen in "Mês a mês", a dashed limit line sits over its columns, with the value as a
+  label and a sentence such as "Passou do limite em 2 de 6 meses (ago e nov)". Months over the limit are
+  marked without color alone. The chart table view gets a "Limite" column.
+
+### UX3-S4: Início has one "Gastos do mês" card
+
+- [ ] One card replaces "Orçamento" and "Gastos do mês": the month total, a summary ("1 limite estourado ·
+  1 perto"), tags with a limit first (over, near, within), then a divider and the largest tags without a
+  limit, and "Ver gastos" to Relatórios › Gastos.
+- [ ] Saved Início layouts that had either old card get the new one in the first of their places
+  (`HomeLayout` migration), and Personalizar lists only the new card.
+
+### UX3-S5: Planejar › Orçamento is configuration only
+
+- [ ] The tab lists the monthly limits (tags and subtags), their total, a "Neste mês" column for one-month
+  exceptions ("R$ 500 só em dez"), "+ Novo limite" and the row menu (edit, change only this month, remove).
+- [ ] The tracking parts (progress, status chips) leave this tab; its intro points to Relatórios › Gastos
+  and Início.
+- [ ] Pomar updated: the spending row and its states in the Data visualization section.
+
+### UX3 definition of done
+
+The five stories are done; Início, Relatórios › Gastos and Planejar › Orçamento read the same row; the
+multi-month rule was confirmed by the user; the user checks the three screens in the real window.
 
 ---
 
