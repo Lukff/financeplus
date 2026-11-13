@@ -157,16 +157,21 @@ values. The 30-line budget of a new screen and the exception list are in the gua
 
 ### UX4-S2: Inventory and style census
 
-- [ ] Static inventory per screen: `<style>` lines, re-declared names, raw values, `fp-*` classes used
+- [x] Static inventory per screen: `<style>` lines, re-declared names, raw values, `fp-*` classes used
   directly, components used.
-- [ ] A throwaway Playwright script on the mock build dumps the computed styles of each element family
+- [x] A throwaway Playwright script on the mock build dumps the computed styles of each element family
   per screen (font size and weight, padding, gap, row height, radius) and groups the variants. Screenshots:
   one per screen (loaded, light, 960 px), plus dark and empty only where the census flags something.
-- [ ] Seed additions only as the census needs them: long names, large negative amounts, a 200-row list,
-  an empty livro.
-- [ ] A findings document in `docs/` (one table): id, screens, element family, what differs, the Pomar rule
+- [x] Seed additions only as the census needs them: long names, large negative amounts, a long list (about 60
+  entries; 200 was not needed), an empty livro.
+- [x] A findings document in `docs/` (one table): id, screens, element family, what differs, the Pomar rule
   it breaks or "question for the user", severity, screens affected. The open T3 cases are folded in.
   Flows from first run to sync serve only as a coverage checklist, so every screen is reached.
+
+Done 13/11/2026: [UX4 findings](ux4-findings.md), 32 findings in 8 families, ranked for UX4-S3. The census used
+its own synthetic seed (no change to `src/mocks/seed.ts`); screens whose data the mock cannot create (budget
+limits, schedules, statement payments, import history, rules, payees) were seen empty only, and the dark theme
+was not captured yet: both are listed in the findings.
 
 ### UX4-S3: One pattern per family
 
