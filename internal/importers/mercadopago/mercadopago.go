@@ -2,7 +2,7 @@
 // OFX: the account statement CSV (Saldos e extratos > Gerar extrato da conta), registered as
 // "mercadopago" and stdlib-only, and the credit card invoice PDF (card.go), registered as
 // "mercadopago-card", which reads the PDF text with github.com/ledongthuc/pdf (cardtext.go). The
-// formats are described in docs/technical-decisions.md (Mercado Pago sources).
+// formats are described in docs/decisions/importers.md (Mercado Pago sources).
 //
 // Before returning anything, Parse proves the file is consistent (the partial balance chain,
 // initial + movements = final, credits + debits = movements). A mismatch means the file was

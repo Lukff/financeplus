@@ -1,0 +1,324 @@
+# Technical decisions: Importers
+
+> Part of [`technical-decisions.md`](../technical-decisions.md) (index, stack and core data model).
+> Changes get a row in [`changelog.md`](changelog.md).
+
+## Importers
+
+- **Interface** *(Proposed)*, in `internal/importers`:
+  - `ID() string`, `DisplayName() string`, `AccountKinds()` (bank, credit_card)
+  - `Detect(file) (confidence float, err)`: sniffs headers/structure to auto-pick the source
+  - `Parse(file) ([]StatementLine, StatementInfo, error)`
+  - `StatementLine`: date, amount (minor units, signed from the account's perspective), raw
+    description, optional external ID (OFX `FITID`), optional installment info ("3/10"),
+    optional balance.
+- **Registry**: each source registers itself; the UI lists registered sources. Adding a bank =
+  one subpackage + fixtures in `testdata/importers/<source>/` + tests. Nothing else changes.
+- **Sources in M2** *(Decided 22/10/2026; extended 23/10/2026)*: `ofx` (generic), with the Nubank
+  export as the reference format, plus two Mercado Pago importers (account statement CSV and card
+  invoice PDF) because Mercado Pago offers no OFX (see *Mercado Pago sources*). `nubank` CSV and
+  `santander` are out of M2 and return as separate importers only if real files need more than
+  the generic one.
+- **Supported formats come from the registry** *(23/10/2026)*: every `Importer` also declares
+  its `Extensions()` (lower case, no dot), and `Registry.Sources()` / `ImportService.Sources()`
+  return the registered sources ordered by ID (ID, neutral name, extensions, account kinds). The
+  import screen builds from that list its accepted-types line (`Formatos aceitos: OFX, QFX, CSV e
+  PDF.`), the file picker filter and the "Ver detalhes" list of supported formats, so a new importer
+  appears without editing a list in the UI. The friendly names and where-to-get-it tips of the
+  shipped sources are PT-BR messages keyed by source ID (`imp_source_<id>_*`); an ID without
+  messages falls back to its neutral name and shows no tip.
+- **Deduplication** *(revised 22/10/2026 after the Nubank samples)*: `FITID` is **not unique**
+  in practice, so it is never the sole key. With a `FITID` the key is (account, `FITID`, date,
+  amount); without one it is the fingerprint
+  `sha256(account, date, amount, normalized description, occurrence index)`. The occurrence
+  index (position among otherwise identical lines in the file, in file order) distinguishes
+  identical legitimate charges, and the fingerprint is stored on every `import_lines` row. A line
+  with no exact match but a manual transaction in the same account (same amount, date within 3
+  days) is a *possible duplicate*, skipped by default.
+- **Import pipeline** *(Decided, M2-S3)*: `importers.Plan` only reads; `importers.Commit` writes
+  through `bookkeeping.WriteImport` (one DB transaction, one `change_counter` bump; transactions
+  only via `PostImported` / `LinkTransfer`) and re-plans inside it, refusing with
+  `import_plan_stale` if any line's classification changed. Line statuses: `new` (default
+  create), `duplicate` (never created), `possible_duplicate` (default skip, may be forced),
+  `transfer_pair` (default create, may be linked or skipped). Exact duplicates compare with the
+  account's `import_lines` whose outcome is `created`: lines sharing a (`FITID`, date, amount) key
+  are matched by their occurrence in the file (the n-th is a duplicate only if the account has
+  n+1 of them); lines without `FITID` by fingerprint. "Manual" for possible duplicates means *not
+  created by an import into this account* (posted only, net amount on the account, closest date
+  then oldest, each transaction claimed by one line), so a payment that another account's import
+  created and the user already turned into a transfer here is caught too. A transfer pair is a
+  line whose `FITID` and opposite amount match a `created` line of another account whose
+  transaction is still a plain two-split posted transaction against Income/Expenses; when no
+  `FITID` pair is found (files with no common `FITID`, such as the Mercado Pago invoice PDF, M2-S13),
+  a line whose description cleans to the `internal` kind (S6; the card statement payment) pairs
+  with a `created` line of another account with the opposite amount, dated within
+  `PossibleDuplicateDays` (3), whose description also cleans to `internal`, under the same
+  two-split condition (closest date, then oldest line); linking
+  moves that split to the target account (tags dropped), and the line is recorded `created`
+  pointing to the earlier transaction (a linked line is one whose transaction's
+  `import_batch_id` is another batch; the undo reverts the link instead of deleting it, see
+  *Import undo*). Skipped
+  possible duplicates keep a link to the entry they looked like. The balance check is raw
+  centavos (the statement's own sign for banks and cards) on `DTASOF`, projected in `Plan` and
+  measured in `Commit`; information only. Target accounts must be real, open, non-placeholder;
+  bank statements expect an asset of subtype `bank`/`savings`, card statements a liability of
+  subtype `credit_card`, otherwise `import_account_kind_mismatch` unless confirmed. Only `BRL`
+  statements (or no currency) are accepted.
+- **Remembered external account** *(M2-S3, migration `00004`)*: `import_account_refs (source,
+  account_id, external_account_id, updated_at)`, one row per source and account, upserted on
+  every commit; the suggestion is the newest account with the file's identifier, unless closed
+  or placeholder. `ON DELETE CASCADE` from accounts: it is a hint, not history.
+- **Import service** *(M2-S3)*: `ImportService.Read(data, fileName)` (detect, parse, suggest the
+  account), `Plan(ImportRequest)` and `Commit(ImportCommitRequest)`, file passed as bytes
+  (base64 in JSON) with every call; stateless, like reconciliation. Decisions are
+  `{index, action}` with actions `create` / `skip` / `link`. New error codes:
+  `import_unknown_format`, `import_account_not_found`, `import_account_not_real`,
+  `import_account_placeholder`, `import_account_closed`, `import_account_kind_mismatch`,
+  `import_unsupported_currency`, `import_no_lines`, `import_invalid_line`,
+  `import_invalid_decision`, `import_plan_stale`, `import_transfer_not_eligible` (and, with
+  M2-S10, the `import_counterpart_*` codes below).
+- **Import undo** *(Decided, M2-S5, migration `00005`)*: a batch is undone once, as a whole, by
+  `bookkeeping.UndoImport` (one write transaction, one `change_counter` bump): the transactions
+  with its `import_batch_id` are deleted, the transfer links it made are reverted (the moved split
+  goes back to the account and tags recorded in `import_line_links` / `import_line_link_tags` at
+  link time, or to the Income/Expenses root without tags when there is no record), its lines stay
+  with their outcomes and lose their transaction link, and `import_batches.undone_at` is set.
+  Deduplication, transfer pairs, manual candidates and the same-file note ignore lines of undone
+  batches, so the same file imports again. Refused when a split of the batch (or the moved split
+  of a link) is reconciled (`import_undo_reconciled`), or while a later active batch linked one of
+  its transactions (`import_undo_linked_later`); warns, and needs `confirm`, when transactions were
+  edited (header, amount or parts differ from the line), retagged (tags other than those the
+  import gave, param `retagged`; it was `categorized` before M2-S11), turned into a
+  transfer (other side on a real account other than the one the import chose, see below) or a
+  link changed since
+  (`import_undo_needs_confirmation`, counts as params). `ImportService.Undo` checks the refusals
+  first, then writes the snapshot (`Session.Snapshot`, see *Backups* in [`sync-backups.md`](sync-backups.md)), then undoes; the integrity
+  check runs inside the write transaction and any new issue rolls it back
+  (`import_undo_integrity`). Payees, tags and rules are never removed. Integrity issue
+  `undone_import_transaction` flags a transaction left in an undone batch. Service: `History`,
+  `Batch(id)`, `UndoPreview(id)`, `Undo({batchId, confirm})`.
+- **Transfers between the user's own accounts in the review** *(Decided, M2-S10, requested
+  addition; migration `00009`)*: `ImportCommitRequest.counterparts` is `[{index, accountId}]`
+  (`importers.CounterpartChoices` / `WithCounterparts`). A created line with one gets, through
+  `ImportWriter.PostImported` (`ImportedLine.CounterpartAccountID`), a posted two-split transfer:
+  the line's signed amount on the target account and the opposite on the chosen account (money
+  came from it when positive, went to it when negative), no payee, no tags, and no recorded
+  suggestion; same write transaction and single `change_counter` bump as the batch, outcome
+  `created`, and the account recorded in `import_lines.assigned_counterpart_account_id`
+  (`ON DELETE SET NULL`). `bookkeeping.CheckCounterpart` refuses the target account itself, a
+  missing, non-real (not asset/liability), placeholder or closed account
+  (`import_counterpart_same_account`, `_not_found`, `_not_real`, `_placeholder`, `_closed`);
+  a payee (an id or a non-blank name) or tags for the same line are **refused**
+  (`import_counterpart_with_payee_or_tags`; `import_counterpart_with_category` before M2-S11),
+  never silently dropped; all carry `line` (from 1) and
+  `account_id`. Lines that are not created ignore the choice, like payees and tags. Accounts have
+  no currency column (BRL only), so there is no currency check yet; it belongs with multi-currency.
+  The undo treats the recorded account as the import's own: another real account on that side
+  counts as transferred, an Income/Expenses part as edited. The other bank's statement imported
+  later finds the movement as a *possible duplicate* (the transfer is not an import into that
+  account), skipped by default; `link` does not apply (no Income/Expenses side to move). The
+  reverse order (the other bank first) is not detected. The review lists, for the picker, the
+  accounts of the transfer form (open, visible, non-placeholder assets and liabilities, never the
+  target), labelled "Veio de" / "Foi para"; while a line has an account, its payee, tags,
+  "remember", suggestion and rule offer are hidden and not sent, and removing the account brings
+  them back. Follow-up idea (not built): a rule or alias action that proposes the account.
+- **Installment markers** ("Parcela 3/10") are kept in the raw description in M2 and parsed in
+  M4-S3 (the importer is generic, so no per-source parsing).
+
+### OFX as exported by Nubank *(pinned from anonymized samples, 22/10/2026)*
+
+Fixtures: `testdata/importers/ofx/nubank-account.ofx` and `nubank-card.ofx` (invented data, real
+structure). What the generic importer must handle:
+
+- **OFX 1.02 SGML** with `OFXHEADER:100`, `DATA:OFXSGML`; leaf tags are closed here, but the
+  parser must not depend on it. LF line endings, no BOM.
+- **Two encodings in the same bank**: the account file is `ENCODING:UTF-8` / `CHARSET:NONE` with
+  accents and `•` (masked document digits); the card file is `ENCODING:USASCII` /
+  `CHARSET:1252`. Encoding comes from the header, UTF-8 assumed when absent, Windows-1252 as
+  fallback.
+- **Dates** `YYYYMMDDHHMMSS[-3:BRT]`, always midnight. The date part is the calendar date; no
+  timezone conversion moves a line to another day.
+- **Account file** (`STMTRS`): `BANKID` 0260, `BRANCHID`, `ACCTID` such as `0000001-1`,
+  `ACCTTYPE=CHECKING`; ascending date order; positive `LEDGERBAL`; a non-standard `BALLIST` block
+  to ignore. **Card file** (`CCSTMTRS`): no `BANKID`, `ACCTID` is a UUID; descending date order;
+  purchases negative and payments/refunds positive; negative `LEDGERBAL` (amount owed).
+- **`MEMO` carries all the meaning** and there is no `NAME`. Pix lines embed counterparty,
+  document (masked) and bank (`Transferência enviada pelo Pix - NOME - ••• - BANCO (0260)
+  Agência: 1 Conta: ...`), sometimes with runs of spaces. Card lines are merchant names, optionally
+  with a ` - Parcela 2/6` suffix; IOF appears as `IOF de "X"` and `IOF de volta de X`.
+- **`FITID` reuse**: IOF lines repeat the `FITID` of their purchase, a refund reused the `FITID`
+  of an installment, and the **card payment has the same `FITID` in the account file
+  ("Pagamento de fatura") and in the card file ("Pagamento recebido")**. The last one allows
+  linking both sides as a transfer; the others forbid trusting `FITID` alone.
+- **Identical repeated lines** (three tolls of 5,40) exist; they must not collapse.
+- Interpreting the memo (payee, document, bank) belongs to M2-S6, not to the parser.
+- **Payees from the description** *(M2-S6, as built)*: `importers.CleanDescription` reads a raw
+  description with an ordered, data-driven table of regular expressions (`cleaningRules` in
+  `internal/importers/cleaning.go`; supporting another wording is adding a line): the debit and
+  boleto prefixes are stripped, a Pix memo yields counterparty name, **masked** document and bank
+  (a document the file gives in full is dropped), `IOF de "X"`, `IOF de volta de X` and
+  `Estorno de "X"` yield X, the installment suffix goes away, an all-caps name becomes title
+  case, and own-money movements (Resgate RDB, Pagamento de fatura...) yield no name. The raw
+  description is never altered. `Plan` proposes a payee per line: (1) the best matching alias,
+  else (2) the payee that already has the cleaned name (`existing`), else (3) a `new` payee with
+  that name; `PlannedLine.Payee` carries source, payee, the pattern "remember" would save and the
+  Pix bank and masked document. Aliases are compared with `bookkeeping.MatchKey` (the fingerprint
+  normalization plus removal of the installment suffix) against the raw description **and** the
+  cleaned name, so one alias covers a purchase, its installments, its IOF and its refund. Overlaps
+  resolve deterministically: `equals`, then `starts_with`, then `contains`; then the longer
+  pattern; then the older alias (`importers.ResolveAlias`). Proposals are suggestions:
+  `Commit` applies only the `PayeeChoices` it receives (existing payee by id, or a name that
+  reuses or creates the payee), and with `Remember` saves an `equals` alias on the cleaned name
+  (an existing alias of the same text is pointed at the new payee). Only lines that are created
+  get a payee. `import_lines.assigned_payee_id` records it, so the undo's "edited since import"
+  check (`planUndo`) counts only a payee that differs from the assigned one; the same field is
+  where S7 should record rule-assigned tags. Deleting a payee deletes its aliases; merging
+  moves them (and the assigned-payee records) to the surviving payee; deleting an alias never
+  touches transactions.
+
+#### Anticipated installments in the Nubank card OFX *(from a real file, 24/10/2026; fixture `nubank-card-anticipation.ofx` is invented)*
+
+When the user anticipates installments in the app, the card file shows: **one debit per anticipated
+installment, at full value, "<merchant> - Parcela n/N", dated the day of the anticipation** (so a
+March installment can arrive in August), and the discount **apart**, as one credit per purchase,
+"Desconto Antecipação <merchant>", with no installment marker and sometimes a truncated merchant
+name. Two purchases of the same merchant anticipated the same day yield two discount credits that
+the text alone cannot tell apart. Consequences for M4-S3 and M4-S7 are in the backlog; the
+fixture only pins the shape (`TestNubankCardAnticipation`). The real file is kept in
+`local/samples/` (git-ignored).
+
+### Mercado Pago sources *(findings from real files, 23/10/2026; importers are M2-S12 and M2-S13)*
+
+Mercado Pago does **not** offer OFX. The account statement is exported as CSV, XLSX or PDF
+(Saldos e extratos > Gerar extrato da conta, about 31 days per file per the vendor), and the credit
+card invoice only as PDF. Real samples stay in the git-ignored `local/samples/` (`.gitignore`
+blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are synthetic, in
+`testdata/importers/mercadopago/`. Nothing below is a value from a real file.
+
+**Account statement (CSV, M2-S12)**
+- ASCII, no BOM, `;` separated, LF or CRLF. Line 1 `INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE`,
+  line 2 its values, line 3 empty, line 4
+  `RELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANCE`, then one
+  movement per line.
+- Dates `DD-MM-YYYY`, no time. Decimal comma; `TRANSACTION_NET_AMOUNT` is signed (minus for
+  outflows). No thousands separator was seen, but no value of 1,000 or more was seen either: the
+  parser accepts both `1234,56` and `1.234,56`.
+- `REFERENCE_ID` has 12 to 13 digits and was unique within the sample; global uniqueness is not
+  assumed (the `FITID` lesson of M2-S2): deduplication uses the M2-S3 rules.
+- `TRANSACTION_TYPE` is free text with a trailing space and includes the counterparty name for
+  Pix. Seen: `Rendimentos` and `Pix enviado <name>`. Not seen yet: Pix received, bill or card
+  payments, refunds, transfers, amounts of 1,000 or more (covered by presumption and by tests on
+  the synthetic fixture).
+- No account identifier and no explicit period in the file: period = min and max `RELEASE_DATE`;
+  statement balance = `FINAL_BALANCE` at the last movement date.
+- Integrity checks (a failure **blocks the import** with a typed error naming the line): initial +
+  sum of movements = final; credits + debits = sum; `PARTIAL_BALANCE` chain (first = initial +
+  amount, then previous + amount). Zero movements yields the existing "no transactions" error.
+- Error codes (M2-S12 as built): `mercadopago_invalid_header`, `_invalid_line`, `_invalid_date`,
+  `_invalid_amount` and `mercadopago_integrity` (param `check`: `balance_chain`, `initial_final`,
+  `credits_debits`). The source is registered as `mercadopago`; its account kind is bank (no wallet
+  kind exists). Cleaning table: `Pix enviado/recebido <name>`, Pix refunds, `Rendimentos` (kind
+  `yield`, no payee) and `Pagamento de/da fatura ...` (internal, no payee).
+- The XLSX (every cell stored as text) and the PDF (a rendering) carry the same data as the CSV
+  and are out of scope.
+
+**Credit card invoice (PDF, M2-S13)**
+- Text-based PDF (7 pages in the sample), no images, no OCR. With raw content-order extraction a
+  movement is one line `DD/MM <description> R$ <value>`; default extraction emits the columns as
+  separate blocks, so rows are rebuilt by position or content order.
+- Sections per card: header `Cartão Visa [************NNNN]` (last 4 digits = external account
+  identifier; physical and virtual cards can share an invoice and map to one account), columns
+  Data | Movimentação | Valor em R$.
+- Header and summary fields: Fechamento da fatura, Próximo fechamento, Vencimento, Total da fatura
+  de <month>, Limite total / utilizado / disponível, Resumo da fatura (Pagamentos e créditos
+  devolvidos, Juros do mês anterior, Multas por atraso), per-card totals, and fixed explanatory
+  text about rotativo, IOF and installment rates (ignored).
+- Hard parts: no year on transaction dates (inferred from the closing date; a December purchase on
+  a January invoice belongs to the previous year); **no sign on amounts** (direction inferred from
+  the description: payments, reversals, "estorno" and "devolução" are credits) and **validated**
+  against the invoice total (purchases + charges - payments and credits = total; a mismatch blocks
+  the import; as built, the total also carries the previous invoice's total, see *Card invoice
+  importer as built*); no `FITID` (fingerprint with occurrence index); installments stay in the raw
+  description ("Parcela X de Y", parsing is M4-S3); charges (juros, IOF, multa) as lines or
+  summary-only are decided and documented by M2-S13.
+- **PDF library** *(Decided 23/10/2026 by the M2-S13 spike)*: `github.com/ledongthuc/pdf`, see
+  *Backend stack* (choice, version, license, rejected candidates).
+- The invoice payment line is linked to the bank-side payment (M2-S12 fixture) with the transfer-pair
+  logic of M2-S3, extended for files with no common `FITID` (see *Import pipeline*).
+
+**Card invoice importer as built (M2-S13, 23/10/2026)**
+- Source `mercadopago-card` (display name "Mercado Pago", same package as the CSV importer), account
+  kind credit card; the S3 wrong-kind rule applies as is.
+- **Layout findings** (from the real invoice, checked locally; no values recorded): every glyph is
+  its own text run (Type0 fonts), the space glyph decodes to U+FFFD, and rows rebuilt by baseline
+  read `DD/MM <description> R$ <value>`. Page 1 holds the summary in two columns; the movements
+  start under "Movimentações na fatura" with a block of payments (no card header) followed by the
+  card sections, each `Cartão Visa [************NNNN]` + `Data Movimentações Valor em R$` repeated on
+  every page it continues on, closed by `Total R$ <value>` (the section's debits minus credits).
+  **"Total da fatura de <month>" in the summary is the previous invoice's total** (the month named
+  is the previous one, the one the payment line pays); the invoice's own total is the summary's
+  `Total R$`. The summary obeys: previous total − Pagamentos e créditos devolvidos + Consumos de
+  DD/MM a DD/MM + Tarifas e encargos + Juros do mês anterior + Multas por atraso = Total.
+  "Fechamento da fatura", "Próximo fechamento" and the limits are on a later page; "Vencimento:"
+  heads every page.
+- **Reading**: rows are grouped by baseline (tolerance 0.35 × font size) and ordered by X, a space
+  is added for a gap wider than 0.25 × font size, U+FFFD reads as a space. A small state machine
+  reads movements only inside movement tables (from a card or column header to the card's
+  `Total`), and the summary total only between "Resumo da fatura" and its `Total`; labelled fields
+  (first occurrence wins) are matched anywhere else, so the rates and a dated hint with an amount
+  in the explanatory text are never lines. `Detect`: 0 for a non-PDF, 95 for both markers ("Resumo
+  da fatura", "Movimentações na fatura") and a card header, 60 for both markers, 10 for any other
+  PDF (also an unreadable one), so `Parse` explains why it cannot read it instead of "unknown
+  format" (it is the only PDF importer).
+- **Dates**: the year is the closing date's, or the year before for a month after the closing
+  month; an impossible day (31/02) is an error. The period runs from "Consumos de DD/MM" (else the
+  first line) to the closing date (or a later line); the statement balance is **minus the summary
+  total at the closing date** (a card's debt is negative). The external account identifier is the
+  first card section's last four digits; every section's lines go into one statement.
+- **Direction rules** (amounts carry no sign), case-insensitive, accents optional; a credit lowers
+  the card's debt (positive amount), everything else is a debit (purchases, installments
+  "Parcela X de Y", IOF, juros, multa, tarifa, anuidade): description starts with `pagamento`
+  (invoice payment, payment received) or `crédito` (issuer credit) or `cancelamento`; or contains
+  the word `estorno`/`estornado(a)`, `devolução` or `reembolso`; or a minus is printed by the
+  amount. The checks below catch a wrong guess (credits must equal "Pagamentos e créditos
+  devolvidos").
+- **Charges decision**: the summary charges (Tarifas e encargos, Juros do mês anterior, Multas por
+  atraso) may or may not have lines (the sample had all three at zero; the IOF of an international
+  purchase is expected as a line). The debit lines beyond "Consumos" must equal the sum of some of
+  the three charges (combinations tried from none to all, fewer charges as lines first): those are
+  ordinary debit lines; the rest are **summary-only**: validated, never invented as lines, and
+  returned as information (`CardInvoice.SummaryOnlyCharges`) for the review. The ledger's card
+  balance then differs from the statement balance by them (and by the previous invoice if it was
+  never imported), which the balance check of the plan shows.
+- **Integrity checks** (all before anything is returned; a failure blocks the import with
+  `mercadopago_card_integrity`, params `check`, `expected`, `found` in centavos, plus `card` for
+  `card_total`), in order: `card_total` (each section's lines, debits − credits, = its printed
+  `Total`), `credits` (credit lines = Pagamentos e créditos devolvidos), `debits` (debit lines =
+  Consumos + the charges that are lines; `expected` is Consumos + all three charges), `summary`
+  (the summary equation above). Zero movements: `import_no_lines`.
+- **Error codes** (params): `mercadopago_card_unreadable` (`reason` = `not_pdf` | `encrypted` |
+  `corrupt`), `mercadopago_card_no_text` (no text layer; no OCR), `mercadopago_card_layout`
+  (`missing` = `markers` | `closing_date` | `total`), `mercadopago_card_invalid_date` (`page`,
+  `row`, `value` for a movement, where `row` is the rebuilt row on the page, top to bottom, from 1;
+  `field` = `closing_date` | `next_closing_date` | `due_date` and `value` for a header date),
+  `mercadopago_card_invalid_amount` (`page`, `row`, `value`), `mercadopago_card_integrity` (above).
+- **Service contract**: `StatementInfo` (from `ImportService.Read` and `Plan`) gains
+  `cardInvoice: ImportCardInvoice | null`, set only for this source: `closingDate`,
+  `nextClosingDate`, `dueDate` (YYYY-MM-DD or empty), `total`, `previousTotal`,
+  `paymentsAndCredits`, `purchases`, `fees`, `interest`, `lateFees` (positive centavos as printed),
+  `limitTotal` / `limitUsed` / `limitAvailable` (centavos or null; the total is used + available
+  when not printed with a value), `cards: {last4, total (centavos or null), lineCount}[]`,
+  `summaryOnlyCharges: {kind: "fees" | "interest" | "late_fees", amount}[]`. Nothing else in the
+  contract changed; the file is still sent as bytes.
+- **Cleaning (S6)**, table lines: `Estorno|Devolução|Reembolso [de|da|do] <name>` (refund,
+  merchant as payee), `IOF ...` without a quoted merchant (kind `iof`, no payee), `Juros|Multa|
+  Encargo(s)|Tarifa|Anuidade ...` (new kind `charge`, no payee); the payment `Pagamento da fatura de
+  <mês>/<ano>` was already `internal` (no payee). The installment suffix removed from a payee name
+  now also covers ` Parcela X de Y`.
+- **Fixtures**: `testdata/importers/mercadopago/card-invoice.pdf` (two cards, payment, refund,
+  devolução, installment, IOF line, summary-only interest, repeated purchase, amount of 1,000 or
+  more, a section continued on the next page, columns drawn as separate blocks, decoys in the
+  explanatory text) and `card-invoice-year-boundary.pdf` (December purchases on a January invoice),
+  written by the generator in `internal/importers/mercadopago/cardfixture_test.go` (minimal PDF
+  writer, Courier, deterministic; `go test ./internal/importers/mercadopago -run
+  TestCardFixturesAreUpToDate -update` rewrites them, and the test fails if they drift).

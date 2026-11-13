@@ -1,0 +1,83 @@
+# Technical decisions: Frontend
+
+> Part of [`technical-decisions.md`](../technical-decisions.md) (index, stack and core data model).
+> Changes get a row in [`changelog.md`](changelog.md).
+
+## Frontend stack
+
+- **Charts: LayerChart (on top of D3)** *(Decided)*. Svelte-native, highly customizable.
+  Pinned to **`layerchart` 2.8.1** (exact), verified with Svelte 5 and Vite 8 in M5-S1; shared
+  components live in `frontend/src/lib/charts/` (see the 28/10/2026 row of the [changelog](changelog.md)).
+- **i18n: PT-BR as the only shipped locale, all strings externalized** *(Decided)*.
+  Library: **Paraglide JS 2** *(Decided, M1-S1)*: compile-time, typed message functions,
+  tree-shaken, works with Svelte 5 + Vite. Messages in `frontend/messages/pt-BR.json`
+  (snake_case keys), compiled into `frontend/src/lib/paraglide/` (generated, git-ignored;
+  `task check` and the Vite plugin regenerate it). The inlang message-format plugin is an
+  pnpm dev dependency loaded from `node_modules`, so builds need no network. Strategy is
+  `baseLocale` only (no URL or cookie).
+  - The Go core never returns user-facing text: it returns **error codes + parameters**, and
+    the frontend translates them.
+  - Dates and amounts formatted with the browser `Intl` API (`pt-BR`, `BRL`), through the
+    helpers in `frontend/src/lib/format.ts` (amounts take integer centavos; minus is U+2212).
+- **Design system: "FinancePlus Pomar"** *(Decided, 21/10/2026)*, created in Claude Design
+  from `docs/design-brief.md` (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ). It is the **source of truth** for tokens, components and
+  content rules (amounts, statuses, density, data viz). Summary:
+  - Friendly and soft outside, dense inside; violet accent; light and dark themes with equal
+    weight, selected by `data-theme` on `<html>` following the OS.
+  - Font **Manrope** (OFL, variable 200 to 800), self-hosted, tabular figures (`tnum`, `lnum`)
+    everywhere; system mono only for raw statement text and rules.
+  - Icons **Lucide** (ISC), 2px stroke, `currentColor`. Use the Svelte 5 package
+    (`@lucide/svelte`, confirmed at M1-S1; import single icons from `@lucide/svelte/icons/*`).
+  - 8 categorical **tag color slots** (`tag-1` to `tag-8`, order validated for color blindness,
+    never reordered) + `tag-none`; sequential (violet) and diverging (blue/orange) scales for
+    charts, consumed by LayerChart.
+  - UI vocabulary: "livro" (ledger), "O que eu tenho / O que eu devo" (assets/liabilities),
+    "Gastei / Recebi / Transferi / Comprei no cartão", "Saiu de / Foi para", "Favorecido"
+    (payee). No accounting terms outside the advanced splits section.
+- **No third-party component library** *(Decided)*. Components are our own Svelte 5 components
+  built on the design system's semantic markup and `fp-*` classes (`components/bundle.css`),
+  with props as described in each component README. Component READMEs describe "events"; in
+  Svelte 5 these become **callback props** (`onsave`, `onsaveandnew`), never
+  `createEventDispatcher`.
+- **Consuming the design system** *(Decided, M1-S1)*: a snapshot is vendored in
+  `frontend/src/lib/design/` (`tokens.json`, generated `tokens.css`, `bundle.css`, Manrope
+  `woff2` + `OFL.txt`). `tokens.css` is generated from `tokens.json` by a small script
+  (`task design:tokens`), so the JSON stays the single input. Updates come from the Design
+  System artifact (or `/design-sync` in Claude Code) and are applied as a deliberate change,
+  recorded in the [changelog](changelog.md). Besides CSS variables, the generator emits the `text-*` type
+  classes from `tokens.json`. Our own additions (sidebar rail, dialog positioning, toast host)
+  live in each component's scoped `<style>`, never in `bundle.css`.
+- **Frontend tooling** *(Decided, M1-S1)*: Vite with a hash router (a desktop webview has no
+  server to resolve paths); shared state in rune-based classes in `*.svelte.ts` modules;
+  **Vitest** for pure-TS unit tests (formatters, key matching), with its own
+  `vitest.config.ts` because the Wails Vite plugin needs generated bindings; `@types/node`
+  for the Vite config and generated Paraglide code. `@wailsio/runtime` is pinned to an exact
+  version, not `latest`. `frontend/bindings/` is generated and git-ignored.
+- **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
+  devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
+  together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's
+  bundled Chromium, headless, no `channel`; it reuses the Chromium that `@playwright/test` already
+  installs, so no new browser download) and **`vitest-browser-svelte`** (mounts a Svelte 5 component
+  with runes in the page; `render`, `page` locators and retrying `expect.element`). Justification: a
+  design-system component that depends on focus, the top layer or computed CSS (menu, dialog, row
+  actions, money field) cannot be checked in Node, and an E2E test for it pays the page load and ledger
+  setup of the whole app. One `frontend/vitest.config.ts` holds two projects: `unit` (Node,
+  `src/**/*.test.ts`) and `components` (browser, `src/**/*.browser.test.ts`, with the Svelte and
+  Paraglide plugins and the design CSS loaded by `src/test/browser-setup.ts`). A composition that needs
+  Svelte snippets lives in `src/test/*.svelte` as a harness. `pnpm test` / `task test` run both.
+- **Go data layer** *(Decided, M1-S2)*: `pressly/goose/v3` and `modernc.org/sqlite`. Migrations
+  go forward only (`Down` is a no-op: a ledger holds real data). `db.Open` refuses a file
+  whose schema is newer than the app (`schema_too_new`) before touching it; `db.Create` makes
+  a new file with a UUID `ledger_id` and name; `db.Inspect` reads identity read-only.
+  `bookkeeping.PostTransaction` is the single write path for transactions;
+  `bookkeeping.CheckIntegrity` returns the issues found. Schema v1 additions to the sketch:
+  `tag_groups.kind` (`category` | `custom`, the seeded group is found by kind, so renaming it
+  is safe), `tags` carry `UNIQUE (id, group_id)` plus a composite foreign key so a child tag
+  is in its parent's group *(both removed by migration `00010`, M2-S11: there are no groups)*,
+  and the `Assets`, `Liabilities` and `Equity` roots are placeholders. Tables for later milestones (import, schedules, cards, budgets, rules) and
+  their `transactions` columns arrive in their own migrations.
+- **Mock bindings for browser runs** *(M1-S3)*: the frontend imports the Wails services through the
+  `$bindings` alias. `VITE_MOCK_BINDINGS=1` points it at `frontend/src/mocks/services.ts`
+  (in-memory, same `{code, params}` errors), so the UI runs in a plain browser. M1-S5 builds the
+  Playwright harness on top of it.
+- **Go module name** is `financeplus` (private for now; rename if the repository is published).

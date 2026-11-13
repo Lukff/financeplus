@@ -2,7 +2,7 @@
 
 Vendored from https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ (first taken 21/10/2026 at version
 1792552521-250c; updated to version 1794486686-776d, published on 12/11/2026). Do not edit by hand: updates are
-deliberate and recorded in `docs/technical-decisions.md`.
+deliberate and recorded in `docs/decisions/frontend.md`.
 
 What changed since the first snapshot (UX1, 11 and 12/11/2026): the tag palette (`tag-1` to `tag-8`
 and their chip colors), the `size-content` token, and in `bundle.css` the page column (`fp-page`),

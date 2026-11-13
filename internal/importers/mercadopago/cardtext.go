@@ -10,7 +10,7 @@ import (
 )
 
 // This file is the only place that touches the PDF library (github.com/ledongthuc/pdf, chosen by
-// the M2-S13 spike, see docs/technical-decisions.md). It turns a PDF into rows of text: the glyphs
+// the M2-S13 spike, see docs/decisions/importers.md). It turns a PDF into rows of text: the glyphs
 // of each page are grouped by baseline and ordered left to right, so a movement whose columns
 // (Data | Movimentações | Valor em R$) are drawn as separate blocks still reads as one line
 // "DD/MM <description> R$ <value>", whatever order the blocks have in the content stream.

@@ -11,8 +11,10 @@ budgets, recurrences, credit card statements/installments, dashboards.
 
 **Sources of truth** (read before deciding anything):
 - `docs/project.md`: scope, concepts, feature areas, milestones, open questions.
-- `docs/technical-decisions.md`: technology choices and data model. Do not silently contradict;
-  if a choice needs to change, propose updating the document (with a row in `docs/decisions/changelog.md`).
+- `docs/technical-decisions.md`: stack, conventions, architecture and core data model, plus the index
+  of the per-area files in `docs/decisions/` (open the one for the area you touch). Do not silently
+  contradict; if a choice needs to change, propose updating the document (with a row in
+  `docs/decisions/changelog.md`).
 - `docs/backlog.md`: current and upcoming milestones and technical tasks; finished milestones are archived one file each in `docs/backlog/` (skill `archive-milestone`), finished technical tasks and changes without a story in `docs/backlog/technical-tasks-done.md`.
 - **Design system "FinancePlus Pomar"** (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ),
   vendored in `frontend/src/lib/design/`: tokens, components, and content rules for amounts,
@@ -125,7 +127,7 @@ docs/
   the integrity check.
 - Importers tested against anonymized fixtures in `testdata/importers/<source>/`.
 - Recurrence rules: port the `finances-core` scheduler test catalog before implementing.
-- **Where a frontend test belongs** (details in `technical-decisions.md`, *Testing*): pure logic goes in
+- **Where a frontend test belongs** (details in `docs/decisions/testing.md`): pure logic goes in
   **Vitest Node** (`*.test.ts`); one design-system component that needs a real browser (focus, top layer,
   computed CSS) goes in **Vitest browser mode** (`*.browser.test.ts`, kept lean, each test must fail when the
   behavior it guards is broken); mock services, routes or several screens go in **E2E**. Browser mode runs on
