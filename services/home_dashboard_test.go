@@ -26,12 +26,12 @@ func TestHomeServiceLayoutAndUpcoming(t *testing.T) {
 	}
 
 	def, err := svc.Layout()
-	if err != nil || !slices.Equal(def, []string{"budget", "spending", "networth", "upcoming", "cashflow"}) {
+	if err != nil || !slices.Equal(def, []string{"spending", "networth", "upcoming", "cashflow"}) {
 		t.Fatalf("default layout = %v, %v", def, err)
 	}
 	before, _ := session.ChangeCounter(ctx)
-	got, err := svc.SetLayout([]string{"upcoming", "bogus", "budget"})
-	if err != nil || !slices.Equal(got, []string{"upcoming", "budget"}) {
+	got, err := svc.SetLayout([]string{"upcoming", "bogus", "budget"}) // budget is retired: read as spending
+	if err != nil || !slices.Equal(got, []string{"upcoming", "spending"}) {
 		t.Fatalf("SetLayout = %v, %v", got, err)
 	}
 	after, _ := session.ChangeCounter(ctx)

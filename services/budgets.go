@@ -42,6 +42,15 @@ func (s *BudgetService) ListMonth(month string) ([]BudgetRow, error) {
 	return budget.ListForMonth(context.Background(), conn, month)
 }
 
+// ListDefaults returns the default budgets ("todo mês"), whatever the month's exceptions.
+func (s *BudgetService) ListDefaults() ([]BudgetRow, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	return budget.ListDefaults(context.Background(), conn)
+}
+
 // Create stores a budget (the default when month is "") and returns its id.
 func (s *BudgetService) Create(input BudgetInput) (int64, error) {
 	conn, err := s.session.DB()

@@ -162,3 +162,29 @@ export function monthRange(month: string): { from: string; to: string } {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
 }
+
+// ---- Configuration view (UX3-S5) -----------------------------------------------------------
+
+const sameAccounts = (a: readonly number[], b: readonly number[]) => a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i]);
+
+export interface ConfigRow {
+  row: BudgetRow;
+  /** The "todo mês" amount of the same tag and accounts, or null when there is none. */
+  monthly: number | null;
+  /** This month's own amount when the row is an exception ("R$ 500 só em dez"), else null. */
+  exception: number | null;
+}
+
+/** The rows in force in a month, each with its monthly default and its one-month exception. */
+export function configRows(inForce: readonly BudgetRow[], defaults: readonly BudgetRow[]): ConfigRow[] {
+  return inForce.map((row) => {
+    if (row.month === "") return { row, monthly: row.amount, exception: null };
+    const def = defaults.find((d) => d.tagId === row.tagId && sameAccounts(d.accountIds, row.accountIds));
+    return { row, monthly: def?.amount ?? null, exception: row.amount };
+  });
+}
+
+/** What the month's limits add up to: rows whose tag has no budgeted ancestor (a child counts in its parent). */
+export function limitsTotal(rows: readonly BudgetRow[], tree: readonly TagNode[]): number {
+  return rows.filter((r) => alsoCountsIn(r, rows, tree).length === 0).reduce((acc, r) => acc + r.amount, 0);
+}

@@ -65,3 +65,17 @@ describe("sortRows and account helpers", () => {
     expect(accountNames([], accounts)).toBe("");
   });
 });
+
+describe("configuration view (UX3-S5)", () => {
+  const b = (id: number, tagId: number, amount: number, month = "", accountIds: number[] = []) => ({ id, tagId, amount, month, accountIds, fromDefault: month === "" });
+  it("pairs an exception with its default and leaves a lone exception without one", async () => {
+    const { configRows } = await import("./budgets");
+    const got = configRows([b(1, 5, 300), b(9, 6, 500, "2026-12"), b(10, 7, 50, "2026-12", [2])], [b(1, 5, 300), b(2, 6, 300)]);
+    expect(got.map((r) => [r.monthly, r.exception])).toEqual([[300, null], [300, 500], [null, 50]]);
+  });
+  it("totals the limits without counting a child inside its budgeted parent", async () => {
+    const { limitsTotal } = await import("./budgets");
+    const tree = [{ id: 1, parentId: 0, name: "Casa", children: [{ id: 2, parentId: 1, name: "Mercado", children: [] }] }, { id: 3, parentId: 0, name: "Lazer", children: [] }] as never;
+    expect(limitsTotal([b(1, 1, 1000), b(2, 2, 400), b(3, 3, 200)], tree)).toBe(1200);
+  });
+});

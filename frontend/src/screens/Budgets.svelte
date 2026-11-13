@@ -1,5 +1,8 @@
 <script lang="ts">
-  import Badge from "$lib/components/Badge.svelte";
+  // Planejar › Orçamento (UX3-S5): only the configuration of the limits. Each row is a limit in
+  // force in the month shown: its "todo mês" amount, the month's own amount when it has an
+  // exception ("R$ 500,00 só em dez/2026"), and the row menu. Tracking lives in Relatórios › Gastos
+  // and on Início (SpendRow).
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -9,38 +12,28 @@
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { BudgetService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
-  import ChartColumn from "@lucide/svelte/icons/chart-column";
-  import CircleCheck from "@lucide/svelte/icons/circle-check";
-  import OctagonAlert from "@lucide/svelte/icons/octagon-alert";
-  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { budgetAlerts } from "$lib/budgetAlerts.svelte";
   import {
     accountNames,
     alsoCountsIn,
-    barWidth,
     budgetsPath,
-    exceededBy,
+    configRows,
+    limitsTotal,
     monthLabel,
-    monthRange,
-    overCount,
     parseMonthParam,
-    registerAccountFor,
     shiftMonth,
-    sortItems,
-    type BudgetItem,
-    type BudgetProgress,
+    sortRows,
     type BudgetRow,
-    type BudgetState,
   } from "$lib/budgets";
-  import { registerPath } from "$lib/register";
   import { errorMessage } from "$lib/errors";
-  import { formatBRL } from "$lib/format";
+  import { formatBRL, formatMonthShort } from "$lib/format";
   import { todayISO } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { router } from "$lib/router.svelte";
   import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import Amount from "$lib/components/Amount.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -48,13 +41,12 @@
   import RowActions from "$lib/components/RowActions.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import BudgetDialog from "./BudgetDialog.svelte";
-  import BudgetHistoryDialog from "./BudgetHistoryDialog.svelte";
 
   const today = todayISO();
   const month = $derived(parseMonthParam(router.path, today));
 
-  let rows = $state.raw<BudgetItem[]>([]);
-  let isCurrent = $state(false);
+  let rows = $state.raw<BudgetRow[]>([]);
+  let defaults = $state.raw<BudgetRow[]>([]);
   let loaded = $state(false);
   let loadError = $state("");
 
@@ -71,15 +63,13 @@
     }
   }
 
-  // One call per month: the rows keep showing while the next month loads, and the tags and
-  // accounts are not read again.
   async function load() {
     const asked = month;
     try {
-      const result = (await BudgetService.Progress(asked)) as BudgetProgress;
+      const [inForce, defs] = await Promise.all([BudgetService.ListMonth(asked), BudgetService.ListDefaults()]);
       if (asked !== month) return;
-      rows = result.items ?? [];
-      isCurrent = result.current;
+      rows = (inForce ?? []) as BudgetRow[];
+      defaults = (defs ?? []) as BudgetRow[];
       loadError = "";
     } catch (error) {
       loadError = errorMessage(error);
@@ -97,32 +87,10 @@
     accountState.refresh().catch(() => {});
   });
 
-  const shown = $derived(sortItems(rows, tagState.tree));
-  const over = $derived(overCount(rows));
+  const shown = $derived(configRows(sortRows(rows, tagState.tree), defaults));
+  const total = $derived(limitsTotal(rows, tagState.tree));
   const tagOf = (id: number) => findTag(tagState.tree, id);
   const tagName = (id: number) => tagOf(id)?.name ?? "";
-
-  const stateLabel = (s: BudgetState) =>
-    s === "over" ? m.budget_progress_state_over() : s === "near" ? m.budget_progress_state_near() : m.budget_progress_state_within();
-  const stateIcon = { within: CircleCheck, near: TriangleAlert, over: OctagonAlert } as const;
-  const stateBadge = { within: "positive", near: "warning", over: "negative" } as const;
-
-  // The realized figure opens the register of one account (the first narrowed one, else the first
-  // open real account) with the tag and the month in the link. The register shows one account at
-  // a time and does not read `de`/`ate` yet (same limit as the reports), so the link filters by
-  // tag and carries the period for when it does.
-  function registerHref(row: BudgetItem): string | null {
-    const account = registerAccountFor(row, accountState.list);
-    const { from, to } = monthRange(month);
-    return account === null ? null : `#${registerPath(account, { tagId: row.tagId, from, to })}`;
-  }
-
-  let historyOpen = $state(false);
-  let historyTarget = $state<BudgetItem | null>(null);
-  function showHistory(row: BudgetItem) {
-    historyTarget = row;
-    historyOpen = true;
-  }
 
   let editOpen = $state(false);
   let editTarget = $state<BudgetRow | null>(null);
@@ -211,25 +179,18 @@
       />
     </div>
   {:else if loaded}
-    {#if isCurrent && over > 0}
-      <p class="summary" role="status" data-testid="budget-over-summary">
-        <OctagonAlert class="fp-ico" aria-hidden="true" />
-        {over === 1 ? m.budget_progress_summary_over_one() : m.budget_progress_summary_over_many({ count: over })}
-      </p>
-    {/if}
     <div class="fp-card list">
       <div class="fp-table" role="table" aria-label={m.budget_list_label()}>
         <div class="fp-tr fp-tr--head head" role="row">
           <span role="columnheader">{m.budget_col_tag()}</span>
-          <span role="columnheader">{m.budget_progress_col_progress()}</span>
+          <span role="columnheader" class="num">{m.budget_col_monthly()}</span>
+          <span role="columnheader">{m.budget_col_this_month()}</span>
           <span role="columnheader"></span>
         </div>
-        {#each shown as row (row.id)}
+        {#each shown as { row, monthly, exception } (row.id)}
           {@const tag = tagOf(row.tagId)}
           {@const parents = alsoCountsIn(row, rows, tagState.tree)}
-          {@const StateIcon = stateIcon[row.state]}
-          {@const href = registerHref(row)}
-          <div class="fp-tr fp-tr--body" role="row" data-budget={row.id} data-state={row.state}>
+          <div class={["fp-tr", "fp-tr--body", parents.length && "child"]} role="row" data-budget={row.id} data-exception={exception !== null}>
             <span role="cell" class="tagcell">
               {#if tag}<TagChip {tag} showParent={false} />{/if}
               {#if parents.length}
@@ -239,45 +200,18 @@
                 {row.accountIds.length ? accountNames(row.accountIds, accountState.list) : m.budget_all_accounts()}
               </span>
             </span>
-            <span role="cell" class="progress">
-              <span class="figures">
-                <Badge tone={stateBadge[row.state]} data-testid="budget-state">
-                  <StateIcon class="fp-ico" aria-hidden="true" />{stateLabel(row.state)}
-                </Badge>
-                <span class="fp-num amount">
-                  {#if href}
-                    <a {href} class="realized" aria-label={m.budget_progress_realized_link({ tag: tagName(row.tagId) })}>{formatBRL(row.realized)}</a>
-                  {:else}
-                    {formatBRL(row.realized)}
-                  {/if}
-                  <span class="fp-muted">{m.budget_progress_of_limit({ limit: formatBRL(row.planned) })}</span>
-                  <span class="fp-muted">· {m.budget_progress_percent({ percent: row.percent })}</span>
-                </span>
-                {#if !row.fromDefault}
-                  <Badge tone="warning" title={m.budget_mark_exception_title()}>{m.budget_mark_exception()}</Badge>
-                {/if}
-              </span>
-              <span
-                class={["bar", `bar--${row.state}`]}
-                role="progressbar"
-                aria-label={m.budget_progress_bar_label({ tag: tagName(row.tagId), percent: row.percent })}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, row.percent)}
-              >
-                <span class="fill" style:width="{barWidth(row)}%"></span>
-              </span>
-              <span class="leftline">
-                <span class={["left", row.state === "over" && "left--over"]} data-testid="budget-left">
-                  {row.state === "over" ? m.budget_progress_exceeded({ amount: formatBRL(exceededBy(row)) }) : m.budget_progress_remaining({ amount: formatBRL(row.remaining) })}
-                </span>
-                {#if row.forecastAhead !== null && row.forecastAhead > 0}
-                  <span class="fp-muted left" data-testid="budget-forecast" title={m.budget_progress_forecast_hint()}>
-                    <span aria-hidden="true">· {m.budget_progress_forecast_short({ amount: formatBRL(row.forecastAhead) })}</span>
-                    <span class="fp-sr">{m.budget_progress_forecast({ amount: formatBRL(row.forecastAhead) })}</span>
-                  </span>
-                {/if}
-              </span>
+            <span role="cell" class="num">
+              {#if monthly !== null}<Amount value={monthly} />{:else}<span class="fp-muted">{m.budget_monthly_none()}</span>{/if}
+            </span>
+            <span
+              role="cell"
+              class={["thismonth", exception !== null && "thismonth--own"]}
+              data-testid="budget-this-month"
+              title={exception !== null ? m.budget_mark_exception_title() : undefined}
+            >
+              {exception !== null
+                ? m.budget_this_month_only({ amount: formatBRL(exception), month: formatMonthShort(`${month}-01`) })
+                : m.budget_this_month_same()}
             </span>
             <span role="cell" class="actions">
               <RowActions
@@ -290,21 +224,23 @@
                 ]}
               >
                 {#snippet primary()}
-                  <Button size="sm" variant="ghost" icon={ChartColumn} aria-label={m.budget_progress_history_aria({ tag: tagName(row.tagId) })} onclick={() => showHistory(row)}>
-                    {m.budget_progress_history()}
-                  </Button>
                   <IconButton icon={Pencil} size="sm" label={m.budget_edit_aria({ tag: tagName(row.tagId) })} onclick={() => edit(row)} />
                 {/snippet}
               </RowActions>
             </span>
           </div>
         {/each}
+        <div class="fp-tr fp-tr--body total" role="row" data-testid="budget-total">
+          <span role="cell" class="fp-muted">{m.budget_total()}</span>
+          <span role="cell" class="num"><Amount value={total} /></span>
+          <span role="cell"></span>
+          <span role="cell"></span>
+        </div>
       </div>
     </div>
   {/if}
 </section>
 
-<BudgetHistoryDialog bind:open={historyOpen} budgetId={historyTarget?.id ?? null} tagName={tagName(historyTarget?.tagId ?? 0)} />
 <BudgetDialog bind:open={editOpen} {month} budget={editTarget} onsaved={load} />
 <Dialog
   bind:open={deleteOpen}
@@ -356,85 +292,38 @@
   }
   .list {
     padding: 0;
-    /* The actions column has a fixed width: every row is its own grid, so an `auto` column would
-       shrink on a row without "Mudar só neste mês" (an exception) and shift the progress column. */
-    --cols: minmax(0, 1fr) minmax(0, 2fr) 200px;
+    /* Fixed actions column: a row without "Mudar só neste mês" (an exception) keeps the others aligned. */
+    --cols: minmax(0, 2fr) 140px minmax(0, 1fr) 96px;
   }
-  /* A budget row stacks several lines (figures, bar, what is left, forecast), so it grows with its
-     content instead of keeping the fixed row height and the clipped, single-line cells of .fp-tr. */
   .fp-tr--body {
     height: auto;
     min-height: var(--size-row);
     padding-block: var(--space-2);
-    align-items: start;
+    align-items: center;
   }
   .tagcell,
-  .progress,
-  .actions {
+  .actions,
+  .thismonth {
     overflow: visible;
     white-space: normal;
   }
-  .actions {
-    align-self: center;
+  .child .tagcell {
+    padding-left: var(--space-5);
   }
-  .summary {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md, 8px);
-    background: var(--negative-soft);
-    color: var(--negative);
+  .num {
+    text-align: right;
+    font-weight: 800;
+  }
+  .thismonth {
+    font-size: 12px;
     font-weight: 600;
+    color: var(--ink-muted);
   }
-  .progress {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
+  .thismonth--own {
+    font-weight: 700;
+    color: var(--info);
   }
-  .figures {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .realized {
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .bar {
-    display: block;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--surface-sunken);
-    overflow: hidden;
-  }
-  .fill {
-    display: block;
-    height: 100%;
-    border-radius: 999px;
-    background: var(--positive);
-  }
-  .bar--near .fill {
-    background: var(--warning);
-  }
-  .bar--over .fill {
-    background: var(--negative);
-  }
-  .leftline {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--space-1, 4px);
-  }
-  .left {
-    font-size: 13px;
-  }
-  .left--over {
-    color: var(--negative);
+  .total {
     font-weight: 700;
   }
   .block {
@@ -452,12 +341,6 @@
   }
   .small {
     font-size: 12px;
-  }
-  .amount {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--space-1, 4px);
-    font-weight: 700;
   }
   .actions {
     display: flex;

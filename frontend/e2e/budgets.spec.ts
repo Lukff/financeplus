@@ -40,13 +40,13 @@ test("empty state, then a default budget shows in every month with the mark", as
   await createBudget(page, { tag: "Lazer", digits: "50000" });
   await expect(dialog(page)).toBeHidden();
   await expect(row(page, "Lazer")).toContainText("R$");
-  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
+  await expect(row(page, "Lazer")).not.toContainText("só em");
   await expect(row(page, "Lazer")).toContainText("Todas as contas");
   // The default also shows in another month, and the month is kept in the URL.
   await page.getByRole("button", { name: "Próximo mês" }).click();
   await expect(page.getByTestId("budget-month")).toContainText("junho de 2026");
   expect(new URL(page.url()).hash).toContain("mes=2026-06");
-  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
+  await expect(row(page, "Lazer")).not.toContainText("só em");
 });
 
 test("'Mudar só neste mês' makes an exception that leaves other months alone; deleting it falls back", async ({ page }) => {
@@ -56,15 +56,15 @@ test("'Mudar só neste mês' makes an exception that leaves other months alone; 
   await dialog(page).getByLabel("Limite do mês").fill("90000");
   await dialog(page).getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog(page)).toBeHidden();
-  await expect(row(page, "Lazer")).toContainText("Só neste mês");
+  await expect(row(page, "Lazer")).toContainText("só em");
   await expect(row(page, "Lazer")).toContainText("900,00");
   await page.getByRole("button", { name: "Próximo mês" }).click();
   await expect(row(page, "Lazer")).toContainText("500,00");
-  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
+  await expect(row(page, "Lazer")).not.toContainText("só em");
   await page.getByRole("button", { name: "Mês anterior" }).click();
   await pickFromRowMenu(page, row(page, "Lazer"), "Lazer", /Excluir o orçamento de Lazer/);
   await dialog(page).getByRole("button", { name: "Excluir orçamento" }).click();
-  await expect(row(page, "Lazer")).not.toContainText("Só neste mês");
+  await expect(row(page, "Lazer")).not.toContainText("só em");
   await expect(row(page, "Lazer")).toContainText("500,00");
 });
 
@@ -169,7 +169,6 @@ test("the row menu holds 'Mudar só neste mês' and, last, 'Excluir orçamento';
   await openBudgets(page);
   await createBudget(page, { tag: "Lazer", digits: "50000" });
   await expect(dialog(page)).toBeHidden();
-  await expect(row(page, "Lazer").getByRole("button", { name: "Histórico do orçamento de Lazer" })).toBeVisible();
   await expect(row(page, "Lazer").getByRole("button", { name: /Mudar só neste mês/ })).toHaveCount(0);
   await row(page, "Lazer").getByRole("button", { name: "Mais ações: Lazer", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Mudar só neste mês", "Excluir orçamento"]);
@@ -188,7 +187,7 @@ test("rows are not clipped in a 960 px window", async ({ page }) => {
   await createBudget(page, { tag: "Lazer", digits: "50000", accounts: ["Cartão A", "Cartão B"] });
   await expect(dialog(page)).toBeHidden();
   const r = row(page, "Lazer");
-  await expect(r.getByRole("button", { name: "Histórico do orçamento de Lazer" })).toBeVisible();
+  await expect(r.getByRole("button", { name: "Editar o orçamento de Lazer" })).toBeAttached();
   const box = await r.boundingBox();
   const last = await r.getByRole("button", { name: "Mais ações: Lazer", exact: true }).boundingBox();
   expect(last!.x + last!.width).toBeLessThanOrEqual(box!.x + box!.width);

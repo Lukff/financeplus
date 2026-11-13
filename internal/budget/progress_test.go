@@ -471,3 +471,22 @@ func TestLimitsByMonth(t *testing.T) {
 		}
 	}
 }
+
+func TestListDefaults(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	def := f.create(Input{TagID: f.food, Amount: 10000})
+	if _, err := CreateException(ctx, f.conn, def, "2026-09"); err != nil {
+		t.Fatal(err)
+	}
+	f.create(Input{TagID: f.fun, Amount: 500})
+	got, err := ListDefaults(ctx, f.conn)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("defaults = %+v, %v", got, err)
+	}
+	for _, r := range got {
+		if r.Month != "" || !r.FromDefault {
+			t.Errorf("not a default: %+v", r)
+		}
+	}
+}

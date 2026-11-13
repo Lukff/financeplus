@@ -336,6 +336,16 @@ func ListForMonth(ctx context.Context, q db.Querier, month string) ([]Row, error
 	return Effective(all, month), nil
 }
 
+// ListDefaults returns the default budgets (the ones that hold for every month without an
+// exception), by id. It reads only.
+func ListDefaults(ctx context.Context, q db.Querier) ([]Row, error) {
+	all, err := db.ListBudgets(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return Effective(all, ""), nil
+}
+
 // Get returns one stored budget. It reads only.
 func Get(ctx context.Context, q db.Querier, id int64) (Budget, error) {
 	b, err := load(ctx, q, id)

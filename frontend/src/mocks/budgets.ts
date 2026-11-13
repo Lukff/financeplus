@@ -200,6 +200,8 @@ export function createBudgetBackend(deps: Deps) {
       return ok(effective(list, month));
     },
 
+    ListDefaults: () => ok(effective(store(), "")),
+
     Create: async (input: BudgetInput) => {
       const list = store();
       const month = input.month ?? "";

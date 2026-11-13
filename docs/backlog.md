@@ -807,9 +807,9 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
 
 ### UX3-S5: Planejar › Orçamento is configuration only
 
-- [ ] The tab lists the monthly limits (tags and subtags), their total, a "Neste mês" column for one-month
+- [x] The tab lists the monthly limits (tags and subtags), their total, a "Neste mês" column for one-month
   exceptions ("R$ 500 só em dez"), "+ Novo limite" and the row menu (edit, change only this month, remove).
-- [ ] The tracking parts (progress, status chips) leave this tab; its intro points to Relatórios › Gastos
+- [x] The tracking parts (progress, status chips) leave this tab; its intro points to Relatórios › Gastos
   and Início.
 - [ ] Pomar updated: the spending row and its states in the Data visualization section.
 
