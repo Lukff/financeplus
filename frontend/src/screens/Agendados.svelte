@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import Pause from "@lucide/svelte/icons/pause";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -114,7 +115,32 @@
     if (d.unknown) return d.estimate > 0 ? m.sched_amount_unknown_estimate({ amount: formatBRL(d.estimate) }) : m.sched_amount_unknown();
     return d.estimated ? m.sched_amount_estimated({ amount: formatBRL(d.amount) }) : formatBRL(d.amount);
   }
+  const overdueDue = $derived(due.filter((d) => d.overdue));
+  const nextDue = $derived(due.filter((d) => !d.overdue));
 </script>
+
+{#snippet dueRow(d: (typeof due)[number])}
+  <ListRow data-testid="due-row">
+    {#snippet start()}
+      <span class="fp-tnum date">{formatDate(d.date)}</span>
+      <span class="what">
+        {d.payee || d.description}
+        {#if d.overdue}<span class="fp-sr" data-testid="overdue-badge">{m.sched_overdue()}</span>{/if}
+      </span>
+    {/snippet}
+    {#snippet end()}
+      <Amount class="fp-num" text={dueAmount(d)} />
+      <ForecastActions
+        transactionId={d.transactionId}
+        name={d.payee || d.description}
+        date={d.date}
+        amount={d.unknown ? null : d.amount}
+        estimate={d.estimate}
+        onchanged={load}
+      />
+    {/snippet}
+  </ListRow>
+{/snippet}
 
 <section class="screen">
   <header class="fp-page-head">
@@ -138,30 +164,27 @@
       {#if due.length === 0}
         <p class="fp-muted">{m.sched_due_empty()}</p>
       {:else}
-        <ul class="list">
-          {#each due as d (d.transactionId)}
-            <ListRow data-testid="due-row" class={[d.overdue && "overdue"]}>
-              {#snippet start()}
-                <span class="fp-tnum date">{formatDate(d.date)}</span>
-                <span class="what">
-                  {d.payee || d.description}
-                  {#if d.overdue}<Badge tone="negative" data-testid="overdue-badge">{m.sched_overdue()}</Badge>{/if}
-                </span>
-              {/snippet}
-              {#snippet end()}
-                <Amount class="fp-num" text={dueAmount(d)} />
-                <ForecastActions
-                  transactionId={d.transactionId}
-                  name={d.payee || d.description}
-                  date={d.date}
-                  amount={d.unknown ? null : d.amount}
-                  estimate={d.estimate}
-                  onchanged={load}
-                />
-              {/snippet}
-            </ListRow>
-          {/each}
-        </ul>
+        <!-- Overdue entries grouped in one red block with their count, then "A seguir", the same as
+             the "Próximas contas" card on Início. -->
+        {#if overdueDue.length > 0}
+          <div class="overdue" data-testid="sched-overdue-block">
+            <div class="overdue-head">
+              <TriangleAlert size={14} aria-hidden="true" />
+              <span class="count">
+                {overdueDue.length === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueDue.length) })}
+              </span>
+            </div>
+            <ul class="list">
+              {#each overdueDue as d (d.transactionId)}{@render dueRow(d)}{/each}
+            </ul>
+          </div>
+        {/if}
+        {#if nextDue.length > 0}
+          {#if overdueDue.length > 0}<p class="section-label">{m.home_dash_upcoming_next()}</p>{/if}
+          <ul class="list">
+            {#each nextDue as d (d.transactionId)}{@render dueRow(d)}{/each}
+          </ul>
+        {/if}
       {/if}
     </div>
 
@@ -255,8 +278,27 @@
     margin: 0;
     padding: 0;
   }
-  .list :global(li.overdue) {
+  .overdue {
     background: var(--negative-soft);
+    border-radius: var(--radius-lg);
+    padding: 12px 12px 6px;
+  }
+  .overdue-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: var(--negative);
+  }
+  .count {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .section-label {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-muted);
   }
   .list :global(li.paused) {
     color: var(--ink-muted);

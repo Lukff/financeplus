@@ -221,7 +221,11 @@ test("what was not realized turns overdue, and the Home shows the next ones and 
   await expect(page.getByTestId("home-upcoming-row").first()).toContainText("Atrasada");
 
   await goTo(page, "Agendados");
-  await expect(page.getByTestId("overdue-badge")).toHaveCount(2);
+  // The same red block as on Início: the count on top, the overdue rows inside, then "A seguir".
+  const block = page.getByTestId("sched-overdue-block");
+  await expect(block).toContainText("2 contas atrasadas");
+  await expect(block.getByTestId("due-row")).toHaveCount(2);
+  await expect(page.getByTestId("overdue-badge")).toHaveCount(2); // read aloud on each row
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("2 atrasados");
 });
 
