@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Scale from "@lucide/svelte/icons/scale";
   import type { AccountView } from "$bindings";
@@ -22,9 +23,13 @@
     note?: string;
     onedit: (account: AccountView) => void;
     onadjust: (account: AccountView) => void;
+    /** A group (placeholder) whose accounts are hidden. */
+    collapsed?: boolean;
+    /** Opens or closes a group; without it the group name is plain text. */
+    ontoggle?: (account: AccountView) => void;
   }
 
-  let { account, queue = 0, note = "", onedit, onadjust }: Props = $props();
+  let { account, queue = 0, note = "", onedit, onadjust, collapsed = false, ontoggle }: Props = $props();
 
   const Icon = $derived(accountIcon(account));
   const items = $derived<MenuItem[]>(
@@ -38,7 +43,18 @@
   {#snippet start()}
     <span class="fp-tile"><Icon class="fp-ico fp-ico--sm" aria-hidden="true" /></span>
     <span class="fp-acc-name">
-      {#if account.placeholder}
+      {#if account.placeholder && ontoggle}
+        <button
+          type="button"
+          class="name group toggle"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? m.accounts_group_open({ name: displayName(account) }) : m.accounts_group_close({ name: displayName(account) })}
+          onclick={() => ontoggle(account)}
+        >
+          <ChevronRight class={["fp-ico", "fp-ico--sm", "chev", !collapsed && "chev--open"]} aria-hidden="true" />
+          {displayName(account)}
+        </button>
+      {:else if account.placeholder}
         <span class="name group">{displayName(account)}</span>
       {:else}
         <a class="name link" href={`#${registerPath(account.id)}`} aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</a>
@@ -87,5 +103,33 @@
   }
   .name.group {
     font-weight: 800;
+  }
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: -4px;
+    padding: 2px 4px;
+    border: 0;
+    border-radius: var(--radius-sm, 6px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .toggle:hover {
+    background: var(--surface-hover);
+  }
+  .toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .toggle :global(.chev) {
+    color: var(--ink-muted);
+    transition: transform 0.12s;
+  }
+  .toggle :global(.chev--open) {
+    transform: rotate(90deg);
   }
 </style>

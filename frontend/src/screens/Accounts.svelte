@@ -48,11 +48,41 @@
     return out;
   });
 
+  // Groups the user closed, kept on this machine (like the sidebar): a UI convenience, not a
+  // preference of the ledger. Their accounts are left out of the list until the group is opened.
+  const COLLAPSED_KEY = "fp.accounts.collapsed";
+  function readCollapsed(): Set<number> {
+    try {
+      const raw = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+      return new Set(Array.isArray(raw) ? raw.filter((n) => Number.isInteger(n)) : []);
+    } catch {
+      return new Set();
+    }
+  }
+  let collapsed = $state<Set<number>>(readCollapsed());
+  function toggleGroup(account: AccountView) {
+    const next = new Set(collapsed);
+    if (next.has(account.id)) next.delete(account.id);
+    else next.add(account.id);
+    collapsed = next;
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+    } catch {
+      /* the list still works without storage */
+    }
+  }
+  // Accounts under a closed group (at any depth); the list is in tree order, parents first.
+  const folded = $derived.by(() => {
+    const out = new Set<number>();
+    for (const a of accountState.list) if (out.has(a.parentId) || collapsed.has(a.parentId)) out.add(a.id);
+    return out;
+  });
+
   const sections = $derived(
     types.map((type) => {
       const all = accountState.list;
       const root = all.find((a) => a.root && a.type === type);
-      const items = all.filter((a) => !a.root && a.type === type && visibleIds.has(a.id));
+      const items = all.filter((a) => !a.root && a.type === type && visibleIds.has(a.id) && !folded.has(a.id));
       return { type, root, items };
     }),
   );
@@ -133,6 +163,8 @@
                     note={note(account)}
                     onedit={startEdit}
                     onadjust={startOpening}
+                    collapsed={collapsed.has(account.id)}
+                    ontoggle={toggleGroup}
                   />
                 {/each}
               </ul>

@@ -2099,5 +2099,7 @@
   "spend_limit_elsewhere": "Limite de {amount} só em {accounts}.",
   "spend_limit_elsewhere_tag": "{tag} tem limite de {amount} só em {accounts}.",
   "spend_limit_elsewhere_action": "Ver só essas contas",
-  "ledger_more_add": "Outras formas de adicionar um livro"
+  "ledger_more_add": "Outras formas de adicionar um livro",
+  "accounts_group_open": "Abrir a pasta {name}",
+  "accounts_group_close": "Fechar a pasta {name}"
 }
