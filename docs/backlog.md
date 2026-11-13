@@ -783,8 +783,9 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
 - [ ] "Para onde foi o dinheiro" uses `SpendRow`; tags with a limit show it, subtags with their own
   limit show it inside the parent.
 - [ ] A "Mostrar limites" switch (on by default), kept with the report filters.
-- [ ] A period longer than one month compares the **average per month** with the monthly limit (proposal
-  to confirm with the user before the story starts; the alternative is the sum of the monthly limits).
+- [ ] Limits show on the rows only when the period is one month (decided with the user on 12/11/2026). For
+  a longer period the rows show plain spending and the switch reads "Limites só em um mês"; the limit over
+  time is what "Mês a mês" shows (UX3-S3).
 - [ ] On a tag without a limit, hover and focus show "+ Definir limite", which opens the same limit dialog
   as Planejar › Orçamento.
 
@@ -813,7 +814,7 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
 ### UX3 definition of done
 
 The five stories are done; Início, Relatórios › Gastos and Planejar › Orçamento read the same row; the
-multi-month rule was confirmed by the user; the user checks the three screens in the real window.
+user checks the three screens in the real window.
 
 ---
 
