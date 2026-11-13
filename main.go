@@ -85,10 +85,30 @@ func main() {
 	// never sees a domain error's {code, params} and every failure reads as "unknown".
 	svcOpts := application.ServiceOptions{MarshalError: services.MarshalError}
 
+	// One running copy per machine: a second launch only brings the open window to the front and
+	// exits, so the same ledger file is never open in two processes. A dev build has its own id, so
+	// it can run next to an installed copy.
+	var mainWindow *application.WebviewWindow
+	instanceID := "com.lukff.financeplus"
+	if version == "dev" {
+		instanceID += ".dev"
+	}
+
 	app := application.New(application.Options{
 		Name:        "FinancePlus",
 		Description: "Personal finance with double-entry bookkeeping",
-		Logger:      logger,
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: instanceID,
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				if mainWindow == nil {
+					return
+				}
+				mainWindow.UnMinimise()
+				mainWindow.Show()
+				mainWindow.Focus()
+			},
+		},
+		Logger: logger,
 		// Failed service calls reach the frontend as {code, params} (see services/errors.go).
 		MarshalError: services.MarshalError,
 		Services: []application.Service{
@@ -135,6 +155,7 @@ func main() {
 		BackgroundColour: application.NewRGB(245, 243, 250),
 		URL:              "/",
 	})
+	mainWindow = window
 
 	// Closing the window does not close it: the frontend is asked first (a livro with unsent changes
 	// asks whether to send) and ends the app with AppService.Quit. If the frontend does not answer,
