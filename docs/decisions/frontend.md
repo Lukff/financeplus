@@ -58,6 +58,16 @@
   sidebar open. Media queries below 960 px never fire in the app and are not used; a component that must adapt
   to a narrow area reacts to its own space (`@container`). Narrower windows (half of a small laptop screen)
   are out of scope until decided otherwise.
+- **Screens compose, components style** *(Decided 12/11/2026, UX2-S5; extended 13/11/2026, UX4-S1)*: a screen
+  builds no Pomar element by hand and owns as little CSS as possible; the styling lives in `lib/components`.
+  `frontend/src/lib/design-guard.test.ts` enforces it: no hand-built `fp-amount`, `fp-badge` or `fp-acc` in
+  screens (short allowlist); per file, the `<style>` lines of a screen, the re-declarations of the shared
+  layout names (`.screen`, `.list`, `.center`, `.head`, `.actions`, `.form`) and the declarations of color,
+  background, font size and weight, radius, gap, padding and margin that are not a token, 0 or a keyword may
+  only go down from `design-guard.baseline.json` (a new file gets 30 style lines and none of the others;
+  typography comes from the `text-*` classes); and every component is shown in `DevComponents`
+  (`#/dev/componentes`), except a short list that only shrinks. The baseline is rewritten with
+  `GUARD_WRITE=1` only after lowering it on purpose.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
   devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
   together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's

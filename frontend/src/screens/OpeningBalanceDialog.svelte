@@ -201,9 +201,4 @@
   .note p {
     margin: 0;
   }
-  @media (max-width: 520px) {
-    .fields {
-      grid-template-columns: 1fr;
-    }
-  }
 </style>

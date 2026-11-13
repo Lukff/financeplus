@@ -140,15 +140,20 @@ part of this track. Counts above are approximate (regex passes on 13/11/2026).
 
 ### UX4-S1: Freeze the debt
 
-- [ ] `design-guard.test.ts` (UX2-S5) grows, at today's numbers, so they can only go down: a per-file budget
+- [x] `design-guard.test.ts` (UX2-S5) grows, at today's numbers, so they can only go down: a per-file budget
   of `<style>` lines in `screens/`; no new re-declaration of the shared names (`.screen`, `.list`,
   `.center`, `.head`, `.actions`, `.form`); in `screens/` and `lib/components/`, `color`, `background`,
   `font-size`, `font-weight`, `border-radius`, `gap`, `padding` and `margin` use `var(--…)` or 0 (1–2 px
   borders and grid column widths stay free), with a per-file allowlist.
-- [ ] A test that every component in `lib/components` is shown in `DevComponents`.
-- [ ] The media queries below 960 px (520, 639, 640, 720, 899) are removed or turned into container queries.
-- [ ] `AGENTS.md`: before writing UI, look in the catalog (`DevComponents`, the Pomar); a missing pattern
+- [x] A test that every component in `lib/components` is shown in `DevComponents`; the 18 not shown yet are an
+  exception list that only shrinks (4 are app shell: `Sidebar`, `LedgerMenu`, `ToastHost`, `ShortcutsDialog`).
+- [x] The media queries below 960 px (520, 639, 640, 720, 899) are removed (none fired in the app); the one E2E
+  that used a 560 px viewport now checks 960 px.
+- [x] `AGENTS.md`: before writing UI, look in the catalog (`DevComponents`, the Pomar); a missing pattern
   becomes a component (and a Pomar change), never local CSS; the guard is why.
+
+Baseline on 13/11/2026: 73 files, 3,533 `<style>` lines in screens, 117 shared-name re-declarations, 302 raw
+values. The 30-line budget of a new screen and the exception list are in the guard itself.
 
 ### UX4-S2: Inventory and style census
 

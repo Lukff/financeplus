@@ -444,12 +444,4 @@
   .empty-rows {
     margin: var(--space-2) 0;
   }
-  @media (max-width: 720px) {
-    .card-head {
-      grid-template-columns: auto 1fr auto;
-    }
-    .card-dates {
-      display: none;
-    }
-  }
 </style>

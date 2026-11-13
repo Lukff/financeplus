@@ -571,23 +571,4 @@
     background: var(--positive-soft);
     color: var(--positive);
   }
-  /* Narrow windows stack the form instead of squeezing fixed columns. */
-  @media (max-width: 640px) {
-    .head {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-    .head > :first-child {
-      grid-column: 1 / -1;
-    }
-    .head2,
-    .tags {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .row1 {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .line {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-  }
 </style>

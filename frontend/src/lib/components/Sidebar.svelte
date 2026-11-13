@@ -84,12 +84,6 @@
     width: clamp(208px, 24vw, var(--size-sidebar));
     padding: 14px 12px;
   }
-  /* The shortcut hints are the first thing to go when the sidebar has less room. */
-  @media (max-width: 899px) {
-    nav:not(.rail) :global(.fp-kbd) {
-      display: none;
-    }
-  }
   /* On short windows the nav scrolls instead of squashing its buttons. */
   nav > :global(*),
   .items > :global(*) {

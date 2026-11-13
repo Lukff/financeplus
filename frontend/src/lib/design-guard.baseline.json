@@ -1,0 +1,367 @@
+{
+  "lib/components/Dialog.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 2
+  },
+  "lib/components/EmptyState.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 1
+  },
+  "lib/components/InstallmentFields.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 3
+  },
+  "lib/components/LedgerMenu.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 16
+  },
+  "lib/components/ListRow.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 1
+  },
+  "lib/components/Metric.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 1
+  },
+  "lib/components/MoneyInput.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 1
+  },
+  "lib/components/OpeningDirection.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 1
+  },
+  "lib/components/PayeeField.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 4
+  },
+  "lib/components/ReportFilterBar.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 3
+  },
+  "lib/components/Sidebar.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 11
+  },
+  "lib/components/SpendRow.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 14
+  },
+  "lib/components/TagPicker.svelte": {
+    "styleLines": 0,
+    "shared": 0,
+    "raw": 17
+  },
+  "screens/AccountEditDialog.svelte": {
+    "styleLines": 5,
+    "shared": 0,
+    "raw": 0
+  },
+  "screens/Accounts.svelte": {
+    "styleLines": 47,
+    "shared": 4,
+    "raw": 6
+  },
+  "screens/accounts/AccountRow.svelte": {
+    "styleLines": 46,
+    "shared": 0,
+    "raw": 5
+  },
+  "screens/Agendados.svelte": {
+    "styleLines": 71,
+    "shared": 4,
+    "raw": 10
+  },
+  "screens/AnticipateDialog.svelte": {
+    "styleLines": 14,
+    "shared": 0,
+    "raw": 0
+  },
+  "screens/BackupList.svelte": {
+    "styleLines": 37,
+    "shared": 2,
+    "raw": 1
+  },
+  "screens/BatchDeleteDialog.svelte": {
+    "styleLines": 35,
+    "shared": 0,
+    "raw": 5
+  },
+  "screens/BatchEditDialog.svelte": {
+    "styleLines": 58,
+    "shared": 1,
+    "raw": 3
+  },
+  "screens/BudgetDialog.svelte": {
+    "styleLines": 31,
+    "shared": 2,
+    "raw": 1
+  },
+  "screens/Budgets.svelte": {
+    "styleLines": 100,
+    "shared": 7,
+    "raw": 8
+  },
+  "screens/CloseGuardDialog.svelte": {
+    "styleLines": 6,
+    "shared": 0,
+    "raw": 0
+  },
+  "screens/DevCharts.svelte": {
+    "styleLines": 21,
+    "shared": 0,
+    "raw": 1
+  },
+  "screens/DevComponents.svelte": {
+    "styleLines": 37,
+    "shared": 2,
+    "raw": 0
+  },
+  "screens/Home.svelte": {
+    "styleLines": 90,
+    "shared": 3,
+    "raw": 1
+  },
+  "screens/home/HomeCard.svelte": {
+    "styleLines": 31,
+    "shared": 0,
+    "raw": 2
+  },
+  "screens/home/HomeCashCard.svelte": {
+    "styleLines": 12,
+    "shared": 0,
+    "raw": 2
+  },
+  "screens/home/HomeCustomizeDialog.svelte": {
+    "styleLines": 27,
+    "shared": 0,
+    "raw": 2
+  },
+  "screens/home/HomeNetWorthCard.svelte": {
+    "styleLines": 18,
+    "shared": 0,
+    "raw": 0
+  },
+  "screens/home/HomeSpendingCard.svelte": {
+    "styleLines": 34,
+    "shared": 0,
+    "raw": 6
+  },
+  "screens/home/HomeUpcomingCard.svelte": {
+    "styleLines": 68,
+    "shared": 0,
+    "raw": 16
+  },
+  "screens/Import.svelte": {
+    "styleLines": 8,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/ImportDrop.svelte": {
+    "styleLines": 32,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/ImportFlow.svelte": {
+    "styleLines": 288,
+    "shared": 21,
+    "raw": 14
+  },
+  "screens/ImportHistory.svelte": {
+    "styleLines": 186,
+    "shared": 4,
+    "raw": 9
+  },
+  "screens/ImportSourcesDialog.svelte": {
+    "styleLines": 30,
+    "shared": 1,
+    "raw": 2
+  },
+  "screens/ImportUndoDialog.svelte": {
+    "styleLines": 42,
+    "shared": 0,
+    "raw": 5
+  },
+  "screens/InstallmentPlanDialog.svelte": {
+    "styleLines": 36,
+    "shared": 1,
+    "raw": 4
+  },
+  "screens/LedgerPicker.svelte": {
+    "styleLines": 111,
+    "shared": 4,
+    "raw": 1
+  },
+  "screens/NewAccountDialog.svelte": {
+    "styleLines": 53,
+    "shared": 0,
+    "raw": 4
+  },
+  "screens/OpeningBalanceDialog.svelte": {
+    "styleLines": 30,
+    "shared": 0,
+    "raw": 3
+  },
+  "screens/Organizar.svelte": {
+    "styleLines": 8,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/PayeeAliasDialog.svelte": {
+    "styleLines": 5,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/PayeeDialog.svelte": {
+    "styleLines": 5,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/PayeeMergeDialog.svelte": {
+    "styleLines": 8,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/Payees.svelte": {
+    "styleLines": 56,
+    "shared": 6,
+    "raw": 2
+  },
+  "screens/PayStatementDialog.svelte": {
+    "styleLines": 6,
+    "shared": 0,
+    "raw": 0
+  },
+  "screens/Placeholder.svelte": {
+    "styleLines": 12,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/Planejar.svelte": {
+    "styleLines": 8,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/QuickEntryDialog.svelte": {
+    "styleLines": 55,
+    "shared": 1,
+    "raw": 4
+  },
+  "screens/ReconcileDialog.svelte": {
+    "styleLines": 88,
+    "shared": 3,
+    "raw": 7
+  },
+  "screens/Register.svelte": {
+    "styleLines": 279,
+    "shared": 4,
+    "raw": 8
+  },
+  "screens/Reports.svelte": {
+    "styleLines": 12,
+    "shared": 1,
+    "raw": 0
+  },
+  "screens/ReportsCashFlow.svelte": {
+    "styleLines": 125,
+    "shared": 2,
+    "raw": 7
+  },
+  "screens/ReportsCompare.svelte": {
+    "styleLines": 103,
+    "shared": 0,
+    "raw": 12
+  },
+  "screens/ReportsNetWorth.svelte": {
+    "styleLines": 21,
+    "shared": 0,
+    "raw": 0
+  },
+  "screens/ReportsSpending.svelte": {
+    "styleLines": 143,
+    "shared": 0,
+    "raw": 19
+  },
+  "screens/Review.svelte": {
+    "styleLines": 139,
+    "shared": 14,
+    "raw": 5
+  },
+  "screens/RuleDialog.svelte": {
+    "styleLines": 64,
+    "shared": 1,
+    "raw": 2
+  },
+  "screens/RuleOffer.svelte": {
+    "styleLines": 19,
+    "shared": 0,
+    "raw": 3
+  },
+  "screens/Rules.svelte": {
+    "styleLines": 101,
+    "shared": 2,
+    "raw": 4
+  },
+  "screens/RulesApplyDialog.svelte": {
+    "styleLines": 48,
+    "shared": 0,
+    "raw": 4
+  },
+  "screens/ScheduleDialog.svelte": {
+    "styleLines": 118,
+    "shared": 0,
+    "raw": 14
+  },
+  "screens/ScheduleSuggestions.svelte": {
+    "styleLines": 29,
+    "shared": 4,
+    "raw": 1
+  },
+  "screens/Settings.svelte": {
+    "styleLines": 23,
+    "shared": 2,
+    "raw": 0
+  },
+  "screens/Statements.svelte": {
+    "styleLines": 126,
+    "shared": 2,
+    "raw": 6
+  },
+  "screens/Sync.svelte": {
+    "styleLines": 50,
+    "shared": 3,
+    "raw": 1
+  },
+  "screens/SyncChoice.svelte": {
+    "styleLines": 43,
+    "shared": 1,
+    "raw": 1
+  },
+  "screens/TagDialog.svelte": {
+    "styleLines": 34,
+    "shared": 1,
+    "raw": 2
+  },
+  "screens/Tags.svelte": {
+    "styleLines": 46,
+    "shared": 4,
+    "raw": 3
+  },
+  "screens/TransactionDetailsDialog.svelte": {
+    "styleLines": 155,
+    "shared": 2,
+    "raw": 11
+  }
+}

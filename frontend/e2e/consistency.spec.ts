@@ -3,7 +3,7 @@ import { accountRow, goTo, openLedger, openRegister, clickRowAction } from "./he
 
 // UX1-S6: small consistency fixes (Início metrics and button, the adjust-balance action, the picker).
 
-test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, stacked together in a narrow window; Personalizar is secondary", async ({ page }) => {
+test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, never one left alone at 960 px; Personalizar is secondary", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await goTo(page, "Início");
   await expect(page.getByTestId("month-stats").locator(".fp-metric")).toHaveCount(3);
@@ -20,8 +20,8 @@ test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, stacked
 
   await expect(page.getByRole("button", { name: "Personalizar" })).toHaveClass(/fp-btn--secondary/);
 
-  // In a narrow window the three metrics stack together, none left alone.
-  await page.setViewportSize({ width: 560, height: 800 });
+  // At the narrowest window (960 px, the floor) the three metrics never leave one alone.
+  await page.setViewportSize({ width: 960, height: 800 });
   const tops = await page.getByTestId("month-stats").locator(".fp-metric").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   // Either all on one row or all on their own row: never two on a row and one alone.
   const rows = new Set(tops).size;

@@ -122,6 +122,12 @@ docs/
 - **Design system:** use tokens (`var(--token)`) and `fp-*` classes; Lucide icons; Manrope
   self-hosted (no CDN: the app runs offline). Changes to the vendored snapshot are deliberate
   and recorded in `docs/decisions/frontend.md`.
+- **Screens compose, components style.** Before writing UI, look for the pattern in the catalog
+  (`DevComponents` at `#/dev/componentes` in dev and mock builds, and the Pomar). If it is missing, make it a component in
+  `frontend/src/lib/components/` (shown in `DevComponents`, and a Pomar change), never local CSS in a
+  screen. `frontend/src/lib/design-guard.test.ts` enforces it: per-file `<style>` budgets, no
+  re-declared layout names, token-only values, every component in the catalog. Its baseline only goes
+  down; never raise it to make a test pass. Windows start at 960 × 600 px: no media queries below that.
 - Code, identifiers, documentation, and commit messages in **English**.
 - Wails v3 is alpha: the version is **pinned** in `go.mod`. Upgrading is a deliberate task,
   never in the middle of a feature.

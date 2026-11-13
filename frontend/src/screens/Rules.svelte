@@ -362,13 +362,4 @@
   .controls .fp-switch {
     margin-right: var(--space-2);
   }
-  @media (max-width: 639px) {
-    .rule {
-      grid-template-columns: 24px minmax(0, 1fr);
-    }
-    .controls {
-      grid-column: 2;
-      flex-wrap: wrap;
-    }
-  }
 </style>

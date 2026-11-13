@@ -307,9 +307,4 @@
   .payee {
     font-size: 12.5px;
   }
-  @media (max-width: 640px) {
-    .sum {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
 </style>

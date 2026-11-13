@@ -250,12 +250,6 @@
   .grid.three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  @media (max-width: 639px) {
-    .grid,
-    .grid.three {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   .preview {
     padding: var(--space-3);
     border-radius: var(--radius-md);
