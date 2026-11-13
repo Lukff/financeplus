@@ -7,9 +7,6 @@
 > Status markers: **Decided** = confirmed by the dev. **Proposed** = default suggested during
 > kickoff, to be confirmed (or changed) before the milestone that depends on it.
 >
-> Baseline: the stack and conventions of the dev's `language-learning-assistant` project
-> (`docs/technology-decisions.md` there) are reused wherever they apply.
->
 > Earlier attempts at this same product, `financemin` (Electron + Svelte 4 + knex) and
 > `finances-core` (Node + knex, core only), were reviewed on 20/10/2026. Ideas taken from them
 > are credited where they appear below; their code is not reused (different stack).
@@ -40,7 +37,7 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
 - **Framework: Wails v3 + Go** *(Decided)*. Cross-platform desktop (Windows, Linux, macOS).
   - **Pinned version** in `go.mod` (v3 is alpha). Upgrading is a deliberate task, never in the
     middle of a feature.
-  - **Thin-layer principle** *(Decided, from the reference project)*: the whole core (ledger,
+  - **Thin-layer principle** *(Decided)*: the whole core (ledger,
     importers, sync, budgets, reports) lives in pure Go packages with **no Wails imports**.
     Wails is only the shell: window, dialogs, bindings, events. Services registered in
     `main.go` adapt the core to the frontend.
@@ -53,18 +50,18 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
 
 ## Go stack
 
-- **SQLite driver: `modernc.org/sqlite`** *(Decided, from the reference project)*. Pure Go,
+- **SQLite driver: `modernc.org/sqlite`** *(Decided)*. Pure Go,
   no cgo toolchain needed on Windows. Performance is more than enough for a personal ledger
   (tens of thousands of splits).
   - **Portable SQL** in the repository layer, nothing driver-specific, so switching to
     `mattn/go-sqlite3` or `ncruces/go-sqlite3` is just the import and `sql.Open` name.
   - **WAL mode** during use; `foreign_keys(1)` pragma on open.
-- **Data access: hand-written SQL over `database/sql`** *(Decided, from the reference
-  project)*. A `internal/db` package with plain functions per aggregate
+- **Data access: hand-written SQL over `database/sql`** *(Decided)*. A `internal/db`
+  package with plain functions per aggregate
   (`ListAccounts(conn)`, `InsertTransaction(tx, ...)`), accepting a small `execer`/`querier`
   interface satisfied by both `*sql.DB` and `*sql.Tx`, so operations compose inside one
   transaction. No ORM, no code generation.
-- **Migrations: `pressly/goose`** *(Decided, from the reference project)*, SQL files embedded
+- **Migrations: `pressly/goose`** *(Decided)*, SQL files embedded
   with `embed.FS`, applied on open.
 - **Logging:** stdlib `log/slog`, to a file in the local app data folder.
 - **Hashing:** stdlib `crypto/sha256` (identity of the encrypted sync file, import fingerprints).
@@ -107,9 +104,8 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
 
 - **Code, identifiers, documentation and commit messages in English** *(Decided)*. UI text in
   PT-BR via i18n.
-- Commit messages: single line, semantic format (`feat: ...`, `fix: ...`, `docs: ...`), as in
-  the reference project.
-- Task runner: `Taskfile.yml` (as in the reference project) *(Decided, M1-S1)*: `dev`,
+- Commit messages: single line, semantic format (`feat: ...`, `fix: ...`, `docs: ...`).
+- Task runner: `Taskfile.yml` *(Decided, M1-S1)*: `dev`,
   `build`, `test`, `vet`, `check`, `design:tokens` on top of the Wails template's tasks.
 
 ## Architecture

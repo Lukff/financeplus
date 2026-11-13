@@ -135,7 +135,7 @@ file's modified time and the number of local changes since the last sync
 Both choices carry the folder file hash the screen was built from and refuse
 (`sync_remote_changed_again`) if it changed meanwhile.
 
-### Schema compatibility *(Decided, from the reference project)*
+### Schema compatibility *(Decided)*
 
 On receive, an older ledger is migrated on the temporary copy; a newer one is refused with a clear
 message (update the app first). The check uses `db.Inspect` on the decrypted copy before anything is
