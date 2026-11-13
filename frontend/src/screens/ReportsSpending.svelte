@@ -15,6 +15,7 @@
   import { accountNames, type BudgetRow } from "$lib/budgets";
   import { limitTagOf, limitsFor, overMonths, withLimitColumn, type MonthLimit } from "$lib/limitLine";
   import Button from "$lib/components/Button.svelte";
+  import Switch from "$lib/components/Switch.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
   import BudgetDialog from "./BudgetDialog.svelte";
   import { accountState } from "$lib/accounts.svelte";
@@ -172,8 +173,8 @@
   const largest = $derived(Math.max(0, ...ranked.map((i) => i.value)));
   const listLabel = $derived(node > 0 ? m.reports_spending_bars_title_node({ name: nodeName }) : m.reports_spending_bars_title());
 
-  function setLimits(event: Event & { currentTarget: HTMLInputElement }) {
-    router.replace(pathFor({ limits: event.currentTarget.checked }));
+  function setLimits(on: boolean) {
+    router.replace(pathFor({ limits: on }));
   }
 
   let list: HTMLUListElement | undefined = $state();
@@ -296,11 +297,13 @@
       </div>
     {/if}
 
-    <label class="limits-switch" data-testid="spending-limits-switch">
-      <input type="checkbox" checked={view.limits} onchange={setLimits} />
-      {m.reports_spending_limits()}
-      {#if !month}<span class="limits-note">({m.reports_spending_limits_one_month()})</span>{/if}
-    </label>
+    <Switch
+      label={m.reports_spending_limits()}
+      note={month ? undefined : `(${m.reports_spending_limits_one_month()})`}
+      checked={view.limits}
+      onchange={setLimits}
+      testid="spending-limits-switch"
+    />
 
     <div class="fp-field months">
       <label class="fp-label" for="spending-months-{uid}">{m.reports_spending_months_label()}</label>
@@ -454,17 +457,6 @@
   .limit-note {
     margin: var(--space-2) 0 0;
     font-size: 12px;
-  }
-  .limits-note {
-    font-weight: 500;
-  }
-  .limits-switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink-muted);
   }
   .spending {
     display: flex;

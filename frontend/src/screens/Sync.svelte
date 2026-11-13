@@ -11,6 +11,7 @@
   import { syncStatus } from "$lib/sync.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
+  import Switch from "$lib/components/Switch.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
   import SyncChangeDialog from "./SyncChangeDialog.svelte";
@@ -215,13 +216,7 @@
     </div>
 
     <div class="fp-card block">
-      <label class="row">
-        <input type="checkbox" class="fp-switch" checked={status.askOnClose} onchange={(e) => setAskOnClose(e.currentTarget.checked)} />
-        <span class="head">
-          <strong>{m.sync_ask_on_close()}</strong>
-          <span class="hint">{m.sync_ask_on_close_hint()}</span>
-        </span>
-      </label>
+      <Switch label={m.sync_ask_on_close()} description={m.sync_ask_on_close_hint()} checked={status.askOnClose} onchange={setAskOnClose} />
     </div>
 
     <div class="actions">
@@ -296,14 +291,5 @@
   }
   .path {
     overflow-wrap: anywhere;
-  }
-  .row {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    cursor: pointer;
-  }
-  .row .fp-switch {
-    margin-top: 2px;
   }
 </style>

@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import { untrack } from "svelte";
   import { AccountService, ScheduleService } from "$bindings";
   import type { DateView, ScheduleSuggestionView, ScheduleView } from "$bindings";
@@ -425,14 +426,14 @@
         <div class="row">
           <div class="fp-field">
             <label class="fp-label" for="sched-start">{m.sched_form_start()}</label>
-            <div class="fp-control"><input id="sched-start" class="fp-input" type="date" bind:value={form.start} /></div>
+            <DateInput id="sched-start" bind:value={form.start} />
           </div>
           <Select label={m.sched_form_end()} options={endOptions} bind:value={form.end} id="sched-end" />
         </div>
         {#if form.end === "date"}
           <div class="fp-field">
             <label class="fp-label" for="sched-until">{m.sched_form_until()}</label>
-            <div class="fp-control"><input id="sched-until" class="fp-input" type="date" bind:value={form.until} /></div>
+            <DateInput id="sched-until" bind:value={form.until} clearable />
           </div>
         {:else if form.end === "count"}
           <label class="fp-field">

@@ -198,16 +198,25 @@ records the rule in `docs/decisions/frontend.md`; and updates the affected E2E. 
 
 ### UX4-S4: Fields and filters
 
-- [ ] `Field` molecule: label, one control, hint or error; every control in it is `size-control` high with
-  `radius-md`. TextField, MoneyInput, Select (text left aligned), PayeeField and TagPicker follow it.
-- [ ] `DateInput` atom replaces every native date input.
-- [ ] `Switch` atom for on/off options; checkboxes only select items ("Mostrar limites" and the Contas view
-  options become switches or the "Exibir" menu of UX4-S5).
-- [ ] `FilterBar` organism (replaces `ReportFilterBar`): one row with search and period, the other filters in a
-  "Filtros" popover, active filters as pills with ×, "Limpar filtros", saved filters inside it. Register,
-  A revisar and Relatórios use it.
-- [ ] Segment buttons as wide as their text (Configurações); `OptionGrid` for the account type.
-- [ ] The new account dialog's fields line up (D6).
+- [x] `Field` molecule: label, one control, hint or error; every control in it is `size-control` high with
+  `radius-md`. TextField, Select and DateInput are built on it; MoneyInput, PayeeField and TagPicker keep
+  their own markup with the same height and radius (TagPicker is one control high when empty).
+- [x] `DateInput` atom replaces every native date input (17): dd/mm/aaaa, "19/10" and "19", ↑ ↓ a day,
+  PgUp PgDn a month, H for today, a calendar from the button or Alt+↓; a pasted ISO day is accepted.
+- [x] `Switch` atom for options that apply at once ("Mostrar limites", Contas view options, rules on/off,
+  "Perguntar ao fechar", "Só sem tags", "Incluir lançamentos sem tags"); checkboxes select items and stay in
+  forms with Salvar (Pomar Toggle and Checkbox).
+- [x] `FilterBar` organism: one row with the frequent filters, the others in a "Filtros" panel, panel filters
+  that are on as pills with ×, "Limpar filtros". Register (search and dates in the row), A revisar (dates in
+  the row; account and import in the panel) and Relatórios (period and tags in the row; accounts and "sem
+  tags" in the panel; saved filters at the end) use it. `ReportFilterBar` keeps the reports' state and saved
+  filters on top of it.
+- [x] `Segment` molecule, as wide as its buttons (Configurações); `OptionGrid` for the account kind.
+- [x] The new account dialog's amount field lines up with Nome (D6).
+
+Done 13/11/2026. Guard baseline: 3,454 `<style>` lines in screens (from 3,533), 292 raw values (from 302).
+Not changed in this wave: the quick entry segment (its own pattern in the Pomar) and the Pomar cards of the new
+components, which go with UX4-S5 together with Page.
 
 ### UX4-S5: Page head
 
@@ -581,6 +590,13 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
     due within 90 days) and the older M4 card "Próximos agendados" list almost the same entries; only
     the new one has the statements. Wanted: decide whether to merge them or remove one.
   - **Out of scope:** new report types and the M5 validation itself (the user's).
+
+- **T15: Trim code comments (requested 13/11/2026; to be detailed before it starts).** Many comments repeat
+  the backlog (story ids, history of a decision) or say what the next line does. Keep only what the code
+  cannot say: why a choice was made, a constraint or a workaround (such as the WebView2 crash in the filter
+  panels), and the contract of an exported function or prop when its name is not enough. Story ids and
+  history live in `docs/` and git, not in code. Done file by file, with an `AGENTS.md` rule so new code
+  follows it; no behavior change.
 
 ---
 

@@ -324,7 +324,7 @@ test("Mais opções: every option round-trips through create and edit, and the t
   await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Internet" }));
   const edit = page.getByRole("dialog", { name: "Editar agendamento" });
   await expect(edit.getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
-  await expect(edit.getByLabel("Começa em")).toHaveValue("2026-05-12");
+  await expect(edit.getByLabel("Começa em")).toHaveValue("12/05/2026");
   await expect(edit.getByLabel("Termina")).toHaveValue("count");
   await expect(edit.getByLabel("Quantas vezes")).toHaveValue("6");
   await expect(edit.getByLabel("Quando cair em fim de semana")).toHaveValue("next");

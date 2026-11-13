@@ -13,6 +13,7 @@
   import { m } from "$lib/paraglide/messages";
   import Amount from "$lib/components/Amount.svelte";
   import Button from "$lib/components/Button.svelte";
+  import Switch from "$lib/components/Switch.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import AccountRow from "./accounts/AccountRow.svelte";
   import AccountEditDialog from "./AccountEditDialog.svelte";
@@ -117,8 +118,8 @@
   <header class="fp-page-head">
     <h1 class="text-title-2 fp-page-title">{m.accounts_title()}</h1>
     <div class="fp-row tools">
-      <label class="fp-check"><input type="checkbox" bind:checked={showHidden} />{m.accounts_show_hidden()}</label>
-      <label class="fp-check"><input type="checkbox" bind:checked={advanced} />{m.accounts_advanced()}</label>
+      <Switch label={m.accounts_show_hidden()} bind:checked={showHidden} />
+      <Switch label={m.accounts_advanced()} bind:checked={advanced} />
       <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath())}>{m.imp_action()}</Button>
       <Button variant="primary" icon={Plus} onclick={() => (newOpen = true)}>{m.accounts_new()}</Button>
     </div>

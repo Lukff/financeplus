@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import type { SuggestionView } from "$bindings";
   import { AccountService } from "$bindings";
   import { groupName, kinds, pathLabel, rootLabel } from "$lib/accounts";
@@ -10,6 +11,7 @@
   import CardDaysFields from "$lib/components/CardDaysFields.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
+  import OptionGrid from "$lib/components/OptionGrid.svelte";
   import OpeningDirectionField from "$lib/components/OpeningDirection.svelte";
   import Select from "$lib/components/Select.svelte";
   import TextField from "$lib/components/TextField.svelte";
@@ -128,16 +130,7 @@
   confirmDisabled={!name.trim()}
   onconfirm={create}
 >
-  <div class="field">
-    <span class="fp-label" id="kind-label">{m.account_new_kinds_label()}</span>
-    <div class="kinds" role="group" aria-labelledby="kind-label">
-      {#each kinds as k (k.id)}
-        <button type="button" class="kind" aria-pressed={k.id === kind} aria-label={k.label()} title={k.label()} onclick={() => (kind = k.id)}>
-          {k.short()}
-        </button>
-      {/each}
-    </div>
-  </div>
+  <OptionGrid label={m.account_new_kinds_label()} options={kinds.map((k) => ({ value: k.id, label: k.label(), short: k.short() }))} bind:value={kind} />
 
   <TextField
     label={m.account_new_name_label()}
@@ -155,7 +148,7 @@
 
   {#if canOpen}
     <div class="opening-block">
-      <div class="opening">
+      <div class={["opening", opening && "with-date"]}>
         <MoneyInput
           label={kindInfo.type === "liability" ? m.account_new_opening_liability() : m.account_new_opening_asset()}
           hint={m.account_new_opening_hint()}
@@ -166,7 +159,7 @@
         {#if opening}
           <div class="fp-field date">
             <label class="fp-label" for="opening-date">{m.account_new_opening_date()}</label>
-            <div class="fp-control"><input id="opening-date" class="fp-input" type="date" bind:value={openingDate} /></div>
+            <DateInput id="opening-date" bind:value={openingDate} />
           </div>
         {/if}
       </div>
@@ -194,39 +187,6 @@
 </Dialog>
 
 <style>
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .kinds {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--space-2);
-  }
-  .kind {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 var(--space-2);
-    height: var(--size-control);
-    border: 1.5px solid var(--line-strong);
-    border-radius: var(--radius-md);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    text-align: center;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .kind[aria-pressed="true"] {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent-ink);
-    font-weight: 700;
-  }
   .opening-block {
     display: flex;
     flex-direction: column;
@@ -234,9 +194,12 @@
   }
   .opening {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
     gap: var(--space-4);
     align-items: start;
+  }
+  .opening.with-date {
+    grid-template-columns: 1fr auto;
   }
   .date {
     min-width: 170px;

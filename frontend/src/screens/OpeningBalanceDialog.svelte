@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import { tick } from "svelte";
   import Info from "@lucide/svelte/icons/info";
   import type { AccountView, OpeningBalanceView } from "$bindings";
@@ -137,7 +138,7 @@
         />
         <div class="fp-field date">
           <label class="fp-label" for="opening-adjust-date">{m.account_new_opening_date()}</label>
-          <div class="fp-control"><input id="opening-adjust-date" class="fp-input" type="date" bind:value={date} /></div>
+          <DateInput id="opening-adjust-date" bind:value={date} />
         </div>
       </div>
       {#if amount}

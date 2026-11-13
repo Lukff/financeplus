@@ -19,7 +19,7 @@ async function createRule(page: Page, name: string, text: string, category: stri
   await dialog.getByLabel("Nome").fill(name);
   await dialog.getByLabel("Texto", { exact: true }).fill(text);
   await dialog.getByRole("button", { name: "Tags", exact: true }).click();
-  await page.locator(".fp-popover input").fill(category);
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill(category);
   if (opts.create) await page.getByRole("option", { name: `Criar “${category}”` }).click();
   else await page.getByRole("option", { name: category, exact: true }).click();
   return dialog;

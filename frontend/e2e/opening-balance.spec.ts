@@ -3,6 +3,8 @@ import { accountRow, createCard, createChecking, goTo, openLedger, openRegister,
 
 // M2-S14: set or adjust an account's opening balance at any time.
 
+// The DateInput shows dd/mm/aaaa (UX4-S4).
+const shown = (d: Date) => iso(d).split("-").reverse().join("/");
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const br = (s: string) => s.split("-").reverse().join("/");
 
@@ -37,7 +39,7 @@ test("from the Contas screen: set, change, move and remove the opening balance",
   await expect(dialog.getByTestId("opening-current")).toHaveText("Esta conta ainda não tem saldo inicial.");
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  await expect(dialog.getByLabel("Valor de que dia?")).toHaveValue(iso(yesterday));
+  await expect(dialog.getByLabel("Valor de que dia?")).toHaveValue(shown(yesterday));
   await dialog.getByLabel("Quanto você tinha nela?").fill("100000");
   await expect(dialog.getByTestId("opening-preview")).toContainText("O saldo atual passa de −R$ 50,00 para R$ 950,00.");
   await dialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
@@ -89,7 +91,7 @@ test("from the register, keyboard only: the hint appears without an opening bala
   const dialog = openingDialog(page, "Inter");
   const amount = dialog.getByLabel("Quanto você tinha nela?");
   await expect(amount).toBeFocused();
-  await expect(dialog.getByLabel("Valor de que dia?")).toHaveValue(iso(new Date())); // no entries: today
+  await expect(dialog.getByLabel("Valor de que dia?")).toHaveValue(shown(new Date())); // no entries: today
   await page.keyboard.type("25000");
   await expect(amount).toHaveValue("250,00");
   await page.keyboard.press("Enter");

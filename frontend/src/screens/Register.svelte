@@ -1,4 +1,7 @@
 <script lang="ts">
+  import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
+  import Switch from "$lib/components/Switch.svelte";
+  import DateInput from "$lib/components/DateInput.svelte";
   import { tick, untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Download from "@lucide/svelte/icons/download";
@@ -8,7 +11,6 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Scale from "@lucide/svelte/icons/scale";
   import Info from "@lucide/svelte/icons/info";
-  import ListFilter from "@lucide/svelte/icons/list-filter";
   import Lock from "@lucide/svelte/icons/lock";
   import CreditCard from "@lucide/svelte/icons/credit-card";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -16,7 +18,7 @@
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { AccountService, BatchService, InstallmentService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
-  import type { RegisterEntry, RegisterQuery, UpcomingEntry } from "$bindings";
+  import type { RegisterEntry, RegisterQuery, TagNode, UpcomingEntry } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { statementsPath } from "$lib/cards";
   import { accountState } from "$lib/accounts.svelte";
@@ -556,6 +558,27 @@
     { value: "reconciled", label: m.reconcile_filter_reconciled() },
   ]);
 
+  const tagNames = $derived.by(() => {
+    const names = new Map<number, string>();
+    const walk = (nodes: TagNode[]) => nodes.forEach((n) => (names.set(n.id, n.name), walk(n.children ?? [])));
+    walk(tagState.tree);
+    return names;
+  });
+
+  const pills = $derived.by(() => {
+    const out: FilterPill[] = [];
+    if (amountMin !== null) out.push({ key: "min", label: `${m.register_filter_min()}: ${formatBRL(amountMin)}`, onremove: () => (amountMin = null) });
+    if (amountMax !== null) out.push({ key: "max", label: `${m.register_filter_max()}: ${formatBRL(amountMax)}`, onremove: () => (amountMax = null) });
+    if (tagIds.length) out.push({ key: "tags", label: `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`, onremove: () => (tagIds = []) });
+    if (onlyUntagged) out.push({ key: "untagged", label: m.register_filter_untagged(), onremove: () => (onlyUntagged = false) });
+    if (payeeFilter) out.push({ key: "payee", label: `${m.register_filter_payee()}: ${payeeFilter.name}`, onremove: () => (payeeFilter = null) });
+    if (reconcileFilter !== "") {
+      const option = reconcileOptions.find((o) => o.value === reconcileFilter);
+      out.push({ key: "state", label: `${m.register_filter_reconcile()}: ${option?.label ?? ""}`, onremove: () => (reconcileFilter = "") });
+    }
+    return out;
+  });
+
   const canReconcile = $derived(account?.type === "asset" || account?.type === "liability");
 
   function stateLabel(entry: RegisterEntry): string {
@@ -661,44 +684,31 @@
         <Button variant="quiet" size="sm" onclick={() => (batchFilter = null)}>{m.register_filter_import_clear()}</Button>
       </p>
     {/if}
-    <div class="filters">
-      <TextField
-        label={m.register_filter_text()}
-        bind:value={text}
-        icon={Search}
-        size="sm"
-        placeholder={m.register_filter_text_placeholder()}
-        autocomplete="off"
-      />
-      <div class="fp-field">
-        <label class="fp-label" for="reg-from">{m.register_filter_from()}</label>
-        <div class="fp-control fp-control--sm"><input id="reg-from" class="fp-input" type="date" bind:value={dateFrom} /></div>
-      </div>
-      <div class="fp-field">
-        <label class="fp-label" for="reg-to">{m.register_filter_to()}</label>
-        <div class="fp-control fp-control--sm"><input id="reg-to" class="fp-input" type="date" bind:value={dateTo} /></div>
-      </div>
-      <MoneyInput label={m.register_filter_min()} bind:value={amountMin} />
-      <MoneyInput label={m.register_filter_max()} bind:value={amountMax} />
-      <div class="tagfilter">
-        <TagPicker
-          label={m.register_filter_tag()}
-          bind:selected={tagIds}
-          placeholder={m.register_filter_tag_placeholder()}
-          disabled={onlyUntagged}
-        />
-      </div>
-      <div class="payeefilter">
+    <FilterBar label={m.register_filters_label()} {pills} {filtered} onclear={clearFilters} testid="register-filters">
+      {#snippet main()}
+        <div class="fp-field grow">
+          <TextField
+            label={m.register_filter_text()}
+            bind:value={text}
+            icon={Search}
+            placeholder={m.register_filter_text_placeholder()}
+            autocomplete="off"
+          />
+        </div>
+        <DateInput label={m.register_filter_from()} id="reg-from" bind:value={dateFrom} clearable />
+        <DateInput label={m.register_filter_to()} id="reg-to" bind:value={dateTo} clearable />
+      {/snippet}
+      {#snippet more()}
+        <div class="panel-pair">
+          <MoneyInput label={m.register_filter_min()} bind:value={amountMin} />
+          <MoneyInput label={m.register_filter_max()} bind:value={amountMax} />
+        </div>
+        <TagPicker label={m.register_filter_tag()} bind:selected={tagIds} placeholder={m.register_filter_tag_placeholder()} disabled={onlyUntagged} />
+        <Switch label={m.register_filter_untagged()} bind:checked={onlyUntagged} onchange={() => (tagIds = [])} />
         <PayeeField label={m.register_filter_payee()} bind:value={payeeFilter} placeholder={m.register_filter_payee_placeholder()} />
-      </div>
-      <div class="statefilter">
         <Select label={m.register_filter_reconcile()} options={reconcileOptions} bind:value={reconcileFilter} />
-      </div>
-      <label class="fp-check only"><input type="checkbox" bind:checked={onlyUntagged} onchange={() => (tagIds = [])} />{m.register_filter_untagged()}</label>
-      {#if filtered}
-        <Button variant="quiet" icon={ListFilter} onclick={clearFilters}>{m.register_filter_clear()}</Button>
-      {/if}
-    </div>
+      {/snippet}
+    </FilterBar>
 
     {#if loadError}
       <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
@@ -1012,28 +1022,16 @@
   h1 {
     margin: 0;
   }
-  .filters {
+  .panel-pair {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    align-items: end;
+    grid-template-columns: 1fr 1fr;
     gap: var(--space-3);
-  }
-  .filters > :global(:first-child) {
-    grid-column: span 2;
   }
   .importnote {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     margin: 0;
-  }
-  .tagfilter,
-  .payeefilter,
-  .statefilter {
-    min-width: 0;
-  }
-  .filters > :global(button) {
-    justify-self: start;
   }
   .desc {
     display: flex;
@@ -1110,10 +1108,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 12.5px;
-  }
-  .only {
-    align-self: flex-end;
-    min-height: var(--size-control-sm);
   }
   .cats {
     display: flex;

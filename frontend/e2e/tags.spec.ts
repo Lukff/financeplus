@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, openRegister, registerRow } from "./helpers";
+import { goTo, openLedger, openRegister, registerRow, openFilters } from "./helpers";
 
 /** The list of tags on the Tags screen. */
 const tagList = (page: Page) => page.getByRole("region", { name: "Tags", exact: true });
@@ -87,6 +87,7 @@ test("tags and subtags are created, applied to entries, shown and filtered with 
   await expect(page.locator(".fp-chip--empty")).toHaveCount(1);
 
   // The tag filter includes descendants and combines with the account.
+  await openFilters(page);
   await page.getByRole("button", { name: "Tag", exact: true }).click();
   await page.getByRole("option", { name: "Casa", exact: true }).click();
   await expect(registerRow(page, "Feira")).toBeVisible();
@@ -95,6 +96,7 @@ test("tags and subtags are created, applied to entries, shown and filtered with 
   await expect(registerRow(page, "Balinha")).toHaveCount(0);
   await expect(page.getByText("2 lançamentos", { exact: true })).toBeVisible();
 
+  await openFilters(page);
   await page.getByRole("button", { name: "Tag", exact: true }).click();
   await page.getByRole("option", { name: "Mercado", exact: true }).click();
   await expect(registerRow(page, "Feira")).toBeVisible();
@@ -102,10 +104,12 @@ test("tags and subtags are created, applied to entries, shown and filtered with 
 
   // Only the entries without tags.
   await page.getByRole("button", { name: "Limpar filtros" }).first().click();
-  await page.getByLabel("Só sem tags").check();
+  await openFilters(page);
+  await page.getByRole("switch", { name: "Só sem tags" }).check();
   await expect(registerRow(page, "Balinha")).toBeVisible();
   await expect(registerRow(page, "Feira")).toHaveCount(0);
   await expect(page.getByText("1 lançamento", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape"); // closes the "Filtros" panel over the list
 
   // Editing an entry: one Tags field, tags are created on the fly and combine as separate trees.
   await page.getByRole("button", { name: "Editar o lançamento Balinha" }).click();
@@ -114,14 +118,14 @@ test("tags and subtags are created, applied to entries, shown and filtered with 
   await expect(dialog.getByRole("button", { name: "Outras tags", exact: true })).toHaveCount(0);
   const tags = dialog.getByRole("button", { name: "Tags", exact: true });
   await tags.click();
-  await page.locator(".fp-popover input").fill("Viagem");
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill("Viagem");
   await page.getByRole("option", { name: "Criar “Viagem”" }).click();
-  await page.locator(".fp-popover input").fill("Fim de semana");
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill("Fim de semana");
   await page.getByRole("option", { name: "Criar “Fim de semana”" }).click();
   await page.keyboard.press("Escape");
   // Each created tag is a tree of its own, so a third one combines too.
   await tags.click();
-  await page.locator(".fp-popover input").fill("Compras");
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill("Compras");
   await page.getByRole("option", { name: "Criar “Compras”" }).click();
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: /^Salvar/ }).click();
@@ -296,7 +300,7 @@ test("a link with the untagged flag opens the register already filtered", async 
   await openRegister(page, "Nubank");
   const hash = new URL(page.url()).hash; // #/contas/<id>
   await page.evaluate((h) => (window.location.hash = h), `${hash}?sem-tags=1`);
-  await expect(page.getByLabel("Só sem tags")).toBeChecked();
+  await expect(page.getByRole("button", { name: "Tirar o filtro Só sem tags" })).toBeVisible();
   await expect(registerRow(page, "Balinha")).toBeVisible();
   await expect(registerRow(page, "Feira")).toHaveCount(0);
 });

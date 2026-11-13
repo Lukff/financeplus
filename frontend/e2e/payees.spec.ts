@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, openRegister, registerRow } from "./helpers";
+import { goTo, openLedger, openRegister, registerRow, openFilters } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
@@ -99,6 +99,7 @@ test("the register filters by payee and its text filter ignores case and accents
   await spendTo(page, "1500", "Lanche", "Padaria");
   await openRegister(page, "Nubank");
 
+  await openFilters(page);
   const filter = page.getByRole("combobox", { name: "Favorecido" });
   await filter.fill("padar");
   await page.getByRole("option", { name: "Padaria" }).click();
@@ -109,6 +110,8 @@ test("the register filters by payee and its text filter ignores case and accents
 
   await page.getByRole("button", { name: "Limpar filtros" }).first().click();
   await expect(registerRow(page, "ALMOÇO")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Tirar o filtro Favorecido/ })).toHaveCount(0);
+  await openFilters(page);
   await expect(filter).toHaveValue("");
 
   await page.getByLabel("Buscar").fill("almoco");

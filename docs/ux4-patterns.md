@@ -43,7 +43,8 @@ Screens compose; components style (`docs/decisions/frontend.md`). **New** compon
 - **FilterBar** organism: one row above the list, as the Pomar says: search, period, then the other filters
   in a "Filtros" popover; filters that are on become pills (`accent-soft`) with the value written and an ×;
   "Limpar filtros". Register, A revisar and Relatórios use it; the saved report filters live in it.
-- **Switch** atom for every on/off option (Pomar Toggle); a checkbox only selects rows or items of a list.
+- **Switch** atom for options that apply at once (Pomar Toggle); a checkbox selects items or sits in a form
+  with Salvar (Pomar Checkbox).
 - Choosing one of a few short options: **Segment**, each button as wide as its text (Pomar rule; Configurações
   stops stretching it). Choosing among many options with an icon or a hint (account type): **OptionGrid**.
 

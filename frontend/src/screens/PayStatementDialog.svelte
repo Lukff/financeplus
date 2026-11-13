@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import { CardService } from "$bindings";
   import type { StatementView } from "$bindings";
   import { pathLabel } from "$lib/accounts";
@@ -84,7 +85,7 @@
       <MoneyInput label={m.cards_pay_amount()} bind:value={amount} autofocus />
       <div class="fp-field">
         <label class="fp-label" for="pay-date">{m.cards_pay_date()}</label>
-        <div class="fp-control"><input id="pay-date" class="fp-input" type="date" bind:value={date} /></div>
+        <DateInput id="pay-date" bind:value={date} />
       </div>
     </div>
     {#if statement && statement.remaining > 0}

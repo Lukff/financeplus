@@ -47,7 +47,7 @@
   "lib/components/ReportFilterBar.svelte": {
     "styleLines": 0,
     "shared": 0,
-    "raw": 3
+    "raw": 2
   },
   "lib/components/Sidebar.svelte": {
     "styleLines": 0,
@@ -205,9 +205,9 @@
     "raw": 1
   },
   "screens/NewAccountDialog.svelte": {
-    "styleLines": 53,
+    "styleLines": 23,
     "shared": 0,
-    "raw": 4
+    "raw": 0
   },
   "screens/OpeningBalanceDialog.svelte": {
     "styleLines": 30,
@@ -265,7 +265,7 @@
     "raw": 7
   },
   "screens/Register.svelte": {
-    "styleLines": 279,
+    "styleLines": 263,
     "shared": 4,
     "raw": 8
   },
@@ -290,12 +290,12 @@
     "raw": 0
   },
   "screens/ReportsSpending.svelte": {
-    "styleLines": 143,
+    "styleLines": 132,
     "shared": 0,
-    "raw": 19
+    "raw": 15
   },
   "screens/Review.svelte": {
-    "styleLines": 139,
+    "styleLines": 128,
     "shared": 14,
     "raw": 5
   },
@@ -310,7 +310,7 @@
     "raw": 3
   },
   "screens/Rules.svelte": {
-    "styleLines": 101,
+    "styleLines": 98,
     "shared": 2,
     "raw": 4
   },
@@ -340,9 +340,9 @@
     "raw": 6
   },
   "screens/Sync.svelte": {
-    "styleLines": 50,
+    "styleLines": 41,
     "shared": 3,
-    "raw": 1
+    "raw": 0
   },
   "screens/SyncChoice.svelte": {
     "styleLines": 43,

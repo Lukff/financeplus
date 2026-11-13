@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger } from "./helpers";
+import { goTo, openLedger, openFilters } from "./helpers";
 
 /** A ledger with one account and two tags, on the Relatórios screen. */
 async function openReports(page: Page) {
@@ -24,7 +24,7 @@ test("the shell has the four tabs; Caixa has its own controls instead of the sha
 
   // The filter labels share one line and the controls share another (ui-fixes).
   const tops = await filters(page).locator(".fp-label").evaluateAll((els) =>
-    els.filter((el) => (el as HTMLElement).offsetParent && el.getAttribute("aria-hidden") !== "true").map((el) => Math.round(el.getBoundingClientRect().top)),
+    els.filter((el) => (el as HTMLElement).offsetParent && !el.closest(".fp-popover") && el.getAttribute("aria-hidden") !== "true").map((el) => Math.round(el.getBoundingClientRect().top)),
   );
   expect(tops.length).toBeGreaterThan(2);
   expect(new Set(tops).size).toBe(1);
@@ -47,6 +47,7 @@ test("tab and filters live in the URL, survive a reload and clear in one action"
   await filters(page).getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("option", { name: "Casa", exact: true }).click();
   await page.keyboard.press("Escape");
+  await openFilters(filters(page));
   await filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" }).check();
 
   await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?periodo=este-mes&tags=\d+&sem-tags=1$/);
@@ -58,13 +59,13 @@ test("tab and filters live in the URL, survive a reload and clear in one action"
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await expect(tab(page, "Gastos")).toHaveAttribute("aria-selected", "true");
   await expect(filters(page).getByLabel("Período")).toHaveValue("este-mes");
-  await expect(filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Tirar o filtro Incluir lançamentos sem tags" })).toBeVisible();
   expect(hash(page)).toBe(before);
 
   await page.getByRole("button", { name: "Limpar filtros" }).click();
   expect(hash(page)).toBe("#/relatorios");
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
-  await expect(filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Tirar o filtro Incluir lançamentos sem tags" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
 });
 
@@ -89,6 +90,7 @@ test("the net worth tab ignores tags: the tag filter and the switch are hidden",
   await expect(filters(page).getByRole("button", { name: "Tags", exact: true })).toBeVisible();
   await tab(page, "Patrimônio").click();
   await expect(filters(page).getByRole("button", { name: "Tags", exact: true })).toHaveCount(0);
+  await openFilters(filters(page));
   await expect(filters(page).getByRole("switch")).toHaveCount(0);
   await expect(filters(page).getByTestId("report-accounts")).toBeVisible();
 });
@@ -117,24 +119,24 @@ test("everything works from the keyboard", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect.poll(() => hash(page)).toMatch(/tags=\d+/);
 
-  // Accounts: Enter opens the panel, Tab reaches the checkbox, Space picks it, Escape closes it.
-  const accounts = filters(page).getByTestId("report-accounts");
-  await accounts.focus();
+  // The "Filtros" panel: Enter opens it, Tab reaches the first account, Space picks it, Escape closes it.
+  const more = filters(page).getByTestId("filter-more");
+  await more.focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeFocused();
   await page.keyboard.press("Space");
   await expect.poll(() => hash(page)).toMatch(/contas=\d+/);
-  await expect(accounts).toContainText("Nubank");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeHidden();
-  await expect(accounts).toBeFocused();
+  await expect(page.getByRole("button", { name: "Tirar o filtro Contas: Nubank" })).toBeVisible();
 
-  // The switch toggles with Space.
+  // The switch, further in the panel, toggles with Space.
   const untagged = filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" });
   await untagged.focus();
   await page.keyboard.press("Space");
   await expect(untagged).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeHidden();
+  await expect(more).toBeFocused();
 
   // Clear is a button.
   await page.getByRole("button", { name: "Limpar filtros" }).focus();
@@ -149,8 +151,7 @@ test("pressing on the text of an account picks it, keeps the picker open and doe
   let crashed = false;
   page.on("crash", () => (crashed = true));
   await openReports(page);
-  const accounts = filters(page).getByTestId("report-accounts");
-  await accounts.click();
+  await openFilters(filters(page));
 
   // A real press: the picker has to survive the mouse being down on the label.
   const label = page.locator("details label", { hasText: "Nubank" });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import { untrack } from "svelte";
   import { BatchService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
@@ -175,7 +176,7 @@
     <div class="cols">
       <div class="fp-field">
         <label class="fp-label" for="batch-date">{m.batch_date()}</label>
-        <div class="fp-control"><input id="batch-date" class="fp-input" type="date" bind:value={date} /></div>
+        <DateInput id="batch-date" bind:value={date} />
         <span class="fp-hint">{m.batch_date_hint()}</span>
       </div>
       <TextField label={m.batch_description()} bind:value={description} hint={m.batch_description_hint()} autocomplete="off" />

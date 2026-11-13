@@ -1,7 +1,6 @@
 <script lang="ts">
   import Bookmark from "@lucide/svelte/icons/bookmark";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
-  import ListFilter from "@lucide/svelte/icons/list-filter";
   import Pencil from "@lucide/svelte/icons/pencil";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import Star from "@lucide/svelte/icons/star";
@@ -24,6 +23,9 @@
   import { reportSetState } from "$lib/reportSets.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "./Button.svelte";
+  import FilterBar, { type FilterPill } from "./FilterBar.svelte";
+  import Switch from "./Switch.svelte";
+  import DateInput from "./DateInput.svelte";
   import Dialog from "./Dialog.svelte";
   import IconButton from "./IconButton.svelte";
   import TagPicker from "./TagPicker.svelte";
@@ -70,6 +72,16 @@
   const accounts = $derived(
     accountState.list.filter((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder),
   );
+  const pills = $derived.by(() => {
+    const out: FilterPill[] = [];
+    if (filter.accountIds.length) {
+      out.push({ key: "accounts", label: `${m.reports_accounts_label()}: ${accountSummary}`, onremove: () => onchange({ ...filter, accountIds: [] }) });
+    }
+    if (showTags && filter.includeUntagged) {
+      out.push({ key: "untagged", label: m.reports_untagged_label(), onremove: () => onchange({ ...filter, includeUntagged: false }) });
+    }
+    return out;
+  });
   const accountSummary = $derived.by(() => {
     const picked = accounts.filter((a) => filter.accountIds.includes(a.id));
     if (picked.length === 0) return m.reports_accounts_all();
@@ -77,7 +89,6 @@
   });
 
   let rangeError = $state(false);
-  let panel = $state<HTMLDetailsElement>();
 
   const filtered = $derived(isFiltered(filter, today));
 
@@ -106,28 +117,13 @@
   function onPress(event: PointerEvent) {
     const target = event.target as Node;
     pressing = false;
-    for (const p of [panel, setsPanel]) {
-      if (!p?.open) continue;
-      if (p.contains(target)) pressing = true;
-      else p.open = false;
-    }
+    if (!setsPanel?.open) return;
+    if (setsPanel.contains(target)) pressing = true;
+    else setsPanel.open = false;
   }
 
   function onRelease() {
     pressing = false;
-  }
-
-  function closePanelOnLeave(event: FocusEvent) {
-    if (pressing) return;
-    if (panel?.open && !panel.contains(event.relatedTarget as Node | null)) panel.open = false;
-  }
-
-  function closePanelOnEscape(event: KeyboardEvent) {
-    if (event.key === "Escape" && panel?.open) {
-      event.stopPropagation();
-      panel.open = false;
-      panel.querySelector("summary")?.focus();
-    }
   }
 
   // ---- Saved filters (M5-S10) ----
@@ -283,57 +279,42 @@
 
 <svelte:window onpointerdown={onPress} onpointerup={onRelease} onpointercancel={onRelease} />
 
-<div class="bar" role="group" aria-label={m.reports_filters_label()} data-testid="report-filters">
-  <div class="fp-field">
-    <label class="fp-label" for={periodId}>{m.reports_period_label()}</label>
-    <div class="fp-control fp-control--sm">
-      <select id={periodId} class="fp-input select" value={filter.period} onchange={pickPeriod}>
-        {#each shownPeriods as p (p.value)}
-          <option value={p.value} selected={p.value === filter.period}>{p.label()}</option>
-        {/each}
-      </select>
-    </div>
-  </div>
-
-  {#if filter.period === "personalizado"}
+<FilterBar label={m.reports_filters_label()} {pills} {filtered} onclear={clear} testid="report-filters">
+  {#snippet main()}
     <div class="fp-field">
-      <label class="fp-label" for={fromId}>{m.reports_from()}</label>
-      <div class="fp-control fp-control--sm">
-        <input id={fromId} class="fp-input" type="date" value={filter.from} max={filter.to} onchange={(e) => changeRange(e.currentTarget.value, filter.to)} />
+      <label class="fp-label" for={periodId}>{m.reports_period_label()}</label>
+      <div class="fp-control">
+        <select id={periodId} class="fp-input select" value={filter.period} onchange={pickPeriod}>
+          {#each shownPeriods as p (p.value)}
+            <option value={p.value} selected={p.value === filter.period}>{p.label()}</option>
+          {/each}
+        </select>
       </div>
     </div>
-    <div class="fp-field">
-      <label class="fp-label" for={toId}>{m.reports_to()}</label>
-      <div class="fp-control fp-control--sm">
-        <input id={toId} class="fp-input" type="date" value={filter.to} min={filter.from} onchange={(e) => changeRange(filter.from, e.currentTarget.value)} />
+
+    {#if filter.period === "personalizado"}
+      <DateInput label={m.reports_from()} id={fromId} value={filter.from} max={filter.to} onchange={(v) => changeRange(v, filter.to)} />
+      <DateInput label={m.reports_to()} id={toId} value={filter.to} min={filter.from} onchange={(v) => changeRange(filter.from, v)} />
+    {/if}
+
+    {#if showTags}
+      <div class="fp-field grow">
+        <TagPicker
+          label={m.reports_tags_label()}
+          multiple
+          allowSameTree
+          selected={filter.tagIds}
+          placeholder={m.reports_tags_placeholder()}
+          onchange={(ids) => onchange({ ...filter, tagIds: ids })}
+        />
       </div>
-    </div>
-  {/if}
+    {/if}
+  {/snippet}
 
-  {#if showTags}
-    <div class="tags">
-      <TagPicker
-        label={m.reports_tags_label()}
-        multiple
-        allowSameTree
-        selected={filter.tagIds}
-        placeholder={m.reports_tags_placeholder()}
-        hint={m.reports_tags_hint()}
-        onchange={(ids) => onchange({ ...filter, tagIds: ids })}
-      />
-    </div>
-  {/if}
-
-  <div class="fp-field accounts">
-    <span class="fp-label" id={`${accountsId}-label`}>{m.reports_accounts_label()}</span>
-    <!-- Focus and Escape handling for the whole panel; the interactive parts are the summary and the checkboxes. -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <details bind:this={panel} class="picker" onfocusout={closePanelOnLeave} onkeydown={closePanelOnEscape}>
-      <summary class="fp-input fp-control--sm summary" aria-labelledby={`${accountsId}-label ${accountsId}-value`} data-testid="report-accounts">
-        <span id={`${accountsId}-value`} class="value">{accountSummary}</span>
-        <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
-      </summary>
-      <div class="fp-popover list" role="group" aria-label={m.reports_accounts_panel()}>
+  {#snippet more()}
+    <div class="fp-field">
+      <span class="fp-label" id={`${accountsId}-label`}>{m.reports_accounts_label()}</span>
+      <div class="accounts" role="group" aria-labelledby={`${accountsId}-label`} data-testid="report-accounts">
         {#each accounts as a (a.id)}
           <label class="fp-check item" style:padding-left="{a.depth * 14}px">
             <input type="checkbox" checked={filter.accountIds.includes(a.id)} onchange={(e) => toggleAccount(a.id, e.currentTarget.checked)} />
@@ -345,77 +326,61 @@
           <p class="fp-muted empty">{m.reports_accounts_empty()}</p>
         {/each}
       </div>
-    </details>
-  </div>
-
-  {#if showTags}
-    <!-- The invisible label keeps the switch on the same row as the controls of the other fields. -->
-    <div class="fp-field">
-      <span class="fp-label" aria-hidden="true">&nbsp;</span>
-      <label class="switch">
-        <input
-          type="checkbox"
-          class="fp-switch"
-          role="switch"
-          checked={filter.includeUntagged}
-          onchange={(e) => onchange({ ...filter, includeUntagged: e.currentTarget.checked })}
-        />
-        {m.reports_untagged_label()}
-      </label>
     </div>
-  {/if}
+    {#if showTags}
+      <Switch label={m.reports_untagged_label()} checked={filter.includeUntagged} onchange={(on) => onchange({ ...filter, includeUntagged: on })} />
+    {/if}
+  {/snippet}
 
-  <div class="fp-field sets">
-    <span class="fp-label" id={`${setsId}-label`}>{m.reports_sets_menu()}</span>
-    <!-- Focus and Escape handling for the whole panel; the interactive parts are the summary and the buttons. -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <details bind:this={setsPanel} class="picker" onfocusout={closeSetsOnLeave} onkeydown={closeSetsOnEscape}>
-      <summary class="fp-input fp-control--sm summary" aria-labelledby={`${setsId}-label`} data-testid="report-sets">
-        <Bookmark class="fp-ico fp-ico--sm" aria-hidden="true" />
-        <span class="value">{activeSet ? m.reports_sets_active({ name: activeSet.name }) : m.reports_sets_menu()}</span>
-        <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
-      </summary>
-      <div class="fp-popover list sets-list" role="group" aria-label={m.reports_sets_list_label()}>
-        <ul class="sets-items">
-          {#each sets as s (s.id)}
-            <li class="set" data-testid="report-set">
-              <button
-                type="button"
-                class="apply"
-                aria-current={activeSet?.id === s.id ? "true" : undefined}
-                aria-label={m.reports_sets_apply({ name: s.name })}
-                onclick={() => applySaved(s)}
-              >
-                <span class="set-name">{s.name}</span>
-                {#if s.isDefault}<span class="fp-badge fp-badge--accent">{m.reports_sets_default_badge()}</span>{/if}
-              </button>
-              <IconButton size="sm" icon={Pencil} label={m.reports_sets_rename_action({ name: s.name })} onclick={() => openRename(s)} />
-              <IconButton size="sm" icon={RefreshCw} label={m.reports_sets_update_action({ name: s.name })} onclick={() => openUpdate(s)} />
-              <IconButton
-                size="sm"
-                icon={s.isDefault ? StarOff : Star}
-                label={s.isDefault ? m.reports_sets_default_clear_action({ name: s.name }) : m.reports_sets_default_action({ name: s.name })}
-                onclick={() => toggleDefault(s)}
-              />
-              <IconButton size="sm" icon={Trash2} label={m.reports_sets_delete_action({ name: s.name })} onclick={() => openDelete(s)} />
-            </li>
-          {:else}
-            <li class="fp-muted empty">{m.reports_sets_empty()}</li>
-          {/each}
-        </ul>
-        <Button variant="quiet" onclick={openSave}>{m.reports_sets_save()}</Button>
-      </div>
-    </details>
-  </div>
-
-  {#if filtered}
-    <Button variant="quiet" icon={ListFilter} onclick={clear}>{m.reports_clear()}</Button>
-  {/if}
-
-  {#if rangeError}
-    <p class="fp-hint fp-hint--error range" role="alert">{m.reports_range_invalid()}</p>
-  {/if}
-</div>
+  {#snippet end()}
+    <div class="fp-field sets">
+      <span class="fp-label" id={`${setsId}-label`}>{m.reports_sets_menu()}</span>
+      <!-- Focus and Escape handling for the whole panel; the interactive parts are the summary and the buttons. -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <details bind:this={setsPanel} class="picker" onfocusout={closeSetsOnLeave} onkeydown={closeSetsOnEscape}>
+        <summary class="fp-input summary" aria-labelledby={`${setsId}-label`} data-testid="report-sets">
+          <Bookmark class="fp-ico fp-ico--sm" aria-hidden="true" />
+          <span class="value">{activeSet ? m.reports_sets_active({ name: activeSet.name }) : m.reports_sets_menu()}</span>
+          <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
+        </summary>
+        <div class="fp-popover list sets-list" role="group" aria-label={m.reports_sets_list_label()}>
+          <ul class="sets-items">
+            {#each sets as s (s.id)}
+              <li class="set" data-testid="report-set">
+                <button
+                  type="button"
+                  class="apply"
+                  aria-current={activeSet?.id === s.id ? "true" : undefined}
+                  aria-label={m.reports_sets_apply({ name: s.name })}
+                  onclick={() => applySaved(s)}
+                >
+                  <span class="set-name">{s.name}</span>
+                  {#if s.isDefault}<span class="fp-badge fp-badge--accent">{m.reports_sets_default_badge()}</span>{/if}
+                </button>
+                <IconButton size="sm" icon={Pencil} label={m.reports_sets_rename_action({ name: s.name })} onclick={() => openRename(s)} />
+                <IconButton size="sm" icon={RefreshCw} label={m.reports_sets_update_action({ name: s.name })} onclick={() => openUpdate(s)} />
+                <IconButton
+                  size="sm"
+                  icon={s.isDefault ? StarOff : Star}
+                  label={s.isDefault ? m.reports_sets_default_clear_action({ name: s.name }) : m.reports_sets_default_action({ name: s.name })}
+                  onclick={() => toggleDefault(s)}
+                />
+                <IconButton size="sm" icon={Trash2} label={m.reports_sets_delete_action({ name: s.name })} onclick={() => openDelete(s)} />
+              </li>
+            {:else}
+              <li class="fp-muted empty">{m.reports_sets_empty()}</li>
+            {/each}
+          </ul>
+          <Button variant="quiet" onclick={openSave}>{m.reports_sets_save()}</Button>
+        </div>
+      </details>
+    </div>
+  {/snippet}
+</FilterBar>
+{#if showTags}<p class="fp-hint tags-hint">{m.reports_tags_hint()}</p>{/if}
+{#if rangeError}
+  <p class="fp-hint fp-hint--error range" role="alert">{m.reports_range_invalid()}</p>
+{/if}
 
 <Dialog
   bind:open={saveOpen}
@@ -464,30 +429,9 @@
 />
 
 <style>
-  /* Every field is label-over-control: the labels share one line at the top and every control has the
-     same height, so the controls share one line too (a hint under a field only makes that field taller). */
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--space-3);
-  }
-  .bar :global(.fp-control--sm) {
-    height: var(--size-control);
-  }
   .select {
     cursor: pointer;
     appearance: auto;
-  }
-  .tags {
-    align-self: flex-start;
-    min-width: 220px;
-    flex: 1 1 220px;
-    max-width: 360px;
-  }
-  .accounts {
-    position: relative;
-    min-width: 200px;
   }
   .picker {
     position: relative;
@@ -537,14 +481,6 @@
   .empty {
     margin: 0;
     padding: var(--space-2);
-  }
-  .switch {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    height: var(--size-control);
-    font-size: 13px;
-    cursor: pointer;
   }
   .sets {
     position: relative;
@@ -603,8 +539,15 @@
     gap: var(--space-2);
     margin-top: var(--space-2);
   }
-  .range {
-    flex-basis: 100%;
+  .accounts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-height: 240px;
+    overflow: auto;
+  }
+  .range,
+  .tags-hint {
     margin: 0;
   }
 </style>

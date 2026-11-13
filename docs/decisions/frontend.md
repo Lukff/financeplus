@@ -68,6 +68,14 @@
   typography comes from the `text-*` classes); and every component is shown in `DevComponents`
   (`#/dev/componentes`), except a short list that only shrinks. The baseline is rewritten with
   `GUARD_WRITE=1` only after lowering it on purpose.
+- **Fields, dates, switches and filters** *(Decided 13/11/2026, UX4-S4)*: a field is label, one control and a
+  hint or error (`Field`), every control one `size-control` high with `radius-md`. Dates use `DateInput`
+  (dd/mm/aaaa, short forms, arrow keys, calendar), never the browser's date input; a typed date is not clamped
+  to `min`/`max`, so a screen can report a reversed range. An option that applies at once is a `Switch`; a
+  checkbox selects items or sits in a form with Salvar. Filters above a list use `FilterBar`: the frequent ones
+  in the row, the rest in a "Filtros" panel whose active filters show as pills with ×, and "Limpar filtros".
+  A few short options are a `Segment` as wide as its buttons; many options that each need a word, an
+  `OptionGrid`.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
   devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
   together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's

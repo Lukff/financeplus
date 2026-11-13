@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import { InstallmentService } from "$bindings";
   import type { PlanView } from "$bindings";
   import { errorMessage } from "$lib/errors";
@@ -71,7 +72,7 @@
     <div class="row">
       <div class="fp-field">
         <label class="fp-label" for="ant-date">{m.inst_ant_date()}</label>
-        <div class="fp-control"><input id="ant-date" class="fp-input" type="date" bind:value={date} /></div>
+        <DateInput id="ant-date" bind:value={date} />
       </div>
       <MoneyInput label={m.inst_ant_discount()} hint={m.inst_ant_discount_hint()} bind:value={discount} />
     </div>

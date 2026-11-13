@@ -22,6 +22,7 @@
   import { toasts } from "$lib/toasts.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
+  import Switch from "$lib/components/Switch.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
@@ -228,14 +229,7 @@
             {/if}
           </div>
           <div class="controls">
-            <input
-              type="checkbox"
-              class="fp-switch"
-              role="switch"
-              checked={r.enabled}
-              aria-label={m.rules_enabled_aria({ name: r.name })}
-              onchange={(event) => setEnabled(r, event.currentTarget.checked)}
-            />
+            <Switch label={m.rules_enabled_aria({ name: r.name })} hideLabel checked={r.enabled} onchange={(on) => setEnabled(r, on)} />
             <IconButton icon={ArrowUp} size="sm" data-move="up" label={m.rules_up_aria({ name: r.name })} disabled={i === 0} onclick={() => move(r, -1, "button")} />
             <IconButton icon={ArrowDown} size="sm" data-move="down" label={m.rules_down_aria({ name: r.name })} disabled={i === rules.length - 1} onclick={() => move(r, 1, "button")} />
             <IconButton icon={Pencil} size="sm" label={m.rules_edit_aria({ name: r.name })} onclick={() => editRule(r)} />
@@ -358,8 +352,5 @@
     display: flex;
     align-items: center;
     gap: 2px;
-  }
-  .controls .fp-switch {
-    margin-right: var(--space-2);
   }
 </style>

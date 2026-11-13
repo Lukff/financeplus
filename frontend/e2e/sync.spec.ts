@@ -73,7 +73,7 @@ test("configuring a folder turns sync on and shows the dot on the ledger avatar"
   await expect(page.getByRole("heading", { name: "Sincronização", level: 1 })).toBeVisible();
 
   // "Perguntar ao fechar" is on by default and can be turned off.
-  const ask = page.getByRole("checkbox", { name: /Perguntar ao fechar/ });
+  const ask = page.getByRole("switch", { name: /Perguntar ao fechar/ });
   await expect(ask).toBeChecked();
   await ask.uncheck();
   await expect(ask).not.toBeChecked();

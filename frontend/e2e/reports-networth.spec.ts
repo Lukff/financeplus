@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger } from "./helpers";
+import { goTo, openLedger, openFilters } from "./helpers";
 
 // The Patrimônio tab of Relatórios (M5-S7) on mock bindings: the chart, the variation under the
 // title, the range options, the assets/debts view and the table.
@@ -92,7 +92,7 @@ test("the period is the shared control only: no second range buttons, 24 months 
   await expect(page.getByTestId("networth-vs-previous")).toHaveCount(0);
 
   // The account filter keeps the period; the other tabs do not offer 24 months or tudo.
-  await page.getByTestId("report-filters").getByTestId("report-accounts").click();
+  await openFilters(page.getByTestId("report-filters"));
   await page.getByRole("checkbox", { name: "Nubank" }).check();
   await page.keyboard.press("Escape");
   await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?aba=patrimonio&periodo=tudo&contas=\d+$/);

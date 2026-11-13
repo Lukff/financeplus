@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { goTo, openLedger, openRegister, pickFromRowMenu, registerRow } from "./helpers";
+import { goTo, openLedger, openRegister, pickFromRowMenu, registerRow, openFilters } from "./helpers";
 
 test("an expense shows in the register with the running balance, newest first", async ({ page }) => {
   await openLedger(page, {
@@ -44,6 +44,7 @@ test("filters narrow the list by text and by amount", async ({ page }) => {
   await page.getByRole("button", { name: "Limpar filtros" }).first().click();
   await expect(registerRow(page, "Café")).toBeVisible();
 
+  await openFilters(page);
   await page.getByLabel("Valor mínimo").fill("2000");
   await expect(registerRow(page, "Almoço")).toBeVisible();
   await expect(registerRow(page, "Café")).toHaveCount(0);

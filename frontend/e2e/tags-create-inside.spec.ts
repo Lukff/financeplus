@@ -7,7 +7,7 @@ import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./
 /** Casa > Mercado, Casa > Aluguel and the unrelated Lazer. */
 const TAGS = [{ name: "Casa" }, { name: "Mercado", parent: "Casa" }, { name: "Aluguel", parent: "Casa" }, { name: "Lazer" }];
 
-const search = (page: Page) => page.locator(".fp-popover input");
+const search = (page: Page) => page.getByPlaceholder("Procurar…");
 const importRows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
 
 test("import review: a subtag is created inside a tree from a line and selected on it", async ({ page }) => {

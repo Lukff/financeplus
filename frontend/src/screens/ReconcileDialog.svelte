@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import { untrack } from "svelte";
   import X from "@lucide/svelte/icons/x";
   import { ReconcileService } from "$bindings";
@@ -132,7 +133,7 @@
       <p class="fp-dialog-body">{m.reconcile_intro()}</p>
       <div class="fp-field">
         <label class="fp-label" for="rec-date-{uid}">{m.reconcile_date()}</label>
-        <div class="fp-control"><input id="rec-date-{uid}" class="fp-input" type="date" bind:value={statementDate} /></div>
+        <DateInput id="rec-date-{uid}" bind:value={statementDate} />
       </div>
       <MoneyInput label={m.reconcile_balance()} bind:value={balanceDigits} error={formError} autofocus />
       <label class="fp-check"><input type="checkbox" bind:checked={negative} />{m.reconcile_negative()}</label>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "./DateInput.svelte";
   import { ScheduleService } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
@@ -105,7 +106,7 @@
 <Dialog bind:open={realizeOpen} title={m.sched_realize_title({ name })} confirmLabel={m.sched_realize_confirm()} confirmDisabled={!realAmount || !realDate} onconfirm={realize}>
   <div class="fp-field">
     <label class="fp-label" for="realize-date">{m.sched_realize_date()}</label>
-    <div class="fp-control"><input id="realize-date" class="fp-input" type="date" bind:value={realDate} /></div>
+    <DateInput id="realize-date" bind:value={realDate} />
   </div>
   <MoneyInput label={m.sched_realize_amount()} bind:value={realAmount} autofocus />
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
@@ -114,7 +115,7 @@
 <Dialog bind:open={changeOpen} title={m.sched_change_title({ name })} confirmLabel={m.sched_change_confirm()} onconfirm={change}>
   <div class="fp-field">
     <label class="fp-label" for="change-date">{m.sched_change_date()}</label>
-    <div class="fp-control"><input id="change-date" class="fp-input" type="date" bind:value={newDate} /></div>
+    <DateInput id="change-date" bind:value={newDate} />
   </div>
   <MoneyInput label={m.sched_change_amount()} bind:value={newAmount} />
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}

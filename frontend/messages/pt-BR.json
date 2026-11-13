@@ -2101,5 +2101,20 @@
   "spend_limit_elsewhere_action": "Ver só essas contas",
   "ledger_more_add": "Outras formas de adicionar um livro",
   "accounts_group_open": "Abrir a pasta {name}",
-  "accounts_group_close": "Fechar a pasta {name}"
+  "accounts_group_close": "Fechar a pasta {name}",
+  "date_input_placeholder": "dd/mm/aaaa",
+  "date_input_open": "Abrir calendário",
+  "date_input_prev": "Mês anterior",
+  "date_input_next": "Próximo mês",
+  "date_input_weekdays": "D,S,T,Q,Q,S,S",
+  "date_input_invalid": "Data inválida. Use dd/mm/aaaa, “19/10” ou “19”.",
+  "date_input_day": "{day} de {month}",
+  "date_input_keys": "↑ ↓ mudam um dia · H volta para hoje",
+  "filter_bar_more": "Filtros",
+  "filter_bar_more_n": "Filtros ({count})",
+  "filter_bar_clear": "Limpar filtros",
+  "filter_bar_remove": "Tirar o filtro {label}",
+  "filter_bar_panel": "Mais filtros",
+  "filter_bar_active": "Filtros ligados",
+  "register_filters_label": "Filtros do extrato"
 }

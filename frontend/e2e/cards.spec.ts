@@ -162,7 +162,7 @@ test("paying a fatura in full marks it as paga", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: /^Registrar o pagamento da fatura de/ });
   // The remaining total comes filled in; the due date (17 March) is already past, so the date is today.
   await expect(dialog.getByLabel("Valor pago")).toHaveValue("125,00");
-  await expect(dialog.getByLabel("Data do pagamento")).toHaveValue(TODAY);
+  await expect(dialog.getByLabel("Data do pagamento")).toHaveValue("05/04/2026");
   await dialog.getByRole("button", { name: "Registrar pagamento", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 

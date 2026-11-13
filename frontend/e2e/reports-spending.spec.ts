@@ -167,14 +167,14 @@ test("one-month periods show each tag's limit on its row; the switch and longer 
   await expect(page.getByRole("dialog")).toContainText("Lazer");
   await page.keyboard.press("Escape");
 
-  await page.getByTestId("spending-limits-switch").getByRole("checkbox").uncheck();
+  await page.getByTestId("spending-limits-switch").getByRole("switch").uncheck();
   await expect(page).toHaveURL(/limites=0/);
   await expect(bars(page).getByText(/acima/)).toHaveCount(0);
-  await page.getByTestId("spending-limits-switch").getByRole("checkbox").check();
+  await page.getByTestId("spending-limits-switch").getByRole("switch").check();
 
   await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
   await expect(page.getByTestId("spending-limits-switch")).toContainText("nas linhas, só em período de um mês");
-  await expect(page.getByTestId("spending-limits-switch").getByRole("checkbox")).toBeChecked();
+  await expect(page.getByTestId("spending-limits-switch").getByRole("switch")).toBeChecked();
   await expect(bars(page).getByText(/acima/)).toHaveCount(0);
 });
 

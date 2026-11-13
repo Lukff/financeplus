@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import { tick, untrack } from "svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
@@ -388,9 +389,7 @@
             {m.entry_other_date()}
           </button>
           {#if dateChoice === "other"}
-            <div class="fp-control fp-control--sm other">
-              <input class="fp-input" type="date" aria-label={m.entry_other_date_label()} bind:value={otherDate} />
-            </div>
+            <span class="other"><DateInput ariaLabel={m.entry_other_date_label()} bind:value={otherDate} size="sm" /></span>
           {/if}
         </div>
       </div>

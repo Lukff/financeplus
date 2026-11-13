@@ -18,6 +18,12 @@
   import Metric from "$lib/components/Metric.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
+  import DateInput from "$lib/components/DateInput.svelte";
+  import Field from "$lib/components/Field.svelte";
+  import FilterBar from "$lib/components/FilterBar.svelte";
+  import OptionGrid from "$lib/components/OptionGrid.svelte";
+  import Segment from "$lib/components/Segment.svelte";
+  import Switch from "$lib/components/Switch.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import DevCharts from "./DevCharts.svelte";
 
@@ -46,6 +52,9 @@
     toasts.push({ title: m.dev_toast_title(), detail: m.dev_toast_detail() });
     toasts.push({ title: m.dev_field_error(), tone: "error" });
   }
+  let devDate = $state("");
+  let devOn = $state(false);
+  let devPick = $state("a");
 </script>
 
 <section class="screen">
@@ -121,6 +130,19 @@
         {#snippet action()}<Button variant="ghost" size="sm">+</Button>{/snippet}
       </SpendRow>
     </div>
+    <div class="fields" data-testid="dev-form-atoms">
+      <DateInput label={m.dev_field_label()} bind:value={devDate} hint={m.date_input_keys()} />
+      <Field label={m.nav_reports()} hint={m.dev_field_hint()}>
+        {#snippet children(c)}<div class="fp-control"><input id={c.id} class="fp-input" aria-describedby={c.describedBy} /></div>{/snippet}
+      </Field>
+      <Switch label={m.nav_tags()} description={m.dev_field_hint()} bind:checked={devOn} />
+    </div>
+    <Segment label={m.nav_reports()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }]} />
+    <OptionGrid label={m.nav_accounts()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }, { value: "c", label: m.nav_tags() }]} columns={3} />
+    <FilterBar label={m.nav_reports()} filtered={devOn} pills={devOn ? [{ key: "t", label: m.nav_tags(), onremove: () => (devOn = false) }] : []} onclear={() => (devOn = false)}>
+      {#snippet main()}<TextField label={m.nav_reports()} icon={Search} />{/snippet}
+      {#snippet more()}<Switch label={m.nav_tags()} bind:checked={devOn} />{/snippet}
+    </FilterBar>
     <div class="fields">
       <TextField label={m.dev_field_label()} bind:value={name} hint={m.dev_field_hint()} />
       <TextField label={m.dev_field_label()} value={name} error={m.dev_field_error()} />

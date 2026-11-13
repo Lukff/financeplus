@@ -19,6 +19,12 @@ export async function openLedger(page: Page, seed?: MockSeed) {
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
 }
 
+/** Opens the "Filtros" panel of a filter bar (UX4-S4) unless it is open already. */
+export async function openFilters(scope: Page | Locator) {
+  const more = scope.getByTestId("filter-more");
+  if (!(await more.evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await more.click();
+}
+
 /** Screens that became tabs of a sidebar item (UX1-S14): the item and the tab to open. */
 const TABS: Record<string, { item: string; tab: string }> = {
   Agendados: { item: "Planejar", tab: "Contas fixas" },

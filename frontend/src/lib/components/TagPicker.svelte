@@ -529,7 +529,7 @@
     min-height: var(--size-control);
     flex-wrap: wrap;
     gap: 6px;
-    padding: 4px 8px 4px 10px;
+    padding: 2px 8px 2px 10px;
   }
   .box.off {
     opacity: 0.6;
@@ -541,7 +541,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 30px;
+    height: 28px;
     padding: 0;
     border: 0;
     background: transparent;

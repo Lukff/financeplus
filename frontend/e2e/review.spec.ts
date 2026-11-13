@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ACCOUNT, goTo, openLedger, review } from "./helpers";
+import { ACCOUNT, goTo, openLedger, review, openFilters } from "./helpers";
 
 // The "A revisar" list (M2-S9) on the mock bindings. The account sample is imported into Nubank
 // with a few tags, then into Reserva, where the history pre-fills the tolls and only offers
@@ -14,7 +14,7 @@ const ANA = "ANA EXEMPLO COSTA";
 async function pickTag(page: Page, row: Locator, category: string, opts: { create?: boolean } = {}) {
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
   await row.getByRole("button", { name: "Tags", exact: true }).click();
-  await page.locator(".fp-popover input").fill(category);
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill(category);
   if (opts.create) await page.getByRole("option", { name: `Criar “${category}”` }).click();
   else await page.getByRole("option", { name: category, exact: true }).click();
   const done = row.getByRole("button", { name: "Pronto" });
@@ -110,7 +110,7 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
   const before = await similar.count();
   await target.getByRole("button", { name: /^Adicionar tags a/ }).click();
   await target.getByRole("button", { name: "Tags", exact: true }).click();
-  await page.locator(".fp-popover input").fill("Amigos");
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill("Amigos");
   await page.getByRole("option", { name: "Criar “Amigos”" }).click();
   await target.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("1 lançamento com tags")).toBeVisible();
@@ -173,6 +173,7 @@ test("filters by account, import and period; batch actions use the suggestions a
   await expect(headerCount(page)).toHaveText("37 lançamentos para revisar");
 
   // By account: Nubank has 18 left, Reserva 19.
+  await openFilters(page);
   await page.getByLabel("Conta", { exact: true }).selectOption({ label: "Reserva" });
   await expect(headerCount(page)).toHaveText("19 lançamentos para revisar");
   await expect(page.getByTestId("review-count-of")).toHaveText("19 de 37 (com os filtros)");
@@ -181,6 +182,7 @@ test("filters by account, import and period; batch actions use the suggestions a
   await expect(page.getByTestId("suggestion")).toHaveCount(0);
 
   // By import: the second one (Reserva) is the newest in the list.
+  await openFilters(page);
   await page.getByLabel("Conta", { exact: true }).selectOption({ label: "Todas as contas" });
   const batches = page.getByLabel("Importação", { exact: true });
   const options = await batches.locator("option").allTextContents();
@@ -215,7 +217,7 @@ test("filters by account, import and period; batch actions use the suggestions a
   await page.getByRole("region", { name: "Lançamentos selecionados" }).getByRole("button", { name: "Adicionar tags" }).click();
   const dialog = page.getByRole("dialog", { name: "Adicionar tags a 2 lançamentos" });
   await dialog.getByRole("button", { name: "Tags", exact: true }).click();
-  await page.locator(".fp-popover input").fill("Transporte");
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill("Transporte");
   await page.getByRole("option", { name: "Transporte", exact: true }).click();
   await page.keyboard.press("Escape"); // closes the list, which covers the dialog's buttons
   await dialog.getByRole("button", { name: "Aplicar" }).click();

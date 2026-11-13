@@ -5,6 +5,7 @@
   import { contentWidth } from "$lib/contentWidth.svelte";
   import { CONTENT_WIDTHS, type ContentWidth } from "$lib/contentWidth";
   import BackupList from "./BackupList.svelte";
+  import Segment from "$lib/components/Segment.svelte";
 
   const labels: Record<ThemePreference, () => string> = {
     light: () => m.settings_theme_light(),
@@ -26,13 +27,12 @@
       <h2 class="text-title-3" id="theme-title">{m.settings_theme_title()}</h2>
       <p class="hint">{m.settings_theme_hint()}</p>
     </div>
-    <div class="fp-segment choice" role="group" aria-labelledby="theme-title">
-      {#each THEME_PREFERENCES as option (option)}
-        <button type="button" aria-pressed={theme.preference === option} onclick={() => theme.set(option)}>
-          {labels[option]()}
-        </button>
-      {/each}
-    </div>
+    <Segment
+      labelledby="theme-title"
+      value={theme.preference}
+      options={THEME_PREFERENCES.map((o) => ({ value: o, label: labels[o]() }))}
+      onchange={(v) => theme.set(v as ThemePreference)}
+    />
   </div>
 
   <div class="fp-card block" data-testid="settings-width">
@@ -40,13 +40,12 @@
       <h2 class="text-title-3" id="width-title">{m.settings_width_title()}</h2>
       <p class="hint">{m.settings_width_hint()}</p>
     </div>
-    <div class="fp-segment choice" role="group" aria-labelledby="width-title">
-      {#each CONTENT_WIDTHS as option (option)}
-        <button type="button" aria-pressed={contentWidth.width === option} onclick={() => contentWidth.set(option)}>
-          {widthLabels[option]()}
-        </button>
-      {/each}
-    </div>
+    <Segment
+      labelledby="width-title"
+      value={contentWidth.width}
+      options={CONTENT_WIDTHS.map((o) => ({ value: o, label: widthLabels[o]() }))}
+      onchange={(v) => contentWidth.set(v as ContentWidth)}
+    />
   </div>
 
   <div class="fp-card block">

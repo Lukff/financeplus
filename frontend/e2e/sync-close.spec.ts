@@ -41,7 +41,7 @@ test("nothing is asked (and quitting is immediate) when there is nothing to send
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await setMock(page, { localChanges: 3 });
-  await page.getByRole("checkbox", { name: /Perguntar ao fechar/ }).uncheck(); // setting off
+  await page.getByRole("switch", { name: /Perguntar ao fechar/ }).uncheck(); // setting off
   await switchLedger(page);
   await expect(dialog(page)).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow } from "./helpers";
+import { openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow, openFilters } from "./helpers";
 
 /** Nubank with R$ 1.000,00, then Almoço (R$ 50,00) and Café (R$ 12,50): R$ 937,50 in all. */
 async function setup(page: Page) {
@@ -39,11 +39,13 @@ test("the state cell and the C key toggle Compensado, and the filter finds them"
   await page.keyboard.press("c");
   await expect(page.getByRole("button", { name: "Marcar como compensado: Almoço" })).toBeVisible();
 
-  await page.getByLabel("Situação").selectOption("cleared");
+  await openFilters(page);
+  await page.getByLabel("Situação", { exact: true }).selectOption("cleared");
   await expect(registerRow(page, "Café")).toBeVisible();
   await expect(registerRow(page, "Almoço")).toHaveCount(0);
   await expect(page.getByText("1 lançamento", { exact: true })).toBeVisible();
-  await page.getByLabel("Situação").selectOption("none");
+  await openFilters(page);
+  await page.getByLabel("Situação", { exact: true }).selectOption("none");
   await expect(registerRow(page, "Almoço")).toBeVisible();
   await expect(registerRow(page, "Café")).toHaveCount(0);
 });
@@ -78,7 +80,8 @@ test("a full reconciliation: the difference is live and Concluir needs zero", as
   await expect(page.getByText("Conciliação concluída")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Conciliado em .*: Almoço/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Conciliado em .*: Café/ })).toBeVisible();
-  await page.getByLabel("Situação").selectOption("reconciled");
+  await openFilters(page);
+  await page.getByLabel("Situação", { exact: true }).selectOption("reconciled");
   await expect(page.getByText("3 lançamentos", { exact: true })).toBeVisible();
 
   // A second session starts from the reconciled balance: nothing is left to mark.

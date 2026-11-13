@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
+  import DateInput from "$lib/components/DateInput.svelte";
   import { tick, untrack } from "svelte";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Info from "@lucide/svelte/icons/info";
@@ -152,6 +154,19 @@
   const countText = $derived(total === 1 ? m.rev_count_one() : m.rev_count({ count: formatCount(total) }));
   const everything = $derived(reviewState.count);
   const filteredText = $derived(filtered && everything > total ? m.rev_count_of({ count: formatCount(total), all: formatCount(everything) }) : "");
+
+  const pills = $derived.by(() => {
+    const out: FilterPill[] = [];
+    if (accountId !== emptyFilters.accountId) {
+      const label = accountOptions.find((o) => o.value === accountId)?.label ?? "";
+      out.push({ key: "account", label: `${m.rev_filter_account()}: ${label}`, onremove: () => (accountId = emptyFilters.accountId) });
+    }
+    if (batchId !== emptyFilters.batchId) {
+      const label = batchOptions.find((o) => o.value === batchId)?.label ?? "";
+      out.push({ key: "batch", label: `${m.rev_filter_batch()}: ${label}`, onremove: () => (batchId = emptyFilters.batchId) });
+    }
+    return out;
+  });
 
   function clearFilters() {
     ({ accountId, batchId, from, to } = { accountId: emptyFilters.accountId, batchId: emptyFilters.batchId, from: "", to: "" });
@@ -332,21 +347,16 @@
     <p class="fp-muted intro">{m.rev_text()}</p>
   </div>
 
-  <div class="filters" role="group" aria-label={m.rev_filters_label()}>
-    <Select label={m.rev_filter_account()} options={accountOptions} bind:value={accountId} />
-    <Select label={m.rev_filter_batch()} options={batchOptions} bind:value={batchId} />
-    <div class="fp-field">
-      <label class="fp-label" for="rev-from">{m.rev_filter_from()}</label>
-      <div class="fp-control"><input id="rev-from" class="fp-input" type="date" bind:value={from} max={to || undefined} /></div>
-    </div>
-    <div class="fp-field">
-      <label class="fp-label" for="rev-to">{m.rev_filter_to()}</label>
-      <div class="fp-control"><input id="rev-to" class="fp-input" type="date" bind:value={to} min={from || undefined} /></div>
-    </div>
-    {#if filtered}
-      <Button variant="quiet" size="sm" onclick={clearFilters}>{m.rev_filter_clear()}</Button>
-    {/if}
-  </div>
+  <FilterBar label={m.rev_filters_label()} {pills} {filtered} onclear={clearFilters} testid="review-filters">
+    {#snippet main()}
+      <DateInput label={m.rev_filter_from()} id="rev-from" bind:value={from} max={to || undefined} clearable />
+      <DateInput label={m.rev_filter_to()} id="rev-to" bind:value={to} min={from || undefined} clearable />
+    {/snippet}
+    {#snippet more()}
+      <Select label={m.rev_filter_account()} options={accountOptions} bind:value={accountId} />
+      <Select label={m.rev_filter_batch()} options={batchOptions} bind:value={batchId} />
+    {/snippet}
+  </FilterBar>
 
   <div class="offerarea" aria-live="polite">
     {#if offer}
@@ -525,17 +535,6 @@
   .intro {
     margin: 0;
     max-width: 62ch;
-  }
-  .filters {
-    display: flex;
-    align-items: end;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-  }
-  .filters :global(.fp-field) {
-    min-width: 160px;
-    flex: 1 1 160px;
-    max-width: 260px;
   }
   .offerarea:empty {
     display: none;

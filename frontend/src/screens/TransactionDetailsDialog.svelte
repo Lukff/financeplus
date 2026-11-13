@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateInput from "$lib/components/DateInput.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import Amount from "$lib/components/Amount.svelte";
   import { tick, untrack } from "svelte";
@@ -308,7 +309,7 @@
           <TextField label={m.txd_field_description()} bind:value={header.description} autocomplete="off" />
           <div class="fp-field">
             <label class="fp-label" for="txd-date">{m.txd_field_date()}</label>
-            <div class="fp-control"><input id="txd-date" class="fp-input" type="date" bind:value={header.date} /></div>
+            <DateInput id="txd-date" bind:value={header.date} />
           </div>
           <div class="fp-field">
             <label class="fp-label" for="txd-time">{m.txd_field_time()}</label>
