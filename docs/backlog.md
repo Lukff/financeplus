@@ -1307,6 +1307,20 @@ user checks the three screens in the real window.
   components, list each inconsistency with where it is and which rule it breaks, and turn the findings
   into stories. Known item to include: the ledger picker's "⋯" always visible while `ListRow` shows
   it only on hover or focus.
+- Update `README.md` to the current state of the app (asked by the user on 13/11/2026): what it does,
+  how to build and run it, the test commands, and where the docs live.
+- Study GnuCash's statement import (asked by the user on 13/11/2026): which formats it reads (OFX/QFX,
+  QIF, CSV with column mapping, MT940/MT942, aqbanking sources), how it matches imported lines to
+  existing transactions and accounts (Bayesian matching, duplicate detection), and list the features
+  worth bringing here for wider compatibility, as candidate stories for the importers.
+- English UI translation (asked by the user on 13/11/2026): an `en` locale in Paraglide next to
+  PT-BR, a language setting, and number and date formats that follow the locale. To decide: where
+  the choice lives (machine or ledger) and how the design system vocabulary ("livro", "Gastei") reads
+  in English.
+- Other currencies, starting with USD (asked by the user on 13/11/2026). Today money is BRL only. To
+  decide: currency per account or per ledger, how transfers between currencies are recorded
+  (exchange rate, the double-entry trading-account pattern), how reports and net worth convert, and
+  formatting (`Intl.NumberFormat` with the currency).
 ---
 
 ## Progress log
