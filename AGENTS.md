@@ -12,7 +12,7 @@ budgets, recurrences, credit card statements/installments, dashboards.
 **Sources of truth** (read before deciding anything):
 - `docs/project.md`: scope, concepts, feature areas, milestones, open questions.
 - `docs/technical-decisions.md`: technology choices and data model. Do not silently contradict;
-  if a choice needs to change, propose updating the document (with a changelog row).
+  if a choice needs to change, propose updating the document (with a row in `docs/decisions/changelog.md`).
 - `docs/backlog.md`: current and upcoming milestones and technical tasks; finished milestones are archived one file each in `docs/backlog/` (skill `archive-milestone`), finished technical tasks and changes without a story in `docs/backlog/technical-tasks-done.md`.
 - **Design system "FinancePlus Pomar"** (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ),
   vendored in `frontend/src/lib/design/`: tokens, components, and content rules for amounts,
@@ -28,7 +28,8 @@ Every significant change is recorded there in the same piece of work that makes 
   `docs/backlog/technical-tasks-done.md`.
 - Technology, data model, contracts, conventions, and UX behavior shared across the app (for
   example a field or component that must behave the same everywhere): update
-  `docs/technical-decisions.md` with a changelog row.
+  `docs/technical-decisions.md` and add a row to `docs/decisions/changelog.md` (one or two
+  sentences: what changed, why, which section; the detail lives in the section).
 - Scope, concepts, milestones, open questions: update `docs/project.md`.
 - If code and `docs/` disagree, fix whichever is wrong in the same change; never leave the
   documents describing something the app no longer does. A change is not done until `docs/` says

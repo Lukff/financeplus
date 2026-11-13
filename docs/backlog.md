@@ -76,8 +76,8 @@ account; every story below is written to be understood without it.
 **Conventions for every story:**
 - Same rules as the rest of the backlog: PT-BR through Paraglide, Pomar tokens and `fp-*` classes,
   Svelte 5 runes, English code and docs, one commit per story, `docs/` updated in the same change.
-- A story that changes behavior shared across screens adds a changelog row to
-  `docs/technical-decisions.md`; what was not verified stays unchecked in the story and goes to
+- A story that changes behavior shared across screens adds a row to
+  `docs/decisions/changelog.md`; what was not verified stays unchecked in the story and goes to
   *Open checks*.
 - Visual changes are checked in the real window in the light and the dark theme (the mocks run
   in Chromium, which does not catch WebView2 differences; see the 11/11/2026 crash fixed in
