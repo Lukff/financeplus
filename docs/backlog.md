@@ -1283,6 +1283,21 @@ user checks the three screens in the real window.
   (traffic lights) and Linux.
 - A custom app icon: design FinancePlus's own icon (taskbar, window, installer, shortcut) in place of
   the default Wails one, in the Pomar identity, with the sizes each platform needs.
+- One password per ledger, for opening and for sync (raised by the user on 12/11/2026). Today the
+  open password (optional, Argon2id hash in `meta`) and the sync frase-senha (age/scrypt, optionally
+  remembered in the keyring) are separate. The idea:
+  - The password is set when the ledger is created (optional), and is the same for opening the ledger
+    and for encrypting the sync file.
+  - It can be remembered on the machine (keyring) so it is not asked again; a per-ledger setting says
+    whether this machine must type it to open the ledger.
+  - Changing it: the next send goes with the new password. A receive that fails to decrypt means it
+    changed on the other machine, so the app asks for it again (the current "changed on the other
+    computer" flow).
+  - Without a password the sync file is not encrypted. This contradicts the current decision (the sync
+    file is always age-encrypted) and needs a deliberate update of `technical-decisions.md`.
+  To decide: the migration of existing ledgers that have two different secrets (or only one); whether
+  "remembered" still protects the ledger file at rest (today the open password does not encrypt the
+  SQLite file); and the wording of the warning for an unencrypted sync file in a cloud folder.
 ---
 
 ## Progress log
