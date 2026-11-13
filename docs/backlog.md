@@ -1277,6 +1277,12 @@ user checks the three screens in the real window.
   identifier remembered for the new account; where the new account lands in the tree; and how the
   review keeps its state while the dialog is open (follow-up of M2-S4 and M2-S10).
 
+- The app's own title bar: a frameless window with a title bar drawn by the app (ledger name, drag
+  area, minimize/maximize/close), in the Pomar look and following the theme, instead of the native
+  Windows one. To decide: what it holds besides the window controls, and how it behaves on macOS
+  (traffic lights) and Linux.
+- A custom app icon: design FinancePlus's own icon (taskbar, window, installer, shortcut) in place of
+  the default Wails one, in the Pomar identity, with the sizes each platform needs.
 ---
 
 ## Progress log
