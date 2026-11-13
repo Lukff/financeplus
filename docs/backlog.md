@@ -110,7 +110,8 @@ proposta" (https://claude.ai/artifact/2SQXbZ4ZWTPNgWxbbX7sRu).
   exceptions ("R$ 500 só em dez"), "+ Novo limite" and the row menu (edit, change only this month, remove).
 - [x] The tracking parts (progress, status chips) leave this tab; its intro points to Relatórios › Gastos
   and Início.
-- [ ] Pomar updated: the spending row and its states in the Data visualization section.
+- [x] Pomar updated: the spending row and its states in the Data visualization section (SpendRow card,
+  "Linha de gasto" in Dados; ProgressBar marked as replaced, 13/11/2026).
 
 ### UX3 definition of done
 
