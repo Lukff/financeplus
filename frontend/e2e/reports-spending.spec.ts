@@ -101,8 +101,12 @@ test("the trees picker narrows the top and the overlap notice goes away with a s
   await expect.poll(() => hash(page)).toMatch(/&meses=24$/);
 });
 
-test("the register links: a bar without subtags, a node and its direct row, and Sem tags carry the tag and the period", async ({ page }) => {
+test("the register links: a tag without subtags opens as itself, a node and its direct row, and Sem tags carry the tag and the period", async ({ page }) => {
   await setup(page);
+  // A tag without subtags opens like the others (its own chart); its row and button lead to the register.
+  await bar(page, "Lazer").click();
+  await expect(page.getByRole("heading", { name: "Dentro de Lazer" })).toBeVisible();
+  await expect(bar(page, "Lazer")).toBeVisible(); // named after the tag, not "Direto em Lazer"
   await bar(page, "Lazer").click();
   await expect(page).toHaveURL(/#\/contas\/\d+\?tag=\d+&de=\d{4}-\d{2}-01&ate=\d{4}-\d{2}-\d{2}$/);
   await expect(page.getByRole("heading", { name: "Extrato de Nubank" })).toBeVisible();
@@ -169,7 +173,7 @@ test("one-month periods show each tag's limit on its row; the switch and longer 
   await page.getByTestId("spending-limits-switch").getByRole("checkbox").check();
 
   await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
-  await expect(page.getByTestId("spending-limits-switch")).toContainText("Limites só em um mês");
+  await expect(page.getByTestId("spending-limits-switch")).toContainText("nas linhas, só em período de um mês");
   await expect(page.getByTestId("spending-limits-switch").getByRole("checkbox")).toBeChecked();
   await expect(bars(page).getByText(/acima/)).toHaveCount(0);
 });
@@ -207,4 +211,34 @@ test("Mês a mês of one tag draws each month's limit and counts the months over
   const table = page.getByRole("table", { name: /Casa/ }).last();
   await expect(table.getByRole("columnheader", { name: "Limite" })).toBeVisible();
   await expect(table).toContainText("100,00");
+});
+
+test("a subtag's limit line: opening it from the list or filtering by it alone (UX3-S3)", async ({ page }) => {
+  await setup(page);
+  // A limit of R$ 80 on Mercado, a subtag of Casa (spent R$ 100 this month).
+  await page.evaluate(() => (window.location.hash = "/orcamentos"));
+  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await page.getByRole("option", { name: "Mercado" }).first().click();
+  await page.getByRole("dialog").getByLabel("Limite do mês").fill("8000");
+  await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await goTo(page, "Relatórios");
+  await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
+  await bar(page, "Casa").click();
+  await bar(page, "Mercado").click();
+  await expect(page.getByRole("heading", { name: "Dentro de Mercado" })).toBeVisible();
+  await expect(page.getByTestId("limit-line")).toBeVisible();
+  await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
+
+  // The same through the tag filter: the chart shows only Mercado, so the stack and the line compare the same amount.
+  await goTo(page, "Relatórios");
+  await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
+  const tagsField = page.getByTestId("report-filters").getByRole("button", { name: /Adicionar|Tags/ }).first();
+  await tagsField.click();
+  await page.getByRole("option", { name: /Mercado/ }).first().click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("limit-line")).toBeVisible();
+  await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
 });

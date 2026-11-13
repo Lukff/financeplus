@@ -46,7 +46,7 @@
   } from "$lib/reportSpending";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
-  import { treeInfoLookup } from "$lib/tags";
+  import { findTag, treeInfoLookup } from "$lib/tags";
 
   interface Props {
     filter: ReportFilterState;
@@ -64,8 +64,9 @@
   const onlyRoots = $derived(treesApply ? view.trees.filter((id) => tagState.tree.some((t) => t.id === id)) : []);
   const range = $derived(chartRange(filter, view.months));
 
+  const isLeaf = $derived(node > 0 && !(findTag(tagState.tree, node)?.children?.length));
   const labels: Labels = {
-    direct: (name) => m.reports_spending_direct({ name }),
+    direct: (name) => (isLeaf ? name : m.reports_spending_direct({ name })),
     untagged: m.reports_spending_untagged(),
     others: m.reports_spending_others(),
     hidden: (name) => m.reports_spending_hidden({ name }),
@@ -167,7 +168,15 @@
     rows[target]?.focus();
   }
   const showOverlap = $derived(!!breakdown && treesShown(breakdown, onlyRoots) > 1);
-  const stack = $derived(monthly ? stackedData(monthly, labels, { onlyRoots, info }) : { categories: [], series: [] });
+  const filterOnly = $derived(node === 0 && onlyRoots.length === 0 && filter.tagIds.length === 1 ? filter.tagIds[0] : 0);
+  const stack = $derived.by(() => {
+    if (!monthly) return { categories: [], series: [] };
+    if (!filterOnly) return stackedData(monthly, labels, { onlyRoots, info });
+    const root = breadcrumb(filterOnly, tags)[0]?.id;
+    const one = stackedData(monthly, labels, { onlyRoots: root ? [root] : [], info });
+    const name = findTag(tagState.tree, filterOnly)?.name ?? "";
+    return { ...one, series: one.series.map((s) => ({ ...s, label: name })) };
+  });
   const lineLimits = $derived(lineTag ? limitsFor(stack.categories, monthLimits) : []);
   const lineOver = $derived(overMonths(stack.categories, lineLimits));
   const overText = $derived(
@@ -218,9 +227,7 @@
   function pick(key: string) {
     const id = tagIdOfKey(key);
     if (id) {
-      if (breakdown?.rows.find((r) => r.tagId === id)?.hasChildren) return openNode(id);
-      const href = registerHref({ tagId: id });
-      if (href) router.go(href.slice(1));
+      openNode(id); // every tag opens, so its chart shows its own limit (UX3-S3)
     } else if (key === DIRECT_KEY || key === UNTAGGED_KEY) {
       const href = registerHref(key === DIRECT_KEY ? { tagId: node } : { untagged: true });
       if (href) router.go(href.slice(1));
@@ -271,7 +278,8 @@
 
     <label class="limits-switch" data-testid="spending-limits-switch">
       <input type="checkbox" checked={view.limits} onchange={setLimits} />
-      {month ? m.reports_spending_limits() : m.reports_spending_limits_one_month()}
+      {m.reports_spending_limits()}
+      {#if !month}<span class="limits-note">({m.reports_spending_limits_one_month()})</span>{/if}
     </label>
 
     <div class="fp-field months">
@@ -397,6 +405,9 @@
   .limit-note {
     margin: var(--space-2) 0 0;
     font-size: 12px;
+  }
+  .limits-note {
+    font-weight: 500;
   }
   .limits-switch {
     display: inline-flex;
