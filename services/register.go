@@ -39,6 +39,8 @@ type RegisterQuery struct {
 	ImportBatchID *int64 `json:"importBatchId"`
 	// InstallmentPlanID keeps the transactions of one installment plan; null/0 means no filter.
 	InstallmentPlanID *int64 `json:"installmentPlanId"`
+	// ScheduleID keeps the transactions of one schedule; null/0 means no filter.
+	ScheduleID *int64 `json:"scheduleId"`
 	// Limit is 1..500; Offset is the number of rows to skip from the newest.
 	Limit  int `json:"limit"`
 	Offset int `json:"offset"`
@@ -64,6 +66,9 @@ func (q RegisterQuery) filter() db.RegisterFilter {
 	}
 	if q.InstallmentPlanID != nil && *q.InstallmentPlanID != 0 {
 		f.InstallmentPlanID = q.InstallmentPlanID
+	}
+	if q.ScheduleID != nil && *q.ScheduleID != 0 {
+		f.ScheduleID = q.ScheduleID
 	}
 	return f
 }
@@ -126,6 +131,9 @@ type RegisterEntry struct {
 	InstallmentPlanID int64 `json:"installmentPlanId"`
 	InstallmentNo     int   `json:"installmentNo"`
 	InstallmentCount  int   `json:"installmentCount"`
+	// ScheduleID and ScheduleName name the schedule the transaction belongs to (0 and empty for none).
+	ScheduleID   int64  `json:"scheduleId"`
+	ScheduleName string `json:"scheduleName"`
 }
 
 // RegisterPage holds entries newest first and the total matching the filter.
@@ -154,6 +162,7 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
 			Untagged: e.Untagged, Tags: tagRefs(e.Tags), ReconcileState: e.ReconcileState,
 			InstallmentPlanID: e.InstallmentPlanID, InstallmentNo: e.InstallmentNo, InstallmentCount: e.InstallmentCount,
+			ScheduleID: e.ScheduleID, ScheduleName: e.ScheduleName,
 		}
 		if e.ReconcileDate != nil {
 			re.ReconcileDate = *e.ReconcileDate

@@ -44,10 +44,13 @@ type TransactionDetail struct {
 	// Status is "posted" or "forecast"; only posted transactions can be edited.
 	Status string `json:"status"`
 	// PayeeID is 0 and PayeeName empty when there is none.
-	PayeeID    int64         `json:"payeeId"`
-	PayeeName  string        `json:"payeeName"`
-	SplitCount int           `json:"splitCount"`
-	Splits     []SplitDetail `json:"splits"`
+	PayeeID   int64  `json:"payeeId"`
+	PayeeName string `json:"payeeName"`
+	// ScheduleID and ScheduleName name the schedule the transaction belongs to (0 and empty for none).
+	ScheduleID   int64         `json:"scheduleId"`
+	ScheduleName string        `json:"scheduleName"`
+	SplitCount   int           `json:"splitCount"`
+	Splits       []SplitDetail `json:"splits"`
 }
 
 // SplitInput is the desired state of one split. Id 0 adds a split; an existing id keeps that
@@ -104,6 +107,7 @@ func (in TransactionInput) edits() []bookkeeping.SplitEdit {
 func transactionDetail(d bookkeeping.TransactionDetail) TransactionDetail {
 	out := TransactionDetail{
 		ID: d.ID, Date: d.Date, Description: d.Description, Notes: d.Notes, Status: d.Status,
+		ScheduleID: d.ScheduleID, ScheduleName: d.ScheduleName,
 		SplitCount: len(d.Splits), Splits: make([]SplitDetail, 0, len(d.Splits)),
 	}
 	if d.Time != nil {

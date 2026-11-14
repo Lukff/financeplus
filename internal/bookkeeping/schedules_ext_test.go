@@ -634,3 +634,63 @@ func TestDetectCreateFromSuggestionAndDismiss(t *testing.T) {
 	_ = ids
 	f.integrity()
 }
+
+func TestTheRegisterNamesAndFiltersTheScheduleOfAnEntry(t *testing.T) {
+	f := newSchedFixture(t)
+	ctx := context.Background()
+	id := f.create(f.rent("2026-04-05", businessday.None))
+	first := f.occurrences(id)[0]
+	if err := bookkeeping.RealizeForecast(ctx, f.conn, bookkeeping.RealizeInput{TransactionID: first.TransactionID, Date: "2026-04-05", Amount: 150000}); err != nil {
+		t.Fatal(err)
+	}
+	f.spend(4000, "2026-04-06", "Padaria", "")
+
+	page, err := bookkeeping.Register(ctx, f.conn, f.bank, bookkeeping.RegisterQuery{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[int64]string{}
+	for _, e := range page.Entries {
+		names[e.TransactionID] = e.ScheduleName
+		if (e.ScheduleID == id) != (e.TransactionID == first.TransactionID) {
+			t.Fatalf("schedule id %d on %d", e.ScheduleID, e.TransactionID)
+		}
+	}
+	if names[first.TransactionID] != "Aluguel" || len(page.Entries) != 2 {
+		t.Fatalf("names %v", names)
+	}
+
+	sid := id
+	only, err := bookkeeping.Register(ctx, f.conn, f.bank, bookkeeping.RegisterQuery{Filter: db.RegisterFilter{ScheduleID: &sid}, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if only.Total != 1 || only.Entries[0].TransactionID != first.TransactionID {
+		t.Fatalf("filtered %+v", only)
+	}
+
+	d, err := bookkeeping.GetTransactionDetail(ctx, f.conn, first.TransactionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.ScheduleID != id || d.ScheduleName != "Aluguel" {
+		t.Fatalf("detail schedule %d %q", d.ScheduleID, d.ScheduleName)
+	}
+
+	if err := bookkeeping.DeleteSchedule(ctx, f.conn, id); err != nil {
+		t.Fatal(err)
+	}
+	after, err := bookkeeping.Register(ctx, f.conn, f.bank, bookkeeping.RegisterQuery{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Entries) != 2 {
+		t.Fatalf("entries after delete %d", len(after.Entries))
+	}
+	for _, e := range after.Entries {
+		if e.ScheduleID != 0 || e.ScheduleName != "" {
+			t.Fatalf("link kept after delete: %+v", e)
+		}
+	}
+	f.integrity()
+}

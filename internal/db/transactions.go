@@ -244,3 +244,19 @@ func DeleteSplit(ctx context.Context, e Execer, splitID int64) error {
 	}
 	return nil
 }
+
+// TransactionScheduleName returns the schedule a transaction belongs to and its name (0 and empty for none).
+func TransactionScheduleName(ctx context.Context, q Querier, id int64) (int64, string, error) {
+	var (
+		sid  int64
+		name string
+	)
+	err := q.QueryRowContext(ctx, `
+		SELECT COALESCE(s.id, 0), COALESCE(s.name, '')
+		FROM transactions t LEFT JOIN scheduled_transactions s ON s.id = t.schedule_id
+		WHERE t.id = ?`, id).Scan(&sid, &name)
+	if err != nil {
+		return 0, "", fmt.Errorf("transaction schedule %d: %w", id, err)
+	}
+	return sid, name, nil
+}

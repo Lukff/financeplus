@@ -116,7 +116,8 @@ type CardStatementRowItem struct {
 	InstallmentNo     int
 	InstallmentCount  int
 	// ScheduleID is the scheduled transaction it comes from (0 for none).
-	ScheduleID int64
+	ScheduleID   int64
+	ScheduleName string
 }
 
 // CardPeriodRows lists a card's transactions (posted and forecast) between two dates, inclusive,
@@ -125,11 +126,13 @@ func CardPeriodRows(ctx context.Context, q Querier, accountID int64, start, end 
 	rows, err := q.QueryContext(ctx, `
 		SELECT t.id, t.date, COALESCE(t.time, ''), t.description, COALESCE(p.name, ''), s.amount,
 		       t.status = 'forecast', NOT `+cardSpendingFilter+`,
-		       COALESCE(t.installment_plan_id, 0), COALESCE(t.installment_no, 0), COALESCE(ip.count, 0), COALESCE(t.schedule_id, 0)
+		       COALESCE(t.installment_plan_id, 0), COALESCE(t.installment_no, 0), COALESCE(ip.count, 0), COALESCE(t.schedule_id, 0),
+		       COALESCE(sc.name, '')
 		FROM splits s
 		JOIN transactions t ON t.id = s.transaction_id
 		LEFT JOIN payees p ON p.id = t.payee_id
 		LEFT JOIN installment_plans ip ON ip.id = t.installment_plan_id
+		LEFT JOIN scheduled_transactions sc ON sc.id = t.schedule_id
 		WHERE s.account_id = ? AND t.date BETWEEN ? AND ?
 		ORDER BY t.date, COALESCE(t.time, '99:99'), t.id, s.id`, accountID, start, end)
 	if err != nil {
@@ -143,7 +146,7 @@ func CardPeriodRows(ctx context.Context, q Querier, accountID int64, start, end 
 			amount sql.NullInt64
 		)
 		if err := rows.Scan(&it.TransactionID, &it.Date, &it.Time, &it.Description, &it.Payee, &amount, &it.Forecast, &it.Payment,
-			&it.InstallmentPlanID, &it.InstallmentNo, &it.InstallmentCount, &it.ScheduleID); err != nil {
+			&it.InstallmentPlanID, &it.InstallmentNo, &it.InstallmentCount, &it.ScheduleID, &it.ScheduleName); err != nil {
 			return nil, fmt.Errorf("card period rows: %w", err)
 		}
 		if amount.Valid {

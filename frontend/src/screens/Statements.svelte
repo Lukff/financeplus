@@ -22,6 +22,7 @@
   import { router } from "$lib/router.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Amount from "$lib/components/Amount.svelte";
+  import ScheduleBadge from "$lib/components/ScheduleBadge.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
@@ -250,6 +251,7 @@
                   aria-label={r.installmentNo > 0 ? m.inst_badge_aria({ no: String(r.installmentNo), count: String(r.installmentCount) }) : m.inst_discount_badge_aria()}
                   onclick={() => planDialog.show(r.installmentPlanId)}>{r.installmentNo > 0 ? installmentLabel(r.installmentNo, r.installmentCount) : m.inst_discount_badge()}</Badge>
               {/if}
+              {#if !r.forecast && r.scheduleId}<ScheduleBadge compact scheduleId={r.scheduleId} name={r.scheduleName} />{/if}
               {#if r.payment}<Badge>{m.cards_row_payment()}</Badge>{/if}
             </span>
             <Amount role="cell" class="fp-num" text={r.amount === null ? m.cards_row_amount_unknown() : formatBRL(r.amount)} />

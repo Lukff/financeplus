@@ -8,6 +8,7 @@
   import { InstallmentService, TransactionService } from "$bindings";
   import type { PlanView } from "$bindings";
   import { installmentLabel } from "$lib/installments";
+  import ScheduleBadge from "$lib/components/ScheduleBadge.svelte";
   import { planDialog } from "$lib/planDialog.svelte";
   import type { TransactionDetail } from "$bindings";
   import { pathLabel, rootLabel } from "$lib/accounts";
@@ -215,6 +216,9 @@
     {:else if mode === "view"}
       {#if detail.payeeId > 0}
         <p class="notes"><span class="fp-label">{m.txd_payee()}</span><br /><span data-testid="txd-payee">{detail.payeeName}</span></p>
+      {/if}
+      {#if detail.scheduleId > 0}
+        <p class="notes" data-testid="txd-schedule"><span class="fp-label">{m.sched_details_label()}</span><br /><ScheduleBadge scheduleId={detail.scheduleId} name={detail.scheduleName} onnavigate={() => (txDetails.open = false)} /></p>
       {/if}
       {#if detail.notes}
         <p class="notes"><span class="fp-label">{m.txd_notes()}</span><br />{detail.notes}</p>

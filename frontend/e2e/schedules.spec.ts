@@ -333,3 +333,40 @@ test("Mais opções: every option round-trips through create and edit, and the t
   await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Internet" }));
   await expect(page.getByRole("dialog", { name: "Editar agendamento" }).getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
 });
+
+test("an entry shows its schedule, opens it, and the schedule lists its entries", async ({ page }) => {
+  await setup(page);
+  await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
+  const first = page.getByTestId("due-row").first();
+  await first.hover();
+  await first.getByRole("button", { name: "Marcar como realizado: Aluguel" }).click();
+  await page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" }).getByRole("button", { name: "Realizar" }).click();
+  await expect(page.getByText("Lançamento realizado.")).toBeVisible();
+
+  await goTo(page, "Contas");
+  await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
+  const badge = page.getByRole("button", { name: "Agendamento Aluguel: abrir" });
+  await expect(badge).toHaveCount(1);
+  await expect(page.getByTestId("upcoming").getByTestId("schedule-badge")).toHaveCount(0);
+
+  // The details show the same link.
+  const row = page.getByRole("row").filter({ has: badge });
+  await pickFromRowMenu(page, row, "Aluguel", "Detalhes");
+  const details = page.getByRole("dialog");
+  await expect(details.getByTestId("txd-schedule")).toContainText("Aluguel");
+  await details.getByRole("button", { name: "Agendamento Aluguel: abrir" }).click();
+  const edit = page.getByRole("dialog", { name: "Editar agendamento" });
+  await expect(edit).toBeVisible();
+  await expect(edit.getByLabel("Nome", { exact: true })).toHaveValue("Aluguel");
+  await edit.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).toHaveURL(/#\/planejar$/);
+
+  // "Ver lançamentos" filters the account's register by the schedule.
+  await pickFromRowMenu(page, page.getByTestId("schedule-row").first(), "Aluguel", "Ver lançamentos");
+  await expect(page.getByTestId("schedule-filter")).toContainText("Aluguel");
+  await expect(page.getByTestId("schedule-badge")).toHaveCount(1);
+  await expect(page.getByText("Saldo inicial")).toHaveCount(0);
+  await page.getByTestId("schedule-filter").getByRole("button", { name: "Mostrar tudo" }).click();
+  await expect(page.getByText("Saldo inicial")).toBeVisible();
+});

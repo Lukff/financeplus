@@ -392,5 +392,10 @@ export function createScheduleBackend(d: ScheduleDeps) {
     },
   };
 
-  return { ScheduleService, scheduleOf: (t: MockTx) => t.scheduleId ?? 0 };
+  /** The schedule a transaction belongs to, as the register and statements show it. */
+  const scheduleRef = (t: MockTx) => {
+    const s = t.scheduleId ? list().find((x) => x.id === t.scheduleId) : undefined;
+    return { scheduleId: s?.id ?? 0, scheduleName: s?.name ?? "" };
+  };
+  return { ScheduleService, scheduleOf: (t: MockTx) => t.scheduleId ?? 0, scheduleRef };
 }

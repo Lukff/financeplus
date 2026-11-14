@@ -55,7 +55,10 @@ type TransactionDetail struct {
 	Status      string
 	PayeeID     *int64 // payees are per transaction, not per split
 	PayeeName   string // empty when PayeeID is nil
-	Splits      []SplitDetail
+	// ScheduleID and ScheduleName name the schedule the transaction belongs to (0 and empty for none).
+	ScheduleID   int64
+	ScheduleName string
+	Splits       []SplitDetail
 }
 
 func GetTransactionDetail(ctx context.Context, q db.Querier, id int64) (TransactionDetail, error) {
@@ -86,9 +89,14 @@ func GetTransactionDetail(ctx context.Context, q db.Querier, id int64) (Transact
 		}
 		payeeName = p.Name
 	}
+	scheduleID, scheduleName, err := db.TransactionScheduleName(ctx, q, id)
+	if err != nil {
+		return TransactionDetail{}, err
+	}
 	d := TransactionDetail{
 		ID: id, Date: hdr.Date, Time: hdr.Time, Description: hdr.Description, Notes: hdr.Notes,
-		Status: hdr.Status, PayeeID: hdr.PayeeID, PayeeName: payeeName, Splits: make([]SplitDetail, 0, len(rows)),
+		Status: hdr.Status, PayeeID: hdr.PayeeID, PayeeName: payeeName,
+		ScheduleID: scheduleID, ScheduleName: scheduleName, Splits: make([]SplitDetail, 0, len(rows)),
 	}
 	for _, r := range rows {
 		d.Splits = append(d.Splits, SplitDetail{

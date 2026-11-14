@@ -221,7 +221,7 @@
             {#if isStatementsPath(router.path)}
               <Statements accountId={registerId} />
             {:else}
-            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} initialPlanId={registerLink.planId} />
+            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} initialPlanId={registerLink.planId} initialScheduleId={registerLink.scheduleId} />
             {/if}
           {/key}
         {:else}

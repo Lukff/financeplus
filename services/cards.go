@@ -107,8 +107,9 @@ type StatementRowView struct {
 	InstallmentPlanID int64 `json:"installmentPlanId"`
 	InstallmentNo     int   `json:"installmentNo"`
 	InstallmentCount  int   `json:"installmentCount"`
-	// ScheduleID is the scheduled transaction it comes from (0 for none).
-	ScheduleID int64 `json:"scheduleId"`
+	// ScheduleID and ScheduleName name the scheduled transaction it comes from (0 and empty for none).
+	ScheduleID   int64  `json:"scheduleId"`
+	ScheduleName string `json:"scheduleName"`
 }
 
 // StatementRows lists what is in one fatura (by closing month, YYYY-MM), oldest first, forecast
@@ -127,7 +128,7 @@ func (s *CardService) StatementRows(accountID int64, month string) ([]StatementR
 		out[i] = StatementRowView{
 			TransactionID: r.TransactionID, Date: r.Date, Time: r.Time, Description: r.Description,
 			Payee: r.Payee, Amount: r.Amount, Forecast: r.Forecast, Payment: r.Payment,
-			InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount, ScheduleID: r.ScheduleID,
+			InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount, ScheduleID: r.ScheduleID, ScheduleName: r.ScheduleName,
 		}
 	}
 	return out, nil

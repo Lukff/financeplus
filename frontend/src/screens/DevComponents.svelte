@@ -10,6 +10,7 @@
   import { toasts } from "$lib/toasts.svelte";
   import Amount from "$lib/components/Amount.svelte";
   import Badge from "$lib/components/Badge.svelte";
+  import ScheduleBadge from "$lib/components/ScheduleBadge.svelte";
   import Card from "$lib/components/Card.svelte";
   import CardHeader from "$lib/components/CardHeader.svelte";
   import Section from "$lib/components/Section.svelte";
@@ -98,6 +99,8 @@
       <Badge tone="negative">{m.nav_tags()}</Badge>
       <Badge tone="warning" href="#/dev">{m.nav_import()}</Badge>
       <Badge tone="info">{m.nav_reports()}</Badge>
+      <ScheduleBadge scheduleId={1} name={m.nav_plan()} />
+      <ScheduleBadge compact scheduleId={1} name={m.nav_plan()} />
       <Badge tone="accent">{m.nav_home()}</Badge>
       <Badge tone="forecast">{m.nav_reports()}</Badge>
       <Badge tone="dashed">{m.nav_tags()}</Badge>

@@ -15,6 +15,8 @@ export interface RegisterLink {
   batchId?: number;
   /** Shows only the transactions of this installment plan (the plan dialog links here). */
   planId?: number;
+  /** Shows only the transactions of this schedule (Planejar's "Ver lançamentos" links here). */
+  scheduleId?: number;
   /** Period (YYYY-MM-DD, inclusive): `de` and `ate` in the path (used by reports). */
   from?: string;
   to?: string;
@@ -28,6 +30,7 @@ export function registerPath(accountId: number, link: RegisterLink = {}): string
   if (link.payeeId) params.set("favorecido", String(link.payeeId));
   if (link.batchId) params.set("importacao", String(link.batchId));
   if (link.planId) params.set("compra", String(link.planId));
+  if (link.scheduleId) params.set("agendamento", String(link.scheduleId));
   if (link.from) params.set("de", link.from);
   if (link.to) params.set("ate", link.to);
   const query = params.toString();
@@ -50,6 +53,8 @@ export function registerLinkFromPath(path: string): RegisterLink {
   if (batchId) link.batchId = batchId;
   const planId = id(params.get("compra"));
   if (planId) link.planId = planId;
+  const scheduleId = id(params.get("agendamento"));
+  if (scheduleId) link.scheduleId = scheduleId;
   const date = (value: string | null) => (value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
   const from = date(params.get("de"));
   if (from) link.from = from;

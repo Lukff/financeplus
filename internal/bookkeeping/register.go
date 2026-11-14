@@ -56,6 +56,9 @@ type RegisterEntry struct {
 	InstallmentPlanID int64
 	InstallmentNo     int
 	InstallmentCount  int
+	// ScheduleID and ScheduleName name the schedule the transaction belongs to (0 and empty for none).
+	ScheduleID   int64
+	ScheduleName string
 }
 
 // RegisterPage is a page of entries, newest first, and the number of entries matching the filter.
@@ -116,6 +119,7 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 			RawAmount: r.Amount, RawBalance: r.Balance, Untagged: r.Untagged,
 			ReconcileState:    r.ReconcileState,
 			InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount,
+			ScheduleID: r.ScheduleID, ScheduleName: r.ScheduleName,
 		}
 		if r.ReconcileDate != "" {
 			d := r.ReconcileDate

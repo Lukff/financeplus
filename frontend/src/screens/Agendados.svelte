@@ -8,12 +8,16 @@
   import Play from "@lucide/svelte/icons/play";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import ListFilter from "@lucide/svelte/icons/list-filter";
   import { ScheduleService } from "$bindings";
   import type { DueView, ScheduleView } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
+  import { registerPath } from "$lib/register";
+  import { router } from "$lib/router.svelte";
+  import { scheduleAccountId, scheduleIdFromPath } from "$lib/scheduleLinks";
   import { suggestionState } from "$lib/suggestions.svelte";
   import type { Rule } from "$lib/recurrence";
   import { describeRule, type Adjust } from "$lib/schedule";
@@ -65,6 +69,15 @@
     editing = s;
     formOpen = true;
   }
+
+  // A link from an entry's schedule badge opens that schedule's edit dialog once the list is in.
+  $effect(() => {
+    const id = scheduleIdFromPath(router.path);
+    if (id === null || !loaded) return;
+    const s = schedules.find((x) => x.id === id);
+    if (s) startEdit(s);
+    router.replace("/planejar");
+  });
 
   async function togglePause(s: ScheduleView) {
     if (!s.paused) {
@@ -231,6 +244,12 @@
                     s.paused
                       ? { label: m.sched_resume(), ariaLabel: m.sched_resume_aria({ name: s.name }), icon: Play, onselect: () => togglePause(s) }
                       : { label: m.sched_pause(), ariaLabel: m.sched_pause_aria({ name: s.name }), icon: Pause, onselect: () => togglePause(s) },
+                    {
+                      label: m.sched_view_entries(),
+                      ariaLabel: m.sched_view_entries_aria({ name: s.name }),
+                      icon: ListFilter,
+                      onselect: () => router.go(registerPath(scheduleAccountId(s), { scheduleId: s.id })),
+                    },
                     {
                       label: m.sched_delete_item(),
                       ariaLabel: m.sched_delete_aria({ name: s.name }),

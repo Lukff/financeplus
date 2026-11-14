@@ -29,6 +29,8 @@ type RegisterFilter struct {
 	ImportBatchID *int64
 	// InstallmentPlanID keeps the transactions of this installment plan (installments and discounts).
 	InstallmentPlanID *int64
+	// ScheduleID keeps the transactions a schedule created or linked.
+	ScheduleID *int64
 }
 
 // reconcileStateExpr is the reconcile state of the register row r on the account ?1: the common
@@ -71,6 +73,9 @@ type RegisterRow struct {
 	InstallmentPlanID int64
 	InstallmentNo     int
 	InstallmentCount  int
+	// ScheduleID and ScheduleName name the schedule the transaction belongs to (0 and empty for none).
+	ScheduleID   int64
+	ScheduleName string
 }
 
 // ListRegister returns one page of the account's register, newest first (date, time with NULLs
@@ -120,8 +125,11 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 		         WHERE x.transaction_id = r.id AND x.account_id = ?1), ''),
 		       COALESCE((SELECT x.installment_plan_id FROM transactions x WHERE x.id = r.id), 0),
 		       COALESCE((SELECT x.installment_no FROM transactions x WHERE x.id = r.id), 0),
-		       COALESCE((SELECT p.count FROM installment_plans p JOIN transactions x ON x.installment_plan_id = p.id WHERE x.id = r.id), 0)
-		FROM run r LEFT JOIN payees p ON p.id = r.payee_id ` + where + `
+		       COALESCE((SELECT p.count FROM installment_plans p JOIN transactions x ON x.installment_plan_id = p.id WHERE x.id = r.id), 0),
+		       COALESCE(sc.id, 0), COALESCE(sc.name, '')
+		FROM run r LEFT JOIN payees p ON p.id = r.payee_id
+		LEFT JOIN transactions rt ON rt.id = r.id
+		LEFT JOIN scheduled_transactions sc ON sc.id = rt.schedule_id ` + where + `
 		ORDER BY r.date DESC, r.time DESC, r.id DESC
 		LIMIT ? OFFSET ?`
 	rows, err := q.QueryContext(ctx, pageSQL, append(append([]any{accountID}, args...), limit, offset)...)
@@ -140,7 +148,7 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 		if err := rows.Scan(&r.TransactionID, &r.Date, &t, &r.Description, &r.Notes, &r.Amount,
 			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Untagged,
 			&r.PayeeID, &r.PayeeName, &r.ReconcileState, &r.ReconcileDate,
-			&r.InstallmentPlanID, &r.InstallmentNo, &r.InstallmentCount); err != nil {
+			&r.InstallmentPlanID, &r.InstallmentNo, &r.InstallmentCount, &r.ScheduleID, &r.ScheduleName); err != nil {
 			return nil, 0, fmt.Errorf("scan register: %w", err)
 		}
 		if t.Valid {
@@ -242,6 +250,10 @@ func registerWhere(f RegisterFilter) (string, []any) {
 	if f.InstallmentPlanID != nil {
 		conds = append(conds, "r.id IN (SELECT x.id FROM transactions x WHERE x.installment_plan_id = ?)")
 		args = append(args, *f.InstallmentPlanID)
+	}
+	if f.ScheduleID != nil {
+		conds = append(conds, "r.id IN (SELECT x.id FROM transactions x WHERE x.schedule_id = ?)")
+		args = append(args, *f.ScheduleID)
 	}
 	if len(conds) == 0 {
 		return "", nil

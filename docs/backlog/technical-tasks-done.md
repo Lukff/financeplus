@@ -83,6 +83,67 @@
   - Done with the helper `lib/upcomingPeriod.ts` (client-side, no new binding); the 30-day window and "Ver
     todos" link of UX4-S10 are replaced.
 
+- **T6: Show which schedule a transaction belongs to (requested 27/10/2026; detailed 28/10/2026;
+  done 14/11/2026).** A transaction knows its schedule (`transactions.schedule_id`, set when a schedule
+  realizes a forecast, when a suggestion is turned into a schedule and links the old charges, and
+  when an import promotes a forecast), and `RegisterService` already returns `scheduleId` on every
+  row, but no screen shows it: only the Previstos list uses it, for its actions. So "Criar
+  agendamento" from a suggestion says it links the past charges to the schedule and the user cannot
+  see that link anywhere. Wanted: a mark on the register row (for example a small "Agendado" badge
+  with the schedule's name, like the installment badge) and the same information in the transaction
+  details, opening the schedule when clicked. To decide when detailing: the badge text, whether a
+  click goes to the schedule in Agendados or opens its edit dialog, whether the register can be
+  filtered by schedule, and what shows when the schedule was deleted (the link is removed, the
+  transaction stays). Found while validating M4-S8 in the real window.
+
+  **Decisions (confirmed 14/11/2026):**
+  - **Badge:** on posted rows of the register, a link-style badge `fp-badge fp-badge--accent`
+    with a calendar-repeat Lucide icon and the schedule's **name** (truncated with the full name in
+    `title`/aria), placed after the description like the installment badge. A row that is both
+    scheduled and an installment shows both. Forecast rows in Previstos already have their actions
+    and keep them; they do not get the badge (it would repeat what the section says).
+  - **Click:** goes to Agendados with that schedule's edit dialog open (route parameter, like the
+    plan filter `initialPlanId`), because the badge's question is "what rule created this?". The
+    click does not open the transaction details.
+  - **Details panel:** a read-only line "Agendamento: <name>" with the same link, in the panel
+    header next to the date and status; nothing editable (the link is set by the schedule, not by
+    hand).
+  - **Name source:** `RegisterService` returns `scheduleName` beside `scheduleId` (one `LEFT JOIN`
+    on `scheduled_transactions` in the register and statement queries that already
+    `COALESCE(t.schedule_id, 0)`); the frontend never makes a call per row.
+  - **Deleted schedule:** the link is already cleared (`schedule_id` goes `NULL`, the transaction
+    stays), so the badge simply does not show; no "deleted schedule" placeholder. Confirm in a test
+    that deleting a schedule leaves its posted transactions and drops the badge.
+  - **Filter by schedule:** yes, small: Agendados rows get a "Ver lançamentos" action that opens
+    the register of the schedule's account with `?agendamento=<id>`, shown as a removable chip like
+    the plan and payee filters. No filter control inside the register's filter bar for now.
+  - **Statements (cards):** the fatura view already has `scheduleId` on rows; it shows the same
+    badge so a card charge made by a schedule looks the same everywhere.
+
+  **Acceptance criteria:**
+  - [x] A transaction realized from a schedule, one linked by "Criar agendamento" from a suggestion
+    (old charges) and one promoted by an import all show the badge with the schedule's name.
+  - [x] The badge opens Agendados on that schedule's edit dialog; Esc/closing returns to a sane
+    state; keyboard operable with an accessible name.
+  - [x] The details panel shows the schedule line and link.
+  - [x] `?agendamento=<id>` filters the register, shows a chip, is cleared with the other filters
+    and combines with them.
+  - [x] Deleting a schedule leaves its transactions and removes the badge (Go test for the join and
+    the cleared link).
+  - [x] Mock bindings return `scheduleName`; Go test for the new field; Playwright spec for badge,
+    click-through and filter; PT-BR messages; `docs/` rows (this file, the register contract in
+    `technical-decisions.md`).
+  - **Out of scope:** changing a transaction's schedule by hand, unlinking from the badge, a
+    schedule history page.
+  - **As built:** the row badge is **icon only** (`ScheduleBadge compact`; the name repeated the description and
+    pushed it out of the narrow column), with the name in the tooltip and accessible name; the details panel shows
+    the badge with the name. Posted register rows did not carry `scheduleId` before: `db.ListRegister` now
+    returns `ScheduleID`/`ScheduleName` and filters by `ScheduleID`, the fatura rows and `TransactionService.Get`
+    return `scheduleName`. The Planejar link is `#/planejar?agendamento=<id>` (opens the edit dialog, then the
+    parameter is dropped); "Ver lançamentos" opens the register of the schedule's real account (the destination of
+    an income, the source otherwise) with `?agendamento=<id>`, shown as a note with "Mostrar tudo" like the
+    installment plan filter.
+
 - **T5: Schedules adjust for weekends only; drop the holidays feature (decided and done
   27/10/2026).** After validating M4 in the real window the user did not like the holidays feature
   (the Configurações card, the custom holiday list, the Carnival switch). A short survey of GnuCash,

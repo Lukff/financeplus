@@ -583,6 +583,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     reconcile?: string;
     importBatchId?: number | null;
     installmentPlanId?: number | null;
+    scheduleId?: number | null;
     limit: number;
     offset: number;
   }
@@ -621,6 +622,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
             rawAmount: own, rawBalance: raw,
             reconcileState, reconcileDate,
             ...installments.refOf(t),
+            ...schedules.scheduleRef(t),
           };
         })
         .reverse()
@@ -636,7 +638,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
             (!q.untagged || e.untagged) &&
             (!q.reconcile || e.reconcileState === q.reconcile) &&
             (!q.importBatchId || e.importBatchId === q.importBatchId) &&
-            (!q.installmentPlanId || e.installmentPlanId === q.installmentPlanId),
+            (!q.installmentPlanId || e.installmentPlanId === q.installmentPlanId) &&
+            (!q.scheduleId || e.scheduleId === q.scheduleId),
         )
         .map(({ tagIds: _tagIds, importBatchId: _batch, ...entry }) => entry);
       return all;
@@ -950,6 +953,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const list = store();
       return ok({
         id: tx.id, date: tx.date, time: tx.time, description: tx.description, notes: tx.notes, status: "posted", payeeId: tx.payeeId, payeeName: payees.ref(tx.payeeId)?.name ?? "",
+        ...schedules.scheduleRef(tx),
         splitCount: tx.splits.length,
         splits: tx.splits.map((s) => {
           const account = byId(list, s.accountId);
@@ -1554,7 +1558,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .map((x) => ({
           transactionId: x.tx.id, date: x.tx.date, time: x.tx.time, description: x.tx.description,
           payee: payees.ref(x.tx.payeeId)?.name ?? "", amount: x.tx.unknownAmount ? null : -x.raw, forecast: x.forecast, payment: !x.spending,
-          scheduleId: x.tx.scheduleId ?? 0,
+          ...schedules.scheduleRef(x.tx),
           ...installments.refOf(x.tx),
         }));
       return ok(rows);

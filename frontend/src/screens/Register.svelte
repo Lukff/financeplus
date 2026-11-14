@@ -20,7 +20,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { AccountService, BatchService, InstallmentService, PayeeService, ReconcileService, RegisterService, TransactionService } from "$bindings";
+  import { AccountService, BatchService, InstallmentService, PayeeService, ReconcileService, RegisterService, ScheduleService, TransactionService } from "$bindings";
   import type { RegisterEntry, RegisterQuery, TagNode, UpcomingEntry } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { statementsPath } from "$lib/cards";
@@ -52,6 +52,7 @@
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
+  import ScheduleBadge from "$lib/components/ScheduleBadge.svelte";
   import Segment, { type SegmentOption } from "$lib/components/Segment.svelte";
   import { upcomingInPeriod } from "$lib/upcomingPeriod";
   import { upcomingView } from "$lib/upcomingPeriod.svelte";
@@ -74,9 +75,10 @@
     initialPayeeId?: number;
     initialBatchId?: number;
     initialPlanId?: number;
+    initialScheduleId?: number;
   }
 
-  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId }: Props = $props();
+  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId, initialScheduleId }: Props = $props();
 
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
@@ -97,6 +99,13 @@
 
   let batchFilter = $state<number | null>(untrack(() => initialBatchId ?? null));
   let planFilter = $state<number | null>(untrack(() => initialPlanId ?? null));
+  let scheduleFilter = $state<number | null>(untrack(() => initialScheduleId ?? null));
+  let scheduleFilterName = $state("");
+  $effect(() => {
+    const id = scheduleFilter;
+    if (id === null) return;
+    ScheduleService.List().then((l) => (scheduleFilterName = (l ?? []).find((s) => s.id === id)?.name ?? ""), () => {});
+  });
   let upcoming = $state<UpcomingEntry[]>([]);
   /** Whether the forecasts group is open; null keeps a long one collapsed until the user toggles. */
   let upcomingChoice = $state<boolean | null>(null);
@@ -135,10 +144,10 @@
   });
 
   const filtered = $derived(
-    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUntagged || !!payeeFilter || reconcileFilter !== "" || batchFilter !== null || planFilter !== null,
+    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUntagged || !!payeeFilter || reconcileFilter !== "" || batchFilter !== null || planFilter !== null || scheduleFilter !== null,
   );
   const filterKey = $derived(
-    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUntagged, payeeFilter?.id ?? 0, reconcileFilter, batchFilter, planFilter]),
+    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUntagged, payeeFilter?.id ?? 0, reconcileFilter, batchFilter, planFilter, scheduleFilter]),
   );
 
   let pages = $state.raw(new Map<number, RegisterEntry[]>());
@@ -170,6 +179,7 @@
       reconcile: String(reconcileFilter),
       importBatchId: batchFilter,
       installmentPlanId: planFilter,
+      scheduleId: scheduleFilter,
       limit,
       offset,
     };
@@ -594,6 +604,7 @@
     reconcileFilter = "";
     batchFilter = null;
     planFilter = null;
+    scheduleFilter = null;
   }
 
   const unknownAccount = $derived(accountState.loaded && !account);
@@ -670,6 +681,12 @@
       <p class="fp-muted importnote" data-testid="plan-filter">
         {m.register_filter_plan()}
         <Button variant="quiet" size="sm" onclick={() => (planFilter = null)}>{m.register_filter_plan_clear()}</Button>
+      </p>
+    {/if}
+    {#if scheduleFilter !== null}
+      <p class="fp-muted importnote" data-testid="schedule-filter">
+        {m.register_filter_schedule({ name: scheduleFilterName })}
+        <Button variant="quiet" size="sm" onclick={() => (scheduleFilter = null)}>{m.register_filter_schedule_clear()}</Button>
       </p>
     {/if}
     {#if batchFilter !== null}
@@ -885,6 +902,7 @@
                         onclick={(event) => { event.stopPropagation(); planDialog.show(entry.installmentPlanId); }}
                       >{entry.installmentNo > 0 ? installmentLabel(entry.installmentNo, entry.installmentCount) : m.inst_discount_badge()}</Badge>
                     {/if}
+                    {#if entry.scheduleId}<ScheduleBadge compact scheduleId={entry.scheduleId} name={entry.scheduleName} />{/if}
                     {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span>{/if}
                   </span>
                   <span role="cell" class="cats">

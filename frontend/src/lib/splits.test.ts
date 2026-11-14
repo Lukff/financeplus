@@ -24,7 +24,7 @@ function split(over: Partial<SplitDetail>): SplitDetail {
 }
 
 function detail(splits: SplitDetail[], status = "posted"): TransactionDetail {
-  return { id: 7, date: "2026-10-20", time: "", description: "Mercado", notes: "", status, payeeId: 0, payeeName: "", splitCount: splits.length, splits };
+  return { id: 7, date: "2026-10-20", time: "", description: "Mercado", notes: "", status, payeeId: 0, payeeName: "", scheduleId: 0, scheduleName: "", splitCount: splits.length, splits };
 }
 
 const expense = detail([
