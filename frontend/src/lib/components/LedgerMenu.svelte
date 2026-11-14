@@ -42,6 +42,8 @@
 
   async function show() {
     if (open) return;
+    // A write that did not refresh the accounts (a tag, a rule) may have left the status behind.
+    void syncStatus.refresh();
     pos = null;
     open = true;
     await tick();

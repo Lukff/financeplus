@@ -13,9 +13,9 @@
 
 Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 
-- [M1: Ledger core](backlog/M1-ledger-core.md): stories M1-S1 to M1-S15. Only the Linux build check of M1-S1 is open.
+- [M1: Ledger core](backlog/M1-ledger-core.md): stories M1-S1 to M1-S15. The Linux build was checked by the user on 14/11/2026.
 - [M2: Import + categorization](backlog/M2-import-categorization.md): stories M2-S1 to M2-S14. Verified by the user on 23/10/2026.
-- [M3: Sync](backlog/M3-sync.md): stories M3-S1 to M3-S8. Checked by the user on Windows and Linux; the detailed vault checks and a half-synced file from a real cloud folder are still open.
+- [M3: Sync](backlog/M3-sync.md): stories M3-S1 to M3-S8. Checked by the user on Windows and Linux; the detailed vault checks and a half-synced file from a real cloud folder were dropped by the user on 14/11/2026.
 - [M4: Cards + recurrences](backlog/M4-cards-recurrences.md): stories M4-S1 to M4-S8. Built and walked through by the user on a test livro; validated by the user on 12/11/2026.
 - [M5: Budgets + dashboards](backlog/M5-budgets-dashboards.md): stories M5-S1 to M5-S10. Validated by the user on 12/11/2026.
 - [UX1: Interface consistency and simplification](backlog/UX1-interface-consistency.md): stories UX1-S1 to UX1-S18. Validated by the user on 13/11/2026; three small checks in *Open checks*.
@@ -28,25 +28,10 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **Sync passphrase out of the log** (M3-S2, M3-S5): Wails may log binding call arguments at debug
-  level; confirm the passphrase never reaches the log file.
-- [ ] **Ask on close** (M3-S8): closing from the taskbar or an OS shutdown may bypass the question.
-- [ ] **Add from a sync folder** (M3-S7): a livro with an open password added through this path asks for
-  its password (only the picker's own unlock flow is tested).
-- [ ] **Forget on delete** (M3-S5): `LedgerService.Delete` with a vault that refuses to remove the entry
-  (untested; a missing entry is not an error).
-- [ ] **M3 definition of done:** the detailed vault checks and a half-synced file from a real cloud
-  folder ([M3](backlog/M3-sync.md)).
-- [ ] **M1-S1:** the Linux build check (the app ran on Linux during M3; how it was built was not recorded).
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
-- [ ] **Confirm or drop:** the sync state refreshes after writes that do not refresh the accounts (noted
-  for the old `SyncChip`; the sidebar ledger menu replaced it).
-- [ ] **Confirm or drop:** screens other than Orçamento with multi-line content in `.fp-tr` (Orçamento rows
-  overflowed on 03/11/2026; probably moot after the UX2 `ListRow` migration).
-- [ ] **Low:** page overscroll with a touchpad in the real WebView2.
 
 ---
 

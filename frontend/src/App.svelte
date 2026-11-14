@@ -65,6 +65,7 @@
   });
   $effect(() => {
     void router.path;
+    void quickEntry.saved;
     if (ledgerState.current) void syncStatus.refresh();
   });
   // The "estourou" badge of Planejar follows the screens and the ledger's writes.

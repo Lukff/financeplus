@@ -190,3 +190,10 @@
   agents other than Claude Code read the same rules; the artifact is published from that folder.
 - **14/11/2026, where a spending row leads:** in Relatórios › Gastos a row that opens the tag ends in `›` and
   one that opens the register ("Direto em …", "Sem tags") in `↗`; the hint below the list says so.
+- **14/11/2026, open checks reviewed with the user:** the passphrase never reaches the log (Wails logs call
+  arguments only at debug level, the app logs at info); deleting a ledger goes on when the vault refuses to
+  forget its passphrase (a warning with the ledger id only); closing from the taskbar still asks; a ledger with
+  an open password added from a sync folder asks for it; the Linux build and the touchpad overscroll were
+  checked by the user; the M3 vault and half-synced checks were dropped by the user; Orçamento rows are one
+  line since UX4-S10. The sync status now also refreshes on every saved write and when the ledger menu opens,
+  so a tag or rule edit no longer leaves the "local changes" mark behind.
