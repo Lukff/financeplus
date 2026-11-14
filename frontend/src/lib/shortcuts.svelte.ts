@@ -16,6 +16,8 @@ export interface Shortcut {
   bar?: false;
   /** Extra words that find it in the bar. */
   keywords?: () => string;
+  /** Active only while this is true (a screen-specific key); otherwise the key keeps its browser meaning. */
+  when?: () => boolean;
   /** A setting it toggles: listed under Configurações in the bar, with its current state. */
   checked?: () => boolean;
 }
@@ -43,7 +45,7 @@ class Shortcuts {
   handle(event: KeyboardEvent) {
     if (event.defaultPrevented || event.isComposing) return;
     const typing = isTypingTarget(event.target);
-    const entry = this.list.find((e) => matches(event, e.spec) && !(typing && !e.spec.ctrl && !e.spec.alt));
+    const entry = this.list.find((e) => matches(event, e.spec) && !(typing && !e.spec.ctrl && !e.spec.alt) && (e.when?.() ?? true));
     if (!entry) return;
     event.preventDefault();
     entry.run();

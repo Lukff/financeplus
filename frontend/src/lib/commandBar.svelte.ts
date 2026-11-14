@@ -67,6 +67,7 @@ class CommandBar {
         keywords: s.keywords,
         shortcut: s.keys,
         checked: s.checked,
+        available: s.when,
         run: s.run,
       }));
     return [...fromKeys, ...this.#extra]

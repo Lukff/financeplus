@@ -2209,5 +2209,6 @@
   "cmdbar_group_entries": "Lançamentos",
   "cmdbar_see_all": "Ver todos ({count})",
   "cmdbar_search_hint": "Digite o nome de uma conta, tag ou favorecido, um texto de lançamento ou um valor. Apague a / para voltar aos comandos.",
-  "cmdbar_search_empty": "Nada encontrado com “{term}”."
+  "cmdbar_search_empty": "Nada encontrado com “{term}”.",
+  "shortcut_focus_filter": "Ir para o filtro de texto"
 }

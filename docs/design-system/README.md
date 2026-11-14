@@ -58,7 +58,7 @@ Todas as telas ficam numa coluna centralizada de até `size-content` (1280px), c
 ## Foco, teclado e movimento
 
 - Foco visível em todo elemento interativo: `outline: 2px solid var(--focus-ring)` com 2px de afastamento, só em `:focus-visible`. Em linhas de tabela, `inset 0 0 0 2px`.
-- Atalhos globais que existem no app: **N** novo lançamento; **G**, **R**, **T** e **C** abrem o novo lançamento já no tipo (Gastei, Recebi, Transferi, Comprei no cartão); **I** importar extrato; **Ctrl+1…6** as seis telas da barra, na ordem em que aparecem; **Ctrl+B** recolhe e expande a barra; **?** a lista de atalhos. A lista é gerada do mesmo registro da barra, então as duas nunca divergem.
+- Atalhos globais que existem no app: **N** novo lançamento; **G**, **R**, **T** e **C** abrem o novo lançamento já no tipo (Gastei, Recebi, Transferi, Comprei no cartão); **I** importar extrato; **Ctrl+1…6** as seis telas da barra, na ordem em que aparecem; **Ctrl+B** recolhe e expande a barra; **Ctrl+F** vai para o filtro de texto (só nas telas de lançamentos, que mostram o atalho no campo; fora delas o Ctrl+F não faz nada); **?** a lista de atalhos. A lista é gerada do mesmo registro da barra, então as duas nunca divergem.
 - **Ctrl+K** abre a barra de comandos; **/** abre a mesma barra no modo pesquisa.
 - Movimento curto e funcional: `duration-fast` para hover, `duration-base` para popovers, `duration-slow` para painéis, curva `easing-standard`. Com `prefers-reduced-motion`, nada anima.
 

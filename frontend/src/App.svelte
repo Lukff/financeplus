@@ -57,6 +57,17 @@
   $effect(initContentWidth);
   $effect(() => router.listen());
   $effect(() => shortcuts.listen());
+  // The webview's own find bar never opens: Ctrl+F belongs to the app (the filter of a register) and
+  // does nothing elsewhere. WebView2 already has browser keys off (Wails sets
+  // AreBrowserAcceleratorKeysEnabled to false); this also covers the dev server in a browser.
+  // Registered after the shortcuts listener, so the filter shortcut still runs first.
+  $effect(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f") event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeydown);
+    return () => window.removeEventListener("keydown", onKeydown);
+  });
   $effect(() => {
     ledgerState.init().catch((error) => {
       ledgerState.ready = true; // fall through to the picker, which shows the problem
@@ -115,6 +126,9 @@
   // user has decided what to do about unsent changes.
   $effect(() => onQuitRequested(() => void closeGuard.request(() => AppService.Quit())));
 
+  // The text filter of the screen on show (registers and the all-entries list mark theirs).
+  const filterField = () => document.querySelector<HTMLInputElement>("main input[data-filter-text]");
+
   // Screen shortcuts only make sense inside an open ledger; the picker has no screens.
   const inLedger = (run: () => void) => () => {
     if (ledgerState.current) run();
@@ -151,6 +165,18 @@
           if (!commandBar.open && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
           commandBar.toggle("search");
         }),
+      }),
+      shortcuts.register({
+        id: "filter.focus",
+        keys: "ctrl+f",
+        group: "general",
+        label: () => m.shortcut_focus_filter(),
+        when: () => !!filterField(),
+        run: () => {
+          const field = filterField();
+          field?.focus();
+          field?.select();
+        },
       }),
       shortcuts.register({
         id: "sidebar.toggle",

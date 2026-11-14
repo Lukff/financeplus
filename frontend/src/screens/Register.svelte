@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keyLabel } from "$lib/keys";
   import TextLink from "$lib/components/TextLink.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
   import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
@@ -720,6 +721,8 @@
             bind:value={text}
             icon={Search}
             placeholder={m.register_filter_text_placeholder()}
+            data-filter-text
+            shortcut={keyLabel("ctrl+f")}
             autocomplete="off"
           />
         </div>
