@@ -1,2 +1,5 @@
 # Git hooks run under sh on every platform: keep LF even with core.autocrlf.
 .githooks/* text eol=lf
+# Fixtures are compared byte for byte: never convert their line endings (a fresh worktree must pass).
+testdata/** -text
+*.pdf binary

@@ -405,3 +405,4 @@
   checked by the user; the M3 vault and half-synced checks were dropped by the user; Orçamento rows are one
   line since UX4-S10. The sync status now also refreshes on every saved write and when the ledger menu opens,
   so a tag or rule edit no longer leaves the "local changes" mark behind.
+- **Fixtures keep their bytes in worktrees** (14/11/2026, from T9): `.gitattributes` marks `testdata/**` as `-text` and `*.pdf` as `binary`, so a fresh worktree on Windows (`core.autocrlf=true`) runs the importer tests unchanged.
