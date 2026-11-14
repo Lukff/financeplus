@@ -76,16 +76,19 @@
     initialBatchId?: number;
     initialPlanId?: number;
     initialScheduleId?: number;
+    /** Period (YYYY-MM-DD, inclusive) a report link opens with. */
+    initialFrom?: string;
+    initialTo?: string;
   }
 
-  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId, initialScheduleId }: Props = $props();
+  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId, initialScheduleId, initialFrom, initialTo }: Props = $props();
 
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
   const count = new Intl.NumberFormat("pt-BR");
 
-  let dateFrom = $state("");
-  let dateTo = $state("");
+  let dateFrom = $state(untrack(() => initialFrom ?? ""));
+  let dateTo = $state(untrack(() => initialTo ?? ""));
   let text = $state("");
   let debouncedText = $state("");
   let amountMin = $state<number | null>(null);

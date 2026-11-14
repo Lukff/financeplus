@@ -127,3 +127,19 @@ test("a register with 10,000 entries renders a window of rows and loads more on 
   await expect(page.getByRole("cell", { name: "Compra 0", exact: true })).toBeVisible();
   expect(await page.getByRole("row").count()).toBeLessThan(80);
 });
+
+test("a link with a period opens the register already filtered by it", async ({ page }) => {
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    entries: [
+      { amount: 5000, description: "Almoço", date: "2026-03-10" },
+      { amount: 1250, description: "Café", date: "2026-04-10" },
+    ],
+  });
+  await openRegister(page, "Nubank");
+  const id = await page.evaluate(() => window.location.hash.match(/contas\/(\d+)/)![1]);
+  await page.evaluate((acc) => (window.location.hash = `/contas/${acc}?de=2026-04-01&ate=2026-04-30`), id);
+  await expect(page.getByLabel("De", { exact: true })).toHaveValue("01/04/2026");
+  await expect(page.getByText("Café")).toBeVisible();
+  await expect(page.getByText("Almoço")).toHaveCount(0);
+});
