@@ -41,7 +41,7 @@ test("empty state, then a default budget shows in every month with the mark", as
   await expect(dialog(page)).toBeHidden();
   await expect(row(page, "Lazer")).toContainText("R$");
   await expect(row(page, "Lazer")).not.toContainText("só em");
-  await expect(row(page, "Lazer")).toContainText("Todas as contas");
+  await expect(row(page, "Lazer")).not.toContainText("Todas as contas"); // the common case is not written on every row
   // The default also shows in another month, and the month is kept in the URL.
   await page.getByRole("button", { name: "Próximo mês" }).click();
   await expect(page.getByTestId("budget-month")).toContainText("junho de 2026");

@@ -280,6 +280,18 @@ Done 14/11/2026. Guard baseline: 3,241 `<style>` lines in screens, 276 raw value
 
 ### UX4-S8: Cards and sections
 
+- [x] Table header (asked by the user on 14/11/2026, option A of three): every table header is a band in
+  `line` running edge to edge in the white card, with no line under it or between rows; `fp-table-card` for
+  `fp-table` lists and `fp-htable` for HTML tables, both in the Pomar bundle (re-vendored). The band uses
+  `line`, not `surface-sunken`: that one has the page's own tone and the top of the card disappeared.
+  Every table moved to it (register, A revisar, import review and history, limits, payees and aliases,
+  reconcile, installments, reports, chart tables) and lost its local header line.
+  The band is one control high (36 px). A table that scrolls inside its card (the register) keeps its header
+  out of the scroll area, reserving the scrollbar's room so the columns line up, and the scrollbar is thin and
+  inset from the rounded corners (`fp-table-head`, `fp-table-scroll`); approved by the user on screenshots.
+- [x] Limits list: "igual" (no exception this month) and "Todas as contas" are no longer written on every row
+  (Pomar *O padrão não é informação*; screen readers still hear "igual"); row actions appear on hover and focus.
+
 - [ ] `Card` organism with two paddings (`wide` 20 px, `work` 12 px) and `Section` organism (`h2` with
   `text-title-3`); CardHeader titles follow the heading order.
 - [ ] No accent border on cards; every "nothing here" text is an EmptyState (compact variant in a section).

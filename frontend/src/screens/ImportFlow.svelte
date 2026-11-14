@@ -877,7 +877,7 @@
     {:else}
       <!-- A scrollable region must be reachable by keyboard; the rows inside are the focus stops. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div class="fp-card list" role="region" tabindex="0" aria-label={m.imp_list_label()} bind:this={listEl} onkeydown={onlistkeydown}>
+      <div class="fp-card fp-table-card list" role="region" tabindex="0" aria-label={m.imp_list_label()} bind:this={listEl} onkeydown={onlistkeydown}>
         <div class="fp-table" role="table" aria-rowcount={visible.length + 1}>
           <div class="fp-tr fp-tr--head head" role="row">
             <span role="columnheader"><span class="fp-sr">{m.imp_col_include()}</span></span>
@@ -1257,7 +1257,6 @@
     justify-content: center;
   }
   .list {
-    padding: var(--space-2);
     --cols: 28px 84px minmax(0, 1fr) 112px 190px;
   }
   .list .row {
@@ -1278,9 +1277,6 @@
   .list .row > :nth-child(5) {
     align-self: start;
     line-height: 24px;
-  }
-  .list .head {
-    border-bottom: 1px solid var(--line);
   }
   .check {
     display: flex;

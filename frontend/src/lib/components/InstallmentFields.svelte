@@ -73,7 +73,7 @@
       <p class="fp-hint fp-hint--error" role="alert">{error}</p>
     {:else if rows.length}
       <p class="fp-hint" data-testid="inst-total">{m.inst_total_line({ amount: formatBRL(total) })}</p>
-      <table class="table" aria-label={m.inst_preview_title()} data-testid="inst-preview">
+      <table class="fp-htable" aria-label={m.inst_preview_title()} data-testid="inst-preview">
         <thead>
           <tr>
             <th>{m.inst_col_no()}</th>
@@ -112,24 +112,5 @@
     grid-template-columns: 140px 1fr;
     gap: var(--space-4);
     align-items: end;
-  }
-  .table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .table th,
-  .table td {
-    text-align: left;
-    padding: 4px var(--space-2);
-    border-bottom: 1px solid var(--line);
-  }
-  .table th.fp-num,
-  .table td.fp-num {
-    text-align: right;
-  }
-  .table th {
-    font-weight: 700;
-    color: var(--ink-muted);
   }
 </style>

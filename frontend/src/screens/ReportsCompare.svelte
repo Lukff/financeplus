@@ -152,7 +152,7 @@
       <section class="fp-card side" aria-labelledby="compare-totals-title" aria-busy={loading}>
         <CardHeader level={3} titleId="compare-totals-title" title={m.reports_compare_totals_title()} />
         {#if data && !loading}
-          <table aria-label={m.reports_compare_totals_label()} data-testid="compare-table">
+          <table class="fp-htable" aria-label={m.reports_compare_totals_label()} data-testid="compare-table">
             <thead>
               <tr>
                 <th scope="col">{m.reports_compare_col_tag()}</th>
@@ -239,25 +239,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th,
-  td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-  }
-  thead th {
-    color: var(--ink-muted);
-    font-size: 12px;
-    font-weight: 700;
-  }
-  tbody th {
-    font-weight: 600;
   }
   .num {
     text-align: right !important;

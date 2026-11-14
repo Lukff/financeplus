@@ -122,7 +122,7 @@ test("a register with 10,000 entries renders a window of rows and loads more on 
   await expect(page.getByText("10.001 lançamentos")).toBeVisible();
   expect(await page.getByRole("row").count()).toBeLessThan(80);
 
-  await page.getByRole("region", { name: /Lançamentos de Nubank/ }).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.getByRole("rowgroup", { name: /Lançamentos de Nubank/ }).evaluate((el) => (el.scrollTop = el.scrollHeight));
   // The oldest entry (rows only exist once their page was fetched) is "Compra 0", 01/01/2025.
   await expect(page.getByRole("cell", { name: "Compra 0", exact: true })).toBeVisible();
   expect(await page.getByRole("row").count()).toBeLessThan(80);

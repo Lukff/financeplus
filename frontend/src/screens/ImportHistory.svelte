@@ -130,7 +130,7 @@
         {/if}
       </div>
 
-      <div class="fp-card list lines" role="region" aria-label={m.imp_hist_lines_label()}>
+      <div class="fp-card fp-table-card list lines" role="region" aria-label={m.imp_hist_lines_label()}>
         <div class="fp-table" role="table">
           <div class="fp-tr fp-tr--head row-head" role="row">
             <span role="columnheader">{m.imp_col_date()}</span>
@@ -181,7 +181,7 @@
   </div>
 {:else}
   <div class="history">
-    <div class="fp-card list batches" role="region" aria-label={m.imp_history_list_label()}>
+    <div class="fp-card fp-table-card list batches" role="region" aria-label={m.imp_history_list_label()}>
       <div class="fp-table" role="table">
         <div class="fp-tr fp-tr--head row-head" role="row">
           <span role="columnheader">{m.imp_hist_col_date()}</span>
@@ -267,17 +267,11 @@
     margin: 0;
     font-size: 13px;
   }
-  .list {
-    padding: var(--space-2);
-  }
   .batches {
     --cols: 96px minmax(0, 1.3fr) minmax(0, 1fr) 176px minmax(0, 1.2fr);
   }
   .lines {
     --cols: 84px minmax(0, 1fr) 112px 150px 36px;
-  }
-  .row-head {
-    border-bottom: 1px solid var(--line);
   }
   .row {
     height: auto;

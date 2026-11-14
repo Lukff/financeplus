@@ -73,7 +73,6 @@
 
   let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId }: Props = $props();
 
-  const HEAD = 30; // px; the sticky header row of the list
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
   const count = new Intl.NumberFormat("pt-BR");
@@ -332,7 +331,7 @@
     if (!scroller) return;
     const top = index * ROW;
     if (top < scroller.scrollTop) scroller.scrollTop = top;
-    else if (HEAD + top + ROW > scroller.scrollTop + viewport) scroller.scrollTop = HEAD + top + ROW - viewport;
+    else if (top + ROW > scroller.scrollTop + viewport) scroller.scrollTop = top + ROW - viewport;
     scrollTop = scroller.scrollTop;
     await tick();
     scroller.querySelector<HTMLElement>(`[data-index="${index}"]`)?.focus();
@@ -780,17 +779,9 @@
       </p>
       <!-- A scrollable region must be reachable by keyboard to scroll with the arrow keys. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        class={["scroller fp-card", hasTime && "has-time"]}
-        role="region"
-        tabindex="0"
-        aria-label={m.register_list_label({ name: account ? displayName(account) : "" })}
-        bind:this={scroller}
-        bind:clientHeight={viewport}
-        onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
-        onkeydown={onlistkeydown}
-      >
+      <div class={["regcard fp-card fp-table-card", hasTime && "has-time"]}>
         <div class="fp-table" role="table" aria-rowcount={total + 1}>
+          <div class="fp-table-head" role="rowgroup">
           <div class="fp-tr fp-tr--head head" role="row">
             <span role="columnheader" class="check">
               <input
@@ -816,6 +807,17 @@
             <span role="columnheader" class="fp-sr">{m.register_col_state()}</span>
             <span role="columnheader"></span>
           </div>
+          </div>
+          <div
+            class="scroller fp-table-scroll"
+            role="rowgroup"
+            tabindex="0"
+            aria-label={m.register_list_label({ name: account ? displayName(account) : "" })}
+            bind:this={scroller}
+            bind:clientHeight={viewport}
+            onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
+            onkeydown={onlistkeydown}
+          >
           <div class="body" style:height="{total * ROW}px">
             {#each indexes as i (i)}
               {@const entry = pages.get(Math.floor(i / PAGE))?.[i % PAGE]}
@@ -906,6 +908,7 @@
                 {/if}
               </div>
             {/each}
+          </div>
           </div>
         </div>
       </div>
@@ -1086,24 +1089,23 @@
   .row {
     user-select: none;
   }
-  .scroller {
+  .regcard {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     /* Whatever else the screen holds (forecasts, filters), the entries keep room to be seen: a few rows at least. */
-    min-height: calc(var(--size-control-sm) + 6 * 32px);
-    overflow: auto;
-    padding: 0;
+    min-height: calc(var(--size-control) + 6 * 32px);
     --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
   }
-  .scroller.has-time {
-    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
+  .regcard > .fp-table {
+    flex: 1;
+    min-height: 0;
   }
-  .head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
+  .scroller {
+    flex: 1;
+  }
+  .regcard.has-time {
+    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
   }
   .body {
     position: relative;
@@ -1146,8 +1148,8 @@
     .c-time {
       display: none;
     }
-    .scroller,
-    .scroller.has-time {
+    .regcard,
+    .regcard.has-time {
       --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
     }
   }
@@ -1155,8 +1157,8 @@
     .c-counter {
       display: none;
     }
-    .scroller,
-    .scroller.has-time {
+    .regcard,
+    .regcard.has-time {
       --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) 104px 104px 40px 64px;
     }
   }
@@ -1164,14 +1166,14 @@
     .c-balance {
       display: none;
     }
-    .scroller,
-    .scroller.has-time {
+    .regcard,
+    .regcard.has-time {
       --cols: 28px 92px minmax(140px, 1fr) minmax(90px, 184px) 104px 40px 64px;
     }
   }
   @container register (max-width: 679px) {
-    .scroller,
-    .scroller.has-time {
+    .regcard,
+    .regcard.has-time {
       --cols: 28px 92px minmax(140px, 1fr) minmax(80px, 150px) 104px 40px 64px;
     }
   }

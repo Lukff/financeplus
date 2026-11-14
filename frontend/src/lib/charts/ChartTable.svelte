@@ -13,7 +13,7 @@
 </script>
 
 <div class="wrap">
-  <table aria-label={label}>
+  <table class="fp-htable" aria-label={label}>
     <thead>
       <tr>
         {#each table.columns as column, i (i)}
@@ -43,27 +43,6 @@
 <style>
   .wrap {
     overflow-x: auto;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th,
-  td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  thead th {
-    color: var(--ink-muted);
-    font-weight: 700;
-    font-size: 12px;
-  }
-  tbody th {
-    font-weight: 600;
-    color: var(--ink);
   }
   .num {
     text-align: right;

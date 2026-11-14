@@ -85,7 +85,10 @@
 - **Rows and tables** *(Decided 13/11/2026, UX4-S6)*: a row shows one action plus "⋯" (`RowActions`, with
   `reveal` inside an `fp-tr` table row), on hover and focus. A work screen keeps its list in one card, groups
   as headings inside it. Tables use the Pomar column widths and one line per row; a row adapts to its own
-  width with a container query, dropping the least needed column.
+  width with a container query, dropping the least needed column. Every table header is an edge-to-edge band
+  in `line`, one control high (`fp-table-card`, `fp-htable` in the Pomar bundle), with no lines under it or
+  between rows; a table that scrolls inside its card keeps the header out of the scroll area and uses a thin
+  inset scrollbar (`fp-table-head`, `fp-table-scroll`) (decided 14/11/2026).
 - **Buttons and links** *(Decided 14/11/2026, UX4-S7)*: buttons are `md` except inside a card head, a row, a
   filter bar or a popover (`sm`) and the main action of a creation dialog (`lg`). A link inside text is a
   `TextLink` (`action` or `name`), never the browser's default link; going back is a `BackLink`. Rare actions of

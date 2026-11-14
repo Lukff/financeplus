@@ -9,11 +9,6 @@
     "shared": 0,
     "raw": 1
   },
-  "lib/components/InstallmentFields.svelte": {
-    "styleLines": 0,
-    "shared": 0,
-    "raw": 3
-  },
   "lib/components/LedgerMenu.svelte": {
     "styleLines": 0,
     "shared": 0,
@@ -110,8 +105,8 @@
     "raw": 1
   },
   "screens/Budgets.svelte": {
-    "styleLines": 93,
-    "shared": 6,
+    "styleLines": 89,
+    "shared": 5,
     "raw": 8
   },
   "screens/CloseGuardDialog.svelte": {
@@ -175,13 +170,13 @@
     "raw": 0
   },
   "screens/ImportFlow.svelte": {
-    "styleLines": 287,
-    "shared": 21,
+    "styleLines": 283,
+    "shared": 19,
     "raw": 14
   },
   "screens/ImportHistory.svelte": {
-    "styleLines": 181,
-    "shared": 4,
+    "styleLines": 175,
+    "shared": 3,
     "raw": 8
   },
   "screens/ImportSourcesDialog.svelte": {
@@ -195,9 +190,9 @@
     "raw": 5
   },
   "screens/InstallmentPlanDialog.svelte": {
-    "styleLines": 36,
+    "styleLines": 17,
     "shared": 1,
-    "raw": 4
+    "raw": 1
   },
   "screens/LedgerPicker.svelte": {
     "styleLines": 111,
@@ -235,8 +230,8 @@
     "raw": 0
   },
   "screens/Payees.svelte": {
-    "styleLines": 53,
-    "shared": 5,
+    "styleLines": 49,
+    "shared": 4,
     "raw": 2
   },
   "screens/PayStatementDialog.svelte": {
@@ -260,13 +255,13 @@
     "raw": 4
   },
   "screens/ReconcileDialog.svelte": {
-    "styleLines": 88,
+    "styleLines": 84,
     "shared": 3,
     "raw": 7
   },
   "screens/Register.svelte": {
-    "styleLines": 217,
-    "shared": 4,
+    "styleLines": 216,
+    "shared": 3,
     "raw": 5
   },
   "screens/Reports.svelte": {
@@ -275,14 +270,14 @@
     "raw": 0
   },
   "screens/ReportsCashFlow.svelte": {
-    "styleLines": 120,
+    "styleLines": 103,
     "shared": 2,
-    "raw": 6
+    "raw": 2
   },
   "screens/ReportsCompare.svelte": {
-    "styleLines": 99,
+    "styleLines": 80,
     "shared": 0,
-    "raw": 12
+    "raw": 7
   },
   "screens/ReportsNetWorth.svelte": {
     "styleLines": 21,
@@ -295,7 +290,7 @@
     "raw": 14
   },
   "screens/Review.svelte": {
-    "styleLines": 108,
+    "styleLines": 104,
     "shared": 8,
     "raw": 2
   },

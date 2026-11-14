@@ -176,7 +176,7 @@
       />
     </div>
   {:else if loaded}
-    <div class="fp-card list">
+    <div class="fp-card fp-table-card list">
       <div class="fp-table" role="table" aria-label={m.budget_list_label()}>
         <div class="fp-tr fp-tr--head head" role="row">
           <span role="columnheader">{m.budget_col_tag()}</span>
@@ -193,9 +193,9 @@
               {#if parents.length}
                 <span class="fp-muted small">{m.budget_also_counts_in({ parent: parents.map((p) => p.name).join(", ") })}</span>
               {/if}
-              <span class="fp-muted small block">
-                {row.accountIds.length ? accountNames(row.accountIds, accountState.list) : m.budget_all_accounts()}
-              </span>
+              {#if row.accountIds.length}
+                <span class="fp-muted small block">{accountNames(row.accountIds, accountState.list)}</span>
+              {/if}
             </span>
             <span role="cell" class="num">
               {#if monthly !== null}<Amount value={monthly} />{:else}<span class="fp-muted">{m.budget_monthly_none()}</span>{/if}
@@ -206,12 +206,15 @@
               data-testid="budget-this-month"
               title={exception !== null ? m.budget_mark_exception_title() : undefined}
             >
-              {exception !== null
-                ? m.budget_this_month_only({ amount: formatBRL(exception), month: formatMonthShort(`${month}-01`) })
-                : m.budget_this_month_same()}
+              {#if exception !== null}
+                {m.budget_this_month_only({ amount: formatBRL(exception), month: formatMonthShort(`${month}-01`) })}
+              {:else}
+                <span class="fp-sr">{m.budget_this_month_same()}</span>
+              {/if}
             </span>
             <span role="cell" class="actions">
               <RowActions
+                reveal
                 label={m.row_menu_aria({ name: tagName(row.tagId) })}
                 items={[
                   ...(row.fromDefault
@@ -281,7 +284,6 @@
     text-transform: uppercase;
   }
   .list {
-    padding: 0;
     /* Fixed actions column: a row without "Mudar só neste mês" (an exception) keeps the others aligned. */
     --cols: minmax(0, 2fr) 140px minmax(0, 1fr) 96px;
   }
@@ -319,9 +321,6 @@
   .block {
     display: block;
     width: 100%;
-  }
-  .head {
-    border-bottom: 1px solid var(--line);
   }
   .tagcell {
     display: flex;

@@ -237,7 +237,7 @@ test("with 10,000 entries, select all filtered totals every row and one batch ed
 
   // A range from the newest "Compra" to the oldest one spans pages that were never loaded.
   await page.getByRole("checkbox", { name: /^Selecionar o lançamento Compra/ }).first().click();
-  await page.getByRole("region", { name: /Lançamentos de Nubank/ }).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.getByRole("rowgroup", { name: /Lançamentos de Nubank/ }).evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(page.getByRole("cell", { name: "Compra 0", exact: true })).toBeVisible();
   await page.getByRole("checkbox", { name: "Selecionar o lançamento Compra 0" }).click({ modifiers: ["Shift"] });
   await expect(page.getByTestId("batch-count")).toHaveText("10.000 selecionados");

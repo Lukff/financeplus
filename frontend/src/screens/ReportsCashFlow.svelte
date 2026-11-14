@@ -255,7 +255,7 @@
       <section class="fp-card" aria-labelledby="cashflow-events-title">
         <CardHeader level={3} titleId="cashflow-events-title" title={m.reports_cashflow_events_title()} />
         <div class="scroll">
-          <table data-testid="cashflow-events" aria-label={m.reports_cashflow_events_label()}>
+          <table class="fp-htable" data-testid="cashflow-events" aria-label={m.reports_cashflow_events_label()}>
             <thead>
               <tr>
                 <th scope="col">{m.reports_cashflow_col_date()}</th>
@@ -391,23 +391,6 @@
   }
   .scroll {
     overflow-x: auto;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th,
-  td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  thead th {
-    color: var(--ink-muted);
-    font-weight: 700;
-    font-size: 12px;
   }
   .num {
     text-align: right;

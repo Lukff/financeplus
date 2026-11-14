@@ -157,7 +157,7 @@
         <EmptyState icon={Search} tone="neutral" title={m.payees_empty_filtered_title()} text={m.payees_empty_filtered_text()} />
       </div>
     {:else}
-      <div class="fp-card list">
+      <div class="fp-card fp-table-card list">
         <div class="fp-table" role="table" aria-label={m.payees_list_label()}>
           <div class="fp-tr fp-tr--head head" role="row">
             <span role="columnheader">{m.payees_col_name()}</span>
@@ -196,7 +196,7 @@
           />
         </div>
       {:else}
-        <div class="fp-card list aliaslist">
+        <div class="fp-card fp-table-card list aliaslist">
           <div class="fp-table" role="table" aria-label={m.payees_alias_list_label()}>
             <div class="fp-tr fp-tr--head head" role="row">
               <span role="columnheader">{m.payees_alias_col_payee()}</span>
@@ -273,11 +273,7 @@
     max-width: 320px;
   }
   .list {
-    padding: 0;
     --cols: minmax(0, 1fr) 140px 112px;
-  }
-  .head {
-    border-bottom: 1px solid var(--line);
   }
   .pname {
     font-weight: 600;

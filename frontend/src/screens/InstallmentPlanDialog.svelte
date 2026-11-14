@@ -99,7 +99,7 @@
     </div>
     {#if plan.ended}<p class="fp-hint">{m.inst_ended()}</p>{/if}
 
-    <table class="table" aria-label={m.inst_details_title()}>
+    <table class="fp-htable" aria-label={m.inst_details_title()}>
       <thead>
         <tr>
           <th>{m.inst_col_no()}</th>
@@ -128,7 +128,7 @@
 
     {#if (plan.discounts ?? []).length}
       <h3 class="text-title-3">{m.inst_discounts()}</h3>
-      <table class="table" aria-label={m.inst_discounts()}>
+      <table class="fp-htable" aria-label={m.inst_discounts()}>
         <tbody>
           {#each plan.discounts ?? [] as it (it.transactionId)}
             <tr>
@@ -182,25 +182,6 @@
     flex-wrap: wrap;
     gap: var(--space-4);
     font-weight: 600;
-  }
-  .table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .table th,
-  .table td {
-    text-align: left;
-    padding: 5px var(--space-2);
-    border-bottom: 1px solid var(--line);
-  }
-  .table th.fp-num,
-  .table td.fp-num {
-    text-align: right;
-  }
-  .table th {
-    font-weight: 700;
-    color: var(--ink-muted);
   }
   .act {
     text-align: right;

@@ -181,7 +181,7 @@
         <div class="toolbar">
           <Button variant="quiet" size="sm" onclick={toggleAll}>{allMarked ? m.reconcile_clear_all() : m.reconcile_select_all()}</Button>
         </div>
-        <div class="list fp-card" role="group" aria-label={m.reconcile_list_label()}>
+        <div class="list fp-card fp-table-card" role="group" aria-label={m.reconcile_list_label()}>
           <div class="fp-tr fp-tr--head head" aria-hidden="true">
             <span></span>
             <span>{m.reconcile_col_date()}</span>
@@ -274,15 +274,11 @@
     --cols: 28px 92px minmax(0, 1fr) 120px;
     max-height: 320px;
     overflow: auto;
-    padding: 0;
   }
   .head {
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
   }
   .item {
     cursor: pointer;
