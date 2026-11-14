@@ -159,6 +159,21 @@ func TestCheckOneWritePath(t *testing.T) {
 	}
 }
 
+func TestCheckFileSize(t *testing.T) {
+	line := "x\n"
+	long := strings.Repeat(line, maxFileLines+1)
+	code := map[string]string{
+		"internal/a/a.go":                      long,
+		"internal/a/a_test.go":                 long,
+		"internal/b/b.go":                      line,
+		"frontend/src/screens/Register.svelte": strings.Repeat(line, oversizedFiles["frontend/src/screens/Register.svelte"]+1),
+	}
+	got := checkFileSize(code)
+	if len(got) != 2 || got[0].File != "frontend/src/screens/Register.svelte" || got[1].File != "internal/a/a.go" {
+		t.Fatalf("got %v", got)
+	}
+}
+
 func TestCheckStoryIDs(t *testing.T) {
 	// Split story IDs in test strings so TestRepository does not treat them as comment matches.
 	m2s14 := "M" + "2-S14"

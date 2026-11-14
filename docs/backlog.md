@@ -202,13 +202,11 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
      populated ledger at each old version (`MigrateUpTo`), opens it and runs `CheckIntegrity`.
      On hold (14/11/2026): the migrations will be squashed once the app reaches its first version
      for real use; the test is written against the squashed set.
-  3. **Large files, with a real trigger (M each).** "Extract when a story touches it" did not
-     work: `Register.svelte` (1,218 lines, 8 dialogs) was edited in 26 commits since 26/10 and
-     grew. Also `ImportFlow.svelte` (1,404), `importers/pipeline.go` (987; `Commit` about 270
-     lines with six copies of one bounds loop), `bookkeeping/installments.go` (1,019),
-     `reports/cashflow.go` `CashFlow` (278 lines). Action: one extraction story each for
-     `Register.svelte` dialogs, `ImportFlow` steps and `Commit`, plus T1's size ratchet so they
-     stop growing.
+  3. **Large screens (M each).** The docscheck rule `file-size` keeps every source file under 800
+     lines and the ones above it from growing: `ImportFlow.svelte` (1,405), `Register.svelte` (1,230,
+     8 dialogs), `bookkeeping/installments.go` (1,019) and two mock files. `Register.svelte` shares
+     selection, virtual paging and dialog state, and its table grid styles live in the screen, so
+     splitting it needs a table component first; `ImportFlow` splits by step. One story each.
   4. **Untested native surface (standing risk).** Folder dialogs, window-close interception,
      single-instance, OS keyring and half-synced cloud files are not in automation; Wails stays
      pinned at alpha. Not actionable until a Wails upgrade, which stays its own task.

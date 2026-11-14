@@ -74,8 +74,10 @@
   600 characters; *Open checks* holds only unchecked items. History files are exempt from the path
   rule. Reasoned exceptions live in `tools/docscheck/allowlist.txt`; an entry that matches nothing
   fails.
-- **Code layout:** nothing under `internal/` or `services/` imports Wails (thin-layer principle); code
-  comments carry no story or task IDs (`M*-S*`, `UX*-S*`, `T*`, `story-id` rule). Migration hashes
+- **Code layout:** nothing under `internal/` or `services/` imports Wails (thin-layer principle); only
+  `internal/db/write.go` calls `BeginTx` (`one-write-path`); a source file (tests and E2E aside) has at
+  most 800 lines, and the few already above it are listed with their size and may only shrink
+  (`file-size`); code comments carry no story or task IDs (`M*-S*`, `UX*-S*`, `T*`, `story-id` rule). Migration hashes
   were left out on purpose (13/11/2026).
 - **Git hooks** in `.githooks/` (LF through `.gitattributes`), enabled once per clone with
   `task hooks` (`core.hooksPath`): `commit-msg` refuses a message that is not one

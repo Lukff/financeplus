@@ -197,6 +197,38 @@ func checkOneWritePath(code map[string]string) []Issue {
 	return out
 }
 
+// maxFileLines caps a source file (tests and E2E specs aside). Files already above it are listed in
+// oversizedFiles with their size when the cap came in: they may shrink, never grow. Lower an entry
+// when a file shrinks and drop it once the file is under the cap.
+const maxFileLines = 800
+
+var oversizedFiles = map[string]int{
+	"frontend/src/mocks/accounts.ts":         1626,
+	"frontend/src/screens/ImportFlow.svelte": 1405,
+	"frontend/src/screens/Register.svelte":   1230,
+	"frontend/src/mocks/imports.ts":          1155,
+	"internal/bookkeeping/installments.go":   1019,
+}
+
+// checkFileSize reports source files above maxFileLines, or above their oversizedFiles entry.
+func checkFileSize(code map[string]string) []Issue {
+	var out []Issue
+	for _, name := range sortedKeys(code) {
+		if strings.HasSuffix(name, "_test.go") || strings.Contains(name, ".test.") || strings.HasPrefix(name, "frontend/e2e/") {
+			continue
+		}
+		lines := strings.Count(code[name], "\n")
+		limit, listed := oversizedFiles[name]
+		if !listed {
+			limit = maxFileLines
+		}
+		if lines > limit {
+			out = append(out, Issue{"file-size", name, fmt.Sprint(lines), fmt.Sprintf("%d lines, limit %d (split it instead of raising the limit)", lines, limit)})
+		}
+	}
+	return out
+}
+
 var storyID = regexp.MustCompile(`\b(?:M[1-9]\d*-S[1-9]\d*|UX[1-9]\d*-S[1-9]\d*|T[1-9]\d*)\b`)
 
 // checkStoryIDs reports story or task IDs inside code comments; history belongs in docs/ and git.
