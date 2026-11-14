@@ -113,50 +113,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   **Out of scope for this note:** changing application behavior, inventing a new milestone,
   or blocking M4-S3 / M4-S5.
 
-- **T4: Previstos of the register show one month by default (requested 27/10/2026; detailed
-  28/10/2026, not started).** Today the register's Previstos section (`Register.svelte`, the
-  `upcoming` list) shows every forecast the 12-month horizon generated (12 rows for one monthly
-  schedule), open by default only when there are three or fewer. Wanted: the default view covers
-  the **next month** only, and the user widens it from the section itself. The horizon of forecast
-  generation (12 months, `ScheduleHorizonMonths`) does not change; this is only what the screen
-  shows. The collapse toggle and the list's minimum height stay.
-
-  **Decisions (proposed, confirm before starting):**
-  - **Period:** "Próximo mês" (default), "3 meses", "6 meses", "Tudo". "Próximo mês" means forecasts
-    dated up to `today + 1 month` (a rolling window, not the calendar month, so on the 30th the
-    screen is not empty); "N meses" is the same rule with N. Always counted from today, never from
-    the last visible forecast. A forecast already past due and still open (late) always shows,
-    whatever the period, so nothing overdue hides.
-  - **Where the choice lives:** a small `Select` in the section header, next to the count. Kept for
-    the session in memory only (a module-level value shared by all registers, like the other view
-    choices that are not data), not saved in `localStorage` and not per account; closing the app
-    returns to "Próximo mês". The collapse choice (`upcomingChoice`) stays per screen as today.
-  - **Count in the title:** "Previstos (3 de 12)" when the period hides some, "Previstos (12)" when
-    it shows all, so nothing looks missing. Next to the selector, no extra explanation text.
-  - **Default open state:** open when the visible list has three or fewer rows (was: the whole
-    list), so the common case (one month of a few schedules) opens by itself.
-  - **Filters:** as today the section is hidden while a filter is active (`!filtered`); unchanged.
-  - **Other lists:** Agendados "coming" and Home keep their own windows; this story does not touch
-    them (if the user wants the same rule there it is a separate request).
-
-  **Acceptance criteria:**
-  - [ ] With a monthly schedule over 12 months the register opens showing one forecast (plus any
-    overdue) and the title says "3 de 12" style counts correctly.
-  - [ ] Choosing 3 months, 6 months or Tudo widens the list at once, without reloading the
-    real entries; the count follows.
-  - [ ] An overdue open forecast shows under every period.
-  - [ ] The choice survives navigating to another account and back during the session and is gone
-    after a restart.
-  - [ ] Nothing in generation, matching or balances changes (forecasts still never count in
-    balances).
-  - [ ] Filtering is client-side over the list the screen already loads (no new binding), unless the
-    list is large enough to justify a `RegisterService` parameter; decide when starting.
-  - [ ] Vitest for the window rule (`lib/` helper with today as a parameter: month-end days, 31 →
-    shorter month, overdue, empty), a Playwright spec on mock bindings (default one month, widen,
-    count text), PT-BR messages through Paraglide, and the `docs/` rows (this file, the register
-    section of `technical-decisions.md` if it describes the list).
-  - **Out of scope:** changing `ScheduleHorizonMonths`, per-account memory, Agendados and Home.
-
 - **T6: Show which schedule a transaction belongs to (requested 27/10/2026; detailed 28/10/2026,
   not started).** A transaction knows its schedule (`transactions.schedule_id`, set when a schedule
   realizes a forecast, when a suggestion is turned into a schedule and links the old charges, and

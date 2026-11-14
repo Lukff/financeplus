@@ -57,5 +57,5 @@ Regras para as superfícies de trabalho: registro de conta, revisão de importa�
 
 - Cada decisão do usuário tem **um** controle. Escolher o período de um relatório é um seletor (3, 6, 12, 24 meses, tudo, personalizado), não um seletor mais uma fileira de botões que escolhem a mesma janela.
 - Um aviso de página (projeção, fila, divergência) é **uma** faixa `fp-strip`, com selo e uma frase, não um selo mais uma frase mais uma pílula.
-- Botões segmentados (`fp-segment`) nunca quebram o texto: cada um tem a largura do seu texto e usa `aria-pressed`.
+- Botões segmentados (`fp-segment`) nunca quebram o texto: cada um tem a largura do seu texto e usa `aria-pressed`. Dentro de uma linha de grupo ou de um cabeçalho de 30 px, use `fp-segment--sm` (botões de 22 px, texto de 12 px).
 - O rótulo do valor diz a data certa: "Hoje" só quando o período termina hoje; senão, "Em 31/10/2026".

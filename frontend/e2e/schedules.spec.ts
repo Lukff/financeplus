@@ -111,17 +111,24 @@ test("realizing a forecast posts it with the real amount and removes it from the
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Aluguel" }).filter({ hasNot: page.getByTestId("upcoming-row") }).last()).toContainText("1.525,00");
-  // Forecasts are a group of the register table: the next 30 days first, all of them on request.
+  // Forecasts are a group of the register table: the next month first, wider periods on request.
   const upcoming = page.getByTestId("upcoming");
   const toggle = upcoming.getByRole("button", { name: "Previstos" });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(upcoming).toContainText("de 12");
-  await upcoming.getByRole("button", { name: "Ver todos (12)" }).click();
+  await upcoming.getByRole("button", { name: "Tudo" }).click();
   await expect(upcoming.getByTestId("upcoming-row")).toHaveCount(12);
+  await expect(upcoming).toContainText("(12)");
+  await expect(upcoming.getByRole("button", { name: "Tudo" })).toHaveAttribute("aria-pressed", "true");
+  // Screen-reader text in the rows stays inside the group's scroll box, so the page itself never scrolls.
+  await page.setViewportSize({ width: 1180, height: 640 });
+  expect(await page.locator("main").evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true);
   // The open group scrolls inside the table without pushing posted rows off-screen.
   await expect(page.getByText("Lançamentos", { exact: true })).toBeInViewport();
   await toggle.click();
   await expect(page.getByTestId("upcoming-row")).toHaveCount(0);
+  // The period choice belongs to the open list only.
+  await expect(upcoming.getByRole("group", { name: "Período dos previstos" })).toHaveCount(0);
 });
 
 test("skip, change one and delete one act on a single occurrence", async ({ page }) => {

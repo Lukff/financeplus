@@ -101,8 +101,9 @@
   A column never sits empty waiting for hover: a forecast row shows its state column at rest (the dashed clock,
   which realizes it, where a posted row has its reconcile circle) and "Definir valor" as a link in the amount
   cell; the pencil and "⋯" (`ForecastActions compact`) show on hover like any other row. No primary button
-  inside a row. The register's forecasts are a collapsible "Previstos" group of its table (next 30 days, "Ver
-  todos" for the rest) above a "Lançamentos" group; Planejar's three tabs (Contas fixas, Orçamento, Sugestões)
+  inside a row. The register's forecasts are a collapsible "Previstos" group of its table (a compact `Segment` in its header picks, only while the group is open,
+  Próximo mês, 3 meses, 6 meses or Tudo, counted from today, overdue always shown, kept for the session only;
+  T4, 14/11/2026) above a "Lançamentos" group; Planejar's three tabs (Contas fixas, Orçamento, Sugestões)
   use the same table card, with the tab's action in the page head. Orçamento only sets limits: tracking is in
   Relatórios › Gastos, reached from each row ("Ver gastos") and the month bar (decided 14/11/2026, UX4-S10).
 - **Cards, sections and screen layout** *(Decided 14/11/2026, UX4-S8)*: a card has one of two paddings

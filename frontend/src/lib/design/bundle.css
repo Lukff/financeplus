@@ -200,7 +200,7 @@
 /* tabela que rola dentro do cartão: o cabeçalho fica fora da rolagem (a faixa chega à borda) e reserva o mesmo espaço da barra, para as colunas alinharem; a barra é fina e recuada, longe dos cantos */
 .fp-table-head { overflow: hidden; scrollbar-gutter: stable; background: var(--line); }
 .fp-table-head .fp-tr--head { background: transparent; }
-.fp-table-scroll { overflow: auto; scrollbar-gutter: stable; }
+.fp-table-scroll { position: relative; overflow: auto; scrollbar-gutter: stable; }
 .fp-table-scroll::-webkit-scrollbar { width: 14px; }
 .fp-table-scroll::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
 .fp-table-scroll::-webkit-scrollbar-thumb { background: var(--line-strong); border: 4px solid transparent; border-radius: var(--radius-pill); background-clip: padding-box; }
@@ -290,6 +290,8 @@
 .fp-segment { display: flex; padding: 4px; gap: 4px; border-radius: var(--radius-lg); background: var(--surface-sunken); }
 .fp-segment button { flex: 1 0 auto; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 10px; line-height: 1.2; text-align: center; white-space: nowrap; text-wrap: nowrap; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .fp-segment button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-card); }
+.fp-segment--sm { padding: 2px; gap: 2px; border-radius: var(--radius-md); }
+.fp-segment--sm button { min-height: 22px; padding: 2px 8px; font-size: 12px; border-radius: var(--radius-sm); }
 
 /* estado vazio */
 .fp-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 24px; text-align: center; max-width: 360px; }

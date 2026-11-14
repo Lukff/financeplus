@@ -52,6 +52,9 @@
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
+  import Segment, { type SegmentOption } from "$lib/components/Segment.svelte";
+  import { upcomingInPeriod } from "$lib/upcomingPeriod";
+  import { upcomingView } from "$lib/upcomingPeriod.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
@@ -97,17 +100,16 @@
   let upcoming = $state<UpcomingEntry[]>([]);
   /** Whether the forecasts group is open; null keeps a long one collapsed until the user toggles. */
   let upcomingChoice = $state<boolean | null>(null);
-  /** Forecasts are shown for the next 30 days unless the user asks for all of them. */
-  let upcomingAll = $state(false);
-  const upcomingEnd = $derived.by(() => {
-    const today = (globalThis as { __mockToday?: string }).__mockToday ?? todayISO();
-    const d = new Date(`${today}T12:00:00`);
-    d.setDate(d.getDate() + 30);
-    return todayISO(d);
-  });
-  const upcomingShown = $derived(upcomingAll ? upcoming : upcoming.filter((u) => u.date <= upcomingEnd));
+  const upcomingToday = (globalThis as { __mockToday?: string }).__mockToday ?? todayISO();
+  const upcomingShown = $derived(upcomingInPeriod(upcoming, upcomingToday, upcomingView.period));
+  const periodOptions: SegmentOption[] = [
+    { value: "1", label: m.register_upcoming_period_1() },
+    { value: "3", label: m.register_upcoming_period_3() },
+    { value: "6", label: m.register_upcoming_period_6() },
+    { value: "all", label: m.register_upcoming_period_all() },
+  ];
   const forecastActions: Record<number, ForecastActions> = {};
-  const upcomingOpen = $derived(upcomingChoice ?? upcomingShown.length <= 6);
+  const upcomingOpen = $derived(upcomingChoice ?? upcomingShown.length <= 3);
   let groupOpen = $state(false);
 
   $effect(() => {
@@ -786,13 +788,16 @@
           {#if upcoming.length > 0 && !filtered}
             <div class="fp-table-scroll upgroup" role="rowgroup" aria-label={m.register_upcoming_title()} data-testid="upcoming">
               <div class="fp-group" role="row">
-                <span role="cell">
+                <span role="cell" class="fp-row">
                   <button type="button" class="utoggle" aria-expanded={upcomingOpen} onclick={() => (upcomingChoice = !upcomingOpen)}>
                     {#if upcomingOpen}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight class="fp-ico" aria-hidden="true" />{/if}
                     {m.register_upcoming_title()}
                   </button>
+                  {#if upcomingOpen}
+                    <Segment size="sm" options={periodOptions} bind:value={upcomingView.period} onchange={() => (upcomingChoice = true)} label={m.register_upcoming_period_label()} />
+                  {/if}
                 </span>
-                <span role="cell">{m.register_upcoming_window({ shown: count.format(upcomingShown.length), total: count.format(upcoming.length) })} · {m.register_upcoming_note()}</span>
+                <span role="cell">{upcomingShown.length < upcoming.length ? m.register_upcoming_window({ shown: count.format(upcomingShown.length), total: count.format(upcoming.length) }) : m.register_upcoming_count({ count: count.format(upcoming.length) })} · {m.register_upcoming_note()}</span>
               </div>
               {#if upcomingOpen}
                 {#each upcomingShown as u (u.transactionId)}
@@ -825,13 +830,6 @@
                     </span>
                   </div>
                 {/each}
-                {#if upcomingShown.length < upcoming.length}
-                  <div class="fp-tr" role="row">
-                    <span role="cell" class="uall">
-                      <TextLink onclick={() => { upcomingAll = true; upcomingChoice = true; }}>{m.register_upcoming_all({ count: count.format(upcoming.length) })}</TextLink>
-                    </span>
-                  </div>
-                {/if}
               {/if}
             </div>
             <div class="fp-group" role="row"><span role="cell">{m.register_entries_group()}</span></div>
@@ -1024,9 +1022,6 @@
   .upgroup {
     max-height: calc(8 * var(--size-row));
     color: var(--ink-muted);
-  }
-  .uall {
-    grid-column: 2 / -1;
   }
   .udesc {
     grid-column: 3 / -5;

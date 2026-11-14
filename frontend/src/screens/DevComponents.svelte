@@ -162,6 +162,7 @@
       <Switch label={m.nav_tags()} description={m.dev_field_hint()} bind:checked={devOn} />
     </div>
     <Segment label={m.nav_reports()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }]} />
+    <Segment size="sm" label={m.nav_reports()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }]} />
     <OptionGrid label={m.nav_accounts()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }, { value: "c", label: m.nav_tags() }]} columns={3} />
     <FilterBar label={m.nav_reports()} filtered={devOn} pills={devOn ? [{ key: "t", label: m.nav_tags(), onremove: () => (devOn = false) }] : []} onclear={() => (devOn = false)}>
       {#snippet main()}<TextField label={m.nav_reports()} icon={Search} />{/snippet}

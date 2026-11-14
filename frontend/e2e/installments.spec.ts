@@ -82,7 +82,7 @@ test("a purchase on the card can be split into installments, shown before saving
   // Installment 1 is posted, 2 to 4 are forecast and shown apart, never in the balance.
   await expect(page.getByTestId("plan-badge").first()).toBeVisible();
   const upcoming = page.getByTestId("upcoming");
-  await upcoming.getByRole("button", { name: "Ver todos (3)" }).click();
+  await upcoming.getByRole("button", { name: "Tudo" }).click();
   await expect(upcoming.getByTestId("upcoming-row")).toHaveCount(3);
   await expect(upcoming).toContainText("Fogão");
   await expect(page.getByText("Devo agora").first()).toBeVisible();
