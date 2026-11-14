@@ -1,6 +1,6 @@
 # UX4 findings: layout consistency
 
-> Output of UX4-S2 ([backlog](backlog.md), *UX4: Layout consistency review*), 13/11/2026. Input for UX4-S3
+> Output of UX4-S2 ([backlog](backlog/UX4-layout-consistency.md), *UX4: Layout consistency review*), 13/11/2026. Input for UX4-S3
 > (one pattern per family). Each finding names its element family, the screens, what differs, the rule it
 > breaks (a Pomar rule or a decision in `docs/decisions/`) or **Q** when no rule decides it (a question for the
 > user), severity (**H** high, **M** medium, **L** low) and how many screens it touches.

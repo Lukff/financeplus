@@ -1,6 +1,6 @@
 # UX4 patterns: one pattern per element family
 
-> Output of UX4-S3 ([backlog](backlog.md), *UX4: Layout consistency review*), 13/11/2026, from the
+> Output of UX4-S3 ([backlog](backlog/UX4-layout-consistency.md), *UX4: Layout consistency review*), 13/11/2026, from the
 > [findings](ux4-findings.md). **Status: approved by the user on 13/11/2026; stories UX4-S4 to UX4-S9 in the backlog.** Once approved, the rules
 > move to `docs/decisions/frontend.md` and the Pomar as each wave lands, and this file keeps the plan.
 
