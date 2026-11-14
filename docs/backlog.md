@@ -331,8 +331,8 @@ anything is published to the Pomar.
   "Criar agendamento" is a calendar icon and "Ignorar" is in "⋯"; the intro is the page help and "Procurar
   repetições" the page-head action; ignored ones are a small table with the restore button.
 - [x] Same table header band, row height and text size as the register; no primary button inside rows.
-- [ ] Pomar: forecast row, table without `fp-table-head` and the Planejar tables (publish once, after the user
-  approved the screenshots on 14/11/2026).
+- [x] Pomar: forecast row, table without `fp-table-head` and the Planejar tables in the Table component
+  (version 23, published once after the user approved the screenshots on 14/11/2026; the bundle did not change).
 
 ### UX4 definition of done
 
