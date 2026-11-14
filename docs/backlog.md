@@ -191,13 +191,11 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   and age.
 
   **Real risks (highest leverage first):**
-  1. **Mock ↔ Go drift (S first step, L full).** `frontend/src/mocks/` is 29 files and about 7.6k
-     lines (4.3k on 26/10), plus mock-only ports of Go logic (`lib/businessday.ts`, `detect.ts`).
-     The mocks declare their own types and import nothing from `frontend/bindings`, so
-     `task check` never compares them with the Go contract; no contract test compares behaviour.
-     Action: type `mocks/services.ts` against the generated bindings first; later, decide between
-     a few smoke tests on the real services (import, post, sync) and accepting the drift
-     explicitly.
+  1. **Mock ↔ Go behaviour drift (L).** `frontend/src/mocks/` is 29 files and about 7.6k lines,
+     plus mock-only ports of Go logic (`lib/businessday.ts`, `detect.ts`). Their types now follow
+     the bindings (`src/mocks/contract.ts`, checked by `task check`), but nothing compares
+     behaviour. To decide: a few smoke tests on the real services (import, post, sync) or accepting
+     the drift explicitly.
   2. **Migration coverage (M).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
      those are the only data rewrites today. Action: one table-driven test that builds a
      populated ledger at each old version (`MigrateUpTo`), opens it and runs `CheckIntegrity`.

@@ -16,6 +16,12 @@
   `PW_CHANNEL` stays empty.
 - The mocks are a second implementation of the rules: they are for UI flows only. The Go tests stay
   the authority; a smoke suite against a real `wails3 dev` build can be added later.
+- **The mocks follow the Go contract by type.** `src/mocks/contract.ts` (type-only, never bundled)
+  requires every service and function of the generated bindings to exist in the mocks, accept what
+  the bindings accept and answer what they answer; `task check` generates the bindings first, so a
+  Go DTO or signature change the mocks do not follow fails the type check. Two allowances: slices
+  are compared without the `| null` of Go nil slices in parameters, and Go string enums by value.
+  Behaviour (validation, amounts) is not compared.
 
 ## Testing
 

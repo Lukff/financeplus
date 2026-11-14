@@ -201,13 +201,19 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return out;
   }
 
+  type AccountRow = {
+    id: number; parentId: number; name: string; type: string; subtype: string; placeholder: boolean;
+    hidden: boolean; closed: boolean; root: boolean; depth: number; balance: number; total: number;
+    closingDay: number; dueDay: number;
+  };
+
   const AccountService = {
     List: () => {
       const list = store();
-      const rows: unknown[] = [];
+      const rows: AccountRow[] = [];
       const walk = (a: MockAccount, depth: number): number => {
         const at = rows.length;
-        rows.push(null);
+        rows.push(null as unknown as AccountRow);
         let total = a.raw;
         const children = list.filter((x) => x.parentId === a.id).sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
         for (const c of children) total += walk(c, depth + 1);

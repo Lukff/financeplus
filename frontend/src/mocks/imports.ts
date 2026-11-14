@@ -282,6 +282,28 @@ interface PlannedLine {
   rules: RuleProposal;
   suggestion: Suggestion;
   cleanedName: string;
+  forecast: ForecastProposal | null;
+  installmentOffer: { no: number; count: number; base: string } | null;
+  discount: { plans: { planId: number; description: string; payee: string; count: number }[] } | null;
+}
+
+interface ForecastCandidate {
+  transactionId: number;
+  date: string;
+  description: string;
+  payee: string;
+  amount: number | null;
+  estimated: boolean;
+  scheduleId: number;
+  installmentNo: number;
+  installmentCount: number;
+}
+
+interface ForecastProposal {
+  best: ForecastCandidate;
+  alternatives: ForecastCandidate[];
+  confidence: "high" | "low";
+  anticipated: boolean;
 }
 
 interface RuleProposal {
@@ -505,6 +527,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         rules: { tagIds: [], tagRuleIds: [], rules: [] },
         suggestion: { tagId: 0, source: "", confidence: "", ruleId: 0, ruleName: "", support: 0, total: 0 },
         cleanedName: "",
+        forecast: null, installmentOffer: null, discount: null,
       };
     });
 
@@ -670,7 +693,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
   const dayGap = (a: string, b: string) => Math.abs(Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000));
   const shiftIso = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
 
-  const candidateDto = (c: HostForecast) => ({
+  const candidateDto = (c: HostForecast): ForecastCandidate => ({
     transactionId: c.id, date: c.date, description: c.description, payee: c.payeeName,
     amount: c.amount === null ? null : Math.abs(c.amount), estimated: c.estimated, scheduleId: c.scheduleId,
     installmentNo: 0, installmentCount: 0,
@@ -681,7 +704,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     const cands = host.forecasts(accountId);
     const claimed = new Set<number>();
     for (const l of lines) {
-      (l as PlannedLine & { forecast: unknown }).forecast = null;
+      l.forecast = null;
       if (l.status !== "new" && l.status !== "possible_duplicate") continue;
       if (l.status === "possible_duplicate") continue; // only a marker-backed installment overrides it, which the mock does not model
       const sign = l.amount < 0 ? -1 : 1;
@@ -706,7 +729,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       if (!best) continue;
       claimed.add(best.c.id);
       const alternatives = fits.filter((f) => f !== best && !claimed.has(f.c.id) && f.score === best.score).slice(0, 4);
-      (l as PlannedLine & { forecast: unknown }).forecast = {
+      l.forecast = {
         best: candidateDto(best.c), alternatives: alternatives.map((f) => candidateDto(f.c)),
         confidence: best.high && alternatives.length === 0 ? "high" : "low", anticipated: false,
       };
@@ -716,7 +739,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
 
   /** Ledger evidence only; mock does not match installment forecasts. */
   function offerInstallments(accountId: number, lines: PlannedLine[]) {
-    const out = lines as (PlannedLine & { forecast: unknown; installmentOffer: unknown; discount: unknown })[];
+    const out = lines;
     for (const l of out) [l.installmentOffer, l.discount] = [null, null];
     if (host.account(accountId)?.subtype !== "credit_card") return;
     const plans = host.cardPlans(accountId);

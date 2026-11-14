@@ -145,12 +145,16 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
   const service = {
     List: () => {
       const s = store();
-      const build = (parentId: number): unknown[] =>
+      type TagRow = {
+        id: number; parentId: number; rootId: number; name: string; path: string; colorSlot: number;
+        ownColorSlot: number; hidden: boolean; usage: number; totalUsage: number; children: TagRow[];
+      };
+      const build = (parentId: number): TagRow[] =>
         s.tags
           .filter((t) => t.parentId === parentId)
           .sort(byName)
           .map((t) => {
-            const children = build(t.id) as { totalUsage: number }[];
+            const children = build(t.id);
             const own = usage(t.id);
             return {
               id: t.id, parentId: t.parentId, rootId: root(s, t).id, name: t.name, path: path(s, t),
