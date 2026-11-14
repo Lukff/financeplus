@@ -174,48 +174,91 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
     dependencies need justification there).
   - **Out of scope:** changing application behavior; fixing every finding at once (findings are
     triaged: fix, suppress with a written reason, or lower the rule).
+  - **Already delivered by T14:** the Wails-import check and the attribution-line check in
+    commit messages (`tools/docscheck`, run by the git hooks).
 
-- **T2: Code quality notes (review 26/10/2026; later revision, not a milestone).** Snapshot of
-  a general evaluation. The Go core, typed errors, int64 money, session-scoped DB, Svelte 5
-  runes, Paraglide, design tokens and integrity-heavy tests already match `AGENTS.md`. These
-  notes are the debt to revisit; they do not change product scope. T1 is the gate; this is
-  structure and evidence. Do not start a rewrite of screens or mocks in the middle of M4.
+- **T2: Code quality debt (reviews of 26/10 and 14/11/2026; consolidated 14/11/2026).** The hard
+  rules of `AGENTS.md` hold: no Wails imports in the core, int64 money, no ledger mixing, runes
+  only, no hardcoded UI text, synthetic `testdata/`. What follows is the debt found by the two
+  reviews, checked against the code on 14/11/2026. Each item is picked up as its own task or story
+  (detailed with acceptance criteria first); none changes product scope. Lint, CI and complexity
+  limits belong to T1.
 
-  **Judgement to keep:** trust the Go tests (especially `CheckIntegrity` after writes and the
-  two-machine sync harness) more than Playwright as proof that the product is correct. E2E
-  green means UI plus the in-memory mock ledger, not UI plus SQLite, goose and age.
+  **Judgement to keep:** trust the Go tests (`CheckIntegrity` after writes, the two-machine sync
+  harness) more than Playwright as proof that the product is correct. E2E runs on a mock build
+  served by `vite preview`: green means UI plus the TypeScript mocks, not UI plus SQLite, goose
+  and age.
 
-  **Ranked for later (highest leverage first):**
-  1. **Mock ↔ Go drift.** Playwright always uses `frontend/src/mocks/` (`accounts.ts`,
-     `imports.ts`, plus sync/rules/tags), a second domain implementation of a few thousand
-     lines. No contract test compares mock answers to the Go services. Highest risk when Go
-     validation or importers change. Options when it hurts: thinner fakes, or a few Go-backed
-     contract tests; not a full mock rewrite during M4.
-  2. **`change_counter` on every mutating path.** `bookkeeping.inTx` is the canonical bump +
-     commit. Ledger rename and open-password still `BeginTx` / `BumpChangeCounter` by hand
-     (`internal/ledgers/ledgers.go`, `password_ops.go`). Sync "local changed" depends on every
-     write bumping once. Later: one helper for ledger-meta writes, and a check that new write
-     paths cannot skip the bump (fits T1's project-invariant checks).
-  3. **Import pipeline size.** `internal/importers/pipeline.go` concentrates plan, commit,
-     categorize and suggestions. Highest-churn, highest-regression file; split only when a
-     story already touches it.
-  4. **No lint/CI beyond `go vet`, Vitest, `task check` and Playwright.** Recorded as T1;
-     start with a small pinned linter set, not every tool in that list at once.
-  5. **Oversized screens.** `ImportFlow.svelte` and `Register.svelte` mix fetching, windowing,
-     batch UX and dialogs. Extract when an M4 story already edits them; no dedicated
-     "split the screens" story until then.
-  6. **Wails v3 alpha native surface.** Folder dialogs, window-close interception, OS keyring
-     and half-synced cloud files are the untested-in-automation layer (already noted on M3).
-     A Wails upgrade stays its own task.
+  **Real risks (highest leverage first):**
+  1. **One write path for the change counter (M).** Sync's "local changed" depends on every write
+     bumping `meta.change_counter` once, but begin/bump/commit is implemented five times:
+     `bookkeeping.inTx` (canonical, unexported), `budget.write`, `reportsets`, ledger rename
+     (`ledgers.go`) and `password_ops.go`. The import commit writes through `ImportWriter.Tx()`
+     with direct `db.Insert*` calls, `sync/restore.go` sets the counter with a plain `SetMeta`, and
+     `ledgers/add.go` writes meta without a bump. Action: one exported write helper used by all;
+     narrow `ImportWriter.Tx()`; a test that fails on `BeginTx` outside the helper. If some paths
+     stay outside `bookkeeping` on purpose, `AGENTS.md` says which.
+  2. **SQLite write transactions (S).** The DSN (`internal/db/db.go`) has no `_txlock=immediate`
+     and the pool is unbounded. Write helpers read and then write; in WAL a read-then-write
+     transaction that overlaps another commit fails with a busy-snapshot error that
+     `busy_timeout` does not retry, and the frontend fires parallel calls (route refreshers,
+     background `TopUp`). Action: immediate transactions (or one connection) plus a
+     concurrent-writers test. Found by reading, not reproduced.
+  3. **Sync failure ordering after the file swap (S–M).** `receive.go`: if `UpdateSync` fails after
+     `ReplaceCurrent`, the call errors although the ledger was replaced, and the stored state is
+     stale. `ledgers/replace.go`: `reopen()` swallows its error (session says a ledger is open,
+     `DB()` says none). `receive.go` and `restore.go` ignore the `Close()` error and then delete
+     the `-wal` sidecar, which can lose the counter written by Restore. Action: one targeted test
+     per ordering; checkpoint or check `Close` before removing sidecars; make a failed reopen
+     explicit.
+  4. **Mock ↔ Go drift (S first step, L full).** `frontend/src/mocks/` is 29 files and about 7.6k
+     lines (4.3k on 26/10), plus mock-only ports of Go logic (`lib/businessday.ts`, `detect.ts`).
+     The mocks declare their own types and import nothing from `frontend/bindings`, so
+     `task check` never compares them with the Go contract; no contract test compares behaviour.
+     Action: type `mocks/services.ts` against the generated bindings first; later, decide between
+     a few smoke tests on the real services (import, post, sync) and accepting the drift
+     explicitly.
+  5. **Migration coverage (M).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
+     those are the only data rewrites today. Action: one table-driven test that builds a
+     populated ledger at each old version (`MigrateUpTo`), opens it and runs `CheckIntegrity`.
+  6. **Frontend refresh after writes (M).** `quickEntry.saved` is used as a global "ledger
+     changed" signal; `App.svelte` repeats the route+focus refresh pair for sync, budget alerts
+     and review; writes outside quick entry (batch edit, import, review) wait for a route change.
+     49 empty `catch(() => {})` hide refresh failures, and a few fetch-in-effect calls in
+     `Register.svelte` have no stale-response guard. Action: one ledger-changed signal bumped by
+     every write, one refresh helper, failures logged.
+  7. **Large files, with a real trigger (M each).** "Extract when a story touches it" did not
+     work: `Register.svelte` (1,218 lines, 8 dialogs) was edited in 26 commits since 26/10 and
+     grew. Also `ImportFlow.svelte` (1,404), `importers/pipeline.go` (987; `Commit` about 270
+     lines with six copies of one bounds loop), `bookkeeping/installments.go` (1,019),
+     `reports/cashflow.go` `CashFlow` (278 lines). Action: one extraction story each for
+     `Register.svelte` dialogs, `ImportFlow` steps and `Commit`, plus T1's size ratchet so they
+     stop growing.
+  8. **Untested native surface (standing risk).** Folder dialogs, window-close interception,
+     single-instance, OS keyring and half-synced cloud files are not in automation; Wails stays
+     pinned at alpha. Not actionable until a Wails upgrade, which stays its own task.
 
-  **Also noted, lower priority:** `internal/db` SQL is exercised from bookkeeping/importer
-  tests more than in isolation; card reads (`internal/cards`), writes (`bookkeeping`) and SQL
-  (`db/card_*`) are three places to touch; a few screens call `Intl.NumberFormat` instead of
-  `formatCount()`; isolated design nits (`#fff` on a tag swatch, `MoneyInput` placeholder
-  `"0,00"`). PT-BR product words in Go comments are not a user-facing leak.
+  **Nits (one chore, about a day):**
+  - Four screens build their own `Intl.NumberFormat` (`AllEntries`, `ImportFlow`, `Register`,
+    `RulesApplyDialog`) instead of `formatCount()`.
+  - `TagDialog.svelte` uses `color: #fff` instead of `var(--on-accent)`; `MoneyInput` placeholder
+    `"0,00"`. Consider adding hex colours and `Intl.NumberFormat` to the design guard.
+  - Date helpers duplicated: `validDate` three times, month arithmetic four or five ways
+    (`budget`, `reports`, `cards`, `installments`, `schedule`). A small shared dates package.
+  - `services/budget_progress.go` calls `time.Now()` while other services inject `now`.
+  - No test compares Go error codes with `frontend/src/lib/errors.ts` (`report_today_invalid` is
+    missing there).
+  - Ledger rename commits the DB before saving the registry; a locked ledger is migrated before
+    its password is checked.
+  - Raw SQL outside `internal/db` in `bookkeeping/imports.go`, `import_forecast.go`,
+    `preferences.go`.
+  - The single-instance id in `main.go` contains a personal handle; the repo is treated as public.
+  - Stale agent folders under `.claude/worktrees/` pollute repo-wide searches.
 
-  **Out of scope for this note:** changing application behavior, inventing a new milestone,
-  or blocking M4-S3 / M4-S5.
+  **Observations, no action planned:** `internal/db` is tested mostly through callers; card code
+  spans `cards`, `bookkeeping`, `db` and `installment`; service adapters for backups, budgets and
+  reports have no tests of their own (the core beneath is tested); services use
+  `context.Background()` throughout.
 
 - **T8: Update the README (requested 28/10/2026; to be detailed before it starts).** `README.md`
   (25 lines) still describes the project as it was at M1-S1: it only lists dev, build, test, vet
