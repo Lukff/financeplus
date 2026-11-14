@@ -91,7 +91,7 @@
   primary action is only in the EmptyState. View options sit in an "Exibir" popover. A tab of a tabbed screen
   hands its primary action and help to the screen's head through `usePageSlot`.
 - **Rows and tables** *(Decided 13/11/2026, UX4-S6)*: a row shows one action plus "⋯" (`RowActions`, with
-  `reveal` inside an `fp-tr` table row), on hover and focus. A work screen keeps its list in one card, groups
+  `reveal` inside an `fp-tr` table row or a card row that holds it directly, as in the ledger picker), on hover and focus. A work screen keeps its list in one card, groups
   as headings inside it. Tables use the Pomar column widths and one line per row; a row adapts to its own
   width with a container query, dropping the least needed column. Every table header is an edge-to-edge band
   in `line`, one control high (`fp-table-card`, `fp-htable` in the Pomar bundle), with no lines under it or

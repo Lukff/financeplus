@@ -289,6 +289,7 @@
           <ChevronRight class="fp-ico go" aria-hidden="true" />
           </button>
           <RowActions
+            reveal
             label={m.row_menu_aria({ name: ledger.name })}
             items={[
               { label: m.ledger_rename(), ariaLabel: m.ledger_rename_named({ name: ledger.name }), icon: Pencil, onselect: () => startRename(ledger) },

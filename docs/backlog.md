@@ -295,13 +295,8 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   ledger file stays unencrypted as today, and a remembered password stays in the machine's keyring.
   Still to decide: the wording of the explicit "no password" choice and of the warning for an
   unencrypted sync file in a cloud folder.
-- A full audit of design inconsistencies (asked by the user on 13/11/2026). Several gaps showed up one
-  screen at a time (row actions next to a text button, overdue rows out of line, cards of different
-  heights). Go through every screen against the
-  Pomar rules (Tabelas e densidade, Ações da linha, Valores e números, Selos e status) and the shared
-  components, list each inconsistency with where it is and which rule it breaks, and turn the findings
-  into stories. Known item to include: the ledger picker's "⋯" always visible while `ListRow` shows
-  it only on hover or focus.
+- A dark theme pass over every screen (left out of the UX4 census, see `docs/ux4-findings.md`): capture each
+  screen in the dark theme and turn what breaks a Pomar rule into stories.
 - Update `README.md` to the current state of the app (asked by the user on 13/11/2026): what it does,
   how to build and run it, the test commands, and where the docs live.
 - Study GnuCash's statement import (asked by the user on 13/11/2026): which formats it reads (OFX/QFX,
