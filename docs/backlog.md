@@ -40,9 +40,6 @@ own unchecked boxes too.
   folder ([M3](backlog/M3-sync.md)).
 - [ ] **M1-S1:** the Linux build check (the app ran on Linux during M3; how it was built was not recorded).
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
-- [ ] **Real window, light and dark,** for the changes of 12 and 13/11/2026 not seen there yet: Previstos
-  rows without the badge, Início "Próximas contas" rework, preferences in the ledger (T13), sidebar ledger
-  menu, the simpler ledger picker, row actions next to a text button.
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
@@ -358,6 +355,8 @@ The waves of UX4-S3 are done and the guard holds them; `layout.spec.ts` asserts 
 in its card, the main list in view with long content and no horizontal scroll at 960 px; the Pomar and
 `lib/components` describe the same elements; the user runs a short real-window pass (with the open
 real-window checks) and approves.
+
+Done: the user ran the real-window pass and approved UX4 on 14/11/2026.
 
 ---
 
