@@ -113,35 +113,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   **Out of scope for this note:** changing application behavior, inventing a new milestone,
   or blocking M4-S3 / M4-S5.
 
-- **T3: Review the layout abstractions (noted 27/10/2026; folded into UX4 on 13/11/2026).**
-  Layout mistakes of one kind keep reaching the user's screen. Seen so far: the empty state of
-  Agendados, Sugestões and Faturas not centered in its white card (found while validating M4 in
-  the real window), because each screen has to remember `fp-card center` and defines its own
-  `.center` rule (`Accounts.svelte`, `Home.svelte`, `Payees.svelte` and now three more). The
-  review should look at why the screens can get this wrong at all, not at fixing the next case:
-  - **Shared building blocks:** whether `EmptyState` should carry its own card and centering
-    (so a screen cannot place it badly), and which other patterns are repeated per screen with a
-    local copy of the same CSS (`.center`, `.block`, `.screen`, headers with an action button,
-    list cards, section titles). Prefer one component or design-system class per pattern.
-  - **Where the rules live:** which of these belong in the vendored design system
-    (`frontend/src/lib/design/`, changed only on purpose and recorded in `technical-decisions.md`)
-    and which in app components in `frontend/src/lib/components/`.
-  - **A check that catches it:** a visual pass at the common widths for every screen's empty,
-    loaded and error states (Playwright screenshots or a layout assertion such as "the empty
-    state is horizontally centered in its container"), so a new screen cannot ship the same
-    slip. Fits T1 as a gate.
-  - **Second case, the register (found 27/10/2026):** with 12 forecasts open the list of real
-    entries had zero height, so the entry was missing even at the end of the scroll. The screen
-    is as tall as the window and the list took "whatever is left" (`flex: 1; min-height: 0`),
-    which is nothing when the blocks above grow. Fixed with a minimum height for the list and a
-    maximum for the forecasts, but the pattern is the point: a fixed-height screen with a
-    "the rest" child, repeated wherever a list sits under growing content (`Register`, and check
-    `Statements`, `Agendados`, the import review). The review should give such screens one shared
-    layout rule (a list that always keeps a minimum, blocks above that scroll or collapse) and a
-    test that opens the biggest realistic content and asserts the main list is in view.
-  - **Out of scope:** redesigning screens, changing behavior, or doing this in the middle of M4;
-    fix the reported case when it appears (done for the cases above).
-
 - **T4: Previstos of the register show one month by default (requested 27/10/2026; detailed
   28/10/2026, not started).** Today the register's Previstos section (`Register.svelte`, the
   `upcoming` list) shows every forecast the 12-month horizon generated (12 rows for one monthly
