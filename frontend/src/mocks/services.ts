@@ -1,3 +1,4 @@
+import { MOCK_LEDGER_CHANGED_EVENT } from "../lib/ledgerActivity.svelte";
 import { createAccountBackend } from "./accounts";
 import { createBackupBackend } from "./backups";
 import { createBudgetBackend } from "./budgets";
@@ -229,3 +230,36 @@ export const FileService = {
   /** Like PickStatement: tests set `window.__mockPickedFolder`; unset means the user cancelled. */
   PickFolder: (_title: string) => ok((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder ?? ""),
 };
+
+// The Go shell tells the screens after every committed write (`db.OnWrite`); the mocks do the same
+// after each call that writes to the open ledger. Ledger file operations, sync and backups do not
+// go through that write path in Go, so they announce nothing here either.
+const LEDGER_WRITE =
+  /^(Create\w*|Delete\w*|Update\w*|Set\w*|Move\w*|Rename\w*|Merge|Link\w*|Unlink\w*|Pay|Commit|Undo|Anticipate|CancelRemaining|Detach|Edit|Group|Resize|Finish|ApplyToUntagged|Duplicate|Save|ClearDefault|Realize|Dismiss|Skip|Restore|TopUp)$/;
+const LEDGER_META_WRITE = /^(Rename|SetPassword|ChangePassword|RemovePassword)$/;
+
+function announceWrites(service: object, writes: RegExp) {
+  const s = service as Record<string, unknown>;
+  for (const [name, fn] of Object.entries(s)) {
+    if (typeof fn !== "function" || !writes.test(name)) continue;
+    s[name] = (...args: unknown[]) => {
+      const result = fn.apply(s, args);
+      return result instanceof Promise
+        ? result.then((r) => {
+            // Like Go, a top-up with nothing due writes nothing (Agendados tops up on every load).
+            if (!(name === "TopUp" && r === 0)) window.dispatchEvent(new Event(MOCK_LEDGER_CHANGED_EVENT));
+            return r;
+          })
+        : result;
+    };
+  }
+}
+
+for (const service of [
+  AccountService, BatchService, BudgetService, CardService, EntryService, HomeService, ImportService,
+  InstallmentService, PayeeService, PreferenceService, ReconcileService, RegisterService,
+  ReportFilterService, ReviewService, RuleService, ScheduleService, TagService, TransactionService,
+]) {
+  announceWrites(service, LEDGER_WRITE);
+}
+announceWrites(LedgerService, LEDGER_META_WRITE);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
@@ -36,7 +37,7 @@
   let loadError = $state("");
 
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     HomeService.Summary().then(
       (result) => {
         summary = result;

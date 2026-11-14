@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import { tick } from "svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
@@ -57,8 +58,8 @@
 
   $effect(() => {
     load();
-    accountState.refresh().catch(() => {});
-    tagState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
+    tagState.refresh().catch(logFailure);
   });
 
   function newRule() {

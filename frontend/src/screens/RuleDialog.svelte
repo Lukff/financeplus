@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import { untrack } from "svelte";
   import { RuleService } from "$bindings";
   import type { Rule, RulePreview } from "$bindings";
@@ -48,8 +49,8 @@
       account = form.accountId;
       nameError = textError = amountError = formError = "";
       preview = null;
-      accountState.refresh().catch(() => {});
-      tagState.refresh().catch(() => {});
+      accountState.refresh().catch(logFailure);
+      tagState.refresh().catch(logFailure);
     });
   });
 

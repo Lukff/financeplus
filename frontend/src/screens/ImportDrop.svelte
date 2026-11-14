@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import Download from "@lucide/svelte/icons/download";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
@@ -30,7 +31,7 @@
     if (!hasFiles(event) || onImportScreen()) return;
     if (phase === "idle") {
       phase = "over";
-      accountState.refresh().catch(() => {});
+      accountState.refresh().catch(logFailure);
     }
   }
 
@@ -49,7 +50,7 @@
     dropped = file;
     accountId = 0;
     phase = "dropped";
-    accountState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
   }
 
   function close() {

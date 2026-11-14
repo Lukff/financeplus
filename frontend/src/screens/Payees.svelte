@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import Combine from "@lucide/svelte/icons/combine";
   import ScanText from "@lucide/svelte/icons/scan-text";
@@ -41,7 +42,7 @@
 
   // Usage counts change when an entry is saved from the quick entry dialog while this screen is open.
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     load();
   });
 

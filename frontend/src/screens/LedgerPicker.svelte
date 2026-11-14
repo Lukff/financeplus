@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import FolderSync from "@lucide/svelte/icons/folder-sync";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -222,7 +223,7 @@
       await ledgerState.open(ledger.id);
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
-      ledgerState.refresh().catch(() => {});
+      ledgerState.refresh().catch(logFailure);
     }
   }
 </script>

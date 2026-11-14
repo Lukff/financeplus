@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
   import DateInput from "$lib/components/DateInput.svelte";
@@ -74,8 +76,8 @@
   let batchPick = $state<number[]>([]);
 
   $effect(() => {
-    accountState.refresh().catch(() => {});
-    tagState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
+    tagState.refresh().catch(logFailure);
     ImportService.History().then(
       (list) => (batches = (list ?? []).filter((b) => !b.undoneAt)),
       () => {},
@@ -104,7 +106,7 @@
       loadError = "";
       const here = new Set(rows.map((e) => e.transactionId));
       if ([...selection.ids].some((id) => !here.has(id))) selection = { ...selection, ids: new Set([...selection.ids].filter((id) => here.has(id))) };
-      reviewState.refresh().catch(() => {});
+      reviewState.refresh().catch(logFailure);
     } catch (error) {
       if (token === loadToken) loadError = errorMessage(error);
     } finally {
@@ -114,10 +116,10 @@
 
   // Back to the top on any filter change; reload (keeping the rows shown) after an entry was saved elsewhere.
   let lastKey = "";
-  let lastSaved = quickEntry.saved;
+  let lastSaved = ledgerActivity.changes;
   $effect(() => {
     const key = JSON.stringify(filters);
-    const saved = quickEntry.saved;
+    const saved = ledgerActivity.changes;
     untrack(() => {
       const changed = key !== lastKey;
       if (!changed && saved === lastSaved) return;
@@ -185,7 +187,7 @@
       editing = null;
       const gone = new Set(done.map((e) => e.transactionId));
       selection = { ...selection, ids: new Set([...selection.ids].filter((id) => !gone.has(id))) };
-      await tagState.refresh().catch(() => {});
+      await tagState.refresh().catch(logFailure);
       offerRule(done, tagIds);
       await load(Math.max(PAGE_SIZE, entries.length));
     } catch (error) {

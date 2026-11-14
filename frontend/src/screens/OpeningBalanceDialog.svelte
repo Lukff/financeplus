@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import DateInput from "$lib/components/DateInput.svelte";
   import { tick } from "svelte";
   import Info from "@lucide/svelte/icons/info";
@@ -100,8 +101,7 @@
       else formError = message;
       return false;
     }
-    await accountState.refresh().catch(() => {});
-    quickEntry.saved++; // reloads an open register
+    await accountState.refresh().catch(logFailure);
     onsaved?.();
     return true;
   }

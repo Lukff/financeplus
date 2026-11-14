@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
@@ -111,7 +113,13 @@
   $effect(() => {
     const id = scheduleFilter;
     if (id === null) return;
-    ScheduleService.List().then((l) => (scheduleFilterName = (l ?? []).find((s) => s.id === id)?.name ?? ""), () => {});
+    let live = true;
+    ScheduleService.List().then((l) => {
+      if (live) scheduleFilterName = (l ?? []).find((s) => s.id === id)?.name ?? "";
+    }, logFailure);
+    return () => {
+      live = false;
+    };
   });
   let upcoming = $state<UpcomingEntry[]>([]);
   /** Whether the forecasts group is open; null keeps a long one collapsed until the user toggles. */
@@ -136,12 +144,12 @@
         const hit = (all ?? []).find((p) => p.id === wanted.id);
         if (hit && payeeFilter?.id === wanted.id) payeeFilter = { id: hit.id, name: hit.name };
       },
-      () => {},
+      logFailure,
     );
   });
 
   $effect(() => {
-    tagState.refresh().catch(() => {});
+    tagState.refresh().catch(logFailure);
   });
 
   $effect(() => {
@@ -233,14 +241,22 @@
   // Reload on any filter change (back to the top) and after an entry was saved (keep the place).
   $effect(() => {
     const key = filterKey;
-    const saved = quickEntry.saved;
+    const saved = ledgerActivity.changes;
     untrack(() => {
       const keyChanged = key !== lastKey;
       if (!keyChanged && saved === lastSaved) return;
       lastKey = key;
       lastSaved = saved;
-      accountState.refresh().catch(() => {});
-      RegisterService.Upcoming(accountId).then((rows) => (upcoming = rows ?? []), () => (upcoming = []));
+      accountState.refresh().catch(logFailure);
+      const forAccount = accountId;
+      RegisterService.Upcoming(forAccount).then(
+        (rows) => {
+          if (forAccount === accountId) upcoming = rows ?? [];
+        },
+        () => {
+          if (forAccount === accountId) upcoming = [];
+        },
+      );
       if (keyChanged) selection = emptySelection;
       reload(keyChanged).then(() => {
         if (!keyChanged) pruneSelection();
@@ -451,7 +467,6 @@
 
   function batchApplied() {
     selection = emptySelection;
-    quickEntry.saved++;
   }
 
   const account = $derived(accountState.list.find((a) => a.id === accountId));
@@ -520,7 +535,6 @@
     }
     toasts.push({ title: m.register_deleted(), tone: "success" });
     removeFromSelection([deleteTarget.transactionId]);
-    quickEntry.saved++;
     return true;
   }
 
@@ -537,7 +551,6 @@
     }
     toasts.push({ title: m.register_deleted(), tone: "success" });
     removeFromSelection([reconciledDeleteTarget.transactionId]);
-    quickEntry.saved++;
     return true;
   }
 
@@ -563,7 +576,6 @@
       return false;
     }
     if (reconcileFilter !== "") {
-      quickEntry.saved++; // the line may leave the filtered list
       return true;
     }
     // Patch the loaded line in place: no reload, so the list does not flash or lose its place.
@@ -634,7 +646,7 @@
 
   $effect(() => {
     const id = accountId;
-    void quickEntry.saved; // an entry saved, deleted or adjusted may have changed it
+    void ledgerActivity.changes; // an entry saved, deleted or adjusted may have changed it
     if (!adjustable) {
       hasOpening = null;
       return;
@@ -862,7 +874,7 @@
                     </span>
                     <span role="cell" class="rowact">
                       {#if u.scheduleId}
-                        <ForecastActions compact bind:this={forecastActions[u.transactionId]} transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} onchanged={() => quickEntry.saved++} />
+                        <ForecastActions compact bind:this={forecastActions[u.transactionId]} transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} />
                       {/if}
                     </span>
                   </div>
@@ -1004,7 +1016,7 @@
 
 <OpeningBalanceDialog bind:open={openingOpen} account={account ?? null} />
 
-<ReconcileDialog bind:open={reconcileOpen} {accountId} accountName={account ? displayName(account) : ""} onfinished={() => quickEntry.saved++} />
+<ReconcileDialog bind:open={reconcileOpen} {accountId} accountName={account ? displayName(account) : ""} />
 
 <Dialog
   bind:open={undoOpen}

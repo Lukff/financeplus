@@ -92,3 +92,20 @@ func TestCloseFileKeepsTheLastWrite(t *testing.T) {
 		t.Fatalf("Inspect = %+v, %v", info, err)
 	}
 }
+
+func TestOnWriteRunsAfterACommitOnly(t *testing.T) {
+	ctx := context.Background()
+	conn, _ := newLedger(t)
+	calls := 0
+	OnWrite(func() { calls++ })
+	t.Cleanup(func() { OnWrite(nil) })
+
+	if err := Write(ctx, conn, func(tx *sql.Tx) error { return SetMeta(ctx, tx, MetaDisplayName, "A") }); err != nil {
+		t.Fatal(err)
+	}
+	_ = WriteIf(ctx, conn, func(tx *sql.Tx) (bool, error) { return false, nil })
+	_ = Write(ctx, conn, func(tx *sql.Tx) error { return sql.ErrNoRows })
+	if calls != 1 {
+		t.Fatalf("calls = %d, want 1 (only the committed write)", calls)
+	}
+}

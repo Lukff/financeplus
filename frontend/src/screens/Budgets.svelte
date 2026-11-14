@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -81,8 +82,8 @@
     load();
   });
   $effect(() => {
-    tagState.refresh().catch(() => {});
-    accountState.refresh().catch(() => {});
+    tagState.refresh().catch(logFailure);
+    accountState.refresh().catch(logFailure);
   });
 
   const shown = $derived(configRows(sortRows(rows, tagState.tree), defaults));

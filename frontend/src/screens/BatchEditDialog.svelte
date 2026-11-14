@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import DateInput from "$lib/components/DateInput.svelte";
   import { untrack } from "svelte";
   import { BatchService } from "$bindings";
@@ -65,7 +66,7 @@
       clearPayee = blank.clearPayee;
       confirmReconciled = false;
       refusal = null;
-      tagState.refresh().catch(() => {});
+      tagState.refresh().catch(logFailure);
     });
   });
 

@@ -40,7 +40,6 @@
     error = "";
     try {
       const planId = await InstallmentService.Group({ transactionIds: ids, count, total: total ?? 0, createRemaining });
-      quickEntry.saved++;
       toasts.push({ title: m.toast_inst_grouped(), tone: "success" });
       onapplied?.();
       planDialog.show(planId);

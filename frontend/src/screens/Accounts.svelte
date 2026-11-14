@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Popover from "$lib/components/Popover.svelte";
@@ -96,9 +98,9 @@
   );
 
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     const ids = accountState.list.filter((a) => !a.root && !a.placeholder && (a.type === "asset" || a.type === "liability")).map((a) => a.id);
-    reviewState.refreshAccounts(ids).catch(() => {});
+    reviewState.refreshAccounts(ids).catch(logFailure);
   });
 
   const hasAccounts = $derived(accountState.list.some((a) => !a.root));

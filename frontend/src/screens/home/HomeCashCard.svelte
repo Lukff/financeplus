@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { ReportService } from "$bindings";
   import { CardLoader } from "$lib/cardLoader.svelte";
@@ -14,7 +15,7 @@
   const loader = new CardLoader<CashFlowResult>();
 
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     const today = todayISO();
     loader.run(
       async () => (await ReportService.CashFlow({ from: today, to: today, tagIds: [], accountIds: [], includeUntagged: false }, HORIZON, [])) as unknown as CashFlowResult,

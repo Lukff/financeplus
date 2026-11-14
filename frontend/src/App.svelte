@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepFresh } from "$lib/ledgerActivity.svelte";
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
@@ -75,44 +76,14 @@
     });
   });
 
-  // The folder may have changed under us (the cloud program delivers files on its own), and a
-  // screen change is a natural moment to notice local changes.
-  $effect(() => {
-    if (!ledgerState.current) return;
-    const onFocus = () => void syncStatus.refresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  });
-  $effect(() => {
-    void router.path;
-    void quickEntry.saved;
-    if (ledgerState.current) void syncStatus.refresh();
-  });
-  // The "estourou" badge of Planejar follows the screens and the ledger's writes.
-  $effect(() => {
-    void router.path;
-    if (ledgerState.current) void budgetAlerts.refresh();
-  });
-  $effect(() => {
-    if (!ledgerState.current) return;
-    const onFocus = () => void budgetAlerts.refresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  });
-
-  // The queue count behind the badge of Contas (and the strip on Início): kept in step with the
-  // screens, the ledger's writes and the window coming back into focus.
-  $effect(() => {
-    void router.path;
-    void quickEntry.saved;
-    if (ledgerState.current) reviewState.refresh().catch(() => {});
-  });
-  $effect(() => {
-    if (!ledgerState.current) return;
-    const onFocus = () => reviewState.refresh().catch(() => {});
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  });
+  // Ledger-wide figures follow the screens, the ledger's writes and the window coming back into
+  // focus: the sync state (the cloud program delivers files on its own), the "estourou" badge of
+  // Planejar and the queue count behind the badge of Contas (and the strip on Início).
+  const ledgerOpen = () => !!ledgerState.current;
+  const screen = () => router.path;
+  keepFresh(() => syncStatus.refresh(), ledgerOpen, screen);
+  keepFresh(() => budgetAlerts.refresh(), ledgerOpen, screen);
+  keepFresh(() => reviewState.refresh(), ledgerOpen, screen);
 
   // Dropping a file anywhere must never make the webview open it: the browser default is cancelled
   // for every drag of files, on every screen and before a ledger is open. ImportDrop and the

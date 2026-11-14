@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import type { BadgeTone } from "$lib/atoms";
@@ -112,7 +113,7 @@
   onMount(() => {
     ImportService.Sources()
       .then((list) => (sources = list ?? []))
-      .catch(() => {});
+      .catch(logFailure);
   });
 
   let step = $state<Step>("pick");
@@ -151,8 +152,8 @@
   let pickingDialog = $state(false);
 
   $effect(() => {
-    accountState.refresh().catch(() => {});
-    tagState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
+    tagState.refresh().catch(logFailure);
   });
 
   function reset() {
@@ -182,7 +183,7 @@
     readError = null;
     try {
       const info = await ImportService.Read(data, name);
-      await accountState.refresh().catch(() => {});
+      await accountState.refresh().catch(logFailure);
       file = { name, data, info };
       plan = null;
       confirmKind = false;
@@ -285,7 +286,7 @@
       discountChoices = initialDiscountChoices(result.lines ?? []);
       editingCounterpart = null;
       resetCategories();
-      tagState.refresh().catch(() => {});
+      tagState.refresh().catch(logFailure);
       filter = "all";
       selection = emptySelection;
       step = "review";
@@ -640,7 +641,7 @@
         tone: "success",
         action: { label: m.imp_done_history(), run: () => router.go(historyPath(result.batchId)) },
       });
-      accountState.refresh().catch(() => {});
+      accountState.refresh().catch(logFailure);
       void suggestionState.notifyIfNew();
       reset();
       router.go(registerPath(target, { batchId: result.batchId }));

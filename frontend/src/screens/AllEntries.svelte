@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { shortcuts } from "$lib/shortcuts.svelte";
   import { amountQuery } from "$lib/search";
   import { untrack } from "svelte";
@@ -114,7 +115,7 @@
   }
 
   $effect(() => {
-    void [debouncedText, dateFrom, dateTo, tagIds, onlyUntagged, payeeFilter, accountFilter, quickEntry.saved];
+    void [debouncedText, dateFrom, dateTo, tagIds, onlyUntagged, payeeFilter, accountFilter, ledgerActivity.changes];
     untrack(() => load(false));
   });
 
@@ -161,7 +162,6 @@
       return false;
     }
     toasts.push({ title: m.register_deleted(), tone: "success" });
-    quickEntry.saved++;
     return true;
   }
 </script>

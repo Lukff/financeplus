@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import PageHead from "$lib/components/PageHead.svelte";
   import type { LucideIcon } from "@lucide/svelte";
   import Banknote from "@lucide/svelte/icons/banknote";
@@ -42,8 +43,8 @@
   const active = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]);
 
   $effect(() => {
-    tagState.refresh().catch(() => {});
-    accountState.refresh().catch(() => {});
+    tagState.refresh().catch(logFailure);
+    accountState.refresh().catch(logFailure);
   });
 
   // The default saved filter of a tab is applied when the tab opens, unless the address already

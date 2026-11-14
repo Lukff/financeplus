@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
@@ -19,7 +20,7 @@
   const loader = new CardLoader<UpcomingMerge>();
 
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     loader.run(async () => {
       // The bills (statements, known amounts, 90 days) and what is scheduled or overdue (30 days)
       // are two lists; the second failing only leaves its entries out.

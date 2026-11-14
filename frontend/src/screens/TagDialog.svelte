@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import { untrack } from "svelte";
   import Check from "@lucide/svelte/icons/check";
   import Trash2 from "@lucide/svelte/icons/trash-2";
@@ -88,7 +89,7 @@
       return false;
     } finally {
       // Even a half-applied edit changed something the screen must show.
-      await tagState.refresh().catch(() => {});
+      await tagState.refresh().catch(logFailure);
     }
   }
 

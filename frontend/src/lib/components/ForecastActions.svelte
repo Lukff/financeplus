@@ -70,7 +70,6 @@
     try {
       await action();
       toasts.push({ title: toast, tone: "success" });
-      quickEntry.saved++;
       onchanged?.();
     } catch (e) {
       error = errorMessage(e);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
@@ -56,7 +57,7 @@
   }
 
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     load();
   });
 
@@ -88,7 +89,6 @@
     try {
       await ScheduleService.SetPaused(s.id, false);
       toasts.push({ title: m.sched_toast_resumed(), tone: "success" });
-      quickEntry.saved++;
     } catch (e) {
       error = errorMessage(e);
     }
@@ -99,7 +99,6 @@
     try {
       await ScheduleService.SetPaused(target.id, true);
       toasts.push({ title: m.sched_toast_paused(), tone: "success" });
-      quickEntry.saved++;
     } catch (e) {
       error = errorMessage(e);
       return false;
@@ -111,7 +110,6 @@
     try {
       await ScheduleService.Delete(target.id);
       toasts.push({ title: m.sched_toast_deleted(), tone: "success" });
-      quickEntry.saved++;
     } catch (e) {
       error = errorMessage(e);
       return false;
@@ -272,7 +270,7 @@
   {/if}
 </section>
 
-<ScheduleDialog bind:open={formOpen} schedule={editing} onsaved={() => quickEntry.saved++} />
+<ScheduleDialog bind:open={formOpen} schedule={editing} />
 
 <Dialog
   bind:open={pauseOpen}

@@ -136,6 +136,14 @@
   while it is false the shortcut does not run and the command is not in the bar. The webview's own find
   bar never opens: WebView2 runs with browser accelerator keys off (Wails sets
   `AreBrowserAcceleratorKeysEnabled` to false), and `App.svelte` also cancels Ctrl+F on every screen.
+- **Screens reload after any write** *(Decided 14/11/2026)*: every committed write runs `db.Write`,
+  whose hook (`db.OnWrite`, set by the shell) emits `financeplus:ledger-changed`; `lib/ledgerActivity.svelte.ts`
+  counts them in `ledgerActivity.changes` (a burst becomes one change) and screens and badges read it in
+  the effect that loads them. No code that writes announces it (the old `quickEntry.saved` is gone). The
+  mocks dispatch `mock:ledger-changed` after each call that writes to the open ledger (by function name,
+  `src/mocks/services.ts`; a top-up with nothing due announces nothing, like Go). Ledger-wide figures in
+  `App.svelte` use `keepFresh` (screen change, write, window focus). Background calls whose failure the
+  screen does not show end in `.catch(logFailure)`, never an empty catch.
 - **Shortcut keys are the user's** *(Decided 14/11/2026, UX5-S3)*: `Shortcut.keys` is the default; the
   registry (`shortcuts.list`) applies the livro preference `shortcuts` (`lib/shortcutKeys.ts`) and every
   place that shows a key reads the one in force (`shortcuts.hint(id)` for button hints, the shortcuts

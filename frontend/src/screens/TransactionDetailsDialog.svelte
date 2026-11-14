@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import DateInput from "$lib/components/DateInput.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import Amount from "$lib/components/Amount.svelte";
@@ -113,7 +114,7 @@
     divide = false;
     askDiscard = askReconciled = false;
     try {
-      await Promise.all([accountState.refresh(), tagState.refresh().catch(() => {})]);
+      await Promise.all([accountState.refresh(), tagState.refresh().catch(logFailure)]);
       const loaded = await TransactionService.Get(id);
       detail = loaded;
       plan = null;
@@ -185,8 +186,7 @@
     }
     saving = false;
     toasts.push({ title: m.txd_saved(), tone: "success" });
-    quickEntry.saved++; // the register reloads its rows and balances
-    accountState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
     txDetails.open = false;
   }
 

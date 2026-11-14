@@ -17,7 +17,7 @@
     open: boolean;
     accountId: number;
     accountName: string;
-    onfinished: () => void;
+    onfinished?: () => void;
   }
 
   let { open = $bindable(), accountId, accountName, onfinished }: Props = $props();
@@ -96,7 +96,7 @@
         tone: "success",
       });
       open = false;
-      onfinished();
+      onfinished?.();
     } catch (error) {
       finishError = errorMessage(error);
     } finally {

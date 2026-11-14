@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
@@ -25,7 +27,7 @@
 
   // Usage counts change when an entry is saved from the quick entry dialog while this screen is open.
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     tagState.refresh().then(
       () => (loadError = ""),
       (error) => (loadError = errorMessage(error)),
@@ -61,10 +63,10 @@
       await TagService.DeleteTag(tag.id, tag.usage > 0);
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
-      await tagState.refresh().catch(() => {});
+      await tagState.refresh().catch(logFailure);
       return false;
     }
-    await tagState.refresh().catch(() => {});
+    await tagState.refresh().catch(logFailure);
     toasts.push({ title: m.tags_deleted({ name: tag.name }), tone: "success" });
     return true;
   }

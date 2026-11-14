@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import DateInput from "$lib/components/DateInput.svelte";
   import { untrack } from "svelte";
   import { AccountService, ScheduleService } from "$bindings";
@@ -90,8 +91,8 @@
     scopeChoice = "next";
     moreOpen = moreRemembered;
     monthsOpen = false;
-    accountState.refresh().catch(() => {});
-    tagState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
+    tagState.refresh().catch(logFailure);
     if (schedule) {
       name = schedule.name;
       kind = schedule.kind as Kind;

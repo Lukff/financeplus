@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import { tick } from "svelte";
@@ -46,7 +47,7 @@
     rows = rowsFromLayout(layout);
     error = "";
     hidden = [...hiddenRoots(tagState.tree, homeSpendingTrees.hidden)];
-    if (!tagState.loaded) tagState.refresh().catch(() => {});
+    if (!tagState.loaded) tagState.refresh().catch(logFailure);
     BudgetService.Progress(todayISO().slice(0, 7)).then(
       (progress) => (budgeted = limitsByTag((progress as unknown as BudgetProgress).items ?? [])),
       () => (budgeted = new Map()),

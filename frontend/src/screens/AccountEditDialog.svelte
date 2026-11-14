@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import type { AccountView } from "$bindings";
   import { AccountService } from "$bindings";
   import { pathLabel, subtreeIds } from "$lib/accounts";
@@ -71,7 +72,7 @@
       const message = errorMessage(error);
       if (payloadOf(error)?.code.startsWith("account_name_")) nameError = message;
       else formError = message;
-      accountState.refresh().catch(() => {});
+      accountState.refresh().catch(logFailure);
       return false;
     }
   }

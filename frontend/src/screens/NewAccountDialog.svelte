@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import DateInput from "$lib/components/DateInput.svelte";
   import type { SuggestionView } from "$bindings";
   import { AccountService } from "$bindings";
@@ -49,7 +50,7 @@
     openingDate = today();
     nameError = "";
     formError = "";
-    accountState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
   });
 
   // Zero has no direction: emptying the amount puts the choice back to the usual one.

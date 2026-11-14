@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import DateInput from "$lib/components/DateInput.svelte";
   import { tick, untrack } from "svelte";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
@@ -164,7 +165,7 @@
         installOn = false;
         installCount = 3;
         installMode = "total";
-        tagState.refresh().catch(() => {});
+        tagState.refresh().catch(logFailure);
         dateChoice = "today";
         otherDate = isoDate(0);
         amountError = formError = "";
@@ -242,7 +243,6 @@
           description: description.trim(), tagIds, expenseId: toId, ...payeeFields(payee, false),
         });
       } else await EntryService.Create(input);
-      quickEntry.saved++;
       if (!editing) saveLastAccounts(kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
       const from = accountState.list.find((a) => a.id === fromId)?.name ?? rootLabel("income");
       const to = accountState.list.find((a) => a.id === toId)?.name ?? rootLabel("expense");
@@ -259,7 +259,7 @@
         detail: m.toast_entry_detail({ from, to }),
         tone: "success",
       });
-      accountState.refresh().catch(() => {});
+      accountState.refresh().catch(logFailure);
       if (andNew && !editing) {
         amount = null;
         description = "";

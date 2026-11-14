@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import Lightbulb from "@lucide/svelte/icons/lightbulb";
   import CalendarPlus from "@lucide/svelte/icons/calendar-plus";
   import EyeOff from "@lucide/svelte/icons/eye-off";
@@ -50,7 +51,7 @@
   }
 
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     search();
   });
 
@@ -163,7 +164,7 @@
   {/if}
 </section>
 
-<ScheduleDialog bind:open={formOpen} schedule={null} suggestion={picked} onsaved={() => quickEntry.saved++} />
+<ScheduleDialog bind:open={formOpen} schedule={null} suggestion={picked} />
 
 <style>
   h2 {

@@ -1,3 +1,4 @@
+import { logFailure } from "./logFailure";
 import { PayeeService, RegisterService } from "$bindings";
 import type { AllEntry, PayeeItem } from "$bindings";
 import { amountQuery, SEARCH_LIMIT } from "./search";
@@ -19,8 +20,8 @@ class BarSearch {
 
   /** Loads the lists search mode matches against; called when the bar opens in search mode. */
   async prepare() {
-    if (!tagState.loaded) tagState.refresh().catch(() => {});
-    if (!accountState.loaded) accountState.refresh().catch(() => {});
+    if (!tagState.loaded) tagState.refresh().catch(logFailure);
+    if (!accountState.loaded) accountState.refresh().catch(logFailure);
     try {
       this.payees = (await PayeeService.List()) ?? [];
     } catch {

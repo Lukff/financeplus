@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import BackLink from "$lib/components/BackLink.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import ExternalLink from "@lucide/svelte/icons/external-link";
@@ -85,7 +86,7 @@
   }
 
   function undone() {
-    accountState.refresh().catch(() => {});
+    accountState.refresh().catch(logFailure);
     load(batchId);
   }
 </script>

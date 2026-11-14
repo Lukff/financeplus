@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { ReportService } from "$bindings";
   import ChartCard from "$lib/charts/ChartCard.svelte";
   import LineChart from "$lib/charts/LineChart.svelte";
@@ -18,7 +19,7 @@
   const loader = new CardLoader<NetWorthPoint[]>();
 
   $effect(() => {
-    void quickEntry.saved;
+    void ledgerActivity.changes;
     loader.run(async () => ((await ReportService.NetWorth(netWorthWindow(today, 6)))?.points ?? []) as NetWorthPoint[]);
   });
 

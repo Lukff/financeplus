@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import ChartColumn from "@lucide/svelte/icons/chart-column";
   import { BudgetService, ReportService } from "$bindings";
   import type { BudgetProgress } from "$lib/budgets";
@@ -25,9 +27,9 @@
   const loader = new CardLoader<{ breakdown: TagBreakdownData; progress: BudgetProgress }>();
 
   $effect(() => {
-    void quickEntry.saved;
-    if (!tagState.loaded) tagState.refresh().catch(() => {});
-    homeSpendingTrees.load().catch(() => {});
+    void ledgerActivity.changes;
+    if (!tagState.loaded) tagState.refresh().catch(logFailure);
+    homeSpendingTrees.load().catch(logFailure);
     loader.run(async () => {
       const [breakdown, progress] = await Promise.all([
         ReportService.SpendingByTag(spendingWindow(today), "expense", 0),

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import PageHead from "$lib/components/PageHead.svelte";
   import { untrack } from "svelte";
@@ -153,7 +154,7 @@
 
   $effect(() => {
     void accountId;
-    void quickEntry.saved; // Re-fetch statements when entries or installment plans change.
+    void ledgerActivity.changes; // Re-fetch statements when entries or installment plans change.
     untrack(() => refresh());
   });
 

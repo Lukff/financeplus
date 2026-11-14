@@ -5,7 +5,20 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"sync/atomic"
 )
+
+var afterWrite atomic.Pointer[func()]
+
+// OnWrite sets fn to run after every committed write; nil clears it. The shell uses it to tell the
+// screens the ledger changed, so no screen has to be told by the code that wrote.
+func OnWrite(fn func()) {
+	if fn == nil {
+		afterWrite.Store(nil)
+		return
+	}
+	afterWrite.Store(&fn)
+}
 
 // TxBeginner is satisfied by *sql.DB. Services pass the open ledger from the session holder.
 type TxBeginner interface {
@@ -37,6 +50,9 @@ func WriteIf(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) (changed 
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
+	}
+	if fn := afterWrite.Load(); fn != nil {
+		(*fn)()
 	}
 	return nil
 }

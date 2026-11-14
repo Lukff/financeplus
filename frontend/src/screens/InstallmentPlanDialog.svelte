@@ -51,7 +51,6 @@
   /** The register and statements reload after any change, and so does this dialog. */
   async function changed(title: string) {
     toasts.push({ title, tone: "success" });
-    quickEntry.saved++;
     await load();
   }
 
@@ -81,7 +80,6 @@
     if (!detachTarget) return false;
     try {
       const left = await InstallmentService.Detach(detachTarget.transactionId);
-      quickEntry.saved++;
       toasts.push({ title: m.toast_inst_detached(), tone: "success" });
       if (!left) planDialog.open = false;
       else await load();

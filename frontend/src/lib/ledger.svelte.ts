@@ -1,3 +1,4 @@
+import { logFailure } from "./logFailure";
 import { LedgerService, ScheduleService } from "$bindings";
 import { accountState } from "$lib/accounts.svelte";
 import { budgetAlerts } from "$lib/budgetAlerts.svelte";
@@ -40,7 +41,7 @@ class LedgerState {
     await preferences.load(this.current.id); // before the screens: no flash of the wrong theme or width
     void syncStatus.refresh();
     // The 12-month horizon of the scheduled transactions moves on; the call writes only if something is due.
-    ScheduleService.TopUp().catch(() => {});
+    ScheduleService.TopUp().catch(logFailure);
   }
 
   /** Creates a ledger and opens it, like the "create" flow of the picker. */

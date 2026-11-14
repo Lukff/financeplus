@@ -26,8 +26,6 @@ export interface QuickEntryRequest {
 class QuickEntryState {
   open = $state(false);
   request = $state.raw<QuickEntryRequest>({});
-  /** Bumped after every saved create/edit so open screens (the register) can reload. */
-  saved = $state(0);
   #lastKind: EntryKind = "expense";
 
   show(request: QuickEntryRequest = {}) {

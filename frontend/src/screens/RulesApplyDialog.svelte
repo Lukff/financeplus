@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import { untrack } from "svelte";
   import { RuleService } from "$bindings";
   import type { RuleApplyPreview } from "$bindings";
@@ -28,7 +29,7 @@
     untrack(async () => {
       preview = null;
       loadError = "";
-      tagState.refresh().catch(() => {});
+      tagState.refresh().catch(logFailure);
       try {
         preview = await RuleService.PreviewApply();
       } catch (error) {

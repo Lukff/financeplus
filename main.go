@@ -12,12 +12,16 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"financeplus/internal/config"
+	"financeplus/internal/db"
 	"financeplus/internal/ledgers"
 	"financeplus/services"
 )
 
 // closingEvent asks the frontend to run its close checks; it answers with AppService.Quit.
 const closingEvent = "financeplus:closing"
+
+// ledgerChangedEvent tells the frontend that a write committed, so open screens reload.
+const ledgerChangedEvent = "financeplus:ledger-changed"
 
 // closeRetryWindow is how soon a second close request closes the window without asking.
 const closeRetryWindow = 3 * time.Second
@@ -166,6 +170,8 @@ func main() {
 		e.Cancel()
 		app.Event.Emit(closingEvent)
 	})
+
+	db.OnWrite(func() { app.Event.Emit(ledgerChangedEvent) })
 
 	if err := app.Run(); err != nil {
 		logger.Error("app stopped", "error", err)

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import { pageSlot } from "$lib/pageHead.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
@@ -29,8 +31,8 @@
   );
 
   $effect(() => {
-    void quickEntry.saved;
-    reviewState.refresh().catch(() => {});
+    void ledgerActivity.changes;
+    reviewState.refresh().catch(logFailure);
   });
 
   const batchId = $derived(batchIdFromPath(router.path));

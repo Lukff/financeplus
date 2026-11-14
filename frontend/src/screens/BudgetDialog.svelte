@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { logFailure } from "$lib/logFailure";
   import { untrack } from "svelte";
   import { BudgetService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
@@ -42,7 +43,7 @@
       accountIds = budget ? [...budget.accountIds] : [];
       everyMonth = true;
       tagError = amountError = formError = "";
-      if (!accountState.loaded) accountState.refresh().catch(() => {});
+      if (!accountState.loaded) accountState.refresh().catch(logFailure);
     });
   });
 
