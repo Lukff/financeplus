@@ -265,9 +265,9 @@
     "raw": 7
   },
   "screens/Register.svelte": {
-    "styleLines": 250,
+    "styleLines": 227,
     "shared": 4,
-    "raw": 8
+    "raw": 6
   },
   "screens/Reports.svelte": {
     "styleLines": 9,
@@ -295,9 +295,9 @@
     "raw": 15
   },
   "screens/Review.svelte": {
-    "styleLines": 128,
-    "shared": 14,
-    "raw": 5
+    "styleLines": 114,
+    "shared": 8,
+    "raw": 2
   },
   "screens/RuleDialog.svelte": {
     "styleLines": 64,
@@ -337,7 +337,7 @@
   "screens/Statements.svelte": {
     "styleLines": 116,
     "shared": 2,
-    "raw": 6
+    "raw": 4
   },
   "screens/Sync.svelte": {
     "styleLines": 40,
@@ -355,9 +355,9 @@
     "raw": 2
   },
   "screens/Tags.svelte": {
-    "styleLines": 39,
-    "shared": 3,
-    "raw": 3
+    "styleLines": 34,
+    "shared": 2,
+    "raw": 2
   },
   "screens/TransactionDetailsDialog.svelte": {
     "styleLines": 155,

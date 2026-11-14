@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, pickFromRowMenu } from "./helpers";
+import { goTo, openLedger, pickFromRowMenu, clickRowAction } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
@@ -114,7 +114,7 @@ test("a tag with a budget cannot be deleted until the budget goes", async ({ pag
   await createBudget(page, { tag: "Lazer", digits: "50000" });
   await expect(dialog(page)).toBeHidden();
   await goTo(page, "Tags");
-  await page.getByRole("button", { name: "Editar a tag Lazer" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a tag Lazer" }));
   await page.getByRole("button", { name: "Excluir tag" }).click();
   await dialog(page).getByRole("button", { name: "Excluir", exact: true }).click();
   await expect(page.getByText(/Essa tag tem 1 orçamentos/)).toBeVisible();

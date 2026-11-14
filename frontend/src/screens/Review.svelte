@@ -395,6 +395,7 @@
           <span role="columnheader"><span class="fp-sr">{m.rev_col_select()}</span></span>
           <span role="columnheader">{m.rev_col_date()}</span>
           <span role="columnheader">{m.rev_col_description()}</span>
+          <span role="columnheader" class="c-account">{m.rev_col_account()}</span>
           <span role="columnheader" class="fp-num">{m.rev_col_amount()}</span>
           <span role="columnheader">{m.rev_col_tags()}</span>
         </div>
@@ -402,7 +403,7 @@
           {@const selected = selection.ids.has(entry.transactionId)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
-            class={["fp-tr fp-tr--body row", selected && "fp-tr--selected"]}
+            class={["fp-tr fp-tr--body row", selected && "fp-tr--selected", editing === entry.transactionId && "editing"]}
             role="row"
             tabindex="0"
             data-position={position}
@@ -420,12 +421,9 @@
             </span>
             <span role="cell" class="fp-tnum">{formatDate(entry.date)}</span>
             <span role="cell" class="desc">
-              <span class="dtext" title={entry.description}>{entry.description}</span>
-              <span class="meta fp-muted">
-                {#if entry.payee}<span data-testid="payee">{entry.payee.name}</span>{/if}
-                {#if entry.accountName}
-                  <a class="account" href={`#${registerPath(entry.accountId, { untagged: true })}`} data-no-select>{entry.accountName}</a>
-                {/if}
+              <span class="line">
+                <span class="dtext" title={entry.description}>{entry.description}</span>
+                {#if entry.payee}<span class="fp-muted" data-testid="payee">{entry.payee.name}</span>{/if}
                 {#if entry.importBatchId > 0}<Badge>{m.rev_imported()}</Badge>{/if}
               </span>
               {#if entry.suggestion}
@@ -445,6 +443,11 @@
                 </span>
               {/if}
             </span>
+            <span role="cell" class="c-account">
+              {#if entry.accountName}
+                <a class="account" href={`#${registerPath(entry.accountId, { untagged: true })}`} title={entry.accountName} data-no-select>{entry.accountName}</a>
+              {/if}
+            </span>
             <Amount role="cell" class="fp-num" tone={entry.amount > 0 ? "income" : undefined} data-testid="amount" text={formatBRL(entry.amount, { symbol: false, sign: true })} />
             <span role="cell" class="actions" data-no-select>
               {#if editing === entry.transactionId}
@@ -462,6 +465,7 @@
                 <Button variant="quiet" size="sm" onclick={() => (editing = null)}>{m.rev_pick_cancel()}</Button>
               {:else}
                 <RowActions
+                  reveal
                   label={m.row_menu_aria({ name: entry.description })}
                   items={[
                     {
@@ -553,26 +557,13 @@
   }
   .list {
     padding: var(--space-2);
-    --cols: 28px 84px minmax(0, 1fr) 112px 230px;
+    --cols: 28px 84px minmax(0, 1fr) minmax(90px, 170px) 104px 190px;
   }
   .list .row {
     height: auto;
     min-height: var(--size-row);
-    padding-top: var(--space-1);
-    padding-bottom: var(--space-1);
-    align-items: start;
+    align-items: center;
     cursor: pointer;
-  }
-  .list .row > * {
-    white-space: normal;
-    overflow: visible;
-  }
-  .list .row .check,
-  .list .row > :nth-child(2),
-  .list .row > :nth-child(4),
-  .list .row > :nth-child(5) {
-    align-self: start;
-    line-height: 24px;
   }
   .head-row {
     border-bottom: 1px solid var(--line);
@@ -580,12 +571,16 @@
   .check {
     display: flex;
     align-items: center;
-    height: 24px;
   }
   .desc {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    min-width: 0;
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     min-width: 0;
   }
   .dtext {
@@ -594,33 +589,31 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-2);
-    align-items: center;
-    font-size: 12px;
-    line-height: 20px;
-  }
   .account {
-    color: inherit;
+    display: block;
+    overflow: hidden;
+    color: var(--ink-muted);
+    text-overflow: ellipsis;
   }
   .suggest {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-2);
-    font-size: 13px;
     max-width: 100%;
+    padding-bottom: var(--space-1);
   }
   .hint {
     font-size: 12px;
   }
   .actions {
     display: flex;
-    align-items: start;
+    align-items: center;
+    justify-content: flex-end;
     gap: var(--space-1);
-    flex-wrap: wrap;
+  }
+  .editing .actions {
+    grid-column: 3 / -1;
   }
   .picker {
     min-width: 150px;
@@ -635,12 +628,9 @@
   }
   @container rev (max-width: 859px) {
     .list {
-      --cols: 28px 84px minmax(0, 1fr) 104px;
+      --cols: 28px 84px minmax(0, 1fr) 104px 190px;
     }
-    .list .row > .actions {
-      grid-column: 3 / -1;
-    }
-    .head-row > :nth-child(5) {
+    .c-account {
       display: none;
     }
   }

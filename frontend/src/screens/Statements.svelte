@@ -289,7 +289,7 @@
       />
     </div>
   {:else if view}
-    <div class="lists">
+    <div class="fp-card lists">
       <h2 class="text-title-3">{m.cards_open_title()}</h2>
       {@render statement(view.open, "open")}
 
@@ -297,7 +297,7 @@
       {#each view.future as s (s.month)}
         {@render statement(s, "future")}
       {:else}
-        <p class="fp-muted">{m.cards_empty_future()}</p>
+        <p class="fp-muted fp-group">{m.cards_empty_future()}</p>
       {/each}
 
       <h2 class="text-title-3">{m.cards_closed_title()}</h2>
@@ -327,18 +327,16 @@
   .lists {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-2);
+    padding: var(--space-3);
+    container: statements / inline-size;
   }
   .lists h2 {
-    margin: var(--space-3) 0 0;
+    margin: 0 var(--space-4);
   }
-  .card {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--surface);
-  }
-  .card.open {
-    border-color: var(--accent);
+
+  .card + .card {
+    border-top: 1px solid var(--line);
   }
   .card-head {
     display: grid;
@@ -357,6 +355,16 @@
   .card-title {
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  @container statements (max-width: 760px) {
+    .card-head {
+      grid-template-columns: auto 1fr auto auto;
+    }
+    .card-dates {
+      display: none;
+    }
   }
   .card-total {
     display: flex;
@@ -368,13 +376,6 @@
   }
   .note {
     margin: 0 var(--space-4) var(--space-3);
-  }
-  :global(.plan-badge) {
-    border: 0;
-    cursor: pointer;
-    font: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
   }
   .badges {
     display: flex;

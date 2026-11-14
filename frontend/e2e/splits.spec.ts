@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
+import { openLedger, openRegister, reconcileAll, registerRow, pickFromRowMenu } from "./helpers";
 
 const panel = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
 const part = (page: Page, n: number) => page.getByRole("group", { name: `Parte ${n}`, exact: true });
@@ -21,7 +21,7 @@ async function setup(page: Page) {
 }
 
 async function openDetails(page: Page, description: string) {
-  await page.getByRole("button", { name: `Ver os detalhes do lançamento ${description}` }).click();
+  await pickFromRowMenu(page, page, description, /^Ver os detalhes/);
 }
 
 test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a live remaining indicator", async ({ page }) => {

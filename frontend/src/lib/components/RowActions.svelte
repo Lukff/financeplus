@@ -8,12 +8,30 @@
     /** The one action the row shows (a button); everything else goes in the menu. */
     primary?: Snippet;
     items: MenuItem[];
+    /** In a table row (`fp-tr`): shown on hover and focus of the row only. ListRow does this itself. */
+    reveal?: boolean;
   }
 
-  let { label, primary, items }: Props = $props();
+  let { label, primary, items, reveal = false }: Props = $props();
 </script>
 
-<span class="fp-row-actions">
+<span class={["fp-row-actions", reveal && "reveal"]}>
   {@render primary?.()}
   {#if items.length > 0}<Menu {label} {items} />{/if}
 </span>
+
+<style>
+  .reveal {
+    opacity: 0;
+  }
+  :global(.fp-tr:hover) .reveal,
+  :global(.fp-tr:focus-within) .reveal,
+  .reveal:has(:global([aria-expanded="true"])) {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .reveal {
+      opacity: 1;
+    }
+  }
+</style>

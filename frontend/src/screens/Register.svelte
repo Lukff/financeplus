@@ -50,6 +50,7 @@
   import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import BatchDeleteDialog from "./BatchDeleteDialog.svelte";
@@ -895,31 +896,24 @@
                     {/if}
                   </span>
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
-                  <span role="cell" class="actions reveal" onclick={(event) => event.stopPropagation()}>
-                    <IconButton
-                      icon={Info}
-                      size="sm"
-                      label={m.register_details_aria({ description: label(entry) })}
-                      onclick={() => openDetails(entry)}
-                    />
-                    <IconButton
-                      icon={Pencil}
-                      size="sm"
-                      label={form ? m.register_edit_aria({ description: label(entry) }) : m.register_edit_parts_aria({ description: label(entry) })}
-                      onclick={() => startEdit(entry)}
-                    />
-                    <Menu
+                  <span role="cell" class="actions" onclick={(event) => event.stopPropagation()}>
+                    <RowActions
+                      reveal
                       label={m.row_menu_aria({ name: label(entry) })}
                       items={[
-                        {
-                          label: m.register_delete_item(),
-                          ariaLabel: m.register_delete_aria({ description: label(entry) }),
-                          icon: Trash2,
-                          tone: "negative",
-                          onselect: () => startDelete(entry),
-                        },
+                        { label: m.register_details_item(), ariaLabel: m.register_details_aria({ description: label(entry) }), icon: Info, onselect: () => openDetails(entry) },
+                        { label: m.register_delete_item(), ariaLabel: m.register_delete_aria({ description: label(entry) }), icon: Trash2, tone: "negative", onselect: () => startDelete(entry) },
                       ]}
-                    />
+                    >
+                      {#snippet primary()}
+                        <IconButton
+                          icon={Pencil}
+                          size="sm"
+                          label={form ? m.register_edit_aria({ description: label(entry) }) : m.register_edit_parts_aria({ description: label(entry) })}
+                          onclick={() => startEdit(entry)}
+                        />
+                      {/snippet}
+                    </RowActions>
                   </span>
                 {:else}
                   <span role="cell" class="skeleton" style:grid-column="1 / -1"></span>
@@ -1019,14 +1013,6 @@
     align-items: baseline;
     gap: var(--space-2);
     min-width: 0;
-  }
-  :global(.plan-badge) {
-    border: 0;
-    cursor: pointer;
-    font: inherit;
-    font-size: 11.5px;
-    font-weight: 700;
-    flex: none;
   }
   .upcoming {
     padding: var(--space-3) var(--space-4);
@@ -1130,10 +1116,10 @@
     min-height: calc(var(--size-control-sm) + 6 * 32px);
     overflow: auto;
     padding: 0;
-    --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
+    --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
   }
   .scroller.has-time {
-    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
+    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
   }
   .head {
     position: sticky;
@@ -1170,21 +1156,6 @@
     gap: 2px;
     overflow: visible;
   }
-  /* Details, edit and the menu show on hover and on focus-within: they stay in the tab order, so a keyboard
-     user reaches them with Tab and the row shows them as soon as one has the focus. The state stays visible. */
-  .reveal {
-    opacity: 0;
-  }
-  .row:hover .reveal,
-  .row:focus-within .reveal,
-  .reveal:has(:global([aria-expanded="true"])) {
-    opacity: 1;
-  }
-  @media (hover: none) {
-    .reveal {
-      opacity: 1;
-    }
-  }
   .skeleton {
     height: 10px;
     border-radius: var(--radius-sm);
@@ -1201,7 +1172,7 @@
     }
     .scroller,
     .scroller.has-time {
-      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) minmax(80px, 170px) 120px 120px 40px 100px;
+      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
     }
   }
   @container register (max-width: 939px) {
@@ -1210,7 +1181,7 @@
     }
     .scroller,
     .scroller.has-time {
-      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 240px) 120px 120px 40px 100px;
+      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) 104px 104px 40px 64px;
     }
   }
   @container register (max-width: 849px) {
@@ -1219,13 +1190,13 @@
     }
     .scroller,
     .scroller.has-time {
-      --cols: 28px 92px minmax(130px, 1fr) minmax(90px, 200px) 120px 40px 100px;
+      --cols: 28px 92px minmax(140px, 1fr) minmax(90px, 184px) 104px 40px 64px;
     }
   }
   @container register (max-width: 679px) {
     .scroller,
     .scroller.has-time {
-      --cols: 28px 92px minmax(100px, 1fr) minmax(80px, 160px) 110px 40px 100px;
+      --cols: 28px 92px minmax(140px, 1fr) minmax(80px, 150px) 104px 40px 64px;
     }
   }
 </style>

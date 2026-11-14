@@ -15,6 +15,7 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import ListRow from "$lib/components/ListRow.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagDialog from "./TagDialog.svelte";
@@ -78,10 +79,12 @@
       {/snippet}
       {#snippet end()}
         <span class="fp-muted usage" title={m.tags_usage_title()}>{tag.totalUsage > 0 ? usageText(tag.totalUsage) : m.tags_usage_none()}</span>
-        <span class="actions">
-          <IconButton icon={Plus} size="sm" label={m.tags_new_subtag_aria({ name: tag.name })} onclick={() => newTag(tag.id)} />
-          <IconButton icon={Pencil} size="sm" label={m.tags_edit_tag_aria({ name: tag.name })} onclick={() => editTag(tag)} />
-        </span>
+        <RowActions
+          label={m.row_menu_aria({ name: tag.name })}
+          items={[{ label: m.tags_new_subtag_item(), ariaLabel: m.tags_new_subtag_aria({ name: tag.name }), icon: Plus, onselect: () => newTag(tag.id) }]}
+        >
+          {#snippet primary()}<IconButton icon={Pencil} size="sm" label={m.tags_edit_tag_aria({ name: tag.name })} onclick={() => editTag(tag)} />{/snippet}
+        </RowActions>
       {/snippet}
     </ListRow>
     {#if tag.children?.length}
@@ -175,11 +178,6 @@
     flex: none;
     font-size: 12px;
     white-space: nowrap;
-  }
-  .actions {
-    display: flex;
-    flex: none;
-    gap: 2px;
   }
   .center {
     display: flex;

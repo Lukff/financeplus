@@ -242,12 +242,24 @@ to a "⋯" menu is left for UX4-S7.
 
 ### UX4-S6: Tables and rows
 
-- [ ] `Table` organism (Pomar Table): 32 px rows, 28 px header, Pomar column widths, description truncates,
-  tags as the first chip plus "+N".
-- [ ] Register and A revisar use it; A revisar shows its extra data as columns, one line per entry.
-- [ ] Row actions: one visible action plus "⋯" on hover and focus in Contas, Tags, A revisar, Faturas, Regras.
-- [ ] Faturas: one card with groups (open, upcoming, closed); rows adapt to their width with a container query
-  (the date range hides, the month stays on one line); meta columns align at the end (Tags counts).
+- [x] Pomar Table widths in the register (value and balance 104 px, tags up to 184 px, actions 64 px, the
+  description takes the rest), tags as the first chip plus "+N" (already so). No generic `Table` component:
+  the register is virtualized and A revisar is not, so each keeps its grid on the shared `fp-table` classes;
+  a component would only wrap the header row.
+- [x] A revisar shows one line per entry: account in its own column (hidden in a narrow window, the name
+  stays in the row's tooltip), payee and "Importado" next to the description; only a tag suggestion takes a
+  second line, since it is the decision the row asks for. Editing tags widens the actions over the row.
+- [x] Row actions: one visible action plus "⋯", shown on hover and focus. Register: edit, then details and
+  delete in the menu. Tags: edit, then "Adicionar uma subtag". Regras: the on/off switch, edit, then up, down,
+  duplicate and delete (up/down only where they apply). A revisar: "Adicionar tags" plus details. Contas
+  already did so. `RowActions` gained `reveal` for table rows, so the screens drop their own copy of it.
+- [x] Faturas: one card with the open, upcoming and closed statements as groups of rows, no accent border on
+  the open one (B3); below 760 px of width the closing and due dates leave the row (they are in the details)
+  so the month and the period stay on one line each.
+- [ ] Tags counts aligned at the end (C5): left as is, the counts sit before the hover actions.
+
+Done 13/11/2026. Guard baseline: 3,322 `<style>` lines in screens, 107 shared-name re-declarations, 284 raw
+values. A clickable Badge now resets its own button look (the screens had a global `.plan-badge` rule each).
 
 ### UX4-S7: Buttons, links and wording
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, openRegister, reconcileAll, registerRow } from "./helpers";
+import { goTo, openLedger, openRegister, reconcileAll, registerRow, pickFromRowMenu } from "./helpers";
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const bar = (page: Page) => page.getByRole("region", { name: "Seleção de lançamentos" });
@@ -261,7 +261,7 @@ test("with 10,000 entries, select all filtered totals every row and one batch ed
 test("a tag of a tree a row already has is refused as a whole; swapping it (remove plus add) works", async ({ page }) => {
   await setup(page);
   await goTo(page, "Tags");
-  await page.getByRole("button", { name: "Adicionar uma subtag em Casa" }).click();
+  await pickFromRowMenu(page, page, "Casa", "Adicionar uma subtag em Casa");
   await page.getByLabel("Nome da tag").fill("Mercado");
   await page.getByRole("button", { name: "Criar tag" }).click();
   await expect(dialog(page)).toBeHidden();

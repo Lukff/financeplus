@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, openRegister, registerRow, openFilters } from "./helpers";
+import { goTo, openLedger, openRegister, registerRow, openFilters, clickRowAction, pickFromRowMenu } from "./helpers";
 
 /** The list of tags on the Tags screen. */
 const tagList = (page: Page) => page.getByRole("region", { name: "Tags", exact: true });
@@ -12,7 +12,7 @@ async function newTag(page: Page, name: string) {
 }
 
 async function newSubtag(page: Page, parent: string, name: string) {
-  await page.getByRole("button", { name: `Adicionar uma subtag em ${parent}` }).click();
+  await pickFromRowMenu(page, page, parent, `Adicionar uma subtag em ${parent}`);
   await page.getByLabel("Nome da tag").fill(name);
   await page.getByRole("button", { name: "Criar tag" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -238,7 +238,7 @@ test("moving a tag into a tree is refused while a transaction would get two tags
   });
 
   await goTo(page, "Tags");
-  await page.getByRole("button", { name: "Editar a tag Praia" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a tag Praia" }));
   await page.getByLabel("Dentro de").selectOption({ label: "Casa" });
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("dialog")).toContainText("1 lançamentos ficariam com duas tags da mesma árvore");
@@ -261,19 +261,19 @@ test("deleting a tag in use asks to remove it from the entries; the color can be
   await expect(tagList(page)).toContainText("1 lançamento");
 
   // Changing the color of a top-level tag.
-  await page.getByRole("button", { name: "Editar a tag Lazer" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a tag Lazer" }));
   await page.getByRole("radio", { name: "Cor 5" }).click();
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.locator(".fp-chip--t5", { hasText: "Lazer" })).toBeVisible();
 
   // A tag with subtags cannot be deleted.
-  await page.getByRole("button", { name: "Editar a tag Casa" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a tag Casa" }));
   await page.getByRole("button", { name: "Excluir tag" }).click();
   await expect(page.getByRole("dialog")).toContainText("Esta tag tem subtags");
   await page.getByRole("button", { name: "Fechar" }).click();
 
   // A tag in use is removed from its entries on request.
-  await page.getByRole("button", { name: "Editar a tag Lazer" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a tag Lazer" }));
   await page.getByRole("button", { name: "Excluir tag" }).click();
   const dialog = page.getByRole("dialog", { name: "Excluir a tag “Lazer”?" });
   await expect(dialog).toContainText("está em 1 lançamento");

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger, openQuickEntry } from "./helpers";
+import { clickRowAction, goTo, openLedger, openQuickEntry } from "./helpers";
 
 // The mock backend reads "today" from window.__mockToday so the dates are the same every day.
 const TODAY = "2026-04-05";
@@ -214,7 +214,8 @@ test("the plan opens from the transaction details and the register can show only
   await spendOn(page, "500", "Café", "Visa", "2026-04-03");
   await openRegister(page, "Visa");
 
-  await page.getByRole("button", { name: /Ver os detalhes do lançamento Fogão/ }).click();
+  await clickRowAction(page.getByRole("button", { name: /^Mais ações: Fogão/ }).first());
+  await page.getByRole("menuitem", { name: /Ver os detalhes do lançamento Fogão/ }).click();
   const details = page.getByRole("dialog");
   const section = details.getByTestId("txd-plan");
   await expect(section).toContainText("1 de 4");

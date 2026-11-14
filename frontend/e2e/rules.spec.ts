@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
+import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review, pickFromRowMenu, clickRowAction } from "./helpers";
 
 // Tagging rules (M2-S7) on the mock bindings: the Regras tab, the tags they propose in the
 // import review, reordering and "Aplicar aos sem tags".
@@ -73,9 +73,12 @@ test("rules are reordered with the buttons and the keyboard, turned off, duplica
   await expect(ruleNames(page)).toHaveText(["Primeira", "Segunda"]);
 
   // Buttons.
-  await page.getByRole("button", { name: "Descer a regra “Primeira”" }).click();
+  await pickFromRowMenu(page, page, "Primeira", "Descer a regra “Primeira”");
   await expect(ruleNames(page)).toHaveText(["Segunda", "Primeira"]);
-  await expect(page.getByRole("button", { name: "Subir a regra “Segunda”" })).toBeDisabled();
+  // The first rule has no "Subir" in its menu.
+  await clickRowAction(page.getByRole("button", { name: "Mais ações: Segunda", exact: true }));
+  await expect(page.getByRole("menuitem", { name: /^Subir/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // Keyboard: Alt + arrows on the focused rule, the focus stays on it.
   const row = page.locator('[data-rule]').filter({ hasText: "Primeira" });
@@ -90,9 +93,9 @@ test("rules are reordered with the buttons and the keyboard, turned off, duplica
   await expect(page.locator('[data-rule]').filter({ hasText: "Segunda" })).toContainText("Desativada");
 
   // Duplicate goes right after the original; delete asks first.
-  await page.getByRole("button", { name: "Duplicar a regra “Primeira”" }).click();
+  await pickFromRowMenu(page, page, "Primeira", "Duplicar a regra “Primeira”");
   await expect(ruleNames(page)).toHaveText(["Primeira", "Primeira (cópia)", "Segunda"]);
-  await page.getByRole("button", { name: "Excluir a regra “Primeira (cópia)”" }).click();
+  await pickFromRowMenu(page, page, "Primeira (cópia)", "Excluir a regra “Primeira (cópia)”");
   const confirm = page.getByRole("dialog", { name: "Excluir a regra “Primeira (cópia)”?" });
   await expect(confirm).toContainText("continuam com as tags");
   await confirm.getByRole("button", { name: "Excluir" }).click();
@@ -146,7 +149,7 @@ test("a rule whose tag was deleted is shown as broken and skipped", async ({ pag
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await goTo(page, "Tags");
-  await page.getByRole("button", { name: "Editar a tag Transitória" }).click();
+  await clickRowAction(page.getByRole("button", { name: "Editar a tag Transitória" }));
   await page.getByRole("button", { name: "Excluir tag" }).click();
   await page.getByRole("dialog", { name: "Excluir a tag “Transitória”?" }).getByRole("button", { name: "Excluir", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();

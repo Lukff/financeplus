@@ -21,7 +21,17 @@
 {#if href}
   <a class={classes} {href} style:text-decoration="none" {...rest}>{@render children?.()}</a>
 {:else if onclick}
-  <button type="button" class={classes} {onclick} {...(rest as HTMLButtonAttributes)}>{@render children?.()}</button>
+  <button type="button" class={[...classes, "as-button"]} {onclick} {...(rest as HTMLButtonAttributes)}>{@render children?.()}</button>
 {:else}
   <span class={classes} {...(rest as HTMLAttributes<HTMLSpanElement>)}>{@render children?.()}</span>
 {/if}
+
+<style>
+  /* A badge that opens something keeps the badge look (size and weight from fp-badge). */
+  .as-button {
+    flex: none;
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
+  }
+</style>

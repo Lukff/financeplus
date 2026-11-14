@@ -27,6 +27,7 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import RowActions from "$lib/components/RowActions.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import RuleDialog from "./RuleDialog.svelte";
   import RulesApplyDialog from "./RulesApplyDialog.svelte";
@@ -231,11 +232,17 @@
           </div>
           <div class="controls">
             <Switch label={m.rules_enabled_aria({ name: r.name })} hideLabel checked={r.enabled} onchange={(on) => setEnabled(r, on)} />
-            <IconButton icon={ArrowUp} size="sm" data-move="up" label={m.rules_up_aria({ name: r.name })} disabled={i === 0} onclick={() => move(r, -1, "button")} />
-            <IconButton icon={ArrowDown} size="sm" data-move="down" label={m.rules_down_aria({ name: r.name })} disabled={i === rules.length - 1} onclick={() => move(r, 1, "button")} />
-            <IconButton icon={Pencil} size="sm" label={m.rules_edit_aria({ name: r.name })} onclick={() => editRule(r)} />
-            <IconButton icon={Copy} size="sm" label={m.rules_duplicate_aria({ name: r.name })} onclick={() => duplicate(r)} />
-            <IconButton icon={Trash2} size="sm" label={m.rules_delete_aria({ name: r.name })} onclick={() => removeRule(r)} />
+            <RowActions
+              label={m.row_menu_aria({ name: r.name })}
+              items={[
+                ...(i > 0 ? [{ label: m.rules_up_item(), ariaLabel: m.rules_up_aria({ name: r.name }), icon: ArrowUp, onselect: () => move(r, -1, "row") }] : []),
+                ...(i < rules.length - 1 ? [{ label: m.rules_down_item(), ariaLabel: m.rules_down_aria({ name: r.name }), icon: ArrowDown, onselect: () => move(r, 1, "row") }] : []),
+                { label: m.rules_duplicate_item(), ariaLabel: m.rules_duplicate_aria({ name: r.name }), icon: Copy, onselect: () => duplicate(r) },
+                { label: m.rules_delete_item(), ariaLabel: m.rules_delete_aria({ name: r.name }), icon: Trash2, tone: "negative", onselect: () => removeRule(r) },
+              ]}
+            >
+              {#snippet primary()}<IconButton icon={Pencil} size="sm" label={m.rules_edit_aria({ name: r.name })} onclick={() => editRule(r)} />{/snippet}
+            </RowActions>
           </div>
         </li>
       {/each}
