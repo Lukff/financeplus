@@ -188,3 +188,5 @@
   (Enter opens it), but its ring shows only once the keyboard moves (Tab, arrows) or focus leaves it.
 - **14/11/2026, design system source in the repo:** the Pomar files live in `docs/design-system/`, so
   agents other than Claude Code read the same rules; the artifact is published from that folder.
+- **14/11/2026, where a spending row leads:** in Relatórios › Gastos a row that opens the tag ends in `›` and
+  one that opens the register ("Direto em …", "Sem tags") in `↗`; the hint below the list says so.

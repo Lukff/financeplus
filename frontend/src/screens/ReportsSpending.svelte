@@ -342,6 +342,7 @@
               {largest}
               color={item.color}
               onselect={() => pick(item.key)}
+              leads={tagId ? "drill" : item.key === DIRECT_KEY || item.key === UNTAGGED_KEY ? "register" : undefined}
               action={showLimits && tagId && !limit && !other ? setLimitAction : undefined}
               children={subs.length ? subRows : undefined}
             />

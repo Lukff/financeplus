@@ -6,6 +6,8 @@
   import { spendStatus } from "$lib/spendRow";
   import { tagColor } from "$lib/charts/chartColors";
   import Amount from "./Amount.svelte";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
 
   interface Props {
     label: string;
@@ -20,13 +22,15 @@
     /** Smaller row, for a subtag inside its parent. */
     sub?: boolean;
     onselect?: () => void;
+    /** Where `onselect` leads, drawn at the end of the line: `drill` opens the tag (›), `register` the entries (↗). */
+    leads?: "drill" | "register";
     /** Shown on hover and focus at the end of the line ("+ Definir limite"). */
     action?: Snippet;
     children?: Snippet;
     testid?: string;
   }
 
-  let { label, value, limit = null, largest, color = tagColor(1), sub = false, onselect, action, children, testid }: Props = $props();
+  let { label, value, limit = null, largest, color = tagColor(1), sub = false, onselect, leads, action, children, testid }: Props = $props();
 
   const status = $derived(spendStatus(value, limit, largest));
   const spent = $derived(formatBRL(value));
@@ -56,6 +60,11 @@
     {:else if action}
       <span class="note"></span>
     {/if}
+    {#if onselect && leads}
+      <span class="leads">
+        {#if leads === "drill"}<ChevronRight class="fp-ico fp-ico--sm" />{:else}<ExternalLink class="fp-ico fp-ico--sm" />{/if}
+      </span>
+    {/if}
   </span>
   {#if !sub}
     <span class={["track", status.state !== "plain" && "track--limit"]} aria-hidden="true">
@@ -67,7 +76,7 @@
 <div class={["spend", sub && "spend--sub"]} data-testid={testid} data-state={status.state}>
   <div class="head">
     {#if onselect}
-      <button type="button" class="row" aria-label={aria} onclick={onselect}>{@render line()}</button>
+      <button type="button" class="row" aria-label={leads === "drill" ? m.spend_row_leads_drill({ row: aria }) : leads === "register" ? m.spend_row_leads_register({ row: aria }) : aria} onclick={onselect}>{@render line()}</button>
     {:else}
       <div class="row" role="group" aria-label={aria}>{@render line()}</div>
     {/if}
@@ -155,6 +164,15 @@
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .leads {
+    align-self: center;
+    display: inline-flex;
+    color: var(--ink-muted);
+  }
+  .row:hover .leads,
+  .row:focus-visible .leads {
+    color: var(--accent-ink);
   }
   .note--near {
     font-weight: 700;

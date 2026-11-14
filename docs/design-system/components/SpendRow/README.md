@@ -13,3 +13,4 @@ O gasto de uma tag, com ou sem limite: a mesma linha em Início ("Gastos do mês
 - **"+ Definir limite":** numa tag sem limite, aparece no hover e no foco (sempre visível sem hover) e abre o mesmo diálogo de limite de Planejar › Orçamento.
 - **Ordem na lista:** acima, perto, dentro e, depois de um divisor, as tags sem limite por valor. Resumo em texto no topo ("1 limite estourado · 1 perto").
 - Limites só aparecem quando o período é um mês; em períodos maiores a linha é gasto puro, e o limite ao longo do tempo fica no "Mês a mês" (linha tracejada em degraus).
+- Linha clicável diz para onde leva, no fim: `›` (`chevron-right`) quando abre a tag, `↗` (`external-link`, o mesmo de "Ver lançamentos") quando abre o extrato ("Direto em …", "Sem tags"). Em `ink-muted`, `accent-ink` no hover e no foco; o nome acessível diz o destino.

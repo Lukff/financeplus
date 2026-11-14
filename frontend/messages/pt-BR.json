@@ -1848,7 +1848,7 @@
   "reports_spending_months_period": "Período do filtro",
   "reports_spending_months_n": "Últimos {count} meses",
   "reports_spending_period_range": "{from} a {to}",
-  "reports_spending_hint": "Clique numa tag para ver só ela, com o limite mês a mês. Os lançamentos ficam no botão abaixo.",
+  "reports_spending_hint": "› abre a tag, com o limite mês a mês; ↗ abre os lançamentos.",
   "reports_spending_total": "Total no período",
   "reports_spending_bars_sum": "Soma das barras",
   "reports_spending_overlap": "Um gasto pode estar em mais de um grupo, então a soma das barras pode passar do total.",
@@ -2147,5 +2147,7 @@
   "sugg_conf_high": "Alta",
   "sugg_conf_medium": "Média",
   "sugg_conf_low": "Baixa",
-  "inst_more_aria": "Mais ações: compra {name}"
+  "inst_more_aria": "Mais ações: compra {name}",
+  "spend_row_leads_drill": "{row}. Abrir as tags dentro",
+  "spend_row_leads_register": "{row}. Ver os lançamentos"
 }
