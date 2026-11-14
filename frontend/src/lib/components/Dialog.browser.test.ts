@@ -43,6 +43,14 @@ describe("Dialog", () => {
     await expect.element(dialog()).not.toBeInTheDocument();
   });
 
+  test("a dialog that only shows something has no footer: × closes it, there is no Cancelar", async () => {
+    render(Dialog, { open: true, title });
+    await expect.element(dialog()).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Cancelar" })).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    await expect.element(dialog()).not.toBeInTheDocument();
+  });
+
   test("focus lands on the first action on open, and Tab wraps inside the dialog both ways", async () => {
     render(Dialog, { open: true, title, confirmLabel: "Excluir" });
     await expect.element(dialog()).toBeVisible();

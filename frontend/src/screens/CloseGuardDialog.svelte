@@ -77,7 +77,7 @@
   const closeAnyway = () => closeGuard.finish();
 </script>
 
-<Dialog bind:open title={m.sync_close_title()} description={m.sync_close_text()} hideActions dismissible={!busy}>
+<Dialog bind:open title={m.sync_close_title()} description={m.sync_close_text()} hideActions dismissible={!busy} oncancel={() => closeGuard.cancel()}>
   {#if reask}
     <p class="fp-hint" data-testid="sync-reask">{m.sync_passphrase_reask()}</p>
   {/if}

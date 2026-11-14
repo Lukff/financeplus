@@ -185,8 +185,8 @@
     "raw": 5
   },
   "screens/InstallmentPlanDialog.svelte": {
-    "styleLines": 17,
-    "shared": 1,
+    "styleLines": 14,
+    "shared": 0,
     "raw": 1
   },
   "screens/LedgerPicker.svelte": {

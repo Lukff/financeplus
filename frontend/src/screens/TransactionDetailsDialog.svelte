@@ -208,7 +208,7 @@
     {#if loadError}
       <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
       <div class="fp-dialog-actions">
-        <Button variant="quiet" onclick={() => (txDetails.open = false)}>{m.action_cancel()}</Button>
+        <Button variant="quiet" onclick={() => (txDetails.open = false)}>{m.action_close()}</Button>
       </div>
     {:else if !detail}
       <p class="fp-muted">{m.txd_loading()}</p>
@@ -279,7 +279,7 @@
       </section>
 
       <div class="fp-dialog-actions">
-        <Button variant="quiet" onclick={() => (txDetails.open = false)}>{m.action_cancel()}</Button>
+        <Button variant="quiet" onclick={() => (txDetails.open = false)}>{m.action_close()}</Button>
         {#if canDivide}
           <Button variant="secondary" onclick={() => beginEdit(true)}>{m.txd_divide()}</Button>
         {/if}

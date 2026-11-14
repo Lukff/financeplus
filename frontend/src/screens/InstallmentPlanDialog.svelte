@@ -11,6 +11,10 @@
   import { router } from "$lib/router.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
+  import Menu from "$lib/components/Menu.svelte";
+  import TextLink from "$lib/components/TextLink.svelte";
+  import Ban from "@lucide/svelte/icons/ban";
+  import Ruler from "@lucide/svelte/icons/ruler";
   import Dialog from "$lib/components/Dialog.svelte";
   import AnticipateDialog from "./AnticipateDialog.svelte";
   import EditInstallmentsDialog from "./EditInstallmentsDialog.svelte";
@@ -142,12 +146,17 @@
       </table>
     {/if}
 
-    <div class="actions">
-      <Button variant="secondary" disabled={!canChangeFuture} onclick={() => (anticipateOpen = true)}>{m.inst_anticipate()}</Button>
+    <div class="fp-dialog-actions">
+      <TextLink class="tolist" onclick={viewRegister}>{m.inst_view_register()}</TextLink>
+      <Menu
+        label={m.inst_more_aria({ name: plan.description })}
+        items={[
+          { label: m.inst_resize(), icon: Ruler, onselect: () => (resizeOpen = true) },
+          ...(canChangeFuture ? [{ label: m.inst_cancel(), icon: Ban, tone: "negative" as const, onselect: () => (cancelOpen = true) }] : []),
+        ]}
+      />
       <Button variant="secondary" disabled={!canChangeFuture} onclick={() => (editOpen = true)}>{m.inst_edit_next()}</Button>
-      <Button variant="secondary" onclick={() => (resizeOpen = true)}>{m.inst_resize()}</Button>
-      <Button variant="secondary" disabled={!canChangeFuture} onclick={() => (cancelOpen = true)}>{m.inst_cancel()}</Button>
-      <Button variant="ghost" onclick={viewRegister}>{m.inst_view_register()}</Button>
+      <Button variant="primary" disabled={!canChangeFuture} onclick={() => (anticipateOpen = true)}>{m.inst_anticipate()}</Button>
     </div>
   {/if}
 </Dialog>
@@ -188,10 +197,7 @@
     width: 1%;
     white-space: nowrap;
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
+  :global(.tolist) {
+    margin-right: auto;
   }
 </style>

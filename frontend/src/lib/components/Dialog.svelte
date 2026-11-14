@@ -159,7 +159,8 @@
       </div>
       {#if description}<p class="fp-dialog-body" id={descriptionId}>{description}</p>{/if}
       {@render children?.()}
-      {#if !hideActions}
+      <!-- A dialog that only shows something has no footer: × and Esc close it, and "Cancelar" would cancel nothing. -->
+      {#if !hideActions && (confirmLabel || footerNote)}
       <div class="fp-dialog-actions">
         {#if footerNote}<div class="footer-note">{@render footerNote()}</div>{/if}
         {#if dismissible}

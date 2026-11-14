@@ -116,7 +116,9 @@
   a page head go to a "⋯" menu after the primary action.
 - **Dialogs** *(Decided 14/11/2026, UX4-S9)*: every dismissible dialog has `×` (`aria-label="Fechar"`, `Esc`) in
   the head and `Cancelar` (`quiet`) to the left of the right-aligned action in `.fp-dialog-actions`; `Esc`, `×` and
-  `Cancelar` run the same `beforeCancel` path. Creation dialogs may add a note at the left of the footer
+  `Cancelar` run the same `beforeCancel` path (and `oncancel`). A dialog that only shows something has no footer
+  (`×` and `Esc` close it); one that offers other actions but has nothing pending closes with `Fechar`, never
+  `Cancelar`. Creation dialogs may add a note at the left of the footer
   (`margin-right: auto`). Transaction details use "Saiu de / Foi para" in view mode (splits and totals) and show
   "Débito / Crédito" only while editing splits.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new

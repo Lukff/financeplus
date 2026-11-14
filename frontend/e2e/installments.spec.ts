@@ -167,7 +167,8 @@ test("the installments still to come can be changed, resized or cancelled", asyn
   await edit.getByRole("button", { name: "Salvar" }).click();
   await expect(plan.getByTestId("plan-left")).toContainText("R$ 90,00");
 
-  await plan.getByRole("button", { name: "Mudar quantidade ou total" }).click();
+  await plan.getByRole("button", { name: /^Mais ações: compra/ }).click();
+  await page.getByRole("menuitem", { name: "Mudar quantidade ou total" }).click();
   const resize = page.getByRole("dialog", { name: "Mudar quantidade ou total" });
   await resize.getByLabel("Quantidade de parcelas").selectOption("5x");
   await resize.getByLabel("Total da compra").fill("12500");
@@ -175,7 +176,8 @@ test("the installments still to come can be changed, resized or cancelled", asyn
   await expect(plan.getByTestId("plan-row-5")).toBeVisible();
   await expect(plan.getByTestId("plan-paid")).toContainText("R$ 25,00");
 
-  await plan.getByRole("button", { name: "Cancelar parcelas restantes" }).click();
+  await plan.getByRole("button", { name: /^Mais ações: compra/ }).click();
+  await page.getByRole("menuitem", { name: "Cancelar parcelas restantes" }).click();
   await page.getByRole("dialog", { name: "Cancelar as parcelas restantes?" }).getByRole("button", { name: "Cancelar parcelas" }).click();
   await expect(plan.getByText("As parcelas restantes foram canceladas.")).toBeVisible();
   await expect(plan.getByTestId("plan-left")).toContainText("R$ 0,00");

@@ -313,6 +313,13 @@ Done 14/11/2026. Guard baseline lowered (67 files: 2,755 `<style>` lines and 45 
 - [x] Every dialog: × in the head, footer with Cancelar (`quiet`) and the action at the right, Esc and ×
   cancel; creation dialogs may add a note at the left of the footer.
 - [x] Transaction details say "Saiu de / Foi para"; "Débito / Crédito" only after "Editar partes".
+- [x] Review fixes (asked by the user on 14/11/2026): a dialog that only shows something (shortcuts, formats,
+  a purchase in installments, a chart, "cannot delete") has no footer instead of a lone "Cancelar"; details and
+  ledger password close with "Fechar"; the × of the close-the-ledger warning drops the pending close like
+  its "Cancelar".
+- [x] Compra parcelada footer (asked by the user on 14/11/2026): "Ver só esta compra no extrato" as a link at the
+  left; "Antecipar parcelas" primary and "Mudar as próximas" secondary at the right; "Mudar quantidade ou total"
+  and "Cancelar parcelas restantes" in a "⋯" menu, instead of five buttons over two lines.
 
 ### UX4-S10: Forecasts and Planejar lists as tables
 

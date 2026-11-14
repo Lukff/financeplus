@@ -420,7 +420,7 @@
   <p class="fp-hint">{m.ledger_password_lock_note()}</p>
   <p class="fp-hint">{m.ledger_password_no_recovery()}</p>
   <div class="fp-dialog-actions">
-    <Button variant="quiet" onclick={() => (manageOpen = false)}>{m.action_cancel()}</Button>
+    <Button variant="quiet" onclick={() => (manageOpen = false)}>{m.action_close()}</Button>
     <Button variant="secondary" onclick={startRemove}>{m.ledger_password_remove()}</Button>
     <Button variant="primary" data-autofocus onclick={startChange}>{m.ledger_password_change()}</Button>
   </div>

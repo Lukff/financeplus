@@ -2146,5 +2146,6 @@
   "sugg_col_confidence": "Confiança",
   "sugg_conf_high": "Alta",
   "sugg_conf_medium": "Média",
-  "sugg_conf_low": "Baixa"
+  "sugg_conf_low": "Baixa",
+  "inst_more_aria": "Mais ações: compra {name}"
 }

@@ -39,5 +39,5 @@ Padrão dos diálogos que criam algo: Novo lançamento, Novo agendamento, Nova c
 ## Ações
 
 - Todo diálogo dispensável mostra `×` no cabeçalho à direita; `Esc` e `×` cancelam pelo mesmo caminho (`beforeCancel` e fechar).
-- Cancelar (`quiet`) e a ação principal à direita, com o verbo e o objeto, como no Dialog. Diálogos de criação podem acrescentar uma nota discreta à esquerda do rodapé (`margin-right: auto` ou `footerNote`).
+- Cancelar (`quiet`) e a ação principal à direita, com o verbo e o objeto, como no Dialog. Diálogo sem ação pendente não tem Cancelar (veja Dialog). Diálogos de criação podem acrescentar uma nota discreta à esquerda do rodapé (`margin-right: auto` ou `footerNote`).
 - Nos detalhes do lançamento, a leitura mostra "Saiu de" e "Foi para" para cada parte e nos totais; "Débito" e "Crédito" aparecem só depois de clicar em "Editar partes" / "Dividir este gasto".
