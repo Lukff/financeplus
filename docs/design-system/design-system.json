@@ -29,10 +29,10 @@
     "Marca"
   ],
   "lastChange": {
-    "at": "2026-11-14T23:30:00Z",
+    "at": "2026-11-14T23:59:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "UX4-S8: Card (wide e work), Section, EmptyState compacto e as classes de layout da tela (fp-screen, fp-stack, fp-actions, fp-plain)."
+    "note": "T4 e T6: fp-segment--sm, .fp-table-scroll com position: relative, e o badge de agendamento só com ícone na Table."
   },
   "layout": "files",
   "libraries": [],
