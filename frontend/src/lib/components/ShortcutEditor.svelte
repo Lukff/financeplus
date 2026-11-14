@@ -162,10 +162,14 @@
   h3 {
     margin: 0 0 var(--space-1);
   }
+  /* Rows apart enough that a focused button's ring (4px out) does not reach its neighbours. */
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
   }
   li {
     display: flex;
