@@ -25,6 +25,9 @@ const (
 	PrefContentWidth     = "content_width"
 	PrefLastAccounts     = "quick_entry.last_accounts"
 	PrefPayFromPrefix    = "pay_from."
+	PrefCommandRecent    = "command_bar.recent"
+	maxCommandRecent     = 8
+	maxCommandID         = 200
 	maxPreferenceValue   = 2048
 	maxPreferenceAccount = 1<<53 - 1 // ids stay exact in JavaScript
 )
@@ -37,6 +40,7 @@ var (
 var (
 	payFromKey      = regexp.MustCompile(`^pay_from\.[1-9][0-9]{0,15}$`)
 	lastAccountKind = []string{"expense", "income", "transfer"}
+	commandBarModes = []string{"command", "search"}
 )
 
 // lastAccountsEntry is the remembered pair of accounts of one kind of quick entry.
@@ -74,6 +78,27 @@ func normalizePreference(key, value string) (string, error) {
 			}
 		}
 		raw, err := json.Marshal(parsed) // map keys come out sorted: a canonical form
+		if err != nil {
+			return "", err
+		}
+		return string(raw), nil
+	case key == PrefCommandRecent:
+		// The ids are opaque to Go: the frontend builds them ("go:/contas", "account:3").
+		var parsed map[string][]string
+		if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil {
+			return bad()
+		}
+		for mode, ids := range parsed {
+			if !slices.Contains(commandBarModes, mode) || len(ids) > maxCommandRecent {
+				return bad()
+			}
+			for _, id := range ids {
+				if id == "" || len(id) > maxCommandID {
+					return bad()
+				}
+			}
+		}
+		raw, err := json.Marshal(parsed)
 		if err != nil {
 			return "", err
 		}

@@ -33,10 +33,24 @@
   import Segment from "$lib/components/Segment.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import TextField from "$lib/components/TextField.svelte";
+  import CommandPalette from "$lib/components/CommandPalette.svelte";
   import DevCharts from "./DevCharts.svelte";
 
   let name = $state("Lucas");
   let dialogOpen = $state(false);
+  let paletteOpen = $state(false);
+  let paletteText = $state("> ");
+  const paletteSections = $derived([
+    {
+      id: "actions",
+      title: m.cmdbar_group_actions(),
+      items: [
+        { id: "a", label: m.shortcut_new_expense(), shortcut: "g" },
+        { id: "b", label: m.shortcut_import(), shortcut: "i" },
+      ],
+    },
+    { id: "settings", title: m.cmdbar_group_settings(), items: [{ id: "c", label: m.shortcut_toggle_width(), end: m.cmdbar_on() }] },
+  ]);
   let ledgerPath = $state("");
 
   // One real error end to end: a service call fails with {code, params} and the message is
@@ -183,6 +197,7 @@
     <div class="fp-row">
       <Button onclick={() => (dialogOpen = true)}>{m.dev_open_dialog()}</Button>
       <Button onclick={showToasts}>{m.dev_show_toast()}</Button>
+      <Button onclick={() => (paletteOpen = true)}>{m.shortcut_command_bar()}</Button>
     </div>
   </div>
 
@@ -198,6 +213,15 @@
   <h3 class="text-title-3">{m.dev_theme_dark()}</h3>
   <div class="dark-panel" data-theme="dark" data-testid="charts-dark"><DevCharts /></div>
 </section>
+
+<CommandPalette
+  bind:open={paletteOpen}
+  bind:value={paletteText}
+  sections={paletteSections}
+  placeholder={m.cmdbar_placeholder_command()}
+  empty={m.cmdbar_empty({ term: "" })}
+  onpick={() => {}}
+/>
 
 <Dialog
   bind:open={dialogOpen}

@@ -4,12 +4,20 @@ import { isTypingTarget, matches, parseSpec, type KeySpec } from "./keys";
 export type ShortcutGroup = "general" | "navigation";
 
 export interface Shortcut {
+  /** Stable name of what it does: the command bar remembers recent picks by it. */
+  id: string;
   /** Key spec, e.g. "ctrl+b" or "?". */
   keys: string;
   group: ShortcutGroup;
   /** Resolved lazily so the text follows the active locale. */
   label: () => string;
   run: () => void;
+  /** Every shortcut is also a command of the bar, except the ones that open the bar itself. */
+  bar?: false;
+  /** Extra words that find it in the bar. */
+  keywords?: () => string;
+  /** A setting it toggles: listed under Configurações in the bar, with its current state. */
+  checked?: () => boolean;
 }
 
 interface Entry extends Shortcut {

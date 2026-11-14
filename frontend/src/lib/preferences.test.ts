@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeLastAccounts, normalizePreference, parseLastAccounts, payFromKey, planMigration } from "./preferences";
+import { mergeLastAccounts, normalizePreference, parseLastAccounts, parseRecent, payFromKey, planMigration, pushRecent } from "./preferences";
 
 describe("normalizePreference", () => {
   it.each([
@@ -16,6 +16,11 @@ describe("normalizePreference", () => {
     ["quick_entry.last_accounts", '{"card":{"from":1}}', { code: "preference_invalid" }],
     ["quick_entry.last_accounts", '{"expense":{"from":-1}}', { code: "preference_invalid" }],
     ["quick_entry.last_accounts", "nope", { code: "preference_invalid" }],
+    ["command_bar.recent", '{"search":["a"],"command":["b"]}', { value: '{"command":["b"],"search":["a"]}' }],
+    ["command_bar.recent", '{"tags":["x"]}', { code: "preference_invalid" }],
+    ["command_bar.recent", '{"command":[""]}', { code: "preference_invalid" }],
+    ["command_bar.recent", '{"command":["a","b","c","d","e","f","g","h","i"]}', { code: "preference_invalid" }],
+    ["command_bar.recent", "[]", { code: "preference_invalid" }],
   ])("%s = %s", (key, value, expected) => {
     expect(normalizePreference(key, value)).toEqual(expected);
   });
@@ -59,5 +64,29 @@ describe("planMigration", () => {
 
   it("plans nothing when there is nothing older", () => {
     expect(planMigration({}, {})).toEqual({});
+  });
+});
+
+describe("command bar recents", () => {
+  it("moves a pick to the front, without duplicates, keeping the other mode", () => {
+    let raw = pushRecent(undefined, "command", "a");
+    raw = pushRecent(raw, "search", "s");
+    raw = pushRecent(raw, "command", "b");
+    raw = pushRecent(raw, "command", "a");
+    expect(parseRecent(raw, "command")).toEqual(["a", "b"]);
+    expect(parseRecent(raw, "search")).toEqual(["s"]);
+    expect(normalizePreference("command_bar.recent", raw)).toHaveProperty("value");
+  });
+
+  it("keeps at most eight", () => {
+    let raw: string | undefined;
+    for (let i = 0; i < 12; i++) raw = pushRecent(raw, "command", `c${i}`);
+    expect(parseRecent(raw, "command")).toHaveLength(8);
+    expect(parseRecent(raw, "command")[0]).toBe("c11");
+  });
+
+  it("reads unreadable text as nothing", () => {
+    expect(parseRecent("nope", "command")).toEqual([]);
+    expect(parseRecent(undefined, "search")).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SYNC_STATES, canSendFrom, chipFor, syncDotFor } from "./sync";
+import { SYNC_STATES, canReceiveFrom, canSendFrom, chipFor, syncDotFor } from "./sync";
 
 describe("chipFor", () => {
   it("shows no chip while sync is off or the state is unknown", () => {
@@ -69,5 +69,18 @@ describe("syncDotFor", () => {
 
   it("carries the chip text", () => {
     expect(syncDotFor("local_changes")?.label).toBe("Alterações não enviadas");
+  });
+});
+
+describe("canReceiveFrom", () => {
+  it.each([
+    ["remote_changed", true],
+    ["both_changed", true],
+    ["local_changes", false],
+    ["in_sync", false],
+    ["off", false],
+    [undefined, false],
+  ])("%s -> %s", (state, expected) => {
+    expect(canReceiveFrom(state)).toBe(expected);
   });
 });

@@ -59,7 +59,7 @@ Todas as telas ficam numa coluna centralizada de até `size-content` (1280px), c
 
 - Foco visível em todo elemento interativo: `outline: 2px solid var(--focus-ring)` com 2px de afastamento, só em `:focus-visible`. Em linhas de tabela, `inset 0 0 0 2px`.
 - Atalhos globais que existem no app: **N** novo lançamento; **G**, **R**, **T** e **C** abrem o novo lançamento já no tipo (Gastei, Recebi, Transferi, Comprei no cartão); **I** importar extrato; **Ctrl+1…6** as seis telas da barra, na ordem em que aparecem; **Ctrl+B** recolhe e expande a barra; **?** a lista de atalhos. A lista é gerada do mesmo registro da barra, então as duas nunca divergem.
-- Planejados, ainda não existem no app: **Ctrl+K** (paleta de comandos) e **/** (busca). Não os mostre como atalho disponível enquanto não existirem.
+- **Ctrl+K** abre a barra de comandos. Planejado, ainda não existe no app: **/** (a mesma barra no modo pesquisa); não o mostre como atalho disponível enquanto não existir.
 - Movimento curto e funcional: `duration-fast` para hover, `duration-base` para popovers, `duration-slow` para painéis, curva `easing-standard`. Com `prefers-reduced-motion`, nada anima.
 
 ## Marca

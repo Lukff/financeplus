@@ -38,6 +38,12 @@ func TestSetPreferenceValidation(t *testing.T) {
 		{"last accounts negative", "quick_entry.last_accounts", `{"expense":{"from":-1}}`, "", bookkeeping.ErrPreferenceInvalid},
 		{"last accounts not json", "quick_entry.last_accounts", `nope`, "", bookkeeping.ErrPreferenceInvalid},
 		{"last accounts null", "quick_entry.last_accounts", `null`, "", bookkeeping.ErrPreferenceInvalid},
+		{"command bar recents", "command_bar.recent", `{"search":["account:3"],"command":["go:/contas","new:expense"]}`,
+			`{"command":["go:/contas","new:expense"],"search":["account:3"]}`, nil},
+		{"command bar unknown mode", "command_bar.recent", `{"tags":["x"]}`, "", bookkeeping.ErrPreferenceInvalid},
+		{"command bar empty id", "command_bar.recent", `{"command":[""]}`, "", bookkeeping.ErrPreferenceInvalid},
+		{"command bar too many", "command_bar.recent", `{"command":["a","b","c","d","e","f","g","h","i"]}`, "", bookkeeping.ErrPreferenceInvalid},
+		{"command bar not json", "command_bar.recent", `[]`, "", bookkeeping.ErrPreferenceInvalid},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

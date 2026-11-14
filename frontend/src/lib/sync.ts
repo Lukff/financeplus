@@ -50,6 +50,9 @@ export const SENDABLE_STATES: readonly string[] = ["local_changes", "not_sent"];
 
 export const canSendFrom = (state: string | undefined | null): boolean => !!state && SENDABLE_STATES.includes(state);
 
+/** States where the folder has a version this computer does not: "Receber" is worth offering. */
+export const canReceiveFrom = (state: string | undefined | null): boolean => state === "remote_changed" || state === "both_changed";
+
 export type SyncDotTone = "warning" | "info" | "negative";
 
 /**

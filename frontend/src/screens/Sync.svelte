@@ -46,11 +46,13 @@
     void syncStatus.refresh();
   });
 
-  // "Enviar agora" in the ledger menu lands here: once the status is known, send as the button does.
+  // "Enviar agora" (ledger menu) and Enviar / Receber (command bar) land here: once the status is
+  // known, act as the button does.
   $effect(() => {
-    if (syncStatus.sendRequested && status) {
-      syncStatus.sendRequested = false;
-      if (canSend) void act("send");
+    const kind = syncStatus.requested;
+    if (kind && status) {
+      syncStatus.requested = null;
+      if (kind === "send" ? canSend : canReceive) void act(kind);
     }
   });
 

@@ -99,7 +99,7 @@
 
   function sendNow() {
     hide(false);
-    syncStatus.sendRequested = true;
+    syncStatus.requested = "send";
     router.go("/sincronizacao");
   }
 

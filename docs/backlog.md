@@ -35,6 +35,75 @@ own unchecked boxes too.
 
 ---
 
+## UX5: Command bar
+
+One bar for commands and search, opened from any screen. Detailed with the user on 14/11/2026. The Pomar
+`CommandPalette` page (today marked "planned") is the visual base; this track changes it from one mixed
+list to two modes and updates the Pomar after approval.
+
+**Shared decisions:**
+- **One component, two modes.** Ctrl+K opens it in **command mode** (prefix `>` in the input); "/" opens it
+  in **search mode** (no prefix). Typing or deleting the `>` switches mode without closing the bar. "/"
+  only opens the bar when focus is not in a text field.
+- **Before typing,** each mode lists its own recent choices (last items picked in that mode), stored in
+  the ledger like every personal preference (T13).
+- Enter runs the highlighted item, arrows move, Esc closes and returns focus. Matching is case- and
+  accent-insensitive (`textfold` rules, same as the rest of the app). All text through Paraglide.
+- The shortcut registry that feeds the sidebar and the shortcuts dialog is the single source for screens
+  and actions; the bar shows each action's own shortcut on the right. Ctrl+K and "/" are added to the
+  shortcuts dialog when each mode ships.
+
+### UX5-S1: Command bar with command mode (Ctrl+K)
+
+**As a** user, **I want** to press Ctrl+K and type what I want to do **so that** I reach any screen,
+action or setting without the mouse.
+
+**Acceptance criteria:**
+- [x] Ctrl+K opens the bar in command mode from any screen when no dialog is open; a second Ctrl+K or Esc
+  closes it.
+- [x] **Screens:** every sidebar screen ("Ir para …"), from the shortcut registry, plus Todos os lançamentos
+  and Sincronização (only when sync is on).
+- [x] **Actions:** new entry (Novo lançamento, Gastei / Recebi / Transferi), Importar extrato, Nova conta,
+  Nova tag, Enviar / Receber (only when there is something to send or receive), Trocar de livro. "Paguei
+  cartão" is left out: the quick entry has no such form (the statement pays from its own screen).
+- [x] **Settings:** the content width toggles in place and shows Ligado/Desligado; the theme lists its three
+  choices, marks the current one and applies a pick at once (three values, so no trip to Configurações).
+- [x] Empty input shows the recent commands (`command_bar.recent`, eight per mode); with no history, the
+  most common actions.
+- [x] The `CommandPalette` component is in `DevComponents` and follows the Pomar (tokens, `fp-*`
+  classes, no screen-local CSS).
+- [x] The Pomar page is updated to the two-mode design (look approved by the user on 14/11/2026; the published view is updated separately).
+- [x] Ctrl+K is listed in the shortcuts dialog; every registered shortcut is a command of the bar by
+  construction (only `bar: false` leaves one out).
+- [x] Vitest for ranking and mode parsing (`commands.test.ts`, recents in `preferences.test.ts`); E2E on the
+  mock build (`command-bar.spec.ts`): open, filter, run an action, Nova conta / Nova tag, toggle a setting,
+  Esc returns focus, `>` switches mode.
+
+### UX5-S2: Search mode ("/")
+
+**As a** user, **I want** to press "/" and type a name or an amount **so that** I find an account, tag,
+payee or entry from anywhere.
+
+**Acceptance criteria:**
+- [ ] "/" opens the bar in search mode (outside text fields); typing `>` switches to command mode.
+- [ ] Results grouped as Contas, Tags, Favorecidos, Lançamentos, at most five per group, with
+  "Ver todos" at the end of a group that has more.
+- [ ] **Contas** open the account register; **Tags** open the tag's entries; **Favorecidos** open the entry
+  list filtered by that payee.
+- [ ] **Lançamentos** match description, payee and memo; text that parses as an amount ("R$ 45",
+  "45,90") also matches the entry amount. Picking one opens its account register with the entry
+  selected; "Ver todos" opens the entry list filtered by the typed text.
+- [ ] Entry search runs in Go (a read-only query in `internal/db` through a service, `textfold`
+  matching, a result limit) and answers without a visible wait on a ledger of a few years; forecasts
+  are labeled as such.
+- [ ] Empty input shows the recent searches/picks of search mode.
+- [ ] "/" is listed in the shortcuts dialog; the Pomar page shows search mode.
+- [ ] Go table tests for the query (text, amount, accents, limit); E2E on the mock build for each group.
+
+**Depends on:** UX5-S1.
+
+---
+
 ## Technical tasks (not tied to a milestone)
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
@@ -145,10 +214,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
-- Command palette (Ctrl+K) and a global search shortcut ("/"): described by the Pomar and the design
-  brief but not built. To decide: what it searches (screens, accounts, tags, payees, entries), whether
-  it also runs actions (new entry, import, go to an account), and how it ranks recent items
-  (follow-up of UX1-S16). The user asked for it on 12/11/2026, together with the next item.
 - Customizable shortcuts in Configurações (requested 12/11/2026): change the key of each global shortcut
   (N, G/R/T/C, I, Ctrl+1…6, Ctrl+B, ?…). To decide: which shortcuts can change, conflict handling, reset to
   default; stored in the ledger, like every personal preference (T13). The shortcut registry that already

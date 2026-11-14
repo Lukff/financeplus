@@ -122,6 +122,17 @@
   `Cancelar`. Creation dialogs may add a note at the left of the footer
   (`margin-right: auto`). Transaction details use "Saiu de / Foi para" in view mode (splits and totals) and show
   "Débito / Crédito" only while editing splits.
+- **Command bar** *(Decided 14/11/2026, UX5-S1)*: one `CommandPalette` for commands and search, hosted by
+  `screens/CommandBarHost.svelte` and driven by `lib/commandBar.svelte.ts`. Ctrl+K opens it with `>` typed
+  (command mode); "/" will open it empty (search mode, UX5-S2); typing or deleting `>` switches mode. Its
+  commands are every registered shortcut (`Shortcut.id`; `bar: false` leaves out the keys that open the bar)
+  plus `commandBar.register` entries without a key; a shortcut with `checked` is a toggled setting and lists
+  under Configurações with Ligado/Desligado, a choice with `current` shows "Atual". Matching and order live
+  in `lib/commands.ts` (every typed word starts a word of the label or keywords, accent-insensitive; groups
+  Ações, Telas, Configurações). Each mode's last eight picks are the livro preference `command_bar.recent`.
+  Ctrl+K does nothing while another modal dialog is open. Screens that own a creation dialog pick up a
+  request from `createRequest` (Nova conta, Nova tag); the sync screen picks up `syncStatus.requested`
+  (send or receive), which replaced the ledger menu's `sendRequested`.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
   devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
   together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's

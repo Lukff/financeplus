@@ -7,6 +7,7 @@
   import type { TagNode } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { quickEntry } from "$lib/quickEntry.svelte";
+  import { createRequest } from "$lib/createRequest.svelte";
   import { m } from "$lib/paraglide/messages";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -38,6 +39,10 @@
   let tagParent = $state(0);
   let deleteTagOpen = $state(false);
   let deleteTagTarget = $state<TagNode | null>(null);
+
+  $effect(() => {
+    if (createRequest.take("tag")) newTag();
+  });
 
   function newTag(parentId = 0) {
     tagTarget = null;

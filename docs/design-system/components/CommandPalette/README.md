@@ -1,13 +1,14 @@
-> **Planejado: ainda não existe no app.** Hoje não há Ctrl+K nem "/"; o que o app tem é a lista de atalhos (?) e Ctrl+1…6 para as telas. Esta página descreve o desenho para quando for construída; não mostre o atalho na interface antes disso.
+> **Modo comandos pronto (Ctrl+K); modo pesquisa ("/") planejado.** O modo pesquisa ainda não existe no app; não mostre "/" na interface antes disso.
 
 # CommandPalette
 
-Busca universal e lançador de comandos aberto com Ctrl+K de qualquer tela: contas, tags, lançamentos, telas e ações.
+Uma barra só para comandos e pesquisa, aberta de qualquer tela: Ctrl+K abre no modo comandos (com `>` no campo), "/" abrirá no modo pesquisa (campo vazio). Digitar ou apagar o `>` troca de modo sem fechar.
 
-**Marcação:** `.fp-scrim` (alinhado ao topo, `z-palette`) > `.fp-palette[role=dialog]` > `.fp-palette-input` (ícone, `input[role=combobox]`, kbd Esc) + `.fp-palette-list[role=listbox]` com `.fp-listhead` por tipo, `.fp-option` e `.fp-listfoot`. Svelte: props `open` (bind), `providers` (fontes de resultado: contas, tags, lançamentos, comandos, telas), evento `run`.
+**Marcação:** `.fp-scrim` (alinhado ao topo, `z-palette`) > `.fp-palette[role=dialog]` > `.fp-palette-input` (ícone, `input[role=combobox]`, kbd Esc) + `.fp-palette-list[role=listbox]` com `.fp-listhead` por grupo, `.fp-option` e `.fp-listfoot`. O campo não desenha anel de foco: a barra inteira é o controle. Svelte: props `open` e `value` (bind), `sections` (grupos com itens `{id, label, shortcut?, end?}`), `term` (o que destacar), `placeholder`, `empty`, callback `onpick`.
 
-- Resultados agrupados nesta ordem: Contas, Ações, Telas, Tags, Lançamentos. No máximo cinco por grupo, com "Ver todos" no fim.
-- Começar com `>` mostra só comandos; com `#`, só tags; com `R$` ou um número, procura por valor.
-- Ações mostram o atalho próprio à direita, para o usuário aprender a pular a paleta.
-- Enter executa, Ctrl+Enter abre em segundo plano quando faz sentido, Esc fecha e devolve o foco.
-- Busca local e instantânea, sem espera visível; a lista abre com os itens recentes antes de digitar.
+- **Modo comandos:** grupos Ações, Telas, Configurações. Toda tecla de atalho é também um comando, com o atalho à direita para o usuário aprender a pular a barra. Configuração liga/desliga mostra "Ligado"/"Desligado" e alterna na hora; uma escolha entre poucos valores (tema) marca a atual com "Atual".
+- **Modo pesquisa (planejado):** grupos Contas, Tags, Favorecidos, Lançamentos, no máximo cinco por grupo, com "Ver todos" no fim; um número ou `R$` procura por valor.
+- Antes de digitar, cada modo lista os itens escolhidos por último nele (ou sugestões, sem histórico).
+- Cada palavra digitada precisa começar uma palavra do rótulo, sem diferenciar maiúsculas nem acentos; o trecho achado fica em `mark`.
+- ↑↓ navega, Enter executa, Esc fecha e devolve o foco. Ctrl+K não abre por cima de outro diálogo.
+- Busca local e instantânea, sem espera visível.

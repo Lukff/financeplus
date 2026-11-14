@@ -43,6 +43,13 @@
   import Sync from "./screens/Sync.svelte";
   import SyncChoice from "./screens/SyncChoice.svelte";
   import TransactionDetailsDialog from "./screens/TransactionDetailsDialog.svelte";
+  import CommandBarHost from "./screens/CommandBarHost.svelte";
+  import { commandBar } from "$lib/commandBar.svelte";
+  import { createRequest } from "$lib/createRequest.svelte";
+  import { canReceiveFrom, canSendFrom } from "$lib/sync";
+  import { theme } from "$lib/theme.svelte";
+  import { THEME_PREFERENCES, type ThemePreference } from "$lib/theme";
+  import { allEntriesPath } from "$lib/allEntries";
 
   let helpOpen = $state(false);
 
@@ -116,30 +123,50 @@
   $effect(() => {
     const cleanups = [
       shortcuts.register({
+        id: "help",
         keys: "?",
         group: "general",
         label: () => m.shortcut_help(),
         run: () => (helpOpen = true),
       }),
       shortcuts.register({
+        id: "command-bar",
+        keys: "ctrl+k",
+        group: "general",
+        label: () => m.shortcut_command_bar(),
+        bar: false,
+        run: inLedger(() => {
+          // Not over another dialog: the bar would open behind its focus trap.
+          if (!commandBar.open && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+          commandBar.toggle("command");
+        }),
+      }),
+      shortcuts.register({
+        id: "sidebar.toggle",
         keys: "ctrl+b",
         group: "general",
         label: () => m.shortcut_toggle_sidebar(),
         run: inLedger(() => sidebar.toggle()),
       }),
       shortcuts.register({
+        id: "width.toggle",
         keys: "ctrl+shift+l",
         group: "general",
         label: () => m.shortcut_toggle_width(),
+        keywords: () => m.cmd_width_keywords(),
+        checked: () => contentWidth.width === "full",
         run: inLedger(() => contentWidth.toggle()),
       }),
       shortcuts.register({
+        id: "entry.new",
         keys: "n",
         group: "general",
         label: () => m.shortcut_new_entry(),
+        keywords: () => m.cmd_entry_keywords(),
         run: inLedger(() => quickEntry.show()),
       }),
       shortcuts.register({
+        id: "import",
         keys: "i",
         group: "general",
         label: () => m.shortcut_import(),
@@ -147,29 +174,107 @@
         run: inLedger(() => router.go(importPath(accountIdFromPath(router.path) ?? 0))),
       }),
       shortcuts.register({
+        id: "entry.expense",
         keys: "g",
         group: "general",
         label: () => m.shortcut_new_expense(),
+        keywords: () => m.cmd_entry_keywords(),
         run: inLedger(() => quickEntry.show({ kind: "expense" })),
       }),
       shortcuts.register({
+        id: "entry.income",
         keys: "r",
         group: "general",
         label: () => m.shortcut_new_income(),
+        keywords: () => m.cmd_entry_keywords(),
         run: inLedger(() => quickEntry.show({ kind: "income" })),
       }),
       shortcuts.register({
+        id: "entry.transfer",
         keys: "t",
         group: "general",
         label: () => m.shortcut_new_transfer(),
+        keywords: () => m.cmd_entry_keywords(),
         run: inLedger(() => quickEntry.show({ kind: "transfer" })),
       }),
       ...routes.map((route, index) =>
         shortcuts.register({
+          id: `go:${route.path}`,
           keys: `ctrl+${index + 1}`,
           group: "navigation",
           label: () => m.shortcut_go_to({ screen: route.label() }),
           run: inLedger(() => router.go(route.path)),
+        }),
+      ),
+    ];
+    return () => cleanups.forEach((cleanup) => cleanup());
+  });
+
+  // Commands of the bar that have no key of their own.
+  $effect(() => {
+    const syncState = () => syncStatus.status?.state;
+    const goSync = (kind: "send" | "receive") => () => {
+      syncStatus.requested = kind;
+      router.go("/sincronizacao");
+    };
+    const themeLabels: Record<ThemePreference, () => string> = {
+      light: () => m.settings_theme_light(),
+      dark: () => m.settings_theme_dark(),
+      system: () => m.settings_theme_system(),
+    };
+    const cleanups = [
+      commandBar.register({
+        id: "account.new",
+        group: "actions",
+        label: () => m.accounts_new(),
+        run: () => {
+          createRequest.pending = "account";
+          router.go("/contas");
+        },
+      }),
+      commandBar.register({
+        id: "tag.new",
+        group: "actions",
+        label: () => m.tags_new_tag(),
+        run: () => {
+          createRequest.pending = "tag";
+          router.go("/organizar");
+        },
+      }),
+      commandBar.register({
+        id: "sync.send",
+        group: "actions",
+        label: () => m.cmd_sync_send(),
+        keywords: () => m.cmd_sync_keywords(),
+        available: () => canSendFrom(syncState()),
+        run: goSync("send"),
+      }),
+      commandBar.register({
+        id: "sync.receive",
+        group: "actions",
+        label: () => m.cmd_sync_receive(),
+        keywords: () => m.cmd_sync_keywords(),
+        available: () => canReceiveFrom(syncState()),
+        run: goSync("receive"),
+      }),
+      commandBar.register({ id: "ledger.switch", group: "actions", label: () => m.cmd_switch_ledger(), run: () => void switchLedger() }),
+      commandBar.register({ id: "go:/lancamentos", group: "screens", label: () => m.cmd_go_entries(), run: () => router.go(allEntriesPath()) }),
+      commandBar.register({
+        id: "go:/sincronizacao",
+        group: "screens",
+        label: () => m.cmd_go_sync(),
+        keywords: () => m.cmd_sync_keywords(),
+        available: () => !!syncState() && syncState() !== "off",
+        run: () => router.go("/sincronizacao"),
+      }),
+      ...THEME_PREFERENCES.map((preference) =>
+        commandBar.register({
+          id: `theme:${preference}`,
+          group: "settings",
+          label: () => m.cmd_theme({ name: themeLabels[preference]() }),
+          keywords: () => m.cmd_theme_keywords(),
+          current: () => theme.preference === preference,
+          run: () => theme.set(preference),
         }),
       ),
     ];
@@ -266,6 +371,9 @@
 {/if}
 {#if ledgerState.current}
   <CloseGuardDialog />
+{/if}
+{#if ledgerState.current}
+  <CommandBarHost />
 {/if}
 <ShortcutsDialog bind:open={helpOpen} />
 <ToastHost />

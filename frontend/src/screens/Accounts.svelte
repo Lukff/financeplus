@@ -13,6 +13,7 @@
   import { errorMessage } from "$lib/errors";
   import { importPath } from "$lib/importing";
   import { quickEntry } from "$lib/quickEntry.svelte";
+  import { createRequest } from "$lib/createRequest.svelte";
   import { reviewState } from "$lib/review.svelte";
   import { router } from "$lib/router.svelte";
   import { m } from "$lib/paraglide/messages";
@@ -30,6 +31,9 @@
   let loadError = $state("");
 
   let newOpen = $state(false);
+  $effect(() => {
+    if (createRequest.take("account")) newOpen = true;
+  });
   let editOpen = $state(false);
   let editTarget = $state<AccountView | null>(null);
   let openingOpen = $state(false);

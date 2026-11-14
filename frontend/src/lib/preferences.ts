@@ -6,6 +6,10 @@ export const PREF_THEME = "theme";
 export const PREF_CONTENT_WIDTH = "content_width";
 export const PREF_LAST_ACCOUNTS = "quick_entry.last_accounts";
 export const PREF_PAY_FROM = "pay_from.";
+export const PREF_COMMAND_RECENT = "command_bar.recent";
+export const COMMAND_BAR_MODES = ["command", "search"] as const;
+export type CommandBarMode = (typeof COMMAND_BAR_MODES)[number];
+export const MAX_COMMAND_RECENT = 8;
 
 export type EntryKindKey = "expense" | "income" | "transfer";
 export const ENTRY_KINDS: readonly EntryKindKey[] = ["expense", "income", "transfer"];
@@ -77,6 +81,23 @@ export function normalizePreference(key: string, value: string): Normalized {
     }
     return { value: JSON.stringify(out) };
   }
+  if (key === PREF_COMMAND_RECENT) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return bad;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return bad;
+    const out: Record<string, string[]> = {};
+    for (const mode of Object.keys(parsed).sort()) {
+      const ids = (parsed as Record<string, unknown>)[mode];
+      if (!(COMMAND_BAR_MODES as readonly string[]).includes(mode) || !Array.isArray(ids) || ids.length > MAX_COMMAND_RECENT) return bad;
+      if (!ids.every((id) => typeof id === "string" && id !== "" && id.length <= 200)) return bad;
+      out[mode] = ids as string[];
+    }
+    return { value: JSON.stringify(out) };
+  }
   if (PAY_FROM_KEY.test(key)) {
     const id = Number(value);
     return /^[0-9]+$/.test(value) && Number.isSafeInteger(id) && id >= 1 ? { value: String(id) } : bad;
@@ -96,4 +117,26 @@ export function planMigration(stored: Record<string, string>, legacy: Record<str
     if ("value" in result) plan[key] = result.value;
   }
   return plan;
+}
+
+/** Stored text -> the recent picks of one mode of the command bar, newest first. */
+export function parseRecent(raw: string | undefined, mode: CommandBarMode): string[] {
+  if (!raw) return [];
+  try {
+    const ids: unknown = (JSON.parse(raw) as Record<string, unknown>)?.[mode];
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string" && id !== "") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The text to store after `id` was picked in `mode`: it moves to the front, the list keeps its limit. */
+export function pushRecent(raw: string | undefined, mode: CommandBarMode, id: string): string {
+  const all: Record<string, string[]> = {};
+  for (const m of COMMAND_BAR_MODES) {
+    const ids = parseRecent(raw, m);
+    if (ids.length) all[m] = ids;
+  }
+  all[mode] = [id, ...(all[mode] ?? []).filter((x) => x !== id)].slice(0, MAX_COMMAND_RECENT);
+  return JSON.stringify(all);
 }
