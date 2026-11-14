@@ -18,13 +18,25 @@ export function parseSpec(spec: string): KeySpec {
  * Whether a keydown matches the spec. Cmd counts as Ctrl so shortcuts work on macOS.
  * Shift is only required when the spec asks for it ("ctrl+shift+l"): "?" already implies it.
  */
-export function matches(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey"> & { shiftKey?: boolean }, spec: KeySpec): boolean {
-  return (
-    (event.ctrlKey || event.metaKey) === spec.ctrl &&
-    event.altKey === spec.alt &&
-    (!spec.shift || !!event.shiftKey) &&
-    event.key.toLowerCase() === spec.key
-  );
+export function matches(event: KeyEvent, spec: KeySpec): boolean {
+  const k = pressed(event);
+  return k.ctrl === spec.ctrl && k.alt === spec.alt && (!spec.shift || !!event.shiftKey) && k.key === spec.key;
+}
+
+type KeyEvent = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey"> &
+  Partial<Pick<KeyboardEvent, "shiftKey" | "code" | "getModifierState">>;
+
+/**
+ * Ctrl, Alt and the key of a keydown. On layouts with AltGr (Ctrl+Alt on Windows), Chromium reports
+ * Ctrl+Alt+N as the character AltGr types ("ñ") without Ctrl or Alt; the physical key is used then,
+ * so Ctrl+Alt+N stays Ctrl+Alt+N whatever the layout.
+ */
+function pressed(event: KeyEvent): { ctrl: boolean; alt: boolean; key: string } {
+  const physical = /^(?:Key([A-Z])|Digit(\d))$/.exec(event.code ?? "");
+  if (physical && event.getModifierState?.("AltGraph")) {
+    return { ctrl: true, alt: true, key: (physical[1] ?? physical[2]).toLowerCase() };
+  }
+  return { ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, key: event.key.toLowerCase() };
 }
 
 const labels: Record<string, string> = { enter: "Enter", escape: "Esc", " ": "Espaço" };
@@ -52,12 +64,12 @@ const NOT_A_SHORTCUT = new Set(["control", "shift", "alt", "meta", "os", "escape
  * for letters and named keys ("shift+n", "shift+f2") and dropped for symbols it produces ("?" is
  * already Shift+/). Cmd counts as Ctrl.
  */
-export function specFromEvent(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">): string | null {
-  const key = event.key.toLowerCase();
+export function specFromEvent(event: KeyEvent): string | null {
+  const { ctrl, alt, key } = pressed(event);
   if (NOT_A_SHORTCUT.has(key) || key.includes("+")) return null;
   const parts: string[] = [];
-  if (event.ctrlKey || event.metaKey) parts.push("ctrl");
-  if (event.altKey) parts.push("alt");
+  if (ctrl) parts.push("ctrl");
+  if (alt) parts.push("alt");
   if (event.shiftKey && (/^[a-z]$/.test(key) || key.length > 1)) parts.push("shift");
   parts.push(key);
   return parts.join("+");
