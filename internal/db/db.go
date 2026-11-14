@@ -176,8 +176,10 @@ func Inspect(ctx context.Context, path string) (LedgerInfo, error) {
 }
 
 // dsn builds the connection string. The pragmas are applied to every connection in the pool.
+// Transactions begin IMMEDIATE: writes read first, and in WAL a deferred transaction that read
+// before another one committed cannot take the write lock and fails without waiting.
 func dsn(path string) string {
-	return path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	return path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 }
 
 func newProvider(conn *sql.DB) (*goose.Provider, error) {

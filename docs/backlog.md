@@ -190,51 +190,37 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   and age.
 
   **Real risks (highest leverage first):**
-  1. **One write path for the change counter (M).** Sync's "local changed" depends on every write
-     bumping `meta.change_counter` once, but begin/bump/commit is implemented five times:
-     `bookkeeping.inTx` (canonical, unexported), `budget.write`, `reportsets`, ledger rename
-     (`ledgers.go`) and `password_ops.go`. The import commit writes through `ImportWriter.Tx()`
-     with direct `db.Insert*` calls, `sync/restore.go` sets the counter with a plain `SetMeta`, and
-     `ledgers/add.go` writes meta without a bump. Action: one exported write helper used by all;
-     narrow `ImportWriter.Tx()`; a test that fails on `BeginTx` outside the helper. If some paths
-     stay outside `bookkeeping` on purpose, `AGENTS.md` says which.
-  2. **SQLite write transactions (S).** The DSN (`internal/db/db.go`) has no `_txlock=immediate`
-     and the pool is unbounded. Write helpers read and then write; in WAL a read-then-write
-     transaction that overlaps another commit fails with a busy-snapshot error that
-     `busy_timeout` does not retry, and the frontend fires parallel calls (route refreshers,
-     background `TopUp`). Action: immediate transactions (or one connection) plus a
-     concurrent-writers test. Found by reading, not reproduced.
-  3. **Sync failure ordering after the file swap (S–M).** `receive.go`: if `UpdateSync` fails after
+  1. **Sync failure ordering after the file swap (S–M).** `receive.go`: if `UpdateSync` fails after
      `ReplaceCurrent`, the call errors although the ledger was replaced, and the stored state is
      stale. `ledgers/replace.go`: `reopen()` swallows its error (session says a ledger is open,
      `DB()` says none). `receive.go` and `restore.go` ignore the `Close()` error and then delete
      the `-wal` sidecar, which can lose the counter written by Restore. Action: one targeted test
      per ordering; checkpoint or check `Close` before removing sidecars; make a failed reopen
      explicit.
-  4. **Mock ↔ Go drift (S first step, L full).** `frontend/src/mocks/` is 29 files and about 7.6k
+  2. **Mock ↔ Go drift (S first step, L full).** `frontend/src/mocks/` is 29 files and about 7.6k
      lines (4.3k on 26/10), plus mock-only ports of Go logic (`lib/businessday.ts`, `detect.ts`).
      The mocks declare their own types and import nothing from `frontend/bindings`, so
      `task check` never compares them with the Go contract; no contract test compares behaviour.
      Action: type `mocks/services.ts` against the generated bindings first; later, decide between
      a few smoke tests on the real services (import, post, sync) and accepting the drift
      explicitly.
-  5. **Migration coverage (M).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
+  3. **Migration coverage (M).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
      those are the only data rewrites today. Action: one table-driven test that builds a
      populated ledger at each old version (`MigrateUpTo`), opens it and runs `CheckIntegrity`.
-  6. **Frontend refresh after writes (M).** `quickEntry.saved` is used as a global "ledger
+  4. **Frontend refresh after writes (M).** `quickEntry.saved` is used as a global "ledger
      changed" signal; `App.svelte` repeats the route+focus refresh pair for sync, budget alerts
      and review; writes outside quick entry (batch edit, import, review) wait for a route change.
      49 empty `catch(() => {})` hide refresh failures, and a few fetch-in-effect calls in
      `Register.svelte` have no stale-response guard. Action: one ledger-changed signal bumped by
      every write, one refresh helper, failures logged.
-  7. **Large files, with a real trigger (M each).** "Extract when a story touches it" did not
+  5. **Large files, with a real trigger (M each).** "Extract when a story touches it" did not
      work: `Register.svelte` (1,218 lines, 8 dialogs) was edited in 26 commits since 26/10 and
      grew. Also `ImportFlow.svelte` (1,404), `importers/pipeline.go` (987; `Commit` about 270
      lines with six copies of one bounds loop), `bookkeeping/installments.go` (1,019),
      `reports/cashflow.go` `CashFlow` (278 lines). Action: one extraction story each for
      `Register.svelte` dialogs, `ImportFlow` steps and `Commit`, plus T1's size ratchet so they
      stop growing.
-  8. **Untested native surface (standing risk).** Folder dialogs, window-close interception,
+  6. **Untested native surface (standing risk).** Folder dialogs, window-close interception,
      single-instance, OS keyring and half-synced cloud files are not in automation; Wails stays
      pinned at alpha. Not actionable until a Wails upgrade, which stays its own task.
 

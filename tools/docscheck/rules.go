@@ -179,6 +179,24 @@ func checkNoWails(imports map[string][]string) []Issue {
 	return out
 }
 
+// writeHelper is the one Go file allowed to open a database transaction on a ledger.
+const writeHelper = "internal/db/write.go"
+
+// checkOneWritePath reports Go code outside tests that opens a transaction itself instead of
+// going through db.Write, which bumps meta.change_counter (sync reads that counter).
+func checkOneWritePath(code map[string]string) []Issue {
+	var out []Issue
+	for _, name := range sortedKeys(code) {
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || name == writeHelper {
+			continue
+		}
+		if strings.Contains(code[name], "."+"BeginTx(") {
+			out = append(out, Issue{"one-write-path", name, "BeginTx", "opens a transaction itself; use db.Write or db.WriteIf (they bump the change counter)"})
+		}
+	}
+	return out
+}
+
 var storyID = regexp.MustCompile(`\b(?:M[1-9]\d*-S[1-9]\d*|UX[1-9]\d*-S[1-9]\d*|T[1-9]\d*)\b`)
 
 // checkStoryIDs reports story or task IDs inside code comments; history belongs in docs/ and git.

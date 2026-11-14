@@ -1,0 +1,75 @@
+package db
+
+import (
+	"context"
+	"database/sql"
+	"strconv"
+	"sync"
+	"testing"
+)
+
+// Wails runs service calls concurrently, and every write reads before it writes. In WAL a
+// deferred transaction that read before another one committed cannot upgrade to a write lock and
+// fails at once (busy_timeout does not retry it), so write transactions must take the lock first.
+func TestConcurrentWritesAllCommit(t *testing.T) {
+	ctx := context.Background()
+	conn, _ := newLedger(t)
+	before := counter(t, conn)
+
+	const writers = 16
+	var wg sync.WaitGroup
+	errs := make(chan error, writers)
+	for i := range writers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs <- Write(ctx, conn, func(tx *sql.Tx) error {
+				if _, err := GetMeta(ctx, tx, MetaDisplayName); err != nil {
+					return err
+				}
+				return SetMeta(ctx, tx, MetaDisplayName, "Writer "+strconv.Itoa(i))
+			})
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("Write: %v", err)
+		}
+	}
+	if got := counter(t, conn); got != before+writers {
+		t.Fatalf("change_counter = %d, want %d", got, before+writers)
+	}
+}
+
+func TestWriteIfUnchangedDoesNotBump(t *testing.T) {
+	ctx := context.Background()
+	conn, _ := newLedger(t)
+	before := counter(t, conn)
+	err := WriteIf(ctx, conn, func(tx *sql.Tx) (bool, error) {
+		return false, SetMeta(ctx, tx, MetaDisplayName, "Not kept")
+	})
+	if err != nil {
+		t.Fatalf("WriteIf: %v", err)
+	}
+	if got := counter(t, conn); got != before {
+		t.Fatalf("change_counter = %d, want %d", got, before)
+	}
+	if name, _ := GetMeta(ctx, conn, MetaDisplayName); name == "Not kept" {
+		t.Fatal("an unchanged write was committed")
+	}
+}
+
+func counter(t *testing.T, conn *sql.DB) int64 {
+	t.Helper()
+	v, err := GetMeta(context.Background(), conn, MetaChangeCounter)
+	if err != nil {
+		t.Fatalf("GetMeta: %v", err)
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		t.Fatalf("change_counter %q: %v", v, err)
+	}
+	return n
+}

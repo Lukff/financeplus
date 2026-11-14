@@ -25,7 +25,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -103,25 +102,7 @@ func nonNil(ids []int64) []int64 {
 // write runs fn in one database transaction and bumps meta.change_counter once before commit.
 // Every write of this package goes through it. changed=false commits nothing and does not bump.
 func write(ctx context.Context, conn bookkeeping.TxBeginner, fn func(tx *sql.Tx) (changed bool, err error)) error {
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin: %w", err)
-	}
-	defer tx.Rollback()
-	changed, err := fn(tx)
-	if err != nil {
-		return err
-	}
-	if !changed {
-		return nil
-	}
-	if err := db.BumpChangeCounter(ctx, tx); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
-	}
-	return nil
+	return db.WriteIf(ctx, conn, fn)
 }
 
 func validTab(tab string) error {

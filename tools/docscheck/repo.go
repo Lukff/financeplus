@@ -227,6 +227,7 @@ func checkRepository(r repo) ([]Issue, error) {
 		return nil, err
 	}
 	issues = append(issues, checkStoryIDs(code)...)
+	issues = append(issues, checkOneWritePath(code)...)
 
 	return applyAllowlist(issues, parseAllowlist(allowlistText)), nil
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 
 	"financeplus/internal/db"
 )
@@ -105,27 +104,20 @@ func (s *Session) passwordOpLocked(ctx context.Context, id string, fn passwordFn
 		}
 		defer conn.Close()
 	}
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return Entry{}, fmt.Errorf("begin: %w", err)
-	}
-	defer tx.Rollback()
-	hash, locked, err := openPasswordHash(ctx, tx)
-	if err != nil {
-		return Entry{}, err
-	}
-	if err := fn(ctx, tx, hash, locked); err != nil {
-		return Entry{}, err
-	}
-	if err := db.BumpChangeCounter(ctx, tx); err != nil {
-		return Entry{}, err
-	}
-	_, nowLocked, err := openPasswordHash(ctx, tx)
+	var nowLocked bool
+	err = db.Write(ctx, conn, func(tx *sql.Tx) error {
+		hash, locked, err := openPasswordHash(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := fn(ctx, tx, hash, locked); err != nil {
+			return err
+		}
+		_, nowLocked, err = openPasswordHash(ctx, tx)
+		return err
+	})
 	if err != nil {
 		return Entry{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Entry{}, fmt.Errorf("commit: %w", err)
 	}
 	entry := entries[i]
 	entry.Locked = nowLocked

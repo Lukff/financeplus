@@ -56,6 +56,12 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   - **Portable SQL** in the repository layer, nothing driver-specific, so switching to
     `mattn/go-sqlite3` or `ncruces/go-sqlite3` is just the import and `sql.Open` name.
   - **WAL mode** during use; `foreign_keys(1)` pragma on open.
+  - **Write transactions** begin `IMMEDIATE` (`_txlock=immediate` in the DSN): service calls run
+    concurrently and writes read first, and in WAL a deferred transaction that read before another
+    commit fails with `SQLITE_BUSY` without waiting. Every write runs in `db.Write`/`db.WriteIf`,
+    the only place that opens a transaction (docscheck rule `one-write-path`), which bumps
+    `meta.change_counter` once. Two meta writes stay outside on purpose: sync's restore sets the
+    counter to a chosen value, and adding a ledger from the sync folder renames the copied file.
 - **Data access: hand-written SQL over `database/sql`** *(Decided)*. A `internal/db`
   package with plain functions per aggregate
   (`ListAccounts(conn)`, `InsertTransaction(tx, ...)`), accepting a small `execer`/`querier`

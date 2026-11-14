@@ -235,19 +235,11 @@ func (m *Manager) rename(ctx context.Context, id, name string, conn *sql.DB) (En
 		}
 		defer conn.Close()
 	}
-	tx, err := conn.BeginTx(ctx, nil)
+	err = db.Write(ctx, conn, func(tx *sql.Tx) error {
+		return db.SetMeta(ctx, tx, db.MetaDisplayName, name)
+	})
 	if err != nil {
-		return Entry{}, fmt.Errorf("begin: %w", err)
-	}
-	defer tx.Rollback()
-	if err := db.SetMeta(ctx, tx, db.MetaDisplayName, name); err != nil {
 		return Entry{}, err
-	}
-	if err := db.BumpChangeCounter(ctx, tx); err != nil {
-		return Entry{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Entry{}, fmt.Errorf("commit: %w", err)
 	}
 	entries[i].Name = name
 	if err := m.save(entries); err != nil {

@@ -144,6 +144,21 @@ func TestCheckNoWails(t *testing.T) {
 	}
 }
 
+func TestCheckOneWritePath(t *testing.T) {
+	begin := "tx, err := conn." + "BeginTx(ctx, nil)"
+	code := map[string]string{
+		writeHelper:                   begin,
+		"internal/db/db_test.go":      begin,
+		"frontend/src/x.ts":           begin,
+		"internal/budget/budget.go":   "return db.Write(ctx, conn, fn)",
+		"internal/ledgers/ledgers.go": begin,
+	}
+	got := checkOneWritePath(code)
+	if len(got) != 1 || got[0].File != "internal/ledgers/ledgers.go" {
+		t.Fatalf("got %v, want only internal/ledgers/ledgers.go", got)
+	}
+}
+
 func TestCheckStoryIDs(t *testing.T) {
 	// Split story IDs in test strings so TestRepository does not treat them as comment matches.
 	m2s14 := "M" + "2-S14"

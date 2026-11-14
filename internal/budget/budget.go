@@ -22,7 +22,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"sort"
 
 	"financeplus/internal/bookkeeping"
@@ -96,21 +95,7 @@ func toBudget(b db.Budget) Budget {
 }
 
 func write(ctx context.Context, conn bookkeeping.TxBeginner, fn func(tx *sql.Tx) error) error {
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin: %w", err)
-	}
-	defer tx.Rollback()
-	if err := fn(tx); err != nil {
-		return err
-	}
-	if err := db.BumpChangeCounter(ctx, tx); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
-	}
-	return nil
+	return db.Write(ctx, conn, fn)
 }
 
 // ValidMonth reports whether s is a "YYYY-MM" month.

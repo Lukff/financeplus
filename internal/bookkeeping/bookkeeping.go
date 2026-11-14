@@ -7,7 +7,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"financeplus/internal/db"
@@ -59,9 +58,7 @@ type TransactionInput struct {
 }
 
 // TxBeginner is satisfied by *sql.DB. Services pass the open ledger from the session holder.
-type TxBeginner interface {
-	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
-}
+type TxBeginner = db.TxBeginner
 
 func Amt(centavos int64) *int64 { return &centavos }
 
@@ -91,22 +88,7 @@ func PostTransaction(ctx context.Context, conn TxBeginner, in TransactionInput) 
 // inTx runs fn in one database transaction and bumps meta.change_counter before committing. Any
 // error rolls everything back.
 func inTx(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) error) error {
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin: %w", err)
-	}
-	defer tx.Rollback()
-
-	if err := fn(tx); err != nil {
-		return err
-	}
-	if err := db.BumpChangeCounter(ctx, tx); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
-	}
-	return nil
+	return db.Write(ctx, conn, fn)
 }
 
 // postInTx writes a validated transaction inside an open database transaction. in must already

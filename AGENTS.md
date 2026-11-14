@@ -57,8 +57,9 @@ either. Update the story checkboxes when a story is done; what was not verified 
   subaccounts. Classification is done **only with tags**, never accounts: there are no
   categories, no tag groups and no exclusive groups (removed in M2-S11).
 - Every transaction has **two or more splits summing to zero** (debits positive, credits
-  negative). All writes go through `internal/bookkeeping`, inside one DB transaction, which
-  validates balance and increments `meta.change_counter`.
+  negative). Transaction and split writes go through `internal/bookkeeping`, which validates
+  balance. Every ledger write runs in `db.Write` (one DB transaction that increments
+  `meta.change_counter`); a docscheck rule refuses `BeginTx` anywhere else.
 - **Money is `int64` centavos** in Go and `INTEGER` in SQL. Never floats. The frontend formats.
 - Tags live at **split level** and form **trees** (`parent_id`). A split takes any number of tags
   but **at most one per tree** (same root ancestor: parent and child, siblings or cousins of one
