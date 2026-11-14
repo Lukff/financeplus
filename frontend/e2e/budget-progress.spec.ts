@@ -45,7 +45,9 @@ test("the tab lists the monthly limits, the month's exception and their total, w
   await createBudget(page, /^Casa/, "10000");
   await createBudget(page, "Mercado", "4000");
   await createBudget(page, "Viagem", "10000");
+  await page.getByTestId("help-tip").click(); // the intro lives in the help of the page head (UX4-S5)
   await expect(page.getByText(/acompanhamento fica em Relatórios/)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("columnheader", { name: "Limite mensal" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Neste mês" })).toBeVisible();
   await expect(row(page, "Viagem").getByTestId("budget-this-month")).toHaveText("igual");

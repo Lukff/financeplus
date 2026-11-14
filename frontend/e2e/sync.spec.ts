@@ -50,7 +50,9 @@ async function expectState(page: Page, text: string | null, name = "Pessoal") {
 test("sync is off by default, has no dot and offers no Enviar", async ({ page }) => {
   await openSyncScreen(page);
   await expect(page.getByTestId("sync-off")).toBeVisible();
+  await page.getByTestId("help-tip").click();
   await expect(page.getByText(/Nada acontece até você apertar Receber ou Enviar/)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(chip(page)).toHaveCount(0);
   // Enviar is unavailable while sync is off.
   await expect(page.getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);

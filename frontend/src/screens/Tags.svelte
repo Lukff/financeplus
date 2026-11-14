@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usePageSlot } from "$lib/pageHead.svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Tag from "@lucide/svelte/icons/tag";
@@ -64,6 +65,8 @@
   }
 
   const hasChildren = (tag: TagNode | null) => (tag?.children?.length ?? 0) > 0;
+
+  usePageSlot(() => ({ primary: tagState.loaded && tagState.tree.length > 0 ? newTagButton : null, help: m.tags_intro() }));
 </script>
 
 {#snippet node(tag: TagNode, depth: number)}
@@ -91,11 +94,9 @@
   </li>
 {/snippet}
 
+{#snippet newTagButton()}<Button variant="primary" icon={Plus} onclick={() => newTag()}>{m.tags_new_tag()}</Button>{/snippet}
+
 <section class="screen">
-  <header class="fp-page-head">
-    <Button variant="primary" icon={Plus} onclick={() => newTag()}>{m.tags_new_tag()}</Button>
-  </header>
-  <p class="fp-muted intro">{m.tags_intro()}</p>
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
@@ -110,7 +111,7 @@
       </section>
     {:else}
       <div class="fp-card center">
-        <EmptyState icon={Tag} title={m.tags_empty_title()} text={m.tags_empty_text()} />
+        <EmptyState icon={Tag} title={m.tags_empty_title()} text={m.tags_empty_text()} actions={[{ label: m.tags_new_tag(), variant: "primary", onclick: () => newTag() }]} />
       </div>
     {/if}
   {/if}
@@ -149,13 +150,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-  .screen > .fp-page-head {
-    justify-content: flex-end;
-  }
-  .intro {
-    margin: 0;
-    max-width: 70ch;
   }
   .tree {
     list-style: none;

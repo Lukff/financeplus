@@ -23,8 +23,8 @@ Screens compose; components style (`docs/decisions/frontend.md`). **New** compon
 ## 1. Page head (A1–A4, E3, G2)
 
 - **PageHead** organism: one row with the title (`h1`, `text-title-2`) at the left and the actions at the
-  right, in this order from the left: secondary actions, the back button (IconButton `arrow-left`), the primary
-  action. A second line under the title is allowed for one figure (the register balance).
+  right: secondary actions, then the primary action. On inner screens a back link sits above the title
+  ("← Contas"; changed with the user on 13/11/2026 from an icon among the actions). A second line under the title is allowed for one figure (the register balance).
 - **Intro text: in a HelpTip (decided).** A `circle-help` IconButton next to the title opens a popover with
   the explanation; no intro paragraph on the page. Each tab of a screen may have its own.
 - **Primary action on an empty screen (decided):** it leaves the page head and lives only in the EmptyState;

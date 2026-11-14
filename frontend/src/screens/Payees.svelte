@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usePageSlot } from "$lib/pageHead.svelte";
   import Combine from "@lucide/svelte/icons/combine";
   import ScanText from "@lucide/svelte/icons/scan-text";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -121,13 +122,13 @@
     toasts.push({ title: m.payees_deleted({ name: payee.name }), tone: "success" });
     return true;
   }
+
+  usePageSlot(() => ({ primary: loaded && payees.length > 0 ? newPayeeButton : null, help: m.payees_intro() }));
 </script>
 
+{#snippet newPayeeButton()}<Button variant="primary" icon={Plus} onclick={newPayee}>{m.payees_new()}</Button>{/snippet}
+
 <section class="screen">
-  <header class="fp-page-head">
-    <Button variant="primary" icon={Plus} onclick={newPayee}>{m.payees_new()}</Button>
-  </header>
-  <p class="fp-muted intro">{m.payees_intro()}</p>
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
@@ -263,9 +264,6 @@
     justify-content: space-between;
     gap: var(--space-4);
     flex-wrap: wrap;
-  }
-  .screen > .fp-page-head {
-    justify-content: flex-end;
   }
   .intro {
     margin: 0;

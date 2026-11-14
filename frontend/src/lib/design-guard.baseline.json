@@ -70,7 +70,7 @@
     "raw": 0
   },
   "screens/Accounts.svelte": {
-    "styleLines": 47,
+    "styleLines": 40,
     "shared": 4,
     "raw": 6
   },
@@ -80,7 +80,7 @@
     "raw": 5
   },
   "screens/Agendados.svelte": {
-    "styleLines": 71,
+    "styleLines": 68,
     "shared": 4,
     "raw": 10
   },
@@ -110,8 +110,8 @@
     "raw": 1
   },
   "screens/Budgets.svelte": {
-    "styleLines": 100,
-    "shared": 7,
+    "styleLines": 93,
+    "shared": 6,
     "raw": 8
   },
   "screens/CloseGuardDialog.svelte": {
@@ -125,12 +125,12 @@
     "raw": 1
   },
   "screens/DevComponents.svelte": {
-    "styleLines": 37,
+    "styleLines": 36,
     "shared": 2,
     "raw": 0
   },
   "screens/Home.svelte": {
-    "styleLines": 90,
+    "styleLines": 83,
     "shared": 3,
     "raw": 1
   },
@@ -215,7 +215,7 @@
     "raw": 3
   },
   "screens/Organizar.svelte": {
-    "styleLines": 8,
+    "styleLines": 5,
     "shared": 1,
     "raw": 0
   },
@@ -235,8 +235,8 @@
     "raw": 0
   },
   "screens/Payees.svelte": {
-    "styleLines": 56,
-    "shared": 6,
+    "styleLines": 53,
+    "shared": 5,
     "raw": 2
   },
   "screens/PayStatementDialog.svelte": {
@@ -245,12 +245,12 @@
     "raw": 0
   },
   "screens/Placeholder.svelte": {
-    "styleLines": 12,
+    "styleLines": 9,
     "shared": 1,
     "raw": 0
   },
   "screens/Planejar.svelte": {
-    "styleLines": 8,
+    "styleLines": 5,
     "shared": 1,
     "raw": 0
   },
@@ -265,12 +265,12 @@
     "raw": 7
   },
   "screens/Register.svelte": {
-    "styleLines": 263,
+    "styleLines": 250,
     "shared": 4,
     "raw": 8
   },
   "screens/Reports.svelte": {
-    "styleLines": 12,
+    "styleLines": 9,
     "shared": 1,
     "raw": 0
   },
@@ -310,7 +310,7 @@
     "raw": 3
   },
   "screens/Rules.svelte": {
-    "styleLines": 98,
+    "styleLines": 82,
     "shared": 2,
     "raw": 4
   },
@@ -330,22 +330,22 @@
     "raw": 1
   },
   "screens/Settings.svelte": {
-    "styleLines": 23,
+    "styleLines": 22,
     "shared": 2,
     "raw": 0
   },
   "screens/Statements.svelte": {
-    "styleLines": 126,
+    "styleLines": 116,
     "shared": 2,
     "raw": 6
   },
   "screens/Sync.svelte": {
-    "styleLines": 41,
+    "styleLines": 40,
     "shared": 3,
     "raw": 0
   },
   "screens/SyncChoice.svelte": {
-    "styleLines": 43,
+    "styleLines": 42,
     "shared": 1,
     "raw": 1
   },
@@ -355,8 +355,8 @@
     "raw": 2
   },
   "screens/Tags.svelte": {
-    "styleLines": 46,
-    "shared": 4,
+    "styleLines": 39,
+    "shared": 3,
     "raw": 3
   },
   "screens/TransactionDetailsDialog.svelte": {

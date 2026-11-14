@@ -21,7 +21,7 @@ test("an expense shows in the register with the running balance, newest first", 
   await expect(rows.nth(2)).toContainText("950,00");
   await expect(rows.nth(3)).toContainText("1.000,00");
   await expect(page.getByText("3 lançamentos")).toBeVisible();
-  await expect(page.getByText(/Saldo/).first()).toContainText("R$ 937,50");
+  await expect(page.getByTestId("register-balance")).toContainText("R$ 937,50");
 });
 
 test("filters narrow the list by text and by amount", async ({ page }) => {
@@ -81,7 +81,7 @@ test("edit changes the entry and the balance; delete asks first and moves it bac
   await pickFromRowMenu(page, page, "Almoço longo", "Excluir o lançamento Almoço longo");
   await page.getByRole("dialog").getByRole("button", { name: "Excluir" }).click();
   await expect(registerRow(page, "Almoço longo")).toHaveCount(0);
-  await expect(page.getByText(/Saldo/).first()).toContainText("R$ 1.000,00");
+  await expect(page.getByTestId("register-balance")).toContainText("R$ 1.000,00");
 });
 
 test("a new entry from the register starts with its account", async ({ page }) => {

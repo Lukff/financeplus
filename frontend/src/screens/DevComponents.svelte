@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import Search from "@lucide/svelte/icons/search";
@@ -18,6 +19,8 @@
   import Metric from "$lib/components/Metric.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
+  import HelpTip from "$lib/components/HelpTip.svelte";
+  import Popover from "$lib/components/Popover.svelte";
   import DateInput from "$lib/components/DateInput.svelte";
   import Field from "$lib/components/Field.svelte";
   import FilterBar from "$lib/components/FilterBar.svelte";
@@ -58,7 +61,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.dev_components_title()}</h1>
+  <PageHead title={m.dev_components_title()} />
   <p class="fp-muted">{m.dev_components_text()}</p>
 
   <div class="fp-card stack">
@@ -130,6 +133,18 @@
         {#snippet action()}<Button variant="ghost" size="sm">+</Button>{/snippet}
       </SpendRow>
     </div>
+    <div data-testid="dev-page-head">
+      <PageHead title={m.nav_accounts()} help={m.dev_field_hint()} back={{ to: m.nav_home(), label: m.action_close(), onclick: () => {} }}>
+        {#snippet secondary()}
+          <Popover label={m.view_menu_panel()} triggerClass="fp-btn fp-btn--secondary">
+            {#snippet trigger()}{m.view_menu()}{/snippet}
+            <Switch label={m.nav_tags()} bind:checked={devOn} />
+          </Popover>
+        {/snippet}
+        {#snippet primary()}<Button variant="primary" icon={Plus}>{m.nav_accounts()}</Button>{/snippet}
+      </PageHead>
+      <HelpTip title={m.nav_reports()} text={m.dev_field_hint()} />
+    </div>
     <div class="fields" data-testid="dev-form-atoms">
       <DateInput label={m.dev_field_label()} bind:value={devDate} hint={m.date_input_keys()} />
       <Field label={m.nav_reports()} hint={m.dev_field_hint()}>
@@ -185,7 +200,6 @@
     flex-direction: column;
     gap: var(--space-4);
   }
-  h1,
   p {
     margin: 0;
   }

@@ -14,6 +14,7 @@
   import X from "@lucide/svelte/icons/x";
   import { m } from "$lib/paraglide/messages";
   import Button from "./Button.svelte";
+  import Popover from "./Popover.svelte";
 
   interface Props {
     label: string;
@@ -63,22 +64,17 @@
   }
 </script>
 
-<svelte:window onpointerdown={onPress} onpointerup={onRelease} onpointercancel={onRelease} />
-
 <div class="filterbar" role="group" aria-label={label} data-testid={testid}>
   <div class="row">
     {@render main()}
     {#if more}
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <details bind:this={panel} class="more" onfocusout={onLeave} onkeydown={onEscape}>
-        <summary class="fp-btn fp-btn--secondary summary" data-testid="filter-more" onclick={placePanel}>
+      <Popover label={m.filter_bar_panel()} triggerClass="fp-btn fp-btn--secondary" width="max-content" testid="filter-more">
+        {#snippet trigger()}
           <ListFilter class="fp-ico" aria-hidden="true" />
           {pills.length ? m.filter_bar_more_n({ count: String(pills.length) }) : m.filter_bar_more()}
-        </summary>
-        <div class={["fp-popover", "panel", alignEnd && "end-aligned"]} role="group" aria-label={m.filter_bar_panel()}>
-          {@render more()}
-        </div>
-      </details>
+        {/snippet}
+        {@render more()}
+      </Popover>
     {/if}
     {#if end}<div class="end">{@render end()}</div>{/if}
   </div>
@@ -118,34 +114,6 @@
   .row > :global(.grow) {
     flex: 1 1 220px;
     max-width: 360px;
-  }
-  .more {
-    position: relative;
-  }
-  .summary {
-    list-style: none;
-  }
-  .summary::-webkit-details-marker {
-    display: none;
-  }
-  .panel {
-    position: absolute;
-    z-index: var(--z-popover);
-    top: calc(100% + var(--space-1));
-    left: 0;
-    width: max-content;
-    min-width: 280px;
-    max-width: min(420px, 80vw);
-    max-height: 420px;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-3);
-  }
-  .panel.end-aligned {
-    left: auto;
-    right: 0;
   }
   .end {
     margin-left: auto;

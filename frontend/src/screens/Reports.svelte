@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import type { LucideIcon } from "@lucide/svelte";
   import Banknote from "@lucide/svelte/icons/banknote";
   import ChartColumn from "@lucide/svelte/icons/chart-column";
@@ -102,7 +103,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.reports_title()}</h1>
+  <PageHead title={m.reports_title()} />
 
   <div class="fp-tabs" role="tablist" aria-label={m.reports_tabs_label()}>
     {#each tabs as t, i (t.id)}
@@ -156,9 +157,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-  h1 {
-    margin: 0;
   }
   .body {
     display: flex;

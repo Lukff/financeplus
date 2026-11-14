@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usePageSlot } from "$lib/pageHead.svelte";
   // Planejar › Orçamento (UX3-S5): only the configuration of the limits. Each row is a limit in
   // force in the month shown: its "todo mês" amount, the month's own amount when it has an
   // exception ("R$ 500,00 só em dez/2026"), and the row menu. Tracking lives in Relatórios › Gastos
@@ -137,13 +138,13 @@
     toasts.push({ title: m.budget_deleted({ tag: tagName(row.tagId) }), tone: "success" });
     return true;
   }
+
+  usePageSlot(() => ({ primary: loaded && shown.length > 0 ? newBudget : null, help: m.budget_intro() }));
 </script>
 
+{#snippet newBudget()}<Button variant="primary" icon={Plus} onclick={create}>{m.budget_new()}</Button>{/snippet}
+
 <section class="screen">
-  <header class="fp-page-head">
-    <Button variant="primary" icon={Plus} onclick={create}>{m.budget_new()}</Button>
-  </header>
-  <p class="fp-muted intro">{m.budget_intro()}</p>
 
   <div class="monthbar" role="group" aria-label={m.budget_month_nav()}>
     <IconButton icon={ChevronLeft} label={m.budget_month_prev()} onclick={() => setMonth(shiftMonth(month, -1))} />
@@ -256,13 +257,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-  .screen > .fp-page-head {
-    justify-content: flex-end;
-  }
-  .intro {
-    margin: 0;
-    max-width: 70ch;
   }
   .monthbar {
     display: flex;

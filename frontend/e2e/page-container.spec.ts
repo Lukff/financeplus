@@ -12,7 +12,8 @@ let lastTitle = "";
 async function titleBox(page: Page) {
   const read = () =>
     page.locator("main h1").first().evaluate((el) => {
-      const r = el.getBoundingClientRect();
+      // The page head, not the h1: inner screens put a back link above the title (UX4-S5).
+      const r = (el.closest("header") ?? el).getBoundingClientRect();
       return { x: r.left, y: r.top };
     }).catch(() => ({ x: 0, y: 0 }));
   // The screen swaps on navigation: wait for a title that is attached and laid out.

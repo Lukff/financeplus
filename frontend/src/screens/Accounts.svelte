@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Eye from "@lucide/svelte/icons/eye";
+  import Popover from "$lib/components/Popover.svelte";
+  import PageHead from "$lib/components/PageHead.svelte";
   import Download from "@lucide/svelte/icons/download";
   import Plus from "@lucide/svelte/icons/plus";
   import Wallet from "@lucide/svelte/icons/wallet";
@@ -115,15 +118,21 @@
 </script>
 
 <section class="screen">
-  <header class="fp-page-head">
-    <h1 class="text-title-2 fp-page-title">{m.accounts_title()}</h1>
-    <div class="fp-row tools">
-      <Switch label={m.accounts_show_hidden()} bind:checked={showHidden} />
-      <Switch label={m.accounts_advanced()} bind:checked={advanced} />
+  <PageHead title={m.accounts_title()}>
+    {#snippet secondary()}
+      <Popover label={m.view_menu_panel()} triggerClass="fp-btn fp-btn--secondary" testid="accounts-view">
+        {#snippet trigger()}<Eye class="fp-ico" aria-hidden="true" />{m.view_menu()}{/snippet}
+        <Switch label={m.accounts_show_hidden()} bind:checked={showHidden} />
+        <Switch label={m.accounts_advanced()} bind:checked={advanced} />
+      </Popover>
       <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath())}>{m.imp_action()}</Button>
-      <Button variant="primary" icon={Plus} onclick={() => (newOpen = true)}>{m.accounts_new()}</Button>
-    </div>
-  </header>
+    {/snippet}
+    {#snippet primary()}
+      {#if !accountState.loaded || hasAccounts}
+        <Button variant="primary" icon={Plus} onclick={() => (newOpen = true)}>{m.accounts_new()}</Button>
+      {/if}
+    {/snippet}
+  </PageHead>
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
@@ -186,13 +195,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-  h1 {
-    margin: 0;
-  }
-  .tools {
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-4);
   }
   .cards {
     display: grid;

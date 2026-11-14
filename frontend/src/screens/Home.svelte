@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
@@ -64,7 +65,13 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.nav_home()}</h1>
+  <PageHead title={m.nav_home()}>
+    {#snippet secondary()}
+      {#if summary && !hasNoAccounts(summary)}
+        <Button variant="secondary" icon={SlidersHorizontal} onclick={() => (customizeOpen = true)}>{m.home_dash_customize()}</Button>
+      {/if}
+    {/snippet}
+  </PageHead>
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.home_load_failed()} {loadError}</p>
@@ -166,9 +173,6 @@
     </div>
 
     <section class="dash" aria-label={m.home_dash_section()} data-testid="home-dashboard">
-      <div class="dash-head">
-        <Button variant="secondary" size="sm" icon={SlidersHorizontal} onclick={() => (customizeOpen = true)}>{m.home_dash_customize()}</Button>
-      </div>
       {#if layout.length > 0}
         <div class="dash-grid">
           {#each layout as id (id)}
@@ -213,17 +217,10 @@
     flex-direction: column;
     gap: var(--space-6);
   }
-  h1 {
-    margin: 0;
-  }
   .dash {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-  .dash-head {
-    display: flex;
-    justify-content: flex-end;
   }
   .dash-grid {
     display: grid;

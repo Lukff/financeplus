@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pageSlot } from "$lib/pageHead.svelte";
+  import PageHead from "$lib/components/PageHead.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { m } from "$lib/paraglide/messages";
   import { quickEntry } from "$lib/quickEntry.svelte";
@@ -53,10 +55,7 @@
 </script>
 
 <section class="screen">
-  <header class="fp-page-head">
-    <h1 class="text-title-2 fp-page-title">{m.imp_title()}</h1>
-    <IconButton icon={ArrowLeft} label={m.imp_back({ screen: originName })} onclick={() => router.go(origin)} />
-  </header>
+  <PageHead title={m.imp_title()} help={pageSlot.help} primary={pageSlot.primary} back={{ to: originName, label: m.imp_back({ screen: originName }), onclick: () => router.go(origin) }} />
 
   <div class="fp-tabs" role="tablist" aria-label={m.imp_tabs_label()}>
     {#each tabs as t (t.id)}

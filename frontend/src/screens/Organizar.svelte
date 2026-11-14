@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pageSlot } from "$lib/pageHead.svelte";
+  import PageHead from "$lib/components/PageHead.svelte";
   import PageTabs from "$lib/components/PageTabs.svelte";
   import { m } from "$lib/paraglide/messages";
   import { router } from "$lib/router.svelte";
@@ -23,7 +25,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.nav_organize()}</h1>
+  <PageHead title={m.nav_organize()} help={pageSlot.help} primary={pageSlot.primary} />
   <PageTabs {tabs} current={tab} label={m.org_tabs_label()} id="org" />
 
   <div role="tabpanel" id="org-panel" aria-labelledby="org-tab-{tab}">
@@ -42,8 +44,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-  h1 {
-    margin: 0;
   }
 </style>

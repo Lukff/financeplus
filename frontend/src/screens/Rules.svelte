@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usePageSlot } from "$lib/pageHead.svelte";
   import { tick } from "svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
@@ -183,22 +184,22 @@
     };
     return (r.problems ?? []).map((p) => label[p]?.() ?? p).join(", ");
   }
+
+  usePageSlot(() => ({ primary: loaded && rules.length > 0 ? ruleActions : null, help: m.rules_intro() }));
 </script>
 
+{#snippet ruleActions()}
+  <Button icon={Wand} variant="secondary" onclick={() => (applyOpen = true)}>{m.rules_apply()}</Button>
+  <Button icon={Plus} variant="primary" onclick={newRule}>{m.rules_new()}</Button>
+{/snippet}
+
 <div class="rules">
-  <header>
-    <p class="fp-muted intro">{m.rules_intro()}</p>
-    <span class="tools">
-      <Button icon={Wand} variant="secondary" disabled={rules.length === 0} onclick={() => (applyOpen = true)}>{m.rules_apply()}</Button>
-      <Button icon={Plus} variant="primary" onclick={newRule}>{m.rules_new()}</Button>
-    </span>
-  </header>
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if loaded && rules.length === 0}
     <div class="fp-card center">
-      <EmptyState icon={ListChecks} tone="neutral" title={m.rules_empty_title()} text={m.rules_empty_text()} actions={[{ label: m.rules_new(), onclick: newRule }]} />
+      <EmptyState icon={ListChecks} title={m.rules_empty_title()} text={m.rules_empty_text()} actions={[{ label: m.rules_new(), variant: "primary", onclick: newRule }]} />
     </div>
   {:else if rules.length > 0}
     <p class="fp-hint hint">{m.rules_reorder_hint()}</p>
@@ -259,22 +260,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
-  header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-  }
-  .intro {
-    margin: 0;
-    max-width: 70ch;
-  }
-  .tools {
-    display: flex;
-    gap: var(--space-2);
-    flex-wrap: wrap;
   }
   .hint {
     margin: 0;

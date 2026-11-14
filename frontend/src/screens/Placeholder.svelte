@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import { m } from "$lib/paraglide/messages";
   import type { Route } from "$lib/routes";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -7,7 +8,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{route.label()}</h1>
+  <PageHead title={route.label()} />
   <div class="fp-card body">
     <EmptyState icon={route.icon} title={m.placeholder_title()} text={m.placeholder_text()} />
   </div>
@@ -18,9 +19,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-  }
-  h1 {
-    margin: 0;
   }
   .body {
     display: flex;

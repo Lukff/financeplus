@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import { SyncService } from "$bindings";
   import type { SyncChoice } from "$bindings";
   import { errorMessage, payloadOf } from "$lib/errors";
@@ -77,7 +78,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.sync_choice_title()}</h1>
+  <PageHead title={m.sync_choice_title()} />
 
   {#if info}
     <div class="fp-card block">
@@ -140,7 +141,6 @@
     flex-direction: column;
     gap: var(--space-6);
   }
-  h1,
   h2,
   p,
   dl,

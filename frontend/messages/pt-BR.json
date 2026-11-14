@@ -2116,5 +2116,8 @@
   "filter_bar_remove": "Tirar o filtro {label}",
   "filter_bar_panel": "Mais filtros",
   "filter_bar_active": "Filtros ligados",
-  "register_filters_label": "Filtros do extrato"
+  "register_filters_label": "Filtros do extrato",
+  "help_tip_label": "Sobre {title}",
+  "view_menu": "Exibir",
+  "view_menu_panel": "Opções de exibição"
 }

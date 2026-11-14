@@ -43,7 +43,9 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
 
   // Advanced mode (ui-fixes): every row stays on one line, the edit button included.
   await goTo(page, "Contas");
+  await page.getByTestId("accounts-view").click(); // view options live in "Exibir" (UX4-S5)
   await page.getByLabel("Modo avançado").check();
+  await page.keyboard.press("Escape");
   await expect(page.getByText("Patrimônio líquido")).toBeVisible();
   const rows = await page.locator("li.fp-acc").evaluateAll((els) =>
     els.map((el) => {

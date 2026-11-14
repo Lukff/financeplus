@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import { m } from "$lib/paraglide/messages";
   import { theme } from "$lib/theme.svelte";
   import { THEME_PREFERENCES, type ThemePreference } from "$lib/theme";
@@ -20,7 +21,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.nav_settings()}</h1>
+  <PageHead title={m.nav_settings()} />
 
   <div class="fp-card block">
     <div class="head">
@@ -67,7 +68,6 @@
     flex-direction: column;
     gap: var(--space-6);
   }
-  h1,
   h2,
   p {
     margin: 0;

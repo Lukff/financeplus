@@ -76,6 +76,12 @@
   in the row, the rest in a "Filtros" panel whose active filters show as pills with ×, and "Limpar filtros".
   A few short options are a `Segment` as wide as its buttons; many options that each need a word, an
   `OptionGrid`.
+- **Page head** *(Decided 13/11/2026, UX4-S5)*: every screen starts with `PageHead`: the title at the left on
+  one line, a back link above it on inner screens ("← Contas"), and at the right the secondary actions and the
+  primary action, wrapping right aligned. A
+  page or tab explanation is a `HelpTip` next to the title, never an intro paragraph. On an empty screen the
+  primary action is only in the EmptyState. View options sit in an "Exibir" popover. A tab of a tabbed screen
+  hands its primary action and help to the screen's head through `usePageSlot`.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
   devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
   together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's

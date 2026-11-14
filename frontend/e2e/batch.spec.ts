@@ -129,7 +129,7 @@ test("batch tagging adds tags to all selected rows and clears the selection", as
   for (let i = 0; i < 3; i++) await expect(rows.nth(i)).toContainText("Casa");
   // The untouched rows keep their text and stay untagged; balances do not change.
   await expect(registerRow(page, "Café")).toContainText("Sem tags");
-  await expect(page.getByText(/Saldo/).first()).toContainText("R$ 699,50");
+  await expect(page.getByTestId("register-balance")).toContainText("R$ 699,50");
 });
 
 test("batch delete shows the count and total, then removes the rows and recalculates the balance", async ({ page }) => {
@@ -154,7 +154,7 @@ test("batch delete shows the count and total, then removes the rows and recalcul
   await expect(registerRow(page, "Padaria")).toHaveCount(0);
   await expect(registerRow(page, "Uber")).toHaveCount(0);
   await expect(page.getByText("4 lançamentos")).toBeVisible();
-  await expect(page.getByText(/Saldo/).first()).toContainText("R$ 737,50");
+  await expect(page.getByTestId("register-balance")).toContainText("R$ 737,50");
   await expect(bar(page)).toBeHidden();
 });
 

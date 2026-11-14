@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import DateInput from "$lib/components/DateInput.svelte";
@@ -630,29 +631,20 @@
 </script>
 
 <section class="screen">
-  <header class="fp-page-head">
-    <div class="title">
-      <div>
-        <h1 class="text-title-2 fp-page-title">{account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
-        {#if account}
-          {#if owes}
-            <span class="fp-muted">{m.register_owe_now()} <Amount class="text-amount-lg" value={account.balance} data-testid="register-owe-now" /></span>
-          {:else}
-            <span class="fp-muted">{m.register_balance()} <Amount class="text-amount-lg" value={account.balance} data-testid="register-balance" /></span>
-          {/if}
-          {#if adjustable && hasOpening === false}
-            <!-- Inline, next to the balance: a quiet hint that costs the list no room. -->
-            <span class="fp-muted" data-testid="opening-hint">
-              · {m.opening_register_hint()}
-              <button type="button" class="hintlink" onclick={() => (openingOpen = true)}>{m.opening_register_hint_action()}</button>
-            </span>
-          {/if}
+  <PageHead title={account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()} back={{ to: m.nav_accounts(), label: m.register_back(), onclick: () => router.go("/contas") }}>
+    {#snippet sub()}
+      {#if account}
+        <span class="fp-muted">{owes ? m.register_owe_now() : m.register_balance()}</span>
+        <Amount class="text-title-3" value={account.balance} data-testid={owes ? "register-owe-now" : "register-balance"} />
+        {#if adjustable && hasOpening === false}
+          <span class="fp-muted" data-testid="opening-hint">
+            · {m.opening_register_hint()}
+            <button type="button" class="hintlink" onclick={() => (openingOpen = true)}>{m.opening_register_hint_action()}</button>
+          </span>
         {/if}
-      </div>
-    </div>
-    <span class="head-actions">
-      <!-- At the end of the title row, so the title keeps the same origin as on every screen. -->
-      <IconButton icon={ArrowLeft} label={m.register_back()} onclick={() => router.go("/contas")} />
+      {/if}
+    {/snippet}
+    {#snippet secondary()}
       {#if account}
         {#if account.subtype === "credit_card"}
           <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}>{m.cards_open_faturas()}</Button>
@@ -664,10 +656,12 @@
           <Button variant="secondary" icon={CircleCheck} onclick={() => (reconcileOpen = true)}>{m.reconcile_open()}</Button>
         {/if}
         <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath(accountId))}>{m.imp_action()}</Button>
-        <Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>
       {/if}
-    </span>
-  </header>
+    {/snippet}
+    {#snippet primary()}
+      {#if account}<Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>{/if}
+    {/snippet}
+  </PageHead>
 
   {#if unknownAccount}
     <p class="fp-hint fp-hint--error" role="alert">{m.register_not_found()}</p>
@@ -994,11 +988,6 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  .head-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
   .state {
     display: flex;
     justify-content: center;
@@ -1013,14 +1002,6 @@
     min-height: 540px;
     /* The columns adapt to the room the screen has (it depends on the sidebar form), not to the window. */
     container: register / inline-size;
-  }
-  .title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-  h1 {
-    margin: 0;
   }
   .panel-pair {
     display: grid;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -266,17 +267,13 @@
 {/snippet}
 
 <section class="screen">
-  <header class="fp-page-head">
-    <div class="title">
-      <h1 class="text-title-2 fp-page-title">{account ? m.cards_title({ name: displayName(account) }) : m.nav_accounts()}</h1>
-    </div>
-    <span class="head-actions">
-      <IconButton icon={ArrowLeft} label={m.register_back()} onclick={() => router.go(registerPath(accountId))} />
+  <PageHead title={account ? m.cards_title({ name: displayName(account) }) : m.nav_accounts()} back={{ to: account ? displayName(account) : m.nav_accounts(), label: m.imp_back({ screen: account ? displayName(account) : m.nav_accounts() }), onclick: () => router.go(registerPath(accountId)) }}>
+    {#snippet secondary()}
       {#if view}
         <Button variant="secondary" icon={Settings2} onclick={() => (daysOpen = true)}>{m.cards_edit_days_title()}</Button>
       {/if}
-    </span>
-  </header>
+    {/snippet}
+  </PageHead>
 
   {#if error}
     <p class="fp-hint fp-hint--error" role="alert">{error}</p>
@@ -326,16 +323,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-  .head-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
   }
   .lists {
     display: flex;

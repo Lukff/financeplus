@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usePageSlot } from "$lib/pageHead.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import type { BadgeTone } from "$lib/atoms";
   import Amount from "$lib/components/Amount.svelte";
@@ -700,13 +701,14 @@
   });
 
   const periodText = (from: string, to: string) => (from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "");
+
+  usePageSlot(() => ({ help: step === "pick" ? m.imp_intro() : null }));
 </script>
 
 <!-- The window-level drop listener (so the webview never opens the file) lives in App.svelte. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="flow" {ondragover} {ondragleave} {ondrop}>
   {#if step === "pick"}
-    <p class="fp-muted intro">{m.imp_intro()}</p>
     <div class={["fp-card drop", dragging && "dragging"]} role="region" aria-label={m.imp_drop_zone_label()} data-testid="dropzone">
       {#if reading}
         <p class="fp-muted" role="status">{m.imp_reading()}</p>

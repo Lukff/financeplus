@@ -215,19 +215,30 @@ records the rule in `docs/decisions/frontend.md`; and updates the affected E2E. 
 - [x] The new account dialog's amount field lines up with Nome (D6).
 
 Done 13/11/2026. Guard baseline: 3,454 `<style>` lines in screens (from 3,533), 292 raw values (from 302).
-Not changed in this wave: the quick entry segment (its own pattern in the Pomar) and the Pomar cards of the new
-components, which go with UX4-S5 together with Page.
+Not changed in this wave: the quick entry segment (its own pattern in the Pomar). The Pomar cards went with
+UX4-S5.
 
 ### UX4-S5: Page head
 
-- [ ] `PageHead` organism: title at the left (one line, "…" with the full text in `title`), then secondary
-  actions, back and primary action at the right; an optional second line for one figure (register balance).
-- [ ] `HelpTip` atom: a `circle-help` IconButton next to the title opening a popover; every page or tab intro
-  paragraph moves into it.
-- [ ] On an empty screen the primary action lives only in the EmptyState; with data it is in the page head.
-- [ ] Contas view options become an "Exibir" menu in the page head; Início "Personalizar" moves to the page
-  head.
-- [ ] Every screen uses it; no screen re-declares `.head` or builds `fp-page-head` by hand.
+- [x] `PageHead` organism: a back link above the title on inner screens ("← Contas", decided with the user
+  on 13/11/2026 instead of an icon among the actions), the title at the left (one line, "…" with the full
+  text in `title`), then secondary actions and the primary action at the right (they wrap to a second line, right aligned, when they do not
+  fit); an optional second line for one figure: the register balance, now one line with its label at the
+  size of a section title (it was a 30 px amount next to a small label).
+- [x] `HelpTip` atom: a `circle-help` button next to the title opening a popover; the intros of Orçamento,
+  Tags, Favorecidos, Regras, Importar and Sincronização moved into it. Tabbed screens (Planejar, Organizar,
+  Importar) get the tab's primary action and help through a page slot (`lib/pageHead.svelte.ts`).
+- [x] On an empty screen the primary action lives only in the EmptyState (Contas, Contas fixas, Orçamento,
+  Tags, Favorecidos, Regras); with data it is in the page head. Tags and Regras gained the action in their
+  empty state.
+- [x] Contas view options moved to an "Exibir" popover in the page head; Início "Personalizar" moved to the
+  page head. `Popover` (the crash-safe panel of the filter bar) is shared by FilterBar, HelpTip and Exibir.
+- [x] Every screen uses it; no screen builds `fp-page-head` by hand.
+
+Done 13/11/2026, with the Pomar cards of UX4-S4 and UX4-S5 (FilterBar, OptionGrid, HelpTip; Page, TextField
+and densidade rules). Guard baseline: 3,364 `<style>` lines in screens, 114 shared-name re-declarations.
+Seen at 960 px: the register keeps four secondary actions, so its action row takes two lines; whether some go
+to a "⋯" menu is left for UX4-S7.
 
 ### UX4-S6: Tables and rows
 

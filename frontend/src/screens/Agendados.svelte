@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { usePageSlot } from "$lib/pageHead.svelte";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import Pause from "@lucide/svelte/icons/pause";
@@ -117,6 +118,8 @@
   }
   const overdueDue = $derived(due.filter((d) => d.overdue));
   const nextDue = $derived(due.filter((d) => !d.overdue));
+
+  usePageSlot(() => ({ primary: loaded && schedules.length > 0 ? newSchedule : null }));
 </script>
 
 {#snippet dueRow(d: (typeof due)[number])}
@@ -142,10 +145,9 @@
   </ListRow>
 {/snippet}
 
+{#snippet newSchedule()}<Button variant="primary" icon={Plus} onclick={startNew}>{m.sched_new()}</Button>{/snippet}
+
 <section class="screen">
-  <header class="fp-page-head">
-    <Button variant="primary" icon={Plus} onclick={startNew}>{m.sched_new()}</Button>
-  </header>
 
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 
@@ -261,9 +263,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-  }
-  header {
-    justify-content: flex-end;
   }
   .block h2 {
     margin: 0;

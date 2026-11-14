@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHead from "$lib/components/PageHead.svelte";
   import { FileService, SyncService } from "$bindings";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatTimestampDateTime } from "$lib/format";
@@ -148,11 +149,7 @@
 </script>
 
 <section class="screen">
-  <h1 class="text-title-2 fp-page-title">{m.sync_title()}</h1>
-
-  <div class="fp-card block">
-    <p>{m.sync_intro()}</p>
-  </div>
+  <PageHead title={m.sync_title()} help={m.sync_intro()} />
 
   {#if !on || !status}
     <div class="fp-card block" data-testid="sync-off">
@@ -256,7 +253,6 @@
     flex-direction: column;
     gap: var(--space-6);
   }
-  h1,
   h2,
   p,
   dl,
