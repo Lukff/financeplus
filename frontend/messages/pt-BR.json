@@ -1729,6 +1729,7 @@
   "dev_tag_leisure": "Lazer",
   "dev_tag_health": "Saúde",
   "dev_threshold_label": "Limite do cheque especial",
+  "dev_mark_label": "Ponto mais baixo",
   "reports_title": "Relatórios",
   "reports_tabs_label": "Tipos de relatório",
   "reports_tab_spending": "Gastos",

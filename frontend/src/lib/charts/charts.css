@@ -101,6 +101,17 @@
   font-weight: 700;
 }
 
+/* Marked point (lowest balance): the dot and its short label */
+.fp-chart .fp-mark {
+  fill: var(--negative);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.fp-chart .fp-mark-label {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
 /* Tooltip */
 .lc-tooltip-container,
 .lc-tooltip-root,

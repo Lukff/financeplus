@@ -81,6 +81,7 @@
       series={balanceSeries}
       area
       threshold={{ value: -50000, label: m.dev_threshold_label() }}
+      mark={{ key: monthKeys[5], label: m.dev_mark_label() }}
       ariaLabel={m.dev_chart_line_title()}
       onselect={(s) => (picked = s.key)}
     />

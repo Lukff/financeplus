@@ -16,6 +16,8 @@
     step?: boolean;
     /** A horizontal reference line, in centavos, with its text label. */
     threshold?: { value: number; label: string };
+    /** Marks one category on the first series with a dot and a short label (the chart's lowest point, say). */
+    mark?: { key: string; label: string };
     onselect?: (selection: ChartSelection) => void;
     format?: (centavos: number) => string;
     ariaLabel: string;
@@ -24,12 +26,13 @@
     zeroBased?: boolean;
   }
 
-  let { categories, series, area = false, step = false, threshold, onselect, format = (c) => formatBRL(c), ariaLabel, height = 260, zeroBased = true }: Props = $props();
+  let { categories, series, area = false, step = false, threshold, mark, onselect, format = (c) => formatBRL(c), ariaLabel, height = 260, zeroBased = true }: Props = $props();
 
   const rows = $derived(plotRows(categories, series));
   const lcSeries = $derived(series.map((s) => ({ key: s.key, label: s.label, color: s.color })));
-  const annotations = $derived(
-    threshold
+  const markRow = $derived(mark ? rows.find((r) => r.key === mark.key) : undefined);
+  const annotations = $derived([
+    ...(threshold
       ? [
           {
             type: "line" as const,
@@ -39,8 +42,21 @@
             props: { line: { class: "fp-threshold" }, label: { class: "fp-threshold-label" } },
           },
         ]
-      : [],
-  );
+      : []),
+    ...(mark && markRow && series[0]
+      ? [
+          {
+            type: "point" as const,
+            x: markRow.label,
+            y: Number(markRow[series[0].key]),
+            r: 5,
+            label: mark.label,
+            labelPlacement: "left" as const,
+            props: { circle: { class: "fp-mark" }, label: { class: "fp-mark-label" } },
+          },
+        ]
+      : []),
+  ]);
   // Without a visible series the threshold would stretch the scale alone; keep it inside the domain.
   const yDomain = $derived.by(() => {
     const values = rows.flatMap((r) => series.map((s) => Number(r[s.key])));

@@ -96,6 +96,8 @@ test("a rent bigger than the balance warns, shows the lowest point and the event
   // Six monthly rents out of R$ 1.000,00: the lowest point is the last day.
   await expect(page.getByTestId("cashflow-lowest")).toHaveText(/−R\$\s8\.000,00/);
   await expect(panel(page).locator(".lc-root-container").first()).toBeAttached();
+  await expect(panel(page).locator(".fp-chart .fp-mark")).toHaveCount(1);
+  await expect(panel(page).locator(".fp-chart .fp-mark-label")).toHaveText("Ponto mais baixo");
 
   const rows = page.getByTestId("cashflow-event");
   await expect(rows.first()).toContainText("Aluguel");

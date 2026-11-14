@@ -96,6 +96,12 @@
 
   const series: ChartSeries[] = [{ key: "balance", label: m.reports_cashflow_series(), color: tagColor(1) }];
   const categories = $derived(result ? cashFlowCategories(result.points, result.today, m.reports_cashflow_today()) : []);
+  const lowestMark = $derived.by(() => {
+    if (!result) return undefined;
+    const { date, balance } = result.lowest;
+    const index = result.points.findIndex((p) => p.date === date && p.balance === balance);
+    return index < 0 ? undefined : { key: categories[index]?.key ?? "", label: m.reports_cashflow_lowest() };
+  });
   const table = $derived(columnsTable(categories, series, { categoryLabel: m.reports_cashflow_col_date() }));
   const empty = $derived(!!result && result.events.length === 0 && result.pending.length === 0);
   const needPayer = $derived(result ? cardsNeedingPayer(result.cards, payers) : []);
@@ -238,7 +244,10 @@
       emptyTitle={m.reports_cashflow_empty_title()}
       emptyText={m.reports_cashflow_empty_text()}
     >
-      <LineChart {categories} {series} step threshold={{ value: 0, label: m.reports_cashflow_zero() }} ariaLabel={m.reports_cashflow_card_title()} />
+      <LineChart {categories} {series} step
+        threshold={{ value: 0, label: m.reports_cashflow_zero() }}
+        mark={lowestMark}
+        ariaLabel={m.reports_cashflow_card_title()} />
     </ChartCard>
 
     {#each replaced as s (`${s.cardAccountId}-${s.month}`)}
