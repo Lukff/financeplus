@@ -260,3 +260,11 @@ func TransactionScheduleName(ctx context.Context, q Querier, id int64) (int64, s
 	}
 	return sid, name, nil
 }
+
+// SetTransactionDescription rewrites only the description of a transaction.
+func SetTransactionDescription(ctx context.Context, e Execer, id int64, description string) error {
+	if _, err := e.ExecContext(ctx, `UPDATE transactions SET description = ? WHERE id = ?`, description, id); err != nil {
+		return fmt.Errorf("set description %d: %w", id, err)
+	}
+	return nil
+}

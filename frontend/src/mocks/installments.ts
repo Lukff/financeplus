@@ -1,5 +1,5 @@
 import { closing as cardClosing, period as cardPeriod, statementOf } from "../lib/cards";
-import { installmentDates, MAX_INSTALLMENTS, MIN_INSTALLMENTS, splitTotal } from "../lib/installments";
+import { installmentDates, installmentDescription, MAX_INSTALLMENTS, MIN_INSTALLMENTS, refreshedDescription, splitTotal } from "../lib/installments";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
 
 interface Plan {
@@ -97,9 +97,14 @@ export function createInstallmentBackend(d: InstallmentDeps) {
   }
   const amountOf = (t: MockTx, cardId: number) => -cardSplit(t, cardId).raw;
 
+  /** After a renumbering or a resize: generated descriptions follow the plan's numbers (Go: refreshInstallmentDescriptions). */
+  function refreshDescriptions(plan: Plan) {
+    for (const t of installments(plan.id)) t.description = refreshedDescription(t.description, plan.description, t.planNo!, plan.count);
+  }
+
   function build(plan: Plan, no: number, date: string, amount: number, expense: number, forecast: boolean): MockTx {
     const tx: MockTx = {
-      id: d.newTxId(), date, time: "", description: `${plan.description} - Parcela ${no}/${plan.count}`, notes: "",
+      id: d.newTxId(), date, time: "", description: installmentDescription(plan.description, no, plan.count), notes: "",
       payeeId: plan.payeeId, planId: plan.id, planNo: no,
       splits: [d.mkSplit(expense, amount, plan.tagIds), d.mkSplit(plan.cardId, -amount)],
     };
@@ -240,6 +245,7 @@ export function createInstallmentBackend(d: InstallmentDeps) {
         splitTotal(remaining, open.length).forEach((amount, i) => build(plan, open[i], dates[open[i] - 1], amount, expense, true));
       }
     }
+    refreshDescriptions(plan);
     return plan.id;
   }
 
@@ -336,6 +342,7 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       plan.ended = false;
       const dates = installmentDates(calendar(plan.cardId), plan.purchaseDate, count);
       if (open.length) splitTotal(remaining, open.length).forEach((amount, i) => build(plan, open[i], dates[open[i] - 1], amount, expense, true));
+      refreshDescriptions(plan);
       return ok(undefined);
     },
 
@@ -389,6 +396,7 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       left.forEach((x, i) => (x.planNo = i + 1));
       plan.count = left.length;
       plan.total = left.reduce((s, x) => s + amountOf(x, plan.cardId), 0);
+      refreshDescriptions(plan);
       return ok(plan.id);
     },
   };

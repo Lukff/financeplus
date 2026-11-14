@@ -59,6 +59,13 @@
   numbers and count come from consistent markers in the descriptions, else the lines are numbered by
   date; missing installments can be created as forecasts. **Detach** takes one transaction out and
   renumbers the rest by date. Changing the card's closing or due day moves the forecast dates.
+- **Generated descriptions follow the plan** *(T7, 14/11/2026)*: after an operation that renumbers or resizes a
+  plan (detach, resize, group), every installment whose description still has the generated form
+  "<plan description> - Parcela n/N" (any numbers, so a stale one is fixed too) is rewritten with its current
+  number and count, in the same DB transaction. Any other text (edited by the user, the bank's own wording of
+  an imported installment) is never touched. Cancel, edit and anticipate do not renumber, so they leave the
+  text alone. No migration rewrites old data. The rule is `isGeneratedDescription` in Go and
+  `refreshedDescription` in `frontend/src/lib/installments.ts` for the mocks.
 - One parser for the marker, `internal/installment`; it never reads a bare "3/10" without the word.
 
 ### Scheduled transactions as built *(M4-S6)*

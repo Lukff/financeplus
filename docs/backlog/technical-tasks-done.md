@@ -144,6 +144,77 @@
     an income, the source otherwise) with `?agendamento=<id>`, shown as a note with "Mostrar tudo" like the
     installment plan filter.
 
+- **T7: Renumbering the installments of a plan leaves their descriptions stale (found 28/10/2026;
+  detailed 28/10/2026; done 14/11/2026).** Installment transactions are named "<name> - Parcela n/N" when a plan
+  writes them, but a later change to the plan only updates `installment_no` and `count`: taking an
+  installment out of a purchase ("Tirar da compra") renumbers the rest by date, and resizing changes
+  N, while the description keeps the old text. Seen in the user's ledger: a plan of 2 installments
+  whose remaining one is number 2 but is still called "Cadeira - Parcela 3/3". It misleads the
+  reader and the next statement (which says "Parcela 2/2") seems not to match what the register
+  says; matching itself uses the plan's number and count, so it still works. Wanted: every change
+  that renumbers or resizes a plan also rewrites the marker of the descriptions it generated
+  ("Parcela n/N"), for the forecast and the posted installments alike, and only when the description
+  still has that generated form (a name the user edited is left alone). To decide when detailing:
+  what to do with an imported installment whose description is the bank's text (it is kept as the
+  bank wrote it), whether "Mudar quantidade ou total" counts, and a Go test per operation (detach,
+  resize, group, cancel the rest) plus the mock port.
+
+  **Decisions (confirmed 14/11/2026, with one change below):**
+  - **One helper, one rule.** `planWriter.post` builds `"<plan.description> - Parcela n/N"`
+    (`internal/bookkeeping/installments.go`). Add the inverse in the same place:
+    `refreshInstallmentDescriptions(ctx, tx, plan)` reloads the plan's installments (forecast and
+    posted) and, for each, rewrites the description **only if it equals the generated form for the
+    number and count it had before the change** (`"<plan.description> - Parcela <old no>/<old
+    count>"`); then writes the new form. Any other text (a name the user edited, the bank's own
+    text of an imported installment, a description that carries a different base name) is left
+    untouched. Because the comparison is against the old values, the helper takes the old
+    `(no, count)` pairs captured before the renumbering, not a regex over the new text.
+  - **Operations that call it** (each already runs in one DB transaction and bumps
+    `change_counter` once, so the rewrite joins that same transaction): `DetachInstallment`
+    ("Tirar da compra", renumbers the rest by date), `ResizeInstallmentPlan` ("Mudar quantidade ou
+    total": yes, N changes, so it counts), `CancelRemainingInstallments` (the plan's count shrinks
+    to what is left), `GroupAsInstallments` (when lines join an existing plan or are numbered by
+    date), `EditInstallments` and `AnticipateInstallments` (check each: call the helper only if
+    it changes numbers or the count).
+  - **Imported installments:** an installment promoted from a statement keeps the bank's text as
+    its description (it no longer matches the generated form, so the rule above leaves it alone).
+    The badge in the register already shows the plan's `n/N` from the columns, so the marker
+    never disagrees with the badge; only the text can differ from the number, and that is the
+    bank's wording, kept on purpose.
+  - **Payee and base name:** the plan's `description` is the base; if the plan itself is renamed
+    elsewhere, that is a different operation (not in scope).
+  - **Existing data:** a one-off repair for ledgers already carrying stale descriptions (the user's
+    "Cadeira - Parcela 3/3" case) is not a migration; it is fixed by hand with the details panel,
+    or by a "Corrigir descrições" action on the plan dialog only if the user asks. Do not add a
+    migration that rewrites descriptions.
+  - **Matching is unaffected:** it uses `installment_no` and `count`, not the text. A Go test pins
+    that matching still works after a rewrite.
+
+  **Acceptance criteria:**
+  - [x] After detaching installment 2 of 3, the former 3 is numbered 2 and its description says
+    "Parcela 2/2" (also when it is still a forecast); the detached one leaves the plan and keeps
+    its own text (it is no longer a plan installment).
+  - [x] Resizing a plan (count and/or total) rewrites "n/N" of every generated description, for
+    forecast and posted installments alike; new installments created by the resize use the new N.
+  - [x] Cancelling the remaining installments and grouping lines into a plan leave every
+    description consistent with the plan's numbers.
+  - [x] A description the user edited, and an imported installment with the bank's text, are never
+    rewritten; a test per case.
+  - [x] One Go test per operation (detach, resize, group, cancel the rest, edit, anticipate) that
+    also runs `CheckIntegrity` and asserts `change_counter` rose by exactly one.
+  - [x] The mock port (`frontend/src/mocks/installments.ts`) applies the same rule, with a
+    Vitest case; one Playwright check on "Tirar da compra" showing the register text updated.
+  - [x] `docs/` rows: this file, and the installments section of `technical-decisions.md` (the
+    description is generated, rewritten only while it still has the generated form).
+  - **Out of scope:** rewriting the bank's text, a data migration, renaming a plan.
+  - **As built:** the generated form is recognised with **any** numbers ("<base> - Parcela n/N"), not only the
+    old pair (decided with the user 14/11/2026), so a description already stale (the "Cadeira - Parcela 3/3"
+    case) is fixed the next time its plan changes. Cancel keeps the plan's count (it marks the plan ended), and
+    edit and anticipate do not renumber, so only detach, resize and group refresh the text. Matching still uses
+    `installment_no`/`count`, untouched; the existing import-matching tests cover it. Go tests in
+    `internal/cards/installment_descriptions_test.go`; Vitest on `refreshedDescription`; the "Tirar da compra"
+    E2E checks the register text.
+
 - **T5: Schedules adjust for weekends only; drop the holidays feature (decided and done
   27/10/2026).** After validating M4 in the real window the user did not like the holidays feature
   (the Configurações card, the custom holiday list, the Carnival switch). A short survey of GnuCash,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discountMerchant, installmentDates, installmentLabel, parseInstallmentMarker, sameMerchant, splitTotal, totalFor } from "./installments";
+import { discountMerchant, installmentDates, installmentLabel, parseInstallmentMarker, refreshedDescription, sameMerchant, splitTotal, totalFor } from "./installments";
 
 const cal = (closingDay: number, dueDay: number) => ({ closingDay, dueDay });
 
@@ -43,5 +43,18 @@ describe("statement text helpers", () => {
     expect(sameMerchant("Pag *Servico Exemplo", "Pag *Servico Exemplo Digital")).toBe(true);
     expect(sameMerchant("Cas", "Casa Exemplo")).toBe(false);
     expect(sameMerchant("Loja A", "Loja B")).toBe(false);
+  });
+});
+
+describe("refreshedDescription", () => {
+  it.each([
+    ["Fogão - Parcela 3/3", "Fogão - Parcela 2/2"],
+    ["Fogão - Parcela 2/2", "Fogão - Parcela 2/2"],
+    ["Fogão da cozinha", "Fogão da cozinha"],
+    ["FOGAO PARC 03/03", "FOGAO PARC 03/03"],
+    ["Fogão - Parcela 3/3 (presente)", "Fogão - Parcela 3/3 (presente)"],
+    ["Outro - Parcela 3/3", "Outro - Parcela 3/3"],
+  ])("%s → %s", (before, after) => {
+    expect(refreshedDescription(before, "Fogão", 2, 2)).toBe(after);
   });
 });

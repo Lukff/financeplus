@@ -82,3 +82,18 @@ export function installmentLabel(no: number, count: number): string {
 
 /** The closing date of a month, re-exported for the mock's plan view. */
 export { closing };
+
+/** The description a plan gives each installment it writes. */
+export function installmentDescription(base: string, no: number, count: number): string {
+  return `${base} - Parcela ${no}/${count}`;
+}
+
+/**
+ * The description an installment gets after its plan is renumbered or resized: the generated form with
+ * the new numbers while it still has that form (any old numbers), otherwise unchanged (edited or bank text).
+ */
+export function refreshedDescription(description: string, base: string, no: number, count: number): string {
+  const prefix = `${base} - Parcela `;
+  if (!description.startsWith(prefix)) return description;
+  return /^\d+\/\d+$/.test(description.slice(prefix.length)) ? installmentDescription(base, no, count) : description;
+}

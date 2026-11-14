@@ -209,6 +209,10 @@ test("installments imported one by one are grouped into a plan, and one can be t
   await page.getByRole("dialog", { name: "Tirar da compra parcelada?" }).getByRole("button", { name: "Tirar da compra" }).click();
   await expect(plan.getByTestId("plan-row-5")).toHaveCount(0);
   await expect(plan.getByText("4 parcelas")).toBeVisible();
+  // The generated descriptions follow the new count, posted ones included.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("checkbox", { name: /Loja Exemplo - Parcela 3\/4/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Loja Exemplo - Parcela 3\/5/ })).toHaveCount(0);
 });
 
 test("the plan opens from the transaction details and the register can show only that purchase", async ({ page }) => {

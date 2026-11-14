@@ -121,8 +121,55 @@ type planWriter struct {
 	description string
 }
 
+// installmentDescription is the description a plan gives each installment it writes.
+func installmentDescription(base string, no, count int) string {
+	return fmt.Sprintf("%s - Parcela %d/%d", base, no, count)
+}
+
+// isGeneratedDescription reports whether a description still has the form a plan wrote, for any
+// number and count: text the user edited or the bank's own text is never rewritten.
+func isGeneratedDescription(desc, base string) bool {
+	rest, ok := strings.CutPrefix(desc, base+" - Parcela ")
+	if !ok {
+		return false
+	}
+	no, count, ok := strings.Cut(rest, "/")
+	return ok && isDigits(no) && isDigits(count)
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// refreshInstallmentDescriptions makes every generated description of a plan say its current number
+// and count, after an operation that renumbers or resizes it (same DB transaction).
+func refreshInstallmentDescriptions(ctx context.Context, tx *sql.Tx, planID int64) error {
+	d, err := GetInstallmentPlan(ctx, tx, planID)
+	if err != nil {
+		return err
+	}
+	for _, it := range installmentsOf(d.Items) {
+		want := installmentDescription(d.Plan.Description, it.No, d.Plan.Count)
+		if it.Description == want || !isGeneratedDescription(it.Description, d.Plan.Description) {
+			continue
+		}
+		if err := db.SetTransactionDescription(ctx, tx, it.TransactionID, want); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (w planWriter) post(ctx context.Context, tx *sql.Tx, no int, date string, amount int64, status string) (int64, error) {
-	desc := fmt.Sprintf("%s - Parcela %d/%d", w.description, no, w.plan.Count)
+	desc := installmentDescription(w.description, no, w.plan.Count)
 	txIn := TransactionInput{
 		Date: date, Description: desc, PayeeID: w.payeeID, Status: status,
 		Splits: []SplitInput{
@@ -484,7 +531,7 @@ func ResizeInstallmentPlan(ctx context.Context, conn TxBeginner, planID int64, c
 				}
 			}
 		}
-		return nil
+		return refreshInstallmentDescriptions(ctx, tx, planID)
 	})
 }
 
@@ -879,7 +926,7 @@ func groupInTx(ctx context.Context, tx *sql.Tx, in GroupInstallmentsInput) (int6
 			}
 		}
 		planID = plan.ID
-		return nil
+		return refreshInstallmentDescriptions(ctx, tx, planID)
 	}()
 	if err != nil {
 		return 0, err
@@ -963,7 +1010,10 @@ func DetachInstallment(ctx context.Context, conn TxBeginner, transactionID int64
 			return ErrInstallmentAmount.With("total", total)
 		}
 		remainingPlan = planID
-		return db.UpdateInstallmentPlan(ctx, tx, d.Plan)
+		if err := db.UpdateInstallmentPlan(ctx, tx, d.Plan); err != nil {
+			return err
+		}
+		return refreshInstallmentDescriptions(ctx, tx, planID)
 	})
 	return remainingPlan, err
 }
