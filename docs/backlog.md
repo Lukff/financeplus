@@ -303,6 +303,27 @@ Done 14/11/2026. Guard baseline: 3,241 `<style>` lines in screens, 276 raw value
   cancel; creation dialogs may add a note at the left of the footer.
 - [ ] Transaction details say "Saiu de / Foi para"; "Débito / Crédito" only after "Editar partes".
 
+### UX4-S10: Forecasts and Planejar lists as tables
+
+Asked by the user on 14/11/2026: the register's forecasts, Planejar › Contas fixas and Planejar › Sugestões
+look like another app (14 px rows of 40 to 70 px, a primary button on every row, a red block for overdue
+bills, three-line suggestions). Pattern approved on a mockup the same day; screenshots go to the user before
+anything is published to the Pomar.
+
+- [ ] One "forecast row" used everywhere a forecast is listed (register, Contas fixas, Início upcoming card):
+  one line, the table's columns, muted tone with the dashed clock, actions on hover and focus ("Realizar"
+  plus "⋯"); a forecast without a value shows "a definir" and keeps "Definir valor" visible as a small
+  secondary button (it is the row's pending task).
+- [ ] Register: forecasts become a collapsible "Previstos" group at the top of the register table (next 30
+  days by default, "6 de 89" in the group line, "ainda não entram no saldo"), followed by a "Lançamentos"
+  group; the separate scrolling forecasts box goes.
+- [ ] Contas fixas: one table (Data, Descrição, Conta, Valor) with an "Atrasadas · n" group (warning icon and
+  dates in `negative`, no tinted block) and an "A seguir" group (next 30 days).
+- [ ] Sugestões: one table (Repetição, Frequência, Ocorrências, Próxima, Valor, Confiança as a short badge);
+  "Criar agendamento" as a small secondary button on hover and focus, "Ignorar" in "⋯"; the intro goes to the
+  page help and "Procurar repetições" to the tab's page-head action.
+- [ ] Same table header band, row height and text size as the register; no primary button inside rows.
+
 ### UX4 definition of done
 
 The waves of UX4-S3 are done and the guard holds them; `layout.spec.ts` asserts the empty state centered
