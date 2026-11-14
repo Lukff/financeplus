@@ -310,19 +310,29 @@ look like another app (14 px rows of 40 to 70 px, a primary button on every row,
 bills, three-line suggestions). Pattern approved on a mockup the same day; screenshots go to the user before
 anything is published to the Pomar.
 
-- [ ] One "forecast row" used everywhere a forecast is listed (register, Contas fixas, Início upcoming card):
-  one line, the table's columns, muted tone with the dashed clock, actions on hover and focus ("Realizar"
-  plus "⋯"); a forecast without a value shows "a definir" and keeps "Definir valor" visible as a small
-  secondary button (it is the row's pending task).
-- [ ] Register: forecasts become a collapsible "Previstos" group at the top of the register table (next 30
-  days by default, "6 de 89" in the group line, "ainda não entram no saldo"), followed by a "Lançamentos"
-  group; the separate scrolling forecasts box goes.
-- [ ] Contas fixas: one table (Data, Descrição, Conta, Valor) with an "Atrasadas · n" group (warning icon and
-  dates in `negative`, no tinted block) and an "A seguir" group (next 30 days).
-- [ ] Sugestões: one table (Repetição, Frequência, Ocorrências, Próxima, Valor, Confiança as a short badge);
-  "Criar agendamento" as a small secondary button on hover and focus, "Ignorar" in "⋯"; the intro goes to the
-  page help and "Procurar repetições" to the tab's page-head action.
-- [ ] Same table header band, row height and text size as the register; no primary button inside rows.
+- [x] One forecast row (register, Contas fixas): one line in the table's columns, muted; the state column
+  holds the dashed clock at rest, which realizes it (where a posted row has its reconcile circle), so no
+  column waits empty for hover; pencil ("Mudar só esta") and "⋯" (skip, delete) on hover; an amount not
+  defined yet is a "Definir valor" link in the amount cell. Changed from the approved mockup after the
+  user's review: hover-only buttons left a hole in a table row.
+- [ ] Início upcoming card on the same forecast row (left for UX4-S8, with the cards).
+- [x] Register: forecasts are a collapsible "Previstos" group at the top of the register table (next 30
+  days, "3 de 36 · ainda não entram no saldo", "Ver todos (n)" for the rest), followed by a "Lançamentos"
+  group; the separate scrolling forecasts box is gone.
+- [x] Contas fixas: "Próximos 30 dias" as a table (Data, Descrição, Valor) with an "Atrasadas · n" group in
+  `negative` and "A seguir", no tinted block; "O que se repete" as a table (Nome, Repetição, Próxima, Valor).
+  The forecast has no account in the service, so the Conta column of the mockup was left out.
+- [x] Orçamento (asked by the user on 14/11/2026, after the progress bars had moved to Relatórios): a table
+  of limits only (Tag, Contas, Limite mensal); subtags indented, "também conta em" kept for screen readers;
+  specific accounts as "n contas" with the names in the tooltip; the month's exception in the limit column.
+  Each row links to Relatórios › Gastos at that tag, month and accounts ("Ver gastos ›"), and the month bar
+  to the whole month ("Ver o mês nos relatórios ›").
+- [x] Sugestões: one table (Repetição, Frequência, Vezes, Próxima, Valor, Confiança as a short badge);
+  "Criar agendamento" is a calendar icon and "Ignorar" is in "⋯"; the intro is the page help and "Procurar
+  repetições" the page-head action; ignored ones are a small table with the restore button.
+- [x] Same table header band, row height and text size as the register; no primary button inside rows.
+- [ ] Pomar: forecast row, table without `fp-table-head` and the Planejar tables (publish once, after the user
+  approved the screenshots on 14/11/2026).
 
 ### UX4 definition of done
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
-import { accountNames, alsoCountsIn, budgetAccountOptions, budgetsPath, isMonth, parseMonthParam, shiftMonth, sortRows, type BudgetRow } from "./budgets";
+import { accountNames, alsoCountsIn, budgetAccountOptions, budgetsPath, isMonth, parseMonthParam, shiftMonth, sortRows, spendingPathFor, type BudgetRow } from "./budgets";
 
 const node = (id: number, name: string, parentId: number, path: string, children: TagNode[] = []) =>
   ({ id, parentId, name, path, colorSlot: 1, ownColorSlot: 1, hidden: false, rootId: 1, children }) as unknown as TagNode;
@@ -77,5 +77,21 @@ describe("configuration view", () => {
     const { limitsTotal } = await import("./budgets");
     const tree = [{ id: 1, parentId: 0, name: "Casa", children: [{ id: 2, parentId: 1, name: "Mercado", children: [] }] }, { id: 3, parentId: 0, name: "Lazer", children: [] }] as never;
     expect(limitsTotal([b(1, 1, 1000), b(2, 2, 400), b(3, 3, 200)], tree)).toBe(1200);
+  });
+});
+
+describe("spendingPathFor", () => {
+  it("opens Gastos on the whole month, at the tag and on the limit's accounts", () => {
+    const path = spendingPathFor("2026-02", 7, [3, 4]);
+    const q = new URLSearchParams(path.slice(path.indexOf("?") + 1));
+    expect(q.get("aba") ?? "gastos").toBe("gastos");
+    expect([q.get("de"), q.get("ate")]).toEqual(["2026-02-01", "2026-02-28"]);
+    expect(q.get("no")).toBe("7");
+    expect(q.get("contas")).toBe("3,4");
+  });
+  it("without a tag opens the top of the month", () => {
+    const q = new URLSearchParams(spendingPathFor("2026-11").split("?")[1]);
+    expect(q.get("no")).toBeNull();
+    expect(q.get("ate")).toBe("2026-11-30");
   });
 });

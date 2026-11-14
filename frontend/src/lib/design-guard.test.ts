@@ -16,7 +16,7 @@ const allowlist: Record<string, { max: number; reason: string }> = {
   "Home.svelte": { max: 2, reason: "net-worth account list: link row with fp-acc, not a ListRow" },
   "ImportFlow.svelte": { max: 4, reason: "amount tones (fn strings), signed amounts without symbol in grid and summary" },
   "ReconcileDialog.svelte": { max: 1, reason: "candidate amount without symbol and with sign" },
-  "Register.svelte": { max: 2, reason: "register grid cells: signed amounts without symbol, tone from amountToneClass" },
+  "Register.svelte": { max: 1, reason: "register grid cells: signed amounts without symbol, tone from amountToneClass" },
   "ReportsCashFlow.svelte": { max: 2, reason: "dashed badge modifier on top of the warning tone; signed amount (sign:true)" },
   "RuleDialog.svelte": { max: 1, reason: "preview amount without symbol, with sign" },
   "RulesApplyDialog.svelte": { max: 1, reason: "preview amount without symbol, with sign" },

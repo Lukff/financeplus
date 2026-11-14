@@ -82,6 +82,7 @@ test("a purchase on the card can be split into installments, shown before saving
   // Installment 1 is posted, 2 to 4 are forecast and shown apart, never in the balance.
   await expect(page.getByTestId("plan-badge").first()).toBeVisible();
   const upcoming = page.getByTestId("upcoming");
+  await upcoming.getByRole("button", { name: "Ver todos (3)" }).click();
   await expect(upcoming.getByTestId("upcoming-row")).toHaveCount(3);
   await expect(upcoming).toContainText("Fogão");
   await expect(page.getByText("Devo agora").first()).toBeVisible();
@@ -90,7 +91,7 @@ test("a purchase on the card can be split into installments, shown before saving
   const row = upcoming.getByTestId("upcoming-row").first();
   await expect(row.locator(".fp-badge--forecast")).toHaveCount(0);
   await expect(row.locator(".fp-sr")).toHaveText("Previsto");
-  await expect(row.locator(".fp-amount")).toContainText("−R$");
+  await expect(row.getByRole("cell").nth(3)).toContainText("−25,00");
 });
 
 test("an installment purchase asks for a name and the card's days", async ({ page }) => {

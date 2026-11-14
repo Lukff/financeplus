@@ -48,7 +48,9 @@ test("the tab lists the monthly limits, the month's exception and their total, w
   await expect(page.getByText(/acompanhamento fica em Relatórios/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("columnheader", { name: "Limite mensal" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Neste mês" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Contas" })).toBeVisible();
+  // Tracking lives in Relatórios: each limit links to its spending in the month.
+  await expect(row(page, "Viagem").getByRole("link", { name: "Ver os gastos de Viagem no mês nos relatórios" })).toHaveAttribute("href", /aba=gastos|relatorios\?/);
   await expect(row(page, "Viagem").getByTestId("budget-this-month")).toHaveText("igual");
   // Mercado counts inside Casa, so the total is Casa + Viagem.
   await expect(page.getByTestId("budget-total")).toContainText("200,00");
@@ -60,7 +62,7 @@ test("the tab lists the monthly limits, the month's exception and their total, w
   await dialog(page).getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(row(page, "Viagem").getByTestId("budget-this-month")).toHaveText(/R\$\s500,00 só em/);
-  await expect(row(page, "Viagem")).toContainText("100,00"); // the monthly limit stays in its column
+  await expect(row(page, "Viagem")).not.toContainText("100,00"); // the month's own limit replaces the monthly one
 });
 
 test("the sidebar badge counts the budgets that went over and hides at zero", async ({ page }) => {

@@ -2,6 +2,7 @@
   import { usePageSlot } from "$lib/pageHead.svelte";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
+  import ClockFading from "@lucide/svelte/icons/clock-fading";
   import Pause from "@lucide/svelte/icons/pause";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Play from "@lucide/svelte/icons/play";
@@ -17,14 +18,13 @@
   import type { Rule } from "$lib/recurrence";
   import { describeRule, type Adjust } from "$lib/schedule";
   import { toasts } from "$lib/toasts.svelte";
-  import Amount from "$lib/components/Amount.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
-  import ListRow from "$lib/components/ListRow.svelte";
+  import TextLink from "$lib/components/TextLink.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import ScheduleDialog from "./ScheduleDialog.svelte";
 
@@ -116,6 +116,7 @@
     if (d.unknown) return d.estimate > 0 ? m.sched_amount_unknown_estimate({ amount: formatBRL(d.estimate) }) : m.sched_amount_unknown();
     return d.estimated ? m.sched_amount_estimated({ amount: formatBRL(d.amount) }) : formatBRL(d.amount);
   }
+  const forecastActions: Record<number, ForecastActions> = {};
   const overdueDue = $derived(due.filter((d) => d.overdue));
   const nextDue = $derived(due.filter((d) => !d.overdue));
 
@@ -123,26 +124,32 @@
 </script>
 
 {#snippet dueRow(d: (typeof due)[number])}
-  <ListRow data-testid="due-row">
-    {#snippet start()}
-      <span class="fp-tnum date">{formatDate(d.date)}</span>
-      <span class="what">
-        {d.payee || d.description}
-        {#if d.overdue}<span class="fp-sr" data-testid="overdue-badge">{m.sched_overdue()}</span>{/if}
-      </span>
-    {/snippet}
-    {#snippet end()}
-      <Amount class="fp-num" text={dueAmount(d)} />
+  {@const name = d.payee || d.description}
+  <div class="fp-tr fp-tr--body" role="row" data-testid="due-row">
+    <span role="cell" class={["fp-tnum", d.overdue && "late"]}>{formatDate(d.date)}</span>
+    <span role="cell">
+      {name}
+      {#if d.overdue}<span class="fp-sr" data-testid="overdue-badge">{m.sched_overdue()}</span>{/if}
+    </span>
+    <span role="cell" class="fp-num fp-muted">
+      {#if d.unknown}<TextLink onclick={() => forecastActions[d.transactionId]?.openChange()}>{m.sched_set_value()}</TextLink>{:else}{dueAmount(d)}{/if}
+    </span>
+    <span role="cell">
+      <IconButton icon={ClockFading} size="sm" label="{m.sched_realize()}: {name}" onclick={() => forecastActions[d.transactionId]?.openRealize()} />
+    </span>
+    <span role="cell">
       <ForecastActions
+        compact
+        bind:this={forecastActions[d.transactionId]}
         transactionId={d.transactionId}
-        name={d.payee || d.description}
+        {name}
         date={d.date}
         amount={d.unknown ? null : d.amount}
         estimate={d.estimate}
         onchanged={load}
       />
-    {/snippet}
-  </ListRow>
+    </span>
+  </div>
 {/snippet}
 
 {#snippet newSchedule()}<Button variant="primary" icon={Plus} onclick={startNew}>{m.sched_new()}</Button>{/snippet}
@@ -161,74 +168,87 @@
       />
     </div>
   {:else if loaded}
-    <div class="fp-card block" data-testid="sched-due">
-      <h2 class="text-title-3">{m.sched_due_title()}</h2>
-      {#if due.length === 0}
-        <p class="fp-muted">{m.sched_due_empty()}</p>
-      {:else}
+    <h2 class="text-title-3">{m.sched_due_title()}</h2>
+    <div class="fp-card fp-table-card" style="--cols: 92px minmax(160px, 1fr) 160px 40px 64px" data-testid="sched-due">
+      <div class="fp-table" role="table" aria-label={m.sched_due_title()}>
+        <div role="rowgroup">
+          <div class="fp-tr fp-tr--head" role="row">
+            <span role="columnheader">{m.register_col_date()}</span>
+            <span role="columnheader">{m.register_col_description()}</span>
+            <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
+            <span role="columnheader"></span>
+            <span role="columnheader"></span>
+          </div>
+        </div>
+        {#if due.length === 0}
+          <p class="fp-muted empty">{m.sched_due_empty()}</p>
+        {/if}
         {#if overdueDue.length > 0}
-          <div class="overdue" data-testid="sched-overdue-block">
-            <div class="overdue-head">
-              <TriangleAlert size={14} aria-hidden="true" />
-              <span class="count">
-                {overdueDue.length === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueDue.length) })}
-              </span>
+          <div role="rowgroup" data-testid="sched-overdue-block">
+            <div class="fp-group late" role="row">
+              <span role="cell"><TriangleAlert size={14} aria-hidden="true" /> {overdueDue.length === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueDue.length) })}</span>
             </div>
-            <ul class="list">
-              {#each overdueDue as d (d.transactionId)}{@render dueRow(d)}{/each}
-            </ul>
+            {#each overdueDue as d (d.transactionId)}{@render dueRow(d)}{/each}
           </div>
         {/if}
         {#if nextDue.length > 0}
-          {#if overdueDue.length > 0}<p class="section-label">{m.home_dash_upcoming_next()}</p>{/if}
-          <ul class="list">
+          <div role="rowgroup">
+            {#if overdueDue.length > 0}<div class="fp-group" role="row"><span role="cell">{m.home_dash_upcoming_next()}</span></div>{/if}
             {#each nextDue as d (d.transactionId)}{@render dueRow(d)}{/each}
-          </ul>
+          </div>
         {/if}
-      {/if}
+      </div>
     </div>
 
-    <div class="fp-card block" data-testid="sched-list">
-      <h2 class="text-title-3">{m.sched_list_title()}</h2>
-      <ul class="list">
-        {#each schedules as s (s.id)}
-          <ListRow data-testid="schedule-row" class={[s.paused && "paused"]}>
-            {#snippet start()}
-              <span class="what">
-                <strong>{s.name}</strong>
-                <span class="fp-muted">{describeRule(s.rule as unknown as Rule, s.adjust as Adjust)}</span>
+    <h2 class="text-title-3">{m.sched_list_title()}</h2>
+    <div class="fp-card fp-table-card" style="--cols: minmax(160px, 1fr) minmax(160px, 1.2fr) 110px 160px 64px" data-testid="sched-list">
+      <div class="fp-table" role="table" aria-label={m.sched_list_title()}>
+        <div role="rowgroup">
+          <div class="fp-tr fp-tr--head" role="row">
+            <span role="columnheader">{m.sched_col_name()}</span>
+            <span role="columnheader">{m.sched_col_rule()}</span>
+            <span role="columnheader">{m.sched_col_next()}</span>
+            <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
+            <span role="columnheader"></span>
+          </div>
+        </div>
+        <div role="rowgroup">
+          {#each schedules as s (s.id)}
+            {@const rule = describeRule(s.rule as unknown as Rule, s.adjust as Adjust)}
+            <div class={["fp-tr fp-tr--body", s.paused && "fp-muted"]} role="row" data-testid="schedule-row">
+              <span role="cell" class="name">
+                <span class="label" title={s.name}>{s.name}</span>
+                {#if s.paused}<Badge>{m.sched_paused()}</Badge>{/if}
+                {#if s.overdue > 0}<Badge tone="negative">{s.overdue === 1 ? m.sched_overdue_count_one() : m.sched_overdue_count({ count: String(s.overdue) })}</Badge>{/if}
               </span>
-            {/snippet}
-            {#snippet middle()}
-              {#if s.paused}<Badge>{m.sched_paused()}</Badge>{/if}
-              {#if s.overdue > 0}<Badge tone="negative">{s.overdue === 1 ? m.sched_overdue_count_one() : m.sched_overdue_count({ count: String(s.overdue) })}</Badge>{/if}
-            {/snippet}
-            {#snippet end()}
-              <span class="fp-muted">{s.nextDate ? m.sched_next({ date: formatDate(s.nextDate) }) : m.sched_no_next()}</span>
-              <Amount class="fp-num" text={amountText(s)} />
-              <RowActions
-                label={m.row_menu_aria({ name: s.name })}
-                items={[
-                  s.paused
-                    ? { label: m.sched_resume(), ariaLabel: m.sched_resume_aria({ name: s.name }), icon: Play, onselect: () => togglePause(s) }
-                    : { label: m.sched_pause(), ariaLabel: m.sched_pause_aria({ name: s.name }), icon: Pause, onselect: () => togglePause(s) },
-                  {
-                    label: m.sched_delete_item(),
-                    ariaLabel: m.sched_delete_aria({ name: s.name }),
-                    icon: Trash2,
-                    tone: "negative",
-                    onselect: () => ((target = s), (deleteOpen = true)),
-                  },
-                ]}
-              >
-                {#snippet primary()}
-                  <IconButton icon={Pencil} size="sm" label={m.sched_edit_aria({ name: s.name })} onclick={() => startEdit(s)} />
-                {/snippet}
-              </RowActions>
-            {/snippet}
-          </ListRow>
-        {/each}
-      </ul>
+              <span role="cell" class="fp-muted" title={rule}>{rule}</span>
+              <span role="cell" class="fp-tnum">{s.nextDate ? formatDate(s.nextDate) : m.sched_no_next()}</span>
+              <span role="cell" class="fp-num">{amountText(s)}</span>
+              <span role="cell">
+                <RowActions
+                  label={m.row_menu_aria({ name: s.name })}
+                  items={[
+                    s.paused
+                      ? { label: m.sched_resume(), ariaLabel: m.sched_resume_aria({ name: s.name }), icon: Play, onselect: () => togglePause(s) }
+                      : { label: m.sched_pause(), ariaLabel: m.sched_pause_aria({ name: s.name }), icon: Pause, onselect: () => togglePause(s) },
+                    {
+                      label: m.sched_delete_item(),
+                      ariaLabel: m.sched_delete_aria({ name: s.name }),
+                      icon: Trash2,
+                      tone: "negative",
+                      onselect: () => ((target = s), (deleteOpen = true)),
+                    },
+                  ]}
+                >
+                  {#snippet primary()}
+                    <IconButton icon={Pencil} size="sm" label={m.sched_edit_aria({ name: s.name })} onclick={() => startEdit(s)} />
+                  {/snippet}
+                </RowActions>
+              </span>
+            </div>
+          {/each}
+        </div>
+      </div>
     </div>
   {/if}
 </section>
@@ -260,65 +280,25 @@
   .screen {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
-  }
-  .block h2 {
-    margin: 0;
-  }
-  .block {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-3);
   }
-  .list {
-    list-style: none;
+  h2 {
+    margin: var(--space-2) 0 0;
+  }
+  .empty {
     margin: 0;
-    padding: 0;
+    padding: var(--space-3) var(--space-4);
   }
-  /* The block reaches 12px past the card's content on each side, so its rows keep the same columns
-     (date, name, amount, button) as the rows under "A seguir". */
-  .overdue {
-    margin-inline: -12px;
-    background: var(--negative-soft);
-    border-radius: var(--radius-lg);
-    padding: 12px 12px 6px;
-  }
-  .overdue-head,
-  .section-label {
-    padding-inline: 6px;
-  }
-  .overdue-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
+  .late {
     color: var(--negative);
   }
-  .count {
-    font-size: 13px;
-    font-weight: 700;
-  }
-  .section-label {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ink-muted);
-  }
-  .list :global(li.paused) {
-    color: var(--ink-muted);
-  }
-  .what {
+  .name {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  [data-testid="sched-due"] .what {
-    flex-direction: row;
     align-items: center;
     gap: var(--space-2);
   }
-  .date {
-    flex: 0 0 auto;
+  .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

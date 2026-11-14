@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goTo, openLedger } from "./helpers";
+import { goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 // Fixed "today" keeps recurring-date suggestions deterministic.
 const TODAY = "2026-04-20";
@@ -29,15 +29,15 @@ test("a charge that repeats every month is suggested, with how many times it hap
   const row = rows.first();
   await expect(row).toContainText("Streaming Exemplo");
   await expect(row).toContainText("todo dia 12");
-  await expect(row).toContainText("4 ocorrências");
-  await expect(row).toContainText("Próxima prevista: 12/05/2026");
+  await expect(row.getByRole("cell").nth(2)).toHaveText("4");
+  await expect(row).toContainText("12/05/2026");
   await expect(row).toContainText("R$ 39,90");
   await expect(page.getByRole("tab", { name: "Sugestões (1)" })).toBeVisible();
 });
 
 test("an ignored suggestion goes to the ignored list and can be brought back", async ({ page }) => {
   await setup(page);
-  await page.getByRole("button", { name: "Ignorar a sugestão Streaming Exemplo" }).click();
+  await pickFromRowMenu(page, page.getByTestId("suggestion-row"), "Streaming Exemplo", "Ignorar");
   await expect(page.getByText("Sugestão ignorada.")).toBeVisible();
   await expect(page.getByTestId("suggestion-row")).toHaveCount(0);
   await expect(page.getByText("Não achei nada que se repita e ainda não esteja agendado.")).toBeVisible();
@@ -63,5 +63,5 @@ test("creating the schedule from a suggestion fills the form and links the old c
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Streaming Exemplo" })).toContainText("todo dia 12");
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Streaming Exemplo" })).toHaveCount(4);
+  await expect(page.getByRole("row").filter({ hasText: "Streaming Exemplo" }).and(page.locator(":not([data-testid=upcoming-row])"))).toHaveCount(4);
 });

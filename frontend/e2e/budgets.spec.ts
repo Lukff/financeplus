@@ -83,7 +83,8 @@ test("one budget on two cards, and an overlapping one is refused", async ({ page
   await openBudgets(page);
   await createBudget(page, { tag: "Lazer", digits: "30000", accounts: ["Cartão A", "Cartão B"] });
   await expect(dialog(page)).toBeHidden();
-  await expect(row(page, "Lazer")).toContainText("Cartão A, Cartão B");
+  await expect(row(page, "Lazer")).toContainText("2 contas");
+  await expect(row(page, "Lazer").getByTitle("Cartão A, Cartão B")).toBeVisible();
 
   // A second budget for the same tag on one of those cards overlaps.
   await createBudget(page, { tag: "Lazer", digits: "10000", accounts: ["Cartão B"] });

@@ -88,7 +88,15 @@
   width with a container query, dropping the least needed column. Every table header is an edge-to-edge band
   in `line`, one control high (`fp-table-card`, `fp-htable` in the Pomar bundle), with no lines under it or
   between rows; a table that scrolls inside its card keeps the header out of the scroll area and uses a thin
-  inset scrollbar (`fp-table-head`, `fp-table-scroll`) (decided 14/11/2026).
+  inset scrollbar (`fp-table-head`, `fp-table-scroll`) (decided 14/11/2026). A table that does not scroll puts
+  its head row straight in the table, without `fp-table-head` (which reserves the scrollbar gutter).
+  A column never sits empty waiting for hover: a forecast row shows its state column at rest (the dashed clock,
+  which realizes it, where a posted row has its reconcile circle) and "Definir valor" as a link in the amount
+  cell; the pencil and "⋯" (`ForecastActions compact`) show on hover like any other row. No primary button
+  inside a row. The register's forecasts are a collapsible "Previstos" group of its table (next 30 days, "Ver
+  todos" for the rest) above a "Lançamentos" group; Planejar's three tabs (Contas fixas, Orçamento, Sugestões)
+  use the same table card, with the tab's action in the page head. Orçamento only sets limits: tracking is in
+  Relatórios › Gastos, reached from each row ("Ver gastos") and the month bar (decided 14/11/2026, UX4-S10).
 - **Buttons and links** *(Decided 14/11/2026, UX4-S7)*: buttons are `md` except inside a card head, a row, a
   filter bar or a popover (`sm`) and the main action of a creation dialog (`lg`). A link inside text is a
   `TextLink` (`action` or `name`), never the browser's default link; going back is a `BackLink`. Rare actions of

@@ -10,6 +10,7 @@
   import SkipForward from "@lucide/svelte/icons/skip-forward";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import Button from "$lib/components/Button.svelte";
+  import IconButton from "$lib/components/IconButton.svelte";
   import type { MenuItem } from "$lib/components/Menu.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
@@ -25,9 +26,12 @@
     /** What a missing amount counts as (the average of the last occurrences), 0 when none. */
     estimate?: number;
     onchanged?: () => void;
+    /** In a table row: a pencil and "⋯" shown on hover and focus. The row itself offers "Realizar" and
+     * "Definir valor" by calling `openRealize` and `openChange` on this component. */
+    compact?: boolean;
   }
 
-  let { transactionId, name, date, amount, estimate = 0, onchanged }: Props = $props();
+  let { transactionId, name, date, amount, estimate = 0, onchanged, compact = false }: Props = $props();
 
   let realizeOpen = $state(false);
   let changeOpen = $state(false);
@@ -47,14 +51,14 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
-  function openRealize() {
+  export function openRealize() {
     error = "";
     realDate = date < isoToday() ? isoToday() : date;
     realAmount = amount ?? (estimate || null);
     realizeOpen = true;
   }
 
-  function openChange() {
+  export function openChange() {
     error = "";
     newDate = date;
     newAmount = null;
@@ -85,7 +89,7 @@
   // "Definir valor" and "Mudar só esta" open the same dialog, so only one of them is listed.
   const unknown = $derived(amount === null);
   const items = $derived<MenuItem[]>([
-    ...(unknown ? [{ label: m.sched_realize(), icon: CalendarCheck, onselect: openRealize }] : [{ label: m.sched_change_one(), icon: Pencil, onselect: openChange }]),
+    ...(compact ? [] : unknown ? [{ label: m.sched_realize(), icon: CalendarCheck, onselect: openRealize }] : [{ label: m.sched_change_one(), icon: Pencil, onselect: openChange }]),
     { label: m.sched_skip(), icon: SkipForward, onselect: () => (skipOpen = true) },
     { label: m.sched_delete_one(), icon: Trash2, tone: "negative", onselect: () => (deleteOpen = true) },
   ]);
@@ -93,10 +97,12 @@
   const remove = () => run(() => ScheduleService.DeleteOccurrence(transactionId), m.sched_toast_deleted_one());
 </script>
 
-<RowActions label={m.row_menu_aria({ name })} {items}>
+<RowActions label={m.row_menu_aria({ name })} {items} reveal={compact}>
   {#snippet primary()}
-    {#if unknown}
-      <Button variant="primary" size="sm" onclick={openChange} aria-label="{m.sched_set_value()}: {name}">{m.sched_set_value()}</Button>
+    {#if compact}
+      <IconButton icon={Pencil} size="sm" label="{m.sched_change_one()}: {name}" onclick={openChange} />
+    {:else if unknown}
+      <Button variant="secondary" size="sm" onclick={openChange} aria-label="{m.sched_set_value()}: {name}">{m.sched_set_value()}</Button>
     {:else}
       <Button variant="secondary" size="sm" onclick={openRealize} aria-label="{m.sched_realize()}: {name}">{m.sched_realize()}</Button>
     {/if}

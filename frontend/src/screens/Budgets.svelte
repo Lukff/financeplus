@@ -20,6 +20,7 @@
     parseMonthParam,
     shiftMonth,
     sortRows,
+    spendingPathFor,
     type BudgetRow,
   } from "$lib/budgets";
   import { errorMessage } from "$lib/errors";
@@ -30,7 +31,7 @@
   import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
-  import Amount from "$lib/components/Amount.svelte";
+  import TextLink from "$lib/components/TextLink.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -162,6 +163,9 @@
       value={month}
       onchange={(e) => /^\d{4}-\d{2}$/.test(e.currentTarget.value) && setMonth(e.currentTarget.value)}
     />
+    {#if loaded && shown.length > 0}
+      <span class="tomonth"><TextLink href={"#" + spendingPathFor(month)}>{m.budget_see_month()}</TextLink></span>
+    {/if}
   </div>
 
   {#if loadError}
@@ -178,63 +182,70 @@
   {:else if loaded}
     <div class="fp-card fp-table-card list">
       <div class="fp-table" role="table" aria-label={m.budget_list_label()}>
-        <div class="fp-tr fp-tr--head head" role="row">
-          <span role="columnheader">{m.budget_col_tag()}</span>
-          <span role="columnheader" class="num">{m.budget_col_monthly()}</span>
-          <span role="columnheader">{m.budget_col_this_month()}</span>
-          <span role="columnheader"></span>
-        </div>
-        {#each shown as { row, monthly, exception } (row.id)}
-          {@const tag = tagOf(row.tagId)}
-          {@const parents = alsoCountsIn(row, rows, tagState.tree)}
-          <div class={["fp-tr", "fp-tr--body", parents.length && "child"]} role="row" data-budget={row.id} data-exception={exception !== null}>
-            <span role="cell" class="tagcell">
-              {#if tag}<TagChip {tag} showParent={false} />{/if}
-              {#if parents.length}
-                <span class="fp-muted small">{m.budget_also_counts_in({ parent: parents.map((p) => p.name).join(", ") })}</span>
-              {/if}
-              {#if row.accountIds.length}
-                <span class="fp-muted small block">{accountNames(row.accountIds, accountState.list)}</span>
-              {/if}
-            </span>
-            <span role="cell" class="num">
-              {#if monthly !== null}<Amount value={monthly} />{:else}<span class="fp-muted">{m.budget_monthly_none()}</span>{/if}
-            </span>
-            <span
-              role="cell"
-              class={["thismonth", exception !== null && "thismonth--own"]}
-              data-testid="budget-this-month"
-              title={exception !== null ? m.budget_mark_exception_title() : undefined}
-            >
-              {#if exception !== null}
-                {m.budget_this_month_only({ amount: formatBRL(exception), month: formatMonthShort(`${month}-01`) })}
-              {:else}
-                <span class="fp-sr">{m.budget_this_month_same()}</span>
-              {/if}
-            </span>
-            <span role="cell" class="actions">
-              <RowActions
-                reveal
-                label={m.row_menu_aria({ name: tagName(row.tagId) })}
-                items={[
-                  ...(row.fromDefault
-                    ? [{ label: m.budget_only_month(), ariaLabel: m.budget_only_month_aria({ tag: tagName(row.tagId) }), icon: CalendarDays, onselect: () => onlyThisMonth(row) }]
-                    : []),
-                  { label: m.budget_row_menu_delete(), ariaLabel: m.budget_delete_aria({ tag: tagName(row.tagId) }), icon: Trash2, tone: "negative" as const, onselect: () => remove(row) },
-                ]}
-              >
-                {#snippet primary()}
-                  <IconButton icon={Pencil} size="sm" label={m.budget_edit_aria({ tag: tagName(row.tagId) })} onclick={() => edit(row)} />
-                {/snippet}
-              </RowActions>
-            </span>
+        <div role="rowgroup">
+          <div class="fp-tr fp-tr--head" role="row">
+            <span role="columnheader">{m.budget_col_tag()}</span>
+            <span role="columnheader">{m.budget_col_accounts()}</span>
+            <span role="columnheader" class="fp-num">{m.budget_col_limit()}</span>
+            <span role="columnheader"><span class="fp-sr">{m.budget_col_spending()}</span></span>
+            <span role="columnheader"></span>
           </div>
-        {/each}
-        <div class="fp-tr fp-tr--body total" role="row" data-testid="budget-total">
-          <span role="cell" class="fp-muted">{m.budget_total()}</span>
-          <span role="cell" class="num"><Amount value={total} /></span>
-          <span role="cell"></span>
-          <span role="cell"></span>
+        </div>
+        <div role="rowgroup">
+          {#each shown as { row, monthly, exception } (row.id)}
+            {@const tag = tagOf(row.tagId)}
+            {@const parents = alsoCountsIn(row, rows, tagState.tree)}
+            {@const accounts = accountNames(row.accountIds, accountState.list)}
+            <div class={["fp-tr", "fp-tr--body", parents.length && "child"]} role="row" data-budget={row.id} data-exception={exception !== null}>
+              <span role="cell" class="tagcell">
+                {#if tag}<TagChip {tag} showParent={false} />{/if}
+                {#if parents.length}
+                  <span class="fp-sr">{m.budget_also_counts_in({ parent: parents.map((p) => p.name).join(", ") })}</span>
+                {/if}
+              </span>
+              <span role="cell" class="fp-muted" title={row.accountIds.length ? accounts : undefined}>
+                {#if row.accountIds.length}{row.accountIds.length === 1 ? accounts : m.budget_accounts_count({ count: String(row.accountIds.length) })}{/if}
+              </span>
+              <span role="cell" class="fp-num" title={exception !== null ? m.budget_mark_exception_title() : undefined}>
+                <span data-testid="budget-this-month" class={[exception !== null && "own"]}>
+                  {#if exception !== null}
+                    {m.budget_this_month_only({ amount: formatBRL(exception), month: formatMonthShort(`${month}-01`) })}
+                  {:else}
+                    <span class="fp-sr">{m.budget_this_month_same()}</span>
+                  {/if}
+                </span>
+                {#if exception === null}
+                  {#if monthly !== null}{formatBRL(monthly)}{:else}<span class="fp-muted">{m.budget_monthly_none()}</span>{/if}
+                {/if}
+              </span>
+              <span role="cell">
+                <TextLink href={"#" + spendingPathFor(month, row.tagId, row.accountIds)} aria-label={m.budget_see_spending_aria({ tag: tagName(row.tagId) })}>{m.budget_see_spending()}</TextLink>
+              </span>
+              <span role="cell">
+                <RowActions
+                  reveal
+                  label={m.row_menu_aria({ name: tagName(row.tagId) })}
+                  items={[
+                    ...(row.fromDefault
+                      ? [{ label: m.budget_only_month(), ariaLabel: m.budget_only_month_aria({ tag: tagName(row.tagId) }), icon: CalendarDays, onselect: () => onlyThisMonth(row) }]
+                      : []),
+                    { label: m.budget_row_menu_delete(), ariaLabel: m.budget_delete_aria({ tag: tagName(row.tagId) }), icon: Trash2, tone: "negative" as const, onselect: () => remove(row) },
+                  ]}
+                >
+                  {#snippet primary()}
+                    <IconButton icon={Pencil} size="sm" label={m.budget_edit_aria({ tag: tagName(row.tagId) })} onclick={() => edit(row)} />
+                  {/snippet}
+                </RowActions>
+              </span>
+            </div>
+          {/each}
+          <div class="fp-tr fp-tr--total" role="row" data-testid="budget-total">
+            <span role="cell">{m.budget_total()}</span>
+            <span role="cell"></span>
+            <span role="cell" class="fp-num">{formatBRL(total)}</span>
+            <span role="cell"></span>
+            <span role="cell"></span>
+          </div>
         </div>
       </div>
     </div>
@@ -284,58 +295,16 @@
     text-transform: uppercase;
   }
   .list {
-    /* Fixed actions column: a row without "Mudar só neste mês" (an exception) keeps the others aligned. */
-    --cols: minmax(0, 2fr) 140px minmax(0, 1fr) 96px;
-  }
-  .fp-tr--body {
-    height: auto;
-    min-height: var(--size-row);
-    padding-block: var(--space-2);
-    align-items: center;
-  }
-  .tagcell,
-  .actions,
-  .thismonth {
-    overflow: visible;
-    white-space: normal;
+    --cols: minmax(0, 2fr) minmax(0, 1fr) 190px 96px 64px;
   }
   .child .tagcell {
     padding-left: var(--space-5);
   }
-  .num {
-    text-align: right;
-    font-weight: 800;
-  }
-  .thismonth {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-muted);
-  }
-  .thismonth--own {
-    font-weight: 700;
+  .own {
     color: var(--info);
   }
-  .total {
-    font-weight: 700;
-  }
-  .block {
-    display: block;
-    width: 100%;
-  }
-  .tagcell {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .small {
-    font-size: 12px;
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 2px;
+  .tomonth {
+    margin-left: auto;
   }
   .center {
     display: flex;

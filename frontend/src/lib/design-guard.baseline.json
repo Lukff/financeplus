@@ -75,9 +75,9 @@
     "raw": 5
   },
   "screens/Agendados.svelte": {
-    "styleLines": 68,
-    "shared": 4,
-    "raw": 10
+    "styleLines": 28,
+    "shared": 2,
+    "raw": 0
   },
   "screens/AnticipateDialog.svelte": {
     "styleLines": 14,
@@ -105,9 +105,9 @@
     "raw": 1
   },
   "screens/Budgets.svelte": {
-    "styleLines": 89,
-    "shared": 5,
-    "raw": 8
+    "styleLines": 47,
+    "shared": 3,
+    "raw": 1
   },
   "screens/CloseGuardDialog.svelte": {
     "styleLines": 6,
@@ -260,9 +260,9 @@
     "raw": 7
   },
   "screens/Register.svelte": {
-    "styleLines": 216,
+    "styleLines": 197,
     "shared": 3,
-    "raw": 5
+    "raw": 4
   },
   "screens/Reports.svelte": {
     "styleLines": 9,
@@ -320,9 +320,9 @@
     "raw": 14
   },
   "screens/ScheduleSuggestions.svelte": {
-    "styleLines": 29,
-    "shared": 4,
-    "raw": 1
+    "styleLines": 12,
+    "shared": 2,
+    "raw": 0
   },
   "screens/Settings.svelte": {
     "styleLines": 22,

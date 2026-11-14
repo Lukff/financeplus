@@ -99,7 +99,8 @@ test("an installment line offers the plan from its marker, and the undo takes it
   // The line is installment 3; the 9 that remain are forecast in the following statements.
   await openRegister(page, "Visa");
   await expect(page.getByTestId("plan-badge").first()).toBeVisible();
-  await page.getByTestId("upcoming").getByRole("button", { name: /^Previstos/ }).click(); // 9 forecasts: starts closed
+  // Only the next 30 days show at first; the rest are one click away.
+  await page.getByTestId("upcoming").getByRole("button", { name: "Ver todos (9)" }).click();
   await expect(page.getByTestId("upcoming").getByTestId("upcoming-row")).toHaveCount(9);
 
   await goTo(page, "Importar");

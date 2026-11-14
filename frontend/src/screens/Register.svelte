@@ -10,6 +10,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Circle from "@lucide/svelte/icons/circle";
+  import ClockFading from "@lucide/svelte/icons/clock-fading";
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Scale from "@lucide/svelte/icons/scale";
   import Info from "@lucide/svelte/icons/info";
@@ -47,6 +48,7 @@
   import Menu from "$lib/components/Menu.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
+  import { todayISO } from "$lib/dateInput";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
@@ -93,9 +95,19 @@
   let batchFilter = $state<number | null>(untrack(() => initialBatchId ?? null));
   let planFilter = $state<number | null>(untrack(() => initialPlanId ?? null));
   let upcoming = $state<UpcomingEntry[]>([]);
-  /** Whether the list of forecasts is open; null keeps long lists collapsed until the user toggles. */
+  /** Whether the forecasts group is open; null keeps a long one collapsed until the user toggles. */
   let upcomingChoice = $state<boolean | null>(null);
-  const upcomingOpen = $derived(upcomingChoice ?? upcoming.length <= 3);
+  /** Forecasts are shown for the next 30 days unless the user asks for all of them. */
+  let upcomingAll = $state(false);
+  const upcomingEnd = $derived.by(() => {
+    const today = (globalThis as { __mockToday?: string }).__mockToday ?? todayISO();
+    const d = new Date(`${today}T12:00:00`);
+    d.setDate(d.getDate() + 30);
+    return todayISO(d);
+  });
+  const upcomingShown = $derived(upcomingAll ? upcoming : upcoming.filter((u) => u.date <= upcomingEnd));
+  const forecastActions: Record<number, ForecastActions> = {};
+  const upcomingOpen = $derived(upcomingChoice ?? upcomingShown.length <= 6);
   let groupOpen = $state(false);
 
   $effect(() => {
@@ -733,43 +745,6 @@
           <button type="button" onclick={clearSelection}>{m.batch_clear()}</button>
         </div>
       {/if}
-      {#if upcoming.length > 0 && !filtered}
-        <section class="upcoming fp-card" aria-label={m.register_upcoming_title()} data-testid="upcoming">
-          <h2 class="text-title-3">
-            <button type="button" class="utoggle" aria-expanded={upcomingOpen} onclick={() => (upcomingChoice = !upcomingOpen)}>
-              {#if upcomingOpen}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight class="fp-ico" aria-hidden="true" />{/if}
-              {m.register_upcoming_title()}
-              <span class="fp-muted">{m.register_upcoming_count({ count: String(upcoming.length) })}</span>
-            </button>
-            <span class="fp-muted">{m.register_upcoming_note()}</span>
-          </h2>
-          {#if upcomingOpen}
-          <ul>
-            {#each upcoming as u (u.transactionId)}
-              <li data-testid="upcoming-row">
-                <span class="fp-tnum">{formatDate(u.date)}</span>
-                <span class="udesc">
-                  {u.payee || u.description}
-                  <!-- The group says "Previstos": no badge repeated on every row (Pomar: não repita o padrão). -->
-                  <span class="fp-sr">{m.cards_row_forecast()}</span>
-                  {#if u.installmentPlanId}
-                    <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
-                      aria-label={m.inst_badge_aria({ no: String(u.installmentNo), count: String(u.installmentCount) })}
-                      onclick={() => planDialog.show(u.installmentPlanId)}>{installmentLabel(u.installmentNo, u.installmentCount)}</Badge>
-                  {/if}
-                </span>
-                <span class="fp-num fp-amount">
-                  {#if u.amount === null}{m.register_upcoming_unknown()}{:else}{u.estimated ? "~" : ""}{formatBRL(owes ? -u.amount : u.amount)}{/if}
-                </span>
-                {#if u.scheduleId}
-                  <span class="uact"><ForecastActions transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} onchanged={() => quickEntry.saved++} /></span>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-          {/if}
-        </section>
-      {/if}
       <p class="fp-muted total" aria-live="polite">
         {#if loadedOnce}
           {total === 1 ? m.register_count_one() : m.register_count({ count: count.format(total) })}
@@ -808,6 +783,59 @@
             <span role="columnheader"></span>
           </div>
           </div>
+          {#if upcoming.length > 0 && !filtered}
+            <div class="fp-table-scroll upgroup" role="rowgroup" aria-label={m.register_upcoming_title()} data-testid="upcoming">
+              <div class="fp-group" role="row">
+                <span role="cell">
+                  <button type="button" class="utoggle" aria-expanded={upcomingOpen} onclick={() => (upcomingChoice = !upcomingOpen)}>
+                    {#if upcomingOpen}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight class="fp-ico" aria-hidden="true" />{/if}
+                    {m.register_upcoming_title()}
+                  </button>
+                </span>
+                <span role="cell">{m.register_upcoming_window({ shown: count.format(upcomingShown.length), total: count.format(upcoming.length) })} · {m.register_upcoming_note()}</span>
+              </div>
+              {#if upcomingOpen}
+                {#each upcomingShown as u (u.transactionId)}
+                  <div class="fp-tr fp-tr--body urow" role="row" data-testid="upcoming-row">
+                    <span role="cell" class="check"></span>
+                    <span role="cell" class="fp-tnum">{formatDate(u.date)}</span>
+                    <span role="cell" class="desc udesc">
+                      <span class="dtext" title={u.payee || u.description}>{u.payee || u.description}</span>
+                      <span class="fp-sr">{m.cards_row_forecast()}</span>
+                      {#if u.installmentPlanId}
+                        <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
+                          aria-label={m.inst_badge_aria({ no: String(u.installmentNo), count: String(u.installmentCount) })}
+                          onclick={() => planDialog.show(u.installmentPlanId)}>{installmentLabel(u.installmentNo, u.installmentCount)}</Badge>
+                      {/if}
+                    </span>
+                    <span role="cell" class="fp-num uamount">
+                      {#if u.amount === null}<TextLink onclick={() => forecastActions[u.transactionId]?.openChange()}>{m.sched_set_value()}</TextLink>{:else}{u.estimated ? "~" : ""}{formatBRL(owes ? -u.amount : u.amount, { symbol: false, sign: true })}{/if}
+                    </span>
+                    <span role="cell" class="state">
+                      {#if u.scheduleId}
+                        <IconButton icon={ClockFading} size="sm" label="{m.sched_realize()}: {u.payee || u.description}" onclick={() => forecastActions[u.transactionId]?.openRealize()} />
+                      {:else}
+                        <ClockFading class="fp-ico" aria-hidden="true" />
+                      {/if}
+                    </span>
+                    <span role="cell" class="actions">
+                      {#if u.scheduleId}
+                        <ForecastActions compact bind:this={forecastActions[u.transactionId]} transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} onchanged={() => quickEntry.saved++} />
+                      {/if}
+                    </span>
+                  </div>
+                {/each}
+                {#if upcomingShown.length < upcoming.length}
+                  <div class="fp-tr" role="row">
+                    <span role="cell" class="uall">
+                      <TextLink onclick={() => { upcomingAll = true; upcomingChoice = true; }}>{m.register_upcoming_all({ count: count.format(upcoming.length) })}</TextLink>
+                    </span>
+                  </div>
+                {/if}
+              {/if}
+            </div>
+            <div class="fp-group" role="row"><span role="cell">{m.register_entries_group()}</span></div>
+          {/if}
           <div
             class="scroller fp-table-scroll"
             role="rowgroup"
@@ -993,15 +1021,22 @@
     gap: var(--space-2);
     min-width: 0;
   }
-  .upcoming {
-    padding: var(--space-3) var(--space-4);
+  .upgroup {
+    max-height: calc(8 * var(--size-row));
+    color: var(--ink-muted);
   }
-  .upcoming h2 {
-    margin: 0 0 var(--space-2);
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    flex-wrap: wrap;
+  .uall {
+    grid-column: 2 / -1;
+  }
+  .udesc {
+    grid-column: 3 / -5;
+  }
+  .urow .state {
+    grid-column: -3;
+  }
+  .uamount {
+    grid-column: -5;
+    color: inherit;
   }
   .utoggle {
     display: inline-flex;
@@ -1013,32 +1048,6 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
-  }
-  .upcoming ul {
-    /* A long list of forecasts scrolls inside its box instead of taking the whole screen. */
-    max-height: 30vh;
-    overflow-y: auto;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    color: var(--ink-muted);
-  }
-  .upcoming li {
-    display: grid;
-    grid-template-columns: 90px 1fr auto;
-    gap: var(--space-3);
-    padding: 4px 0;
-    border-top: 1px solid var(--line);
-    align-items: center;
-  }
-  .uact {
-    grid-column: 2 / -1;
-  }
-  .udesc {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-    flex-wrap: wrap;
   }
   .dtext {
     min-width: 0;

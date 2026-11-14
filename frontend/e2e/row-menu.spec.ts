@@ -26,23 +26,18 @@ const trigger = (page: Page) => page.getByTestId("due-row").first().getByRole("b
 test("a row shows its main action and keeps the rest in a menu", async ({ page }) => {
   await withRent(page);
   const row = page.getByTestId("due-row").first();
-  await row.hover();
-  await expect(row.getByRole("button", { name: "Marcar como realizado: Aluguel" })).toBeVisible();
-  await expect(row.getByRole("button", { name: "Pular esta: Aluguel" })).toHaveCount(0);
-  // At rest the actions, text button included, take no room and the amount sits at the row's edge; on
-  // hover they appear and the amount moves left (it gives way, it is never covered).
-  const actions = () => row.locator(".fp-row-actions").evaluate((el) => el.getBoundingClientRect().width);
-  const amountRight = () => row.locator(".fp-amount").evaluate((el) => el.getBoundingClientRect().right);
+  // In a table row the clock (realize) always holds its column; the pencil and "⋯" show on hover.
+  const opacity = () => row.locator(".fp-row-actions").evaluate((el) => getComputedStyle(el).opacity);
   await page.mouse.move(0, 0);
-  await expect.poll(actions).toBe(0);
-  const restRight = await amountRight();
+  await expect(row.getByRole("button", { name: "Marcar como realizado: Aluguel" })).toBeVisible();
+  await expect.poll(opacity).toBe("0");
   await row.hover();
-  await expect.poll(actions).toBeGreaterThan(0);
-  expect(await amountRight()).toBeLessThan(restRight);
-  await expect(row.locator(".fp-amount")).toBeVisible();
+  await expect.poll(opacity).toBe("1");
+  await expect(row.getByRole("button", { name: "Mudar só esta: Aluguel" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Pular esta: Aluguel" })).toHaveCount(0);
   // The menu itself (aria, items, deletion last) is tested in Menu.browser.test.ts.
   await trigger(page).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Mudar só esta", "Pular esta", "Excluir esta"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Pular esta", "Excluir esta"]);
 });
 
 // Moving between items and Esc are tested in Menu.browser.test.ts; here the item opens a real dialog.
@@ -50,7 +45,6 @@ test("Enter on a menu item runs it, and the dialog gives the focus back to the b
   await withRent(page);
   await trigger(page).focus();
   await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   const skip = page.getByRole("dialog", { name: "Pular esta ocorrência?" });
   await expect(skip).toBeVisible();

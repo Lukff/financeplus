@@ -48,10 +48,10 @@ export async function goTo(page: Page, name: string) {
   }
   const tabbed = TABS[name];
   if (!tabbed) {
-    await page.getByRole("link", { name }).click();
+    await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name }).click();
     return;
   }
-  await page.getByRole("link", { name: tabbed.item }).click();
+  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: tabbed.item }).click();
   await page.getByRole("tab", { name: tabbed.tab, exact: true }).click();
 }
 

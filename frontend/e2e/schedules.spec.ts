@@ -65,7 +65,7 @@ test("with nothing scheduled the screen invites the user to create one; a monthl
 
   const row = page.getByTestId("schedule-row").filter({ hasText: "Aluguel" });
   await expect(row).toContainText("todo dia 5, no próximo dia útil");
-  await expect(row).toContainText("Próxima: 06/04/2026");
+  await expect(row).toContainText("06/04/2026");
   await expect(row).toContainText("R$ 1.500,00");
   await expect(page.getByTestId("due-row")).toHaveCount(2);
 });
@@ -110,17 +110,16 @@ test("realizing a forecast posts it with the real amount and removes it from the
 
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toContainText("1.525,00");
-  // Long forecast lists start collapsed so posted entries stay visible.
-  const toggle = page.getByTestId("upcoming").getByRole("button", { name: /^Previstos/ });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(toggle).toContainText("(12)");
-  await expect(page.getByTestId("upcoming-row")).toHaveCount(0);
-  await toggle.click();
+  await expect(page.getByRole("row").filter({ hasText: "Aluguel" }).filter({ hasNot: page.getByTestId("upcoming-row") }).last()).toContainText("1.525,00");
+  // Forecasts are a group of the register table: the next 30 days first, all of them on request.
+  const upcoming = page.getByTestId("upcoming");
+  const toggle = upcoming.getByRole("button", { name: "Previstos" });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByTestId("upcoming").getByTestId("upcoming-row")).toHaveCount(12);
-  // Expanded list scrolls inside its own container without pushing posted rows off-screen.
-  await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toBeInViewport();
+  await expect(upcoming).toContainText("de 12");
+  await upcoming.getByRole("button", { name: "Ver todos (12)" }).click();
+  await expect(upcoming.getByTestId("upcoming-row")).toHaveCount(12);
+  // The open group scrolls inside the table without pushing posted rows off-screen.
+  await expect(page.getByText("Lançamentos", { exact: true })).toBeInViewport();
   await toggle.click();
   await expect(page.getByTestId("upcoming-row")).toHaveCount(0);
 });
@@ -129,7 +128,7 @@ test("skip, change one and delete one act on a single occurrence", async ({ page
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
 
-  await pickFromRowMenu(page, page.getByTestId("due-row").first(), "Aluguel", "Mudar só esta");
+  await clickRowAction(page.getByTestId("due-row").first().getByRole("button", { name: "Mudar só esta: Aluguel" }));
   const change = page.getByRole("dialog", { name: "Mudar só esta: Aluguel" });
   await change.getByLabel("Novo valor (deixe vazio para manter)").fill("160000");
   await change.getByRole("button", { name: "Salvar" }).click();
@@ -152,11 +151,9 @@ test("an amount not defined yet shows as such and asks for the real one when rea
   const row = page.getByTestId("schedule-row").filter({ hasText: "Luz" });
   await expect(row).toContainText("valor a definir");
   const due = page.getByTestId("due-row").first();
-  await expect(due).toContainText("valor a definir");
-  // With the amount unknown the visible action is "Definir valor"; realizing is in the menu.
-  await expect(due.getByRole("button", { name: "Marcar como realizado: Luz" })).toHaveCount(0);
-  await expect(due.getByRole("button", { name: "Definir valor: Luz" })).toBeVisible();
-  await pickFromRowMenu(page, due, "Luz", "Marcar como realizado");
+  // With the amount unknown the amount cell is the "Definir valor" link; the clock realizes it.
+  await expect(due.getByRole("button", { name: "Definir valor" })).toBeVisible();
+  await due.getByRole("button", { name: "Marcar como realizado: Luz" }).click();
   const dialog = page.getByRole("dialog", { name: "Marcar como realizado: Luz" });
   await expect(dialog.getByRole("button", { name: "Realizar" })).toBeDisabled();
   await dialog.getByLabel("Valor real").fill("9870");

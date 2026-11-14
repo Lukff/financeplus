@@ -3,6 +3,8 @@
 import type { TagNode } from "$bindings";
 import { formatMonthLong } from "./format";
 import { findTag, flattenTags } from "./tags";
+import { reportsPath, type ReportFilterState } from "./reportFilter";
+import { withSpendingState } from "./reportSpending";
 
 /** A budget in force in a month, as BudgetService.ListMonth returns it. month "" is the default. */
 export interface BudgetRow {
@@ -179,4 +181,22 @@ export function configRows(inForce: readonly BudgetRow[], defaults: readonly Bud
 /** What the month's limits add up to: rows whose tag has no budgeted ancestor (a child counts in its parent). */
 export function limitsTotal(rows: readonly BudgetRow[], tree: readonly TagNode[]): number {
   return rows.filter((r) => alsoCountsIn(r, rows, tree).length === 0).reduce((acc, r) => acc + r.amount, 0);
+}
+
+/**
+ * The Gastos report for one budget month: that month as a custom range, opened at `tagId` (0 for
+ * every tree) and narrowed to the limit's accounts, where the spending is drawn against the limit.
+ */
+export function spendingPathFor(month: string, tagId = 0, accountIds: number[] = []): string {
+  const [y, mo] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const filter: ReportFilterState = {
+    period: "personalizado",
+    from: `${month}-01`,
+    to: `${month}-${String(last).padStart(2, "0")}`,
+    tagIds: [],
+    accountIds: [...accountIds],
+    includeUntagged: false,
+  };
+  return withSpendingState(reportsPath("gastos", filter), { node: tagId, trees: [], months: 0, limits: true });
 }
