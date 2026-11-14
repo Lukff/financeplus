@@ -87,7 +87,7 @@ export function registerRow(page: Page, text: string | RegExp) {
  * digits) by marking every line, through the real reconcile dialog.
  */
 export async function reconcileAll(page: Page, statementDigits: string) {
-  await page.getByRole("button", { name: "Conciliar", exact: true }).click();
+  await registerMenu(page, "Conciliar");
   const dialog = page.getByRole("dialog", { name: /^Conciliar / });
   await dialog.getByLabel("Saldo final do extrato").fill(statementDigits);
   await dialog.getByRole("button", { name: "Continuar" }).click();
@@ -190,4 +190,10 @@ export async function openQuickEntry(page: Page, kind: "Gastei" | "Recebi" | "Tr
 export async function switchLedger(page: Page) {
   await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: /^Livro / }).click();
   await page.getByRole("menuitem", { name: "Trocar de livro" }).click();
+}
+
+/** Opens the "⋯" of the register's page head and picks one of its items. */
+export async function registerMenu(page: Page, item: string) {
+  await page.getByRole("button", { name: "Mais ações do extrato" }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
 }

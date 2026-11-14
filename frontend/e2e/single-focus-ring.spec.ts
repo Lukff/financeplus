@@ -42,7 +42,7 @@ test("Novo agendamento: the value is large and has one ring", async ({ page }) =
 
 test("Orçamento: the ceiling is large", async ({ page }) => {
   await page.evaluate(() => (window.location.hash = "/orcamentos?mes=2026-05"));
-  const dialog = await openDialog(page, "Novo orçamento", /Novo orçamento/);
+  const dialog = await openDialog(page, "Novo limite", /Novo limite/);
   const amount = dialog.getByLabel("Limite do mês");
   await expectSingleRing(amount);
   expect(await fontSize(amount)).toBe("30px");

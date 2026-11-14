@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import Banknote from "@lucide/svelte/icons/banknote";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -269,7 +270,7 @@
                 <tr data-testid="cashflow-event">
                   <td>{formatDate(e.date)}</td>
                   <td>
-                    <a class="link" href={`#${eventLink(e)}`}>{e.kind === "statement" ? m.reports_cashflow_statement({ card: e.description }) : e.description}</a>
+                    <TextLink href={`#${eventLink(e)}`}>{e.kind === "statement" ? m.reports_cashflow_statement({ card: e.description }) : e.description}</TextLink>
                     {#if e.date === result.lowest.date && e.balance === result.lowest.balance}
                       <Badge tone="warning">{m.reports_cashflow_lowest()}</Badge>
                     {/if}
@@ -411,10 +412,5 @@
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
-  }
-  .link {
-    font-weight: 600;
-    color: var(--accent-ink);
-    text-underline-offset: 2px;
   }
 </style>

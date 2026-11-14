@@ -1,5 +1,6 @@
 <script lang="ts">
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import BackLink from "$lib/components/BackLink.svelte";
+  import TextLink from "$lib/components/TextLink.svelte";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import FileQuestion from "@lucide/svelte/icons/file-question";
   import History from "@lucide/svelte/icons/history";
@@ -91,7 +92,7 @@
 
 {#if batchId > 0}
   <div class="history">
-    <div><Button variant="ghost" size="sm" icon={ArrowLeft} onclick={() => router.go(historyPath())}>{m.imp_hist_back()}</Button></div>
+    <BackLink to={m.imp_tab_history()} label={m.imp_hist_back()} onclick={() => router.go(historyPath())} />
     {#if notFound}
       <div class="fp-card center">
         <EmptyState icon={FileQuestion} tone="neutral" title={m.imp_hist_not_found_title()} text={m.imp_hist_not_found_text()} />
@@ -195,7 +196,7 @@
           <div class={["fp-tr fp-tr--body row", b.undone && "is-undone"]} role="row" data-batch={b.id} onclick={() => router.go(historyPath(b.id))}>
             <span role="cell" class="fp-tnum">{formatTimestampDate(b.createdAt)}</span>
             <span role="cell" class="file">
-              <a href={`#${historyPath(b.id)}`} aria-label={m.imp_hist_open_aria({ file: b.fileName })} onclick={(e) => e.stopPropagation()}>{b.fileName}</a>
+              <TextLink tone="name" truncate href={`#${historyPath(b.id)}`} aria-label={m.imp_hist_open_aria({ file: b.fileName })} onclick={(e) => e.stopPropagation()}>{b.fileName}</TextLink>
               <span class="fp-muted hint">{b.sourceName}</span>
             </span>
             <span role="cell" class="account" title={b.accountName}>{b.accountName}</span>
@@ -293,7 +294,7 @@
     white-space: normal;
     overflow: visible;
   }
-  .is-undone .file a,
+  .is-undone .file :global(.link),
   .is-undone .account,
   .is-undone .period {
     color: var(--ink-muted);
@@ -305,11 +306,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-  }
-  .file a {
-    font-weight: 700;
-    color: inherit;
-    overflow-wrap: anywhere;
   }
   .account {
     overflow-wrap: anywhere;

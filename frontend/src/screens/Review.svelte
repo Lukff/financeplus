@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
   import DateInput from "$lib/components/DateInput.svelte";
   import { tick, untrack } from "svelte";
@@ -426,7 +427,7 @@
             </span>
             <span role="cell" class="c-account">
               {#if entry.accountName}
-                <a class="account" href={`#${registerPath(entry.accountId, { untagged: true })}`} title={entry.accountName} data-no-select>{entry.accountName}</a>
+                <TextLink tone="name" truncate class="fp-muted" href={`#${registerPath(entry.accountId, { untagged: true })}`} title={entry.accountName} data-no-select>{entry.accountName}</TextLink>
               {/if}
             </span>
             <Amount role="cell" class="fp-num" tone={entry.amount > 0 ? "income" : undefined} data-testid="amount" text={formatBRL(entry.amount, { symbol: false, sign: true })} />
@@ -569,12 +570,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .account {
-    display: block;
-    overflow: hidden;
-    color: var(--ink-muted);
-    text-overflow: ellipsis;
   }
   .suggest {
     display: flex;

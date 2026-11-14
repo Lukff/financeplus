@@ -17,11 +17,11 @@ async function openBudgets(page: Page, which = month) {
 }
 
 async function createBudget(page: Page, tag: string | RegExp, digits: string) {
-  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("button", { name: "Novo limite" }).first().click();
   await dialog(page).getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
   await page.getByRole("option", { name: tag }).first().click();
   await dialog(page).getByLabel("Limite do mês").fill(digits);
-  await dialog(page).getByRole("button", { name: "Criar orçamento" }).click();
+  await dialog(page).getByRole("button", { name: "Criar limite" }).click();
   await expect(dialog(page)).toBeHidden();
 }
 
@@ -73,7 +73,7 @@ test("the sidebar badge counts the budgets that went over and hides at zero", as
   await goTo(page, "Orçamentos");
   await expect(badge(page)).toHaveText("1");
   // Raising the ceiling brings the count back to zero, without leaving the screen.
-  await row(page, "Lazer").getByRole("button", { name: "Editar o orçamento de Lazer" }).click();
+  await row(page, "Lazer").getByRole("button", { name: "Editar o limite de Lazer" }).click();
   await dialog(page).getByLabel("Limite do mês").fill("20000");
   await dialog(page).getByRole("button", { name: "Salvar em todos os meses" }).click();
   await expect(dialog(page)).toBeHidden();
@@ -84,7 +84,7 @@ test("an empty month explains how to start and months keep the tags loaded", asy
   await start(page);
   await goTo(page, "Orçamentos");
   await openBudgets(page);
-  await expect(page.getByText("Nenhum orçamento neste mês")).toBeVisible();
+  await expect(page.getByText("Nenhum limite neste mês")).toBeVisible();
   await expect(page.getByText(/depois você pode mudar só um mês/)).toBeVisible();
   await createBudget(page, "Lazer", "10000");
   await page.getByRole("button", { name: "Próximo mês" }).click();

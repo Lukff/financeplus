@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+  import BackLink from "./BackLink.svelte";
   import HelpTip from "./HelpTip.svelte";
 
   interface Props {
@@ -18,9 +18,7 @@
 
 <header class="fp-page-head head">
   {#if back}
-    <button type="button" class="back" aria-label={back.label} onclick={back.onclick}>
-      <ArrowLeft class="fp-ico fp-ico--sm" aria-hidden="true" />{back.to}
-    </button>
+    <div class="back"><BackLink {...back} /></div>
   {/if}
   <div class="title">
     <div class="line">
@@ -43,22 +41,7 @@
   }
   .back {
     flex-basis: 100%;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    width: max-content;
     margin-bottom: calc(-1 * var(--space-3));
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--ink-muted);
-    font: inherit;
-    cursor: pointer;
-  }
-  .back:hover,
-  .back:focus-visible {
-    color: var(--accent-ink);
-    text-decoration: underline;
   }
   .title {
     flex: 1;

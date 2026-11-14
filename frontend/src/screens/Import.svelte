@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import { pageSlot } from "$lib/pageHead.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -78,7 +79,7 @@
   {#if tab === "review"}
     <div role="tabpanel" id="imp-panel-review" aria-labelledby="imp-tab-review">
       <p class="rules-link fp-muted">
-        {m.imp_rules_hint()} <a href="#/organizar?aba=regras">{m.imp_rules_link()}</a>
+        {m.imp_rules_hint()} <TextLink href="#/organizar?aba=regras">{m.imp_rules_link()}</TextLink>
       </p>
       <!-- A new link (other filters) opens a fresh list. -->
       {#key router.path}

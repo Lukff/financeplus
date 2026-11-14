@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
@@ -113,7 +114,7 @@
               <li class="fp-acc">
                 <span class="fp-tile"><Icon class="fp-ico fp-ico--sm" aria-hidden="true" /></span>
                 <span class="fp-acc-name">
-                  <a class="link" href={`#${registerPath(account.id)}`} aria-label={m.home_open_register({ name: account.name })}>{account.name}</a>
+                  <TextLink tone="name" href={`#${registerPath(account.id)}`} aria-label={m.home_open_register({ name: account.name })}>{account.name}</TextLink>
                   {#if account.group}<small>{account.group}</small>{/if}
                   {#if account.statement}
                     <small data-testid="home-statement-{account.id}">{m.cards_home_open_statement({ amount: formatBRL(account.statement.total), date: formatDate(account.statement.due) })}</small>
@@ -261,13 +262,6 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-  }
-  .link {
-    color: inherit;
-    text-decoration: none;
-  }
-  .link:hover {
-    text-decoration: underline;
   }
   .total {
     justify-content: space-between;

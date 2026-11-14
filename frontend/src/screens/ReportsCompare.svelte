@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import { ReportService } from "$bindings";
   import GitCompare from "@lucide/svelte/icons/git-compare";
   import ChartCard from "$lib/charts/ChartCard.svelte";
@@ -166,7 +167,7 @@
                   <th scope="row">
                     <span class="dot" style:background={dotColors[i]} aria-hidden="true"></span>
                     {#if href}
-                      <a {href} title={m.reports_compare_open_register({ name: s.name })}>{nameOf(s)}</a>
+                      <TextLink {href} title={m.reports_compare_open_register({ name: s.name })}>{nameOf(s)}</TextLink>
                     {:else}
                       {nameOf(s)}
                     {/if}
@@ -268,10 +269,6 @@
     height: 10px;
     border-radius: 50%;
     margin-right: var(--space-2);
-  }
-  a {
-    color: var(--accent-ink);
-    text-underline-offset: 2px;
   }
   .totals {
     margin: 0;

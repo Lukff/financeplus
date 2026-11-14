@@ -10,11 +10,11 @@ const cardOrder = (page: Page) =>
 
 async function createBudget(page: Page, tag: string, digits: string) {
   await goTo(page, "Orçamentos");
-  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("button", { name: "Novo limite" }).first().click();
   await dialog(page).getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
   await page.getByRole("option", { name: tag }).first().click();
   await dialog(page).getByLabel("Limite do mês").fill(digits);
-  await dialog(page).getByRole("button", { name: "Criar orçamento" }).click();
+  await dialog(page).getByRole("button", { name: "Criar limite" }).click();
   await expect(dialog(page)).toBeHidden();
 }
 

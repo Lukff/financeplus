@@ -19,6 +19,8 @@
   import Metric from "$lib/components/Metric.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
+  import BackLink from "$lib/components/BackLink.svelte";
+  import TextLink from "$lib/components/TextLink.svelte";
   import HelpTip from "$lib/components/HelpTip.svelte";
   import Popover from "$lib/components/Popover.svelte";
   import DateInput from "$lib/components/DateInput.svelte";
@@ -133,6 +135,11 @@
         {#snippet action()}<Button variant="ghost" size="sm">+</Button>{/snippet}
       </SpendRow>
     </div>
+    <p class="fp-row" data-testid="dev-links">
+      <TextLink href="#/dev/componentes">{m.nav_reports()}</TextLink>
+      <TextLink tone="name" onclick={() => {}}>{m.nav_accounts()}</TextLink>
+      <BackLink to={m.nav_home()} label={m.action_close()} onclick={() => {}} />
+    </p>
     <div data-testid="dev-page-head">
       <PageHead title={m.nav_accounts()} help={m.dev_field_hint()} back={{ to: m.nav_home(), label: m.action_close(), onclick: () => {} }}>
         {#snippet secondary()}

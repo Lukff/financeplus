@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountRow, createCard, createChecking, goTo, openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow } from "./helpers";
+import { accountRow, createCard, createChecking, goTo, openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow, registerMenu } from "./helpers";
 
 // Opening balance can be set or adjusted at any time; DateInput uses dd/mm/aaaa.
 const shown = (d: Date) => iso(d).split("-").reverse().join("/");
@@ -99,7 +99,7 @@ test("from the register, keyboard only: the hint appears without an opening bala
   await expect(page.locator("header").getByText("R$ 250,00")).toBeVisible();
 
   // The header action changes it; zero removes it and the hint comes back.
-  await page.getByRole("button", { name: "Ajustar saldo inicial" }).click();
+  await registerMenu(page, "Ajustar saldo inicial");
   await expect(amount).toBeFocused();
   await amount.fill("");
   await page.keyboard.press("Enter");
@@ -113,7 +113,9 @@ test("from the register, keyboard only: the hint appears without an opening bala
 test("an account created with an opening balance shows no hint; a card takes what is owed", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Itaú", opening: 10000 }] });
   await openRegister(page, "Itaú");
-  await expect(page.getByRole("button", { name: "Ajustar saldo inicial" })).toBeVisible();
+  await page.getByRole("button", { name: "Mais ações do extrato" }).click();
+  await expect(page.getByRole("menuitem", { name: "Ajustar saldo inicial" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("opening-hint")).toHaveCount(0);
 
   await createCard(page, "Visa");
@@ -131,7 +133,7 @@ test("a reconciled opening balance cannot be adjusted", async ({ page }) => {
   await createChecking(page, "Caixa", "10000"); // through the dialog: creating it with an opening balance is the subject
   await openRegister(page, "Caixa");
   await reconcileAll(page, "10000");
-  await page.getByRole("button", { name: "Ajustar saldo inicial" }).click();
+  await registerMenu(page, "Ajustar saldo inicial");
   const dialog = openingDialog(page, "Caixa");
   await expect(dialog).toContainText("Este saldo inicial já está conciliado e não pode mais ser alterado.");
   await expect(dialog.getByRole("button", { name: "Salvar saldo inicial" })).toBeDisabled();

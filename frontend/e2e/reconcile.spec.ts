@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow, openFilters } from "./helpers";
+import { openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow, openFilters, registerMenu } from "./helpers";
 
 /** Nubank with R$ 1.000,00, then Almoço (R$ 50,00) and Café (R$ 12,50): R$ 937,50 in all. */
 async function setup(page: Page) {
@@ -18,7 +18,7 @@ const dialog = (page: Page) => page.getByRole("dialog", { name: "Conciliar Nuban
 const mark = (page: Page, description: string) => dialog(page).getByRole("checkbox", { name: `Marcar ${description}` });
 
 async function startSession(page: Page, digits: string) {
-  await page.getByRole("button", { name: "Conciliar", exact: true }).click();
+  await registerMenu(page, "Conciliar");
   await dialog(page).getByLabel("Saldo final do extrato").fill(digits);
   await dialog(page).getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByTestId("reconcile-summary")).toBeVisible();
@@ -99,7 +99,7 @@ test("the statement balance can be negative, and a wrong one cannot be finished"
   });
   await openRegister(page, "Nubank");
 
-  await page.getByRole("button", { name: "Conciliar", exact: true }).click();
+  await registerMenu(page, "Conciliar");
   await dialog(page).getByLabel("Saldo final do extrato").fill("5000");
   await dialog(page).getByLabel("O saldo é negativo").check();
   await dialog(page).getByRole("button", { name: "Continuar" }).click();

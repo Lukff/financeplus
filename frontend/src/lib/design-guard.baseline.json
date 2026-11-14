@@ -75,7 +75,7 @@
     "raw": 6
   },
   "screens/accounts/AccountRow.svelte": {
-    "styleLines": 46,
+    "styleLines": 35,
     "shared": 0,
     "raw": 5
   },
@@ -130,7 +130,7 @@
     "raw": 0
   },
   "screens/Home.svelte": {
-    "styleLines": 82,
+    "styleLines": 75,
     "shared": 3,
     "raw": 1
   },
@@ -160,9 +160,9 @@
     "raw": 6
   },
   "screens/home/HomeUpcomingCard.svelte": {
-    "styleLines": 68,
+    "styleLines": 48,
     "shared": 0,
-    "raw": 16
+    "raw": 12
   },
   "screens/Import.svelte": {
     "styleLines": 8,
@@ -180,9 +180,9 @@
     "raw": 14
   },
   "screens/ImportHistory.svelte": {
-    "styleLines": 186,
+    "styleLines": 181,
     "shared": 4,
-    "raw": 9
+    "raw": 8
   },
   "screens/ImportSourcesDialog.svelte": {
     "styleLines": 30,
@@ -265,9 +265,9 @@
     "raw": 7
   },
   "screens/Register.svelte": {
-    "styleLines": 227,
+    "styleLines": 217,
     "shared": 4,
-    "raw": 6
+    "raw": 5
   },
   "screens/Reports.svelte": {
     "styleLines": 9,
@@ -275,12 +275,12 @@
     "raw": 0
   },
   "screens/ReportsCashFlow.svelte": {
-    "styleLines": 125,
+    "styleLines": 120,
     "shared": 2,
-    "raw": 7
+    "raw": 6
   },
   "screens/ReportsCompare.svelte": {
-    "styleLines": 103,
+    "styleLines": 99,
     "shared": 0,
     "raw": 12
   },
@@ -290,12 +290,12 @@
     "raw": 0
   },
   "screens/ReportsSpending.svelte": {
-    "styleLines": 132,
+    "styleLines": 121,
     "shared": 0,
-    "raw": 15
+    "raw": 14
   },
   "screens/Review.svelte": {
-    "styleLines": 114,
+    "styleLines": 108,
     "shared": 8,
     "raw": 2
   },

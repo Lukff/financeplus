@@ -86,7 +86,7 @@
   </ul>
   {#if none}<p class="fp-muted" data-testid="home-customize-none">{m.home_dash_all_hidden()}</p>{/if}
   <div>
-    <Button variant="ghost" size="sm" disabled={isDefault} onclick={() => (rows = rowsFromLayout(defaultLayout()))}>
+    <Button variant="ghost" disabled={isDefault} onclick={() => (rows = rowsFromLayout(defaultLayout()))}>
       {m.home_dash_reset()}
     </Button>
   </div>

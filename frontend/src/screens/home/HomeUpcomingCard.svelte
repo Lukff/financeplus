@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { HomeService, ScheduleService } from "$bindings";
@@ -54,7 +55,7 @@
       {:else}
         <span class="fp-tnum date">{shortDate(row.date)}</span>
       {/if}
-      <a class="link" href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</a>
+      <TextLink tone="name" truncate href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</TextLink>
       {#if row.overdue}<span class="fp-sr" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</span>{/if}
     {/snippet}
     {#snippet end()}
@@ -85,7 +86,7 @@
           <span class="count" data-testid="home-overdue">
             {overdueCount === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueCount) })}
           </span>
-          <a class="resolve" href="#/agendados">{m.home_dash_upcoming_resolve()}</a>
+          <TextLink class="resolve" href="#/agendados">{m.home_dash_upcoming_resolve()}</TextLink>
         </div>
         <ul class="next">
           {#each overdueRows as row (row.key)}{@render billRow(row)}{/each}
@@ -127,15 +128,8 @@
     font-weight: 700;
     color: var(--negative);
   }
-  .resolve {
+  .overdue-head :global(.resolve) {
     margin-left: auto;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--accent-ink);
-    text-decoration: none;
-  }
-  .resolve:hover {
-    text-decoration: underline;
   }
   .section-label {
     margin: 0;
@@ -156,18 +150,5 @@
   .unknown {
     font-size: 13px;
     text-align: right;
-  }
-  .link {
-    min-width: 0;
-    font-size: 14px;
-    font-weight: 700;
-    color: inherit;
-    text-decoration: none;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .link:hover {
-    text-decoration: underline;
   }
 </style>

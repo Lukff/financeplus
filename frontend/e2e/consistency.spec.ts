@@ -39,7 +39,9 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
   await expect(page.locator("svg.lucide-flag")).toHaveCount(0);
 
   await openRegister(page, "Nubank");
-  await expect(page.getByRole("button", { name: "Ajustar saldo inicial" }).locator("svg.lucide-scale")).toHaveCount(1);
+  await page.getByRole("button", { name: "Mais ações do extrato" }).click();
+  await expect(page.getByRole("menuitem", { name: "Ajustar saldo inicial" }).locator("svg.lucide-scale")).toHaveCount(1);
+  await page.keyboard.press("Escape");
 
   await goTo(page, "Contas");
   await page.getByTestId("accounts-view").click();

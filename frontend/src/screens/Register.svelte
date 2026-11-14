@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
   import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
   import Switch from "$lib/components/Switch.svelte";
@@ -620,7 +621,7 @@
         {#if adjustable && hasOpening === false}
           <span class="fp-muted" data-testid="opening-hint">
             · {m.opening_register_hint()}
-            <button type="button" class="hintlink" onclick={() => (openingOpen = true)}>{m.opening_register_hint_action()}</button>
+            <TextLink onclick={() => (openingOpen = true)}>{m.opening_register_hint_action()}</TextLink>
           </span>
         {/if}
       {/if}
@@ -630,17 +631,22 @@
         {#if account.subtype === "credit_card"}
           <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}>{m.cards_open_faturas()}</Button>
         {/if}
-        {#if adjustable}
-          <Button variant="secondary" icon={Scale} onclick={() => (openingOpen = true)}>{m.opening_adjust()}</Button>
-        {/if}
-        {#if canReconcile}
-          <Button variant="secondary" icon={CircleCheck} onclick={() => (reconcileOpen = true)}>{m.reconcile_open()}</Button>
-        {/if}
         <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath(accountId))}>{m.imp_action()}</Button>
       {/if}
     {/snippet}
     {#snippet primary()}
-      {#if account}<Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>{/if}
+      {#if account}
+        <Button variant="primary" icon={Plus} onclick={newEntry}>{m.register_new()}</Button>
+        {#if adjustable || canReconcile}
+          <Menu
+            label={m.register_more_actions()}
+            items={[
+              ...(adjustable ? [{ label: m.opening_adjust(), icon: Scale, onselect: () => (openingOpen = true) }] : []),
+              ...(canReconcile ? [{ label: m.reconcile_open(), icon: CircleCheck, onselect: () => (reconcileOpen = true) }] : []),
+            ]}
+          />
+        {/if}
+      {/if}
     {/snippet}
   </PageHead>
 
@@ -952,16 +958,6 @@
 />
 
 <style>
-  .hintlink {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent-ink);
-    font: inherit;
-    font-weight: 700;
-    text-decoration: underline;
-    cursor: pointer;
-  }
   .state {
     display: flex;
     justify-content: center;

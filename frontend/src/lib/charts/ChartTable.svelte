@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import type { ChartTable } from "./chartData";
 
   interface Props {
@@ -25,7 +26,7 @@
         <tr>
           <th scope="row">
             {#if onselect}
-              <button type="button" class="link" onclick={() => onselect(row.key)}>{row.label}</button>
+              <TextLink onclick={() => onselect(row.key)}>{row.label}</TextLink>
             {:else}
               {row.label}
             {/if}
@@ -70,16 +71,5 @@
   }
   td.num {
     color: var(--ink);
-  }
-  .link {
-    border: 0;
-    background: none;
-    padding: 0;
-    font: inherit;
-    font-weight: 600;
-    color: var(--accent-ink);
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
 </style>

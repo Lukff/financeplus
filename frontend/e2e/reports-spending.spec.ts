@@ -140,11 +140,11 @@ test("one-month periods show each tag's limit on its row; the switch and longer 
   await setup(page);
   for (const [tag, digits] of [[/^Casa/, "10000"], ["Mercado", "8000"]] as const) {
     await page.evaluate(() => (window.location.hash = "/orcamentos"));
-    await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+    await page.getByRole("button", { name: "Novo limite" }).first().click();
     await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
     await page.getByRole("option", { name: tag }).first().click();
     await page.getByRole("dialog").getByLabel("Limite do mês").fill(digits);
-    await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Criar limite" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
   }
   await goTo(page, "Relatórios");
@@ -174,11 +174,11 @@ test("one-month periods show each tag's limit on its row; the switch and longer 
 test("Mês a mês of one tag draws each month's limit and counts the months over it", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
-  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("button", { name: "Novo limite" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
   await page.getByRole("option", { name: /^Casa/ }).first().click();
   await page.getByRole("dialog").getByLabel("Limite do mês").fill("10000");
-  await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Criar limite" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await goTo(page, "Relatórios");
@@ -207,11 +207,11 @@ test("Mês a mês of one tag draws each month's limit and counts the months over
 test("a subtag's limit line: opening it from the list or filtering by it alone", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
-  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("button", { name: "Novo limite" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
   await page.getByRole("option", { name: "Mercado" }).first().click();
   await page.getByRole("dialog").getByLabel("Limite do mês").fill("8000");
-  await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Criar limite" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await goTo(page, "Relatórios");
@@ -237,12 +237,12 @@ test("a limit over some accounts is announced, and 'Ver só essas contas' narrow
   await setup(page);
   // Lazer (R$ 50 this month, all on Nubank) has a R$ 40 limit only on Nubank.
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
-  await page.getByRole("button", { name: "Novo orçamento" }).first().click();
+  await page.getByRole("button", { name: "Novo limite" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
   await page.getByRole("option", { name: "Lazer" }).first().click();
   await page.getByRole("dialog").getByLabel("Limite do mês").fill("4000");
   await page.getByRole("dialog").getByLabel("Nubank").check();
-  await page.getByRole("dialog").getByRole("button", { name: "Criar orçamento" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Criar limite" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   // One month, every account: the row says where the limit is instead of showing it.

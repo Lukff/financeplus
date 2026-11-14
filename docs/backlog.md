@@ -263,10 +263,20 @@ values. A clickable Badge now resets its own button look (the screens had a glob
 
 ### UX4-S7: Buttons, links and wording
 
-- [ ] Button size rule: `md` by default, `sm` in card heads, rows, filter bars and popovers, `lg` only for the
-  main action of a creation dialog; screens that break it are fixed.
-- [ ] `TextLink` atom (accent, underline on hover and focus) replaces browser-default links.
-- [ ] Budgets say "limite" everywhere ("+ Novo limite", "Nenhum limite neste mês").
+- [x] Button size rule: `md` by default, `sm` in card heads, rows, filter bars and popovers, `lg` only for the
+  main action of a creation dialog. Almost every screen already followed it; fixed: "Voltar ao padrão" in
+  Personalizar (now `md`) and the back button of an import in the history (now the same back link as the
+  page head, `BackLink`).
+- [x] `TextLink` atom (`action` in `accent-ink`, `name` in the text color, underline on hover and focus,
+  optional truncation) replaces browser-default links and the link-styled buttons of eleven places (Regras,
+  Informar saldo inicial, account and file names, report links, chart table rows).
+- [x] Budgets say "limite" everywhere ("Novo limite", "Nenhum limite neste mês", the dialogs, toasts and
+  menus); the tab keeps its name, Orçamento.
+- [x] The register's page head keeps Importar extrato and Novo lançamento visible; Ajustar saldo inicial and
+  Conciliar go to a "⋯" menu after the primary action (decided with the user on 14/11/2026), so the row fits at
+  960 px.
+
+Done 14/11/2026. Guard baseline: 3,241 `<style>` lines in screens, 276 raw values.
 
 ### UX4-S8: Cards and sections
 

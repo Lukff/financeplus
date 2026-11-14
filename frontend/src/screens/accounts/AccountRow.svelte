@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Scale from "@lucide/svelte/icons/scale";
@@ -55,7 +56,7 @@
       {:else if account.placeholder}
         <span class="name group">{displayName(account)}</span>
       {:else}
-        <a class="name link" href={`#${registerPath(account.id)}`} aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</a>
+        <TextLink tone="name" truncate class="name" href={`#${registerPath(account.id)}`} aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</TextLink>
       {/if}
     </span>
   {/snippet}
@@ -87,17 +88,6 @@
   :global(.fp-acc .amount) {
     min-width: 6.5rem;
     text-align: right;
-  }
-  .link {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: inherit;
-    text-decoration: none;
-  }
-  .link:hover {
-    text-decoration: underline;
   }
   .name.group {
     font-weight: 800;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TextLink from "$lib/components/TextLink.svelte";
   import { BudgetService, ReportService } from "$bindings";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ExternalLink from "@lucide/svelte/icons/external-link";
@@ -347,7 +348,7 @@
             {#if other}
               <p class="fp-muted elsewhere" data-testid="spending-limit-elsewhere">
                 {m.spend_limit_elsewhere(elsewhereText(other))}
-                <button type="button" class="link" onclick={() => onlyAccounts(other.accountIds)}>{m.spend_limit_elsewhere_action()}</button>
+                <TextLink onclick={() => onlyAccounts(other.accountIds)}>{m.spend_limit_elsewhere_action()}</TextLink>
               </p>
             {/if}
             {#snippet setLimitAction()}
@@ -378,7 +379,7 @@
         {#if showOverlap}
           <p class="fp-muted overlap" role="note" data-testid="spending-overlap">
             {m.reports_spending_overlap()}
-            <a href={compareHref} data-testid="spending-compare-link">{m.reports_spending_compare_link()}</a>
+            <TextLink href={compareHref} data-testid="spending-compare-link">{m.reports_spending_compare_link()}</TextLink>
           </p>
         {/if}
         {#if nodeHref}
@@ -409,7 +410,7 @@
       {#if lineElsewhere && lineTag}
         <p class="fp-muted limit-note" data-testid="spending-line-elsewhere">
           {m.spend_limit_elsewhere_tag({ tag: findTag(tagState.tree, lineTag)?.name ?? "", ...elsewhereText(lineElsewhere) })}
-          <button type="button" class="link" onclick={() => onlyAccounts(lineElsewhere.accountIds)}>{m.spend_limit_elsewhere_action()}</button>
+          <TextLink onclick={() => onlyAccounts(lineElsewhere.accountIds)}>{m.spend_limit_elsewhere_action()}</TextLink>
         </p>
       {/if}
     </ChartCard>
@@ -433,17 +434,6 @@
     margin: 0 0 var(--space-1);
     padding: 0 10px 0 26px;
     font-size: 12px;
-  }
-  .link {
-    border: 0;
-    padding: 0;
-    background: none;
-    color: var(--ink-link, var(--accent));
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
   .limit-note {
     margin: var(--space-2) 0 0;
