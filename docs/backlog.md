@@ -147,14 +147,20 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
     Comparar tags) opens the first real account (`ReportsSpending.svelte` `registerAccount`) and the
     register ignores `de`/`ate` (`registerLinkFromPath` parses them, `App.svelte` never passes them).
     Seen 14/11/2026: Alimentação in November opened Conta Corrente with all 28 entries of every month,
-    and the card spending of the same tag was not there. Wanted: the register reads `de`/`ate`, and a
-    cross-account list (or a clear rule for which account opens). This also unblocks S5's open
-    criterion "the distinct total equals the register's total" (add that test).
+    and the card spending of the same tag was not there. **Decided with the user 14/11/2026:** a
+    new **all-accounts entries list** (no fixed account, a Conta column, the same filters as the
+    register plus `de`/`ate`), which every report link opens with its tag and period, so its total
+    matches the report; Contas gets a "Todos os lançamentos" link that opens it unfiltered. No new
+    sidebar item. The per-account register also reads `de`/`ate`. This unblocks S5's open criterion
+    "the distinct total equals the register's total" (add that test).
   - **Caixa chart:** the lowest point is in the summary and as a badge in the table, not on the chart;
     mark it there. Add a service-level Go test for cash flow (only `internal/reports` has one).
   - **Home "Gastos do mês" card:** since UX3 it lists the budgets, but a tree without a budget still
     closes the list (seen 14/11/2026: "Quem R$ 85,00", a spending already counted under Alimentação).
-    Wanted: decide whether trees without a budget belong on the card, keeping the overlap notice.
+    **Decided with the user 14/11/2026:** Personalizar lets the user pick which trees without a
+    budget the card shows; a tree starts **shown** (a new livro and a new tree look as today), and the
+    user hides the ones that repeat spending, such as "Quem". The overlap notice stays while two shown
+    groups can count the same spending. The choice is saved per livro with the Home layout.
   - **Fixtures in git worktrees:** the repository uses `core.autocrlf=true` and `.gitattributes` only
     covers `.githooks/*`, so the Mercado Pago PDF fixtures can turn CRLF in a fresh worktree; add
     `*.pdf binary` (and the other fixtures) so parallel work in worktrees runs the full Go suite.
