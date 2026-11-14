@@ -80,9 +80,9 @@ func renameInFile(ctx context.Context, path, name string) error {
 	if err != nil {
 		return err
 	}
-	defer func() {
+	if err := db.SetMeta(ctx, conn, db.MetaDisplayName, name); err != nil {
 		conn.Close()
-		removeSidecars(path)
-	}()
-	return db.SetMeta(ctx, conn, db.MetaDisplayName, name)
+		return err
+	}
+	return db.CloseFile(conn, path)
 }

@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"os"
 	"strconv"
 	"sync"
 	"testing"
@@ -72,4 +73,22 @@ func counter(t *testing.T, conn *sql.DB) int64 {
 		t.Fatalf("change_counter %q: %v", v, err)
 	}
 	return n
+}
+
+func TestCloseFileKeepsTheLastWrite(t *testing.T) {
+	ctx := context.Background()
+	conn, path := newLedger(t)
+	if err := SetMeta(ctx, conn, MetaDisplayName, "Kept"); err != nil {
+		t.Fatal(err)
+	}
+	if err := CloseFile(conn, path); err != nil {
+		t.Fatalf("CloseFile: %v", err)
+	}
+	if _, err := os.Stat(path + "-wal"); !os.IsNotExist(err) {
+		t.Errorf("-wal left behind: %v", err)
+	}
+	info, err := Inspect(ctx, path)
+	if err != nil || info.Name != "Kept" {
+		t.Fatalf("Inspect = %+v, %v", info, err)
+	}
 }

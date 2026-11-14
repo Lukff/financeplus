@@ -94,6 +94,7 @@ type Syncer struct {
 	hooks      struct {
 		afterPartial func() error // after the .partial is written, before the final check
 		beforeRename func()       // right before the folder file is checked and replaced
+		beforeState  func() error // a receive, after the swap, before the sync state is stored
 	}
 }
 

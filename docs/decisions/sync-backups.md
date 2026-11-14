@@ -115,8 +115,15 @@ sync folder; only ciphertext is written there.
 4. Back up the current database (`before-pull`, or `discarded-local` from the choice), close the
    session, make sure no `-wal`/`-shm` of the old file remains, rename the verified copy over
    `ledgers/<ledger_id>.db` (same volume), reopen. A failure after the backup puts it back
-   (`sync_replace_failed`).
-5. Store the copy's hash, the received `change_counter` and `lastSyncAt`.
+   (`sync_replace_failed`); if the file put back cannot be reopened either, the session closes
+   (no ledger open) instead of keeping an entry without a database.
+5. Store the copy's hash, the received `change_counter` and `lastSyncAt`. From step 4 on the
+   ledger is received: a state that cannot be stored is logged and the receive still succeeds
+   (the next status then reads as both changed, where the user chooses).
+
+A file opened only to change its meta (restore, adding from the folder) or to check a copy is
+closed with `db.CloseFile`: the WAL is checkpointed and its sidecars removed only after that and the
+close succeed, so a write still in the WAL is never deleted with them.
 
 Any refusal leaves the local ledger and the stored state untouched. The open password hash travels
 inside the database, so a receive may bring a different open password: it is not asked again in the

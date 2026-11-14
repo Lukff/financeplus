@@ -118,11 +118,11 @@ func setChangeCounter(ctx context.Context, path string, n int64) error {
 	if err != nil {
 		return ledgers.ErrBackupUnreadable
 	}
-	defer func() {
+	if err := db.SetMeta(ctx, conn, db.MetaChangeCounter, strconv.FormatInt(n, 10)); err != nil {
 		conn.Close()
-		removeSidecars(path)
-	}()
-	return db.SetMeta(ctx, conn, db.MetaChangeCounter, strconv.FormatInt(n, 10))
+		return err
+	}
+	return db.CloseFile(conn, path)
 }
 
 func copyToTmp(src, dst string) error {

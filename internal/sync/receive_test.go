@@ -498,3 +498,46 @@ func TestAnOlderSchemaInTheFolderIsMigratedOnTheCopy(t *testing.T) {
 	}
 	assertSound(t, []*machine{b}, folderB)
 }
+
+// Once the received file is in place the ledger is received: a failure to store the sync state
+// afterwards must not report the receive as failed (the screens would keep the old ledger's data).
+func TestAStateWriteFailureAfterTheReplaceStillReceives(t *testing.T) {
+	a, b, folderA, folderB := pair(t)
+	aSendsV2(t, a, b, folderA, folderB)
+	b.syncer.hooks.beforeState = func() error { return errBoom }
+	res := b.mustReceive(pass)
+	if res.Outcome != OutcomeReceived {
+		t.Errorf("outcome = %s", res.Outcome)
+	}
+	if b.displayName() != "Ana v2" || b.counter() != a.counter() {
+		t.Errorf("B = %q counter %d", b.displayName(), b.counter())
+	}
+	b.write() // the session works on the received file
+}
+
+// When the swap fails and the old file cannot be reopened either, the session must say no ledger
+// is open, not keep an entry whose database is gone.
+func TestAReplaceThatCannotReopenClosesTheSession(t *testing.T) {
+	a, b, folderA, folderB := pair(t)
+	aSendsV2(t, a, b, folderA, folderB)
+	calls := 0
+	b.syncer.renameFile = func(oldpath, newpath string) error {
+		calls++
+		if calls == 1 {
+			if err := os.Rename(oldpath, newpath); err != nil {
+				return err
+			}
+			writeFile(t, newpath, bytes.Repeat([]byte{0xAB}, 4096)) // the file set aside is unreadable
+			return nil
+		}
+		return errBoom
+	}
+	_, err := b.receive(pass)
+	wantCode(t, err, ErrReplaceFailed)
+	if cur := b.session.Current(); cur != nil {
+		t.Errorf("Current = %+v, want no ledger open", cur)
+	}
+	if _, err := b.session.DB(); err == nil {
+		t.Error("DB has a connection")
+	}
+}

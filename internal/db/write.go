@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 )
 
 // TxBeginner is satisfied by *sql.DB. Services pass the open ledger from the session holder.
@@ -37,5 +38,21 @@ func WriteIf(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) (changed 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
+	return nil
+}
+
+// CloseFile closes a connection opened on one ledger file and removes its -wal and -shm. The WAL
+// is checkpointed first and the sidecars stay when that or the close fails: a write still in the
+// WAL would be lost with them.
+func CloseFile(conn *sql.DB, path string) error {
+	if _, err := conn.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		conn.Close()
+		return fmt.Errorf("checkpoint %s: %w", path, err)
+	}
+	if err := conn.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", path, err)
+	}
+	os.Remove(path + "-wal")
+	os.Remove(path + "-shm")
 	return nil
 }

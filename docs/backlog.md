@@ -29,6 +29,7 @@ Built but not verified yet, one line each. Tick and remove a line once it is che
 own unchecked boxes too.
 
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
+- [ ] **Receive that cannot reopen the ledger:** the screens react to the session closing (Go tests only).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
@@ -190,37 +191,30 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   and age.
 
   **Real risks (highest leverage first):**
-  1. **Sync failure ordering after the file swap (S–M).** `receive.go`: if `UpdateSync` fails after
-     `ReplaceCurrent`, the call errors although the ledger was replaced, and the stored state is
-     stale. `ledgers/replace.go`: `reopen()` swallows its error (session says a ledger is open,
-     `DB()` says none). `receive.go` and `restore.go` ignore the `Close()` error and then delete
-     the `-wal` sidecar, which can lose the counter written by Restore. Action: one targeted test
-     per ordering; checkpoint or check `Close` before removing sidecars; make a failed reopen
-     explicit.
-  2. **Mock ↔ Go drift (S first step, L full).** `frontend/src/mocks/` is 29 files and about 7.6k
+  1. **Mock ↔ Go drift (S first step, L full).** `frontend/src/mocks/` is 29 files and about 7.6k
      lines (4.3k on 26/10), plus mock-only ports of Go logic (`lib/businessday.ts`, `detect.ts`).
      The mocks declare their own types and import nothing from `frontend/bindings`, so
      `task check` never compares them with the Go contract; no contract test compares behaviour.
      Action: type `mocks/services.ts` against the generated bindings first; later, decide between
      a few smoke tests on the real services (import, post, sync) and accepting the drift
      explicitly.
-  3. **Migration coverage (M).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
+  2. **Migration coverage (M).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
      those are the only data rewrites today. Action: one table-driven test that builds a
      populated ledger at each old version (`MigrateUpTo`), opens it and runs `CheckIntegrity`.
-  4. **Frontend refresh after writes (M).** `quickEntry.saved` is used as a global "ledger
+  3. **Frontend refresh after writes (M).** `quickEntry.saved` is used as a global "ledger
      changed" signal; `App.svelte` repeats the route+focus refresh pair for sync, budget alerts
      and review; writes outside quick entry (batch edit, import, review) wait for a route change.
      49 empty `catch(() => {})` hide refresh failures, and a few fetch-in-effect calls in
      `Register.svelte` have no stale-response guard. Action: one ledger-changed signal bumped by
      every write, one refresh helper, failures logged.
-  5. **Large files, with a real trigger (M each).** "Extract when a story touches it" did not
+  4. **Large files, with a real trigger (M each).** "Extract when a story touches it" did not
      work: `Register.svelte` (1,218 lines, 8 dialogs) was edited in 26 commits since 26/10 and
      grew. Also `ImportFlow.svelte` (1,404), `importers/pipeline.go` (987; `Commit` about 270
      lines with six copies of one bounds loop), `bookkeeping/installments.go` (1,019),
      `reports/cashflow.go` `CashFlow` (278 lines). Action: one extraction story each for
      `Register.svelte` dialogs, `ImportFlow` steps and `Commit`, plus T1's size ratchet so they
      stop growing.
-  6. **Untested native surface (standing risk).** Folder dialogs, window-close interception,
+  5. **Untested native surface (standing risk).** Folder dialogs, window-close interception,
      single-instance, OS keyring and half-synced cloud files are not in automation; Wails stays
      pinned at alpha. Not actionable until a Wails upgrade, which stays its own task.
 

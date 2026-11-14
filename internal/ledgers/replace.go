@@ -2,6 +2,7 @@ package ledgers
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -34,10 +35,16 @@ func (s *Session) ReplaceCurrent(ctx context.Context, src string, rename func(ol
 	}
 	s.conn = nil
 
+	// A file that cannot be reopened closes the session: an entry without a database would tell
+	// the screens a ledger is open while every call fails.
 	reopen := func() {
-		if conn, err := db.Open(ctx, path); err == nil {
-			s.conn = conn
+		conn, err := db.Open(ctx, path)
+		if err != nil {
+			slog.Error("ledger not reopened after a failed replace", "ledger_id", s.current.ID, "err", err)
+			s.current = nil
+			return
 		}
+		s.conn = conn
 	}
 	if err := rename(path, aside); err != nil {
 		reopen()

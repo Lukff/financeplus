@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -150,18 +151,27 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, 
 		return ReceiveResult{}, err
 	}
 
+	// The received file is in place, so the ledger is received whatever happens next. A state that
+	// cannot be stored only makes the next status read as changed on both sides, where the user
+	// chooses; reporting a failure here would leave the screens showing the old ledger.
 	now := s.now().UTC()
-	err = s.manager().UpdateSync(ctx, e.ID, func(cur *ledgers.SyncState) *ledgers.SyncState {
-		if cur == nil {
-			return nil
-		}
-		cur.SyncedRemoteHash = hash
-		cur.SyncedChangeCounter = counter
-		cur.LastSyncAt = now
-		return cur
-	})
+	err = nil
+	if s.hooks.beforeState != nil {
+		err = s.hooks.beforeState()
+	}
+	if err == nil {
+		err = s.manager().UpdateSync(ctx, e.ID, func(cur *ledgers.SyncState) *ledgers.SyncState {
+			if cur == nil {
+				return nil
+			}
+			cur.SyncedRemoteHash = hash
+			cur.SyncedChangeCounter = counter
+			cur.LastSyncAt = now
+			return cur
+		})
+	}
 	if err != nil {
-		return ReceiveResult{}, err
+		slog.Warn("sync state not stored after receive", "ledger_id", e.ID, "err", err)
 	}
 	s.keepPassphrase(e.ID, passphrase, remember, typed)
 	return res, nil
@@ -255,10 +265,7 @@ func migrateAndCheck(ctx context.Context, path string) (int64, string, error) {
 	if err != nil {
 		return 0, "", ErrRemoteCorrupt
 	}
-	defer func() {
-		conn.Close()
-		removeSidecars(path)
-	}()
+	defer db.CloseFile(conn, path)
 	issues, err := bookkeeping.CheckIntegrity(ctx, conn)
 	if err != nil {
 		return 0, "", ErrRemoteCorrupt
@@ -281,7 +288,3 @@ func metaOrEmpty(ctx context.Context, q db.Querier, key string) string {
 	return v
 }
 
-func removeSidecars(path string) {
-	os.Remove(path + "-wal")
-	os.Remove(path + "-shm")
-}
