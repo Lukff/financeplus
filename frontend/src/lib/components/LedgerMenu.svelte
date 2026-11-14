@@ -12,9 +12,7 @@
   interface Props {
     /** The open ledger: its name is always visible (full form) or in the avatar's title (rail). */
     ledger: { name: string };
-    /** Rail form: only the avatar is the trigger. */
     rail?: boolean;
-    /** Closes the open ledger and goes back to the picker. */
     onswitch: () => void;
   }
 

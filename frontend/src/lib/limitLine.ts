@@ -1,6 +1,4 @@
-// The limit line of "Mês a mês" (UX3-S3): when one tag is shown, each month carries the limit in
-// force that month (BudgetService.LimitsByMonth), and the months whose spending passed their own
-// limit are counted. Money is int64 centavos.
+// Monthly limit line for "Mês a mês" (BudgetService.LimitsByMonth). Money is int64 centavos.
 
 import type { ChartCategory, ChartTable } from "./charts/chartData";
 import { formatBRL } from "./format";

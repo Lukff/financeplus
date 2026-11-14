@@ -3,7 +3,6 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import MoneyInput from "./MoneyInput.svelte";
 
-// Ported from e2e/opening-balance-negative.spec.ts ("money fields stay digits-only and reject a typed minus").
 describe("MoneyInput", () => {
   test("fills from the right, digits only; a typed minus is rejected", async () => {
     render(MoneyInput, { label: "Quanto" });

@@ -53,7 +53,6 @@ func checkPasswordRules(p string) error {
 	return nil
 }
 
-// hashPassword returns the encoded Argon2id hash of password with a fresh random salt.
 func hashPassword(password string) (string, error) {
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {

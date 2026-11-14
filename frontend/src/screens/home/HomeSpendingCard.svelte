@@ -1,7 +1,4 @@
 <script lang="ts">
-  // "Gastos do mês" on the Home (UX3-S4): the month total, how many limits are over or near, the
-  // tags with a limit first (over, near, within), then the largest tags without one, and a link to
-  // Relatórios › Gastos. One card in place of the old "Orçamento" and "Gastos do mês".
   import ChartColumn from "@lucide/svelte/icons/chart-column";
   import { BudgetService, ReportService } from "$bindings";
   import type { BudgetProgress } from "$lib/budgets";

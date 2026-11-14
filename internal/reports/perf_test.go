@@ -94,8 +94,6 @@ func runReports(l *ledger, tags []int64) error {
 	return err
 }
 
-// TestReportsWithTenThousandEntries asserts each report answers in under 300 ms with 10,000
-// entries (the backlog's performance rule).
 func TestReportsWithTenThousandEntries(t *testing.T) {
 	if testing.Short() {
 		t.Skip("large ledger")
@@ -133,7 +131,6 @@ func TestReportsWithTenThousandEntries(t *testing.T) {
 	}
 }
 
-// BenchmarkReports10k times the whole set of reports on a 10,000 entry ledger.
 func BenchmarkReports10k(b *testing.B) {
 	l, tags := fill(b, 10000)
 	b.ResetTimer()

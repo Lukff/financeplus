@@ -10,22 +10,17 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// InstallmentService handles purchases in installments on a credit card: creating them, seeing the
-// plan, anticipating installments with a discount, editing or cancelling the ones still to come and
-// grouping installments that were imported before any plan existed.
 type InstallmentService struct {
 	session *ledgers.Session
 	now     func() time.Time
 }
 
-// NewInstallmentService returns the service over a session.
 func NewInstallmentService(session *ledgers.Session) *InstallmentService {
 	return &InstallmentService{session: session, now: time.Now}
 }
 
 func (s *InstallmentService) today() string { return s.now().Format("2006-01-02") }
 
-// InstallmentInput is a purchase in installments.
 type InstallmentInput struct {
 	CardID       int64  `json:"cardId"`
 	PurchaseDate string `json:"purchaseDate"` // YYYY-MM-DD, the date of the first installment
@@ -48,18 +43,16 @@ func (in InstallmentInput) toBookkeeping(today string) bookkeeping.InstallmentPl
 	}
 }
 
-// InstallmentRowView is one installment as it would be (or is) recorded.
 type InstallmentRowView struct {
 	No   int    `json:"no"`
 	Date string `json:"date"`
-	// Month is the closing month (YYYY-MM) of the fatura it is billed in.
+	// Month is the closing month (YYYY-MM) of the statement it is billed in.
 	Month    string `json:"month"`
 	Amount   int64  `json:"amount"`
 	Forecast bool   `json:"forecast"`
 }
 
-// Preview shows the installments a purchase would create, with their dates and the fatura each one
-// falls in, without writing anything.
+// Preview computes the installment schedule and statement months without writing.
 func (s *InstallmentService) Preview(in InstallmentInput) ([]InstallmentRowView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -82,7 +75,6 @@ func (s *InstallmentService) Preview(in InstallmentInput) ([]InstallmentRowView,
 	return out, nil
 }
 
-// Create records the purchase and returns the plan id.
 func (s *InstallmentService) Create(in InstallmentInput) (int64, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -96,7 +88,7 @@ type PlanItemView struct {
 	TransactionID int64  `json:"transactionId"`
 	No            int    `json:"no"`
 	Date          string `json:"date"`
-	// Month is the closing month of the fatura it is billed in; empty when the card has no cycle.
+	// Month is the closing month of the statement it is billed in; empty when the card has no cycle.
 	Month       string `json:"month"`
 	Description string `json:"description"`
 	Forecast    bool   `json:"forecast"`
@@ -104,7 +96,6 @@ type PlanItemView struct {
 	Amount int64 `json:"amount"`
 }
 
-// PlanView is a plan with its installments and discounts.
 type PlanView struct {
 	ID           int64   `json:"id"`
 	CardID       int64   `json:"cardId"`
@@ -170,7 +161,6 @@ func (s *InstallmentService) planView(ctx context.Context, q db.Querier, id int6
 	return v, nil
 }
 
-// Plan returns a plan with its installments and discounts.
 func (s *InstallmentService) Plan(planID int64) (PlanView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -187,7 +177,6 @@ type PlanRef struct {
 	Count int `json:"count"`
 }
 
-// PlanOf returns the plan a transaction belongs to.
 func (s *InstallmentService) PlanOf(transactionID int64) (PlanRef, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -207,7 +196,6 @@ func (s *InstallmentService) PlanOf(transactionID int64) (PlanRef, error) {
 	return ref, nil
 }
 
-// AnticipateInput anticipates installments the bank bills now.
 type AnticipateInput struct {
 	PlanID  int64  `json:"planId"`
 	Numbers []int  `json:"numbers"`
@@ -248,7 +236,6 @@ func (s *InstallmentService) Resize(planID int64, count int, total int64) error 
 	return bookkeeping.ResizeInstallmentPlan(context.Background(), conn, planID, count, total)
 }
 
-// EditInput changes the installments still to come.
 type EditInput struct {
 	PlanID int64 `json:"planId"`
 	// Number is the installment the change starts at; Scope is "one" (only that one) or "following"
@@ -264,7 +251,6 @@ type EditInput struct {
 	PayeeName string `json:"payeeName"`
 }
 
-// Edit changes one installment still to come, or that one and the following ones.
 func (s *InstallmentService) Edit(in EditInput) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -290,7 +276,6 @@ func (s *InstallmentService) Edit(in EditInput) error {
 	})
 }
 
-// GroupInput groups card transactions that are installments of one purchase.
 type GroupInput struct {
 	TransactionIDs []int64 `json:"transactionIds"`
 	// Count and Total are 0 to read them from the markers of the descriptions and the amounts.
@@ -299,7 +284,6 @@ type GroupInput struct {
 	CreateRemaining bool  `json:"createRemaining"`
 }
 
-// Group turns posted card purchases into the installments of a new plan and returns its id.
 func (s *InstallmentService) Group(in GroupInput) (int64, error) {
 	conn, err := s.session.DB()
 	if err != nil {

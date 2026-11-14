@@ -1,6 +1,4 @@
-// Pure helpers of the net worth tab of Relatórios (M5-S7): the filter it sends to
-// ReportService.NetWorth (the period is the shared one, UX1-S12) and the variation shown under the
-// title. No Svelte here so they are cheap to unit test. Money is int64 centavos.
+// Money is int64 centavos.
 
 import { formatDate } from "./format";
 import { m } from "$lib/paraglide/messages";
@@ -24,7 +22,6 @@ export function netWorthServiceFilter(filter: ReportFilterState): ServiceReportF
   return { from: filter.from, to: filter.to, tagIds: [], accountIds: [...filter.accountIds], includeUntagged: false };
 }
 
-/** The path of the net worth tab for a filter. The period is the shared one (the old `meses` is gone). */
 export function netWorthPath(filter: ReportFilterState): string {
   return reportsPath("patrimonio", filter);
 }

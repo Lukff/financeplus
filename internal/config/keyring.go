@@ -8,10 +8,8 @@ import (
 	"financeplus/internal/errs"
 )
 
-// keyringService is the service name under which the app's secrets live in the OS keyring.
 const keyringService = "FinancePlus"
 
-// ErrKeyringUnavailable: this computer has no usable password vault (or it refused the request).
 var ErrKeyringUnavailable = errs.New("keyring_unavailable")
 
 // Keyring is the OS password vault (Windows Credential Manager, macOS Keychain, the Secret Service

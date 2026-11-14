@@ -1,5 +1,4 @@
-// Which limit goes on which spending row (UX3-S2 and S4). Limits are monthly, so rows only show one
-// when the period is a single calendar month; the numbers come from BudgetService.Progress.
+// Limits are monthly, so rows only show one when the period is a single calendar month (BudgetService.Progress).
 
 import type { TagNode } from "$bindings";
 import type { BudgetItem } from "./budgets";
@@ -75,8 +74,8 @@ export interface HomeSpendRow {
 }
 
 /**
- * The rows of the Início card (UX3-S4): every tag with a limit (over, near, within, using the
- * budget's own realized amount), then the largest top-level tags without a limit (`top` at most).
+ * The rows of the Início card: every tag with a limit (over, near, within, using the budget's own
+ * realized amount), then the largest top-level tags without a limit (`top` at most).
  * `bars` are the top-level rows of SpendingByTag (keys `tag:<id>`); other keys are left out.
  */
 export function homeSpending(

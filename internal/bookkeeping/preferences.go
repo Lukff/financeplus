@@ -30,9 +30,7 @@ const (
 )
 
 var (
-	// ErrPreferenceUnknown: the key is not one of the preferences the app stores.
 	ErrPreferenceUnknown = errs.New("preference_unknown")
-	// ErrPreferenceInvalid: the value is not valid for that preference.
 	ErrPreferenceInvalid = errs.New("preference_invalid")
 )
 

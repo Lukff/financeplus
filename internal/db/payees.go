@@ -5,13 +5,11 @@ import (
 	"fmt"
 )
 
-// Payee is a row of the payees table.
 type Payee struct {
 	ID   int64
 	Name string
 }
 
-// PayeeUsage is a payee with the number of transactions that reference it.
 type PayeeUsage struct {
 	Payee
 	Uses int
@@ -38,7 +36,7 @@ func ListPayees(ctx context.Context, q Querier) ([]PayeeUsage, error) {
 	return out, rows.Err()
 }
 
-// GetPayee returns a payee. A missing id returns an error wrapping sql.ErrNoRows.
+// GetPayee wraps sql.ErrNoRows when missing.
 func GetPayee(ctx context.Context, q Querier, id int64) (Payee, error) {
 	var p Payee
 	if err := q.QueryRowContext(ctx, `SELECT id, name FROM payees WHERE id = ?`, id).Scan(&p.ID, &p.Name); err != nil {
@@ -47,7 +45,6 @@ func GetPayee(ctx context.Context, q Querier, id int64) (Payee, error) {
 	return p, nil
 }
 
-// InsertPayee inserts a payee and returns its id.
 func InsertPayee(ctx context.Context, e Execer, name string) (int64, error) {
 	res, err := e.ExecContext(ctx, `INSERT INTO payees (name) VALUES (?)`, name)
 	if err != nil {
@@ -56,7 +53,6 @@ func InsertPayee(ctx context.Context, e Execer, name string) (int64, error) {
 	return res.LastInsertId()
 }
 
-// RenamePayee changes a payee's name.
 func RenamePayee(ctx context.Context, e Execer, id int64, name string) error {
 	if _, err := e.ExecContext(ctx, `UPDATE payees SET name = ? WHERE id = ?`, name, id); err != nil {
 		return fmt.Errorf("rename payee: %w", err)
@@ -64,7 +60,7 @@ func RenamePayee(ctx context.Context, e Execer, id int64, name string) error {
 	return nil
 }
 
-// DeletePayee removes a payee; the foreign key refuses it while transactions reference it.
+// DeletePayee relies on foreign keys to refuse while transactions reference it.
 func DeletePayee(ctx context.Context, e Execer, id int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM payees WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("delete payee: %w", err)
@@ -72,7 +68,6 @@ func DeletePayee(ctx context.Context, e Execer, id int64) error {
 	return nil
 }
 
-// CountPayeeUses is the number of transactions referencing the payee.
 func CountPayeeUses(ctx context.Context, q Querier, id int64) (int, error) {
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM transactions WHERE payee_id = ?`, id).Scan(&n)

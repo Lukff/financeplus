@@ -25,7 +25,6 @@
   let formError = $state("");
   let deleteOpen = $state(false);
 
-  // The form starts from the account being edited each time the dialog opens.
   $effect(() => {
     if (!open || !account) return;
     name = account.name;
@@ -39,7 +38,7 @@
     formError = "";
   });
 
-  // Any account of the same type, except itself and what lies below it (that would be a loop).
+  // Exclude self and descendants to avoid cycles.
   const parentOptions = $derived.by(() => {
     if (!account) return [];
     const list = accountState.list;

@@ -11,14 +11,9 @@ import (
 )
 
 var (
-	// ErrSettingsInvalid is returned when a closing or due day is not a day of the month.
-	ErrSettingsInvalid = errs.New("card_settings_invalid")
-	// ErrCycleMissing is returned where a statement is needed but the card has no closing or due
-	// day.
-	ErrCycleMissing = errs.New("card_cycle_missing")
-	// ErrNotACard is returned for an account that is not a credit card.
-	ErrNotACard = errs.New("card_not_a_card")
-	// ErrStatementNotFound is returned for a statement the card does not have.
+	ErrSettingsInvalid   = errs.New("card_settings_invalid")
+	ErrCycleMissing      = errs.New("card_cycle_missing")
+	ErrNotACard          = errs.New("card_not_a_card")
 	ErrStatementNotFound = errs.New("statement_not_found")
 )
 
@@ -34,10 +29,8 @@ type Settings struct {
 	DueDay     int
 }
 
-// Missing reports that the card has no cycle settings yet.
 func (s Settings) Missing() bool { return s.ClosingDay == 0 || s.DueDay == 0 }
 
-// Validate checks both days.
 func (s Settings) Validate() error {
 	if s.ClosingDay < 1 || s.ClosingDay > 31 || s.DueDay < 1 || s.DueDay > 31 {
 		return ErrSettingsInvalid.With("closing_day", s.ClosingDay, "due_day", s.DueDay)
@@ -75,13 +68,11 @@ func dayIn(year int, month time.Month, day int) string {
 	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC).Format(dateLayout)
 }
 
-// AddMonths moves a "YYYY-MM" month by n months.
 func AddMonths(month string, n int) string {
 	y, m := parseMonth(month)
 	return time.Date(y, m+time.Month(n), 1, 0, 0, 0, 0, time.UTC).Format(monthLayout)
 }
 
-// AddDays moves a date by n days.
 func AddDays(date string, n int) (string, error) {
 	t, err := time.Parse(dateLayout, date)
 	if err != nil {
@@ -90,7 +81,6 @@ func AddDays(date string, n int) (string, error) {
 	return t.AddDate(0, 0, n).Format(dateLayout), nil
 }
 
-// MonthOf returns the "YYYY-MM" of a date.
 func MonthOf(date string) string {
 	if len(date) < 7 {
 		return ""

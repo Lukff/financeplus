@@ -139,7 +139,6 @@ describe('the "Repete" sentence and the rule', () => {
   });
 });
 
-// Moved from e2e/schedules.spec.ts ("Repete is a sentence ..." and "an existing schedule opens on its sentence ...").
 describe('the "Repete" sentence: next dates of each mode', () => {
   // Today is Sunday 2026-04-05; the dialog previews the 5 dates from today on (Preview in the services).
   const base = emptyForm("2026-04-05");

@@ -96,7 +96,6 @@ func NetWorth(ctx context.Context, q db.Querier, f Filter, today string) (NetWor
 	return out, nil
 }
 
-// monthLastDay is the last calendar day (leap years included) of a YYYY-MM month.
 func monthLastDay(month string) string {
 	d, _ := time.Parse(dateLayout, month+"-01")
 	return d.AddDate(0, 1, -1).Format(dateLayout)

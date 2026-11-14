@@ -26,8 +26,6 @@
 
   let { open = $bindable(), accountId, statement, today, onpaid }: Props = $props();
 
-  // The bank account used last for this card is remembered in the ledger (a personal preference).
-
   let fromId = $state(0);
   let date = $state("");
   let amount = $state<number | null>(null);

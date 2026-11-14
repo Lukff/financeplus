@@ -2,7 +2,6 @@
   import type { LucideIcon } from "@lucide/svelte";
 
   export interface MenuItem {
-    /** What the item says. */
     label: string;
     /** Accessible name when the visible label alone is not enough ("Excluir o lançamento Café"). It must start with the label. */
     ariaLabel?: string;
@@ -36,7 +35,6 @@
   let popup = $state<HTMLElement>();
   let pos = $state<{ top: number; left: number } | null>(null);
 
-  // Deletion goes last, after a separator, whatever order the caller listed.
   const ordered = $derived([...items.filter((i) => i.tone !== "negative"), ...items.filter((i) => i.tone === "negative")]);
   const firstNegative = $derived(ordered.findIndex((i) => i.tone === "negative"));
 

@@ -20,7 +20,6 @@ type Error struct {
 	cause  error
 }
 
-// New returns a sentinel error with the given stable code.
 func New(code string) *Error {
 	return &Error{Code: code}
 }
@@ -75,16 +74,13 @@ func (e *Error) MarshalJSON() ([]byte, error) {
 	}{e.Code, e.Params})
 }
 
-// Is reports whether target is a domain error with the same code.
 func (e *Error) Is(target error) bool {
 	t, ok := target.(*Error)
 	return ok && t.Code == e.Code
 }
 
-// Unwrap returns the wrapped cause, if any.
 func (e *Error) Unwrap() error { return e.cause }
 
-// As finds the first domain error in err's chain.
 func As(err error) (*Error, bool) {
 	var e *Error
 	if errors.As(err, &e) {

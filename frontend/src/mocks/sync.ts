@@ -1,5 +1,4 @@
-// In-memory stand-in for the Go SyncService (M3-S1). The folder is a made-up path: its name picks
-// the validation outcome the real service would reach on disk, and a test hook sets the rest.
+// Validation outcomes depend on the mocked folder path:
 //
 //   /sync/meu              holds this ledger's file (accepted; state both_changed)
 //   /sync/inexistente      missing or unreadable      /sync/somente-leitura   not writable
@@ -90,7 +89,6 @@ function status(c: Config | undefined): SyncStatusView {
   return { state, ...base };
 }
 
-/** The mock SyncService over the open ledger (`currentId` says which one that is). */
 export function createSyncBackend(
   currentId: () => string | null,
   onReceived: (name: string) => void = () => {},
@@ -98,7 +96,6 @@ export function createSyncBackend(
 ) {
   const open = (): string => currentId() ?? fail("no_ledger_open");
 
-  // Tests set the remote and local state of the open ledger through this hook.
   (globalThis as { __mockSync?: unknown }).__mockSync = {
     set: (hook: Hook) => {
       const c = configs.get(currentId() ?? "");
@@ -157,7 +154,6 @@ export function createSyncBackend(
         return ok(!!c && c.askOnClose && (!c.syncedHere || c.localChanges > 0));
       },
       VaultAvailable: () => ok(true),
-      // The folder name picks what the real folder would hold.
       AddFromFolder: (folder: string, passphrase: string, remember = false) => {
         void remember;
         switch (folder) {

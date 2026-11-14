@@ -1,6 +1,3 @@
-// An in-memory port of the history suggestions (internal/categorize/suggest.go, M2-S8/S11): the same
-// sources, order, thresholds and tie-breaks, enough to run the import review in a plain browser.
-
 import { foldName } from "../lib/payees";
 
 export const HIGH_MIN_SUPPORT = 3;
@@ -13,7 +10,7 @@ const COMMON_TOKEN_SHARE = 0.05;
 export interface HistoryEntry {
   description: string;
   payeeId: number;
-  /** The tags of the split (the host only hands over tags that still exist), at most one per tree. */
+  /** Caller passes only existing tags, at most one per tree. */
   tagIds: number[];
 }
 

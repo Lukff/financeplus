@@ -10,7 +10,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of tags and their use on splits.
 var (
 	ErrTagNotFound     = errs.New("tag_not_found")
 	ErrTagNameEmpty    = errs.New("tag_name_empty")
@@ -60,7 +59,6 @@ type TagIndex struct {
 	byID map[int64]TagInfo
 }
 
-// LoadTagIndex reads every tag of the ledger once.
 func LoadTagIndex(ctx context.Context, q db.Querier) (*TagIndex, error) {
 	tags, err := db.ListTags(ctx, q)
 	if err != nil {
@@ -119,7 +117,6 @@ func buildTagIndex(tags []db.Tag) *TagIndex {
 	return idx
 }
 
-// Get returns the tag by id.
 func (x *TagIndex) Get(id int64) (TagInfo, bool) {
 	t, ok := x.byID[id]
 	return t, ok
@@ -205,7 +202,6 @@ func treeConflict(tagIDs []int64, meta map[int64]tagMeta) bool {
 
 func cleanName(s string) string { return strings.TrimSpace(s) }
 
-// NewTag describes a tag to create.
 type NewTag struct {
 	ParentID int64 // 0 for a top-level tag
 	Name     string
@@ -317,7 +313,6 @@ func CreateTag(ctx context.Context, conn TxBeginner, in NewTag) (int64, error) {
 	return id, err
 }
 
-// updateTag loads the tag and the tree, runs change on a copy and writes the result.
 func updateTag(ctx context.Context, conn TxBeginner, id int64, change func(tx *sql.Tx, t *db.Tag, tags []db.Tag) error) error {
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
 		tags, err := db.ListTags(ctx, tx)
@@ -527,7 +522,6 @@ func ReplaceSplitTags(ctx context.Context, conn TxBeginner, splitID int64, tagID
 	})
 }
 
-// resolveSplitTags validates a set of tags for one split (see checkTagSet).
 func resolveSplitTags(ctx context.Context, q db.Querier, tagIDs []int64) ([]int64, error) {
 	if len(tagIDs) == 0 {
 		return nil, nil

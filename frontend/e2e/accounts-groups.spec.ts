@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// Contas: a group (a folder of accounts, such as "Bancos") opens and closes from its name; its total
-// stays on the row while its accounts are hidden.
+// A group's total stays on the row while its accounts are hidden.
 
 test("a group of accounts closes and opens from its name", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Itaú", opening: 5000 }] });

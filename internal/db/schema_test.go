@@ -10,7 +10,6 @@ import (
 func TestSchemaConstraints(t *testing.T) {
 	ctx := context.Background()
 
-	// Shared fixtures, created through the same SQL a repository would use.
 	setup := func(t *testing.T) (conn DBTX, ids map[string]int64) {
 		t.Helper()
 		c, _ := newLedger(t)

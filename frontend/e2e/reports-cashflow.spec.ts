@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, openQuickEntry } from "./helpers";
 
-// The Caixa tab of Relatórios (M5-S8) on mock bindings: the projection, the horizon, the pending
-// list, the payer chooser of a card that was never paid and the warning when the balance goes
-// below zero. "Today" is fixed so the dates are the same every day.
+// Fixed "today" keeps projected dates deterministic.
 const TODAY = "2026-04-05";
 
 test.beforeEach(async ({ page }) => {
@@ -130,7 +128,7 @@ test("a forecast without an amount is listed apart and links to the schedule", a
 
   const pending = page.getByTestId("cashflow-pending");
   await expect(pending).toContainText("Fora da projeção");
-  // Six monthly occurrences are one row with the count and the date range, and one link.
+  // Six monthly occurrences collapse into one row with count and date range.
   const items = pending.getByTestId("cashflow-pending-item");
   await expect(items).toHaveCount(1);
   await expect(items.first()).toContainText("Conta de luz");
@@ -162,7 +160,6 @@ test("a card that was never paid asks which account pays it, once, and then coun
   await expect(row).toContainText(/−R\$\s70,00/);
   await expect(row).toContainText("valor estimado");
 
-  // Leaving the tab and coming back keeps the answer for the session.
   await goTo(page, "Início");
   await openCash(page);
   await expect(page.getByTestId("cashflow-event").first()).toContainText("Fatura Visa");

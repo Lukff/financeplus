@@ -6,9 +6,7 @@ import { createReportSetBackend } from "./reportSets";
 import { applySeed } from "./seed";
 import { createSyncBackend } from "./sync";
 
-// In-memory stand-ins for the generated Wails bindings (frontend/bindings), selected with
-// VITE_MOCK_BINDINGS=1 (see vite.config.ts). They follow the Go services' behavior closely
-// enough to run the UI in a plain browser: same method names, same {code, params} errors.
+// In-memory mock services selected via VITE_MOCK_BINDINGS=1 (see vite.config.ts).
 
 interface LedgerSummary {
   id: string;
@@ -157,7 +155,6 @@ export const { SyncService } = createSyncBackend(
     return added;
   },
 );
-// The saved report filters check their tags and accounts through the services the screens use.
 export const { service: ReportFilterService } = createReportSetBackend({
   ledgerId: () => current?.id ?? null,
   tagIds: async () => {
@@ -171,7 +168,6 @@ export const { service: ReportFilterService } = createReportSetBackend({
       .filter((a) => (a.type === "asset" || a.type === "liability") && !a.root)
       .map((a) => a.id),
 });
-// Budgets check their tags and accounts the same way, and read spending from the report mock.
 export const { service: BudgetService } = createBudgetBackend({
   ledgerId: () => current?.id ?? null,
   ...backend.budgetFeed,

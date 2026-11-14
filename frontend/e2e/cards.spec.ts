@@ -131,7 +131,7 @@ test("the Home shows the open fatura of a card that has its days", async ({ page
   await expect(line).toContainText("17/04/2026");
 });
 
-// ---------- paying a fatura (M4-S2) ----------
+// ---------- paying a fatura ----------
 
 async function transferTo(page: Page, digits: string, description: string, from: string, to: string, date: string) {
   await goTo(page, "Início");

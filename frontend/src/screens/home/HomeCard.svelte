@@ -1,6 +1,4 @@
 <script lang="ts">
-  // The shell of a dashboard card on the Home: title, its own loading and error states, content
-  // and a link to the full screen. Each card brings its data; this only frames it.
   import type { Snippet } from "svelte";
   import { m } from "$lib/paraglide/messages";
   import CardHeader from "$lib/components/CardHeader.svelte";
@@ -9,7 +7,6 @@
     title: string;
     testid: string;
     loading?: boolean;
-    /** The message of a failed load: shown in place of the content, without touching other cards. */
     error?: string;
     linkHref?: string;
     linkLabel?: string;

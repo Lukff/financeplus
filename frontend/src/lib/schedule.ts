@@ -1,6 +1,3 @@
-// What the Agendados screen needs besides the services: the rule in words, and the guided form that
-// builds a rule (no cron text and no JSON in the UI).
-
 import { m } from "$lib/paraglide/messages";
 import type { Rule } from "./recurrence";
 
@@ -37,7 +34,6 @@ function nthLabel(n: number): string {
   return m.sched_rule_nth_n({ n: String(n) });
 }
 
-/** The rule in plain words: "todo dia 5, no próximo dia útil". */
 export function describeRule(rule: Rule, adjust: Adjust): string {
   const d = rule.day;
   const mo = rule.month;
@@ -75,7 +71,6 @@ export function describeRule(rule: Rule, adjust: Adjust): string {
   return text;
 }
 
-/** The patterns the guided form offers. */
 export type Pattern = "monthday" | "lastday" | "interval" | "weekdays" | "nth";
 
 export interface RuleForm {
@@ -105,7 +100,6 @@ export function emptyForm(start: string): RuleForm {
   };
 }
 
-/** The days typed in the form, or null when they are not days of the month. */
 export function parseDays(text: string): number[] | null {
   const parts = text.split(/[,\s]+/).filter(Boolean);
   if (parts.length === 0) return null;
@@ -191,7 +185,6 @@ export function formFromRule(rule: Rule, fallbackStart: string): RuleForm {
   return f;
 }
 
-/** The five modes of the "Repete" sentence, in the order its first select lists them. */
 export const RECURRENCE_MODES: Pattern[] = ["monthday", "lastday", "interval", "weekdays", "nth"];
 
 const shortWeekdayFmt = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
@@ -203,7 +196,6 @@ export function weekdayDate(iso: string): string {
   return `${weekday} ${String(d).padStart(2, "0")}/${String(mo).padStart(2, "0")}`;
 }
 
-/** "nome, valor e repete": names joined the way a sentence does. */
 export function joinNames(items: string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} ${m.sched_rule_and()} ${items[items.length - 1]}`;

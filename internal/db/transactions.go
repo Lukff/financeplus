@@ -6,7 +6,6 @@ import (
 	"fmt"
 )
 
-// TransactionRow is a row of the transactions table, as written.
 type TransactionRow struct {
 	Date        string // YYYY-MM-DD
 	Time        *string
@@ -16,7 +15,6 @@ type TransactionRow struct {
 	Status      string // posted | forecast
 }
 
-// SplitRow is a row of the splits table, as written.
 type SplitRow struct {
 	TransactionID   int64
 	AccountID       int64
@@ -39,7 +37,6 @@ func InsertTransaction(ctx context.Context, e Execer, t TransactionRow) (int64, 
 	return res.LastInsertId()
 }
 
-// InsertSplit inserts one split and returns its id.
 func InsertSplit(ctx context.Context, e Execer, s SplitRow) (int64, error) {
 	res, err := e.ExecContext(ctx,
 		`INSERT INTO splits (transaction_id, account_id, amount, amount_estimated, currency, memo)
@@ -51,15 +48,13 @@ func InsertSplit(ctx context.Context, e Execer, s SplitRow) (int64, error) {
 	return res.LastInsertId()
 }
 
-// SplitRecord is a stored split with its id.
 type SplitRecord struct {
 	ID        int64
 	AccountID int64
 	Amount    *int64
 }
 
-// GetTransaction returns a transaction header. A missing id returns an error wrapping
-// sql.ErrNoRows.
+// GetTransaction wraps sql.ErrNoRows when missing.
 func GetTransaction(ctx context.Context, q Querier, id int64) (TransactionRow, error) {
 	var (
 		t       TransactionRow
@@ -144,7 +139,6 @@ func DeleteTransaction(ctx context.Context, e Execer, id int64) (bool, error) {
 	return n == 1, nil
 }
 
-// SplitDetailRow is a stored split with its account and reconcile state, for the details panel.
 type SplitDetailRow struct {
 	ID             int64
 	AccountID      int64
@@ -203,13 +197,11 @@ func ListSplitDetails(ctx context.Context, q Querier, transactionID int64) ([]Sp
 	return out, nil
 }
 
-// SplitTagRef is a tag on a split.
 type SplitTagRef struct {
 	SplitID int64
 	TagID   int64
 }
 
-// ListSplitTagsOfTransaction returns every tag of every split of a transaction.
 func ListSplitTagsOfTransaction(ctx context.Context, q Querier, transactionID int64) ([]SplitTagRef, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT st.split_id, st.tag_id
@@ -245,7 +237,7 @@ func UpdateSplitFull(ctx context.Context, e Execer, splitID, accountID, amount i
 	return nil
 }
 
-// DeleteSplit removes one split (its split tags go with it).
+// DeleteSplit removes one split; its split tags cascade-delete.
 func DeleteSplit(ctx context.Context, e Execer, splitID int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM splits WHERE id = ?`, splitID); err != nil {
 		return fmt.Errorf("delete split: %w", err)

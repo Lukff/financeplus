@@ -66,7 +66,7 @@ describe("sortRows and account helpers", () => {
   });
 });
 
-describe("configuration view (UX3-S5)", () => {
+describe("configuration view", () => {
   const b = (id: number, tagId: number, amount: number, month = "", accountIds: number[] = []) => ({ id, tagId, amount, month, accountIds, fromDefault: month === "" });
   it("pairs an exception with its default and leaves a lone exception without one", async () => {
     const { configRows } = await import("./budgets");

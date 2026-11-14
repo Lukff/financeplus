@@ -28,7 +28,6 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
-  // The bank takes the last installments first, so they are the suggestion.
   $effect(() => {
     if (!open) return;
     picked = [];

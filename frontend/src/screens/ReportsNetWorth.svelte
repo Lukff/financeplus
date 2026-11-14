@@ -1,7 +1,4 @@
 <script lang="ts">
-  // The "Patrimônio" tab of Relatórios (M5-S7): net worth month by month, with the variation under
-  // the title, an assets/debts view and the same data as a table. Go owns the numbers; this only
-  // draws them.
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Landmark from "@lucide/svelte/icons/landmark";

@@ -1,9 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { accountRow, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
-// UI fixes seen in the real app: "a pagar" caption and native select options. (The advanced Contas
-// rows and the picker gap live in consistency.spec.ts, the report filter alignment in reports.spec.ts.)
-
 test('"a pagar" sits right next to the amount on a card row, all on the name line at 1440x900', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openLedger(page, { accounts: [{ name: "Itaú", opening: 10000 }, { name: "Visa", kind: "credit_card" }] });

@@ -28,8 +28,7 @@ var version = "dev"
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// pickFile is the native "open file" dialog behind services.FileService, attached to the window in
-// front. It returns "" when the user cancels.
+// pickFile returns "" when the user cancels.
 func pickFile(title, filterName, filterPattern string) (string, error) {
 	app := application.Get()
 	if app == nil {
@@ -43,8 +42,7 @@ func pickFile(title, filterName, filterPattern string) (string, error) {
 	return dialog.PromptForSingleSelection()
 }
 
-// pickFolder is the native "choose folder" dialog behind services.FileService, attached to the
-// window in front. It returns "" when the user cancels.
+// pickFolder returns "" when the user cancels.
 func pickFolder(title string) (string, error) {
 	app := application.Get()
 	if app == nil {
@@ -108,8 +106,7 @@ func main() {
 				mainWindow.Focus()
 			},
 		},
-		Logger: logger,
-		// Failed service calls reach the frontend as {code, params} (see services/errors.go).
+		Logger:       logger,
 		MarshalError: services.MarshalError,
 		Services: []application.Service{
 			application.NewServiceWithOptions(services.NewAppService(version, func() { application.Get().Quit() }), svcOpts),
@@ -163,7 +160,7 @@ func main() {
 	var lastCloseRequest time.Time
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if !lastCloseRequest.IsZero() && time.Since(lastCloseRequest) < closeRetryWindow {
-			return // the second request: let the window close
+			return
 		}
 		lastCloseRequest = time.Now()
 		e.Cancel()

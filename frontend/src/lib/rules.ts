@@ -1,6 +1,3 @@
-// Pure helpers of the rules tab (tagging rules, M2-S7, tags only since M2-S11): the editor's form, what "continue"
-// allows, reordering. No Svelte and no bindings calls, so they are cheap to unit test.
-
 import type { Rule, RuleInput, TagNode } from "$bindings";
 import { firstTreeClash } from "./tags";
 
@@ -78,7 +75,6 @@ export function ruleTreeClash(f: Pick<RuleForm, "tagIds">, tree: readonly TagNod
   return firstTreeClash(tree, f.tagIds);
 }
 
-/** Whether the form has at least one condition (the preview and the save need one). */
 export function hasCondition(f: RuleForm): boolean {
   return (
     (!!f.descriptionOp && f.description.trim() !== "") || !!f.payee || f.amountMin !== null || f.amountMax !== null ||
@@ -86,13 +82,12 @@ export function hasCondition(f: RuleForm): boolean {
   );
 }
 
-/** The position a rule moves to with the up/down buttons or Alt+arrows, or null when it cannot. */
+/** Null when moving by `delta` is out of bounds. */
 export function moveTarget(position: number, delta: -1 | 1, count: number): number | null {
   const next = position + delta;
   return next < 0 || next >= count ? null : next;
 }
 
-/** The list after moving the rule at `from` to `to`, for an optimistic reorder. */
 export function reorder<T>(list: readonly T[], from: number, to: number): T[] {
   const out = [...list];
   const [item] = out.splice(from, 1);

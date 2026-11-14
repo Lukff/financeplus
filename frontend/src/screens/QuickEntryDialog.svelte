@@ -41,12 +41,9 @@
   let otherDate = $state(isoDate(0));
   let time = $state("");
   let notes = $state("");
-  /** The tags of the entry (never two of one tree); transfers take none. */
   let tagIds = $state<number[]>([]);
-  /** The payee: an existing one, or a name typed to be created when the entry is saved. */
   let payee = $state.raw<PayeeSelection>(null);
   let moreOpen = $state(false);
-  /** Parcelar: a purchase on a card with its days set can be split into installments. */
   let installOn = $state(false);
   let installCount = $state(3);
   let installMode = $state<AmountMode>("total");
@@ -59,7 +56,6 @@
   /** An edit touched a reconciled line: ask before saving it again with the confirmation. */
   let askReconciled = $state(false);
   let saving = $state(false);
-  /** Set while the dialog edits an existing transaction (opened from a register). */
   let editing = $state<{ transactionId: number } | null>(null);
 
   function isoDate(daysAgo: number): string {
@@ -73,8 +69,7 @@
     dateChoice === "today" ? isoDate(0) : dateChoice === "yesterday" ? isoDate(1) : dateChoice === "before" ? isoDate(2) : otherDate,
   );
 
-  // Accounts the user can pick. Real accounts are what they have or owe; the Expenses and Income
-  // roots stand in by default, and only subaccounts of those make the extra field appear.
+  // Expense/income counterpart selectors only show when subaccounts exist beyond the root.
   const usable = $derived(accountState.list.filter((a) => !a.root && !a.placeholder && !a.closed && !a.hidden));
   const realOptions = $derived(
     usable
@@ -100,14 +95,12 @@
 
   const taggable = $derived(kind !== "transfer");
   const fromAccount = $derived(accountState.list.find((a) => a.id === fromId));
-  /** A new expense on a credit card may be split into installments. */
   const canInstall = $derived(!editing && kind === "expense" && fromAccount?.subtype === "credit_card");
   const installing = $derived(canInstall && installOn);
   const dirty = $derived(
     (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || tagIds.length > 0 || payee !== null,
   );
 
-  /** Starts a form of the given kind, picking the accounts the user used last when they still exist. */
   function setKind(next: EntryKind) {
     kind = next;
     if (!editing) quickEntry.remember(next);
@@ -134,7 +127,6 @@
 
   let wasOpen = false;
 
-  /** Loads the transaction to edit into the form fields. */
   function loadEdit(form: EntryForm) {
     amount = form.amount;
     description = form.description;
@@ -150,7 +142,7 @@
     moreOpen = !!form.notes || !!form.time || !!form.payee;
   }
 
-  // A fresh form each time the dialog opens; while it is open, G, R and T switch the kind.
+  // Reset on open; while open, shortcuts switch kind without resetting fields.
   $effect(() => {
     const isOpen = quickEntry.open;
     const request = quickEntry.request;

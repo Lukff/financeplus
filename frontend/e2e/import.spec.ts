@@ -12,7 +12,7 @@ test("imports the account sample, goes to the register of the batch and does not
   await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await goTo(page, "Importar");
 
-  // The Histórico tab starts empty; the flow survives a visit to it (Regras moved to Organizar, UX1-S14).
+  // The Histórico tab starts empty; visiting it preserves the flow state.
   await expect(page.getByRole("tab", { name: "Importar" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Histórico" }).click();
   await expect(page.getByText("Nenhuma importação ainda")).toBeVisible();

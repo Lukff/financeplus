@@ -3,8 +3,8 @@ import { errorMessage } from "./errors";
 import { PREF_CONTENT_WIDTH, PREF_LAST_ACCOUNTS, PREF_PAY_FROM, PREF_THEME, planMigration } from "./preferences";
 import { toasts } from "./toasts.svelte";
 
-// Where the pre-T13 builds kept each preference (per machine). Read once to fill a ledger that has
-// no value yet; the theme key stays, as the machine copy the ledger picker uses.
+// Legacy per-machine storage keys read once to backfill a ledger that has no value yet; the theme
+// key stays as the machine copy used by the ledger picker.
 export const MACHINE_THEME_KEY = "financeplus.theme";
 const LEGACY_WIDTH_KEY = "financeplus.contentWidth";
 const LEGACY_PAY_FROM = "financeplus.payFrom.";

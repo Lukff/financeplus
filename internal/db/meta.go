@@ -8,14 +8,13 @@ import (
 	"strconv"
 )
 
-// Keys in the meta table.
 const (
 	MetaLedgerID      = "ledger_id"
 	MetaDisplayName   = "display_name"
 	MetaChangeCounter = "change_counter"
 )
 
-// GetMeta returns a meta value. A missing key returns an error wrapping sql.ErrNoRows.
+// GetMeta wraps sql.ErrNoRows when the key is missing.
 func GetMeta(ctx context.Context, q Querier, key string) (string, error) {
 	var v string
 	err := q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = ?`, key).Scan(&v)
@@ -25,7 +24,6 @@ func GetMeta(ctx context.Context, q Querier, key string) (string, error) {
 	return v, nil
 }
 
-// SetMeta inserts or replaces a meta value.
 func SetMeta(ctx context.Context, e Execer, key, value string) error {
 	_, err := e.ExecContext(ctx,
 		`INSERT INTO meta (key, value) VALUES (?, ?)
@@ -50,7 +48,6 @@ func BumpChangeCounter(ctx context.Context, e Execer) error {
 	return nil
 }
 
-// ChangeCounter returns meta.change_counter.
 func ChangeCounter(ctx context.Context, q Querier) (int64, error) {
 	v, err := GetMeta(ctx, q, MetaChangeCounter)
 	if err != nil {
@@ -63,7 +60,6 @@ func ChangeCounter(ctx context.Context, q Querier) (int64, error) {
 	return n, nil
 }
 
-// Meta keys for the optional open password (M1-S13).
 const MetaOpenPassword = "open_password_hash"
 
 // ReadMetaReadOnly reads one meta value from a ledger file through a short-lived read-only

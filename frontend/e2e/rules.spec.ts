@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review, pickFromRowMenu, clickRowAction } from "./helpers";
 
-// Tagging rules (M2-S7) on the mock bindings: the Regras tab, the tags they propose in the
-// import review, reordering and "Aplicar aos sem tags".
-
 const importButton = (page: Page) => page.getByRole("button", { name: /^Importar \d+ lançamentos?$|^Importar 1 lançamento$/ });
 const reviewRow = (page: Page, text: string | RegExp) => page.getByRole("row").filter({ has: page.getByRole("checkbox") }).filter({ hasText: text });
 const ruleNames = (page: Page) => page.getByTestId("rules").getByTestId("rule-name");
@@ -12,7 +9,6 @@ async function openRules(page: Page) {
   await goTo(page, "Regras");
 }
 
-/** Creates a rule "the text contains `text`" that adds the tag `category` (created on the fly when new). */
 async function createRule(page: Page, name: string, text: string, category: string, opts: { create?: boolean } = {}) {
   await page.getByRole("button", { name: "Nova regra" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Nova regra" });
@@ -31,7 +27,6 @@ test("a rule created in the Regras tab proposes its tag in the import review", a
   await expect(page.getByText("Nenhuma regra ainda")).toBeVisible();
 
   const dialog = await createRule(page, "Pedágio", "pedagio", "Transporte", { create: true });
-  // No transaction exists yet: the live preview says so.
   await expect(dialog.getByTestId("rule-preview-count")).toHaveText("Nenhum lançamento combina.");
   await dialog.getByRole("button", { name: "Criar regra" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -47,7 +42,6 @@ test("a rule created in the Regras tab proposes its tag in the import review", a
   }
   await expect(reviewRow(page, "JOAO EXEMPLO PEREIRA").first().getByTestId("tags-none")).toHaveText("Sem tags");
 
-  // The proposal can be changed before confirming: the first toll loses its tag.
   const first = tolls.first();
   await first.getByRole("button", { name: /^Mudar as tags de/ }).click();
   await first.getByRole("button", { name: "Tirar a tag Transporte" }).click();
@@ -72,15 +66,13 @@ test("rules are reordered with the buttons and the keyboard, turned off, duplica
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(ruleNames(page)).toHaveText(["Primeira", "Segunda"]);
 
-  // Buttons.
   await pickFromRowMenu(page, page, "Primeira", "Descer a regra “Primeira”");
   await expect(ruleNames(page)).toHaveText(["Segunda", "Primeira"]);
-  // The first rule has no "Subir" in its menu.
+  // First rule cannot move up further.
   await clickRowAction(page.getByRole("button", { name: "Mais ações: Segunda", exact: true }));
   await expect(page.getByRole("menuitem", { name: /^Subir/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // Keyboard: Alt + arrows on the focused rule, the focus stays on it.
   const row = page.locator('[data-rule]').filter({ hasText: "Primeira" });
   await row.focus();
   await page.keyboard.press("Alt+ArrowUp");
@@ -88,11 +80,10 @@ test("rules are reordered with the buttons and the keyboard, turned off, duplica
   await expect(page.locator('[data-rule]').filter({ hasText: "Primeira" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "agora na posição 1" })).toBeAttached();
 
-  // Off and on.
   await page.getByRole("switch", { name: "Regra “Segunda” ativa" }).uncheck();
   await expect(page.locator('[data-rule]').filter({ hasText: "Segunda" })).toContainText("Desativada");
 
-  // Duplicate goes right after the original; delete asks first.
+  // Duplicate inserts right after the original.
   await pickFromRowMenu(page, page, "Primeira", "Duplicar a regra “Primeira”");
   await expect(ruleNames(page)).toHaveText(["Primeira", "Primeira (cópia)", "Segunda"]);
   await pickFromRowMenu(page, page, "Primeira (cópia)", "Excluir a regra “Primeira (cópia)”");
@@ -101,7 +92,6 @@ test("rules are reordered with the buttons and the keyboard, turned off, duplica
   await confirm.getByRole("button", { name: "Excluir" }).click();
   await expect(ruleNames(page)).toHaveText(["Primeira", "Segunda"]);
 
-  // Editing keeps the place.
   await page.getByRole("button", { name: "Editar a regra “Segunda”" }).click();
   const edit = page.getByRole("dialog", { name: "Editar regra" });
   await edit.getByLabel("Nome").fill("Segunda editada");
@@ -135,7 +125,6 @@ test("Aplicar aos sem tags shows what changes and applies it at once", async ({ 
   await openRegister(page, "Nubank");
   await expect(registerRow(page, "PEDAGIO").filter({ hasText: "Transporte" })).toHaveCount(3);
 
-  // Nothing is left for the rules.
   await openRules(page);
   await page.getByRole("button", { name: "Aplicar aos sem tags" }).click();
   await expect(page.getByTestId("rules-apply-none")).toBeVisible();

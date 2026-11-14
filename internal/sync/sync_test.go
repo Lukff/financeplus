@@ -35,7 +35,6 @@ func newMachine(t *testing.T) *machine {
 	return &machine{t: t, dataDir: dir, session: s, syncer: sy}
 }
 
-// openLedger creates a ledger named name and opens it.
 func (m *machine) openLedger(name string) ledgers.Entry {
 	m.t.Helper()
 	ctx := context.Background()
@@ -488,7 +487,6 @@ func TestStatusWithoutALedgerOpen(t *testing.T) {
 	}
 }
 
-// memVault is a machine's password vault in memory.
 type memVault struct {
 	entries     map[string]string
 	unavailable bool

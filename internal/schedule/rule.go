@@ -1,8 +1,8 @@
 // Package schedule holds the recurrence engine: a structured Rule, the dates it produces and the
-// textual "dia mês" format used for tests, logs and debugging. It is pure: no database, no clock
-// (callers pass dates as YYYY-MM-DD strings) and no Wails.
+// textual "dia mês" format used for tests, logs and debugging. It is pure: no database and no clock
+// (callers pass dates as YYYY-MM-DD strings).
 //
-// The semantics come from the scheduler of the earlier project finances-core:
+// Grammar:
 //
 //	day part   * | 5,31,-1 | /30 | (1,2,7) | (3)[1,-1]
 //	month part * | 2,4 | /3
@@ -33,22 +33,20 @@ var (
 
 const dateLayout = "2006-01-02"
 
-// DayKind selects how the day part of a rule picks days inside a month (or, for DaysInterval, in
-// the whole timeline).
 type DayKind string
 
 const (
-	DaysAny         DayKind = "any"          // every day
-	DaysList        DayKind = "list"         // days of the month, negative from the end
-	DaysInterval    DayKind = "interval"     // every N days
-	DaysWeekdays    DayKind = "weekdays"     // every week on these weekdays
-	DaysNthWeekdays DayKind = "nth_weekdays" // the nth (or nth from the end) of these weekdays
+	DaysAny         DayKind = "any"
+	DaysList        DayKind = "list"
+	DaysInterval    DayKind = "interval"
+	DaysWeekdays    DayKind = "weekdays"
+	DaysNthWeekdays DayKind = "nth_weekdays"
 )
 
-// DayPart is the day half of a rule. Only the fields of its Kind are used.
+// DayPart uses only the fields matching Kind.
 type DayPart struct {
 	Kind     DayKind `json:"kind"`
-	Days     []int   `json:"days,omitempty"`     // DaysList: 1..31 or -31..-1
+	Days     []int   `json:"days,omitempty"`     // DaysList: 1..31 or -31..-1 (negative from end of month)
 	Every    int     `json:"every,omitempty"`    // DaysInterval: N >= 1
 	Weekdays []int   `json:"weekdays,omitempty"` // DaysWeekdays, DaysNthWeekdays: 1..7, 1 = Sunday
 	Nth      []int   `json:"nth,omitempty"`      // DaysNthWeekdays: -4..-1, 1..4
@@ -57,16 +55,14 @@ type DayPart struct {
 	Anchor string `json:"anchor,omitempty"`
 }
 
-// MonthKind selects which months a rule applies to.
 type MonthKind string
 
 const (
-	MonthsAny      MonthKind = "all"      // every month
-	MonthsList     MonthKind = "list"     // these months, 1..12
+	MonthsAny      MonthKind = "all"
+	MonthsList     MonthKind = "list"     // 1..12
 	MonthsInterval MonthKind = "interval" // every N months counted from the anchor's month
 )
 
-// MonthPart is the month half of a rule.
 type MonthPart struct {
 	Kind   MonthKind `json:"kind"`
 	Months []int     `json:"months,omitempty"` // MonthsList
@@ -258,8 +254,7 @@ func validDate(s string) bool {
 	return err == nil
 }
 
-// Validate checks every field. Errors are ErrRuleInvalid (with the field) or
-// ErrUnsupportedCombination.
+// Validate returns ErrRuleInvalid (param: field) or ErrUnsupportedCombination.
 func (r Rule) Validate() error {
 	switch r.Day.Kind {
 	case DaysAny:

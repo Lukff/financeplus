@@ -1,6 +1,3 @@
-// An in-memory port of ReviewService (services/review.go, M2-S9): the same list, filters, order,
-// suggestion sources and write rules, enough to run the "A revisar" list in a plain browser.
-
 import { cleanDescription } from "./payeeCleaning";
 import type { Suggestion } from "./suggestions";
 
@@ -23,20 +20,17 @@ export interface ReviewTransaction {
   splits: { id: number; accountId: number; accountType: string; raw: number; tagIds: number[] }[];
 }
 
-/** What the list needs from the mock ledger (implemented next to the accounts store). */
 export interface ReviewHost {
   transactions(): ReviewTransaction[];
   accountPath(id: number): string;
   payee(id: number): { id: number; name: string } | null;
-  /** The tag as a chip needs it; undefined when the tag is gone. */
   tagRef(id: number): { id: number; rootId: number; name: string; path: string; colorSlot: number } | undefined;
-  /** Validates a tag set (existing tags, one per tree) like the core; throws tag_not_found / tag_same_tree. */
+  /** Validates existing tags and the one-per-tree rule. */
   checkTags(tagIds: number[]): number[];
-  /** The suggestion the import recorded for the transaction. */
+  /** Suggestion recorded when the transaction was imported, if any. */
   recorded(txId: number): Pick<Suggestion, "tagId" | "source" | "confidence"> | undefined;
-  /** The rules and the history over the transaction as it is now. */
+  /** Live rule and history suggestion for the transaction's current state. */
   suggest(line: { accountId: number; description: string; amount: number; payeeId: number }): Suggestion;
-  /** Puts the tags on a split. */
   setSplitTags(txId: number, splitId: number, tagIds: number[]): void;
 }
 

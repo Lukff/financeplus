@@ -130,7 +130,7 @@ func TestPostTransactionWritesBalancedTransaction(t *testing.T) {
 func TestPostTransactionSupportsManySplits(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	// R$ 300 from the bank: R$ 250 groceries and R$ 50 pharmacy (the M1-S8 example, at core level).
+	// R$ 300 from the bank: R$ 250 groceries and R$ 50 pharmacy.
 	_, err := PostTransaction(ctx, f.conn, TransactionInput{
 		Date: "2026-10-20",
 		Splits: []SplitInput{

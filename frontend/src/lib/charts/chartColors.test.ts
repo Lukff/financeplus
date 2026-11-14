@@ -98,7 +98,6 @@ describe("diverging scale", () => {
   });
 });
 
-// --- tag slot and tone colors (UX1-S2) ---------------------------------------------------------
 
 // Slot values of both themes (tokens.css), to check lightness gaps of the tones.
 const LIGHT = ["#2a78d6", "#e8612c", "#1b9a6c", "#d4558c", "#b07d00", "#0089a3", "#8a5a2b", "#a23c9b"];
@@ -161,7 +160,7 @@ describe("tagToneColor", () => {
   });
 });
 
-// From e2e/tag-colors.spec.ts: a tag has one color on every surface. The slot is the tag's, never its rank.
+// The slot is the tag's, never its rank.
 describe("one color per tag on every surface", () => {
   it("the chip swatch and the chart color of a slot are the same token", () => {
     for (let slot = 1; slot <= TAG_SLOTS; slot++) expect(tagSlotColor(slot)).toBe(slotColor(slot));

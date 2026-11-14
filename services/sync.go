@@ -9,19 +9,16 @@ import (
 	"financeplus/internal/sync"
 )
 
-// SyncService exposes the sync settings and status of the open ledger. Sending and receiving come
-// with their own stories; nothing here is automatic, and no passphrase passes through yet.
+// SyncService exposes explicit per-ledger sync operations; nothing runs automatically.
 type SyncService struct {
 	session *ledgers.Session
 	syncer  *sync.Syncer
 }
 
-// NewSyncService returns the service over a session.
 func NewSyncService(session *ledgers.Session) *SyncService {
 	return &SyncService{session: session, syncer: sync.New(session)}
 }
 
-// SyncSettings are the open ledger's sync settings.
 type SyncSettings struct {
 	Folder     string `json:"folder"`
 	AskOnClose bool   `json:"askOnClose"`
@@ -80,7 +77,6 @@ func (s *SyncService) Disable() error {
 	return s.syncer.Disable(context.Background())
 }
 
-// SetAskOnClose changes whether closing the ledger asks to send unsent changes.
 func (s *SyncService) SetAskOnClose(ask bool) error {
 	return s.syncer.SetAskOnClose(context.Background(), ask)
 }
@@ -212,7 +208,6 @@ type SyncPassphrase struct {
 	Remembered bool `json:"remembered"`
 }
 
-// Passphrase reports the vault state for the open ledger.
 func (s *SyncService) Passphrase() (SyncPassphrase, error) {
 	info, err := s.syncer.Passphrase()
 	if err != nil {
@@ -221,7 +216,6 @@ func (s *SyncService) Passphrase() (SyncPassphrase, error) {
 	return SyncPassphrase{Available: info.Available, Remembered: info.Remembered}, nil
 }
 
-// Forget makes this computer forget the livro's frase-senha; it is asked for again next time.
 func (s *SyncService) Forget() error {
 	return s.syncer.Forget()
 }

@@ -1,6 +1,5 @@
-// Package reportsets keeps the saved filters of the report tabs (M5-S10): a named set of tags,
-// accounts and a relative period, per tab, stored in the ledger so it travels with a sync. It knows
-// nothing about Wails.
+// Package reportsets keeps the saved filters of the report tabs: a named set of tags,
+// accounts and a relative period, per tab, stored in the ledger so it travels with a sync.
 //
 // Rules (the contract the screens rely on):
 //
@@ -38,19 +37,16 @@ import (
 	"financeplus/internal/textfold"
 )
 
-// MaxNameLen is the longest set name, in characters.
+// MaxNameLen is the longest set name, in characters (runes).
 const MaxNameLen = 60
 
-// Domain errors of the saved filters.
 var (
 	// ErrNameInvalid: the name is empty or longer than MaxNameLen. Params: max.
-	ErrNameInvalid = errs.New("filter_set_name_invalid")
-	// ErrNameDuplicate: another set of the tab has this name (ignoring case and accents).
+	ErrNameInvalid   = errs.New("filter_set_name_invalid")
 	ErrNameDuplicate = errs.New("filter_set_name_duplicate")
 	// ErrNotFound: no set with the id. Params: set_id.
 	ErrNotFound = errs.New("filter_set_not_found")
-	// ErrEmpty: nothing to save (no tags, accounts or period).
-	ErrEmpty = errs.New("filter_set_empty")
+	ErrEmpty    = errs.New("filter_set_empty")
 	// ErrUnknownTab: the tab is not one of the four report tabs. Params: tab.
 	ErrUnknownTab = errs.New("filter_set_tab_unknown")
 	// ErrUnknownPeriod: the period is not a shortcut nor "personalizado". Params: period.
@@ -60,7 +56,6 @@ var (
 // Tabs are the report tabs, as the URL names them.
 var Tabs = []string{"gastos", "comparar", "patrimonio", "caixa"}
 
-// Periods are the shortcuts a set can store.
 var Periods = []string{"este-mes", "mes-passado", "3-meses", "6-meses", "12-meses", "este-ano"}
 
 // CustomPeriod is the period of a custom date range: never stored.
@@ -112,7 +107,7 @@ func write(ctx context.Context, conn bookkeeping.TxBeginner, fn func(tx *sql.Tx)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
-	defer tx.Rollback() // no-op after Commit
+	defer tx.Rollback()
 	changed, err := fn(tx)
 	if err != nil {
 		return err
@@ -146,7 +141,6 @@ func cleanName(name string) (string, error) {
 	return name, nil
 }
 
-// checkName refuses a name another set of the tab (other than exceptID) already has.
 func checkName(ctx context.Context, q db.Querier, tab, name string, exceptID int64) error {
 	sets, err := db.ListReportFilterSets(ctx, q, tab)
 	if err != nil {
@@ -299,7 +293,6 @@ func List(ctx context.Context, q db.Querier, tab string) ([]Set, error) {
 	return out, nil
 }
 
-// Rename changes the name of a set.
 func Rename(ctx context.Context, conn bookkeeping.TxBeginner, id int64, name string) error {
 	return write(ctx, conn, func(tx *sql.Tx) (bool, error) {
 		s, err := load(ctx, tx, id)
@@ -339,7 +332,6 @@ func Update(ctx context.Context, conn bookkeeping.TxBeginner, id int64, f Filter
 	return res, err
 }
 
-// Delete removes a set.
 func Delete(ctx context.Context, conn bookkeeping.TxBeginner, id int64) error {
 	return write(ctx, conn, func(tx *sql.Tx) (bool, error) {
 		if _, err := load(ctx, tx, id); err != nil {
@@ -349,7 +341,6 @@ func Delete(ctx context.Context, conn bookkeeping.TxBeginner, id int64) error {
 	})
 }
 
-// SetDefault makes the set the default of its tab, clearing the previous default in the same write.
 func SetDefault(ctx context.Context, conn bookkeeping.TxBeginner, id int64) error {
 	return write(ctx, conn, func(tx *sql.Tx) (bool, error) {
 		s, err := load(ctx, tx, id)
@@ -366,7 +357,6 @@ func SetDefault(ctx context.Context, conn bookkeeping.TxBeginner, id int64) erro
 	})
 }
 
-// ClearDefault unmarks the set when it is the default of its tab.
 func ClearDefault(ctx context.Context, conn bookkeeping.TxBeginner, id int64) error {
 	return write(ctx, conn, func(tx *sql.Tx) (bool, error) {
 		s, err := load(ctx, tx, id)

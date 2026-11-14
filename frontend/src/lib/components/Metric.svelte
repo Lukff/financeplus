@@ -4,7 +4,6 @@
   import Amount from "./Amount.svelte";
 
   interface Props extends Omit<HTMLAttributes<HTMLElement>, "children"> {
-    /** The muted label above the figure. */
     label: string;
     /** Centavos. Omit when `children` brings the figure (a change badge, for instance). */
     value?: number;
@@ -14,13 +13,9 @@
     tone?: "positive" | "negative";
     /** `dl` renders a `<dt>`/`<dd>` pair, for a metric that sits inside a `<dl>`. */
     as?: "div" | "dl";
-    /** `data-testid` of the label. */
     labelTestid?: string;
-    /** `data-testid` of the figure itself. */
     valueTestid?: string;
-    /** Extra content in the label line (a direction arrow). */
     labelExtra?: Snippet;
-    /** Replaces the amount. */
     children?: Snippet;
     /** Small lines under the figure ("tenho · devo", a note). */
     caption?: Snippet;

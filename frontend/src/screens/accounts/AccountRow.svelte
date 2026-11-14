@@ -17,15 +17,13 @@
 
   interface Props {
     account: AccountView;
-    /** Transactions waiting for review in this account. */
+    /** Review queue count; 0 hides the badge. */
     queue?: number;
-    /** Caption next to the amount ("a pagar"); empty for none. */
     note?: string;
     onedit: (account: AccountView) => void;
     onadjust: (account: AccountView) => void;
-    /** A group (placeholder) whose accounts are hidden. */
     collapsed?: boolean;
-    /** Opens or closes a group; without it the group name is plain text. */
+    /** Opens or closes a group; when omitted, group name renders as plain text. */
     ontoggle?: (account: AccountView) => void;
   }
 

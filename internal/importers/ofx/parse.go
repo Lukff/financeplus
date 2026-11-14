@@ -108,7 +108,6 @@ func tokenize(s string) []token {
 	return toks
 }
 
-// builder accumulates the statement while walking the tokens.
 type builder struct {
 	info    importers.StatementInfo
 	lines   []importers.StatementLine
@@ -218,7 +217,6 @@ func (b *builder) open(tok token) {
 	b.stack = append(b.stack, tok.name)
 }
 
-// leaf handles a tag with a text value.
 func (b *builder) leaf(tok token, val string) {
 	if !b.stmtSeq || b.err != nil {
 		return

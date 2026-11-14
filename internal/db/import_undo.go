@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-// ImportLineLink is where a split moved by a transfer link (M2-S3) was before the link.
+// ImportLineLink holds the pre-link split account and tags of a transfer-linked import line.
 type ImportLineLink struct {
 	LineID            int64
 	SplitID           int64 // 0 when the split no longer exists
@@ -15,7 +15,6 @@ type ImportLineLink struct {
 	PreviousTagIDs    []int64
 }
 
-// InsertImportLineLink records the pre-link state of a line linked as a transfer.
 func InsertImportLineLink(ctx context.Context, tx Tx, l ImportLineLink) error {
 	var prev any
 	if l.PreviousAccountID != 0 {
@@ -35,8 +34,7 @@ func InsertImportLineLink(ctx context.Context, tx Tx, l ImportLineLink) error {
 	return nil
 }
 
-// GetImportLineLink returns the pre-link state recorded for a line; ok is false when there is none
-// (links made before migration 00005).
+// GetImportLineLink returns ok == false when no pre-link state was recorded for lineID.
 func GetImportLineLink(ctx context.Context, q Querier, lineID int64) (l ImportLineLink, ok bool, err error) {
 	var split, prev sql.NullInt64
 	err = q.QueryRowContext(ctx,
@@ -105,7 +103,7 @@ func ClearImportLineTransaction(ctx context.Context, tx Tx, lineID int64) error 
 	return nil
 }
 
-// ListBatchTransactionIDs returns the transactions created by the batch (import_batch_id), by id.
+// ListBatchTransactionIDs returns transactions created by batchID, ordered by id.
 func ListBatchTransactionIDs(ctx context.Context, q Querier, batchID int64) ([]int64, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id FROM transactions WHERE import_batch_id = ? ORDER BY id`, batchID)
 	if err != nil {

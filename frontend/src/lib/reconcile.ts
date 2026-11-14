@@ -1,5 +1,4 @@
-// Pure helpers of reconciliation: the cleared toggle and the live difference of a session. They
-// mirror bookkeeping.ReconcileDifference; the backend revalidates everything when finishing.
+// Mirrors bookkeeping.ReconcileDifference; the backend revalidates everything when finishing.
 
 export type ReconcileState = "none" | "cleared" | "reconciled";
 

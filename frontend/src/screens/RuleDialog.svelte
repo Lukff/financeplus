@@ -19,11 +19,9 @@
 
   interface Props {
     open: boolean;
-    /** Set to edit this rule; otherwise one is created. */
     rule?: Rule | null;
-    /** The form a new rule starts from (a rule offered from a correction in the import review). */
+    /** Prefilled form when creating from an offered correction. */
     initial?: RuleForm | null;
-    /** Called after a successful save, so the tab reloads its list. */
     onsaved?: () => void;
   }
 
@@ -80,7 +78,6 @@
   });
   const continueAllowed = $derived(mayContinue(current));
 
-  // The live preview follows the conditions, a moment after the user stops typing.
   const conditions = $derived(open ? inputFromForm(current).conditions : null);
   const conditionsKey = $derived(JSON.stringify(conditions));
   $effect(() => {

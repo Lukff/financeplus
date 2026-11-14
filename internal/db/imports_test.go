@@ -168,10 +168,10 @@ func TestImportConstraints(t *testing.T) {
 	}
 }
 
-// An M1 ledger (schema version 2) with data upgrades to the import schema without losing it.
-func TestMigrationUpOnExistingM1Ledger(t *testing.T) {
+// A schema version 2 ledger with data upgrades to the import schema without losing it.
+func TestMigrationUpOnSchemaV2Ledger(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "m1.db")
+	path := filepath.Join(t.TempDir(), "v2.db")
 	conn, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestMigrationUpOnExistingM1Ledger(t *testing.T) {
 
 	conn, err = Open(ctx, path)
 	if err != nil {
-		t.Fatalf("Open on M1 ledger: %v", err)
+		t.Fatalf("Open on schema v2 ledger: %v", err)
 	}
 	defer conn.Close()
 	if v, err := schemaVersion(ctx, conn); err != nil || v < 3 {

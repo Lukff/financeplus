@@ -24,8 +24,6 @@ const pass = "correct horse battery"
 
 var errBoom = errors.New("fault injected")
 
-// ---------- helpers: a second machine, the "cloud", and the invariants ----------
-
 // cloneTo gives machine b the same ledger as a (what a receive will do): b has the ledger file and
 // opens it, with its own registry and no sync state yet.
 func (m *machine) cloneTo(b *machine) {
@@ -49,8 +47,7 @@ func (m *machine) cloneTo(b *machine) {
 	b.ledger = entries[0]
 }
 
-// markReceived records that this machine holds exactly what the folder file holds, as a completed
-// receive will (the receive itself is a later story).
+// markReceived records that this machine holds what the folder file holds.
 func (m *machine) markReceived(folder string) {
 	m.t.Helper()
 	b, err := os.ReadFile(filepath.Join(folder, FileName(m.ledger.ID)))
@@ -193,8 +190,6 @@ func folderNames(t *testing.T, folder string) []string {
 	}
 	return out
 }
-
-// ---------- tests ----------
 
 func TestFirstSendWritesOneEncryptedFileAndRecordsTheState(t *testing.T) {
 	m, folder := setup(t)

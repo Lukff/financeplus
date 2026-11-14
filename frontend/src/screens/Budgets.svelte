@@ -1,9 +1,5 @@
 <script lang="ts">
   import { usePageSlot } from "$lib/pageHead.svelte";
-  // Planejar › Orçamento (UX3-S5): only the configuration of the limits. Each row is a limit in
-  // force in the month shown: its "todo mês" amount, the month's own amount when it has an
-  // exception ("R$ 500,00 só em dez/2026"), and the row menu. Tracking lives in Relatórios › Gastos
-  // and on Início (SpendRow).
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";

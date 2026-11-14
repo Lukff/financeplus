@@ -4,20 +4,16 @@
   import Button from "$lib/components/Button.svelte";
 
   interface Props {
-    /** The tags the user just chose, as text. */
     tag: string;
-    /** What a new rule would match: the cleaned name of the description. */
+    /** Cleaned description pattern the rule would match. */
     text: string;
-    /** "Criar regra": opens the rule editor prefilled from the line. */
     oncreate: () => void;
-    /** "Agora não": the same description is not offered again for now. */
     ondismiss: () => void;
   }
 
   let { tag, text, oncreate, ondismiss }: Props = $props();
 </script>
 
-<!-- The rule-from-correction prompt (M2-S8), shared by the import review and the to-review list. -->
 <span class="offer" role="group" aria-label={m.imp_rule_offer_label()} data-testid="rule-offer">
   <WandSparkles class="fp-ico" aria-hidden="true" />
   <span>{m.imp_rule_offer({ tag, text })}</span>

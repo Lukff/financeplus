@@ -10,7 +10,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of undoing an import batch.
 var (
 	ErrImportBatchNotFound = errs.New("import_batch_not_found")
 	// ErrImportBatchUndone: a batch is undone once only.
@@ -35,7 +34,7 @@ type UndoPreview struct {
 	// Delete is the number of transactions the batch created, which the undo deletes.
 	Delete int
 	// Demote is the number of forecasts the batch promoted to real transactions, which the undo turns
-	// back into the forecasts they were (M4-S7).
+	// back into the forecasts they were.
 	Demote int
 	// PlansRemoved is the number of installment plans the import created from a line's marker that the
 	// undo removes with their forecasts (the ones that kept a real installment elsewhere stay).

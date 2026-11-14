@@ -110,7 +110,6 @@ func TestIncomeFromTheDefaultIncomeRoot(t *testing.T) {
 func TestTransfersMoveMoneyBetweenRealAccounts(t *testing.T) {
 	ctx := context.Background()
 	e := newEntryFixture(t)
-	// Bank to wallet.
 	if _, err := PostEntry(ctx, e.conn, EntryInput{
 		Kind: EntryTransfer, Amount: 20000, FromID: e.nubank, ToID: e.wallet, Date: "2026-10-07"}); err != nil {
 		t.Fatal(err)

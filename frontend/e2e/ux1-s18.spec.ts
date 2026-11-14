@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// UX1-S18 (decided 12/11/2026): the merged "Próximas contas" card, the sync status at the sidebar
-// foot, the expandable charts and the content width toggle.
-
 const TODAY = "2026-04-05";
 
 test.beforeEach(async ({ page }) => {
@@ -25,7 +22,7 @@ async function newSchedule(page: Page, name: string, digits: string, day: string
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-test("Próximas contas merges overdue, scheduled and unknown amounts, and the old block is gone", async ({ page }) => {
+test("Próximas contas shows overdue, scheduled, and unknown amounts in one card", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 1000000 }] });
   await newSchedule(page, "Aluguel", "150000", "10");
   await newSchedule(page, "Luz", "", "12", true);
@@ -67,7 +64,6 @@ test("the sync state is a dot on the ledger avatar, the foot has only Organizar 
   await expect(livro).toHaveAccessibleName("Livro Pessoal · ainda não enviado");
   await expect(dot).toBeVisible();
   await expect(dot).toHaveAttribute("data-tone", "warning");
-  // The old chip and its Enviar link are gone from the foot.
   await expect(page.getByTestId("sync-chip")).toHaveCount(0);
   await expect(page.getByTestId("sync-send")).toHaveCount(0);
 

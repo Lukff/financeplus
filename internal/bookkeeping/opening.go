@@ -13,7 +13,7 @@ import (
 // and date are fixed. Params: account_id, transaction_id.
 var ErrOpeningReconciled = errs.New("opening_balance_reconciled")
 
-// OpeningBalance is an account's opening balance as the adjust dialog shows it (M2-S14).
+// OpeningBalance is an account's opening balance as shown in the adjust dialog.
 type OpeningBalance struct {
 	AccountID int64
 	// Exists is false when the account has no opening balance entry; the fields below it are then
@@ -45,7 +45,6 @@ type OpeningBalanceInput struct {
 	OpeningAccountName string
 }
 
-// Outcomes of SetOpeningBalance.
 const (
 	OpeningCreated   = "created"
 	OpeningUpdated   = "updated"
@@ -53,7 +52,6 @@ const (
 	OpeningUnchanged = "unchanged"
 )
 
-// OpeningBalanceResult reports what SetOpeningBalance did.
 type OpeningBalanceResult struct {
 	Outcome string
 	// TransactionID is the opening balance entry, 0 when removed or when there is none.

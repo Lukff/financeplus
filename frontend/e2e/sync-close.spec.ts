@@ -23,8 +23,8 @@ const quits = (page: Page) => page.evaluate(() => (globalThis as { __mockQuits?:
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Enviar as alterações deste livro para a pasta antes de fechar?" });
 
 test("nothing is asked (and quitting is immediate) when there is nothing to send, sync is off, or the setting is off", async ({ page }) => {
-  await openLedger(page); // sync off
-  await quit(page); // quitting with nothing to send quits at once
+  await openLedger(page);
+  await quit(page);
   await expect.poll(() => quits(page)).toBe(1);
   await expect(dialog(page)).toHaveCount(0);
   await switchLedger(page);
@@ -34,14 +34,14 @@ test("nothing is asked (and quitting is immediate) when there is nothing to send
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/pessoal"));
   await page.getByRole("button", { name: "Escolher a pasta…" }).click();
-  await setMock(page, { syncedHere: true, remote: "same", localChanges: 0 }); // in step
+  await setMock(page, { syncedHere: true, remote: "same", localChanges: 0 });
   await switchLedger(page);
   await expect(dialog(page)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await setMock(page, { localChanges: 3 });
-  await page.getByRole("switch", { name: /Perguntar ao fechar/ }).uncheck(); // setting off
+  await page.getByRole("switch", { name: /Perguntar ao fechar/ }).uncheck();
   await switchLedger(page);
   await expect(dialog(page)).toHaveCount(0);
 });
@@ -64,7 +64,6 @@ test("Enviar asks the frase-senha, sends and then closes", async ({ page }) => {
   await dialog(page).getByLabel("Frase-senha", { exact: true }).fill("frase errada 000");
   await dialog(page).getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Essa não é a frase-senha");
-  // The window stays open and offers to close anyway.
   await expect(dialog(page).getByRole("button", { name: "Fechar mesmo assim" })).toBeVisible();
 
   await dialog(page).getByLabel("Frase-senha", { exact: true }).fill(PASS);

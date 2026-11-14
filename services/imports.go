@@ -17,18 +17,15 @@ import (
 	_ "financeplus/internal/importers/ofx"
 )
 
-// ErrUnknownFormat: no registered importer recognizes the file.
 var ErrUnknownFormat = errs.New("import_unknown_format")
 
-// ImportService reads statement files, plans an import (what is new, duplicated, possibly
-// duplicated or a transfer pair) and commits it. It is stateless: the file is sent as bytes with
-// each call and parsed again, and Commit plans again inside its write transaction.
+// ImportService is stateless: each call receives and re-parses the file bytes, and Commit re-plans
+// inside its write transaction.
 type ImportService struct {
 	session  *ledgers.Session
 	registry *importers.Registry
 }
 
-// NewImportService returns the service over a session, reading files with the registered sources.
 func NewImportService(session *ledgers.Session) *ImportService {
 	return &ImportService{session: session, registry: importers.Default}
 }
@@ -74,7 +71,6 @@ type ImportCardInvoice struct {
 	SummaryOnlyCharges []ImportInvoiceCharge `json:"summaryOnlyCharges"`
 }
 
-// ImportInvoiceCard is one card section of an invoice.
 type ImportInvoiceCard struct {
 	Last4 string `json:"last4"`
 	// Total is the section's printed total; null when absent.
@@ -89,7 +85,6 @@ type ImportInvoiceCharge struct {
 	Amount int64  `json:"amount"`
 }
 
-// ImportFile is what Read finds in a file.
 type ImportFile struct {
 	FileName   string        `json:"fileName"`
 	FileSHA256 string        `json:"fileSha256"`
@@ -98,7 +93,6 @@ type ImportFile struct {
 	SuggestedAccountID int64 `json:"suggestedAccountId"`
 }
 
-// ImportRequest names a file and the account it goes into.
 type ImportRequest struct {
 	// Data is the file contents (base64 in JSON).
 	Data      []byte `json:"data"`
@@ -108,7 +102,6 @@ type ImportRequest struct {
 	ConfirmKind bool `json:"confirmKind"`
 }
 
-// ImportLineDecision overrides the default action of one line.
 type ImportLineDecision struct {
 	// Index is the line's position in the file, from 0 (ImportPlanLine.index).
 	Index int `json:"index"`
@@ -146,7 +139,6 @@ type ImportLineCounterpart struct {
 	AccountID int64 `json:"accountId"`
 }
 
-// ImportCommitRequest is an ImportRequest plus the user's decisions.
 type ImportCommitRequest struct {
 	ImportRequest
 	Decisions    []ImportLineDecision    `json:"decisions"`
@@ -178,13 +170,11 @@ type ImportLineForecast struct {
 	TransactionID int64 `json:"transactionId"`
 }
 
-// ImportRuleRef names a rule that matched a line.
 type ImportRuleRef struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
 
-// ImportRuleProposal is what the categorization rules propose for a line.
 type ImportRuleProposal struct {
 	// TagIDs are the proposed tags in the order the rules gave them (at most one per tree); empty
 	// when no rule gives tags.
@@ -195,7 +185,6 @@ type ImportRuleProposal struct {
 	Rules []ImportRuleRef `json:"rules"`
 }
 
-// ImportPayeeProposal is the payee proposed for a line.
 type ImportPayeeProposal struct {
 	// Source is "rule" (a categorization rule sets it), "alias" (a saved alias matched), "existing"
 	// (a payee already has the cleaned name), "new" (a payee is created when the import is
@@ -217,7 +206,6 @@ type ImportPayeeProposal struct {
 	Bank           string `json:"bank"`
 }
 
-// ImportPlanLine is one statement line with its classification.
 type ImportPlanLine struct {
 	Index int    `json:"index"`
 	Date  string `json:"date"`
@@ -257,7 +245,6 @@ type ImportPlanLine struct {
 	Discount *ImportDiscountMatch `json:"discount"`
 }
 
-// ImportInstallmentOffer is the plan a line's marker would create.
 type ImportInstallmentOffer struct {
 	No    int `json:"no"`
 	Count int `json:"count"`
@@ -265,7 +252,6 @@ type ImportInstallmentOffer struct {
 	Base string `json:"base"`
 }
 
-// ImportDiscountPlan is a plan an imported discount could belong to.
 type ImportDiscountPlan struct {
 	PlanID      int64  `json:"planId"`
 	Description string `json:"description"`
@@ -273,7 +259,6 @@ type ImportDiscountPlan struct {
 	Count       int    `json:"count"`
 }
 
-// ImportDiscountMatch lists the plans a discount line could belong to; with several the user chooses.
 type ImportDiscountMatch struct {
 	Plans []ImportDiscountPlan `json:"plans"`
 }
@@ -296,7 +281,6 @@ func discountDTO(m *importers.DiscountMatch) *ImportDiscountMatch {
 	return out
 }
 
-// ImportForecastCandidate is a forecast an imported line could replace.
 type ImportForecastCandidate struct {
 	TransactionID int64  `json:"transactionId"`
 	Date          string `json:"date"`
@@ -311,7 +295,6 @@ type ImportForecastCandidate struct {
 	InstallmentCount int   `json:"installmentCount"`
 }
 
-// ImportForecastMatch is the forecast proposed for a line, with the others that fit as well.
 type ImportForecastMatch struct {
 	Best         ImportForecastCandidate   `json:"best"`
 	Alternatives []ImportForecastCandidate `json:"alternatives"`
@@ -349,7 +332,6 @@ func forecastMatchDTO(m *importers.ForecastMatch) *ImportForecastMatch {
 	return out
 }
 
-// ImportSuggestion is the tag suggested for a line (M2-S8): the single most likely one.
 type ImportSuggestion struct {
 	// TagID is the suggested tag, 0 for none.
 	TagID int64 `json:"tagId"`
@@ -367,7 +349,6 @@ type ImportSuggestion struct {
 	Total   int `json:"total"`
 }
 
-// ImportSuggestRequest is one line of the review with the payee the user chose for it.
 type ImportSuggestRequest struct {
 	AccountID   int64  `json:"accountId"`
 	Description string `json:"description"`
@@ -376,13 +357,11 @@ type ImportSuggestRequest struct {
 	PayeeID int64 `json:"payeeId"`
 }
 
-// ImportLineProposals is what the rules and the history give one line.
 type ImportLineProposals struct {
 	Rules      ImportRuleProposal `json:"rules"`
 	Suggestion ImportSuggestion   `json:"suggestion"`
 }
 
-// ImportSuggestLine is one line of the review sent to SuggestLines with the payee the review holds.
 type ImportSuggestLine struct {
 	// Index is the line's index in the plan, echoed back in the answer.
 	Index       int    `json:"index"`
@@ -392,13 +371,11 @@ type ImportSuggestLine struct {
 	PayeeID int64 `json:"payeeId"`
 }
 
-// ImportSuggestLinesRequest asks for the rules and the history of several lines of one review.
 type ImportSuggestLinesRequest struct {
 	AccountID int64               `json:"accountId"`
 	Lines     []ImportSuggestLine `json:"lines"`
 }
 
-// ImportLineAnswer is what the rules and the history give one line of a SuggestLines call.
 type ImportLineAnswer struct {
 	Index      int                `json:"index"`
 	Rules      ImportRuleProposal `json:"rules"`
@@ -408,7 +385,6 @@ type ImportLineAnswer struct {
 	Payee ImportPayeeProposal `json:"payee"`
 }
 
-// ImportCounts is the number of lines per status.
 type ImportCounts struct {
 	New               int `json:"new"`
 	Duplicate         int `json:"duplicate"`
@@ -424,7 +400,6 @@ type ImportBalanceCheck struct {
 	Difference       int64  `json:"difference"`
 }
 
-// ImportPlan is the review of an import before it is committed.
 type ImportPlan struct {
 	FileName     string           `json:"fileName"`
 	FileSHA256   string           `json:"fileSha256"`
@@ -444,7 +419,6 @@ type ImportPlan struct {
 	OverdueForecasts []ImportForecastCandidate `json:"overdueForecasts"`
 }
 
-// ImportResult reports a committed import.
 type ImportResult struct {
 	BatchID int64 `json:"batchId"`
 	// Created includes Linked.
@@ -457,7 +431,6 @@ type ImportResult struct {
 	Balance *ImportBalanceCheck `json:"balance"`
 }
 
-// ImportSource describes a supported statement source for the import screen.
 type ImportSource struct {
 	// ID is the stable source identifier (the same as StatementInfo.Source).
 	ID string `json:"id"`
@@ -469,9 +442,7 @@ type ImportSource struct {
 	AccountKinds []string `json:"accountKinds"`
 }
 
-// Sources lists every registered statement source, ordered by ID. The import screen builds its
-// accepted-formats line, the file picker filter and the list of supported formats from it, so a
-// new importer shows up without touching the UI's own lists.
+// Sources lists every registered statement source ordered by ID so the UI needs no hardcoded format list.
 func (s *ImportService) Sources() []ImportSource {
 	infos := s.registry.Sources()
 	out := make([]ImportSource, 0, len(infos))
@@ -597,10 +568,8 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 	return out, nil
 }
 
-// SuggestLine runs the rules and the history suggestions for one line of the review with the payee
-// the user chose, as Plan does with the proposed one. The review calls it when a line's payee
-// changes, so rules with a payee condition and the payee's history follow the change (a rule's own
-// payee is not applied: the user's choice stands). Nothing is written.
+// SuggestLine runs rules and history suggestions for one line with the chosen payee (a rule's own
+// payee is not applied; read-only).
 func (s *ImportService) SuggestLine(req ImportSuggestRequest) (ImportLineProposals, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -622,11 +591,8 @@ func (s *ImportService) SuggestLine(req ImportSuggestRequest) (ImportLineProposa
 	}, nil
 }
 
-// SuggestLines is SuggestLine for several lines of one review at once, with the rules and the
-// history loaded once. The review calls it after a rule is created from it, with the lines it may
-// still change, so the new rule reaches the lines it matches. Unlike SuggestLine it also reports
-// the payee a rule sets, which the review applies only to a line whose payee the user left alone.
-// The answers come in the order of the request. Nothing is written.
+// SuggestLines evaluates rules and history for multiple lines in request order, including
+// rule-proposed payees (read-only).
 func (s *ImportService) SuggestLines(req ImportSuggestLinesRequest) ([]ImportLineAnswer, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -664,7 +630,6 @@ func (s *ImportService) SuggestLines(req ImportSuggestLinesRequest) ([]ImportLin
 	return out, nil
 }
 
-// parse picks the most confident source and reads the file with it.
 func (s *ImportService) parse(data []byte) (importers.Importer, importers.Statement, error) {
 	matches := s.registry.Detect(data)
 	if len(matches) == 0 {

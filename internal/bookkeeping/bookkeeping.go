@@ -14,7 +14,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Transaction statuses.
 const (
 	StatusPosted   = "posted"
 	StatusForecast = "forecast"
@@ -27,7 +26,6 @@ const Currency = "BRL"
 // overflow int64 and the frontend can hold any amount in a JS number.
 const MaxAmount int64 = 1_000_000_000_000_000
 
-// Domain errors. Each has a stable code the frontend translates.
 var (
 	ErrInvalidDate        = errs.New("invalid_date")
 	ErrInvalidTime        = errs.New("invalid_time")
@@ -50,7 +48,6 @@ type SplitInput struct {
 	Memo      string
 }
 
-// TransactionInput describes a transaction to write.
 type TransactionInput struct {
 	Date        string  // YYYY-MM-DD
 	Time        *string // HH:MM, optional; orders entries within a day
@@ -66,7 +63,6 @@ type TxBeginner interface {
 	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
 }
 
-// Amt returns a pointer to an amount, for building SplitInput literals.
 func Amt(centavos int64) *int64 { return &centavos }
 
 // PostTransaction validates and writes a transaction and its splits in one database transaction
@@ -99,7 +95,7 @@ func inTx(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) error) error
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
-	defer tx.Rollback() // no-op after Commit
+	defer tx.Rollback()
 
 	if err := fn(tx); err != nil {
 		return err
@@ -137,7 +133,6 @@ func postInTx(ctx context.Context, tx *sql.Tx, in TransactionInput) (int64, erro
 	return id, nil
 }
 
-// validate runs the checks that need no database.
 func validate(in TransactionInput) error {
 	if !validDate(in.Date) {
 		return ErrInvalidDate.With("date", in.Date)
@@ -175,7 +170,6 @@ func validate(in TransactionInput) error {
 	return nil
 }
 
-// checkAccounts verifies every split's account exists and accepts splits.
 func checkAccounts(ctx context.Context, q db.Querier, splits []SplitInput) error {
 	for i, s := range splits {
 		acc, err := db.GetAccount(ctx, q, s.AccountID)

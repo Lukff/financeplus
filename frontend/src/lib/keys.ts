@@ -1,4 +1,3 @@
-// Pure key-spec helpers behind the shortcut registry.
 // A spec is "ctrl+b", "ctrl+1", "?" or "shift+n": zero or more modifiers plus one key.
 
 export interface KeySpec {

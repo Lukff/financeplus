@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Dev-only gallery of the shared chart components (M5-S1) with synthetic data. Rendered by the
-  // dev page once in the current theme and once forced to dark.
   import { m } from "$lib/paraglide/messages";
   import { formatMonthShort } from "$lib/format";
   import BarList from "$lib/charts/BarList.svelte";

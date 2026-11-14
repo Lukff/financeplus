@@ -26,14 +26,13 @@ import (
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-// Domain errors of the database layer.
 var (
-	// ErrSchemaTooNew: the file was written by a newer version of the app.
+	// ErrSchemaTooNew: params found, supported.
 	ErrSchemaTooNew = errs.New("schema_too_new")
-	// ErrLedgerExists: Create was asked to overwrite an existing file.
+	// ErrLedgerExists: param path.
 	ErrLedgerExists = errs.New("ledger_file_exists")
-	// ErrNotALedger: the file is not a FinancePlus ledger database.
-	ErrNotALedger = errs.New("not_a_ledger")
+	// ErrNotALedger: param path.
+	ErrNotALedger   = errs.New("not_a_ledger")
 )
 
 // Execer runs statements. Satisfied by *sql.DB and *sql.Tx, so repository functions compose
@@ -48,13 +47,11 @@ type Querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// DBTX is both.
 type DBTX interface {
 	Execer
 	Querier
 }
 
-// SupportedSchemaVersion is the newest schema version this build understands.
 func SupportedSchemaVersion() (int64, error) {
 	entries, err := fs.ReadDir(migrationFiles, "migrations")
 	if err != nil {
@@ -70,7 +67,6 @@ func SupportedSchemaVersion() (int64, error) {
 	return latest, nil
 }
 
-// migrationName matches goose file names: 00001_init.sql.
 var migrationName = regexp.MustCompile(`^(\d+)_.*\.sql$`)
 
 // Open opens the ledger database at path (WAL mode, foreign keys on) and applies pending

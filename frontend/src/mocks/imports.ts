@@ -1,7 +1,4 @@
-// A small in-memory port of the import rules: the OFX reading (internal/importers/ofx), the
-// pipeline's classification (internal/importers/pipeline.go) and ImportService (services/imports.go),
-// enough to run the import screen in a plain browser. The file arrives as base64, like Wails sends
-// a Go []byte, and is parsed again on every call.
+// The file arrives as base64 (matching Go []byte) and is re-parsed on every call.
 
 import { discountMerchant, parseInstallmentMarker, sameMerchant } from "../lib/installments";
 import { cleanDescription, matchKey, resolveAlias } from "./payeeCleaning";
@@ -109,7 +106,6 @@ function mpIntegrity(check: string, line: number, expected: number, found: numbe
   return fail("mercadopago_integrity", { check, line, expected, found });
 }
 
-/** The Mercado Pago account statement CSV (internal/importers/mercadopago): same checks, same codes. */
 function parseMercadoPago(text: string): Statement {
   const rows = text.replace(/^\uFEFF/, "").split("\n").map((r) => r.replace(/\r+$/, ""));
   const row = (i: number) => rows[i] ?? "";
@@ -151,11 +147,8 @@ function parseMercadoPago(text: string): Statement {
 }
 
 /**
- * The Mercado Pago card invoice (PDF). The browser cannot parse a PDF here, so the mock recognises
- * the synthetic invoice of testdata/importers/mercadopago/card-invoice.pdf by the text of its
- * content stream and returns what the Go importer yields for it (card_test.go, TestCardParseFixture).
- * It emulates the file-level errors and the summary integrity check only: the printed total of the
- * summary must equal the one the fixture's lines give.
+ * Recognises the synthetic card invoice fixture by its content stream text (no PDF parser in
+ * browser), enforcing file-level errors and the summary-vs-lines total integrity check.
  */
 const CARD_FIXTURE_TOTAL = 182750;
 
@@ -204,7 +197,7 @@ function parseMercadoPagoCard(bytes: Uint8Array): Statement {
   };
 }
 
-/** Reads the OFX 1.x SGML subset the sample files use, the Mercado Pago CSV or card invoice PDF; anything else is an unknown format. */
+/** Parses supported OFX 1.x SGML, Mercado Pago CSV, or card invoice PDF; rejects unknown formats. */
 function parseStatement(data: string | null): Statement {
   const bytes = toBytes(data);
   if (String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") return parseMercadoPagoCard(bytes);
@@ -329,26 +322,24 @@ interface StoredLine {
   transactionId: number;
   /** The payee the import gave the transaction (0 when none); the undo does not count it as an edit. */
   assignedPayeeId: number;
-  /** The tags the import gave the transaction; the undo does not count them as a re-tagging. */
   assignedTagIds: number[];
-  /** The other account the review chose, which made the line a transfer (import_lines.assigned_counterpart_account_id); 0 when none. */
+  /** Counterpart chosen in review (0 = none), turning the line into a transfer. */
   assignedCounterpartId: number;
-  /** The tag suggested when the line was imported (import_lines.suggested_tag_id and friends). */
   suggestion?: Pick<Suggestion, "tagId" | "source" | "confidence">;
-  /** Where the split moved by a transfer link was before (the undo puts it back). */
+  /** Original split account before transfer link (restored on undo). */
   link?: LinkRecord;
 }
 
-/** A forecast of the account an imported line could replace (schedule occurrences; the installments are covered by the Go tests). */
+/** Schedule forecast an imported line could replace (mock omits installment forecast matching). */
 export interface HostForecast {
   id: number;
   date: string;
   description: string;
   payeeId: number;
   payeeName: string;
-  /** Raw amount on the account (debit positive); null while not defined. */
+  /** Raw amount on the account (debit positive); null when undefined. */
   amount: number | null;
-  /** +1 when the account is the debit side of the forecast, -1 the credit side. */
+  /** +1 when the account is the debit side, -1 when credit. */
   expectedSign: number;
   estimated: boolean;
   scheduleId: number;
@@ -369,9 +360,8 @@ interface StoredBatch {
   skipped: number;
   /** Empty while the batch is active. */
   undoneAt: string;
-  /** Forecasts the batch replaced, by transaction id: each puts its forecast back. */
+  /** Replaced forecasts by transaction id; invoking restores the forecast. */
   promotions?: Map<number, () => void>;
-  /** Installment plans the batch created from the markers of its lines. */
   createdPlans?: number[];
 }
 
@@ -381,7 +371,6 @@ export interface LinkRecord {
   previousTagIds: number[];
 }
 
-/** A transaction as the undo inspects it. */
 export interface HostTransaction {
   date: string;
   time: string;
@@ -389,7 +378,7 @@ export interface HostTransaction {
   notes: string;
   payeeId: number;
   importBatchId: number;
-  /** The installment plan the transaction belongs to and its number (0 for the plan's discount). */
+  /** Plan id and installment number (0 for the plan's discount). */
   planId: number;
   planNo: number;
   splits: { id: number; accountId: number; accountType: string; raw: number; reconciled: boolean; tagIds: number[] }[];
@@ -402,57 +391,40 @@ interface LedgerImports {
   remembered: Map<string, number>;
 }
 
-/** What the import rules need from the mock ledger (implemented next to the accounts store). */
 export interface ImportHost {
-  /** The payees and aliases of the open ledger (./payees). */
   payees: Pick<ReturnType<typeof createPayeeBackend>, "book" | "resolve" | "remember" | "onMerge">;
-  /** The tagging rules of the open ledger (./rules). */
   rules: Pick<ReturnType<typeof createRuleBackend>, "evaluate" | "ruleName">;
   account(id: number): { id: number; type: string; subtype: string; placeholder: boolean; closed: boolean } | undefined;
-  /** Raw balance (debits positive) of the account over transactions dated on or before `date`. */
+  /** Raw balance (debits positive) over transactions dated <= `date`. */
   balanceOn(accountId: number, date: string): number;
-  /** Transactions touching the account: id, date, and the account's raw net amount. */
+  /** Account id, date, and raw net amount for entries touching the account. */
   entriesOf(accountId: number): { id: number; date: string; amount: number }[];
-  /** Whether the transaction is two splits, `amount` on Income/Expenses and `-amount` on a real account other than `accountId`. */
   linkable(txId: number, accountId: number, amount: number): boolean;
-  /**
-   * Posts a transaction for an imported line, against Income/Expenses, or against `counterpartId`
-   * (another real account: a transfer, no payee, no tags) when set; returns its id.
-   */
+  /** Posts against Income/Expenses, or `counterpartId` (transfer: no payee/tags); returns id. */
   post(
     batchId: number,
     accountId: number,
     line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[]; counterpartId?: number },
   ): number;
-  /** Moves the Income/Expenses split of the transaction to the account (a transfer); returns where it was. */
+  /** Moves the Income/Expenses split to `accountId` (transfer); returns original split state. */
   link(txId: number, accountId: number, amount: number): LinkRecord;
-  /** The transaction, or undefined when it is gone. */
   transaction(txId: number): HostTransaction | undefined;
-  /** Deletes a transaction (its tags and payee stay in the ledger). */
+  /** Deletes a transaction while leaving its tags and payee in the ledger. */
   remove(txId: number): void;
-  /** Puts a linked split back on its previous account with its previous tags. */
+  /** Restores a linked split to its previous account and tags. */
   unlink(txId: number, splitId: number, accountId: number, tagIds: number[]): void;
-  /** The id of the Income or Expenses root. */
   rootId(type: "income" | "expense"): number;
-  /** The account's display name. */
   accountName(id: number): string;
-  /** Refuses tags that do not exist or put two tags of one tree on a split (like the core). */
   checkTags(tagIds: number[]): void;
-  /** The tagged Income/Expenses splits of the ledger with their tags, oldest first (db.ListTagHistory). */
+  /** Tagged Income/Expenses splits, oldest first. */
   history(): HistoryEntry[];
-  /** The forecasts of the account that an imported line could replace. */
   forecasts(accountId: number): HostForecast[];
-  /** The plans of a card that are not ended, with the dates installments were already billed on. */
   cardPlans(cardId: number): { id: number; description: string; payeeName: string; count: number; billedOn: string[] }[];
-  /** Starts a plan from the installment marker of a transaction the import created; returns the plan id. */
   startPlan(txId: number): number;
-  /** Records an imported credit as the discount of a plan; returns the transaction and what the plan gave it. */
   postDiscount(batchId: number, planId: number, line: { date: string; time: string; amount: number; description: string }): { id: number; payeeId: number; tagIds: number[] };
-  /** Whether the undo would remove a plan the import created (only its forecasts left). */
   planRemovable(planId: number, deleted: Set<number>): boolean;
-  /** Removes a created plan with its forecasts when nothing real is left; true when it did. */
   dropPlan(planId: number): boolean;
-  /** Turns a forecast into the real transaction of an imported line; the returned function puts it back. */
+  /** Promotes a forecast into a real tx for an imported line; returns an undo callback. */
   promote(batchId: number, accountId: number, txId: number, line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[] }): () => void;
 }
 
@@ -742,7 +714,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     return cands;
   }
 
-  /** Port of importers.offerInstallments (the ledger evidence only: the mock matches no installment forecasts). */
+  /** Ledger evidence only; mock does not match installment forecasts. */
   function offerInstallments(accountId: number, lines: PlannedLine[]) {
     const out = lines as (PlannedLine & { forecast: unknown; installmentOffer: unknown; discount: unknown })[];
     for (const l of out) [l.installmentOffer, l.discount] = [null, null];
@@ -787,7 +759,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
   }
 
   const ImportService = {
-    // The same three sources the Go registry lists (services/import_sources_test.go), ordered by ID.
+    // Ordered by ID.
     Sources: async () =>
       ok([
         { id: "mercadopago", name: "Mercado Pago", extensions: ["csv"], accountKinds: ["bank"] },
@@ -1040,7 +1012,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           edited: p.edited, retagged: p.retagged, transferred: p.transferred, link_changed: p.linkChanged,
         });
       }
-      // The Go service writes a VACUUM INTO snapshot to the backups folder here; the mock has no files.
+      // Real backend snapshots to disk via VACUUM INTO; the mock has no files.
       let demoted = 0;
       for (const id of p.created) {
         const undo = p.batch.promotions?.get(id);
@@ -1077,7 +1049,6 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
   type UndoPlan = ReturnType<typeof planUndo>;
   const needsConfirmation = (p: UndoPlan) => p.edited + p.retagged + p.transferred + p.linkChanged > 0;
 
-  /** The same inspection as bookkeeping.planUndo (internal/bookkeeping/import_undo.go). */
   function planUndo(id: number) {
     const b = batch(id);
     if (b.undoneAt) fail("import_batch_already_undone", { batch_id: id });

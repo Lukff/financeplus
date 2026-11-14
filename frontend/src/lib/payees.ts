@@ -1,6 +1,3 @@
-// Pure helpers of the payee UI: name matching, the selection a form holds and the fields sent to
-// the services. No Svelte and no bindings at runtime, so they are cheap to unit test.
-
 import { fold } from "./tags";
 
 /** The longest payee name the core accepts (characters). */

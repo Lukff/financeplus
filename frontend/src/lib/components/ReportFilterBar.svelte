@@ -126,7 +126,6 @@
     pressing = false;
   }
 
-  // ---- Saved filters (M5-S10) ----
 
   let setsPanel = $state<HTMLDetailsElement>();
   const sets = $derived(reportSetState.tab === tab ? reportSetState.sets : []);
@@ -180,7 +179,6 @@
     });
   }
 
-  // Save, rename, update and delete each have a dialog; the target is the set it was opened for.
   let saveOpen = $state(false);
   let saveName = $state("");
   let saveError = $state("");

@@ -1,8 +1,3 @@
-// A port of the Go rules that turn a raw statement description into a payee proposal:
-// description cleaning (internal/importers/cleaning.go), the alias match key
-// (bookkeeping.MatchKey) and the deterministic alias resolution (internal/importers/payees.go).
-// Only the mock bindings use it; the real app gets the proposals from Go.
-
 export interface Cleaned {
   kind: string;
   name: string;

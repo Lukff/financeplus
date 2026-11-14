@@ -1,8 +1,3 @@
-// A small in-memory port of the Go payee rules (internal/bookkeeping/payees.go): names unique
-// ignoring case and accents, delete only when unused, merge, search. One set of payees per ledger.
-// The account backend (./accounts.ts) owns the transactions; it hands this module the ones that
-// carry a payee so it can count usage and re-point them.
-
 import { MAX_PAYEE_NAME, cleanPayeeName, foldName } from "../lib/payees";
 import { matchKey, type MockAlias } from "./payeeCleaning";
 
@@ -11,7 +6,7 @@ interface MockPayee {
   name: string;
 }
 
-/** What the payee rules need of a transaction: its payee (0 = none), mutable. */
+/** 0 = none. */
 export interface PayeeCarrier {
   payeeId: number;
 }
@@ -70,10 +65,7 @@ export function createPayeeBackend(ledgerId: () => string | null, carriers: () =
   const duplicate = (name: string, exceptId = 0) =>
     store().payees.find((p) => p.id !== exceptId && foldName(p.name) === foldName(name));
 
-  /**
-   * Resolves the payee fields of an entry like bookkeeping.resolvePayee: undefined leaves the payee
-   * alone (nothing sent), 0 clears it, an id is validated, and a name reuses or creates a payee.
-   */
+  /** undefined leaves payee untouched; 0 clears it; id validates; name reuses or creates. */
   function resolve(input: PayeeInput): number | undefined {
     const id = input.payeeId ?? null;
     const name = cleanPayeeName(input.payeeName ?? "");
@@ -197,16 +189,13 @@ export function createPayeeBackend(ledgerId: () => string | null, carriers: () =
     },
   };
 
-  /** The payee as a register line or the details panel shows it, or null for none. */
+  /** null for none. */
   const ref = (id: number) => (id ? { id, name: find(id).name } : null);
 
   /** What the import proposals read: the payees and aliases of the open ledger. */
   const book = () => ({ payees: store().payees.map((p) => ({ ...p })), aliases: store().aliases.map((a) => ({ ...a })) });
 
-  /**
-   * Remembers that text matching `pattern` (an equals alias) belongs to the payee: points the alias
-   * that already has it at the payee, else creates one noting the batch.
-   */
+  /** Creates or reassigns an equals alias for `pattern` -> `payeeId`, recording `batchId`. */
   function remember(batchId: number, pattern: string, payeeId: number) {
     const key = matchKey(pattern);
     if (!key || [...key].length > MAX_PATTERN) return;

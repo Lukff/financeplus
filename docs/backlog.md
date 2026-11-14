@@ -258,7 +258,7 @@ to a "⋯" menu is left for UX4-S7.
   so the month and the period stay on one line each.
 - [ ] Tags counts aligned at the end (C5): left as is, the counts sit before the hover actions.
 
-Done 13/11/2026. Guard baseline: 3,322 `<style>` lines in screens, 107 shared-name re-declarations, 284 raw
+Done 13/11/2026. Guard baseline: 3,320 `<style>` lines in screens, 107 shared-name re-declarations, 284 raw
 values. A clickable Badge now resets its own button look (the screens had a global `.plan-badge` rule each).
 
 ### UX4-S7: Buttons, links and wording
@@ -613,13 +613,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
     due within 90 days) and the older M4 card "Próximos agendados" list almost the same entries; only
     the new one has the statements. Wanted: decide whether to merge them or remove one.
   - **Out of scope:** new report types and the M5 validation itself (the user's).
-
-- **T15: Trim code comments (requested 13/11/2026; to be detailed before it starts).** Many comments repeat
-  the backlog (story ids, history of a decision) or say what the next line does. Keep only what the code
-  cannot say: why a choice was made, a constraint or a workaround (such as the WebView2 crash in the filter
-  panels), and the contract of an exported function or prop when its name is not enough. Story ids and
-  history live in `docs/` and git, not in code. Done file by file, with an `AGENTS.md` rule so new code
-  follows it; no behavior change.
 
 ---
 

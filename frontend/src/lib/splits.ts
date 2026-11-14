@@ -1,7 +1,5 @@
-// Pure helpers of the transaction details editor: the drafts the user edits, the "remaining to
-// balance" arithmetic and the input sent to TransactionService. No Svelte here so they are cheap
-// to unit test. Amounts in drafts are absolute centavos with a side; the service wants the raw
-// signed amount (debit positive, credit negative).
+// Amounts in drafts are absolute centavos with a side; TransactionService expects signed amounts
+// (debit positive, credit negative).
 
 import type { SplitDetail, TransactionDetail, TransactionInput } from "$bindings";
 import { payeeFields, type PayeeSelection } from "./payees";
@@ -24,7 +22,6 @@ export interface SplitDraft {
   reconcileState: string;
 }
 
-/** The header fields of the editor. */
 export interface HeaderDraft {
   date: string;
   time: string;
@@ -38,7 +35,6 @@ export const isTaggableType = (type: string | undefined) => type === "income" ||
 let keySeq = 1;
 export const nextKey = () => keySeq++;
 
-/** The draft for a split read from the service. */
 export function draftFromSplit(s: SplitDetail): SplitDraft {
   const raw = s.amount ?? 0;
   return {
@@ -57,18 +53,16 @@ export function draftsFromDetail(detail: TransactionDetail): SplitDraft[] {
   return (detail.splits ?? []).map(draftFromSplit);
 }
 
-/** An empty new split on `accountId` (0 = not chosen yet). */
 export function blankDraft(accountId = 0, side: Side = "debit"): SplitDraft {
   return { key: nextKey(), id: 0, accountId, amount: null, side, memo: "", tagIds: [], reconcileState: "none" };
 }
 
-/** The raw amount of a draft: debit positive, credit negative, 0 while empty. */
+/** Debit positive, credit negative, 0 while empty. */
 export function signedAmount(d: Pick<SplitDraft, "amount" | "side">): number {
   const amount = d.amount ?? 0;
   return d.side === "credit" ? -amount : amount;
 }
 
-/** Sum of the raw amounts; a transaction is balanced when it is 0. */
 export function draftsSum(drafts: readonly SplitDraft[]): number {
   return drafts.reduce((sum, d) => sum + signedAmount(d), 0);
 }
@@ -81,7 +75,6 @@ export interface Remaining {
   balanced: boolean;
 }
 
-/** The "remaining to balance" indicator: how much, and on which side, is missing to close. */
 export function remaining(drafts: readonly SplitDraft[]): Remaining {
   const sum = draftsSum(drafts);
   return { amount: Math.abs(sum), side: sum < 0 ? "debit" : "credit", balanced: sum === 0 };
@@ -165,7 +158,6 @@ export function draftsForDivide(detail: TransactionDetail): SplitDraft[] {
   return drafts;
 }
 
-/** Whether the drafts differ from a baseline (to ask before discarding). */
 export function sameDrafts(a: readonly SplitDraft[], b: readonly SplitDraft[]): boolean {
   if (a.length !== b.length) return false;
   return a.every((d, i) => {

@@ -12,12 +12,12 @@ import (
 	"financeplus/internal/db"
 )
 
-// A ledger left by the M2 schema (version 9) with tag groups, a category rule and splits carrying
+// A schema version 9 ledger with tag groups, a category rule and splits carrying
 // two tags of one tree opens with 00010: groups and categories are gone, each owner keeps one tag
 // per tree (the deepest, then the lowest id), ids and the AUTOINCREMENT high-water mark survive.
 func TestMigration00010TagsOnly(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "m2.db")
+	path := filepath.Join(t.TempDir(), "v9.db")
 	conn, err := db.MigrateUpTo(ctx, path, 9)
 	if err != nil {
 		t.Fatal(err)

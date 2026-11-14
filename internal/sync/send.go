@@ -22,7 +22,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// Errors of sending (and of the passphrase, shared with receiving).
 var (
 	ErrRemoteChanged      = errs.New("sync_remote_changed")
 	ErrBothChanged        = errs.New("sync_both_changed")
@@ -45,7 +44,6 @@ const (
 // one may belong to a send that is still running on another computer).
 const partialMaxAge = time.Hour
 
-// Outcome says what Send did.
 type Outcome string
 
 const (
@@ -55,7 +53,6 @@ const (
 	OutcomeInSync Outcome = "in_sync"
 )
 
-// CheckPassphrase validates a passphrase chosen for a new folder file.
 func CheckPassphrase(passphrase string) error {
 	n := utf8.RuneCountInString(passphrase)
 	switch {
@@ -95,7 +92,6 @@ func (s *Syncer) ChangePassphrase(ctx context.Context, current, next string, rem
 	return err
 }
 
-// sendOpts are the extras of the sends that are not the plain one.
 type sendOpts struct {
 	// replaceHash, when set, is "Manter a minha": a send that replaces a folder file this computer
 	// never received. It is allowed in both_changed and is the hash of the folder file the user
@@ -270,7 +266,6 @@ func (s *Syncer) keepPassphrase(ledgerID, passphrase string, remember, typed boo
 	}
 }
 
-// slogWarnRemember logs that the vault refused, without the passphrase.
 func slogWarnRemember(ledgerID string) {
 	slog.Warn("could not remember the sync passphrase", "ledger_id", ledgerID)
 }
@@ -323,7 +318,6 @@ func (s *Syncer) encrypt(srcPath, dstPath, passphrase string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// folderWriteError tells a vanished folder from any other write failure.
 func folderWriteError(err error) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		return ErrFolderUnavailable

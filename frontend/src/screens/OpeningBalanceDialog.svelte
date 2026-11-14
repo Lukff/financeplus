@@ -18,9 +18,7 @@
 
   interface Props {
     open: boolean;
-    /** The real account whose opening balance is adjusted. */
     account: AccountView | null;
-    /** Runs after the opening balance was created, changed or removed. */
     onsaved?: () => void;
   }
 
@@ -40,7 +38,7 @@
   let formError = $state("");
   let removeOpen = $state(false);
 
-  // A fresh read every time the dialog opens: the entry may have changed since.
+  // Re-fetch on open because the entry may have changed elsewhere.
   $effect(() => {
     if (!open || !account) return;
     const id = account.id;

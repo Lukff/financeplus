@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { accountRow, createCard, createChecking, goTo, openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow } from "./helpers";
 
-// M2-S14: set or adjust an account's opening balance at any time.
-
-// The DateInput shows dd/mm/aaaa (UX4-S4).
+// Opening balance can be set or adjusted at any time; DateInput uses dd/mm/aaaa.
 const shown = (d: Date) => iso(d).split("-").reverse().join("/");
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const br = (s: string) => s.split("-").reverse().join("/");

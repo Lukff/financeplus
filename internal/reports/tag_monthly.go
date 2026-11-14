@@ -42,8 +42,6 @@ type TagMonthly struct {
 	Count    int         `json:"count"`
 }
 
-// SpendingByTagMonthly adds up the filter by tag at one level of the trees, per calendar month: one
-// grouped query for the tags and months, plus the distinct monthly totals at the top.
 func SpendingByTagMonthly(ctx context.Context, q db.Querier, f Filter, kind Kind, g Grouping) (TagMonthly, error) {
 	if err := checkKind(kind); err != nil {
 		return TagMonthly{}, err

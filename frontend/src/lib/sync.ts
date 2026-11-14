@@ -1,6 +1,6 @@
 import { m } from "$lib/paraglide/messages";
 
-/** Where this computer and the sync folder stand (see the table in the backlog, M3 shared rules). */
+/** Where this computer and the sync folder stand. */
 export const SYNC_STATES = [
   "off",
   "in_sync",

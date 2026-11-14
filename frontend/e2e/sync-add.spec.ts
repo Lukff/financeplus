@@ -85,7 +85,6 @@ test("a name already used here gets a number", async ({ page }) => {
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Adicionar" }).click();
   await expect(nav(page)).toContainText("Livro da pasta");
-  // Back to the picker (switch livro) and add another file of the same name.
   await switchLedger(page);
   await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/livro"));
   await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
@@ -109,7 +108,6 @@ test("a folder with a deleted livro's copy offers to bring it back from the sync
   await pass.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await pass.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByRole("status").filter({ hasText: "trazido da pasta" })).toBeVisible();
-  // Still in the livro that was open; the new one is in the picker.
   await expect(nav(page)).toContainText("Pessoal");
   await switchLedger(page);
   await expect(page.getByRole("button", { name: /Abrir o livro Livro da pasta/ })).toBeVisible();

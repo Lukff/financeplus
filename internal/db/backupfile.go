@@ -29,14 +29,13 @@ func BackupFile(ctx context.Context, path, dest string) error {
 	return nil
 }
 
-// FileStats is what a backup listing shows about a ledger file.
 type FileStats struct {
 	Transactions int64
 	// LatestDate is the date of the latest transaction ("2026-10-20"), empty when there are none.
 	LatestDate string
 }
 
-// ReadFileStats counts transactions and finds the latest date in a ledger file, read-only.
+// ReadFileStats opens path read-only without migrating it.
 func ReadFileStats(ctx context.Context, path string) (FileStats, error) {
 	conn, err := sql.Open("sqlite", dsn(path)+"&mode=ro")
 	if err != nil {

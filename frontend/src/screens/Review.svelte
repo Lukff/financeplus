@@ -61,11 +61,9 @@
   let batches = $state.raw<ImportBatchSummary[]>([]);
   let selection = $state.raw<SelectionState>(emptySelection);
   let editing = $state<number | null>(null);
-  /** The tags being picked for the row in `editing`. */
   let rowPick = $state<number[]>([]);
   let busy = $state(false);
 
-  /** The rule offered after a correction (one at a time) and the descriptions the user said no to. */
   let offer = $state.raw<{ entry: ReviewEntry; tagIds: number[] } | null>(null);
   let declined = $state.raw<Set<string>>(new Set());
   let ruleOpen = $state(false);
@@ -82,8 +80,6 @@
       () => {},
     );
   });
-
-  // ---------- loading ----------
 
   let loadToken = 0;
 
@@ -135,8 +131,6 @@
     await load(entries.length + PAGE_SIZE);
   }
 
-  // ---------- header and filters ----------
-
   const accountOptions = $derived([
     { value: 0, label: m.rev_filter_account_all() },
     ...accountState.list
@@ -172,8 +166,6 @@
     ({ accountId, batchId, from, to } = { accountId: emptyFilters.accountId, batchId: emptyFilters.batchId, from: "", to: "" });
   }
 
-  // ---------- tagging ----------
-
   const ids = $derived(entries.map((e) => e.transactionId));
   const byId = $derived(new Map(entries.map((e) => [e.transactionId, e])));
   const selectedIds = $derived([...selection.ids]);
@@ -183,7 +175,6 @@
 
   const tagNames = (tagIds: readonly number[]) => tagIds.map((id) => findTag(tagState.tree, id)?.name ?? "").filter(Boolean).join(", ");
 
-  /** Runs a write, then reloads the list; the rule offer follows a correction. */
   async function tagging(run: () => Promise<number>, done: ReviewEntry[], tagIds: number[]) {
     if (busy) return;
     busy = true;
@@ -216,7 +207,6 @@
     const as = suggestible;
     if (as.length === 0) return;
     const done = as.map((a) => byId.get(a.transactionId)!);
-    // Several suggestions at once: one write, each row with its own tag.
     return tagging(() => ReviewService.SetTagsEach(as), done, as.length === 1 ? (as[0].tagIds ?? []) : []);
   }
 
@@ -234,8 +224,6 @@
     await setTags(selectedEntries, batchPick);
     return true;
   }
-
-  // ---------- rule from a correction ----------
 
   /** One entry, or several that read the same, so the rule means what the user just did. */
   function offerRule(done: ReviewEntry[], tagIds: number[]) {
@@ -260,8 +248,6 @@
     ruleOpen = true;
   }
 
-  // ---------- suggestions ----------
-
   function why(entry: ReviewEntry): string {
     const s = entry.suggestion;
     if (!s) return "";
@@ -271,10 +257,6 @@
     if (s.source === "payee") return s.total === 1 ? m.imp_suggestion_why_payee_one() : m.imp_suggestion_why_payee(n);
     return s.total === 1 ? m.imp_suggestion_why_history_one() : m.imp_suggestion_why_history(n);
   }
-
-  // ---------- selection ----------
-  // The same behavior as the register and the import review: click toggles, shift extends from the
-  // anchor, Space toggles, arrows move (shift extends), Ctrl+A selects the lot, Esc clears.
 
   let listEl = $state<HTMLElement>();
 
@@ -328,7 +310,6 @@
     }
   }
 
-  /** "Selecionar os N": the whole filtered list, also what is not loaded yet. */
   async function selectEverything() {
     try {
       selection = selectAll((await ReviewService.SelectAll(queryFor(filters, 1, 0))) ?? []);

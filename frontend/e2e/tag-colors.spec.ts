@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// UX1-S2: a tag tree has the same color on every surface. The ranking decides the order of the
-// bars, never their color: the biggest spending is the third tree created, yet its bar keeps the
-// slot of its chip.
+// A tag tree keeps its chip color slot regardless of spending rank.
 
 /** The slot (1 to 8) a chip carries, from its class. */
 async function chipSlot(page: Page, name: string): Promise<number> {
@@ -47,7 +45,6 @@ test("a tag has one color on its chip, its bar in Relatórios and its Início ca
   await goTo(page, "Tags");
   const slots = { Viagem: await chipSlot(page, "Viagem"), Lazer: await chipSlot(page, "Lazer"), Casa: await chipSlot(page, "Casa") };
 
-  // A root bar in Relatórios has the color of the same tag's chip, whatever its rank.
   await goTo(page, "Relatórios");
   await expect(page.getByTestId("spending")).toBeVisible();
   const list = 'ul[aria-label^="Para onde"]';

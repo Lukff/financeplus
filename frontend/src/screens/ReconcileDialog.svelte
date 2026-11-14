@@ -19,7 +19,6 @@
     open: boolean;
     accountId: number;
     accountName: string;
-    /** Called after the reconciliation was saved, so the register can reload. */
     onfinished: () => void;
   }
 
@@ -33,7 +32,6 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
-  // Step 1 asks for the statement; step 2 is the checklist.
   let step = $state<"form" | "pick">("form");
   let statementDate = $state(today());
   let balanceDigits = $state<number | null>(null);

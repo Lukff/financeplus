@@ -1,6 +1,5 @@
-// Package budget keeps the monthly budgets by tag (M5-S3): a ceiling per tag, optionally narrowed to
-// some real accounts, as a default for every month or as an exception for one month. It knows
-// nothing about Wails. Realized spending and progress are not here (M5-S4).
+// Package budget keeps the monthly budgets by tag: a ceiling per tag, optionally narrowed to
+// real accounts, as a default for every month or as an exception for one month.
 //
 // Rules (the contract the screens rely on):
 //
@@ -31,9 +30,7 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of the budgets.
 var (
-	// ErrAmountInvalid: the amount is zero or negative.
 	ErrAmountInvalid = errs.New("budget_amount_invalid")
 	// ErrTagInvalid: the tag does not exist. Params: tag_id.
 	ErrTagInvalid = errs.New("budget_tag_invalid")
@@ -45,9 +42,8 @@ var (
 	// ErrMonthInvalid: the month is not "YYYY-MM". Params: month.
 	ErrMonthInvalid = errs.New("budget_month_invalid")
 	// ErrNotFound: no budget with the id. Params: budget_id.
-	ErrNotFound = errs.New("budget_not_found")
-	// ErrNotDefault: the budget is not a default, so it has nothing to make an exception from.
-	ErrNotDefault = errs.New("budget_not_default")
+	ErrNotFound        = errs.New("budget_not_found")
+	ErrNotDefault      = errs.New("budget_not_default")
 	// ErrExceptionExists: the tag already has an exception in that month. Params: tag_id, month.
 	ErrExceptionExists = errs.New("budget_exception_exists")
 )
@@ -99,13 +95,12 @@ func toBudget(b db.Budget) Budget {
 	return Budget{ID: b.ID, Month: b.Month, TagID: b.TagID, Amount: b.Amount, AccountIDs: ids}
 }
 
-// write runs fn in one database transaction and bumps meta.change_counter once before commit.
 func write(ctx context.Context, conn bookkeeping.TxBeginner, fn func(tx *sql.Tx) error) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
-	defer tx.Rollback() // no-op after Commit
+	defer tx.Rollback()
 	if err := fn(tx); err != nil {
 		return err
 	}
@@ -217,7 +212,6 @@ func load(ctx context.Context, q db.Querier, id int64) (db.Budget, error) {
 	return b, err
 }
 
-// Create stores a budget (the default when Month is "") and returns its id.
 func Create(ctx context.Context, conn bookkeeping.TxBeginner, in Input) (int64, error) {
 	var id int64
 	err := write(ctx, conn, func(tx *sql.Tx) error {
@@ -231,7 +225,6 @@ func Create(ctx context.Context, conn bookkeeping.TxBeginner, in Input) (int64, 
 	return id, err
 }
 
-// Update changes the tag, amount and accounts of a budget; its month scope stays.
 func Update(ctx context.Context, conn bookkeeping.TxBeginner, id int64, c Change) error {
 	return write(ctx, conn, func(tx *sql.Tx) error {
 		b, err := load(ctx, tx, id)
@@ -249,7 +242,6 @@ func Update(ctx context.Context, conn bookkeeping.TxBeginner, id int64, c Change
 	})
 }
 
-// Delete removes a budget. Deleting the last exception of a tag in a month brings the default back.
 func Delete(ctx context.Context, conn bookkeeping.TxBeginner, id int64) error {
 	return write(ctx, conn, func(tx *sql.Tx) error {
 		if _, err := load(ctx, tx, id); err != nil {
@@ -259,10 +251,10 @@ func Delete(ctx context.Context, conn bookkeeping.TxBeginner, id int64) error {
 	})
 }
 
-// CreateException makes the default budget defaultID an exception of month ("Mudar só neste mês"):
-// every default row of the same tag is copied to the month, because an exception replaces the
-// default as a whole and the rows the user does not touch must keep counting. The result carries
-// the copy of defaultID (to open for editing) and all copies.
+// CreateException turns the default budget defaultID into an exception for month: every default
+// row of the same tag is copied to the month, because an exception replaces the default as a whole
+// and the rows the user does not touch must keep counting. The result carries the copy of defaultID
+// (to open for editing) and all copies.
 func CreateException(ctx context.Context, conn bookkeeping.TxBeginner, defaultID int64, month string) (Exception, error) {
 	var res Exception
 	err := write(ctx, conn, func(tx *sql.Tx) error {
@@ -324,7 +316,6 @@ func Effective(all []db.Budget, month string) []Row {
 	return out
 }
 
-// ListForMonth returns the budgets in force in month (see Effective). It reads only.
 func ListForMonth(ctx context.Context, q db.Querier, month string) ([]Row, error) {
 	if !ValidMonth(month) {
 		return nil, ErrMonthInvalid.With("month", month)
@@ -336,8 +327,6 @@ func ListForMonth(ctx context.Context, q db.Querier, month string) ([]Row, error
 	return Effective(all, month), nil
 }
 
-// ListDefaults returns the default budgets (the ones that hold for every month without an
-// exception), by id. It reads only.
 func ListDefaults(ctx context.Context, q db.Querier) ([]Row, error) {
 	all, err := db.ListBudgets(ctx, q)
 	if err != nil {
@@ -346,7 +335,6 @@ func ListDefaults(ctx context.Context, q db.Querier) ([]Row, error) {
 	return Effective(all, ""), nil
 }
 
-// Get returns one stored budget. It reads only.
 func Get(ctx context.Context, q db.Querier, id int64) (Budget, error) {
 	b, err := load(ctx, q, id)
 	if err != nil {

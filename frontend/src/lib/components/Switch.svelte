@@ -5,9 +5,7 @@
     /** Describes the "on" state ("Mostrar limites"), never a question. Hidden when `hideLabel`. */
     label: string;
     description?: string;
-    /** Muted text after the label. */
     note?: string;
-    /** Label for screen readers only. */
     hideLabel?: boolean;
     disabled?: boolean;
     onchange?: (checked: boolean) => void;

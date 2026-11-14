@@ -1,8 +1,3 @@
-// In-memory port of the scheduled transactions (internal/bookkeeping/schedules.go) for the mock
-// bindings: the schedule with its template, the forecast occurrences generated for 12 months ahead,
-// realizing, skipping and changing one, pausing, editing with a scope and deleting. The ledger data
-// lives in ./accounts; this file only needs the hooks below.
-
 import { detect, type Txn } from "../lib/detect";
 import { adjustDate } from "../lib/businessday";
 import { addDaysIso, between, ruleError, type Rule } from "../lib/recurrence";
@@ -37,7 +32,6 @@ export interface ScheduleDeps {
   mkSplit: (accountId: number, raw: number, tagIds?: number[]) => MockSplit;
   apply: (tx: MockTx, sign: 1 | -1) => void;
   today: () => string;
-  /** Validates the two accounts of an entry like the core does and returns their ids. */
   resolveAccounts: (kind: string, fromId: number, toId: number) => { fromId: number; toId: number };
   entryTagIds: (kind: string, ids: number[]) => number[];
   resolvePayee: (input: { payeeId?: number | null; payeeName?: string }) => number | undefined;

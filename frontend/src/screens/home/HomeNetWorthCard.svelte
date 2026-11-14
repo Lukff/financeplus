@@ -1,6 +1,4 @@
 <script lang="ts">
-  // "Patrimônio" on the Home: the last 6 months of net worth as a compact line, with the same data
-  // as a table (ChartCard) and a link to Relatórios > Patrimônio.
   import { ReportService } from "$bindings";
   import ChartCard from "$lib/charts/ChartCard.svelte";
   import LineChart from "$lib/charts/LineChart.svelte";

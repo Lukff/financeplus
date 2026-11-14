@@ -25,10 +25,23 @@ var sizeBudgets = map[string]int{
 
 const decisionsFileBudget = 40 * 1024
 
-// Directories never scanned for Markdown.
+// Directories never scanned for Markdown or code.
 var skipDirs = map[string]bool{
 	".git": true, "node_modules": true, "local": true, "bin": true, "build": true, "dist": true,
 	".e2e-dist": true, "test-results": true, "bindings": true, "worktrees": true,
+}
+
+var skipCodeDirs = map[string]bool{
+	"internal/db/migrations":     true,
+	"frontend/src/lib/design":    true,
+	"frontend/src/lib/paraglide": true,
+	"frontend/bindings":          true,
+}
+
+var codeRoots = []string{
+	"main.go", "internal", "services", "tools",
+	"frontend/src", "frontend/e2e",
+	"frontend/vite.config.ts", "frontend/vitest.config.ts", "frontend/playwright.config.ts",
 }
 
 type repo struct{ root string }
@@ -124,6 +137,40 @@ func (r repo) goImports(dirs ...string) (map[string][]string, error) {
 	return out, nil
 }
 
+func isCodeFile(name string) bool {
+	return strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".ts") ||
+		strings.HasSuffix(name, ".svelte") || strings.HasSuffix(name, ".css")
+}
+
+func (r repo) codeFiles() (map[string]string, error) {
+	files := map[string]string{}
+	for _, root := range codeRoots {
+		err := filepath.WalkDir(filepath.Join(r.root, filepath.FromSlash(root)), func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(r.root, p)
+			rel = filepath.ToSlash(rel)
+			if d.IsDir() {
+				if (p != r.root && skipDirs[d.Name()]) || skipCodeDirs[rel] {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !isCodeFile(d.Name()) {
+				return nil
+			}
+			c, err := r.read(rel)
+			files[rel] = c
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
+}
+
 // checkRepository runs every docs and code-layout rule on the repository and filters the
 // allowlist. Allowlist entries that match nothing are reported too.
 func checkRepository(r repo) ([]Issue, error) {
@@ -174,6 +221,12 @@ func checkRepository(r repo) ([]Issue, error) {
 		return nil, err
 	}
 	issues = append(issues, checkNoWails(imports)...)
+
+	code, err := r.codeFiles()
+	if err != nil {
+		return nil, err
+	}
+	issues = append(issues, checkStoryIDs(code)...)
 
 	return applyAllowlist(issues, parseAllowlist(allowlistText)), nil
 }

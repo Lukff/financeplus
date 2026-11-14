@@ -1,5 +1,3 @@
-// Pure helpers of the Home summary, kept apart from Svelte so they are cheap to unit test.
-
 import type { HomeSummaryView } from "$bindings";
 
 /** A ledger with no real account to show: Home invites the user to create one. */

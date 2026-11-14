@@ -74,7 +74,6 @@ func (s ReportScope) sign() string {
 	return "1"
 }
 
-// ReportMonthRow is one calendar month with a figure.
 type ReportMonthRow struct {
 	Month  string // YYYY-MM
 	Amount int64
@@ -151,7 +150,6 @@ type ReportOverlapRow struct {
 	ACount, BCount, BothCount int
 }
 
-// ReportOverlap computes ReportOverlapRow in one query.
 func ReportOverlap(ctx context.Context, q Querier, s ReportScope, tagA, tagB int64) (ReportOverlapRow, error) {
 	cte := `suba(id) AS (SELECT id FROM tags WHERE id = ? UNION SELECT c.id FROM tags c JOIN suba ON c.parent_id = suba.id),
 		subb(id) AS (SELECT id FROM tags WHERE id = ? UNION SELECT c.id FROM tags c JOIN subb ON c.parent_id = subb.id)`

@@ -1,6 +1,3 @@
-// A small in-memory port of the Go account rules (internal/bookkeeping/accounts.go), enough to run
-// the Accounts screen in a plain browser. One account tree per ledger, like the real thing.
-
 import { addDays, addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
 import { foldName } from "../lib/payees";
 import { createInstallmentBackend } from "./installments";
@@ -43,21 +40,20 @@ export interface MockTx {
   time: string;
   description: string;
   notes: string;
-  /** The payee id, 0 for none. */
+  /** 0 for none. */
   payeeId: number;
-  /** Raw amounts, debits positive; they sum to zero. */
+  /** Raw amounts, debits positive; sum to zero. */
   splits: MockSplit[];
-  /** The import batch that created the transaction, when one did. */
   importBatchId?: number;
-  /** The installment plan the transaction belongs to and its number (0 for the plan's discount). */
+  /** Plan id and installment number (0 for the plan's discount). */
   planId?: number;
   planNo?: number;
-  /** A forecast entry: kept apart from the posted transactions, it never counts in a balance. */
+  /** Forecast entries never count in balances. */
   forecast?: boolean;
-  /** The scheduled transaction an occurrence comes from and the nominal date the rule gave it. */
   scheduleId?: number;
+  /** Nominal date assigned by the schedule rule. */
   scheduleNominal?: string;
-  /** A forecast whose amount is not defined yet, or only a guess. */
+  /** Amount is undefined yet or an estimate. */
   unknownAmount?: boolean;
   estimated?: boolean;
 }
@@ -152,7 +148,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     id: splitSeq++, accountId, raw, tagIds, memo: "", reconcile: "none",
   });
 
-  /** The transactions of the open ledger (the register reads them; balances are kept on accounts). */
+  /** Posted transactions of the open ledger; balances are stored on accounts. */
   function txs(): MockTx[] {
     const id = ledgerId();
     if (!id) fail("no_ledger_open");
@@ -161,7 +157,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return list;
   }
 
-  /** The forecast entries of the open ledger (installments still to come, later the scheduled ones). */
+  /** Forecast entries of the open ledger (pending installments and schedules). */
   function forecasts(): MockTx[] {
     const id = ledgerId();
     if (!id) fail("no_ledger_open");
@@ -170,7 +166,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return list;
   }
 
-  // The tag rules live in ./tags; they need every split of the open ledger to count usage.
   const tags = createTagBackend(ledgerId, () => txs().flatMap((t) => t.splits));
   const payees = createPayeeBackend(ledgerId, () => txs());
   const reports = createReportBackend({ accounts: () => store(), posted: () => txs(), tags: () => tags.all() });
@@ -364,7 +359,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
       return ok(undefined);
     },
 
-    // Same rules as bookkeeping.GetOpeningBalance / SetOpeningBalance (M2-S14).
     OpeningBalance: (accountId: number) => {
       const account = openingAccount(accountId);
       const entry = openingEntry(account.id);
@@ -429,14 +423,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  /** A real account whose opening balance can be read or set (bookkeeping.openingAccount). */
   function openingAccount(id: number): MockAccount {
     const account = editable(store(), id);
     if (account.type !== "asset" && account.type !== "liability") fail("opening_balance_not_allowed", { type: account.type });
     return account;
   }
 
-  /** The account's opening balance entry: the earliest two-split transaction against the opening balances account. */
+  /** Earliest two-split transaction against the opening balances account. */
   function openingEntry(accountId: number): MockTx | undefined {
     const equity = store().find((a) => a.type === "equity" && a.subtype === "opening_balances");
     if (!equity) return undefined;
@@ -445,7 +438,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)[0];
   }
 
-  /** Whether a transaction is an opening balance (touches the opening balances account). */
   const isOpening = (t: MockTx) =>
     t.splits.some((s) => {
       const a = store().find((x) => x.id === s.accountId);
@@ -469,7 +461,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   const tagsGiven = (input: EntryInput) => (input.tagIds ?? null) !== null;
 
-  /** Validates the tags of a simple entry like entryTagRows does and returns the ids to store. */
   function entryTagIds(kind: string, tagIds: number[] | null): number[] {
     const ids = tagIds ?? [];
     if (ids.length === 0) return [];
@@ -485,8 +476,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     ];
   }
 
-  // Same rules as bookkeeping.PostEntry: debit To, credit From; roots stand in by default.
-  /** Validates an entry like the core does and returns its two accounts. */
+  /** Debit To, credit From; empty account id defaults to the kind's root. */
   function resolveEntry(input: EntryInput): { from: MockAccount; to: MockAccount } {
     {
       const list = store();
@@ -591,15 +581,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
     payeeId?: number | null;
     /** "", none, cleared or reconciled. */
     reconcile?: string;
-    /** Only the transactions created by this import batch. */
     importBatchId?: number | null;
-    /** Only the transactions of this installment plan. */
     installmentPlanId?: number | null;
     limit: number;
     offset: number;
   }
 
-  /** Every register line matching the filters (not just a page), newest first. */
+  /** All matching register lines (unpaged), newest first. */
   function registerRows(q: RegisterQuery) {
       const list = store();
       const account = byId(list, q.accountId);
@@ -729,12 +717,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
   };
 
 
-  // Same rules as bookkeeping.BatchUpdate / BatchDelete: validate the whole batch, then write.
+  // Validate the whole batch before writing.
   const MAX_BATCH = 50000;
   const taggable = (type: string) => type === "income" || type === "expense";
   const classOf = (type: string) => (taggable(type) ? type : "real");
 
-  /** A refusal that names transactions: up to 50 ids and how many there are in all. */
+  /** Refusal naming up to 50 transaction ids and the total count. */
   const refuse = (code: string, ids: number[]): never => fail(code, { transaction_ids: ids.slice(0, 50), count: ids.length });
 
   function batchTxs(rawIds: number[]): { ids: number[]; found: MockTx[] } {
@@ -780,10 +768,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
         fail("entry_same_account", { account_id: input.counterpart.accountId });
       }
 
-      // Tag checks (the order mirrors checkBatchTags).
       tags.checkSet(add);
       for (const id of remove) {
-        tags.ref(id); // fails with tag_not_found
+        tags.ref(id);
         if (add.includes(id)) fail("batch_tag_conflict", { tag_id: id });
       }
 
@@ -905,7 +892,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return names.join(":");
   };
 
-  /** Validates a whole-transaction input like bookkeeping.prepare/UpdateTransactionSplits and returns the new splits. */
   function resolveSplits(input: TransactionInput, existing: MockSplit[]): MockSplit[] {
     const list = store();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
@@ -1002,7 +988,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  // Same rules as bookkeeping.ReconcileStart / ReconcileFinish / SetCleared (stateless sessions).
+  // Stateless reconciliation sessions.
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
   function reconcilable(accountId: number, date: string) {
@@ -1012,7 +998,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return account;
   }
 
-  /** Splits of the account that a session up to `date` can list: not reconciled, dated up to it. */
   function candidatesOf(account: MockAccount, date: string) {
     return txs()
       .filter((t) => t.date <= date)
@@ -1084,15 +1069,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  /** Same rules as bookkeeping.Home: posted figures only, natural signs, month to date. */
-  /** The open fatura of a card with its cycle set, for the Home summary; null for any other account. */
+  /** Posted figures only, natural signs, month to date. */
+  /** Open statement for a card with a configured cycle; null otherwise. */
   function homeStatement(a: MockAccount) {
     if (a.subtype !== "credit_card" || !a.closingDay || !a.dueDay) return null;
     const s = statementView(a.id, statementOf(cardCalendar(a.id), todayIso()), todayIso());
     return { total: s.total, due: s.due, end: s.end };
   }
 
-  // The Home dashboard calls (layout in the ledger, next bills) live in ./homeDashboard.
   const homeDashboard = createHomeDashboardBackend({
     ledgerId, accounts: () => store(), today: () => todayIso(),
     due: (days) => ScheduleService.Due(days) as never,
@@ -1163,8 +1147,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
   const isTaggable = (type: string) => type === "income" || type === "expense";
   const isReal = (type: string) => type === "asset" || type === "liability";
 
-  // The tagging rules (./rules) read the ledger's tags, payees and accounts and run over
-  // the transactions with one Income/Expenses split.
   const rules = createRuleBackend(ledgerId, {
     tag: (id) => {
       try {
@@ -1205,14 +1187,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
   });
   const { RuleService } = rules;
 
-  // The import rules (./imports) read and write the mock ledger through this small host.
   const { ImportService, recorded, suggestFor } = createImportBackend(ledgerId, {
     payees,
     rules,
     account: (id) => store().find((a) => a.id === id),
     balanceOn: (accountId, date) =>
       txs().reduce((sum, t) => (t.date <= date ? sum + t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) : sum), 0),
-    // An opening balance is never a possible duplicate of a statement line (db.ListManualCandidates).
+    // Opening balances are excluded from duplicate candidates.
     entriesOf: (accountId) =>
       txs()
         .filter((t) => t.splits.some((s) => s.accountId === accountId) && !isOpening(t))
@@ -1363,7 +1344,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   });
 
-  // The to-review list (./review) reads the same transactions and asks the import mock for suggestions.
   const { ReviewService } = createReviewBackend({
     transactions: () =>
       txs().map((t) => ({
@@ -1404,7 +1384,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
 
-  /** The card's cycle, or the errors the Go core answers with. */
+  /** The card's cycle, or card-cycle errors when unconfigured. */
   function cardCalendar(accountId: number) {
     const a = store().find((x) => x.id === accountId);
     if (!a || a.subtype !== "credit_card") fail("card_not_a_card", { account_id: accountId });
@@ -1412,7 +1392,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return { closingDay: a.closingDay, dueDay: a.dueDay, actual: a.stated ?? {} };
   }
 
-  /** The transactions with a split on the card, each with whether it is spending (has an Income/Expenses split). */
+  /** Splits on the card; `spending` flags whether the tx also has an Income/Expenses split. */
   function cardTransactions(accountId: number) {
     const list = store();
     const type = (id: number) => list.find((a) => a.id === id)?.type;
@@ -1445,8 +1425,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     };
   }
 
-  // Links of payments to statements, per ledger. A link whose transaction was deleted is ignored,
-  // like the real table's CASCADE.
+  // Links pointing to deleted transactions are ignored (matching ON DELETE CASCADE).
   const payLinks = new Map<string, { cardId: number; month: string; txId: number }[]>();
   function links() {
     const id = ledgerId();
@@ -1582,7 +1561,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  // The projected cash flow reads the posted entries, the forecasts and the card statements above.
   const cashFlow = createCashFlowBackend({
     accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(), today: () => todayIso(),
     calendar: (cardId) => {
@@ -1591,7 +1569,6 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
     statement: (cardId, month, today) => statementView(cardId, month, today),
   });
-  // What the budget mock reads to answer "previstos" (forecast entries, accounts, tags).
   const budgetFeed = { forecasts: () => forecasts(), accounts: () => store(), tags: () => tags.all() };
   return { budgetFeed, AccountService, BatchService, ReportService: { ...reports.service, ...cashFlow }, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
 }

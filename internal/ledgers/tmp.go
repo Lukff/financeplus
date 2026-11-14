@@ -62,7 +62,6 @@ func (s *Session) SnapshotToTmp(ctx context.Context) (string, int64, error) {
 	return "", 0, fmt.Errorf("read snapshot counter: %w", err)
 }
 
-// removeSQLite removes a database file and any -wal/-shm left beside it.
 func removeSQLite(path string) {
 	for _, p := range []string{path, path + "-wal", path + "-shm"} {
 		os.Remove(p)

@@ -1,6 +1,5 @@
-// Pure helpers for credit card statements (faturas). The cycle math mirrors internal/cards/cycle.go
-// and is used by the mock bindings; the real app gets the statements from the Go core. Dates are
-// YYYY-MM-DD strings, a statement is named by its closing month "YYYY-MM".
+// Cycle math mirrors internal/cards/cycle.go and is used by the mock bindings; the real app
+// gets statements from the Go core. Dates are YYYY-MM-DD strings; statements are named "YYYY-MM".
 
 import { REGISTER_PREFIX } from "./register";
 

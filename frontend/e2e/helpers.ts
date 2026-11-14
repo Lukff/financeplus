@@ -19,13 +19,13 @@ export async function openLedger(page: Page, seed?: MockSeed) {
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
 }
 
-/** Opens the "Filtros" panel of a filter bar (UX4-S4) unless it is open already. */
+/** Opens the "Filtros" panel of a filter bar unless it is open already. */
 export async function openFilters(scope: Page | Locator) {
   const more = scope.getByTestId("filter-more");
   if (!(await more.evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await more.click();
 }
 
-/** Screens that became tabs of a sidebar item (UX1-S14): the item and the tab to open. */
+/** Screens that live as tabs inside a sidebar item: the item and the tab to open. */
 const TABS: Record<string, { item: string; tab: string }> = {
   Agendados: { item: "Planejar", tab: "Contas fixas" },
   Orçamentos: { item: "Planejar", tab: "Orçamento" },
@@ -35,12 +35,12 @@ const TABS: Record<string, { item: string; tab: string }> = {
 };
 
 /**
- * Goes to a sidebar screen (or "Importar", from the Contas list) without reloading (the mock data lives in the page). The old names of
- * the screens that are now tabs (Agendados, Orçamentos, Tags, Favorecidos, Regras) open that tab.
+ * Goes to a sidebar screen (or a tabbed screen by tab name, or "Importar" from Contas) without reloading
+ * so in-memory mock data stays intact.
  */
 export async function goTo(page: Page, name: string) {
   if (name === "Importar") {
-    // The importer has no sidebar item (UX1-S15): it opens from the Contas list.
+    // Importar opens from the Contas list rather than a sidebar link.
     await page.getByRole("link", { name: "Contas" }).click();
     await page.getByRole("button", { name: "Importar extrato" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Importar extrato" })).toBeVisible();

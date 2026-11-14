@@ -1,6 +1,3 @@
-// Pure helpers of the account register: routes, the edit form derived from an entry, and the
-// arithmetic of the windowed list. No Svelte here so they are cheap to unit test.
-
 import type { PayeeSelection } from "./payees";
 import type { EntryKind } from "./quickEntry.svelte";
 
@@ -18,7 +15,7 @@ export interface RegisterLink {
   batchId?: number;
   /** Shows only the transactions of this installment plan (the plan dialog links here). */
   planId?: number;
-  /** A period (YYYY-MM-DD, inclusive) the link was built for: `de` and `ate` in the path. The reports use it; the register screen does not read it yet. */
+  /** Period (YYYY-MM-DD, inclusive): `de` and `ate` in the path (used by reports). */
   from?: string;
   to?: string;
 }
@@ -70,7 +67,6 @@ export function accountIdFromPath(path: string): number | null {
   return id > 0 ? id : null;
 }
 
-/** The fields of the quick entry form (the same shape EntryService/RegisterService take). */
 export interface EntryForm {
   kind: EntryKind;
   amount: number;
@@ -86,14 +82,12 @@ export interface EntryForm {
   payee: PayeeSelection;
 }
 
-/** What the register needs to know about an account to build the form. */
 export interface AccountRef {
   id: number;
   type: string;
   root: boolean;
 }
 
-/** The register line fields used to rebuild the form (a subset of RegisterEntry). */
 export interface EntryLine {
   splitCount: number;
   multiple: boolean;

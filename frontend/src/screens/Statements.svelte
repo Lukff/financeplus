@@ -37,10 +37,8 @@
   let missingCycle = $state(false);
   let error = $state("");
   let daysOpen = $state(false);
-  // Rows of the statements the user opened, by closing month.
   let expanded = $state<Record<string, boolean>>({});
   let rows = $state<Record<string, StatementRowView[]>>({});
-  // Payments linked to each opened statement, and the transfers suggested for one when the user asks.
   let payments = $state<Record<string, PaymentView[]>>({});
   let suggestions = $state<Record<string, PaymentView[] | undefined>>({});
   let payOpen = $state(false);
@@ -153,7 +151,7 @@
 
   $effect(() => {
     void accountId;
-    void quickEntry.saved; // an installment plan changed: read the faturas again
+    void quickEntry.saved; // Re-fetch statements when entries or installment plans change.
     untrack(() => refresh());
   });
 

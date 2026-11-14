@@ -1,7 +1,5 @@
 <script lang="ts">
-  // The shell around a LayerChart chart: a sized, themed box, keyboard focus handled by the chart
-  // component through the forwarded handlers, and a live readout for assistive technology (the
-  // drawing itself is hidden from it, since the same data is in the table).
+  // Visual drawing is hidden from assistive technology because the same data is exposed as a table.
   import type { Snippet } from "svelte";
   import "./charts.css";
 

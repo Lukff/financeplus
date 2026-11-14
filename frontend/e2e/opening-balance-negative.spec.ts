@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { accountRow, createCard, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
-// M2-S14 addition: an opening balance can start below zero (an overdrawn account, a credit on a
-// card). The amount is always typed as positive digits; the direction is an explicit choice.
+// An opening balance can start below zero; the amount is typed as positive digits and the direction is an explicit choice.
 
 function openingDialog(page: Page, name: string) {
   return page.getByRole("dialog", { name: `Saldo inicial de “${name}”` });
@@ -149,7 +148,7 @@ test("a negative opening balance shows the negative tone, in both themes, and cl
 
   await openLedger(page, { accounts: [{ name: "Itaú", opening: 10000 }, { name: "Elo", kind: "credit_card" }] });
 
-  // Dark only (T11): the negative tone is a data-tone hook, the same in both themes.
+  // The negative tone is a data-tone hook invariant across themes.
   for (const scheme of ["dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await adjustFromAccounts(page, "Itaú");
@@ -197,7 +196,7 @@ test("a negative opening balance shows the negative tone, in both themes, and cl
   await page.keyboard.press("Escape");
 
   // Create dialog.
-  // Dark only (T11): the negative tone is a data-tone hook, the same in both themes.
+  // The negative tone is a data-tone hook invariant across themes.
   for (const scheme of ["dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await goTo(page, "Contas");

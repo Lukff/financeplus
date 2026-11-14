@@ -11,9 +11,7 @@
 
   interface Props {
     open: boolean;
-    /** Set to rename this payee; otherwise a payee is created. */
     payee?: PayeeItem | null;
-    /** Called after a successful save, so the screen reloads its list. */
     onsaved?: () => void;
   }
 

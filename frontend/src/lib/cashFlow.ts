@@ -1,7 +1,4 @@
-// Pure helpers of the "Caixa" tab of Relatórios (M5-S8): the horizon and accounts kept in the URL
-// (`horizonte=3|6|12`, `contas=`), the shapes of ReportService.CashFlow (reports.CashFlowResult),
-// the chart categories and the links of the pending list. No Svelte here so they are cheap to unit
-// test. Money is int64 centavos; every figure is a projection.
+// Shapes mirror reports.CashFlowResult. Money is int64 centavos; every figure is a projection.
 
 import { statementsPath } from "./cards";
 import { formatDate } from "./format";

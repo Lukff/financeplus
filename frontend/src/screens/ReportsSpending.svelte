@@ -1,8 +1,4 @@
 <script lang="ts">
-  // The "Gastos" tab of Relatórios: where the money went, by tag tree. Level 0 ranks the roots of the
-  // trees (plus "Sem tags"); a click on a bar opens its children, with "Direto em <tag>" for what is
-  // tagged on the node itself. The current node, the trees shown and the chart window live in the
-  // URL next to the shared filters.
   import { BudgetService, ReportService } from "$bindings";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import ExternalLink from "@lucide/svelte/icons/external-link";
@@ -103,7 +99,6 @@
     );
   });
 
-  // Limits (UX3-S2): only for a one-month period, from the budgets in force that month.
   const month = $derived(singleMonth(filter.from, filter.to));
   const showLimits = $derived(view.limits && !!month);
   let limits = $state.raw<Map<number, TagLimit>>(new Map());
@@ -123,7 +118,6 @@
       () => (limits = new Map()),
     );
   });
-  // The limit line of "Mês a mês" (UX3-S3): one tag shown, each month with its own limit.
   const lineTag = $derived(view.limits ? limitTagOf(node, onlyRoots, filter.tagIds) : null);
   let monthLimits = $state.raw<MonthLimit[]>([]);
   $effect(() => {
@@ -221,8 +215,6 @@
   const periodText = $derived(m.reports_spending_period_range({ from: formatDate(filter.from), to: formatDate(filter.to) }));
   const chartPeriodText = $derived(m.reports_spending_period_range({ from: formatDate(range.from), to: formatDate(range.to) }));
 
-  // Navigation ---------------------------------------------------------------------------------
-
   const pathFor = (next: Partial<SpendingState>) => withSpendingState(reportsPath("gastos", filter), { ...view, ...next });
   /** Opening a node is a place (back returns to the level above); the pickers just replace the entry. */
   const openNode = (id: number) => router.go(pathFor({ node: id }));
@@ -248,14 +240,13 @@
   function pick(key: string) {
     const id = tagIdOfKey(key);
     if (id) {
-      openNode(id); // every tag opens, so its chart shows its own limit (UX3-S3)
+      openNode(id); // every tag opens, so its chart shows its own limit
     } else if (key === DIRECT_KEY || key === UNTAGGED_KEY) {
       const href = registerHref(key === DIRECT_KEY ? { tagId: node } : { untagged: true });
       if (href) router.go(href.slice(1));
     }
   }
 
-  // The overlap notice links to "Comparar tags" with the trees shown (at most 8) preselected.
   const compareHref = $derived(
     "#" +
       withCompare(

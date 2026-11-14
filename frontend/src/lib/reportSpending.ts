@@ -1,6 +1,4 @@
-// Pure helpers of the "Gastos" report (spending by tag tree): the tab's own URL state, the
-// breadcrumb, the chart window and the shaping of the service results into chart data. No Svelte
-// here so they are cheap to unit test. Money is integer centavos.
+// Money is integer centavos.
 
 import { NEUTRAL_COLOR, tagSlotColor, tagToneColor } from "./charts/chartColors";
 import type { BarListItem, ChartCategory, ChartSeries } from "./charts/chartData";
@@ -13,14 +11,13 @@ export interface SpendingState {
   trees: number[];
   /** Months of the over-time chart: 0 follows the filter's period; otherwise 6, 12 or 24. */
   months: SpendingMonths;
-  /** "Mostrar limites" (UX3-S2): on by default; `limites=0` in the URL turns it off. */
+  /** "Mostrar limites": on by default; `limites=0` in the URL turns it off. */
   limits: boolean;
 }
 
 export type SpendingMonths = 0 | 6 | 12 | 24;
 export const spendingMonthOptions: readonly SpendingMonths[] = [0, 6, 12, 24];
 
-/** Query keys owned by this tab: node, trees, months, limits. */
 export const spendingKeys = ["no", "arvores", "meses", "limites"] as const;
 
 export const defaultSpendingState: SpendingState = { node: 0, trees: [], months: 0, limits: true };
@@ -65,7 +62,6 @@ export function carrySpendingState(from: string, to: string): string {
   return withSpendingState(to, parseSpendingState(from));
 }
 
-/** The minimum a tag needs here (TagNode and MockTag both fit once flattened). */
 export interface FlatTag {
   id: number;
   parentId: number;
@@ -73,7 +69,6 @@ export interface FlatTag {
   hidden: boolean;
 }
 
-/** Flattens the tag trees ({children}) into one list. */
 export function flattenTags(tree: readonly { id: number; parentId: number; name: string; hidden: boolean; children?: readonly any[] | null }[]): FlatTag[] {
   const out: FlatTag[] = [];
   const visit = (nodes: readonly any[]) => {
@@ -100,7 +95,6 @@ export function breadcrumb(nodeId: number, tags: readonly FlatTag[]): FlatTag[] 
   return nodeId > 0 && byId.has(nodeId) ? chain : [];
 }
 
-/** The node to use: the one in the URL when the tag exists, otherwise the top. */
 export function effectiveNode(node: number, tags: readonly FlatTag[]): number {
   return node > 0 && tags.some((t) => t.id === node) ? node : 0;
 }
@@ -113,7 +107,6 @@ function monthStartBack(date: string, back: number): string {
   return `${String(Math.floor(index / 12)).padStart(4, "0")}-${pad((index % 12) + 1)}-01`;
 }
 
-/** Calendar months a range touches. */
 export function monthSpan(from: string, to: string): number {
   return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
 }
@@ -141,8 +134,6 @@ export function monthLabel(key: string, withYear: boolean): string {
   return withYear ? `${name}/${key.slice(2, 4)}` : name;
 }
 
-// --- shaping the service results ------------------------------------------------------------
-
 /** Row of SpendingByTag (reports.TagRow). */
 export interface TagRowData {
   tagId: number;
@@ -162,7 +153,6 @@ export interface TagBreakdownData {
   count: number;
 }
 
-/** reports.TagSeries. */
 export interface TagSeriesData {
   tagId: number;
   name: string;
@@ -190,7 +180,6 @@ export const UNTAGGED_KEY = "untagged";
 export const OTHERS_KEY = "others";
 export const tagKey = (id: number) => `tag:${id}`;
 
-/** The tag id of an item key, or null for the buckets. */
 export function tagIdOfKey(key: string): number | null {
   return key.startsWith("tag:") ? Number(key.slice(4)) || null : null;
 }

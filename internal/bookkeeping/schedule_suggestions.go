@@ -10,7 +10,7 @@ import (
 	"financeplus/internal/schedule"
 )
 
-// ErrSuggestionNotDismissed: the suggestion was not dismissed, so there is nothing to bring back.
+// ErrSuggestionNotDismissed carries param key when restoring a suggestion that was not dismissed.
 var ErrSuggestionNotDismissed = errs.New("suggestion_not_dismissed")
 
 // DetectSchedules looks for recurring charges in the posted history: series that repeat at a regular
@@ -60,7 +60,6 @@ func DismissSuggestion(ctx context.Context, conn TxBeginner, key, label string) 
 	return inTx(ctx, conn, func(tx *sql.Tx) error { return db.InsertDismissal(ctx, tx, key, label) })
 }
 
-// RestoreSuggestion brings a dismissed suggestion back.
 func RestoreSuggestion(ctx context.Context, conn TxBeginner, key string) error {
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
 		ok, err := db.DeleteDismissal(ctx, tx, key)

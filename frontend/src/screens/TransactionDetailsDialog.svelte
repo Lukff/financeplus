@@ -46,14 +46,12 @@
   import TextField from "$lib/components/TextField.svelte";
 
   let detail = $state.raw<TransactionDetail | null>(null);
-  /** The installment plan the transaction belongs to, when it does (M4-S3). */
   let plan = $state.raw<PlanView | null>(null);
   let loadError = $state("");
   let mode = $state<"view" | "edit">("view");
   let divide = $state(false);
 
   let header = $state<HeaderDraft>({ date: "", time: "", description: "", notes: "" });
-  /** The payee: an existing one, or a name typed to be created when the transaction is saved. */
   let payee = $state.raw<PayeeSelection>(null);
   let drafts = $state<SplitDraft[]>([]);
   let baseline = { header: "", payee: "", drafts: [] as SplitDraft[] };
@@ -61,7 +59,6 @@
   let formError = $state("");
   let saving = $state(false);
   let askDiscard = $state(false);
-  /** Where "Descartar" leads: back to the read-only view, or out of the panel. */
   let discardTo = $state<"view" | "close">("close");
   let askReconciled = $state(false);
   let root = $state<HTMLElement>();

@@ -1,6 +1,4 @@
-// Pure data helpers shared by the chart components: number formatting, the flat rows LayerChart
-// plots, the table every chart exposes for people who cannot (or prefer not to) read the graphic,
-// and keyboard navigation. Money is integer centavos everywhere; the charts plot whole reais.
+// Money is integer centavos everywhere; the charts plot whole reais.
 
 import { formatBRL } from "$lib/format";
 
@@ -40,14 +38,12 @@ export interface ChartSelection {
   seriesKey?: string;
 }
 
-/** The accessible table version of a chart's data. Cells are already formatted text. */
 export interface ChartTable {
   /** Column headers; the first names the row labels. */
   columns: string[];
   rows: { key: string; label: string; cells: string[] }[];
 }
 
-/** One row of the shared tooltip: a series (or item) and its formatted amount. */
 export interface TooltipRow {
   key: string;
   label: string;
@@ -56,7 +52,6 @@ export interface TooltipRow {
   color?: string;
 }
 
-/** What the shared tooltip shows: a title (the month) and one row per series. */
 export interface TooltipContent {
   title: string;
   rows: TooltipRow[];
@@ -119,12 +114,10 @@ export function plotRows(categories: ChartCategory[], series: ChartSeries[]): Re
   });
 }
 
-/** Whether any category holds a nonzero value, used to decide on the empty state. */
 export function hasData(categories: ChartCategory[], series: ChartSeries[]): boolean {
   return categories.some((c) => series.some((s) => (c.values[s.key] ?? 0) !== 0));
 }
 
-/** The table of a category chart (columns, lines): one row per category, one column per series. */
 export function categoryTable(
   categories: ChartCategory[],
   series: ChartSeries[],
@@ -146,7 +139,6 @@ export function categoryTable(
   };
 }
 
-/** The table of a BarList: value and share of the total. */
 export function barListTable(
   items: BarListItem[],
   columns: { label: string; value: string; share: string },

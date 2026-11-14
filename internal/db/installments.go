@@ -6,7 +6,6 @@ import (
 	"fmt"
 )
 
-// InstallmentPlan is a row of installment_plans with its tags.
 type InstallmentPlan struct {
 	ID           int64
 	AccountID    int64
@@ -19,7 +18,7 @@ type InstallmentPlan struct {
 	TagIDs       []int64
 }
 
-// InsertInstallmentPlan inserts a plan (without tags) and returns its id.
+// InsertInstallmentPlan inserts the plan header without tags and returns its id.
 func InsertInstallmentPlan(ctx context.Context, e Execer, p InstallmentPlan) (int64, error) {
 	var payee any
 	if p.PayeeID != 0 {
@@ -53,7 +52,6 @@ func DeleteInstallmentPlan(ctx context.Context, e Execer, id int64) error {
 	return wrapErr("delete installment plan", err)
 }
 
-// ReplaceInstallmentPlanTags sets the tags of a plan.
 func ReplaceInstallmentPlanTags(ctx context.Context, e Execer, planID int64, tagIDs []int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM installment_plan_tags WHERE plan_id = ?`, planID); err != nil {
 		return fmt.Errorf("clear plan tags: %w", err)
@@ -182,7 +180,6 @@ func SetTransactionStatusAndDate(ctx context.Context, e Execer, id int64, status
 	return wrapErr("set transaction status", err)
 }
 
-// SetTransactionDate moves a transaction to another date.
 func SetTransactionDate(ctx context.Context, e Execer, id int64, date string) error {
 	_, err := e.ExecContext(ctx,
 		`UPDATE transactions SET date = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`, date, id)

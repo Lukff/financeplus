@@ -1,8 +1,5 @@
 <script lang="ts">
-  // One tag's spending (UX3-S1), the same row on Início, Relatórios › Gastos and anywhere else:
-  // dot, name, amount, "de R$ Y" when the tag has a limit, and a bar. Without a limit the bar is
-  // proportional to the largest amount of the list; with one it is progress to the limit. The tone
-  // only changes near the limit (warning) or over it (negative), and the text always says so.
+  // Without a limit the bar scales to `largest`; with one it tracks progress and tone changes only near or over the limit with text.
   import type { Snippet } from "svelte";
   import { formatBRL } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
@@ -22,11 +19,9 @@
     color?: string;
     /** Smaller row, for a subtag inside its parent. */
     sub?: boolean;
-    /** Makes the row a button. */
     onselect?: () => void;
     /** Shown on hover and focus at the end of the line ("+ Definir limite"). */
     action?: Snippet;
-    /** Subtag rows under this one. */
     children?: Snippet;
     testid?: string;
   }

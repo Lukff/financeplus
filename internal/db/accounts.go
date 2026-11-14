@@ -6,7 +6,6 @@ import (
 	"fmt"
 )
 
-// Account is a row of the accounts table.
 type Account struct {
 	ID          int64
 	ParentID    *int64
@@ -21,7 +20,7 @@ type Account struct {
 	DueDay     int
 }
 
-// GetAccount returns one account. A missing id returns an error wrapping sql.ErrNoRows.
+// GetAccount wraps sql.ErrNoRows when the id is missing.
 func GetAccount(ctx context.Context, q Querier, id int64) (Account, error) {
 	var (
 		a      Account

@@ -9,7 +9,7 @@ import (
 	"financeplus/internal/errs"
 )
 
-// splitFixture adds the S8 example setup: Expenses subaccounts and the tag trees
+// splitFixture adds Expenses subaccounts and the tag trees
 // food > groceries, home > cleaning, work and trip.
 type splitFixture struct {
 	*entryFixture
@@ -216,7 +216,6 @@ func TestSplitUpdateKeepsIdsAndRewrites(t *testing.T) {
 		t.Errorf("balances = %d %d", f.bal(t, f.foodAcc), f.bal(t, f.homeAcc))
 	}
 
-	// Remove splits down to bank + food.
 	es = edits(n)
 	es = []SplitEdit{es[0], es[1]}
 	es[1].Amount = 30000
@@ -229,7 +228,6 @@ func TestSplitUpdateKeepsIdsAndRewrites(t *testing.T) {
 	if f.count(t, "split_tags") != 1 {
 		t.Errorf("split_tags = %d, removed splits' tags must go", f.count(t, "split_tags"))
 	}
-	// Clearing tags.
 	es = edits(f.detail(t, id))
 	es[1].TagIDs = nil
 	if err := UpdateTransactionSplits(ctx, f.conn, id, SplitsUpdate{Header: hdr(n), Splits: es}); err != nil {

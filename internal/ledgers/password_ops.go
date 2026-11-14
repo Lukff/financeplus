@@ -9,7 +9,6 @@ import (
 	"financeplus/internal/db"
 )
 
-// openPasswordHash returns the stored hash, if the ledger is locked.
 func openPasswordHash(ctx context.Context, q db.Querier) (hash string, ok bool, err error) {
 	hash, err = db.GetMeta(ctx, q, db.MetaOpenPassword)
 	if errors.Is(err, sql.ErrNoRows) {

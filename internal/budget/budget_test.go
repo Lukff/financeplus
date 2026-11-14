@@ -95,7 +95,6 @@ func (f *fixture) create(in Input) int64 {
 	return id
 }
 
-// refused runs fn and checks it failed with code and did not bump the counter.
 func (f *fixture) refused(code *errs.Error, fn func() error) {
 	f.t.Helper()
 	before := f.counter()

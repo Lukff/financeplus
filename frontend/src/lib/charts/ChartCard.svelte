@@ -14,27 +14,22 @@
 
   interface Props {
     title: string;
-    /** The period the chart covers, as text ("Últimos 6 meses"). */
     period?: string;
-    /** The same data as the chart, as an accessible table; the "Ver como tabela" toggle shows it. */
     table: ChartTableData;
     /** Series (or items) named in the text legend. Omit for charts that label themselves. */
     legend?: ChartSeries[];
     loading?: boolean;
-    /** No data to draw: shows the empty state instead of the chart. */
     empty?: boolean;
     emptyTitle?: string;
     emptyText?: string;
     /** Picking a row of the table (when it is shown) reports its key like the chart does. */
     onselect?: (key: string) => void;
-    /** The chart itself. */
     children: Snippet;
   }
 
   let { title, period, table, legend = [], loading = false, empty = false, emptyTitle, emptyText, onselect, children }: Props = $props();
 
   let showTable = $state(false);
-  /** The chart opened full width in a dialog, with its table below. */
   let expanded = $state(false);
   const titleId = $props.id();
   const canToggle = $derived(!loading && !empty);

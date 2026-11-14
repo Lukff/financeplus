@@ -31,7 +31,6 @@ test("the state cell and the C key toggle Compensado, and the filter finds them"
   await expect(page.getByRole("button", { name: "Desmarcar como compensado: Almoço" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Marcar como compensado: Café" })).toBeVisible();
 
-  // The keyboard: C on the focused row toggles it.
   await registerRow(page, "Café").focus();
   await page.keyboard.press("c");
   await expect(page.getByRole("button", { name: "Desmarcar como compensado: Café" })).toBeVisible();
@@ -132,11 +131,9 @@ test("editing or deleting a reconciled entry asks for confirmation", async ({ pa
   await page.getByTestId("reconciled-prompt").getByRole("button", { name: "Alterar mesmo assim" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(registerRow(page, "Almoço")).toContainText("−70,00");
-  // The changed line is no longer reconciled; the untouched ones are.
   await expect(page.getByRole("button", { name: "Marcar como compensado: Almoço" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Conciliado em .*: Café/ })).toBeVisible();
 
-  // Deleting a reconciled line asks twice: the usual question, then the reconciled one.
   await pickFromRowMenu(page, page, "Café", "Excluir o lançamento Café");
   await page.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }).click();
   const second = page.getByRole("dialog", { name: "Excluir um lançamento já conciliado?" });

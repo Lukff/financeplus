@@ -1,5 +1,4 @@
-// In-memory stand-in for the Go BackupService (M3-S6). The names of the sample backups pick the
-// outcome of a restore, the way the real file contents would.
+// Sample backup filenames encode the restore outcome directly.
 
 export interface BackupView {
   name: string;
@@ -43,7 +42,7 @@ const initial = (): BackupView[] => [
 
 export const BACKUP_PASSPHRASE = "frase de teste 123";
 
-/** The mock BackupService; `onRestored` lets the ledger mock show that its data was replaced. */
+/** `onRestored` notifies the ledger mock that its data was replaced. */
 export function createBackupBackend(onRestored: (name: string) => void) {
   let list = initial();
   return {

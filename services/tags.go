@@ -8,17 +8,14 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// TagService manages the tags (trees of tags) of the open ledger and lists untagged entries.
 type TagService struct {
 	session *ledgers.Session
 }
 
-// NewTagService returns the service over a session.
 func NewTagService(session *ledgers.Session) *TagService {
 	return &TagService{session: session}
 }
 
-// TagRef is a tag as shown on a register row or chip.
 type TagRef struct {
 	ID int64 `json:"id"`
 	// RootID is the top-level ancestor (the tag itself when top-level): the tree. A split takes at
@@ -43,7 +40,6 @@ func tagRefs(ts []bookkeeping.TagInfo) []TagRef {
 	return out
 }
 
-// TagNode is a tag in its tree.
 type TagNode struct {
 	ID int64 `json:"id"`
 	// ParentID is 0 for a top-level tag; RootID is the tree's top-level tag (itself when top-level).
@@ -62,8 +58,7 @@ type TagNode struct {
 	Children   []TagNode `json:"children"`
 }
 
-// List returns the tag trees: the top-level tags (sorted by name), each with its children (sorted
-// by name), recursively.
+// List returns tag trees sorted by name at each level.
 func (s *TagService) List() ([]TagNode, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -82,7 +77,7 @@ func (s *TagService) List() ([]TagNode, error) {
 	if err != nil {
 		return nil, err
 	}
-	children := map[int64][]db.Tag{} // key: parent id, 0 for top-level; tags arrive sorted by name
+	children := map[int64][]db.Tag{} // tags arrive sorted by name
 	for _, t := range tags {
 		var p int64
 		if t.ParentID != nil {
@@ -116,7 +111,6 @@ func (s *TagService) List() ([]TagNode, error) {
 	return build(0), nil
 }
 
-// NewTagInput describes a tag to create.
 type NewTagInput struct {
 	// ParentID is 0 for a top-level tag (a new tree).
 	ParentID int64  `json:"parentId"`
@@ -137,7 +131,6 @@ func (s *TagService) CreateTag(in NewTagInput) (int64, error) {
 	})
 }
 
-// RenameTag renames a tag.
 func (s *TagService) RenameTag(id int64, name string) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -167,7 +160,6 @@ func (s *TagService) SetTagColor(id int64, slot int) error {
 	return bookkeeping.SetTagColor(context.Background(), conn, id, slot)
 }
 
-// SetTagHidden hides or shows a tag in pickers.
 func (s *TagService) SetTagHidden(id int64, hidden bool) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -186,7 +178,6 @@ func (s *TagService) DeleteTag(id int64, removeFromSplits bool) error {
 	return bookkeeping.DeleteTag(context.Background(), conn, id, removeFromSplits)
 }
 
-// UntaggedItem is an Income/Expenses entry without tags.
 type UntaggedItem struct {
 	TransactionID int64  `json:"transactionId"`
 	SplitID       int64  `json:"splitId"`

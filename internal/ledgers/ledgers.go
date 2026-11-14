@@ -26,7 +26,6 @@ import (
 // MaxNameLength is the longest ledger name, in characters.
 const MaxNameLength = 80
 
-// Domain errors.
 var (
 	ErrNotFound             = errs.New("ledger_not_found")
 	ErrNameEmpty            = errs.New("ledger_name_empty")
@@ -37,7 +36,6 @@ var (
 	ErrNoLedgerOpen         = errs.New("no_ledger_open")
 )
 
-// Entry is a ledger as the registry knows it.
 type Entry struct {
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
@@ -70,10 +68,9 @@ type Manager struct {
 	sleep     func(ctx context.Context, d time.Duration) // test hook; nil means really wait
 }
 
-// DefaultFailDelay is the pause after a wrong open password.
 const DefaultFailDelay = 500 * time.Millisecond
 
-// SetFailureDelay changes the pause after a failed password check (tests use 0).
+// SetFailureDelay overrides failDelay (0 in tests).
 func (m *Manager) SetFailureDelay(d time.Duration) { m.failDelay = d }
 
 // penalize waits failDelay when err is a failed password check. Call it with no lock held.

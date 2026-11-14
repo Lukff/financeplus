@@ -300,9 +300,8 @@ func TestSyntheticHistorySuggestsMostLines(t *testing.T) {
 	}
 }
 
-// BenchmarkSuggest500Over50k measures the pure part of the M2-S8 performance criterion: indexing a
-// 50 000-transaction history and suggesting for a 500-line file. The end-to-end figure, with the
-// database, is BenchmarkPlanSuggestions in internal/importers.
+// BenchmarkSuggest500Over50k indexes a 50 000-transaction history and suggests for 500 lines
+// (end-to-end with the database is BenchmarkPlanSuggestions in internal/importers).
 func BenchmarkSuggest500Over50k(b *testing.B) {
 	refs := suggestRefs()
 	h := SyntheticHistory(50_000, 1)
@@ -318,7 +317,6 @@ func BenchmarkSuggest500Over50k(b *testing.B) {
 
 var synthTags = [synth.Categories]int64{food, transport, health, leisure}
 
-// SyntheticHistory and SyntheticLines turn the synth package's entries into the suggestion types.
 func SyntheticHistory(n int, seed uint64) []HistoryEntry {
 	src := synth.History(n, seed)
 	out := make([]HistoryEntry, len(src))

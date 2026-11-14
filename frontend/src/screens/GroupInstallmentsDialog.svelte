@@ -12,7 +12,6 @@
 
   interface Props {
     open: boolean;
-    /** The transactions selected in the register. */
     ids: number[];
     onapplied?: () => void;
   }

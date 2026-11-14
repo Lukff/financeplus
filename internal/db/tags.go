@@ -47,7 +47,6 @@ func ListTags(ctx context.Context, q Querier) ([]Tag, error) {
 	return out, rows.Err()
 }
 
-// InsertTag adds a tag and returns its id.
 func InsertTag(ctx context.Context, e Execer, t Tag) (int64, error) {
 	res, err := e.ExecContext(ctx,
 		`INSERT INTO tags (parent_id, name, color_slot, hidden) VALUES (?, ?, ?, ?)`,
@@ -58,7 +57,6 @@ func InsertTag(ctx context.Context, e Execer, t Tag) (int64, error) {
 	return res.LastInsertId()
 }
 
-// UpdateTag rewrites name, parent, color slot and hidden flag.
 func UpdateTag(ctx context.Context, e Execer, t Tag) error {
 	_, err := e.ExecContext(ctx,
 		`UPDATE tags SET name = ?, parent_id = ?, color_slot = ?, hidden = ? WHERE id = ?`,
@@ -69,7 +67,7 @@ func UpdateTag(ctx context.Context, e Execer, t Tag) error {
 	return nil
 }
 
-// DeleteTag removes a tag row; applied splits or children make the foreign keys refuse.
+// DeleteTag relies on foreign keys to refuse when splits or children reference it.
 func DeleteTag(ctx context.Context, e Execer, id int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM tags WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("delete tag: %w", err)
@@ -77,7 +75,6 @@ func DeleteTag(ctx context.Context, e Execer, id int64) error {
 	return nil
 }
 
-// DeleteSplitTagsOfTag detaches a tag from every split.
 func DeleteSplitTagsOfTag(ctx context.Context, e Execer, tagID int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM split_tags WHERE tag_id = ?`, tagID); err != nil {
 		return fmt.Errorf("detach tag: %w", err)
@@ -131,7 +128,6 @@ func CountSplitsWithBoth(ctx context.Context, q Querier, a, b []int64) (int, err
 	return n, nil
 }
 
-// SplitExists reports whether a split id exists.
 func SplitExists(ctx context.Context, q Querier, splitID int64) (bool, error) {
 	var n int
 	if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM splits WHERE id = ?`, splitID).Scan(&n); err != nil {
@@ -173,7 +169,6 @@ func SplitTagIDs(ctx context.Context, q Querier, splitID int64) ([]int64, error)
 	return out, rows.Err()
 }
 
-// TransactionTag is a tag applied to some split of a transaction.
 type TransactionTag struct {
 	TransactionID int64
 	TagID         int64
@@ -213,7 +208,6 @@ const untaggedSplit = `
 	AND x.amount IS NOT NULL
 	AND NOT EXISTS (SELECT 1 FROM split_tags st WHERE st.split_id = x.id)`
 
-// UntaggedItem is an Income/Expenses split without tags.
 type UntaggedItem struct {
 	TransactionID int64
 	SplitID       int64

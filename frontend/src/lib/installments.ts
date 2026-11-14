@@ -1,6 +1,5 @@
-// Pure helpers for purchases in installments. The arithmetic mirrors internal/bookkeeping
-// (SplitTotal) and internal/cards (InstallmentDates); the mock bindings use them, the real app gets
-// everything from the Go core.
+// The arithmetic mirrors internal/bookkeeping (SplitTotal) and internal/cards
+// (InstallmentDates); the mock bindings use them, the real app gets everything from the Go core.
 
 import { addMonths, closing, period, statementOf, type CardCalendar } from "./cards";
 

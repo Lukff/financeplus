@@ -42,7 +42,6 @@ func TestLedgerLifecycleThroughTheService(t *testing.T) {
 		t.Fatalf("Current = %+v", cur)
 	}
 
-	// Switching: opening another replaces it; closing returns to none.
 	if _, err := svc.Open(bruna.ID, ""); err != nil {
 		t.Fatal(err)
 	}

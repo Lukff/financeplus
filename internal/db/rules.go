@@ -106,7 +106,7 @@ func ListRules(ctx context.Context, q Querier) ([]Rule, error) {
 	return out, tags.Err()
 }
 
-// GetRule returns a rule. A missing id returns an error wrapping sql.ErrNoRows.
+// GetRule wraps sql.ErrNoRows when missing.
 func GetRule(ctx context.Context, q Querier, id int64) (Rule, error) {
 	r, err := scanRule(q.QueryRowContext(ctx, `SELECT `+ruleColumns+` FROM categorization_rules WHERE id = ?`, id))
 	if err != nil {
@@ -170,7 +170,6 @@ func UpdateRule(ctx context.Context, e Execer, r Rule) error {
 	return ReplaceRuleTags(ctx, e, r.ID, r.TagIDs)
 }
 
-// ReplaceRuleTags makes the given tags the only tags of the rule.
 func ReplaceRuleTags(ctx context.Context, e Execer, ruleID int64, tagIDs []int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM categorization_rule_tags WHERE rule_id = ?`, ruleID); err != nil {
 		return fmt.Errorf("clear rule tags: %w", err)
@@ -184,7 +183,7 @@ func ReplaceRuleTags(ctx context.Context, e Execer, ruleID int64, tagIDs []int64
 	return nil
 }
 
-// DeleteRule removes a rule and its tags. Transactions are not touched.
+// DeleteRule leaves existing transactions untouched.
 func DeleteRule(ctx context.Context, e Execer, id int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM categorization_rules WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("delete rule: %w", err)
@@ -192,7 +191,6 @@ func DeleteRule(ctx context.Context, e Execer, id int64) error {
 	return nil
 }
 
-// SetRuleEnabled turns a rule on or off.
 func SetRuleEnabled(ctx context.Context, e Execer, id int64, enabled bool) error {
 	if _, err := e.ExecContext(ctx,
 		`UPDATE categorization_rules SET enabled = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`,
@@ -297,7 +295,6 @@ func ListRuleCandidates(ctx context.Context, q Querier, onlyUntagged bool, ids [
 	return out, err
 }
 
-// InsertImportLineTags records the tags an import gave the transaction of a line.
 func InsertImportLineTags(ctx context.Context, tx Tx, lineID int64, tagIDs []int64) error {
 	for _, t := range tagIDs {
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO import_line_tags (line_id, tag_id) VALUES (?, ?)`, lineID, t); err != nil {
@@ -307,7 +304,7 @@ func InsertImportLineTags(ctx context.Context, tx Tx, lineID int64, tagIDs []int
 	return nil
 }
 
-// ImportLineTagIDs returns the tags an import gave the transaction of a line, ordered.
+// ImportLineTagIDs returns the recorded tag IDs in tag_id order.
 func ImportLineTagIDs(ctx context.Context, q Querier, lineID int64) ([]int64, error) {
 	rows, err := q.QueryContext(ctx, `SELECT tag_id FROM import_line_tags WHERE line_id = ? ORDER BY tag_id`, lineID)
 	if err != nil {

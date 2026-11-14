@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, spend } from "./helpers";
 
-// The Home dashboard (M5-S9) on the mock bindings: the cards with their empty states, data from
-// budgets, spending, schedules and the cash projection, the "Personalizar" dialog (toggle, reorder
-// with the keyboard, persisted across a reload) and a failing card that does not hide the others.
+// Home dashboard empty states, data cards, Personalizar persistence, and failing card isolation.
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const card = (page: Page, name: string) => page.getByTestId(`home-card-${name}`);
@@ -41,14 +39,13 @@ test("a fresh ledger shows every card with its empty state, and no cash card", a
   await expect(page.getByTestId("home-dashboard")).toBeVisible();
   await expect.poll(() => cardOrder(page)).toEqual(["spending", "networth", "upcoming"]);
 
-  await expect(card(page, "budget")).toHaveCount(0); // merged into "Gastos do mês" (UX3-S4)
+  await expect(card(page, "budget")).toHaveCount(0);
   await expect(card(page, "spending").getByRole("heading", { name: "Nenhum gasto neste mês" })).toBeVisible();
   await expect(card(page, "upcoming").getByRole("heading", { name: "Nada a vencer por enquanto" })).toBeVisible();
   await expect(card(page, "cashflow")).toHaveCount(0);
 
-  // The existing blocks are still there.
   await expect(page.getByTestId("net-worth")).toContainText("1.000,00");
-  await expect(page.getByTestId("home-scheduled")).toHaveCount(0); // merged into "Próximas contas"
+  await expect(page.getByTestId("home-scheduled")).toHaveCount(0);
 });
 
 /** Two tags with spending and budgets (one within, one over), a rent that sinks the 3-month projection. */
@@ -69,7 +66,7 @@ async function seed(page: Page) {
 
 test("the dashboard fits the window at the common widths (the app's minimum is 960px), in light and dark", async ({ page }) => {
   await seed(page);
-  // The minimum window in light and a large one in dark (T11: two combinations bracket the rest).
+  // The minimum window in light and a large one in dark bracket the sizes and themes in between.
   for (const [scheme, width] of [["light", 960], ["dark", 1440]] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width, height: 900 });
@@ -109,8 +106,6 @@ test("budget, spending, next bills and the cash warning follow the data", async 
   await expect(card(page, "cashflow").getByTestId("home-cash-warning")).toContainText("fica abaixo de zero");
   await expect(card(page, "cashflow").getByRole("link", { name: "Ver a projeção de caixa" })).toHaveAttribute("href", /aba=caixa/);
 
-  // Saving an entry reloads the cards: the Lazer spend is lowered by a refund-like income? No:
-  // a new expense in Mercado moves its bar.
   await spend(page, "4000", "Feira 2", "Mercado"); // 90,00 total: near
   await expect(spending.getByTestId("home-spending-summary")).toContainText("1 perto");
   await expect(rows.nth(1)).toHaveAttribute("data-state", "near");

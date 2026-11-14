@@ -9,7 +9,6 @@
 
   interface Props {
     open: boolean;
-    /** What the frase-senha is for. */
     mode?: "send" | "receive";
     /** The folder has no file of this livro yet (first send, or it vanished): the frase-senha is typed twice. */
     creating: boolean;

@@ -82,7 +82,6 @@ func decode(data []byte) (string, error) {
 	return decodeByName(data, encoding, charset)
 }
 
-// decodeByName applies the declared encoding / charset pair.
 func decodeByName(data []byte, encoding, charset string) (string, error) {
 	switch encoding {
 	case "", "NONE", "UTF-8", "UTF8", "USASCII", "US-ASCII", "ASCII":

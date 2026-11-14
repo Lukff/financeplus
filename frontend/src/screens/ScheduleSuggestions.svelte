@@ -17,7 +17,6 @@
   import ScheduleDialog from "./ScheduleDialog.svelte";
 
   interface Props {
-    /** Tells the screen how many suggestions there are, for the tab label. */
     oncount?: (n: number) => void;
   }
 
@@ -45,7 +44,6 @@
     }
   }
 
-  // The search runs when the tab opens: it only reads.
   $effect(() => {
     void quickEntry.saved;
     search();

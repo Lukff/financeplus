@@ -6,7 +6,6 @@ export interface TxDetailsRequest {
   divide?: boolean;
 }
 
-/** Opens the transaction details panel from anywhere (the register rows, for now). */
 class TxDetailsState {
   open = $state(false);
   request = $state.raw<TxDetailsRequest>({ transactionId: 0 });

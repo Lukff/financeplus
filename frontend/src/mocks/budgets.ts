@@ -1,34 +1,26 @@
-// An in-memory port of internal/budget (BudgetService), M5-S3: same JSON shapes and the same rules.
-// A budget with month "" is the default for every month; one with a month ("YYYY-MM") is an
-// exception, and for a month and a tag the exception rows replace the default rows of that tag as a
-// whole. Amount > 0; the tag must exist; accounts must be real (asset or liability); two budgets of
-// one tag and month value may not have overlapping account sets ("all accounts" = [] overlaps with
-// everything); a parent and a child may both have one. A tag or an account used by a budget cannot
-// be deleted (the tag and account mocks ask `budgetsUsingTag` / `budgetsUsingAccount`). "Mudar só
-// neste mês" copies every default row of the tag to the month, so the rows not touched keep counting.
+// Month "" is the default for every month; "YYYY-MM" is an exception whose rows replace the tag's
+// default rows as a whole for that month. Two rows for the same tag and month cannot have
+// overlapping account sets ([] = all accounts). "Mudar só neste mês" copies every default row of
+// the tag to the month so untouched rows remain active.
 //
-// Progress (M5-S4): realized comes from the report mock (posted Expenses splits of the tag subtree,
-// natural sign, account narrowing); states are within < 80%, near 80% to 100% (inclusive), over >
-// 100%; the current month (the month of today) also carries forecastAhead, the forecast entries of
-// the subtree dated after today, which never enter realized. History zero-fills the months and
-// matches the budget by tag and account set. Tests set the clock with window.__mockToday.
+// Progress: realized uses posted Expenses splits (natural sign). Thresholds on exact integers:
+// within < 80%, near 80%..100%, over > 100%. The current month also carries forecastAhead (dated
+// after today). Tests override today via window.__mockToday.
 
 import type { MockAccount, MockTx } from "./accounts";
 import type { MockTag } from "./tags";
 
 interface Deps {
   ledgerId: () => string | null;
-  /** The ids of every tag of the open ledger. */
   tagIds: () => Promise<number[]>;
-  /** The ids of the real (asset or liability) accounts of the open ledger. */
+  /** Real (asset or liability) accounts only. */
   accountIds: () => Promise<number[]>;
-  /** The report mock's SpendingByMonth (posted Expenses splits); absent means nothing was spent. */
+  /** Absent means zero spending. */
   spendingByMonth?: (f: { from: string; to: string; tagIds: number[]; accountIds: number[] }) => Promise<{ months: { month: string; amount: number }[] }>;
-  /** The forecast entries, the accounts and the tags, for the "previstos" line. */
   forecasts?: () => MockTx[];
   accounts?: () => MockAccount[];
   tags?: () => MockTag[];
-  /** The machine's local date; defaults to window.__mockToday, then the real clock. */
+  /** Defaults to window.__mockToday, then the real clock. */
   today?: () => string;
 }
 
@@ -63,12 +55,11 @@ function budgetsOf(ledger: string): StoredBudget[] {
   return list;
 }
 
-/** How many budgets (default and exceptions) use the tag (the tag mock refuses to delete it). */
+/** Blocks tag deletion in the tag mock while > 0. */
 export function budgetsUsingTag(ledger: string | null, tagId: number): number {
   return ledger ? budgetsOf(ledger).filter((b) => b.tagId === tagId).length : 0;
 }
 
-/** How many budgets are narrowed to the account. */
 export function budgetsUsingAccount(ledger: string | null, accountId: number): number {
   return ledger ? budgetsOf(ledger).filter((b) => b.accountIds.includes(accountId)).length : 0;
 }

@@ -21,7 +21,6 @@ type SyncState struct {
 	LastSyncAt time.Time `json:"lastSyncAt,omitzero"`
 }
 
-// DataDir returns the machine-local data folder the manager is rooted at.
 func (m *Manager) DataDir() string { return m.dataDir }
 
 // SyncOf returns a copy of the ledger's sync state, or nil when sync is off for it.
@@ -61,8 +60,7 @@ func (m *Manager) UpdateSync(ctx context.Context, id string, fn func(cur *SyncSt
 	return m.save(entries)
 }
 
-// SyncFolders returns the sync state of every other ledger that has sync on, keyed by ledger id,
-// with the ledger names (for the "folder used by" message).
+// SyncFolders returns the sync state of every other ledger that has sync on, keyed by ledger id.
 func (m *Manager) SyncFolders(ctx context.Context, exceptID string) (map[string]SyncedLedger, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -79,7 +77,6 @@ func (m *Manager) SyncFolders(ctx context.Context, exceptID string) (map[string]
 	return out, nil
 }
 
-// SyncedLedger is another ledger's name and sync folder on this machine.
 type SyncedLedger struct {
 	Name   string
 	Folder string

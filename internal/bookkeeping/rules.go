@@ -12,17 +12,14 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of categorization rules.
 var (
-	// ErrRuleNotFound (param rule_id).
+	// Params: rule_id.
 	ErrRuleNotFound  = errs.New("rule_not_found")
 	ErrRuleNameEmpty = errs.New("rule_name_empty")
-	// ErrRuleNameTooLong (param max).
-	ErrRuleNameTooLong = errs.New("rule_name_too_long")
-	// ErrRuleNoConditions: a rule needs at least one condition.
+	// Params: max.
+	ErrRuleNameTooLong  = errs.New("rule_name_too_long")
 	ErrRuleNoConditions = errs.New("rule_no_conditions")
-	// ErrRuleNoActions: a rule needs at least one action.
-	ErrRuleNoActions = errs.New("rule_no_actions")
+	ErrRuleNoActions    = errs.New("rule_no_actions")
 	// ErrRuleDescriptionOp (param op): not contains, starts_with or equals.
 	ErrRuleDescriptionOp = errs.New("rule_description_op_invalid")
 	// ErrRuleDescriptionEmpty: a description condition with no text.
@@ -53,7 +50,6 @@ const (
 	MaxRuleTextLength = 200
 )
 
-// RuleInput is the editable part of a rule.
 type RuleInput struct {
 	Name     string
 	Enabled  bool
@@ -77,7 +73,6 @@ type RuleBook struct {
 	Refs  categorize.Refs
 }
 
-// Evaluate runs the book's rules over a line.
 func (b RuleBook) Evaluate(l categorize.Line) categorize.Result {
 	return categorize.Evaluate(b.Rules, b.Refs, l)
 }
@@ -99,7 +94,6 @@ func ruleFromRow(r db.Rule) categorize.Rule {
 	}
 }
 
-// LoadRuleBook reads the rules and the references they may name.
 func LoadRuleBook(ctx context.Context, q db.Querier) (RuleBook, error) {
 	rows, err := db.ListRules(ctx, q)
 	if err != nil {
@@ -159,7 +153,6 @@ func ListRules(ctx context.Context, q db.Querier) ([]RuleInfo, error) {
 	return out, nil
 }
 
-// GetRule returns one rule as listed.
 func GetRule(ctx context.Context, q db.Querier, id int64) (RuleInfo, error) {
 	all, err := ListRules(ctx, q)
 	if err != nil {
@@ -173,7 +166,6 @@ func GetRule(ctx context.Context, q db.Querier, id int64) (RuleInfo, error) {
 	return RuleInfo{}, ErrRuleNotFound.With("rule_id", id)
 }
 
-// checkRule validates and normalizes a rule against the ledger.
 func checkRule(ctx context.Context, q db.Querier, in RuleInput) (RuleInput, error) {
 	in.Name = strings.Join(strings.Fields(in.Name), " ")
 	if in.Name == "" {
@@ -388,7 +380,6 @@ func DeleteRule(ctx context.Context, conn TxBeginner, id int64) error {
 	})
 }
 
-// SetRuleEnabled turns a rule on or off.
 func SetRuleEnabled(ctx context.Context, conn TxBeginner, id int64, enabled bool) error {
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
 		if _, err := loadRule(ctx, tx, id); err != nil {
@@ -425,7 +416,6 @@ func MoveRule(ctx context.Context, conn TxBeginner, id int64, position int) erro
 	})
 }
 
-// RuleMatch is an existing transaction a rule matches.
 type RuleMatch struct {
 	TransactionID int64
 	Date          string
@@ -440,7 +430,6 @@ type RulePreview struct {
 	Recent []RuleMatch // newest first, at most RulePreviewSize
 }
 
-// RulePreviewSize is how many matches the preview lists.
 const RulePreviewSize = 10
 
 func candidateLine(c db.RuleCandidate, texts Texts) categorize.Line {
@@ -502,7 +491,6 @@ type ApplyPreview struct {
 	Untagged int
 }
 
-// ApplyPreviewSize bounds the items an ApplyPreview lists.
 const ApplyPreviewSize = 200
 
 // planApply runs the enabled rules over the untagged candidates (all, or the given ids). A tag of

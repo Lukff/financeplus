@@ -1,6 +1,4 @@
-// In-memory port of the Home dashboard calls (bookkeeping.HomeLayout / SetHomeLayout /
-// HomeUpcoming): same rules, same JSON shape. The layout is kept per ledger and mirrored in
-// sessionStorage so a page reload keeps it, like the ledger file does in the real app.
+// Layout is kept per ledger and mirrored in sessionStorage to survive page reloads.
 
 import { addMonths } from "../lib/cards";
 import { MAX_LAYOUT_IDS, cleanLayout, defaultLayout, type UpcomingRow } from "../lib/homeDashboard";
@@ -39,7 +37,7 @@ export interface HomeDashboardDeps {
   ledgerId: () => string | null;
   accounts: () => CardAccount[];
   today: () => string;
-  /** ScheduleService.Due: forecasts of schedules up to `days` ahead (overdue included). */
+  /** Schedule forecasts up to `days` ahead, overdue included. */
   due: (days: number) => Promise<DueRow[]>;
   statement: (cardId: number, month: string, today: string) => StatementFigures;
 }
@@ -91,7 +89,7 @@ export function createHomeDashboardBackend(deps: HomeDashboardDeps) {
       const input = ids ?? [];
       if (input.length > MAX_LAYOUT_IDS) fail("home_layout_invalid", { max: MAX_LAYOUT_IDS });
       const next = cleanLayout(input);
-      // Unchanged means no write (the real call does not bump the change counter either).
+      // Unchanged means no write.
       if (next.length !== read(id).length || next.some((c, i) => c !== read(id)[i])) {
         layouts.set(id, next);
         try {

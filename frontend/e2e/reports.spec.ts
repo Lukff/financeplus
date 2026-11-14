@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, openFilters } from "./helpers";
 
-/** A ledger with one account and two tags, on the Relatórios screen. */
 async function openReports(page: Page) {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: [{ name: "Casa" }, { name: "Lazer" }] });
   await goTo(page, "Relatórios");
@@ -22,7 +21,7 @@ test("the shell has the four tabs; Caixa has its own controls instead of the sha
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
 
-  // The filter labels share one line and the controls share another (ui-fixes).
+  // Filter labels share one line and controls share another.
   const tops = await filters(page).locator(".fp-label").evaluateAll((els) =>
     els.filter((el) => (el as HTMLElement).offsetParent && !el.closest(".fp-popover") && el.getAttribute("aria-hidden") !== "true").map((el) => Math.round(el.getBoundingClientRect().top)),
   );
@@ -36,7 +35,7 @@ test("the shell has the four tabs; Caixa has its own controls instead of the sha
   await tab(page, "Caixa").click();
   expect(hash(page)).toBe("#/relatorios?aba=caixa");
   await expect(tab(page, "Caixa")).toHaveAttribute("aria-selected", "true");
-  // One control per decision (UX1-S12): Caixa ignores the period and has its own accounts control.
+  // Caixa ignores the shared period and has its own accounts control.
   await expect(filters(page)).toHaveCount(0);
   await expect(page.getByTestId("cashflow")).toBeVisible();
 });
@@ -98,7 +97,6 @@ test("the net worth tab ignores tags: the tag filter and the switch are hidden",
 test("everything works from the keyboard", async ({ page }) => {
   await openReports(page);
 
-  // Tabs: arrows move and select.
   await tab(page, "Gastos").focus();
   await page.keyboard.press("ArrowRight");
   await expect(tab(page, "Comparar tags")).toBeFocused();
@@ -107,19 +105,16 @@ test("everything works from the keyboard", async ({ page }) => {
   await expect(tab(page, "Gastos")).toBeFocused();
   expect(hash(page)).toBe("#/relatorios");
 
-  // Period: the select changes with the arrow keys.
   await filters(page).getByLabel("Período").focus();
   await page.keyboard.press("ArrowUp");
   await expect.poll(() => hash(page)).toBe("#/relatorios?periodo=6-meses");
 
-  // Tags: open with Enter, pick with Enter, close with Escape.
   await filters(page).getByRole("button", { name: "Tags", exact: true }).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("option", { name: "Lazer", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect.poll(() => hash(page)).toMatch(/tags=\d+/);
 
-  // The "Filtros" panel: Enter opens it, Tab reaches the first account, Space picks it, Escape closes it.
   const more = filters(page).getByTestId("filter-more");
   await more.focus();
   await page.keyboard.press("Enter");
@@ -129,7 +124,6 @@ test("everything works from the keyboard", async ({ page }) => {
   await expect.poll(() => hash(page)).toMatch(/contas=\d+/);
   await expect(page.getByRole("button", { name: "Tirar o filtro Contas: Nubank" })).toBeVisible();
 
-  // The switch, further in the panel, toggles with Space.
   const untagged = filters(page).getByRole("switch", { name: "Incluir lançamentos sem tags" });
   await untagged.focus();
   await page.keyboard.press("Space");
@@ -138,15 +132,13 @@ test("everything works from the keyboard", async ({ page }) => {
   await expect(page.getByRole("checkbox", { name: "Nubank" })).toBeHidden();
   await expect(more).toBeFocused();
 
-  // Clear is a button.
   await page.getByRole("button", { name: "Limpar filtros" }).focus();
   await page.keyboard.press("Enter");
   expect(hash(page)).toBe("#/relatorios");
 });
 
-// Pressing the mouse on the text of an account (a label, not the checkbox) moves the focus to nothing
-// for a moment. The picker used to close itself right then, in the middle of the press, which crashed
-// the renderer (STATUS_BREAKPOINT in the Edge WebView2, "Target crashed" in Chromium).
+// Clicking label text briefly moves focus outside before click completes; closing mid-press
+// triggers a renderer crash (STATUS_BREAKPOINT in Edge WebView2 / Target crashed in Chromium).
 test("pressing on the text of an account picks it, keeps the picker open and does not crash the page", async ({ page }) => {
   let crashed = false;
   page.on("crash", () => (crashed = true));

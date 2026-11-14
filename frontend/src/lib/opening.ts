@@ -1,5 +1,3 @@
-// Pure helpers of the opening balance adjustment (M2-S14). The dialog is OpeningBalanceDialog.svelte.
-
 import type { AccountView } from "$bindings";
 
 /** What the dialog knows about the current opening balance (AccountService.OpeningBalance). */

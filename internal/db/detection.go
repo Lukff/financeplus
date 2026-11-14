@@ -49,13 +49,12 @@ func ListDetectionRows(ctx context.Context, q Querier) ([]DetectionRow, error) {
 	return out, rows.Err()
 }
 
-// Dismissal is a suggestion the user turned down.
 type Dismissal struct {
 	Key   string
 	Label string
 }
 
-// InsertDismissal remembers a dismissed suggestion (again is fine).
+// InsertDismissal updates label on conflict so re-dismissing is idempotent.
 func InsertDismissal(ctx context.Context, e Execer, key, label string) error {
 	_, err := e.ExecContext(ctx,
 		`INSERT INTO schedule_suggestion_dismissals (key, label) VALUES (?, ?)
@@ -63,7 +62,7 @@ func InsertDismissal(ctx context.Context, e Execer, key, label string) error {
 	return wrapErr("insert dismissal", err)
 }
 
-// DeleteDismissal brings a dismissed suggestion back; it reports whether there was one.
+// DeleteDismissal reports whether a row existed.
 func DeleteDismissal(ctx context.Context, e Execer, key string) (bool, error) {
 	res, err := e.ExecContext(ctx, `DELETE FROM schedule_suggestion_dismissals WHERE key = ?`, key)
 	if err != nil {

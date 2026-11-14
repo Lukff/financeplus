@@ -60,12 +60,10 @@ type CardImporter struct{}
 func (CardImporter) ID() string          { return CardSourceID }
 func (CardImporter) DisplayName() string { return "Mercado Pago" }
 
-// AccountKinds: the invoice describes a credit card.
 func (CardImporter) AccountKinds() []importers.AccountKind {
 	return []importers.AccountKind{importers.KindCreditCard}
 }
 
-// Extensions: the invoice is a PDF with a text layer.
 func (CardImporter) Extensions() []string { return []string{"pdf"} }
 
 // Markers of the layout, checked by Detect and Parse.
@@ -152,7 +150,6 @@ var creditPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)^cancelamento\b`),
 }
 
-// IsCredit says whether a movement description is a credit on the card (see creditPatterns).
 func IsCredit(description string) bool {
 	text := strings.Join(strings.Fields(description), " ")
 	for _, p := range creditPatterns {
@@ -180,7 +177,6 @@ type rawMovement struct {
 	credit     bool
 }
 
-// Parse reads a whole invoice.
 func (CardImporter) Parse(data []byte) (importers.Statement, error) {
 	rows, err := pdfRows(data)
 	if err != nil {

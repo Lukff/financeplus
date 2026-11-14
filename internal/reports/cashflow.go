@@ -14,17 +14,12 @@ import (
 // ErrHorizonInvalid: the horizon is not 3, 6 or 12 months. Params: months.
 var ErrHorizonInvalid = errs.New("report_horizon_invalid")
 
-// Event kinds of the cash flow.
 const (
-	// EventForecast is a forecast entry that touches a selected account.
-	EventForecast = "forecast"
-	// EventStatement is a card statement leaving a selected account at its due date.
+	EventForecast  = "forecast"
 	EventStatement = "statement"
 )
 
-// Pending kinds: things the projection could not count.
 const (
-	// PendingNoAmount is a forecast with no amount yet ("sem valor definido").
 	PendingNoAmount = "no_amount"
 	// PendingOverdue is a forecast dated before today that never matched a real entry.
 	PendingOverdue = "overdue"
@@ -33,7 +28,6 @@ const (
 	PendingStatementOverdue = "statement_overdue"
 )
 
-// Payer sources of a card.
 const (
 	PayerLastPayment = "last_payment"
 	PayerChosen      = "chosen"
@@ -144,8 +138,7 @@ type CashFlowStatement struct {
 	// ReplacedByScheduled: a scheduled transfer into the card near the due date stands for the
 	// statement, so the estimate is not counted.
 	ReplacedByScheduled bool `json:"replacedByScheduled"`
-	// Counted: the estimate is an event of the projection.
-	Counted bool `json:"counted"`
+	Counted             bool `json:"counted"`
 }
 
 // CashFlowResult is the projected cash flow of the selected accounts. It is a projection: nothing
@@ -167,7 +160,6 @@ type CashFlowResult struct {
 	Statements        []CashFlowStatement `json:"statements"`
 }
 
-// CashFlowOptions are the optional inputs of CashFlow.
 type CashFlowOptions struct {
 	// Payers maps a card id to the asset account its statements are paid from, for cards that
 	// never had a payment (see CashFlowCard.NeedsPayerAccount). It wins over the last payment.
@@ -287,7 +279,6 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 	var events []CashFlowEvent
 	var pending []CashFlowPending
 
-	// Forecast entries.
 	splits, err := db.ListForecastSplits(ctx, q, asked, res.End)
 	if err != nil {
 		return CashFlowResult{}, err
@@ -341,7 +332,6 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 		}
 	}
 
-	// Card statements.
 	graceEnd, _ := cards.AddDays(res.End, scheduledPaymentGraceDays)
 	payments, err := db.ListForecastCardPayments(ctx, q, today, graceEnd)
 	if err != nil {
@@ -449,7 +439,6 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 	})
 	res.Pending = append(res.Pending, pending...)
 
-	// Running balance and points.
 	bal := res.StartBalance
 	res.Points = append(res.Points, CashFlowPoint{Date: today, Balance: bal, Kind: "start"})
 	res.Lowest = CashFlowLowest{Date: today, Balance: bal}

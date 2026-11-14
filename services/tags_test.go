@@ -29,7 +29,6 @@ func TestTagServiceEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A new ledger has no tags (and no groups: only trees of tags).
 	tree, err := tags.List()
 	if err != nil || len(tree) != 0 || tree == nil {
 		t.Fatalf("seed tree = %+v %v", tree, err)
@@ -53,7 +52,6 @@ func TestTagServiceEndToEnd(t *testing.T) {
 	if _, err := entries.Create(EntryInput{Kind: "expense", Amount: 100, FromID: bank, Date: "2026-10-21"}); err != nil {
 		t.Fatal(err)
 	}
-	// Two tags of one tree are refused with the conflicting tags and the tree.
 	_, err = entries.Create(EntryInput{Kind: "expense", Amount: 100, FromID: bank, Date: "2026-10-21",
 		TagIDs: []int64{groceries, restaurant}})
 	if p := ToPayload(err); p.Code != "tag_same_tree" || p.Params["root_tag_id"] != food {
@@ -92,7 +90,6 @@ func TestTagServiceEndToEnd(t *testing.T) {
 		t.Errorf("untagged list = %+v %v", un, err)
 	}
 
-	// Edit without tagIds keeps the tags; with tagIds replaces them; [] clears.
 	if err := register.Update(id, EntryInput{Kind: "expense", Amount: 2600, FromID: bank, Date: "2026-10-20"}); err != nil {
 		t.Fatal(err)
 	}
@@ -113,14 +110,12 @@ func TestTagServiceEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Moving Trabalho under Alimentação is fine (no split carries both)...
 	if err := tags.MoveTag(work, food); err != nil {
 		t.Errorf("move: %v", err)
 	}
 	if err := tags.MoveTag(work, 0); err != nil {
 		t.Fatal(err)
 	}
-	// ...but not once a split carries both.
 	if _, err := entries.Create(EntryInput{Kind: "expense", Amount: 100, FromID: bank, Date: "2026-10-22",
 		TagIDs: []int64{groceries, work}}); err != nil {
 		t.Fatal(err)

@@ -11,13 +11,11 @@
 
   interface Props {
     open: boolean;
-    /** The selected transactions. */
     ids: readonly number[];
     /** The selection total as the register shows it (natural sign for the account). */
     total: number | null;
     /** Names a transaction for a refusal; may look it up. */
     describe: (id: number) => Promise<string>;
-    /** Called after the transactions were deleted. */
     onapplied: () => void;
   }
 

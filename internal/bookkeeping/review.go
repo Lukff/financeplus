@@ -12,7 +12,7 @@ import (
 // ErrReviewNoTags: an assignment of the to-review list with no tag (param transaction_id).
 var ErrReviewNoTags = errs.New("review_no_tags")
 
-// The to-review list (M2-S9, M2-S11): posted transactions with an Income/Expenses split that has
+// The to-review list returns posted transactions with an Income/Expenses split that has
 // no tags at all, newest first. It is the same query as the register's "Sem tags" filter and the
 // Home count; forecast entries never appear.
 //
@@ -40,14 +40,12 @@ type ReviewSuggestion struct {
 	Recorded bool
 }
 
-// ReviewItem is one transaction of the to-review list.
 type ReviewItem struct {
 	db.ReviewRow
 	// Suggestion is nil when there is nothing to offer.
 	Suggestion *ReviewSuggestion
 }
 
-// ReviewPage is a page of the list and the number of transactions matching the filter.
 type ReviewPage struct {
 	Items []ReviewItem
 	Total int
@@ -104,13 +102,11 @@ func ReviewIDs(ctx context.Context, q db.Querier, f db.ReviewFilter) ([]int64, e
 	return db.ListToReviewIDs(ctx, q, f)
 }
 
-// ReviewCount is the number of transactions in the to-review list.
 func ReviewCount(ctx context.Context, q db.Querier) (int, error) {
 	_, total, err := db.ListToReview(ctx, q, db.ReviewFilter{}, 1, 0)
 	return total, err
 }
 
-// TagAssignment gives one transaction of the to-review list its tags.
 type TagAssignment struct {
 	TransactionID int64
 	// TagIDs are one or more tags, at most one per tree.

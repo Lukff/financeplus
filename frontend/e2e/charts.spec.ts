@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openLedger } from "./helpers";
 
-// The shared chart components (M5-S1) on the dev page (#/dev/componentes): they render in the
-// current theme and forced dark, expose the same data as a table, and answer to the keyboard.
+// Shared chart components on #/dev/componentes: current theme + dark, data table, and keyboard.
 
 async function openCharts(page: Page) {
   await openLedger(page);
@@ -92,10 +91,8 @@ test("the keyboard reaches rows and categories and picks them", async ({ page })
   await expect(panel.getByText("Escolhido: 2026-06").first()).toBeVisible();
 });
 
-// The chart tooltip has one surface: LayerChart's own container must not paint a dark frame
-// around our card (seen in the real window on 12/11/2026). Moved here from tag-colors.spec.ts (T11):
-// the dev page has deterministic data, and the test waits for the bars, then retries the focus and
-// the key (the frame ignores keys until LayerChart has measured its container).
+// LayerChart's own container must not paint a dark frame around our card.
+// Wait for the bars, then retry focus and the key (the frame ignores keys until LayerChart measures its container).
 test("the chart tooltip has no dark frame around its card", async ({ page }) => {
   const panel = await openCharts(page);
   const frame = panel.getByRole("group", { name: /^Recebi e gastei\./ });

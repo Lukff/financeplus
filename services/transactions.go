@@ -7,18 +7,14 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// TransactionService reads and rewrites whole transactions, including multi-split ones, in the
-// open ledger.
 type TransactionService struct {
 	session *ledgers.Session
 }
 
-// NewTransactionService returns the service over a session.
 func NewTransactionService(session *ledgers.Session) *TransactionService {
 	return &TransactionService{session: session}
 }
 
-// SplitDetail is one split of a transaction.
 type SplitDetail struct {
 	ID          int64  `json:"id"`
 	AccountID   int64  `json:"accountId"`
@@ -38,7 +34,6 @@ type SplitDetail struct {
 	Tags []TagRef `json:"tags"`
 }
 
-// TransactionDetail is a full transaction.
 type TransactionDetail struct {
 	ID   int64  `json:"id"`
 	Date string `json:"date"`
@@ -68,7 +63,6 @@ type SplitInput struct {
 	TagIDs []int64 `json:"tagIds"`
 }
 
-// TransactionInput is a whole transaction as the details panel sends it.
 type TransactionInput struct {
 	Date string `json:"date"`
 	// Time is HH:MM or empty.
@@ -164,7 +158,6 @@ func (s *TransactionService) Update(id int64, in TransactionInput) error {
 	})
 }
 
-// Create records a new multi-split transaction and returns its id.
 func (s *TransactionService) Create(in TransactionInput) (int64, error) {
 	conn, err := s.session.DB()
 	if err != nil {

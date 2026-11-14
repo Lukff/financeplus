@@ -6,7 +6,6 @@ import (
 	"fmt"
 )
 
-// AccountSplitRow is a posted split of one account with what reconciliation needs.
 type AccountSplitRow struct {
 	SplitID        int64
 	TransactionID  int64

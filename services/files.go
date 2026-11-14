@@ -12,29 +12,26 @@ import (
 const MaxStatementFileSize = 20 << 20
 
 var (
-	// ErrFileTooLarge: the chosen file is bigger than MaxStatementFileSize (params size, max).
-	ErrFileTooLarge = errs.New("file_too_large")
-	// ErrFileUnreadable: the chosen file could not be read.
+	// ErrFileTooLarge fails when the chosen file exceeds MaxStatementFileSize. Params: size, max.
+	ErrFileTooLarge   = errs.New("file_too_large")
 	ErrFileUnreadable = errs.New("file_unreadable")
 )
 
-// PickFunc shows a native "open file" dialog and returns the chosen path, or "" when the user
-// cancelled. The Wails shell (main.go) supplies it, so this package stays free of Wails imports.
+// PickFunc shows a native "open file" dialog and returns "" when cancelled. Supplied by main.go so
+// this package stays free of Wails imports.
 type PickFunc func(title, filterName, filterPattern string) (string, error)
 
-// PickFolderFunc shows a native "choose folder" dialog and returns the chosen path, or "" when the
-// user cancelled. Supplied by the Wails shell like PickFunc.
+// PickFolderFunc shows a native "choose folder" dialog and returns "" when cancelled. Supplied by
+// main.go like PickFunc.
 type PickFolderFunc func(title string) (string, error)
 
-// FileService picks a file with the native dialog and hands its bytes to the frontend, which then
-// sends them to ImportService. Dropped files do not come through here: the webview gives the
-// frontend their bytes directly.
+// FileService reads picked files because dropped files already arrive as bytes in the webview,
+// whereas native picker paths must be read here before passing to ImportService.
 type FileService struct {
 	pick       PickFunc
 	pickFolder PickFolderFunc
 }
 
-// NewFileService returns the service over the shell's dialog.
 func NewFileService(pick PickFunc, pickFolder PickFolderFunc) *FileService {
 	return &FileService{pick: pick, pickFolder: pickFolder}
 }

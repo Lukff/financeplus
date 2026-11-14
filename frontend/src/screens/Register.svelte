@@ -63,15 +63,10 @@
 
   interface Props {
     accountId: number;
-    /** Open with this tag (and its descendants) filtered, e.g. from a link. */
     initialTagId?: number;
-    /** Open showing only the entries without tags, e.g. from the Home summary. */
     initialUntagged?: boolean;
-    /** Open showing only the entries of this payee, e.g. from a link. */
     initialPayeeId?: number;
-    /** Open showing only the entries created by this import batch, e.g. after an import. */
     initialBatchId?: number;
-    /** Open showing only the transactions of this installment plan. */
     initialPlanId?: number;
   }
 
@@ -82,7 +77,6 @@
   const PAGE = 100; // rows per List call (the service accepts 1..500)
   const count = new Intl.NumberFormat("pt-BR");
 
-  // Filters. The text is debounced so typing does not fire a query per key.
   let dateFrom = $state("");
   let dateTo = $state("");
   let text = $state("");
@@ -96,15 +90,10 @@
   /** Only an existing payee filters; a link carries just the id, so the name is looked up below. */
   let payeeFilter = $state.raw<PayeeSelection>(untrack(() => (initialPayeeId ? { id: initialPayeeId, name: "" } : null)));
 
-  /** Only the entries of one import batch; set by a link, cleared with the other filters. */
   let batchFilter = $state<number | null>(untrack(() => initialBatchId ?? null));
-
-  /** Only the transactions of one installment plan; set by a link, cleared with the other filters. */
   let planFilter = $state<number | null>(untrack(() => initialPlanId ?? null));
-
-  /** The forecast entries of the account, shown apart above the list (they never enter the balance). */
   let upcoming = $state<UpcomingEntry[]>([]);
-  /** Whether the list of forecasts is open; until the user chooses, a long one starts closed so it does not push the real entries off the screen. */
+  /** Whether the list of forecasts is open; null keeps long lists collapsed until the user toggles. */
   let upcomingChoice = $state<boolean | null>(null);
   const upcomingOpen = $derived(upcomingChoice ?? upcoming.length <= 3);
   let groupOpen = $state(false);
@@ -138,9 +127,7 @@
     JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUntagged, payeeFilter?.id ?? 0, reconcileFilter, batchFilter, planFilter]),
   );
 
-  // The windowed list: pages of PAGE rows are fetched when they come into view.
   let pages = $state.raw(new Map<number, RegisterEntry[]>());
-  /** The "Hora" column exists only while some loaded entry has a time (UX1-S4). */
   const hasTime = $derived([...pages.values()].some((rows) => rows.some((e) => e.time)));
   let total = $state(0);
   let loadedOnce = $state(false);
@@ -155,7 +142,6 @@
   const range = $derived(visibleRange(scrollTop, viewport, ROW, total));
   const indexes = $derived(Array.from({ length: range.end - range.start }, (_, k) => range.start + k));
 
-  /** The service query for the current filters. */
   function queryFor(limit: number, offset: number): RegisterQuery {
     return {
       accountId,
@@ -192,7 +178,6 @@
     }
   }
 
-  /** Fetches the pages that cover the rows on screen and are not loaded yet. */
   function ensure() {
     for (const page of pagesFor(range.start, range.end, PAGE)) {
       if (!pages.has(page)) loadPage(page, generation);
@@ -232,7 +217,6 @@
     });
   });
 
-  // Scrolling reveals rows whose page may not be loaded yet.
   $effect(() => {
     void range.start;
     void range.end;
@@ -294,7 +278,6 @@
     });
   });
 
-  /** After a reload without a filter change: forget selected rows that no longer exist. */
   async function pruneSelection() {
     if (selection.ids.size === 0) return;
     try {
@@ -344,7 +327,6 @@
     }
   }
 
-  /** Scrolls the row into the visible part of the list and moves focus to it. */
   async function focusRow(index: number) {
     if (!scroller) return;
     const top = index * ROW;
@@ -427,7 +409,7 @@
 
   function batchApplied() {
     selection = emptySelection;
-    quickEntry.saved++; // reloads this list and the balances
+    quickEntry.saved++;
   }
 
   const account = $derived(accountState.list.find((a) => a.id === accountId));
@@ -444,7 +426,7 @@
     return a ? displayName(a) : entry.counterpartName;
   }
 
-  /** What the reader sees for a line: a liability (card, loan) is shown from the debt's side (UX1-S1). */
+  /** What the reader sees for a line: a liability (card, loan) is shown from the debt's side. */
   const viewOf = (entry: RegisterEntry) => amountView(entry.amount, account, entry.multiple ? undefined : refOf(entry.counterpartId));
   const owes = $derived(balanceKind(account) === "owe");
 
@@ -496,7 +478,7 @@
     }
     toasts.push({ title: m.register_deleted(), tone: "success" });
     removeFromSelection([deleteTarget.transactionId]);
-    quickEntry.saved++; // reloads this list and the balances
+    quickEntry.saved++;
     return true;
   }
 
@@ -517,7 +499,6 @@
     return true;
   }
 
-  // Reconciliation: the state cell toggles Compensado; undoing a Conciliado asks first.
   let undoOpen = $state(false);
   let undoTarget = $state<RegisterEntry | null>(null);
   let reconcileOpen = $state(false);
@@ -603,9 +584,8 @@
 
   const unknownAccount = $derived(accountState.loaded && !account);
 
-  // Opening balance (M2-S14): the header action, and a quiet hint while the account has none.
   let openingOpen = $state(false);
-  /** Whether the account has an opening balance; null while unknown (the hint waits). */
+  /** null until checked so the hint stays hidden while loading. */
   let hasOpening = $state<boolean | null>(null);
   const adjustable = $derived(canAdjustOpening(account));
 

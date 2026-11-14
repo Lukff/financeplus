@@ -13,7 +13,6 @@
 
   interface Props {
     open: boolean;
-    /** Called after the rules were applied. */
     onapplied?: () => void;
   }
 

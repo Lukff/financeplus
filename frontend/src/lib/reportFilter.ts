@@ -1,6 +1,4 @@
-// Pure helpers of the report filters: period shortcuts, the URL query and the ReportService
-// filter. No Svelte here so they are cheap to unit test. Dates are calendar days (YYYY-MM-DD),
-// never touched by a time zone.
+// Dates are calendar days (YYYY-MM-DD), never touched by a time zone.
 
 export const REPORTS_PATH = "/relatorios";
 
@@ -40,12 +38,10 @@ export interface ServiceReportFilter {
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (y: number, m: number, d: number) => `${String(y).padStart(4, "0")}-${pad(m)}-${pad(d)}`;
 
-/** Days in a month (month 1-12), leap years included. */
 export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** Whether `value` is a real calendar day written YYYY-MM-DD. */
 export function isValidDate(value: string | null | undefined): value is string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
   if (!match) return false;
@@ -99,7 +95,6 @@ export function periodRange(period: ReportPeriod, today: string): { from: string
   }
 }
 
-/** The filter a report opens with: the last 12 months, nothing else. */
 export function defaultFilter(today: string): ReportFilterState {
   const range = periodRange(defaultReportPeriod, today)!;
   return { period: defaultReportPeriod, ...range, tagIds: [], accountIds: [], includeUntagged: false };
@@ -148,7 +143,6 @@ export function toQuery(tab: ReportTab, filter: ReportFilterState): string {
   return params.toString();
 }
 
-/** The hash path of the reports screen for a tab and a filter. */
 export function reportsPath(tab: ReportTab, filter: ReportFilterState): string {
   const query = toQuery(tab, filter);
   return query ? `${REPORTS_PATH}?${query}` : REPORTS_PATH;
@@ -179,7 +173,7 @@ export function parseReportPath(path: string, today: string): { tab: ReportTab; 
   const periodParam = params.get("periodo");
   let period = reportPeriods.find((p) => p === periodParam);
   if (period && netWorthOnlyPeriods.includes(period) && tab !== "patrimonio") period = undefined;
-  // The net worth tab used to have its own `meses` range; an old link maps onto the shared period.
+  // Legacy `meses` query param on patrimonio maps onto the shared period.
   if (!periodParam && tab === "patrimonio" && !params.has("de") && !params.has("ate")) {
     period = periodOfMeses(params.get("meses")) ?? period;
   }
@@ -195,12 +189,11 @@ export function parseReportPath(path: string, today: string): { tab: ReportTab; 
   return { tab, filter };
 }
 
-/** The period an old net worth `meses` value (6, 12, 24, todos) stands for; null for anything else. */
+/** Maps legacy net worth `meses` value (6, 12, 24, todos) to a period, or null. */
 export function periodOfMeses(value: string | null): ReportPeriod | null {
   return value === "6" ? "6-meses" : value === "12" ? "12-meses" : value === "24" ? "24-meses" : value === "todos" ? "tudo" : null;
 }
 
-/** Whether a tab filters by tags (the net worth tab does not). */
 export function tabUsesTags(tab: ReportTab): boolean {
   return tab !== "patrimonio";
 }

@@ -12,7 +12,6 @@
     accountId: number;
     closingDay: number;
     dueDay: number;
-    /** Called after the days were saved. */
     onsaved?: () => void;
   }
 

@@ -188,7 +188,7 @@ func TestRuleSetsThePayeeProposal(t *testing.T) {
 }
 
 // Tags given at import are written on the counterpart split and recorded on the line, so the undo
-// counts only tag changes made afterwards (the compatibility note from M2-S5/S6).
+// counts only tag changes made afterwards.
 func TestCommitWritesTagsAndUndoIgnoresThem(t *testing.T) {
 	l := newLedger(t)
 	transport := l.tag("Transporte")

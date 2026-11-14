@@ -1,6 +1,6 @@
 /**
- * A statement dropped on the window while another screen was open (UX1-S15, door 4): the overlay
- * keeps the file and the chosen account here, and the importer takes it from here once it opens.
+ * A statement dropped on the window while another screen was open: the overlay keeps the file and
+ * the chosen account here, and the importer takes it from here once it opens.
  */
 class PendingDrop {
   file = $state.raw<File | null>(null);

@@ -9,7 +9,6 @@ import (
 	"financeplus/internal/db"
 )
 
-// Upcoming item kinds.
 const (
 	HomeUpcomingForecast  = "forecast"
 	HomeUpcomingStatement = "statement"
@@ -18,7 +17,6 @@ const (
 // HomeUpcomingWindowDays is how far ahead the Home looks for bills.
 const HomeUpcomingWindowDays = 90
 
-// MaxHomeUpcoming caps the limit a caller may ask for.
 const MaxHomeUpcoming = 20
 
 // HomeUpcomingItem is a bill coming up: a scheduled forecast with a known amount or the due date of

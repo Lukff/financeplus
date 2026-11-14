@@ -63,7 +63,6 @@ func (m *Manager) AddLedger(ctx context.Context, id, src string, sync *SyncState
 	return entry, nil
 }
 
-// uniqueName returns name, or name with " (2)", " (3)"... when another ledger already has it.
 func uniqueName(entries []Entry, name string) string {
 	if !nameTaken(entries, name, "") {
 		return name
@@ -76,7 +75,6 @@ func uniqueName(entries []Entry, name string) string {
 	}
 }
 
-// renameInFile writes a new display name into a ledger file that is not open anywhere.
 func renameInFile(ctx context.Context, path, name string) error {
 	conn, err := db.Open(ctx, path)
 	if err != nil {

@@ -12,12 +12,10 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// addTo adds the ledger in folder to a machine that has no ledger yet.
 func addTo(m *machine, folder, passphrase string, remember bool) (ledgers.Entry, error) {
 	return AddFromFolder(context.Background(), m.session.Manager(), m.syncer.vault, time.Now, folder, passphrase, remember)
 }
 
-// assertNothingAdded checks that a refused add left nothing behind on the machine.
 func assertNothingAdded(t *testing.T, m *machine, id string) {
 	t.Helper()
 	if _, err := os.Stat(filepath.Join(m.dataDir, "ledgers", id+".db")); err == nil {

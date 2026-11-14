@@ -3,8 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import Menu from "./Menu.svelte";
 
-// Ported from e2e/row-menu.spec.ts (keyboard, focus return, press outside). The E2E spec keeps the real
-// mouse down/up on the popup edge (WebView2 crash regression).
+// Real mouse down/up on the popup edge (WebView2 crash regression) stays in E2E.
 function mount(onselect = vi.fn(), negativeFirst = false) {
   const change = { label: "Mudar só esta", onselect };
   const skip = { label: "Pular esta", onselect };
@@ -101,7 +100,6 @@ describe("Menu", () => {
     await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
-  // An extra to the E2E regression: a click on the separator, which cannot take focus.
   test("a press inside the open menu, even on the separator, does not close it", async () => {
     const { trigger } = mount();
     await trigger.click();

@@ -24,7 +24,6 @@ class ReportSetState {
     return list;
   }
 
-  /** Reloads the current tab after a change. */
   async refresh() {
     if (this.tab) await this.load(this.tab);
   }

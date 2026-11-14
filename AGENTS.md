@@ -129,6 +129,7 @@ docs/
   re-declared layout names, token-only values, every component in the catalog. Its baseline only goes
   down; never raise it to make a test pass. Windows start at 960 × 600 px: no media queries below that.
 - Code, identifiers, documentation, and commit messages in **English**.
+- **Comments:** keep only what the code cannot say — why a choice was made, a constraint or workaround, and the contract of an exported function or prop when its name and types are not enough. Never put story or task IDs, backlog history, or comments that repeat what the next line does in code.
 - Wails v3 is alpha: the version is **pinned** in `go.mod`. Upgrading is a deliberate task,
   never in the middle of a feature.
 

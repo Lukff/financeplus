@@ -9,8 +9,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// The synthetic anticipation statement, imported into a card that knows none of its plans: every
-// installment line offers a plan from its marker and no discount has a plan to join.
 func TestImportServiceOffersPlansFromMarkersAndCreatesThem(t *testing.T) {
 	ctx := context.Background()
 	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))

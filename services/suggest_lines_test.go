@@ -66,7 +66,6 @@ func TestSuggestLinesFollowsTheCurrentRuleSet(t *testing.T) {
 		t.Errorf("non-matching line: %+v", miss)
 	}
 
-	// Same answer as the one-line method for the same payee.
 	one, err := svc.SuggestLine(ImportSuggestRequest{AccountID: checking, Description: lines[0].Description, Amount: lines[0].Amount})
 	if err != nil || len(one.Rules.TagIDs) != len(hit.Rules.TagIDs) || one.Suggestion != hit.Suggestion {
 		t.Errorf("SuggestLine differs: %+v vs %+v (%v)", one, hit, err)

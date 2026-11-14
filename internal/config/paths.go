@@ -25,8 +25,7 @@ func DataDir() (string, error) {
 	return dir, nil
 }
 
-// dataBase picks the per-OS parent folder. The environment and home lookups are injected so the
-// choice is testable on any host.
+// The environment and home lookups are injected so the per-OS choice is testable on any host.
 func dataBase(goos string, getenv func(string) string, home func() (string, error)) (string, error) {
 	switch goos {
 	case "windows":

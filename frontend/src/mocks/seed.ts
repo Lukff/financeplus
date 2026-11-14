@@ -1,11 +1,7 @@
-// E2E test seed (T11). Mock bindings only: this file is reached from src/mocks/services.ts, which
-// the build aliases in just when VITE_MOCK_BINDINGS=1, so it never exists in the production bundle.
-//
-// A test sets `window.__mockSeed` (Playwright: `page.addInitScript`, see `seedLedger` in
-// frontend/e2e/helpers.ts) before the page loads. The first time a ledger is opened the mock
-// applies it through the same service methods the dialogs call, so the seed obeys the same rules
-// (balance, one tag per tree, name checks). Use it for the SETUP of a test; a test whose subject
-// is creating an account, a tag or an entry still goes through the dialogs.
+// E2E test seed (reached only when VITE_MOCK_BINDINGS=1). Tests set `window.__mockSeed` via
+// `page.addInitScript` (see `openLedger` in frontend/e2e/helpers.ts) before page load. Applied
+// once on first ledger open through the real service methods so domain rules still run. Use only
+// for test setup; tests covering account/tag/entry creation should still drive the dialogs.
 
 export interface SeedAccount {
   name: string;

@@ -14,7 +14,6 @@
   interface Props {
     open: boolean;
     batch: ImportBatchSummary;
-    /** Called after the batch was undone. */
     ondone: () => void;
   }
 

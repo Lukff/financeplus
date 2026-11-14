@@ -1,6 +1,5 @@
-// Package reports computes the figures behind the report screens. It is read-only (it never
-// writes and never touches meta.change_counter), knows nothing about Wails, and works on the
-// open ledger it is handed; the SQL lives in internal/db.
+// Package reports computes the figures behind the report screens. It is read-only (never writes
+// and never touches meta.change_counter); the SQL lives in internal/db.
 //
 // Shared semantics (the contract the screens rely on):
 //
@@ -34,7 +33,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of the reports.
 var (
 	// ErrRangeInvalid: From or To is not a YYYY-MM-DD date, or From is after To. Params: from, to.
 	ErrRangeInvalid = errs.New("report_range_invalid")
@@ -48,10 +46,8 @@ var (
 	ErrUnknownAccount = errs.New("report_filter_unknown_account")
 )
 
-// Kind says which side of the books a report adds up.
 type Kind string
 
-// The kinds.
 const (
 	KindExpense Kind = "expense"
 	KindIncome  Kind = "income"
@@ -79,7 +75,6 @@ func checkKind(k Kind) error {
 	return nil
 }
 
-// Validate checks the range and that every tag and account exists (accounts must be real).
 func (f Filter) Validate(ctx context.Context, q db.Querier) error {
 	if !validDate(f.From) || !validDate(f.To) || f.From > f.To {
 		return ErrRangeInvalid.With("from", f.From, "to", f.To)
@@ -126,7 +121,6 @@ func dedupe(ids []int64) []int64 {
 	return out
 }
 
-// MonthAmount is one calendar month of a report.
 type MonthAmount struct {
 	Month  string `json:"month"` // YYYY-MM
 	Amount int64  `json:"amount"`
@@ -141,7 +135,6 @@ type Monthly struct {
 	Count  int           `json:"count"`
 }
 
-// SpendingByMonth adds up the filter per calendar month.
 func SpendingByMonth(ctx context.Context, q db.Querier, f Filter, kind Kind) (Monthly, error) {
 	if err := checkKind(kind); err != nil {
 		return Monthly{}, err
@@ -167,7 +160,7 @@ func SpendingByMonth(ctx context.Context, q db.Querier, f Filter, kind Kind) (Mo
 	return out, nil
 }
 
-// monthsBetween lists YYYY-MM from the month of from through the month of to (both valid).
+// Precondition: from and to are valid YYYY-MM-DD dates.
 func monthsBetween(from, to string) []string {
 	d, _ := time.Parse(dateLayout, from[:8]+"01")
 	end, _ := time.Parse(dateLayout, to[:8]+"01")
@@ -219,8 +212,6 @@ type TagBreakdown struct {
 	Count    int      `json:"count"`
 }
 
-// SpendingByTag adds up the filter by tag at one level of the trees, with one grouped query for
-// the tags plus the totals.
 func SpendingByTag(ctx context.Context, q db.Querier, f Filter, kind Kind, g Grouping) (TagBreakdown, error) {
 	if err := checkKind(kind); err != nil {
 		return TagBreakdown{}, err

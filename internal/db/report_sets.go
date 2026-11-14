@@ -52,7 +52,7 @@ func ListReportFilterSets(ctx context.Context, q Querier, tab string) ([]ReportF
 	return out, nil
 }
 
-// GetReportFilterSet returns one set, or sql.ErrNoRows.
+// GetReportFilterSet returns sql.ErrNoRows when missing.
 func GetReportFilterSet(ctx context.Context, q Querier, id int64) (ReportFilterSet, error) {
 	var s ReportFilterSet
 	var def int
@@ -104,7 +104,6 @@ func InsertReportFilterSet(ctx context.Context, e Execer, s ReportFilterSet) (in
 	return id, ReplaceReportFilterSetMembers(ctx, e, id, s.TagIDs, s.AccountIDs)
 }
 
-// ReplaceReportFilterSetMembers makes tagIDs and accountIDs the only members of a set.
 func ReplaceReportFilterSetMembers(ctx context.Context, e Execer, setID int64, tagIDs, accountIDs []int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM report_filter_set_tags WHERE set_id = ?`, setID); err != nil {
 		return fmt.Errorf("clear report filter set tags: %w", err)
@@ -125,7 +124,7 @@ func ReplaceReportFilterSetMembers(ctx context.Context, e Execer, setID int64, t
 	return nil
 }
 
-// UpdateReportFilterSetPeriod sets the stored period ("" clears it) and touches updated_at.
+// UpdateReportFilterSetPeriod clears the stored period when "".
 func UpdateReportFilterSetPeriod(ctx context.Context, e Execer, id int64, period string) error {
 	var p any
 	if period != "" {
@@ -139,7 +138,6 @@ func UpdateReportFilterSetPeriod(ctx context.Context, e Execer, id int64, period
 	return nil
 }
 
-// RenameReportFilterSet changes the name of a set.
 func RenameReportFilterSet(ctx context.Context, e Execer, id int64, name string) error {
 	_, err := e.ExecContext(ctx,
 		`UPDATE report_filter_sets SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`, name, id)
@@ -149,7 +147,6 @@ func RenameReportFilterSet(ctx context.Context, e Execer, id int64, name string)
 	return nil
 }
 
-// ClearReportFilterSetDefault unmarks the default of a tab.
 func ClearReportFilterSetDefault(ctx context.Context, e Execer, tab string) error {
 	_, err := e.ExecContext(ctx, `UPDATE report_filter_sets SET is_default = 0 WHERE tab = ? AND is_default = 1`, tab)
 	if err != nil {
@@ -167,7 +164,7 @@ func MarkReportFilterSetDefault(ctx context.Context, e Execer, id int64) error {
 	return nil
 }
 
-// DeleteReportFilterSet removes a set; its members go with it.
+// DeleteReportFilterSet cascades to its member rows.
 func DeleteReportFilterSet(ctx context.Context, e Execer, id int64) error {
 	_, err := e.ExecContext(ctx, `DELETE FROM report_filter_sets WHERE id = ?`, id)
 	if err != nil {
@@ -176,14 +173,12 @@ func DeleteReportFilterSet(ctx context.Context, e Execer, id int64) error {
 	return nil
 }
 
-// CountReportFilterSetsOfTag is how many saved sets use a tag.
 func CountReportFilterSetsOfTag(ctx context.Context, q Querier, tagID int64) (int, error) {
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM report_filter_set_tags WHERE tag_id = ?`, tagID).Scan(&n)
 	return n, err
 }
 
-// CountReportFilterSetsOfAccount is how many saved sets use an account.
 func CountReportFilterSetsOfAccount(ctx context.Context, q Querier, accountID int64) (int, error) {
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM report_filter_set_accounts WHERE account_id = ?`, accountID).Scan(&n)

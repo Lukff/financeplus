@@ -1,7 +1,3 @@
-// An in-memory port of reports.CashFlow (internal/reports/cashflow.go): same JSON shape, same rules,
-// over the accounts, posted transactions, forecast entries and card statements the other mocks
-// keep. See the Go doc comment for the semantics; this only mirrors them.
-
 import { addDays, addMonths, statementOf, type CardCalendar } from "../lib/cards";
 import type { CashFlowCard, CashFlowEvent, CashFlowPayer, CashFlowPending, CashFlowResult, CashFlowStatement } from "../lib/cashFlow";
 import type { MockAccount, MockTx } from "./accounts";
@@ -55,7 +51,7 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
     const payers = new Map((payerList ?? []).map((p) => [p.cardAccountId, p.accountId]));
     for (const id of [...chosen, ...payers.values()]) if (byId.get(id)?.type !== "asset") fail("report_filter_unknown_account", { account_id: id });
 
-    // Balances: posted splits only, forecast entries never.
+    // Balances count posted splits only, never forecasts.
     const raw = new Map<number, number>();
     for (const tx of deps.posted()) for (const s of tx.splits) raw.set(s.accountId, (raw.get(s.accountId) ?? 0) + s.raw);
 
@@ -219,7 +215,7 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
     return Promise.resolve(structuredClone(result));
   }
 
-  // Like Wails, a failure is a rejected promise rather than a throw.
+  // Match Wails: failures reject the promise rather than throwing synchronously.
   return {
     CashFlow: (f: Filter, horizonMonths: number, payerList: CashFlowPayer[] | null | undefined) => {
       try {

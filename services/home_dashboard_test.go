@@ -30,7 +30,7 @@ func TestHomeServiceLayoutAndUpcoming(t *testing.T) {
 		t.Fatalf("default layout = %v, %v", def, err)
 	}
 	before, _ := session.ChangeCounter(ctx)
-	got, err := svc.SetLayout([]string{"upcoming", "bogus", "budget"}) // budget is retired: read as spending
+	got, err := svc.SetLayout([]string{"upcoming", "bogus", "budget"}) // "budget" maps to "spending"
 	if err != nil || !slices.Equal(got, []string{"upcoming", "spending"}) {
 		t.Fatalf("SetLayout = %v, %v", got, err)
 	}

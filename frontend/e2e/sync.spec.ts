@@ -32,7 +32,7 @@ async function setMock(page: Page, hook: Hook) {
   await page.evaluate((h) => (globalThis as unknown as { __mockSync: { set(h: unknown): void } }).__mockSync.set(h), hook);
 }
 
-/** The attention dot on the ledger avatar (the sync state lives in the ledger menu since the sidebar redesign). */
+/** The attention dot on the ledger avatar. */
 const chip = (page: Page) => page.getByTestId("ledger-dot");
 const ledgerButton = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: /^Livro / });
 
@@ -54,7 +54,6 @@ test("sync is off by default, has no dot and offers no Enviar", async ({ page })
   await expect(page.getByText(/Nada acontece até você apertar Receber ou Enviar/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(chip(page)).toHaveCount(0);
-  // Enviar is unavailable while sync is off.
   await expect(page.getByRole("button", { name: "Enviar", exact: true })).toHaveCount(0);
 });
 
@@ -211,7 +210,7 @@ test("Settings has an entry to the sync screen even while sync is off", async ({
   await expect(page.getByTestId("sync-off")).toBeVisible();
 });
 
-// ---------- M3-S2: sending ----------
+// ---------- sending ----------
 
 const PASS = "frase de teste 123";
 
@@ -301,7 +300,7 @@ test("a file that vanished from the folder is created again after a confirmation
   await expectState(page, "Sincronizado");
 });
 
-// ---------- M3-S3: receiving ----------
+// ---------- receiving ----------
 
 /** Configures sync and puts the page in "the folder has a version this computer has not received". */
 async function remoteChanged(page: Page, hook: Hook = {}) {
@@ -383,7 +382,7 @@ test("receiving with local changes is refused with the reason", async ({ page })
   await expect(dialog.getByRole("alert")).toContainText("Este computador tem alterações que ainda não foram enviadas. Envie primeiro.");
 });
 
-// ---------- M3-S4: both changed ----------
+// ---------- both changed ----------
 
 async function bothChanged(page: Page, hook: Hook = {}) {
   await openSyncScreen(page);
@@ -476,7 +475,7 @@ test("if the folder changed while deciding, both choices are refused and the scr
   await expectState(page, "Sincronizado");
 });
 
-// ---------- M3-S5: remembering and changing the frase-senha ----------
+// ---------- remembering and changing the frase-senha ----------
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 

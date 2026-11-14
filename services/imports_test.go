@@ -52,7 +52,6 @@ func TestImportServiceEndToEnd(t *testing.T) {
 		t.Fatalf("read: %v %+v", err, f)
 	}
 
-	// Wrong kind: refused with a code the frontend translates, accepted once confirmed.
 	_, err = svc.Plan(ImportRequest{Data: cardData, FileName: "cartao.ofx", AccountID: checking})
 	if p := ToPayload(err); p.Code != "import_account_kind_mismatch" || p.Params["statement_kind"] != "credit_card" {
 		t.Errorf("kind mismatch: %+v", p)
@@ -76,7 +75,6 @@ func TestImportServiceEndToEnd(t *testing.T) {
 		t.Fatalf("re-import: %v %+v", err, res)
 	}
 
-	// The card file: link the payment as a transfer.
 	creq := ImportRequest{Data: cardData, FileName: "cartao.ofx", AccountID: card}
 	plan, err = svc.Plan(creq)
 	if err != nil || plan.Counts.TransferPair != 1 {
@@ -97,8 +95,7 @@ func TestImportServiceEndToEnd(t *testing.T) {
 		t.Fatalf("card commit: %v %+v", err, res)
 	}
 
-	// The register can be narrowed to one batch: the card batch holds its 42 new lines (the linked
-	// payment belongs to the earlier batch) and the account batch its 22.
+	// The card batch holds 42 lines because the linked payment belongs to the earlier batch.
 	register := NewRegisterService(session)
 	for _, c := range []struct {
 		batch int64
@@ -117,8 +114,6 @@ func TestImportServiceEndToEnd(t *testing.T) {
 	}
 }
 
-// Payees through the service: the review proposes them, the commit applies the user's choices and
-// remembers an alias, the next review proposes from it, and the alias can be managed afterwards.
 func TestImportServicePayeesAndAliases(t *testing.T) {
 	ctx := context.Background()
 	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
@@ -163,7 +158,6 @@ func TestImportServicePayeesAndAliases(t *testing.T) {
 	if err != nil || len(aliases) == 0 || aliases[0].MatchType != "equals" || aliases[0].CreatedFromBatchID == 0 || aliases[0].PayeeName == "" {
 		t.Fatalf("aliases = %+v %v", aliases, err)
 	}
-	// The same file again: every line proposes from its alias.
 	again, err := svc.Plan(req)
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +168,6 @@ func TestImportServicePayeesAndAliases(t *testing.T) {
 		}
 	}
 
-	// Manage: change the match type, refuse a clash, delete without touching transactions.
 	a := aliases[0]
 	up, err := payees.UpdateAlias(a.ID, PayeeAliasInput{Pattern: a.Pattern, MatchType: "contains", PayeeID: a.PayeeID})
 	if err != nil || up.MatchType != "contains" {

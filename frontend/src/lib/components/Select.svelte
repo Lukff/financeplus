@@ -24,8 +24,6 @@
   const ungrouped = $derived(options.filter((o) => !o.group));
   const groups = $derived([...new Set(options.filter((o) => o.group).map((o) => o.group as string))]);
 
-  // A native <select>: keyboard, focus and screen readers for free. The design system's searchable
-  // combobox arrives with the first screen that needs search (M1-S5).
   function onchange(event: Event & { currentTarget: HTMLSelectElement }) {
     const chosen = options.find((o) => String(o.value) === event.currentTarget.value);
     if (chosen) value = chosen.value;

@@ -9,7 +9,7 @@ import { dropFile, goTo, openLedger, openRegister } from "./helpers";
 
 const invoice = readFileSync(new URL("../../testdata/importers/mercadopago/card-invoice.pdf", import.meta.url));
 
-// The minimum window and a large scaled one bracket the sizes in between (T11).
+// The minimum window and a large scaled one bracket the sizes in between.
 const SIZES = [
   { width: 960, height: 600, scale: 1 },
   { width: 1920, height: 1080, scale: 1.5 },

@@ -14,11 +14,9 @@ import (
 	"financeplus/internal/schedule/businessday"
 )
 
-// Domain errors of scheduled transactions (M4-S6).
 var (
-	// ErrScheduleNotFound: the schedule does not exist.
 	ErrScheduleNotFound = errs.New("schedule_not_found")
-	// ErrScheduleNameInvalid: the name is empty or too long. Params: max.
+	// Params: max.
 	ErrScheduleNameInvalid = errs.New("schedule_name_invalid")
 	// ErrScheduleAmountInvalid: a fixed or estimated amount that is not positive, or an amount given
 	// while it is "not defined yet".
@@ -27,7 +25,6 @@ var (
 	ErrForecastNotFound = errs.New("forecast_not_found")
 )
 
-// Amount states of a scheduled transaction.
 const (
 	AmountFixed     = "fixed"
 	AmountEstimated = "estimated"
@@ -85,7 +82,6 @@ func maxDate(a, b string) string {
 	return b
 }
 
-// checkedSchedule is a validated input ready to store.
 type checkedSchedule struct {
 	row     db.ScheduleRow
 	tagRows []int64
@@ -304,7 +300,6 @@ func loadSchedule(ctx context.Context, q db.Querier, id int64) (db.ScheduleRow, 
 	return s, err
 }
 
-// Scopes of an edit of a schedule.
 const (
 	// ScopeNext rewrites the occurrences from today on; earlier forecasts keep what they were.
 	ScopeNext = "next"

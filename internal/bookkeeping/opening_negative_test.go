@@ -49,7 +49,6 @@ func TestNegativeOpeningBalances(t *testing.T) {
 		t.Run(string(tt.kind), func(t *testing.T) {
 			f := newFixture(t)
 
-			// Creation with a negative amount.
 			acc := f.create(t, NewAccount{
 				Name: "Conta", Kind: tt.kind, OpeningBalance: Amt(-80000), OpeningDate: "2026-01-01",
 				OpeningDescription: "Saldo inicial", OpeningAccountName: "Saldos iniciais",

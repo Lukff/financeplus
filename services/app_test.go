@@ -6,7 +6,7 @@ func TestAppServiceQuitCallsTheShell(t *testing.T) {
 	quit := 0
 	s := NewAppService("1", func() { quit++ })
 	s.Quit()
-	NewAppService("1", nil).Quit() // no shell: nothing happens
+	NewAppService("1", nil).Quit()
 	if quit != 1 {
 		t.Errorf("quit called %d times", quit)
 	}

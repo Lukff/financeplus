@@ -60,7 +60,6 @@ func TestCardServiceStatementsEndToEnd(t *testing.T) {
 		t.Fatalf("rows: %+v %v", rows, err)
 	}
 
-	// A card without a cycle and an account that is not a card answer with stable codes.
 	bare, _ := accounts.Create(NewAccountInput{Name: "Sem ciclo", Kind: "credit_card"})
 	if _, err := cardsSvc.Statements(bare); ToPayload(err).Code != "card_cycle_missing" {
 		t.Fatalf("bare: %v", err)

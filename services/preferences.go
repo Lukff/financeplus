@@ -7,9 +7,8 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// PreferenceService exposes the personal preferences stored in the open ledger (theme, content
-// width, remembered choices). The ledger works as the person's profile, so they follow it to
-// every machine through sync.
+// PreferenceService stores per-ledger user preferences (theme, layout choices) in the ledger so
+// they travel with it across machines through sync.
 type PreferenceService struct {
 	session *ledgers.Session
 }
@@ -18,7 +17,7 @@ func NewPreferenceService(session *ledgers.Session) *PreferenceService {
 	return &PreferenceService{session: session}
 }
 
-// All returns every preference stored in the open ledger, by key. One never set is absent.
+// All returns stored preferences by key; unset keys are omitted.
 func (s *PreferenceService) All() (map[string]string, error) {
 	conn, err := s.session.DB()
 	if err != nil {

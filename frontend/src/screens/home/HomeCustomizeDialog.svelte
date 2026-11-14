@@ -1,6 +1,4 @@
 <script lang="ts">
-  // "Personalizar": turns the Home dashboard cards on and off and reorders them with up/down
-  // buttons (no drag and drop). The choice is saved in the ledger, so it travels with it.
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import { tick } from "svelte";
@@ -24,9 +22,7 @@
 
   interface Props {
     open: boolean;
-    /** The layout in force when the dialog opens. */
     layout: readonly string[];
-    /** Called with the layout Go stored. */
     onsaved?: (layout: string[]) => void;
   }
 

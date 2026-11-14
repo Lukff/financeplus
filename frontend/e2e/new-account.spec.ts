@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { accountRow, goTo, openLedger } from "./helpers";
 
-// UX1-S8: Nova conta asks three things (four for a card).
+// Nova conta asks three things (four for a card).
 
 test.beforeEach(async ({ page }) => {
   await openLedger(page);

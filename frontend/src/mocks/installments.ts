@@ -1,8 +1,3 @@
-// In-memory port of the installment rules (internal/bookkeeping/installments.go) for the mock
-// bindings: plans, installments as posted or forecast transactions, anticipation with a discount,
-// editing, cancelling, resizing, grouping and detaching. The ledger data lives in ./accounts; this
-// file only needs the hooks below.
-
 import { closing as cardClosing, period as cardPeriod, statementOf } from "../lib/cards";
 import { installmentDates, MAX_INSTALLMENTS, MIN_INSTALLMENTS, splitTotal } from "../lib/installments";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
@@ -22,9 +17,7 @@ interface Plan {
 export interface InstallmentDeps {
   ledgerId: () => string | null;
   accounts: () => MockAccount[];
-  /** Posted transactions of the open ledger. */
   posted: () => MockTx[];
-  /** Forecast transactions of the open ledger. */
   forecasts: () => MockTx[];
   newTxId: () => number;
   mkSplit: (accountId: number, raw: number, tagIds?: number[]) => MockSplit;
@@ -400,7 +393,7 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     },
   };
 
-  /** Import hooks (M4-S7): a plan started from the marker of a line the import just created. */
+  /** Plan started from the installment marker of a newly imported line. */
   function startFromLine(txId: number): number {
     return group({ transactionIds: [txId], count: 0, total: 0, createRemaining: true }, true);
   }

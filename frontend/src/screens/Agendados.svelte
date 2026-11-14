@@ -166,8 +166,6 @@
       {#if due.length === 0}
         <p class="fp-muted">{m.sched_due_empty()}</p>
       {:else}
-        <!-- Overdue entries grouped in one red block with their count, then "A seguir", the same as
-             the "Próximas contas" card on Início. -->
         {#if overdueDue.length > 0}
           <div class="overdue" data-testid="sched-overdue-block">
             <div class="overdue-head">

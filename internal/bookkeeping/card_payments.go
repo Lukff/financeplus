@@ -11,7 +11,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of statement payments (M4-S2).
 var (
 	// ErrStatementPaymentAccount: the account the payment leaves from is not an asset account.
 	ErrStatementPaymentAccount = errs.New("statement_payment_account_invalid")
@@ -23,7 +22,6 @@ var (
 	ErrPaymentNotLinked = errs.New("statement_payment_not_linked")
 )
 
-// PayStatementInput describes a payment of a card statement.
 type PayStatementInput struct {
 	CardID int64
 	// Month is the statement's closing month, YYYY-MM.
@@ -42,7 +40,6 @@ func checkStatementMonth(month string) error {
 	return nil
 }
 
-// cardAccount loads an account and requires it to be a credit card.
 func cardAccount(ctx context.Context, q db.Querier, id int64) (db.Account, error) {
 	acc, err := db.GetAccount(ctx, q, id)
 	if errors.Is(err, sql.ErrNoRows) {

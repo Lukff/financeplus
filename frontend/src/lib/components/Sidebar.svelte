@@ -16,11 +16,8 @@
     /** The open ledger: its name is always visible (full form) or in the avatar's title (rail). The ledger menu also carries its sync state. */
     ledger: { name: string };
     onswitch: () => void;
-    /** Opens the quick entry dialog (N). */
     onnew: () => void;
-    /** Collapses or expands the sidebar (same as Ctrl+B). */
     ontoggle: () => void;
-    /** Pending counts per item. */
     pending?: Partial<Record<RouteId, number>>;
   }
 
@@ -65,7 +62,6 @@
     {/each}
   </div>
 
-  <!-- The foot: the seldom-used destinations (Ctrl+5 and Ctrl+6 as well). The sync state lives in the ledger menu. -->
   <div class="items foot">
     {#each routes.filter((r) => r.foot) as route (route.id)}
       {@render item(route)}

@@ -78,8 +78,6 @@ func TestAskOnCloseFollowsTheLedgerAndTheSetting(t *testing.T) {
 	}
 }
 
-// TestCloseCycleBetweenTwoComputers is the daily routine: change, close with a send; on the other
-// computer receive, change, close with a send; back on the first, receive. Both end in step.
 func TestCloseCycleBetweenTwoComputers(t *testing.T) {
 	ctx := context.Background()
 	a, b, folderA, folderB := pair(t)

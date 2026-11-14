@@ -74,7 +74,7 @@
   </div>
 
   {#if backups === null}
-    <!-- loading -->
+    <!-- Intentionally blank while loading to avoid flashing the empty state. -->
   {:else if backups.length === 0}
     <p class="hint" data-testid="backups-empty">{m.backup_empty()}</p>
   {:else}

@@ -14,14 +14,12 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Errors of backups.
 var (
 	ErrBackupOtherLedger = errs.New("backup_other_ledger")
 	ErrBackupUnreadable  = errs.New("backup_unreadable")
 	ErrBackupNotFound    = errs.New("backup_not_found")
 )
 
-// BackupKinds are the kinds of backup the app writes, newest first in a listing within a kind.
 var BackupKinds = []string{
 	SnapshotBeforeUndo,
 	SnapshotBeforePull,
@@ -31,7 +29,6 @@ var BackupKinds = []string{
 	SnapshotBeforeMigrate,
 }
 
-// BackupInfo is one backup of a ledger as the list shows it.
 type BackupInfo struct {
 	// Name is the file name inside the ledger's backup folder; it identifies the backup.
 	Name string

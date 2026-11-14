@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { accountRow, goTo, openLedger, openRegister, clickRowAction } from "./helpers";
 
-// UX1-S6: small consistency fixes (Início metrics and button, the adjust-balance action, the picker).
+// Início metrics layout, Contas row density, and ledger picker spacing.
 
 test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, never one left alone at 960 px; Personalizar is secondary", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
@@ -41,9 +41,8 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
   await openRegister(page, "Nubank");
   await expect(page.getByRole("button", { name: "Ajustar saldo inicial" }).locator("svg.lucide-scale")).toHaveCount(1);
 
-  // Advanced mode (ui-fixes): every row stays on one line, the edit button included.
   await goTo(page, "Contas");
-  await page.getByTestId("accounts-view").click(); // view options live in "Exibir" (UX4-S5)
+  await page.getByTestId("accounts-view").click();
   await page.getByLabel("Modo avançado").check();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Patrimônio líquido")).toBeVisible();
@@ -74,7 +73,7 @@ test("the picker keeps delete in the row menu, centers the column and spaces its
   expect(Math.abs(top - bottom)).toBeLessThan(viewport.height * 0.45);
   expect(top).toBeGreaterThan(60);
 
-  // The ledger picker buttons do not touch each other (ui-fixes).
+  // The ledger picker buttons do not touch each other.
   const buttons = page.locator("main.picker .actions button");
   await expect(buttons).toHaveCount(2);
   const [a, b] = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));

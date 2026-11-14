@@ -12,7 +12,6 @@ import (
 // batchChunk bounds the ids in one IN (...) list, well under SQLite's variable limit.
 const batchChunk = 500
 
-// forChunks calls fn with consecutive slices of ids, each with its "?,?,?" placeholder list.
 func forChunks(ids []int64, fn func(marks string, args []any) error) error {
 	for start := 0; start < len(ids); start += batchChunk {
 		part := ids[start:min(start+batchChunk, len(ids))]
@@ -62,7 +61,6 @@ func ListTransactionHeaders(ctx context.Context, q Querier, ids []int64) (map[in
 	return out, err
 }
 
-// BatchSplit is a stored split with its account type and reconcile state, for batch edits.
 type BatchSplit struct {
 	ID             int64
 	TransactionID  int64
@@ -102,13 +100,11 @@ func ListBatchSplits(ctx context.Context, q Querier, txIDs []int64) ([]BatchSpli
 	return out, err
 }
 
-// BatchSplitTag is a tag on a split.
 type BatchSplitTag struct {
 	SplitID int64
 	TagID   int64
 }
 
-// ListBatchSplitTags returns the tags of every split of the given transactions.
 func ListBatchSplitTags(ctx context.Context, q Querier, txIDs []int64) ([]BatchSplitTag, error) {
 	var out []BatchSplitTag
 	err := forChunks(txIDs, func(marks string, args []any) error {
@@ -196,14 +192,13 @@ func NetAmounts(ctx context.Context, q Querier, accountID int64, txIDs []int64) 
 	return out, err
 }
 
-// RegisterAmount is the id and net raw amount of one register row.
 type RegisterAmount struct {
 	TransactionID int64
 	Amount        int64
 }
 
-// ListRegisterAmounts returns every row of the account's register matching the filter (not just
-// a page), newest first, with only the id and the net raw amount. It backs "select all filtered".
+// ListRegisterAmounts returns every row matching the filter (unpaged), newest first, with net raw
+// amounts.
 func ListRegisterAmounts(ctx context.Context, q Querier, accountID int64, f RegisterFilter) ([]RegisterAmount, error) {
 	where, args := registerWhere(f)
 	text := textfold.Fold(f.Text)

@@ -14,7 +14,7 @@
     muted?: boolean;
     /** Fixed tone when `account` is not given: "income" (green), "transfer" (muted) or "forecast" (an estimate, blue). */
     tone?: "income" | "transfer" | "forecast";
-    /** When set, `value` is a register amount in natural sign and is read for this account (liabilities flip, UX1-S1). */
+    /** When set, `value` is a register amount in natural sign and is read for this account (liabilities flip). */
     account?: { type: string };
     /** The account on the other side of the register line; picks the transfer style. */
     counterpart?: AccountRef;

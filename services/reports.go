@@ -8,15 +8,11 @@ import (
 	"financeplus/internal/reports"
 )
 
-// ReportService answers the report screens (spending by month, by tag, tag overlap) over the open
-// ledger. It is read-only and asks the session for the database on every call. Errors are domain
-// errors ({code, params}); see package reports for the semantics of every figure.
 type ReportService struct {
 	session *ledgers.Session
 	now     func() time.Time
 }
 
-// NewReportService returns the service over a session.
 func NewReportService(session *ledgers.Session) *ReportService {
 	return &ReportService{session: session, now: time.Now}
 }
@@ -56,7 +52,6 @@ func (s *ReportService) SpendingByTag(filter ReportFilter, kind string, parentID
 		reports.Grouping{ParentID: parentID})
 }
 
-// TagOverlap returns how much of kind falls under tagA, under tagB and under both.
 func (s *ReportService) TagOverlap(filter ReportFilter, kind string, tagA, tagB int64) (reports.Overlap, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -76,8 +71,7 @@ func (s *ReportService) NetWorth(filter ReportFilter) (reports.NetWorthSeries, e
 	return reports.NetWorth(context.Background(), conn, filter.core(), s.now().Format("2006-01-02"))
 }
 
-// SpendingByTagMonthly breaks kind down by the tags under parentID (0 = the top of the trees) and
-// by calendar month of the range: the series of a stacked chart for that level.
+// SpendingByTagMonthly groups kind by calendar month and tags under parentID (0 = top-level trees).
 func (s *ReportService) SpendingByTagMonthly(filter ReportFilter, kind string, parentID int64) (reports.TagMonthly, error) {
 	conn, err := s.session.DB()
 	if err != nil {

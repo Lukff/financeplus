@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// UX1-S14: Planejar and Organizar are two sidebar items with flat tabs; the old paths redirect.
-// UX1-S15: Importar left the sidebar: six destinations, Ctrl+1…6, the importer opens from Contas (see import-doors.spec.ts).
+// Planejar and Organizar use flat tabs; route aliases redirect; Importar opens from Contas (see import-doors.spec.ts).
 
 const hash = (page: import("@playwright/test").Page) => page.evaluate(() => window.location.hash);
 const open = (page: import("@playwright/test").Page, to: string) => page.evaluate((h) => (window.location.hash = h), to);
@@ -15,7 +14,7 @@ test("the sidebar has six destinations, with Organizar and Configurações at th
   const names = await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link").allInnerTexts();
   expect(names.map((n) => n.replace(/\s*\d+$/, "").trim())).toEqual(["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]);
 
-  // UX1-S18: the collapse control is a quiet icon-only button; its name and Ctrl+B live in the tooltip.
+  // The collapse button is icon-only; its label and Ctrl+B live in the tooltip.
   const toggle = page.getByRole("button", { name: "Recolher barra lateral" });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(toggle).toHaveText("");
@@ -69,7 +68,7 @@ test("Organizar has the tabs Tags, Favorecidos and Regras, each with its own add
   await expect(page.getByRole("tab", { name: "Favorecidos", selected: true })).toBeVisible();
 });
 
-test("an old path lands on its new tab (the path table is in routes.test.ts)", async ({ page }) => {
+test("route aliases redirect to their target tab", async ({ page }) => {
   await open(page, "/orcamentos?mes=2026-03");
   await expect.poll(() => hash(page)).toBe("#/planejar?aba=orcamento&mes=2026-03");
   await expect(page.getByTestId("budget-month")).toContainText(/março/i);
@@ -101,7 +100,7 @@ test("the shortcuts dialog lists the six screens and the importer's I", async ({
     await expect(dialog.getByText(`Ir para ${screen}`, { exact: true })).toBeVisible();
   }
 
-  // UX1-S16: one source of truth. The dialog lists the screens in the sidebar's order, keyed 1 to 6.
+  // The dialog lists the screens in the sidebar's order, keyed 1 to 6.
   const items = dialog.locator("li", { hasText: /^Ir para / });
   const names = (await items.allInnerTexts()).map((t) => t.split("\n")[0].replace(/^Ir para /, "").trim());
   const keys = await items.locator("kbd").allInnerTexts();

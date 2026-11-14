@@ -14,7 +14,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of the import pipeline.
 var (
 	// ErrAccountNotFound: the target account does not exist (param account_id).
 	ErrAccountNotFound = errs.New("import_account_not_found")
@@ -29,8 +28,7 @@ var (
 	ErrKindMismatch = errs.New("import_account_kind_mismatch")
 	// ErrUnsupportedCurrency: the statement is not in the ledger's currency (params currency, expected).
 	ErrUnsupportedCurrency = errs.New("import_unsupported_currency")
-	// ErrNoLines: the statement has no lines.
-	ErrNoLines = errs.New("import_no_lines")
+	ErrNoLines             = errs.New("import_no_lines")
 	// ErrInvalidLine: a line has an invalid date, time or amount (params line, field, value).
 	ErrInvalidLine = errs.New("import_invalid_line")
 	// ErrInvalidDecision: a decision names a line that does not exist or an action the line's
@@ -45,7 +43,6 @@ var (
 // with the same amount may be dated for the line to be a possible duplicate.
 const PossibleDuplicateDays = 3
 
-// LineStatus is how Plan classified a statement line.
 type LineStatus string
 
 const (
@@ -65,14 +62,11 @@ const (
 	StatusTransferPair LineStatus = "transfer_pair"
 )
 
-// Action is what Commit does with a line.
 type Action string
 
 const (
-	// ActionCreate creates a posted transaction for the line.
 	ActionCreate Action = "create"
-	// ActionSkip records the line without touching the ledger.
-	ActionSkip Action = "skip"
+	ActionSkip   Action = "skip"
 	// ActionLink turns the matched transaction of another account into a transfer (transfer pairs only).
 	ActionLink Action = "link"
 )
@@ -85,12 +79,10 @@ var allowed = map[LineStatus][]Action{
 	StatusTransferPair:      {ActionCreate, ActionLink, ActionSkip},
 }
 
-// AllowedActions returns the actions a decision may pick for a line of the given status.
 func AllowedActions(s LineStatus) []Action {
 	return append([]Action(nil), allowed[s]...)
 }
 
-// PlanInput is a parsed statement and where it goes.
 type PlanInput struct {
 	AccountID  int64
 	Statement  Statement
@@ -121,8 +113,8 @@ type PlannedLine struct {
 	// Rules is what the categorization rules give the line (tags proposed, the rules that set
 	// them). Like the payee, the tags are proposals: Commit writes only the tags it is given.
 	Rules categorize.Result
-	// Suggestion is the tag suggested for the line: the rules' first tag, else the history's
-	// (M2-S8), computed with the proposed payee. A proposal too; Commit records it on the line.
+	// Suggestion is the tag suggested for the line: the rules' first tag, else the history's,
+	// computed with the proposed payee. A proposal too; Commit records it on the line.
 	Suggestion categorize.Suggestion
 	// Forecast is the forecast of the account this line seems to be (a scheduled occurrence or an
 	// installment still to come); nil when none. Committing replaces the forecast only when the caller
@@ -951,7 +943,6 @@ func shiftDate(d string, days int) string {
 	return t.AddDate(0, 0, days).Format(dateLayout)
 }
 
-// daysBetween is the absolute number of days between two valid dates.
 func daysBetween(a, b string) int {
 	ta, _ := time.Parse(dateLayout, a)
 	tb, _ := time.Parse(dateLayout, b)
@@ -963,8 +954,8 @@ func daysBetween(a, b string) int {
 }
 
 // recordInvoiceDates stores the closing and due dates a card invoice states, so the card's
-// statement uses them instead of the dates its closing day computes (M4-S1). It only applies to a
-// credit card account and to a file that has an invoice summary.
+// statement uses them instead of the dates its closing day computes. It only applies to a credit
+// card account and to a file that has an invoice summary.
 func recordInvoiceDates(ctx context.Context, q db.DBTX, in PlanInput) error {
 	inv := in.Statement.Info.CardInvoice
 	if inv == nil || inv.ClosingDate == "" {

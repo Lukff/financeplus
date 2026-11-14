@@ -1,9 +1,5 @@
-// Pure helpers of the tag UI: color classes, tree flattening and the picker's search. No Svelte
-// and no bindings at runtime (types only), so they are cheap to unit test.
-
 import type { TagNode } from "$bindings";
 
-/** Tag color slots of the design system (tag-1 to tag-8). */
 export const COLOR_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 /** The chip class for an effective color slot; tags without one use the outlined "free" chip. */
@@ -11,18 +7,16 @@ export function chipClass(slot: number): string {
   return slot >= 1 && slot <= 8 ? `fp-chip--t${slot}` : "fp-chip--free";
 }
 
-/** The CSS color of a slot (the dot of a swatch), or the neutral tag color. */
 export function slotColor(slot: number): string {
   return slot >= 1 && slot <= 8 ? `var(--tag-${slot})` : "var(--tag-none)";
 }
 
-/** A tag in depth-first order with its depth in the group's tree. */
 export interface FlatTag {
   tag: TagNode;
   depth: number;
 }
 
-/** The tags of a group depth-first (children already come sorted by name). */
+/** Depth-first traversal (children come pre-sorted by name). */
 export function flattenTags(tags: readonly TagNode[] | null | undefined, depth = 0, out: FlatTag[] = []): FlatTag[] {
   for (const tag of tags ?? []) {
     out.push({ tag, depth });
@@ -31,12 +25,10 @@ export function flattenTags(tags: readonly TagNode[] | null | undefined, depth =
   return out;
 }
 
-/** Finds a tag anywhere in the trees. */
 export function findTag(tree: readonly TagNode[], id: number): TagNode | undefined {
   return flattenTags(tree).find((f) => f.tag.id === id)?.tag;
 }
 
-/** The ids of a tag and all its descendants. */
 export function subtreeIds(tag: TagNode): number[] {
   return flattenTags([tag]).map((f) => f.tag.id);
 }
@@ -65,7 +57,6 @@ export function highlight(text: string, query: string): { before: string; match:
   return { before: text.slice(0, at), match: text.slice(at, at + q.length), after: text.slice(at + q.length) };
 }
 
-/** One selectable line of the picker. */
 export interface PickerRow {
   tag: TagNode;
   depth: number;
@@ -104,13 +95,11 @@ export function treeConflict(tree: readonly TagNode[], selected: readonly number
   return flat.find((f) => f.tag.id !== id && f.tag.rootId === root && selected.includes(f.tag.id))?.tag;
 }
 
-/** The selection with `id` added, or unchanged when it is already there or conflicts by tree. */
 export function addToSelection(tree: readonly TagNode[], selected: readonly number[], id: number): number[] {
   if (selected.includes(id) || treeConflict(tree, selected, id)) return [...selected];
   return [...selected, id];
 }
 
-/** The selection with `id` taking the place of the tag of its tree that is already chosen, if any. */
 export function swapInSelection(tree: readonly TagNode[], selected: readonly number[], id: number): number[] {
   const other = treeConflict(tree, selected, id);
   return addToSelection(tree, other ? selected.filter((s) => s !== other.id) : selected, id);
@@ -127,8 +116,6 @@ export function firstTreeClash(tree: readonly TagNode[], ids: readonly number[])
   return undefined;
 }
 
-// ---------- creating a tag inside a tree, from the picker ----------
-
 /** The separator of a tag path as the core builds it ("Casa > Mercado"). */
 export const PATH_SEP = " > ";
 
@@ -140,7 +127,6 @@ export interface TypedPath {
   complete: boolean;
 }
 
-/** Splits the typed text on `>` or `›`. A text without a separator is a single name. */
 export function parseTypedPath(text: string): TypedPath {
   const names = text.split(/[>›]/u).map((n) => n.trim().replace(/\s+/g, " "));
   return { names, complete: names.length >= 2 && names.every((n) => n !== "") };
@@ -172,7 +158,6 @@ export interface PathPlan {
   existing: TagNode | undefined;
 }
 
-/** Walks `names` down the trees as far as they exist (ignoring case and accents). */
 export function planPath(tree: readonly TagNode[], names: readonly string[]): PathPlan {
   let parent: TagNode | undefined;
   for (let i = 0; i < names.length; i++) {
@@ -202,18 +187,15 @@ export function creationSwap(tree: readonly TagNode[], selected: readonly number
   return { old, moreSpecific: parent.path === old.path || parent.path.startsWith(old.path + PATH_SEP) };
 }
 
-/** The path the new tags will have. */
 export function newPath(parent: TagNode | undefined, names: readonly string[]): string {
   return [...(parent ? [parent.path] : []), ...names].join(PATH_SEP);
 }
 
-/** Where a tag sits in its tree: the root's id and the effective color slot. */
 export interface TagTreeInfo {
   rootId: number;
   slot: number;
 }
 
-/** A lookup from tag id to its tree (root id) and color slot; unknown ids give null. */
 export function treeInfoLookup(tree: readonly TagNode[] | null | undefined): (id: number) => TagTreeInfo | null {
   const map = new Map<number, TagTreeInfo>();
   const walk = (nodes: readonly TagNode[] | null | undefined, rootId: number | null) => {

@@ -8,7 +8,6 @@
     level?: 2 | 3;
     /** `id` of the heading, for the card's `aria-labelledby`. */
     titleId?: string;
-    /** One muted line under the title (the period, the month). */
     subtitle?: string;
     /** The end of the head: a total (an `Amount`) or actions ("Ver como tabela", "Expandir"). It never shrinks. */
     aside?: Snippet;

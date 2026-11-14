@@ -9,14 +9,12 @@ import (
 	"financeplus/internal/db"
 )
 
-// Statement states. A statement is open until its closing date has passed; payment (M4-S2) makes
-// it paid.
+// A statement is open until its closing date has passed.
 const (
 	StateOpen   = "open"
 	StateClosed = "closed"
 )
 
-// Payment states of a statement.
 const (
 	PaymentPartial = "partial"
 	PaymentPaid    = "paid"
@@ -131,7 +129,6 @@ func (c Calendar) build(ctx context.Context, q db.Querier, accountID int64, mont
 	return st, nil
 }
 
-// StatementFor builds one statement of a card by its closing month.
 func StatementFor(ctx context.Context, q db.Querier, accountID int64, month, today string) (Statement, error) {
 	c, err := LoadCalendar(ctx, q, accountID)
 	if err != nil {
@@ -144,8 +141,8 @@ func StatementFor(ctx context.Context, q db.Querier, accountID int64, month, tod
 	return c.build(ctx, q, accountID, month, today, paid)
 }
 
-// OpenStatement returns just the open statement of a card as of `today`, for places that do not
-// need the whole overview (the Home summary).
+// OpenStatement returns the open statement as of today, forced open even if a stated closing
+// date moved it earlier than today.
 func OpenStatement(ctx context.Context, q db.Querier, accountID int64, today string) (Statement, error) {
 	c, err := LoadCalendar(ctx, q, accountID)
 	if err != nil {
@@ -164,7 +161,6 @@ func OpenStatement(ctx context.Context, q db.Querier, accountID int64, today str
 	return st, err
 }
 
-// StatementsOverview returns a card's statements as of `today` (YYYY-MM-DD).
 func StatementsOverview(ctx context.Context, q db.Querier, accountID int64, today string) (Overview, error) {
 	c, err := LoadCalendar(ctx, q, accountID)
 	if err != nil {
@@ -323,8 +319,6 @@ func StatementsFromTo(ctx context.Context, q db.Querier, accountID int64, fromMo
 	return out, nil
 }
 
-// StatementMonthOf returns the closing month of the statement a date falls in, for a card whose
-// cycle is set.
 func StatementMonthOf(ctx context.Context, q db.Querier, accountID int64, date string) (string, error) {
 	c, err := LoadCalendar(ctx, q, accountID)
 	if err != nil {

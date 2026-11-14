@@ -20,7 +20,6 @@
     placeholder?: string;
     hint?: string;
     disabled?: boolean;
-    /** Called after the selection changed by the user. */
     onchange?: (value: PayeeSelection) => void;
   }
 

@@ -7,30 +7,25 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// PayeeService manages the payees (merchants and counterparties) of the open ledger.
 type PayeeService struct {
 	session *ledgers.Session
 }
 
-// NewPayeeService returns the service over a session.
 func NewPayeeService(session *ledgers.Session) *PayeeService {
 	return &PayeeService{session: session}
 }
 
-// Payee is a payee as shown on a register row, in the details panel and in pickers.
 type Payee struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
 
-// PayeeItem is a payee with the number of transactions that use it.
 type PayeeItem struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 	Uses int    `json:"uses"`
 }
 
-// MergeResult reports a merge.
 type MergeResult struct {
 	// Moved is the number of transactions that were re-pointed.
 	Moved int `json:"moved"`
@@ -53,7 +48,7 @@ func payeeRef(id *int64, name string) *bookkeeping.PayeeRef {
 	return &ref
 }
 
-// List returns every payee with its usage count, ordered by name.
+// List returns payees ordered by name.
 func (s *PayeeService) List() ([]PayeeItem, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -105,7 +100,6 @@ func (s *PayeeService) Create(name string) (PayeeItem, error) {
 	return payeeItem(p), nil
 }
 
-// Rename changes a payee's name.
 func (s *PayeeService) Rename(id int64, name string) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -123,7 +117,6 @@ func (s *PayeeService) Delete(id int64) error {
 	return bookkeeping.DeletePayee(context.Background(), conn, id)
 }
 
-// PayeeAlias is a text pattern that points imported lines at a payee.
 type PayeeAlias struct {
 	ID int64 `json:"id"`
 	// Pattern is stored normalized: lowercase, whitespace collapsed, no installment suffix.
@@ -136,7 +129,6 @@ type PayeeAlias struct {
 	CreatedFromBatchID int64 `json:"createdFromBatchId"`
 }
 
-// PayeeAliasInput is the editable part of an alias.
 type PayeeAliasInput struct {
 	Pattern   string `json:"pattern"`
 	MatchType string `json:"matchType"`
@@ -171,7 +163,7 @@ func (s *PayeeService) ListAliases() ([]PayeeAlias, error) {
 	return out, nil
 }
 
-// CreateAlias adds an alias. Fails with "payee_alias_pattern_empty", "payee_alias_pattern_too_long",
+// CreateAlias fails with "payee_alias_pattern_empty", "payee_alias_pattern_too_long",
 // "payee_alias_match_invalid", "payee_alias_exists" or "payee_not_found".
 func (s *PayeeService) CreateAlias(in PayeeAliasInput) (PayeeAlias, error) {
 	conn, err := s.session.DB()
@@ -185,7 +177,7 @@ func (s *PayeeService) CreateAlias(in PayeeAliasInput) (PayeeAlias, error) {
 	return aliasDTO(a), nil
 }
 
-// UpdateAlias changes an alias's pattern, match type and payee. Past transactions are not touched.
+// UpdateAlias does not modify past transactions.
 func (s *PayeeService) UpdateAlias(id int64, in PayeeAliasInput) (PayeeAlias, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -198,7 +190,7 @@ func (s *PayeeService) UpdateAlias(id int64, in PayeeAliasInput) (PayeeAlias, er
 	return aliasDTO(a), nil
 }
 
-// DeleteAlias removes an alias. Past transactions keep their payee.
+// DeleteAlias leaves past transactions' payees untouched.
 func (s *PayeeService) DeleteAlias(id int64) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -207,8 +199,7 @@ func (s *PayeeService) DeleteAlias(id int64) error {
 	return bookkeeping.DeleteAlias(context.Background(), conn, id)
 }
 
-// Merge re-points every transaction of payee fromId at payee intoId and deletes fromId. The
-// frontend asks for confirmation first.
+// Merge re-points every transaction from fromId to intoId and deletes fromId.
 func (s *PayeeService) Merge(fromId, intoId int64) (MergeResult, error) {
 	conn, err := s.session.DB()
 	if err != nil {

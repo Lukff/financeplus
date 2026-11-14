@@ -22,7 +22,6 @@ func parseDate(s string) (date, clock string, ok bool) {
 		}
 		s = s[:i]
 	}
-	// Fractional seconds.
 	if i := strings.IndexByte(s, '.'); i >= 0 {
 		frac := s[i+1:]
 		if frac == "" || !allDigits(frac) {

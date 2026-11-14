@@ -9,13 +9,11 @@ import (
 	"strings"
 )
 
-// MaxCount is the most installments a plan can have.
 const MaxCount = 48
 
-// Marker is an installment marker found in a description.
 type Marker struct {
-	No    int // the installment number, 1-based
-	Count int // how many installments the purchase has
+	No    int // 1-based
+	Count int
 	// Base is the description without the marker and the separators around it.
 	Base string
 }

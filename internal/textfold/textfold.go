@@ -64,7 +64,6 @@ func Fold(s string) string {
 	return b.String()
 }
 
-// Contains reports whether the folded haystack contains the folded needle.
 func Contains(haystack, needle string) bool {
 	return strings.Contains(Fold(haystack), Fold(needle))
 }

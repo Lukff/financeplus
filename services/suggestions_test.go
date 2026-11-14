@@ -29,7 +29,6 @@ func TestImportSuggestionsEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// History: the three tolls of the account sample imported with Transporte.
 	data := readSample(t, "nubank-account.ofx")
 	p, err := svc.Plan(ImportRequest{Data: data, FileName: "conta.ofx", AccountID: checking})
 	if err != nil {
@@ -51,7 +50,6 @@ func TestImportSuggestionsEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The same file into another account: the tolls come back as a high suggestion from the history.
 	p, err = svc.Plan(ImportRequest{Data: data, FileName: "conta.ofx", AccountID: savings})
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +68,6 @@ func TestImportSuggestionsEndToEnd(t *testing.T) {
 		t.Fatalf("tolls = %d", tolls)
 	}
 
-	// SuggestLine follows a payee change: with a payee rule, the rule comes first.
 	payee, err := NewPayeeService(session).Create("Concessionária")
 	if err != nil {
 		t.Fatal(err)

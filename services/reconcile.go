@@ -7,14 +7,12 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// ReconcileService reconciles an account against a statement and toggles the cleared mark of
-// register entries. The reconcile session is stateless: Start returns the candidates and the
-// client keeps the marked split ids until it calls Finish.
+// ReconcileService is stateless: Start returns candidates and the client tracks marked split IDs
+// until Finish.
 type ReconcileService struct {
 	session *ledgers.Session
 }
 
-// NewReconcileService returns the service over a session.
 func NewReconcileService(session *ledgers.Session) *ReconcileService {
 	return &ReconcileService{session: session}
 }
@@ -79,7 +77,6 @@ func (s *ReconcileService) Start(accountID int64, statementDate string, statemen
 	return out, nil
 }
 
-// ReconcileResult reports a finished reconciliation.
 type ReconcileResult struct {
 	Reconciled        int   `json:"reconciled"`
 	ReconciledBalance int64 `json:"reconciledBalance"`

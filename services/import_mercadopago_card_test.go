@@ -9,8 +9,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// The Mercado Pago card invoice PDF through the service: read with its invoice summary, refused
-// into a bank account, planned into the card, and an unreadable PDF reported with its code.
 func TestImportServiceMercadoPagoCardInvoice(t *testing.T) {
 	ctx := context.Background()
 	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
@@ -63,7 +61,6 @@ func TestImportServiceMercadoPagoCardInvoice(t *testing.T) {
 		t.Errorf("unreadable: %+v", p)
 	}
 
-	// Other statements carry no invoice summary.
 	acc, err := svc.Read(readSample(t, "nubank-account.ofx"), "conta.ofx")
 	if err != nil || acc.Statement.CardInvoice != nil {
 		t.Errorf("ofx: %v %+v", err, acc.Statement.CardInvoice)

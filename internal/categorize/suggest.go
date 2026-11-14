@@ -9,8 +9,8 @@ import (
 	"financeplus/internal/textfold"
 )
 
-// History suggestions (M2-S8, tags only since M2-S11). A line gets at most one suggested tag, the
-// single most likely one, from the first of these sources that has something to say:
+// History suggestions: a line gets at most one suggested tag, the single most likely one, from
+// the first of these sources that has something to say:
 //
 //  1. the rules (Evaluate): the first tag the rules give always wins, with high confidence;
 //  2. the payee: the tag the line's payee's transactions carry most often in the tagged history;
@@ -25,7 +25,6 @@ import (
 // A source that has evidence decides, even with low confidence: a lower source is never consulted
 // to overrule it. Everything is local and deterministic (no clock, no randomness, no map order).
 
-// SuggestionSource says where a suggested tag came from.
 type SuggestionSource string
 
 const (
@@ -45,7 +44,6 @@ const (
 	ConfidenceLow  Confidence = "low"
 )
 
-// Thresholds of the suggestions. They are the whole policy; tests pin each one.
 const (
 	// HighMinSupport is the number of transactions that must carry the tag for a high suggestion.
 	// One or two examples are only ever low.
@@ -92,7 +90,6 @@ type Suggestion struct {
 	Total   int
 }
 
-// Empty reports whether nothing is suggested.
 func (s Suggestion) Empty() bool { return s.TagID == 0 }
 
 // tally counts the transactions carrying one tag; last is the position of the newest one in the
@@ -103,7 +100,6 @@ type tally struct {
 	last  int
 }
 
-// tallies are the tags of a set of past transactions (entries of them in all).
 type tallies struct {
 	entries int
 	tags    []tally // sorted by tag

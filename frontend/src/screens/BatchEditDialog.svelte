@@ -24,13 +24,10 @@
     open: boolean;
     /** The register the selection is seen from (the "outra conta" is relative to it). */
     accountId: number;
-    /** The selected transactions. */
     ids: readonly number[];
     /** Names a transaction for a refusal ("20/10/2026 · Almoço"); may look it up. */
     describe: (id: number) => Promise<string>;
-    /** Called after the batch was applied. */
     onapplied: () => void;
-    /** Called when the user takes the offending rows out of the selection. */
     onexclude: (ids: number[]) => void;
   }
 
@@ -55,7 +52,6 @@
   }
   let refusal = $state<Refusal | null>(null);
 
-  // A fresh form every time the dialog opens.
   $effect(() => {
     if (!open) return;
     untrack(() => {
@@ -94,7 +90,6 @@
   const tagName = (id: number) => findTag(tagState.tree, id)?.path ?? String(id);
   const accountName = (id: number) => pathLabel(accountState.list, id);
 
-  /** What will change, one line per field the user filled. */
   const preview = $derived.by(() => {
     const f = current;
     const lines: string[] = [];

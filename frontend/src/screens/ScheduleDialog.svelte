@@ -32,9 +32,9 @@
 
   interface Props {
     open: boolean;
-    /** The schedule being edited; null creates a new one. */
+    /** Null creates a new schedule. */
     schedule: ScheduleView | null;
-    /** A suggestion to start from: the form comes filled in and saving links the past occurrences. */
+    /** Prefills the form and links past occurrences on save. */
     suggestion?: ScheduleSuggestionView | null;
     onsaved?: (info?: { linked: number }) => void;
   }
@@ -57,9 +57,7 @@
   let previewError = $state("");
   let error = $state("");
   let scopeAsk = $state(false);
-  /** The optional fields (tags, favorecido, start, end, months, weekend rule); a schedule that uses any of them opens it. */
   let moreOpen = $state(false);
-  /** The twelve month toggles show only after the click on "Todos os meses · escolher meses". */
   let monthsOpen = $state(false);
 
   function isoToday(): string {
@@ -167,7 +165,6 @@
     { value: "count", label: m.sched_form_end_count() },
   ];
 
-  /** "Internet · ~R$ 119,90 · todo mês, no dia 12": what the schedule is, kept in view while the options are closed. */
   const summary = $derived.by(() => {
     if (!name.trim() || !rule) return "";
     const parts = [name.trim()];
@@ -182,7 +179,6 @@
       : m.sched_form_months_some({ months: [...form.months].sort((a, b) => a - b).map((n) => monthName(n).slice(0, 3).toLowerCase()).join(", ") }),
   );
 
-  // The next dates follow the rule and the adjustment, a moment after the last change.
   $effect(() => {
     const r = rule;
     const a = adjust;
@@ -312,7 +308,6 @@
 
     <TextField label={m.sched_form_name()} placeholder={m.sched_form_name_placeholder()} bind:value={name} autocomplete="off" data-autofocus />
 
-    <!-- The kind of value sits on the label row of the amount, small: it is a detail of the amount, not a field of its own. -->
     <div class="value">
       <div class="kind fp-segment" role="group" aria-label={m.sched_form_amount_state()}>
         <button type="button" aria-label={m.sched_form_state_fixed()} aria-pressed={amountState === "fixed"} onclick={() => (amountState = "fixed")}>{m.sched_form_state_fixed_short()}</button>
@@ -332,7 +327,6 @@
       <Select label={m.entry_to()} options={toOptions} bind:value={toId} id="sched-to" />
     </div>
 
-    <!-- "Repete" is a sentence: the first select picks the mode, the rest of the line adapts to it. -->
     <div class="fp-field">
       <span class="fp-label">{m.sched_form_repeat()}</span>
       <div class="sent">

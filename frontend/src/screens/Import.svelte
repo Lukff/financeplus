@@ -27,16 +27,14 @@
     tabs.find((t) => t.query && new URLSearchParams(router.path.split("?")[1] ?? "").get("aba") === t.query)?.id ?? "import",
   );
 
-  // The count on the tab follows the ledger: on open, after any saved entry and whenever the list reloads.
   $effect(() => {
     void quickEntry.saved;
     reviewState.refresh().catch(() => {});
   });
 
   const batchId = $derived(batchIdFromPath(router.path));
-  // The account chosen by the door the user came through (an account's register, a dropped file).
   const preferredAccountId = $derived(tab === "import" ? importAccountFromPath(router.path) : 0);
-  // Back goes to the screen the importer was opened from (Contas when it was a link or a typed address).
+  // Fall back to /contas when opened directly without a distinct prior screen.
   const origin = $derived(router.origin.split("?")[0] === "/importar" ? "/contas" : router.origin);
   const originName = $derived(routeForPath(origin)?.label() ?? m.nav_accounts());
 
@@ -79,7 +77,6 @@
   </div>
   {#if tab === "review"}
     <div role="tabpanel" id="imp-panel-review" aria-labelledby="imp-tab-review">
-      <!-- Rules moved to Organizar (UX1-S14); the review is where one wants to reach them. -->
       <p class="rules-link fp-muted">
         {m.imp_rules_hint()} <a href="#/organizar?aba=regras">{m.imp_rules_link()}</a>
       </p>

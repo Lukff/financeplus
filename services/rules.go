@@ -9,13 +9,10 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// RuleService manages the categorization rules of the open ledger and applies them to the
-// untagged transactions.
 type RuleService struct {
 	session *ledgers.Session
 }
 
-// NewRuleService returns the service over a session.
 func NewRuleService(session *ledgers.Session) *RuleService {
 	return &RuleService{session: session}
 }
@@ -40,7 +37,6 @@ type RuleActions struct {
 	PayeeID int64   `json:"payeeId"`
 }
 
-// RuleInput is the editable part of a rule.
 type RuleInput struct {
 	Name       string         `json:"name"`
 	Enabled    bool           `json:"enabled"`
@@ -49,7 +45,6 @@ type RuleInput struct {
 	Actions    RuleActions    `json:"actions"`
 }
 
-// Rule is a rule as listed, in evaluation order.
 type Rule struct {
 	ID int64 `json:"id"`
 	// Position is the place in the list, from 0 (evaluated first).
@@ -68,7 +63,6 @@ type Rule struct {
 	Problems []string `json:"problems"`
 }
 
-// RuleMatch is an existing transaction a rule matches.
 type RuleMatch struct {
 	TransactionID int64  `json:"transactionId"`
 	Date          string `json:"date"`
@@ -84,7 +78,6 @@ type RulePreview struct {
 	Recent []RuleMatch `json:"recent"`
 }
 
-// RuleApplication is what applying the rules does to one untagged transaction.
 type RuleApplication struct {
 	RuleMatch
 	TagIDs []int64 `json:"tagIds"`
@@ -151,7 +144,7 @@ func (s *RuleService) find(id int64) (Rule, error) {
 	return Rule{}, bookkeeping.ErrRuleNotFound.With("rule_id", id)
 }
 
-// List returns every rule in evaluation order, with what is broken in each.
+// List returns rules in evaluation order.
 func (s *RuleService) List() ([]Rule, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -219,7 +212,6 @@ func (s *RuleService) Delete(id int64) error {
 	return bookkeeping.DeleteRule(context.Background(), conn, id)
 }
 
-// SetEnabled turns a rule on or off.
 func (s *RuleService) SetEnabled(id int64, enabled bool) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -259,8 +251,7 @@ func matchDTO(m bookkeeping.RuleMatch) RuleMatch {
 	return RuleMatch{TransactionID: m.TransactionID, Date: m.Date, Description: m.Description, Amount: m.Amount, AccountID: m.AccountID}
 }
 
-// PreviewApply says what running the enabled rules over the untagged transactions would
-// change, without writing anything.
+// PreviewApply computes what enabled rules would change on untagged transactions without writing.
 func (s *RuleService) PreviewApply() (RuleApplyPreview, error) {
 	conn, err := s.session.DB()
 	if err != nil {

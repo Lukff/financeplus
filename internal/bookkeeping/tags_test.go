@@ -39,7 +39,6 @@ func (e *entryFixture) integrity(t *testing.T) {
 	}
 }
 
-// expenseSplit returns the Expenses split of a transaction.
 func (e *entryFixture) expenseSplit(t *testing.T, txID int64) int64 {
 	t.Helper()
 	var id int64
@@ -51,7 +50,6 @@ func (e *entryFixture) expenseSplit(t *testing.T, txID int64) int64 {
 
 func isCode(err error, want error) bool { return err != nil && errors.Is(err, want) }
 
-// params returns the params of a domain error (nil when it is not one).
 func params(err error) map[string]any {
 	var de *errs.Error
 	if errors.As(err, &de) {
@@ -81,7 +79,7 @@ func TestColorSlotAssignment(t *testing.T) {
 		t.Errorf("10th slot = %d, want 2", got)
 	}
 
-	// A freed slot is reused before wrapping: delete T3 (unused), then the next is 3.
+	// A freed slot is reused before wrapping: delete the third tag (unused), then the next is 3.
 	if err := DeleteTag(context.Background(), e.conn, ids[2], false); err != nil {
 		t.Fatal(err)
 	}

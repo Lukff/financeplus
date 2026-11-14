@@ -21,7 +21,7 @@ export interface QuickEntryRequest {
 
 /**
  * Opens the quick entry dialog from anywhere: the N, G, R and T shortcuts, the sidebar button, the
- * Home buttons and, later, an account's register (which prefills its account).
+ * Home buttons and an account's register (which prefills its account).
  */
 class QuickEntryState {
   open = $state(false);

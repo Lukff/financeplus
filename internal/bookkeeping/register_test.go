@@ -347,7 +347,7 @@ func TestDeleteTransaction(t *testing.T) {
 }
 
 // The min/max filters compare the absolute amount, so on a liability (card, loan) they match what
-// the reader sees whatever the sign of a purchase or a payment (UX1-S1).
+// the reader sees regardless of purchase or payment sign.
 func TestRegisterAmountFilterOnLiabilityUsesAbsoluteAmount(t *testing.T) {
 	e := newEntryFixture(t)
 	ctx := context.Background()

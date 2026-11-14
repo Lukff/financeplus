@@ -1,4 +1,4 @@
-// UX2-S5: screens compose, components style. A file under screens/ must not hand-build an amount, a badge
+// Screens compose, components style. A file under screens/ must not hand-build an amount, a badge
 // or an account row with the Pomar classes; it uses Amount, Badge and ListRow/AccountRow instead.
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -58,9 +58,9 @@ describe("design guard: screens compose, components style", () => {
   });
 });
 
-// UX4-S1: freeze the layout debt. Per file, three numbers may only go down (the baseline in
+// Freeze the layout debt. Per file, three numbers may only go down (the baseline in
 // design-guard.baseline.json holds today's values and must equal the file, so an improvement lowers it):
-// - styleLines: lines of <style> in a screen (screens own layout CSS; that is the debt UX4 removes);
+// - styleLines: lines of <style> in a screen (screens own layout CSS);
 // - shared: re-declarations of the layout names every screen used to copy (.screen, .list, .center, .head,
 //   .actions, .form) in a screen's <style>;
 // - raw: declarations in screens and components whose color, background, font-size, font-weight,
@@ -122,7 +122,7 @@ function currentMetrics(): Record<string, Metrics> {
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-describe("design guard: layout debt only goes down (UX4-S1)", () => {
+describe("design guard: layout debt only goes down", () => {
   const current = currentMetrics();
   if (process.env.GUARD_WRITE) writeFileSync(baselinePath, JSON.stringify(current, null, 2) + "\n");
   const baseline: Record<string, Metrics> = JSON.parse(readFileSync(baselinePath, "utf8"));
@@ -137,7 +137,7 @@ describe("design guard: layout debt only goes down (UX4-S1)", () => {
     }
     expect(
       problems,
-      `use a component, a token (var(--…)) or a text-* type class instead of local CSS (docs/backlog.md, UX4):\n${problems.join("\n")}`,
+      `use a component, a token (var(--…)) or a text-* type class instead of local CSS (docs/backlog.md):\n${problems.join("\n")}`,
     ).toEqual([]);
   });
 
@@ -152,30 +152,30 @@ describe("design guard: layout debt only goes down (UX4-S1)", () => {
   });
 });
 
-// UX4-S1: DevComponents is the catalog. Every component in lib/components is shown there, except the ones
+// DevComponents is the catalog. Every component in lib/components is shown there, except the ones
 // below; the list only shrinks (an entry that is now shown fails the second test).
 const notInCatalog: Record<string, string> = {
-  "CardDaysFields.svelte": "not yet in the catalog (UX4 waves)",
-  "ForecastActions.svelte": "not yet in the catalog (UX4 waves)",
-  "InstallmentFields.svelte": "not yet in the catalog (UX4 waves)",
+  "CardDaysFields.svelte": "not yet in the catalog",
+  "ForecastActions.svelte": "not yet in the catalog",
+  "InstallmentFields.svelte": "not yet in the catalog",
   "LedgerMenu.svelte": "app shell: needs a session; seen in the sidebar",
-  "Menu.svelte": "not yet in the catalog (UX4 waves)",
-  "MoneyInput.svelte": "not yet in the catalog (UX4 waves)",
-  "OpeningDirection.svelte": "not yet in the catalog (UX4 waves)",
-  "PageTabs.svelte": "not yet in the catalog (UX4 waves)",
-  "PasswordField.svelte": "not yet in the catalog (UX4 waves)",
-  "PayeeField.svelte": "not yet in the catalog (UX4 waves)",
-  "ReportFilterBar.svelte": "not yet in the catalog (UX4 waves)",
-  "Select.svelte": "not yet in the catalog (UX4 waves)",
+  "Menu.svelte": "not yet in the catalog",
+  "MoneyInput.svelte": "not yet in the catalog",
+  "OpeningDirection.svelte": "not yet in the catalog",
+  "PageTabs.svelte": "not yet in the catalog",
+  "PasswordField.svelte": "not yet in the catalog",
+  "PayeeField.svelte": "not yet in the catalog",
+  "ReportFilterBar.svelte": "not yet in the catalog",
+  "Select.svelte": "not yet in the catalog",
   "ShortcutsDialog.svelte": "app shell: global shortcuts dialog",
   "Sidebar.svelte": "app shell: the sidebar itself",
-  "SidebarItem.svelte": "not yet in the catalog (UX4 waves)",
-  "TagChip.svelte": "not yet in the catalog (UX4 waves)",
-  "TagPicker.svelte": "not yet in the catalog (UX4 waves)",
+  "SidebarItem.svelte": "not yet in the catalog",
+  "TagChip.svelte": "not yet in the catalog",
+  "TagPicker.svelte": "not yet in the catalog",
   "ToastHost.svelte": "app shell: the toast layer",
 };
 
-describe("design guard: DevComponents is the catalog (UX4-S1)", () => {
+describe("design guard: DevComponents is the catalog", () => {
   const catalog = ["DevComponents.svelte", "DevCharts.svelte"]
     .map((f) => readFileSync(join(screensDir, f), "utf8"))
     .join("\n");

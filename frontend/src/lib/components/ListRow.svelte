@@ -54,8 +54,8 @@
   /* Pomar row actions ("Tabelas e densidade", Ações da linha): the row's actions, text button included
      ("Marcar como realizado"), appear on hover and on keyboard focus, never only on hover. At rest they
      take no room, so the amount sits at the row's edge; when they appear the amount moves left to make
-     room. The amount is not an action, so it gives way instead of being covered (decided with the user on
-     13/11/2026). max-width keeps them in the Tab order, so focusing one reveals them.
+     room because the amount is not an action, so it gives way instead of being covered.
+     max-width keeps them in the Tab order, so focusing one reveals them.
      The exception stays visible: a primary button ("Definir valor") marks a row that needs something,
      and its "⋯" alone follows the rule. Touch screens have no hover: everything is shown. */
   .end :global(.fp-iconbtn) {

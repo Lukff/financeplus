@@ -94,7 +94,7 @@ describe("URL query", () => {
     }
   });
 
-  it("writes the names the story fixed", () => {
+  it("writes the expected query parameter names", () => {
     const custom = { ...defaultFilter(today), period: "personalizado" as const, from: "2026-01-05", to: "2026-02-10", tagIds: [4, 9], accountIds: [2], includeUntagged: true };
     expect(toQuery("comparar", custom)).toBe("aba=comparar&periodo=personalizado&de=2026-01-05&ate=2026-02-10&tags=4%2C9&contas=2&sem-tags=1");
   });
@@ -141,7 +141,7 @@ describe("isFiltered and toServiceFilter", () => {
   });
 });
 
-describe("net worth periods (24 months, tudo) and the old meses parameter", () => {
+describe("net worth periods (24 months, tudo) and legacy meses parameter", () => {
   const day = "2026-10-28";
   it("24-meses and tudo are ranges ending this month", () => {
     expect(periodRange("24-meses", day)).toEqual({ from: "2024-11-01", to: "2026-10-31" });

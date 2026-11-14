@@ -46,7 +46,6 @@ func ListAccountRows(ctx context.Context, q Querier) ([]AccountRow, error) {
 	return out, rows.Err()
 }
 
-// NewAccountRow is an account to insert.
 type NewAccountRow struct {
 	ParentID    *int64
 	Name        string
@@ -58,7 +57,6 @@ type NewAccountRow struct {
 	DueDay     int
 }
 
-// InsertAccount inserts an account and returns its id.
 func InsertAccount(ctx context.Context, e Execer, a NewAccountRow) (int64, error) {
 	var subtype any
 	if a.Subtype != "" {
@@ -76,7 +74,6 @@ func InsertAccount(ctx context.Context, e Execer, a NewAccountRow) (int64, error
 
 const touched = `updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
 
-// SetAccountName renames an account.
 func SetAccountName(ctx context.Context, e Execer, id int64, name string) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET name = ?, `+touched+` WHERE id = ?`, name, id)
 	return wrapErr("rename account", err)
@@ -89,38 +86,34 @@ func nullDay(d int) any {
 	return d
 }
 
-// SetCardSettings sets the card cycle days; 0 clears one.
+// SetCardSettings clears either day when 0.
 func SetCardSettings(ctx context.Context, e Execer, id int64, closingDay, dueDay int) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET closing_day = ?, due_day = ?, `+touched+` WHERE id = ?`,
 		nullDay(closingDay), nullDay(dueDay), id)
 	return wrapErr("set card settings", err)
 }
 
-// SetAccountParent moves an account under another parent.
 func SetAccountParent(ctx context.Context, e Execer, id, parentID int64) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET parent_id = ?, `+touched+` WHERE id = ?`, parentID, id)
 	return wrapErr("move account", err)
 }
 
-// SetAccountHidden hides or shows an account.
 func SetAccountHidden(ctx context.Context, e Execer, id int64, v bool) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET hidden = ?, `+touched+` WHERE id = ?`, v, id)
 	return wrapErr("hide account", err)
 }
 
-// SetAccountPlaceholder marks or unmarks an account as a container that takes no splits.
 func SetAccountPlaceholder(ctx context.Context, e Execer, id int64, v bool) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET placeholder = ?, `+touched+` WHERE id = ?`, v, id)
 	return wrapErr("mark placeholder", err)
 }
 
-// SetAccountClosed closes or reopens an account.
 func SetAccountClosed(ctx context.Context, e Execer, id int64, v bool) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET closed = ?, `+touched+` WHERE id = ?`, v, id)
 	return wrapErr("close account", err)
 }
 
-// DeleteAccount deletes an account row. The foreign keys refuse it if splits or children exist.
+// DeleteAccount relies on foreign keys to refuse when splits or children exist.
 func DeleteAccount(ctx context.Context, e Execer, id int64) error {
 	_, err := e.ExecContext(ctx, `DELETE FROM accounts WHERE id = ?`, id)
 	return wrapErr("delete account", err)
@@ -146,12 +139,10 @@ func CountAccountSplits(ctx context.Context, q Querier, id int64) (int, error) {
 	return count(ctx, q, "count splits", `SELECT COUNT(*) FROM splits WHERE account_id = ?`, id)
 }
 
-// CountChildAccounts counts an account's children.
 func CountChildAccounts(ctx context.Context, q Querier, id int64) (int, error) {
 	return count(ctx, q, "count children", `SELECT COUNT(*) FROM accounts WHERE parent_id = ?`, id)
 }
 
-// CountOpenChildAccounts counts an account's children that are not closed.
 func CountOpenChildAccounts(ctx context.Context, q Querier, id int64) (int, error) {
 	return count(ctx, q, "count open children", `SELECT COUNT(*) FROM accounts WHERE parent_id = ? AND closed = 0`, id)
 }

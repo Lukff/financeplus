@@ -25,7 +25,7 @@ func withBalance(st importers.Statement, balance int64, date string) importers.S
 }
 
 // The review compares the statement balance with the account balance on the file's date; after
-// the opening balance is adjusted, the comparison uses the new value (M2-S3, M2-S14).
+// the opening balance is adjusted, the comparison uses the new value.
 func TestImportBalanceCheckFollowsTheOpeningBalance(t *testing.T) {
 	l := newLedger(t)
 	st := withBalance(bankStatement(

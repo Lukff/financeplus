@@ -9,13 +9,11 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// ReviewService serves the "A revisar" list (M2-S9, M2-S11): posted transactions with an
-// Income/Expenses split that has no tags, each with the tag suggested for it when there is one.
+// ReviewService lists posted transactions that have an untagged Income/Expenses split.
 type ReviewService struct {
 	session *ledgers.Session
 }
 
-// NewReviewService returns the service over a session.
 func NewReviewService(session *ledgers.Session) *ReviewService {
 	return &ReviewService{session: session}
 }
@@ -92,7 +90,6 @@ type ReviewPage struct {
 	Total   int           `json:"total"`
 }
 
-// List returns a page of the to-review list.
 func (s *ReviewService) List(q ReviewQuery) (ReviewPage, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -163,7 +160,6 @@ func (s *ReviewService) SelectAll(q ReviewQuery) ([]int64, error) {
 	return ids, err
 }
 
-// Count returns the number of transactions in the whole list (no filters).
 func (s *ReviewService) Count() (int, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -172,7 +168,7 @@ func (s *ReviewService) Count() (int, error) {
 	return bookkeeping.ReviewCount(context.Background(), conn)
 }
 
-// ReviewAssignment gives one transaction its tags (one or more, at most one per tree).
+// ReviewAssignment gives one transaction its tags (at most one per tree).
 type ReviewAssignment struct {
 	TransactionID int64   `json:"transactionId"`
 	TagIDs        []int64 `json:"tagIds"`
@@ -190,8 +186,7 @@ func (s *ReviewService) SetTags(transactionIDs []int64, tagIDs []int64) (int, er
 	return s.setTags(as)
 }
 
-// SetTagsEach gives each transaction its own tags (accepting several suggestions at once), in one
-// database transaction, with the same rules as SetTags.
+// SetTagsEach assigns per-transaction tags atomically with the same rules as SetTags.
 func (s *ReviewService) SetTagsEach(assignments []ReviewAssignment) (int, error) {
 	as := make([]bookkeeping.TagAssignment, len(assignments))
 	for i, a := range assignments {

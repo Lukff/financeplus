@@ -1,6 +1,4 @@
-// Pure helpers of the "Comparar tags" report: the tab's own URL state (the chosen tags), the shaping
-// of the service result into chart, table and overlap rows. No Svelte here so they are cheap to
-// unit test. Money is integer centavos.
+// Money is integer centavos.
 
 import { tagSlotColor, tagToneColor } from "./charts/chartColors";
 import type { ChartCategory, ChartSeries } from "./charts/chartData";
@@ -51,8 +49,6 @@ export function existingIds(ids: readonly number[], known: readonly { id: number
 /** Whether the selection is enough to compare. */
 export const canCompare = (ids: readonly number[]) => ids.length >= COMPARE_MIN && ids.length <= COMPARE_MAX;
 
-// --- shaping the service result ---------------------------------------------------------------
-
 /** reports.CompareSeries. */
 export interface CompareSeriesData {
   tagId: number;
@@ -83,7 +79,6 @@ export interface TagComparisonData {
 
 export const compareSeriesKey = (id: number) => `tag:${id}`;
 
-/** The tag id behind a chart series key. */
 export function compareIdOfKey(key: string): number | null {
   return key.startsWith("tag:") ? Number(key.slice(4)) || null : null;
 }
@@ -115,7 +110,6 @@ export interface CompareLabels {
 
 const nameOf = (s: { name: string; hidden: boolean }, labels: CompareLabels) => (s.hidden ? labels.hidden(s.name) : s.name);
 
-/** The grouped chart: months across, one series (and color) per chosen tag. */
 export function compareChart(
   data: TagComparisonData,
   labels: CompareLabels,
@@ -174,7 +168,6 @@ export function pairRows(data: TagComparisonData, labels: CompareLabels, ancesto
 /** Whether the selection has any pair sharing splits (decides the plain "nothing in common" line). */
 export const hasOverlap = (data: TagComparisonData) => data.pairs.some((p) => p.bothCount > 0);
 
-/** Whether tag `anc` is an ancestor of tag `id` in the flat tag list. */
 export function isAncestor(tags: readonly { id: number; parentId: number }[], anc: number, id: number): boolean {
   const byId = new Map(tags.map((t) => [t.id, t]));
   const seen = new Set<number>();

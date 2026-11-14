@@ -9,11 +9,11 @@ import (
 	"github.com/ledongthuc/pdf"
 )
 
-// This file is the only place that touches the PDF library (github.com/ledongthuc/pdf, chosen by
-// the M2-S13 spike, see docs/decisions/importers.md). It turns a PDF into rows of text: the glyphs
-// of each page are grouped by baseline and ordered left to right, so a movement whose columns
-// (Data | Movimentações | Valor em R$) are drawn as separate blocks still reads as one line
-// "DD/MM <description> R$ <value>", whatever order the blocks have in the content stream.
+// This file is the only place that touches the PDF library (github.com/ledongthuc/pdf). It turns a
+// PDF into rows of text: the glyphs of each page are grouped by baseline and ordered left to right,
+// so a movement whose columns (Data | Movimentações | Valor em R$) are drawn as separate blocks
+// still reads as one line "DD/MM <description> R$ <value>", whatever order the blocks have in the
+// content stream.
 
 // Reasons of ErrCardUnreadable.
 const (
@@ -28,7 +28,6 @@ type textRun struct {
 	S             string
 }
 
-// textRow is one rebuilt line of a page.
 type textRow struct {
 	Page int // 1-based
 	Row  int // 1-based, top to bottom within the page

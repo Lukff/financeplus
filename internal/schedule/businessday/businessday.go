@@ -15,17 +15,14 @@ var ErrAdjustInvalid = errs.New("rule_invalid")
 
 const layout = "2006-01-02"
 
-// Mode says what to do when a nominal date is not a business day.
 type Mode string
 
-// The adjustment modes of a scheduled transaction.
 const (
-	None     Mode = "none"     // keep the date
-	Previous Mode = "previous" // the business day before
-	Next     Mode = "next"     // the business day after
+	None     Mode = "none"
+	Previous Mode = "previous"
+	Next     Mode = "next"
 )
 
-// IsBusinessDay is true for a date that is not a Saturday or a Sunday.
 func IsBusinessDay(date string) bool {
 	t, err := time.Parse(layout, date)
 	if err != nil {

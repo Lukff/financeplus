@@ -6,7 +6,6 @@ import (
 	"fmt"
 )
 
-// InsertStatementPayment links a transaction to the statement (card and closing month) it pays.
 func InsertStatementPayment(ctx context.Context, e Execer, accountID int64, closingMonth string, transactionID int64) error {
 	_, err := e.ExecContext(ctx,
 		`INSERT INTO card_statement_payments (account_id, closing_month, transaction_id) VALUES (?, ?, ?)`,
@@ -14,7 +13,7 @@ func InsertStatementPayment(ctx context.Context, e Execer, accountID int64, clos
 	return wrapErr("insert statement payment", err)
 }
 
-// DeleteStatementPayment removes the link of a transaction; it reports whether there was one.
+// DeleteStatementPayment reports whether a link existed.
 func DeleteStatementPayment(ctx context.Context, e Execer, transactionID int64) (bool, error) {
 	res, err := e.ExecContext(ctx, `DELETE FROM card_statement_payments WHERE transaction_id = ?`, transactionID)
 	if err != nil {
@@ -42,7 +41,6 @@ type StatementPaid struct {
 	Count  int
 }
 
-// ListStatementPaid returns the paid amounts of a card's statements by closing month.
 func ListStatementPaid(ctx context.Context, q Querier, accountID int64) (map[string]StatementPaid, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT p.closing_month, COALESCE(SUM(s.amount), 0), COUNT(*)
@@ -69,7 +67,6 @@ func ListStatementPaid(ctx context.Context, q Querier, accountID int64) (map[str
 	return out, rows.Err()
 }
 
-// PaymentCandidate is a transfer into a card that could pay a statement.
 type PaymentCandidate struct {
 	TransactionID int64
 	Date          string
@@ -124,7 +121,6 @@ func IsCardPayment(ctx context.Context, q Querier, accountID, transactionID int6
 	return err == nil, amount, err
 }
 
-// LinkedPayment is a transaction linked to a statement.
 type LinkedPayment struct {
 	TransactionID int64
 	Date          string

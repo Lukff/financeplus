@@ -1,16 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ACCOUNT, goTo, openLedger, review, openFilters } from "./helpers";
 
-// The "A revisar" list (M2-S9) on the mock bindings. The account sample is imported into Nubank
-// with a few tags, then into Reserva, where the history pre-fills the tolls and only offers
-// Ana's tag (a single example, so a low suggestion that stays unresolved).
-
 const importButton = (page: Page) => page.getByRole("button", { name: /^Importar \d+ lançamentos?$/ });
 const importRows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
 const TOLL = "EXEMPLO PEDAGIO";
 const ANA = "ANA EXEMPLO COSTA";
 
-/** Sets the line's tags to one tag in the import review, creating it when asked. */
 async function pickTag(page: Page, row: Locator, category: string, opts: { create?: boolean } = {}) {
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
   await row.getByRole("button", { name: "Tags", exact: true }).click();
@@ -21,7 +16,7 @@ async function pickTag(page: Page, row: Locator, category: string, opts: { creat
   if (await done.isVisible()) await done.click();
 }
 
-/** Two imports of the same statement: Nubank with the tolls and Ana tagged, Reserva with nothing chosen. */
+/** Imports Nubank (tolls and Ana tagged) then Reserva (untagged) from the same statement. */
 async function setUp(page: Page) {
   await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Reserva" }] });
 
@@ -44,7 +39,6 @@ const headerCount = (page: Page) => page.getByTestId("review-count");
 
 test("Início links to the list, which shows what is left and accepts a suggestion with a rule offer", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }] });
-  // Nothing to review: the strip is not shown.
   await goTo(page, "Início");
   await expect(page.getByTestId("net-worth")).toBeVisible();
   await expect(page.getByTestId("home-queue-strip")).toHaveCount(0);
@@ -65,11 +59,10 @@ test("Início links to the list, which shows what is left and accepts a suggesti
   await expect(headerCount(page)).toHaveText("37 lançamentos para revisar");
   await expect(rows(page)).toHaveCount(37);
 
-  // Newest first.
   const dates = (await rows(page).locator("span.fp-tnum").allTextContents()).map((d) => d.split("/").reverse().join("-"));
   expect(dates).toEqual([...dates].sort().reverse());
 
-  // Ana's low suggestion from the import is offered next to the line; the rest have none.
+  // Ana's single example creates a low-confidence suggestion; the rest have none.
   const suggestions = page.getByTestId("suggestion");
   await expect(suggestions).toHaveCount(1);
   const ana = rows(page).filter({ has: suggestions });
@@ -77,7 +70,6 @@ test("Início links to the list, which shows what is left and accepts a suggesti
   await expect(suggestions).toContainText("Presentes");
   await expect(suggestions).toContainText("Sugerida quando o lançamento foi importado");
 
-  // Accepting it tags the line, takes it out of the list and offers a rule.
   await suggestions.getByRole("button", { name: /^Usar a tag sugerida Presentes/ }).click();
   await expect(page.getByText("1 lançamento com tags")).toBeVisible();
   await expect(headerCount(page)).toHaveText("36 lançamentos para revisar");
@@ -93,7 +85,6 @@ test("Início links to the list, which shows what is left and accepts a suggesti
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("rule-offer")).toHaveCount(0);
 
-  // The count on Início follows.
   await goTo(page, "Início");
   await expect(page.getByTestId("home-queue-strip")).toContainText("36 lançamentos estão esperando tags");
 });
@@ -120,7 +111,6 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
   await expect(page.getByTestId("rule-offer")).toHaveCount(0);
   await expect(similar).toHaveCount(before - 1);
 
-  // The line shows up tagged in the register of its account (one of the two imports).
   let found = 0;
   for (const name of ["Nubank", "Reserva"]) {
     await goTo(page, "Contas");
@@ -130,7 +120,6 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
   }
   expect(found).toBe(1);
 
-  // Several tags are added to one row of the review list at once.
   await goTo(page, "Importar");
   await page.getByRole("tab", { name: /^A revisar/ }).click();
   await expect(rows(page)).toHaveCount(36);
@@ -139,7 +128,7 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
   const description2 = (await target2.locator(".dtext").textContent()) ?? "";
   await target2.getByRole("button", { name: /^Adicionar tags a/ }).click();
   await target2.getByRole("button", { name: "Tags", exact: true }).click();
-  // "Transporte" and "Presentes" exist from the imports (separate trees); pick one, see the other still open.
+  // Separate trees combine cleanly in the open dropdown.
   await page.getByRole("option", { name: "Transporte", exact: true }).click();
   await page.getByRole("option", { name: "Presentes", exact: true }).click();
   await expect(target2.locator(".fp-chip", { hasText: "Transporte" })).toBeVisible();
@@ -150,7 +139,6 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
   await expect(headerCount(page)).toHaveText("35 lançamentos para revisar");
   await page.getByTestId("rule-offer").getByRole("button", { name: "Agora não" }).click();
 
-  // Both tags landed on the transaction.
   let found2 = 0;
   for (const name of ["Nubank", "Reserva"]) {
     await goTo(page, "Contas");
@@ -194,13 +182,11 @@ test("filters by account, import and period; batch actions use the suggestions a
   await page.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(headerCount(page)).toHaveText("37 lançamentos para revisar");
 
-  // By period: a window before every line shows nothing.
   await page.getByLabel("Até", { exact: true }).fill("2000-01-01");
   await expect(page.getByText("Nenhum lançamento com esses filtros")).toBeVisible();
   await page.getByRole("button", { name: "Limpar filtros" }).first().click();
   await expect(rows(page)).toHaveCount(37);
 
-  // Batch: select everything (Ctrl+A), use the one suggestion there is, then give two lines tags.
   await rows(page).first().focus();
   await page.keyboard.press("Control+a");
   await expect(page.getByTestId("batch-count")).toHaveText("37 lançamentos selecionados");

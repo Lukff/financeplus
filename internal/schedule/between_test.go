@@ -8,7 +8,7 @@ import (
 	"financeplus/internal/schedule"
 )
 
-// Weekdays are numbered 1 = Sunday ... 7 = Saturday, as in finances-core ("(3)" is Tuesday).
+// Weekdays are numbered 1 = Sunday ... 7 = Saturday ("(3)" is Tuesday).
 
 func mustRule(t *testing.T, text, anchor string) schedule.Rule {
 	t.Helper()
@@ -31,8 +31,7 @@ func addDays(t *testing.T, date string, n int) string {
 	return d.AddDate(0, 0, n).Format("2006-01-02")
 }
 
-// The finances-core scheduler catalog, ported case by case. Cases that used "today" there use a
-// fixed date here. Dates are strictly after `after` and up to `through` (inclusive).
+// Scheduler test catalog. Dates are strictly after `after` and up to `through` (inclusive).
 func TestBetweenCatalog(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -113,7 +112,6 @@ func TestBetweenCatalog(t *testing.T) {
 			[]string{"2022-11-02", "2023-02-02", "2023-05-02"}},
 		{"every second and last day, every 3 months, referencing 2022-08-01", "2,-1 /3", "2022-08-01", "2022-08-10", "2023-08-05", []string{
 			"2022-08-31", "2022-11-02", "2022-11-30", "2023-02-02", "2023-02-28", "2023-05-02", "2023-05-31", "2023-08-02"}},
-		// the cases that were todo in finances-core, now specified (values checked by hand)
 		{"every Sunday of a month every 5 months", "(1) /5", "2026-01-15", "2026-10-31", "2027-04-30", []string{
 			"2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29",
 			"2027-04-04", "2027-04-11", "2027-04-18", "2027-04-25"}},
@@ -190,8 +188,8 @@ func TestBetweenCounts(t *testing.T) {
 }
 
 func TestEveryDayOfAMonthEveryThreeMonths(t *testing.T) {
-	// Was "todo" in finances-core: every day of the grid months Feb, May, Aug, Nov. The reference
-	// month counts as part of the grid; the period starts after the end of February.
+	// Every day of the grid months Feb, May, Aug, Nov: the reference month counts as part of the
+	// grid, and the period starts after the end of February.
 	r := mustRule(t, "* /3", "2026-02-01")
 	got, err := r.Between("2026-02-28", "2026-11-05")
 	if err != nil {

@@ -1,7 +1,3 @@
-// A small in-memory port of the tagging rules: the evaluation (internal/categorize), the
-// rule rules and the apply-to-untagged pass (internal/bookkeeping/rules.go) and RuleService
-// (services/rules.go), enough to run the rules tab and the import review in a plain browser.
-
 import { foldName } from "../lib/payees";
 import { cleanDescription } from "./payeeCleaning";
 
@@ -64,12 +60,11 @@ export interface RuleCandidate {
   split: { tagIds: number[] };
 }
 
-/** What the rule rules need from the mock ledger. */
 export interface RuleHost {
   tag(id: number): TagFact | undefined;
   payeeName(id: number): string | undefined;
   accountType(id: number): string | undefined;
-  /** Every candidate transaction, newest first. */
+  /** Newest first. */
   candidates(): RuleCandidate[];
   setPayee(txId: number, payeeId: number): void;
 }

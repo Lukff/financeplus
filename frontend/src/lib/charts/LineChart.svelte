@@ -1,6 +1,4 @@
 <script lang="ts">
-  // Amounts over time: one or more lines, optionally filled below, optionally stepped (a balance
-  // that holds until the next movement) and with a horizontal threshold line.
   import { AreaChart, LineChart as LayerLineChart } from "layerchart";
   import { m } from "$lib/paraglide/messages";
   import { formatBRL } from "$lib/format";
@@ -13,13 +11,11 @@
     /** The points on the x axis (months, dates) with the value of each series, in centavos. */
     categories: ChartCategory[];
     series: ChartSeries[];
-    /** Fill under each line. */
     area?: boolean;
     /** Hold each value until the next point instead of sloping between them. */
     step?: boolean;
     /** A horizontal reference line, in centavos, with its text label. */
     threshold?: { value: number; label: string };
-    /** Called when a point is clicked or the focused point gets Enter or Space. */
     onselect?: (selection: ChartSelection) => void;
     format?: (centavos: number) => string;
     ariaLabel: string;

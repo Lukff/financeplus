@@ -354,7 +354,6 @@ func TestHistoryAccountSet(t *testing.T) {
 	}
 }
 
-// bulkLedger writes n posted expenses over 24 months straight into the tables in one transaction.
 func bulkLedger(t *testing.T, f *fixture, n int, tags []int64) {
 	t.Helper()
 	ctx := context.Background()

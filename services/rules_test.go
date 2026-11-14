@@ -56,7 +56,6 @@ func TestRuleServiceEndToEnd(t *testing.T) {
 		t.Fatalf("list: %+v", all)
 	}
 
-	// The review shows the proposal with the rule's name; the commit writes the confirmed tags.
 	data := readSample(t, "nubank-account.ofx")
 	req := ImportRequest{Data: data, FileName: "conta.ofx", AccountID: checking}
 	plan, err := imports.Plan(req)

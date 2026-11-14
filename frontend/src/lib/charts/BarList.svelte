@@ -1,7 +1,5 @@
 <script lang="ts">
-  // Horizontal ranked bars: label, value and share of the total, longest first. Plain HTML, so
-  // every row is a real button (Tab, plus the arrow keys to move between rows) and screen readers
-  // get the same words the eye gets.
+  // Plain HTML (not SVG) so each row is a real button and screen readers match sight.
   import { m } from "$lib/paraglide/messages";
   import { formatBRL } from "$lib/format";
   import { tagColor } from "./chartColors";

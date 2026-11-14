@@ -18,22 +18,18 @@ const MetaHomeLayout = "home_layout"
 // MaxHomeLayoutIDs caps how many ids a SetHomeLayout call may carry; more is refused as invalid.
 const MaxHomeLayoutIDs = 32
 
-// ErrHomeLayoutInvalid: the layout sent is not a usable list of card ids.
 var ErrHomeLayoutInvalid = errs.New("home_layout_invalid")
 
-// HomeCards are the dashboard cards the user can turn on, off and reorder, in the default order.
-// The fixed blocks of the Home are not part of the layout. "spending" is the one "Gastos do mês"
-// card with the limits (UX3-S4), which replaced the old "budget" card.
+// HomeCards are the dashboard cards the user can turn on, off and reorder, in default order.
+// The fixed blocks of the Home are not part of the layout.
 var HomeCards = []string{"spending", "networth", "upcoming", "cashflow"}
 
-// retiredHomeCards maps ids of cards that were merged into another one: a stored layout with the
-// old id gets the new card in the first of their places.
+// retiredHomeCards maps legacy card ids to their current replacement so older stored layouts
+// keep the replacement card at the original position.
 var retiredHomeCards = map[string]string{"budget": "spending"}
 
-// DefaultHomeLayout is what the Home shows when no layout was stored: every card, default order.
 func DefaultHomeLayout() []string { return slices.Clone(HomeCards) }
 
-// storedHomeLayout is the JSON kept in meta: the visible cards, in order.
 type storedHomeLayout struct {
 	Cards []string `json:"cards"`
 }

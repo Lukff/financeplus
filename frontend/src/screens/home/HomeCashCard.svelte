@@ -1,6 +1,4 @@
 <script lang="ts">
-  // "Caixa" on the Home: only a warning, and only when the projected balance of the cash accounts
-  // goes below zero in the next 3 months (the Caixa report, default accounts). No card otherwise.
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { ReportService } from "$bindings";
   import { CardLoader } from "$lib/cardLoader.svelte";

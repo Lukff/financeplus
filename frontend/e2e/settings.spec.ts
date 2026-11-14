@@ -17,11 +17,9 @@ test("the theme setting overrides and then follows the system", async ({ page })
   await expect(group.getByRole("button", { name: "Escuro" })).toHaveAttribute("aria-pressed", "true");
   expect(await theme(page)).toBe("dark");
 
-  // An explicit choice ignores the OS changing underneath it.
   await page.emulateMedia({ colorScheme: "light" });
   expect(await theme(page)).toBe("dark");
 
-  // The choice survives a reload.
   await page.reload();
   await expect.poll(() => theme(page)).toBe("dark");
 
@@ -30,7 +28,6 @@ test("the theme setting overrides and then follows the system", async ({ page })
   await page.getByRole("group", { name: "Tema" }).getByRole("button", { name: "Claro" }).click();
   expect(await theme(page)).toBe("light");
 
-  // "Sistema" follows the OS live.
   await page.getByRole("group", { name: "Tema" }).getByRole("button", { name: "Sistema" }).click();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => theme(page)).toBe("dark");

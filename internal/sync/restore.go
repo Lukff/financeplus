@@ -104,7 +104,6 @@ func (s *Syncer) Restore(ctx context.Context, name, passphrase string) (ReceiveR
 	return res, nil
 }
 
-// backupInfoOf reads kind and extension from a backup file name.
 func backupInfoOf(name string) (ledgers.BackupInfo, bool) {
 	for _, ext := range []string{".fpl.age", ".db"} {
 		if len(name) > len(ext) && name[len(name)-len(ext):] == ext {
@@ -114,7 +113,6 @@ func backupInfoOf(name string) (ledgers.BackupInfo, bool) {
 	return ledgers.BackupInfo{}, false
 }
 
-// setChangeCounter writes meta.change_counter in a ledger file (a copy in the tmp folder).
 func setChangeCounter(ctx context.Context, path string, n int64) error {
 	conn, err := db.Open(ctx, path)
 	if err != nil {

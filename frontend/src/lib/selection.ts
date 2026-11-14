@@ -1,6 +1,3 @@
-// Pure helpers of the register's multi-selection: which ids are selected, ranges by position in
-// the (windowed) list and the live total. No Svelte and no bindings, so they are cheap to unit test.
-
 /** The selected transaction ids and the list position the last click anchors a range on. */
 export interface SelectionState {
   ids: ReadonlySet<number>;
@@ -21,7 +18,7 @@ export function modsOf(event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey
   return { shift: event.shiftKey, toggle: event.ctrlKey || event.metaKey };
 }
 
-/** The ids at positions a..b inclusive, in either order, clamped to the list. */
+/** Inclusive, in either direction, clamped to the list. */
 export function rangeIds(ordered: readonly number[], a: number, b: number): number[] {
   if (ordered.length === 0) return [];
   const from = Math.max(0, Math.min(a, b));
@@ -29,7 +26,6 @@ export function rangeIds(ordered: readonly number[], a: number, b: number): numb
   return ordered.slice(from, to + 1);
 }
 
-/** A copy of the set with `id` added when absent and removed when present. */
 export function toggled(ids: ReadonlySet<number>, id: number): Set<number> {
   const next = new Set(ids);
   if (!next.delete(id)) next.add(id);
@@ -56,12 +52,10 @@ export function clickSelection(
   return { ids: toggled(state.ids, id), anchor: index };
 }
 
-/** Selects the whole filtered list. */
 export function selectAll(ordered: readonly number[]): SelectionState {
   return { ids: new Set(ordered), anchor: ordered.length ? 0 : null };
 }
 
-/** Moves a position by `delta` and keeps it inside the list. */
 export function clampIndex(index: number, delta: number, total: number): number {
   if (total <= 0) return 0;
   return Math.min(total - 1, Math.max(0, index + delta));

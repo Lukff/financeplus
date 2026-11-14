@@ -1,14 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// The "Comparar tags" tab of Relatórios on the mock bindings: picking 2 to 8 tags, the URL, the
-// figures (series, overlap, distinct total), nested tags and the link from the Gastos overlap notice.
-
 const NAMES = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"];
 
 /**
- * Casa (Mercado 100 + 50 direct), Lazer 30, hotel 20 in Lazer and Viagem. `extraTags` adds nine empty tags
- * (T1 to T9) for the limit of eight.
+ * Casa (Mercado 100 + 50 direct), Lazer 30, hotel 20 in Lazer and Viagem. `extraTags` adds
+ * nine tags for the limit of eight.
  */
 async function setup(page: Page, extraTags = false) {
   await openLedger(page, {
@@ -68,11 +65,9 @@ test("asks for at least two tags, compares them with the overlap and the distinc
   await expect(pairs.first()).toContainText("Lazer e Viagem");
   await expect(pairs.first()).toContainText("20,00 em comum");
 
-  // table view of the chart
   await page.getByRole("button", { name: "Ver como tabela" }).click();
   await expect(page.getByRole("table", { name: "Mês a mês, tag por tag" })).toBeVisible();
 
-  // Removing a tag updates the figures, the address and the minimum.
   await page.getByRole("button", { name: "Tirar a tag Casa" }).click();
   await expect(pairs).toHaveCount(1);
   await page.getByRole("button", { name: "Tirar a tag Viagem" }).click();
@@ -80,7 +75,6 @@ test("asks for at least two tags, compares them with the overlap and the distinc
   await expect.poll(() => hash(page)).toMatch(/comparar=\d+$/);
   await expect(rows).toHaveCount(0);
 
-  // The selection is read back from the address and survives a period change.
   await pick(page, ["Viagem"]);
   const before = hash(page);
   await page.goto(`/${before}`);
@@ -90,7 +84,6 @@ test("asks for at least two tags, compares them with the overlap and the distinc
   await expect.poll(() => hash(page)).toMatch(/comparar=\d+%2C\d+/);
   await expect(rows).toHaveCount(2);
 
-  // A tag total opens the register on that tag and period.
   await rows.first().getByRole("link").click();
   await expect(page).toHaveURL(/#\/contas\/\d+\?tag=\d+&de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}$/);
 });
@@ -108,7 +101,6 @@ test("a tag and its subtag are flagged as nested; disjoint tags have nothing in 
   await expect(page.getByTestId("compare-common-none")).toBeVisible();
   await expect(page.getByTestId("compare-nested")).toHaveCount(0);
 
-  // The limit: eight tags, the ninth is refused with a notice.
   await page.getByRole("button", { name: "Tirar a tag Casa" }).click();
   await page.getByRole("button", { name: "Tirar a tag Viagem" }).click();
   await pick(page, NAMES.slice(0, 8));

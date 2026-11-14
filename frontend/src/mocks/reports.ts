@@ -1,10 +1,6 @@
-// An in-memory port of internal/reports (ReportService): same JSON shapes, same semantics, over
-// the transactions and tags the other mocks already keep. Only posted transactions count (the
-// forecasts live in a store of their own), spending is the Expenses split in natural sign (a refund
-// reduces the figure), income the Income split with the sign flipped, a tag matches with its
-// descendants, a split counts once per figure, and the account filter looks at the real-account
-// split of the same transaction (a card purchase matches the card, a transfer never counts because
-// it has no Income/Expenses split).
+// Posted transactions only (forecasts excluded). Spending uses Expenses splits in natural sign
+// (refunds reduce total); income flips Income signs. Tags match descendants; splits count once per
+// figure; account filtering checks the real-account split (transfers excluded).
 
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
 import type { MockTag } from "./tags";
@@ -42,7 +38,7 @@ function validDate(s: string): boolean {
 const zeroRow = { tagId: 0, name: "", hidden: false, hasChildren: false, amount: 0, count: 0 };
 
 export function createReportBackend(deps: Deps) {
-  /** The kind check comes first, like in Go, then the filter. */
+  /** Kind check runs before filter validation. */
   function check(f: ReportFilter, kind: string) {
     if (kind !== "expense" && kind !== "income") fail("report_kind_unknown", { kind });
     if (!validDate(f.from) || !validDate(f.to) || f.from > f.to) fail("report_range_invalid", { from: f.from, to: f.to });
@@ -192,9 +188,8 @@ export function createReportBackend(deps: Deps) {
       });
     },
 
-    // Net worth at every month end of the range, like reports.NetWorth: posted splits on real
-    // accounts in natural sign, the whole history folded in, the current month as of today, later
-    // months omitted, an empty `from` meaning "since the first movement", tags ignored.
+    // Net worth folds full history, caps current month at today, omits future months,
+    // starts at first movement when `from` is empty, and ignores tags.
     NetWorth: (f: ReportFilter) => {
       const open = !f.from;
       check({ ...f, from: open ? f.to : f.from, tagIds: [] }, "expense");
@@ -316,8 +311,7 @@ export function createReportBackend(deps: Deps) {
       });
     },
 
-    // The comparison of 2 to 8 tags, like reports.SpendingByTags: a series per tag (with its
-    // descendants), every pair, and the distinct total. The filter's own tags are ignored.
+    // Compares 2-8 tags (with descendants), pairs, and distinct total; ignores filter tags.
     SpendingByTags: (f: ReportFilter, kind: string, tagIds: number[]) => {
       if (kind !== "expense" && kind !== "income") fail("report_kind_unknown", { kind });
       const ids = [...new Set(tagIds ?? [])];

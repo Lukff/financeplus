@@ -65,7 +65,6 @@ func (f *fixture) counter() int64 {
 	return n
 }
 
-// bumps runs fn and checks the change counter went up by want.
 func (f *fixture) bumps(want int64, fn func()) {
 	f.t.Helper()
 	before := f.counter()

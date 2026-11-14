@@ -10,7 +10,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of reconciliation.
 var (
 	// ErrReconcileDifference: finishing a reconciliation needs the difference to be zero.
 	// Params: difference (statement balance minus reconciled-plus-marked, natural sign),
@@ -124,7 +123,6 @@ func ReconcileStart(ctx context.Context, q db.Querier, accountID int64, statemen
 	return s, nil
 }
 
-// ReconcileResult reports a finished reconciliation.
 type ReconcileResult struct {
 	// Reconciled is the number of splits that became reconciled.
 	Reconciled int

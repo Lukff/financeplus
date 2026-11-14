@@ -1,6 +1,4 @@
-// Pure helpers of the Orçamento screen (M5-S3): the month in the URL, month arithmetic, the
-// "também conta em <pai>" notice and the row order. No Svelte and no bindings at runtime, so they
-// are cheap to unit test. The shapes mirror internal/budget; realized spending is M5-S4.
+// Shapes mirror internal/budget; Go owns the numbers.
 
 import type { TagNode } from "$bindings";
 import { formatMonthLong } from "./format";
@@ -86,10 +84,6 @@ export function accountNames(ids: readonly number[], accounts: readonly { id: nu
   return ids.map((id) => accounts.find((a) => a.id === id)?.name ?? "").filter(Boolean).join(", ");
 }
 
-// ---- Progress and history (M5-S4) -----------------------------------------------------------
-// Shapes mirror budget.MonthProgress and budget.History. The numbers are Go's; these helpers only
-// choose what to draw.
-
 /** The state of a budget in the month: within < 80%, near 80% to 100% inclusive, over > 100%. */
 export type BudgetState = "within" | "near" | "over";
 
@@ -162,8 +156,6 @@ export function monthRange(month: string): { from: string; to: string } {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
 }
-
-// ---- Configuration view (UX3-S5) -----------------------------------------------------------
 
 const sameAccounts = (a: readonly number[], b: readonly number[]) => a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i]);
 

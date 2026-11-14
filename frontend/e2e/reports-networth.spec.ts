@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, openFilters } from "./helpers";
 
-// The Patrimônio tab of Relatórios (M5-S7) on mock bindings: the chart, the variation under the
-// title, the range options, the assets/debts view and the table.
-
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const hash = (page: Page) => new URL(page.url()).hash;
 const panel = (page: Page) => page.getByTestId("networth");
@@ -15,7 +12,6 @@ async function openNetWorth(page: Page, opening?: string) {
   await expect(panel(page)).toBeVisible();
 }
 
-/** Switches the card to its table and returns the data rows. */
 async function tableRows(page: Page) {
   const toggle = panel(page).getByRole("button", { name: "Ver como tabela" });
   if (await toggle.count()) await toggle.click();
@@ -30,7 +26,6 @@ test("shows the net worth with the variations, a chart and no tag filter", async
   await expect(page).toHaveURL(/#\/relatorios\?aba=patrimonio$/);
   await expect(panel(page).getByRole("heading", { name: "Patrimônio", level: 2 })).toBeVisible();
   await expect(page.getByTestId("networth-current")).toHaveText(/R\$\s1\.000,00/);
-  // Up since last month and since the start of the period, said with an arrow, a sign and words.
   const previous = page.getByTestId("networth-vs-previous");
   await expect(previous).toContainText("Desde o mês passado");
   await expect(previous).toContainText(/\+R\$\s1\.000,00/);
@@ -39,8 +34,7 @@ test("shows the net worth with the variations, a chart and no tag filter", async
   await expect(page.getByTestId("networth-vs-start")).toContainText("Desde o início do período");
 
   await expect(panel(page).locator(".lc-root-container").first()).toBeAttached();
-  // The data-driven y axis (UX1-S12) must not let the area fill spill below the plot (seen in the
-  // real window, where zero lay outside the domain).
+  // Data-driven y-axis must not let the area fill spill below the plot when zero is outside the domain.
   const svg = panel(page).locator(".lc-root-container svg").first();
   const plot = await svg.boundingBox();
   for (const path of await panel(page).locator(".lc-root-container path.lc-area-path, .lc-root-container path[class*='area']").all()) {
@@ -91,7 +85,6 @@ test("the period is the shared control only: no second range buttons, 24 months 
   await expect(await tableRows(page)).toHaveCount(1);
   await expect(page.getByTestId("networth-vs-previous")).toHaveCount(0);
 
-  // The account filter keeps the period; the other tabs do not offer 24 months or tudo.
   await openFilters(page.getByTestId("report-filters"));
   await page.getByRole("checkbox", { name: "Nubank" }).check();
   await page.keyboard.press("Escape");

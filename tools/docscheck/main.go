@@ -1,4 +1,4 @@
-// Command docscheck keeps the docs and the commit workflow consistent (T14). The same rules run
+// Command docscheck keeps the docs and the commit workflow consistent. The same rules run
 // in `go test ./...` (TestRepository) and in the git hooks of .githooks:
 //
 //	go run ./tools/docscheck check             every docs and layout rule on the repository

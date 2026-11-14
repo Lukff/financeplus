@@ -6,7 +6,6 @@ import (
 	"fmt"
 )
 
-// CardStatementRow is what a card statement stores: the dates an imported invoice stated.
 type CardStatementRow struct {
 	AccountID    int64
 	ClosingMonth string // YYYY-MM
@@ -31,7 +30,6 @@ func UpsertCardStatement(ctx context.Context, e Execer, r CardStatementRow) erro
 	return wrapErr("upsert card statement", err)
 }
 
-// ListCardStatements returns the stored statement rows of a card, by closing month.
 func ListCardStatements(ctx context.Context, q Querier, accountID int64) (map[string]CardStatementRow, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT closing_month, closing_date, COALESCE(due_date, '') FROM card_statements WHERE account_id = ?`, accountID)
@@ -102,7 +100,6 @@ func CardDateRange(ctx context.Context, q Querier, accountID int64) (first, last
 	return f.String, l.String, nil
 }
 
-// CardStatementRowItem is a transaction listed inside a statement.
 type CardStatementRowItem struct {
 	TransactionID int64
 	Date          string

@@ -13,7 +13,6 @@ import (
 	"financeplus/internal/textfold"
 )
 
-// Domain errors of payees.
 var (
 	ErrPayeeNotFound    = errs.New("payee_not_found")
 	ErrPayeeNameEmpty   = errs.New("payee_name_empty")
@@ -34,14 +33,12 @@ type PayeeRef struct {
 	Name string
 }
 
-// PayeeInfo is a payee with the number of transactions that use it.
 type PayeeInfo struct {
 	ID   int64
 	Name string
 	Uses int
 }
 
-// cleanPayeeName trims the name and collapses inner whitespace.
 func cleanPayeeName(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func checkPayeeName(name string) error {
@@ -220,7 +217,6 @@ func ListPayees(ctx context.Context, q db.Querier) ([]PayeeInfo, error) {
 	return out, nil
 }
 
-// GetPayee returns one payee with its usage count.
 func GetPayee(ctx context.Context, q db.Querier, id int64) (PayeeInfo, error) {
 	p, err := loadPayee(ctx, q, id)
 	if err != nil {

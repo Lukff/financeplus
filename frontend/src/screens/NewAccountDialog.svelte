@@ -18,7 +18,7 @@
 
   let { open = $bindable() }: { open: boolean } = $props();
 
-  const SUGGESTED = 0; // value of the "follow the suggestion" option
+  const SUGGESTED = 0;
 
   let kind = $state(kinds[0].id);
   let name = $state("");
@@ -36,7 +36,6 @@
   const kindInfo = $derived(kinds.find((k) => k.id === kind) ?? kinds[0]);
   const canOpen = $derived(kindInfo.type === "asset" || kindInfo.type === "liability");
 
-  // A fresh form every time the dialog opens.
   $effect(() => {
     if (!open) return;
     kind = kinds[0].id;
@@ -58,7 +57,6 @@
     if (!opening) openingDirection = "usual";
   });
 
-  // The Go core proposes where the account goes; the user can accept or pick another parent.
   $effect(() => {
     const wanted = kind;
     parentId = SUGGESTED;
@@ -92,7 +90,6 @@
       .map((a) => ({ value: a.id, label: pathLabel(accountState.list, a.id), group: undefined as string | undefined })),
   ]);
 
-  // Where the account lands: the suggestion until the person picks another parent.
   const enterPath = $derived(parentId === SUGGESTED ? suggestedPath : pathLabel(accountState.list, parentId));
 
   async function create() {
@@ -117,7 +114,7 @@
       const message = errorMessage(error);
       if (payloadOf(error)?.code.startsWith("account_name_")) nameError = message;
       else formError = message;
-      return false; // keep the dialog open
+      return false;
     }
   }
 </script>

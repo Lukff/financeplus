@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-/** A ledger with one account and two tags, on the Relatórios screen. */
 async function openReports(page: Page) {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: [{ name: "Casa" }, { name: "Lazer" }] });
   await goTo(page, "Relatórios");
@@ -38,7 +37,6 @@ test("save the current filters, change one by hand, apply the set back", async (
   await saveCurrent(page, "Mercado da casa");
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  // The bar shows which set is active, until a filter is changed by hand.
   await expect(menu(page)).toContainText("Em uso: Mercado da casa");
   await filters(page).getByLabel("Período").selectOption("6-meses");
   await expect(menu(page)).not.toContainText("Em uso");
@@ -50,7 +48,6 @@ test("save the current filters, change one by hand, apply the set back", async (
   await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?periodo=este-mes&tags=\d+$/);
   await expect(menu(page)).toContainText("Em uso: Mercado da casa");
 
-  // A set is per tab: another tab has none.
   await tab(page, "Patrimônio").click();
   await openMenu(page);
   await expect(page.getByText("Nenhum filtro salvo nesta aba ainda.")).toBeVisible();
@@ -93,14 +90,13 @@ test("the default opens with the tab, but never overrides filters already in the
   await page.getByRole("button", { name: "Abrir Lazer do mês por padrão nesta aba" }).click();
   await expect(page.getByTestId("report-set").getByText("Padrão", { exact: true })).toBeVisible();
 
-  // Reopening the tab (leave the screen and come back through the sidebar) applies it.
+  // Leaving and re-entering applies the default set, unless the URL already specifies filters.
   await goTo(page, "Tags");
   await goTo(page, "Relatórios");
   await expect(filters(page).getByLabel("Período")).toHaveValue("este-mes");
   await expect.poll(() => hash(page)).toMatch(/^#\/relatorios\?periodo=este-mes&tags=\d+$/);
   await expect(menu(page)).toContainText("Em uso: Lazer do mês");
 
-  // An address that already carries filters wins.
   await page.evaluate(() => (location.hash = "#/relatorios?periodo=6-meses"));
   await expect(filters(page).getByLabel("Período")).toHaveValue("6-meses");
   await goTo(page, "Tags");
@@ -108,7 +104,6 @@ test("the default opens with the tab, but never overrides filters already in the
   await expect(filters(page).getByLabel("Período")).toHaveValue("6-meses");
   await expect(menu(page)).not.toContainText("Em uso");
 
-  // Clearing the default: the tab opens plain again.
   await openMenu(page);
   await page.getByRole("button", { name: "Deixar de abrir Lazer do mês por padrão" }).click();
   await goTo(page, "Tags");
@@ -132,7 +127,6 @@ test("update overwrites a set with the current filters; delete asks first", asyn
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(menu(page)).toContainText("Em uso: Casa");
 
-  // The stored set now has the new period: clearing the bar and applying brings it back.
   await page.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
   await openMenu(page);
@@ -167,7 +161,6 @@ test("a custom date range is not saved: the other filters are, and the dialog sa
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByText("O período personalizado ficou de fora.")).toBeVisible();
 
-  // Applying it keeps the custom range on screen and restores the tag.
   await filters(page).getByRole("button", { name: "Limpar filtros" }).click();
   await openMenu(page);
   await page.getByRole("button", { name: "Aplicar Só a tag" }).click();

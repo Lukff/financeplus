@@ -7,8 +7,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// Sources needs no open ledger and must list every registered importer once, ordered by ID, so the
-// import screen never keeps a list of its own.
 func TestImportServiceSourcesListsEveryRegisteredImporter(t *testing.T) {
 	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
 	t.Cleanup(func() { session.Close() })

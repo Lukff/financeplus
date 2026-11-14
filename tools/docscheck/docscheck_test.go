@@ -144,6 +144,38 @@ func TestCheckNoWails(t *testing.T) {
 	}
 }
 
+func TestCheckStoryIDs(t *testing.T) {
+	// Split story IDs in test strings so TestRepository does not treat them as comment matches.
+	m2s14 := "M" + "2-S14"
+	ux3s2 := "UX" + "3-S2"
+	ux4s5 := "UX" + "4-S5"
+	t13 := "T" + "13"
+	t1 := "T" + "1"
+
+	tests := []struct {
+		name    string
+		content string
+		want    int
+	}{
+		{"clean comment", "// normal comment without story ids\n/* block comment */", 0},
+		{"story id in line comment", "// added in " + m2s14, 1},
+		{"ux id in line comment", "// page head (" + ux4s5 + ")", 1},
+		{"task id in block comment", "/* " + t13 + " preference migration */", 1},
+		{"trailing comment", "const x = 1 // (" + ux3s2 + ")", 1},
+		{"multi-line html comment", "<!--\n  " + ux3s2 + "\n-->", 1},
+		{"string literal ignored", `const x = "` + t1 + `"; const url = "https://example.com/` + m2s14 + `";`, 0},
+		{"code after closed block comment ignored", "/* ok */ const x = \"" + t1 + "\";", 0},
+		{"glob ignored", `include: ["src/**/*.ts"], // ok`, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := checkStoryIDs(map[string]string{"a.ts": tt.content}); len(got) != tt.want {
+				t.Fatalf("got %v, want %d issues", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestCheckCommitMessage(t *testing.T) {
 	tests := []struct {
 		name string

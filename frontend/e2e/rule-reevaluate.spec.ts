@@ -1,9 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ACCOUNT, openLedger, review } from "./helpers";
 
-// A rule created from a correction in the import review reaches the other lines of the same
-// review that still carry only an automatic proposal (M2-S8 follow-up), on the mock bindings.
-
 const rows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
 const rowOf = (page: Page, text: string | RegExp) => rows(page).filter({ hasText: text });
 const TOLL = "EXEMPLO PEDAGIO";
@@ -31,24 +28,18 @@ test("a rule made from a corrected line tags the other matching lines, not the o
   const tolls = rowOf(page, TOLL);
   await expect(tolls).toHaveCount(3);
 
-  // The user already chose another tag for the third toll.
   await pickTag(page, tolls.nth(2), "Presentes", { create: true });
-  // Then corrects the first one and creates a rule from it.
   await pickTag(page, tolls.nth(0), "Transporte", { create: true });
   await expect(tolls.nth(1).getByTestId("tags-none")).toBeVisible();
   await createRuleFrom(page, tolls.nth(0));
 
-  // The second toll got the rule's tag, marked with its origin; the first keeps what the user set.
   await expect(tolls.nth(1).getByTestId("tags")).toContainText("Transporte");
   await expect(tolls.nth(1).getByTestId("tags-origin")).toContainText("Regra:");
   await expect(tolls.nth(0).getByTestId("tags")).toContainText("Transporte");
   await expect(tolls.nth(0).getByTestId("tags-origin")).toHaveText("Escolhidas");
-  // The line the user had edited does not change.
   await expect(tolls.nth(2).getByTestId("tags")).toContainText("Presentes");
   await expect(tolls.nth(2).getByTestId("tags")).not.toContainText("Transporte");
-  // Feedback: how many other lines were updated.
   await expect(page.getByText("Regra aplicada em 1 outra linha desta importação")).toBeVisible();
-  // Lines that do not match are untouched.
   await expect(rowOf(page, "ANA EXEMPLO COSTA").getByTestId("tags-none")).toBeVisible();
 });
 
@@ -61,7 +52,6 @@ test("the count of updated lines is plural, and the offer is not repeated", asyn
   await expect(page.getByText("Regra aplicada em 2 outras linhas desta importação")).toBeVisible();
   for (const i of [1, 2]) await expect(tolls.nth(i).getByTestId("tags-origin")).toContainText("Regra:");
   await expect(page.getByTestId("rule-offer")).toHaveCount(0);
-  // Tagging another toll by hand no longer offers a rule for the same description.
   await pickTag(page, tolls.nth(1), "Presentes", { create: true });
   await expect(page.getByTestId("rule-offer")).toHaveCount(0);
 });

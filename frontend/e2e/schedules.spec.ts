@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, pickFromRowMenu, clickRowAction } from "./helpers";
 
-// The mock backend reads "today" from window.__mockToday: the dates are the same every day.
-// 2026-04-05 is a Sunday.
+// Fixed "today" keeps scheduled dates deterministic (2026-04-05 is a Sunday).
 const TODAY = "2026-04-05";
 
 test.beforeEach(async ({ page }) => {
@@ -41,7 +40,6 @@ test("with nothing scheduled the screen invites the user to create one; a monthl
 
   await page.getByRole("button", { name: "Novo agendamento" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
-  // The form names what is still missing while Salvar is disabled.
   const hint = dialog.getByTestId("sched-missing");
   await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
   await expect(hint).toContainText("Falta: nome e valor");
@@ -69,7 +67,6 @@ test("with nothing scheduled the screen invites the user to create one; a monthl
   await expect(row).toContainText("todo dia 5, no próximo dia útil");
   await expect(row).toContainText("Próxima: 06/04/2026");
   await expect(row).toContainText("R$ 1.500,00");
-  // The upcoming 30 days: April 6th and May 5th.
   await expect(page.getByTestId("due-row")).toHaveCount(2);
 });
 
@@ -111,11 +108,10 @@ test("realizing a forecast posts it with the real amount and removes it from the
   await expect(page.getByText("Lançamento realizado.")).toBeVisible();
   await expect(page.getByTestId("due-row")).toHaveCount(1);
 
-  // It is in the register with the real amount; the next forecast is shown apart.
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toContainText("1.525,00");
-  // A long list of forecasts starts closed so the real entries stay in view; the user opens and closes it.
+  // Long forecast lists start collapsed so posted entries stay visible.
   const toggle = page.getByTestId("upcoming").getByRole("button", { name: /^Previstos/ });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(toggle).toContainText("(12)");
@@ -123,7 +119,7 @@ test("realizing a forecast posts it with the real amount and removes it from the
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByTestId("upcoming").getByTestId("upcoming-row")).toHaveCount(12);
-  // Even open, the forecasts scroll inside their box and never push the real entries out of sight.
+  // Expanded list scrolls inside its own container without pushing posted rows off-screen.
   await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toBeInViewport();
   await toggle.click();
   await expect(page.getByTestId("upcoming-row")).toHaveCount(0);
@@ -167,7 +163,6 @@ test("an amount not defined yet shows as such and asks for the real one when rea
   await dialog.getByRole("button", { name: "Realizar" }).click();
   await expect(page.getByText("Lançamento realizado.")).toBeVisible();
 
-  // The next ones count with the average of what was realized.
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Luz" })).toContainText("valor a definir (~R$ 98,70 pela média)");
 });
 
@@ -204,7 +199,6 @@ test("editing asks which dates change, and deleting keeps what was realized", as
   await pickFromRowMenu(page, page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }), "Aluguel", "Excluir o agendamento Aluguel");
   await page.getByRole("dialog", { name: /^Excluir o agendamento/ }).getByRole("button", { name: "Excluir agendamento" }).click();
   await expect(page.getByRole("heading", { name: "Nenhum agendamento ainda" })).toBeVisible();
-  // What was realized is still in the register.
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Aluguel" })).toBeVisible();
@@ -214,7 +208,6 @@ test("editing asks which dates change, and deleting keeps what was realized", as
 test("what was not realized turns overdue, and the Home shows the next ones and the overdue count", async ({ page }) => {
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
-  // A month later, nothing was realized.
   await page.evaluate(() => {
     (window as unknown as { __mockToday: string }).__mockToday = "2026-05-12";
   });
@@ -223,7 +216,6 @@ test("what was not realized turns overdue, and the Home shows the next ones and 
   await expect(page.getByTestId("home-upcoming-row").first()).toContainText("Atrasada");
 
   await goTo(page, "Agendados");
-  // The same red block as on Início: the count on top, the overdue rows inside, then "A seguir".
   const block = page.getByTestId("sched-overdue-block");
   await expect(block).toContainText("2 contas atrasadas");
   await expect(block.getByTestId("due-row")).toHaveCount(2);
@@ -243,14 +235,12 @@ test("Repete is a sentence: the dialog lists the five modes, saves one and reads
   await mode.selectOption("lastday");
   await expect(dialog.getByLabel("Dia do mês")).toHaveCount(0);
 
-  // num dia da semana do mês: a 2ª terça
   await mode.selectOption("nth");
   await dialog.getByRole("button", { name: "terça-feira" }).click();
-  await dialog.getByRole("button", { name: "segunda-feira" }).click(); // the default, turned off
+  await dialog.getByRole("button", { name: "segunda-feira" }).click(); // turn off the default selection
   await dialog.getByLabel("Qual").selectOption({ label: "2ª" });
   await expect(dialog.getByTestId("sched-preview").getByRole("listitem").first()).toHaveText("ter 14/04");
 
-  // Saved, it is read back as the same sentence.
   await dialog.getByLabel("Nome", { exact: true }).fill("Reunião");
   await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
   await dialog.getByLabel("Valor", { exact: true }).fill("1000");
@@ -271,7 +261,6 @@ test("the default dialog fits a 700 px window without scrolling, with Mais opç�
   await expect(dialog.getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "false");
   await expect(dialog.getByTestId("sched-preview").getByRole("listitem")).toHaveCount(5);
   expect(await dialog.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
-  // The options open on demand; the dialog then scrolls inside itself.
   await dialog.getByRole("button", { name: "Mais opções" }).click();
   await expect(dialog.getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
   await expect(dialog.getByLabel("Quando cair em fim de semana")).toBeAttached();
@@ -295,7 +284,6 @@ test("Mais opções: every option round-trips through create and edit, and the t
   await dialog.getByRole("button", { name: "uma estimativa" }).click();
   await dialog.getByLabel("Dia do mês").fill("12");
 
-  // Closed: the summary line keeps the schedule in view.
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(dialog.getByTestId("sched-summary")).toHaveText(/^Internet · ~R\$\s119,90 · .*12/);
   await expect(dialog.getByLabel("Quando cair em fim de semana")).toHaveCount(0);
@@ -303,7 +291,6 @@ test("Mais opções: every option round-trips through create and edit, and the t
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "true");
   await expect(dialog.getByTestId("sched-summary")).toHaveCount(0);
-  // The twelve months show only after the click.
   await expect(dialog.getByRole("button", { name: "janeiro" })).toHaveCount(0);
   await dialog.getByRole("combobox", { name: "Favorecido" }).fill("Provedor Teste");
   await page.getByRole("option", { name: /Provedor Teste/ }).click();

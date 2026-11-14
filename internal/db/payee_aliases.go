@@ -6,14 +6,13 @@ import (
 	"fmt"
 )
 
-// Alias match types, as stored in payee_aliases.match_type.
 const (
 	AliasEquals     = "equals"
 	AliasStartsWith = "starts_with"
 	AliasContains   = "contains"
 )
 
-// PayeeAlias is a row of payee_aliases. Pattern is stored normalized.
+// PayeeAlias stores a normalized Pattern.
 type PayeeAlias struct {
 	ID                 int64
 	Pattern            string
@@ -51,7 +50,7 @@ func ListPayeeAliases(ctx context.Context, q Querier) ([]PayeeAlias, error) {
 	return out, rows.Err()
 }
 
-// GetPayeeAlias returns an alias. A missing id returns an error wrapping sql.ErrNoRows.
+// GetPayeeAlias wraps sql.ErrNoRows when missing.
 func GetPayeeAlias(ctx context.Context, q Querier, id int64) (PayeeAlias, error) {
 	a, err := scanAlias(q.QueryRowContext(ctx, `SELECT `+aliasColumns+` FROM payee_aliases WHERE id = ?`, id))
 	if err != nil {
@@ -60,7 +59,7 @@ func GetPayeeAlias(ctx context.Context, q Querier, id int64) (PayeeAlias, error)
 	return a, nil
 }
 
-// FindPayeeAlias returns the alias with the given pattern and match type; ok is false when none.
+// FindPayeeAlias returns ok == false when none matches.
 func FindPayeeAlias(ctx context.Context, q Querier, pattern, matchType string) (a PayeeAlias, ok bool, err error) {
 	a, err = scanAlias(q.QueryRowContext(ctx,
 		`SELECT `+aliasColumns+` FROM payee_aliases WHERE pattern = ? AND match_type = ?`, pattern, matchType))
@@ -73,8 +72,7 @@ func FindPayeeAlias(ctx context.Context, q Querier, pattern, matchType string) (
 	return a, true, nil
 }
 
-// InsertPayeeAlias inserts an alias and returns its id. ID and CreatedAt are ignored; a zero
-// CreatedFromBatchID stores none.
+// InsertPayeeAlias ignores ID and CreatedAt; a zero CreatedFromBatchID stores NULL.
 func InsertPayeeAlias(ctx context.Context, e Execer, a PayeeAlias) (int64, error) {
 	var batch any
 	if a.CreatedFromBatchID != 0 {
@@ -89,7 +87,6 @@ func InsertPayeeAlias(ctx context.Context, e Execer, a PayeeAlias) (int64, error
 	return res.LastInsertId()
 }
 
-// UpdatePayeeAlias changes the pattern, match type and payee of an alias.
 func UpdatePayeeAlias(ctx context.Context, e Execer, id int64, pattern, matchType string, payeeID int64) error {
 	if _, err := e.ExecContext(ctx,
 		`UPDATE payee_aliases SET pattern = ?, match_type = ?, payee_id = ? WHERE id = ?`,
@@ -99,7 +96,7 @@ func UpdatePayeeAlias(ctx context.Context, e Execer, id int64, pattern, matchTyp
 	return nil
 }
 
-// DeletePayeeAlias removes an alias. Transactions are not touched.
+// DeletePayeeAlias leaves transactions unchanged.
 func DeletePayeeAlias(ctx context.Context, e Execer, id int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM payee_aliases WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("delete payee alias: %w", err)
@@ -107,7 +104,6 @@ func DeletePayeeAlias(ctx context.Context, e Execer, id int64) error {
 	return nil
 }
 
-// DeletePayeeAliasesOf removes every alias that points at the payee (used when the payee goes away).
 func DeletePayeeAliasesOf(ctx context.Context, e Execer, payeeID int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM payee_aliases WHERE payee_id = ?`, payeeID); err != nil {
 		return fmt.Errorf("delete payee aliases: %w", err)

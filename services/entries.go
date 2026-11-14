@@ -7,18 +7,14 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// EntryService records everyday entries (spent, received, transferred) in the open ledger. Each
-// one becomes a balanced two-split transaction in internal/bookkeeping.
 type EntryService struct {
 	session *ledgers.Session
 }
 
-// NewEntryService returns the service over a session.
 func NewEntryService(session *ledgers.Session) *EntryService {
 	return &EntryService{session: session}
 }
 
-// EntryInput is the simple "from → to" form.
 type EntryInput struct {
 	// Kind is "expense", "income" or "transfer".
 	Kind string `json:"kind"`
@@ -48,7 +44,6 @@ type EntryInput struct {
 	ConfirmReconciled bool `json:"confirmReconciled"`
 }
 
-// toBookkeeping converts the DTO to the core input.
 func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
 	e := bookkeeping.EntryInput{
 		Kind: bookkeeping.EntryKind(in.Kind), Amount: in.Amount, FromID: in.FromID, ToID: in.ToID,
@@ -66,7 +61,6 @@ func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
 	return e
 }
 
-// Create records an entry and returns the new transaction id.
 func (s *EntryService) Create(in EntryInput) (int64, error) {
 	conn, err := s.session.DB()
 	if err != nil {

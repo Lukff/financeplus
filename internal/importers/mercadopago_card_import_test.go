@@ -78,7 +78,7 @@ func TestMercadoPagoInvoiceImportIsIdempotent(t *testing.T) {
 	}
 }
 
-// The S3 wrong-kind rule applies as is: the invoice does not go into a bank account unconfirmed.
+// Wrong-kind check applies as is: the invoice does not go into a bank account unconfirmed.
 func TestMercadoPagoInvoiceWrongKind(t *testing.T) {
 	st := mercadoPagoInvoice(t)
 	l := newLedger(t)

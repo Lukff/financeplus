@@ -5,9 +5,7 @@
 
   interface Props {
     open: boolean;
-    /** The question, naming the object: "Excluir o livro “Testes”?". */
     title: string;
-    /** The consequence and the way out. */
     description?: string;
     tone?: "default" | "danger";
     wide?: boolean;
@@ -20,7 +18,6 @@
     cancelLabel?: string;
     /** Whether Esc and a click on the scrim cancel. Turn off for choices the user must make. */
     dismissible?: boolean;
-    /** Disables the confirm button, e.g. until the user typed a name to confirm. */
     confirmDisabled?: boolean;
     /**
      * Runs on confirm. The dialog closes afterwards unless this returns (or resolves to) `false`,
@@ -32,9 +29,7 @@
     beforeCancel?: () => boolean;
     /** The dialog brings its own buttons (inside its content) instead of cancel and confirm. */
     hideActions?: boolean;
-    /** Extra content at the end of the title row, e.g. a close button. */
     headerEnd?: Snippet;
-    /** A note at the start of the button row, e.g. what is still missing before the dialog can be confirmed. */
     footerNote?: Snippet;
     children?: Snippet;
   }

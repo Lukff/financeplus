@@ -2,8 +2,8 @@ import { BudgetService } from "$bindings";
 
 /**
  * How many budgets of the current month are over their ceiling (the badge of the "Orçamentos"
- * sidebar item, and later the Home line). Mirrored from Go, read only: refreshed on open, on route
- * change, on window focus and after every write that refreshes the accounts.
+ * sidebar item). Mirrored from Go, read only: refreshed on open, on route change, on window focus
+ * and after every write that refreshes the accounts.
  */
 class BudgetAlertState {
   over = $state(0);

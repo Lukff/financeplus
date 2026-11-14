@@ -68,7 +68,6 @@ func TestTransactionServiceSplitFlow(t *testing.T) {
 		t.Fatalf("detail = %+v", d)
 	}
 
-	// The register tells the frontend it is not a simple transaction.
 	page, err := NewRegisterService(session).List(RegisterQuery{AccountID: bank, Limit: 10})
 	if err != nil || page.Entries[0].SplitCount != 3 {
 		t.Fatalf("register: %v %+v", err, page.Entries)

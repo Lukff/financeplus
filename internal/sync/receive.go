@@ -21,7 +21,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// Errors of receiving.
 var (
 	ErrRemoteIncomplete   = errs.New("sync_remote_incomplete")
 	ErrLocalChanges       = errs.New("sync_local_changes")
@@ -33,7 +32,6 @@ var (
 // OutcomeReceived: the local ledger was replaced with the folder's version.
 const OutcomeReceived Outcome = "received"
 
-// ReceiveResult is what a receive did.
 type ReceiveResult struct {
 	Outcome Outcome
 	// PasswordChanged is true when the received ledger's open password differs from the one this
@@ -169,7 +167,6 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, 
 	return res, nil
 }
 
-// copyHashing copies src to dst and returns the SHA-256 of the bytes copied.
 func copyHashing(src, dst string) (string, error) {
 	in, err := os.Open(src)
 	if err != nil {
@@ -276,7 +273,6 @@ func migrateAndCheck(ctx context.Context, path string) (int64, string, error) {
 	return counter, metaOrEmpty(ctx, conn, db.MetaOpenPassword), nil
 }
 
-// metaOrEmpty reads a meta value, or "" when the key is not set.
 func metaOrEmpty(ctx context.Context, q db.Querier, key string) string {
 	v, err := db.GetMeta(ctx, q, key)
 	if errors.Is(err, sql.ErrNoRows) {

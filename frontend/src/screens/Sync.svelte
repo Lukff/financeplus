@@ -34,10 +34,9 @@
   const on = $derived(!!status && status.state !== "off");
   const chip = $derived(chipFor(status?.state));
   const Icon = $derived(chip ? syncIcons[chip.icon] : undefined);
-  // Nothing to send when both sides agree, and nowhere to send to when the folder is not usable.
   const canSend = $derived(!!status && !["in_sync", "folder_unavailable", "folder_other_ledger"].includes(status.state));
   const canReceive = $derived(!!status && ["remote_changed", "both_changed", "local_changes", "remote_missing"].includes(status.state));
-  // The frase-senha is typed twice when there is no file of this livro in the folder to check it against.
+  // Confirm passphrase twice when no sync file exists yet in the folder.
   const creating = $derived(status?.state === "not_sent" || status?.state === "remote_missing");
 
   const remembered = $derived(syncStatus.vault?.remembered ?? false);
@@ -55,10 +54,6 @@
     }
   });
 
-  /**
-   * Send or receive: straight away when this computer remembers the frase-senha, otherwise (or when the
-   * remembered one fails) through the dialog. The choice screen takes over when both sides changed.
-   */
   async function act(kind: "send" | "receive") {
     if (status?.state === "both_changed") {
       router.go("/sincronizacao/escolher");
@@ -103,7 +98,7 @@
     busy = true;
     try {
       const folder = await FileService.PickFolder(m.sync_pick_title());
-      if (!folder) return; // cancelled
+      if (!folder) return;
       try {
         await SyncService.Configure(folder);
       } catch (error) {

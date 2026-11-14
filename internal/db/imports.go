@@ -15,14 +15,12 @@ type Tx interface {
 	Rollback() error
 }
 
-// Outcomes of an import line.
 const (
 	ImportCreated   = "created"
 	ImportDuplicate = "duplicate"
 	ImportSkipped   = "skipped"
 )
 
-// ImportBatch is a row of import_batches.
 type ImportBatch struct {
 	ID             int64
 	Source         string
@@ -38,7 +36,6 @@ type ImportBatch struct {
 	UndoneAt       string // empty while the batch is active
 }
 
-// ImportLine is a row of import_lines.
 type ImportLine struct {
 	ID            int64
 	BatchID       int64
@@ -129,7 +126,6 @@ func InsertImportBatch(ctx context.Context, tx Tx, b ImportBatch) (int64, error)
 	return res.LastInsertId()
 }
 
-// SetImportBatchCounts stores the number of lines per outcome.
 func SetImportBatchCounts(ctx context.Context, tx Tx, id int64, created, duplicate, skipped int) error {
 	res, err := tx.ExecContext(ctx,
 		`UPDATE import_batches SET created_count = ?, duplicate_count = ?, skipped_count = ? WHERE id = ?`,
@@ -177,7 +173,6 @@ func InsertImportLine(ctx context.Context, tx Tx, l ImportLine) (int64, error) {
 	return res.LastInsertId()
 }
 
-// AddImportLines inserts lines in order.
 func AddImportLines(ctx context.Context, tx Tx, lines []ImportLine) error {
 	for _, l := range lines {
 		if _, err := InsertImportLine(ctx, tx, l); err != nil {
@@ -187,7 +182,7 @@ func AddImportLines(ctx context.Context, tx Tx, lines []ImportLine) error {
 	return nil
 }
 
-// GetImportBatch returns a batch. A missing id returns an error wrapping sql.ErrNoRows.
+// GetImportBatch wraps sql.ErrNoRows when missing.
 func GetImportBatch(ctx context.Context, q Querier, id int64) (ImportBatch, error) {
 	b, err := scanBatch(q.QueryRowContext(ctx, `SELECT `+batchColumns+` FROM import_batches WHERE id = ?`, id))
 	if err != nil {
@@ -375,7 +370,6 @@ func FindImportBatchByFile(ctx context.Context, q Querier, accountID int64, file
 	return id.Int64, nil
 }
 
-// SetTransactionImportBatch links a transaction to the import batch that created it.
 func SetTransactionImportBatch(ctx context.Context, tx Tx, transactionID, batchID int64) error {
 	res, err := tx.ExecContext(ctx, `UPDATE transactions SET import_batch_id = ? WHERE id = ?`, batchID, transactionID)
 	if err != nil {

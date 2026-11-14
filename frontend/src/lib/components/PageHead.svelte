@@ -1,14 +1,11 @@
 <script lang="ts">
-  // Back link above the title; at the right of the title, secondary actions then the primary action.
   import type { Snippet } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import HelpTip from "./HelpTip.svelte";
 
   interface Props {
     title: string;
-    /** Explanation of the page, behind a help icon next to the title. */
     help?: string | null;
-    /** One line under the title (the register balance). */
     sub?: Snippet;
     secondary?: Snippet;
     /** `to` is the visible destination ("Contas"); `label` the accessible name ("Voltar para Contas"). */

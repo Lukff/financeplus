@@ -7,13 +7,10 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// AccountService manages the accounts of the open ledger. It asks the session for the database on
-// every call and keeps no handle of its own.
 type AccountService struct {
 	session *ledgers.Session
 }
 
-// NewAccountService returns the service over a session.
 func NewAccountService(session *ledgers.Session) *AccountService {
 	return &AccountService{session: session}
 }
@@ -40,7 +37,6 @@ type AccountView struct {
 	Total   int64 `json:"total"`
 }
 
-// List returns every account of the open ledger in tree order.
 func (s *AccountService) List() ([]AccountView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -65,7 +61,6 @@ func (s *AccountService) List() ([]AccountView, error) {
 	return out, nil
 }
 
-// SuggestionView is where a new account of some kind should go.
 type SuggestionView struct {
 	Kind    string `json:"kind"`
 	Type    string `json:"type"`
@@ -78,7 +73,6 @@ type SuggestionView struct {
 	GroupID  int64  `json:"groupId"`
 }
 
-// Suggest proposes the type, subtype and place for an account of the given kind.
 func (s *AccountService) Suggest(kind string) (SuggestionView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -94,7 +88,6 @@ func (s *AccountService) Suggest(kind string) (SuggestionView, error) {
 	}, nil
 }
 
-// NewAccountInput describes an account to create.
 type NewAccountInput struct {
 	Name string `json:"name"`
 	Kind string `json:"kind"`
@@ -115,7 +108,6 @@ type NewAccountInput struct {
 	OpeningAccountName string `json:"openingAccountName"`
 }
 
-// Create creates an account and records its opening balance, if any. It returns the new id.
 func (s *AccountService) Create(in NewAccountInput) (int64, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -135,7 +127,6 @@ func (s *AccountService) Create(in NewAccountInput) (int64, error) {
 	return bookkeeping.CreateAccount(context.Background(), conn, n)
 }
 
-// OpeningBalanceView is an account's opening balance as the adjust dialog shows it (M2-S14).
 type OpeningBalanceView struct {
 	AccountID int64 `json:"accountId"`
 	// Exists is false when the account has no opening balance; transactionId, amount, date and
@@ -153,7 +144,7 @@ type OpeningBalanceView struct {
 	Balance int64 `json:"balance"`
 }
 
-// OpeningBalance returns the opening balance of a real account, or that it has none.
+// OpeningBalance fails unless accountID is a real account.
 func (s *AccountService) OpeningBalance(accountID int64) (OpeningBalanceView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -169,7 +160,6 @@ func (s *AccountService) OpeningBalance(accountID int64) (OpeningBalanceView, er
 	}, nil
 }
 
-// OpeningBalanceInput sets an account's opening balance.
 type OpeningBalanceInput struct {
 	AccountID int64 `json:"accountId"`
 	// Amount is in centavos, natural terms; 0 removes the opening balance.
@@ -181,14 +171,12 @@ type OpeningBalanceInput struct {
 	OpeningAccountName string `json:"openingAccountName"`
 }
 
-// OpeningBalanceResult reports what SetOpeningBalance did.
 type OpeningBalanceResult struct {
 	// Outcome is created | updated | removed | unchanged.
 	Outcome       string `json:"outcome"`
 	TransactionID int64  `json:"transactionId"`
 }
 
-// SetOpeningBalance sets, changes or removes (amount 0) an account's opening balance.
 func (s *AccountService) SetOpeningBalance(in OpeningBalanceInput) (OpeningBalanceResult, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -204,7 +192,7 @@ func (s *AccountService) SetOpeningBalance(in OpeningBalanceInput) (OpeningBalan
 	return OpeningBalanceResult{Outcome: r.Outcome, TransactionID: r.TransactionID}, nil
 }
 
-// SetCardSettings sets a credit card's closing and due day (both zero clears them).
+// SetCardSettings sets a credit card's closing and due days (1..31; passing 0 for both clears them).
 func (s *AccountService) SetCardSettings(id int64, closingDay, dueDay int) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -213,7 +201,7 @@ func (s *AccountService) SetCardSettings(id int64, closingDay, dueDay int) error
 	return bookkeeping.SetCardSettings(context.Background(), conn, id, closingDay, dueDay)
 }
 
-// Rename renames an account. Root accounts are fixed.
+// Rename rejects root accounts.
 func (s *AccountService) Rename(id int64, name string) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -222,7 +210,7 @@ func (s *AccountService) Rename(id int64, name string) error {
 	return bookkeeping.RenameAccount(context.Background(), conn, id, name)
 }
 
-// Move moves an account under another parent of the same type.
+// Move requires parentID to have the same account type.
 func (s *AccountService) Move(id, parentID int64) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -231,7 +219,6 @@ func (s *AccountService) Move(id, parentID int64) error {
 	return bookkeeping.MoveAccount(context.Background(), conn, id, parentID)
 }
 
-// SetHidden hides an account from everyday views, or shows it again.
 func (s *AccountService) SetHidden(id int64, hidden bool) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -240,8 +227,7 @@ func (s *AccountService) SetHidden(id int64, hidden bool) error {
 	return bookkeeping.SetAccountHidden(context.Background(), conn, id, hidden)
 }
 
-// SetPlaceholder marks an account as a container that takes no entries, or undoes it. Refused
-// while the account has entries.
+// SetPlaceholder marks an account as a container that takes no entries; refused while it has entries.
 func (s *AccountService) SetPlaceholder(id int64, placeholder bool) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -250,7 +236,7 @@ func (s *AccountService) SetPlaceholder(id int64, placeholder bool) error {
 	return bookkeeping.SetAccountPlaceholder(context.Background(), conn, id, placeholder)
 }
 
-// SetClosed closes an account or reopens it. Closing is refused with a non-zero balance.
+// SetClosed refuses to close an account with a non-zero balance.
 func (s *AccountService) SetClosed(id int64, closed bool) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -259,7 +245,7 @@ func (s *AccountService) SetClosed(id int64, closed bool) error {
 	return bookkeeping.SetAccountClosed(context.Background(), conn, id, closed)
 }
 
-// Delete deletes an account that has no entries and no children.
+// Delete requires the account to have no entries and no children.
 func (s *AccountService) Delete(id int64) error {
 	conn, err := s.session.DB()
 	if err != nil {

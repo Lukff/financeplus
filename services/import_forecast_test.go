@@ -71,7 +71,6 @@ func TestImportServiceReplacesAForecastOnlyWhenAsked(t *testing.T) {
 		t.Fatalf("forecast: %+v", m)
 	}
 
-	// Asking for it replaces the forecast: no new transaction, and the undo turns it back.
 	res, err := imports.Commit(ImportCommitRequest{ImportRequest: req, Forecasts: []ImportLineForecast{{Index: 0, TransactionID: m.Best.TransactionID}}})
 	if err != nil || res.Created != 1 {
 		t.Fatalf("%+v %v", res, err)
@@ -99,7 +98,6 @@ func TestImportServiceReplacesAForecastOnlyWhenAsked(t *testing.T) {
 		t.Fatal("the undo did not bring the forecast back")
 	}
 
-	// A forecast the plan did not propose is refused.
 	if _, err := imports.Commit(ImportCommitRequest{ImportRequest: req, Forecasts: []ImportLineForecast{{Index: 0, TransactionID: 999999}}}); ToPayload(err).Code != "import_forecast_not_a_match" {
 		t.Fatalf("a stranger forecast: %v", err)
 	}

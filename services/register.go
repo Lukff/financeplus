@@ -8,13 +8,10 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// RegisterService lists an account's transactions with a running balance and edits or deletes
-// simple transactions in the open ledger.
 type RegisterService struct {
 	session *ledgers.Session
 }
 
-// NewRegisterService returns the service over a session.
 func NewRegisterService(session *ledgers.Session) *RegisterService {
 	return &RegisterService{session: session}
 }
@@ -47,7 +44,6 @@ type RegisterQuery struct {
 	Offset int `json:"offset"`
 }
 
-// filter converts the query's filters (not the page) to the core filter.
 func (q RegisterQuery) filter() db.RegisterFilter {
 	f := db.RegisterFilter{Text: q.Text, AmountMin: q.AmountMin, AmountMax: q.AmountMax,
 		Untagged: q.Untagged, Reconcile: q.Reconcile}
@@ -72,8 +68,6 @@ func (q RegisterQuery) filter() db.RegisterFilter {
 	return f
 }
 
-// RegisterSelection is everything the register's current filter matches, for "select all
-// filtered" when only a window of rows is loaded.
 type RegisterSelection struct {
 	// TransactionIDs are in register order (newest first).
 	TransactionIDs []int64 `json:"transactionIds"`
@@ -134,13 +128,12 @@ type RegisterEntry struct {
 	InstallmentCount  int   `json:"installmentCount"`
 }
 
-// RegisterPage is a page of entries, newest first, and the total matching the filter.
+// RegisterPage holds entries newest first and the total matching the filter.
 type RegisterPage struct {
 	Entries []RegisterEntry `json:"entries"`
 	Total   int             `json:"total"`
 }
 
-// List returns a page of the account's register.
 func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -176,9 +169,8 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 	return out, nil
 }
 
-// Update rewrites a simple transaction with the same form as EntryService.Create. Changing the
-// account or amount of a reconciled split fails with "reconciled_split" unless the input has
-// confirmReconciled; the frontend asks for confirmation and retries.
+// Update rewrites a simple transaction; changing the account or amount of a reconciled split
+// fails with "reconciled_split" unless confirmReconciled is set.
 func (s *RegisterService) Update(transactionID int64, in EntryInput) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -188,8 +180,8 @@ func (s *RegisterService) Update(transactionID int64, in EntryInput) error {
 	return bookkeeping.UpdateTransaction(context.Background(), conn, transactionID, e)
 }
 
-// Delete removes a transaction and its splits. The frontend asks for confirmation first. A
-// transaction with reconciled splits fails with "reconciled_split" unless confirmReconciled.
+// Delete fails with "reconciled_split" when the transaction has reconciled splits unless
+// confirmReconciled is true.
 func (s *RegisterService) Delete(transactionID int64, confirmReconciled bool) error {
 	conn, err := s.session.DB()
 	if err != nil {

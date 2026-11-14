@@ -24,7 +24,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// Domain errors (stable codes; the frontend translates them).
 var (
 	ErrNotConfigured       = errs.New("sync_not_configured")
 	ErrFolderUnavailable   = errs.New("sync_folder_unavailable")
@@ -42,7 +41,6 @@ const FileExt = ".fpl.age"
 // passphrase and shows nothing readable, not even the ledger name.
 func FileName(ledgerID string) string { return ledgerID + FileExt }
 
-// State is where this computer and the folder stand, as the table in the backlog defines it.
 type State string
 
 const (
@@ -57,14 +55,12 @@ const (
 	StateFolderUnavail     State = "folder_unavailable"
 )
 
-// Settings are a ledger's sync settings for the screen.
 type Settings struct {
 	Folder     string
 	AskOnClose bool
 	LastSyncAt time.Time
 }
 
-// Status is the result of comparing this computer with the folder.
 type Status struct {
 	State State
 	// Folder is empty when sync is off.
@@ -165,14 +161,12 @@ func (s *Syncer) Disable(ctx context.Context) error {
 	return nil
 }
 
-// PassphraseInfo says whether this computer can remember a passphrase and whether it does for the
-// open ledger.
 type PassphraseInfo struct {
 	Available  bool
 	Remembered bool
 }
 
-// Passphrase reports the vault state for the open ledger. It never returns the passphrase.
+// Passphrase reports the vault state for the open ledger without returning the passphrase.
 func (s *Syncer) Passphrase() (PassphraseInfo, error) {
 	e, err := s.current()
 	if err != nil {
@@ -188,7 +182,6 @@ func (s *Syncer) Passphrase() (PassphraseInfo, error) {
 	return PassphraseInfo{Available: true, Remembered: ok}, nil
 }
 
-// Forget removes the passphrase this computer remembers for the open ledger.
 func (s *Syncer) Forget() error {
 	e, err := s.current()
 	if err != nil {
@@ -197,7 +190,6 @@ func (s *Syncer) Forget() error {
 	return s.vault.Forget(e.ID)
 }
 
-// SetAskOnClose changes the "ask when closing" setting of the open ledger.
 func (s *Syncer) SetAskOnClose(ctx context.Context, ask bool) error {
 	e, err := s.current()
 	if err != nil {
@@ -362,7 +354,6 @@ func (s *Syncer) Status(ctx context.Context) (Status, error) {
 var uuidName = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}` +
 	regexp.QuoteMeta(FileExt) + `$`)
 
-// otherLedgerFiles returns the files in the folder that belong to a ledger other than ledgerID.
 func otherLedgerFiles(files []fs.DirEntry, ledgerID string) []string {
 	var out []string
 	for _, f := range files {
@@ -376,7 +367,6 @@ func otherLedgerFiles(files []fs.DirEntry, ledgerID string) []string {
 	return out
 }
 
-// hashFile streams a file through SHA-256 and returns the hex digest and the modified time.
 func hashFile(path string) (string, time.Time, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -400,7 +390,6 @@ func hashFile(path string) (string, time.Time, error) {
 // nested reports whether a and b are the same folder or one is inside the other.
 func nested(a, b string) bool { return inside(a, b) || inside(b, a) }
 
-// inside reports whether child is parent or lies below it.
 func inside(parent, child string) bool {
 	rel, err := filepath.Rel(filepath.Clean(parent), filepath.Clean(child))
 	if err != nil {

@@ -8,11 +8,11 @@ import (
 	"financeplus/internal/db"
 )
 
-// A ledger left by M4 (version 18) with holidays and the Carnival setting opens with 00019: both are
+// A schema version 18 ledger with holidays and the Carnival setting opens with 00019: both are
 // gone, and a schedule keeps the adjustment it had.
 func TestMigration00019DropsHolidays(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "m4.db")
+	path := filepath.Join(t.TempDir(), "v18.db")
 	conn, err := db.MigrateUpTo(ctx, path, 18)
 	if err != nil {
 		t.Fatal(err)

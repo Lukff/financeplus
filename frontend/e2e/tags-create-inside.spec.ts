@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
 
-// Creating a tag inside a tree from the shared tag field (no trip to the Tags screen), on the mock
-// bindings: from an import review line, from a transaction edited in the register, and by keyboard.
-
 /** Casa > Mercado, Casa > Aluguel and the unrelated Lazer. */
 const TAGS = [{ name: "Casa" }, { name: "Mercado", parent: "Casa" }, { name: "Aluguel", parent: "Casa" }, { name: "Lazer" }];
 

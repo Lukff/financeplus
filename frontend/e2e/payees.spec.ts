@@ -3,7 +3,6 @@ import { goTo, openLedger, openRegister, registerRow, openFilters } from "./help
 
 const dialog = (page: Page) => page.getByRole("dialog");
 
-/** Opens the quick entry as an expense with the amount and description, ready for the payee. */
 async function startExpense(page: Page, digits: string, description: string) {
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill(digits);
@@ -16,7 +15,7 @@ async function save(page: Page) {
   await expect(dialog(page)).toBeHidden();
 }
 
-/** An expense whose payee is typed; creates it on the fly when it does not exist yet. */
+/** Types `payee`, creating it on the fly if missing. */
 async function spendTo(page: Page, digits: string, description: string, payee: string) {
   await startExpense(page, digits, description);
   const field = dialog(page).getByRole("combobox", { name: "Favorecido" });
@@ -31,7 +30,6 @@ async function newPayee(page: Page, name: string) {
   await expect(dialog(page)).toBeHidden();
 }
 
-/** The row of a payee on the Payees screen. */
 const payeeRow = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
 
 test("a payee is created on the fly, reused by a differently written name, and shown in the register", async ({ page }) => {
@@ -45,7 +43,6 @@ test("a payee is created on the fly, reused by a differently written name, and s
   await expect(field).toHaveValue("Restaurante Sabor");
   await save(page);
 
-  // The same payee typed without accent or case is offered, not created again.
   await startExpense(page, "3000", "Jantar");
   await dialog(page).getByRole("combobox", { name: "Favorecido" }).fill("RESTAURANTE");
   await expect(page.getByRole("option", { name: "Restaurante Sabor" })).toBeVisible();
@@ -61,10 +58,10 @@ test("a payee is created on the fly, reused by a differently written name, and s
   await expect(registerRow(page, "Pão")).toContainText("Padaria");
 
   await goTo(page, "Favorecidos");
-  await expect(page.getByRole("tab", { name: "Favorecidos", selected: true })).toBeVisible(); // the register rows match the payee name too
+  await expect(page.getByRole("tab", { name: "Favorecidos", selected: true })).toBeVisible();
   await expect(payeeRow(page, "Restaurante Sabor")).toContainText("2 lançamentos");
   await expect(payeeRow(page, "Padaria")).toContainText("1 lançamento");
-  await expect(page.getByRole("row")).toHaveCount(3); // header + 2 payees: nothing was duplicated
+  await expect(page.getByRole("row")).toHaveCount(3); // header + 2 payees
 });
 
 test("the payee shows in the details panel and can be changed or cleared there and in the edit form", async ({ page }) => {
@@ -83,7 +80,6 @@ test("the payee shows in the details panel and can be changed or cleared there a
   await expect(dialog(page)).toBeHidden();
   await expect(registerRow(page, "Almoço")).toContainText("Cantina Nova");
 
-  // The simple edit form clears it.
   await page.getByRole("button", { name: "Editar o lançamento Almoço" }).click();
   const edit = dialog(page).getByRole("combobox", { name: "Favorecido" });
   await expect(edit).toHaveValue("Cantina Nova");
@@ -139,7 +135,7 @@ test("two payees are merged after a confirmation that shows the counts", async (
   await expect(merge).toBeHidden();
 
   await expect(payeeRow(page, "Padaria Central")).toContainText("3 lançamentos");
-  await expect(page.getByRole("row")).toHaveCount(2); // header + the survivor
+  await expect(page.getByRole("row")).toHaveCount(2);
   await openRegister(page, "Nubank");
   await expect(registerRow(page, "Pão")).toContainText("Padaria Central");
   await expect(registerRow(page, "Bolo")).toContainText("Padaria Central");
@@ -152,7 +148,6 @@ test("rename refuses a taken name; delete is refused while in use and works once
   await newPayee(page, "Sem uso");
   await newPayee(page, "Mercado");
 
-  // A name that only differs by case and accent is taken.
   await page.getByRole("button", { name: "Renomear o favorecido Sem uso" }).click();
   await page.getByLabel("Nome do favorecido").fill("PADARIA");
   await page.getByRole("button", { name: "Salvar" }).click();
@@ -162,7 +157,6 @@ test("rename refuses a taken name; delete is refused while in use and works once
   await expect(dialog(page)).toBeHidden();
   await expect(payeeRow(page, "Feira Livre")).toBeVisible();
 
-  // In use: the dialog explains and nothing is removed.
   await page.getByRole("button", { name: "Excluir o favorecido Padaria" }).click();
   await expect(dialog(page)).toContainText("está em 1 lançamento, então não dá para excluí-lo");
   await expect(dialog(page).getByRole("button", { name: "Excluir", exact: true })).toHaveCount(0);
@@ -170,7 +164,6 @@ test("rename refuses a taken name; delete is refused while in use and works once
   await expect(dialog(page)).toBeHidden();
   await expect(payeeRow(page, "Padaria")).toBeVisible();
 
-  // Unused: deleted after confirming.
   await page.getByRole("button", { name: "Excluir o favorecido Mercado" }).click();
   await dialog(page).getByRole("button", { name: "Excluir", exact: true }).click();
   await expect(dialog(page)).toBeHidden();

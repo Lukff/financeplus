@@ -1,18 +1,10 @@
-// Chart colors. Only design tokens (CSS variables), never hex values: the tokens carry the light
-// and dark palettes, so a chart repaints with the theme without any JS.
-//
-// - Categorical: the 8 tag slots (`--tag-1` .. `--tag-8`) plus the neutral `--tag-none`.
-// - Sequential: the violet ramp `--seq-1` .. `--seq-7` (low to high magnitude).
-// - Diverging: orange (negative) through a neutral middle to blue (positive), `--div-*`.
+// Design tokens only (never hex) so charts repaint automatically with the theme.
 
-/** How many categorical slots the design system defines. */
 export const TAG_SLOTS = 8;
-/** Steps of the sequential ramp. */
 export const SEQUENTIAL_STEPS = 7;
 /** Steps on each side of the diverging scale (the middle is one more color). */
 export const DIVERGING_STEPS = 3;
 
-/** Color of things that have no slot (no tag, "Others"). */
 export const NEUTRAL_COLOR = "var(--tag-none)";
 
 /** The slot (1 to 8) a position maps to, cycling when there are more than eight. */
@@ -61,19 +53,16 @@ export function tagToneColor(slot: number | null | undefined, index: number, cou
   return `color-mix(in oklab, ${base} ${100 - step.pct}%, ${step.with})`;
 }
 
-/** The soft background and readable ink of a slot, for legends and chips next to a chart. */
 export function tagSoftColors(slot: number | null | undefined): { bg: string; ink: string } {
   if (slot == null || !Number.isFinite(slot) || slot < 1) return { bg: "var(--surface-sunken)", ink: "var(--ink-muted)" };
   const s = slotFor(slot);
   return { bg: `var(--tag-${s}-bg)`, ink: `var(--tag-${s}-ink)` };
 }
 
-/** Colors for `count` series, one slot each in order (cycling past eight). */
 export function seriesColors(count: number): string[] {
   return Array.from({ length: Math.max(0, count) }, (_, i) => tagColor(i + 1));
 }
 
-/** A step (1 to 7) of the sequential ramp, clamped. */
 export function sequentialStep(step: number): string {
   const s = Math.min(SEQUENTIAL_STEPS, Math.max(1, Math.round(step)));
   return `var(--seq-${s})`;

@@ -1,7 +1,4 @@
 <script lang="ts">
-  // The "Comparar tags" tab of Relatórios: 2 to 8 tags from any trees side by side. The chosen tags
-  // live in the URL (`comparar=1,2,3`); the shared tag filter is hidden for this tab and ignored, the
-  // selection here replaces it. Period and accounts of the shared bar still apply.
   import { ReportService } from "$bindings";
   import GitCompare from "@lucide/svelte/icons/git-compare";
   import ChartCard from "$lib/charts/ChartCard.svelte";
@@ -80,7 +77,7 @@
     );
   });
 
-  /** Picking replaces the history entry (like the other pickers); the order picked is the color order. */
+  /** Tag selection order determines series color order. */
   function setIds(next: number[]) {
     router.replace(withCompare(router.path, next));
   }

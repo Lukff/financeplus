@@ -43,7 +43,6 @@
     max?: number;
     maxText?: string;
     disabled?: boolean;
-    /** Called after the selection changed by the user. */
     onchange?: (selected: number[]) => void;
   }
 

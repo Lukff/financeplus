@@ -15,15 +15,14 @@ import (
 // ErrForecastNotAMatch: the forecast the review chose for a line is not one the plan proposed for it.
 var ErrForecastNotAMatch = errs.New("import_forecast_not_a_match")
 
-// Matching defaults (M4-S7): a schedule's forecast matches a line within this many days of its date,
-// and an estimated amount within this percentage; an installment forecast matches by its marker
+// Matching defaults: a schedule's forecast matches a line within this many days of its date, and
+// an estimated amount within this percentage; an installment forecast matches by its marker
 // whatever the date, because an anticipated installment arrives months before its forecast date.
 const (
 	ForecastDateWindowDays = 7
 	ForecastTolerancePct   = 10
 )
 
-// Confidence of a match to a forecast.
 const (
 	MatchHigh = "high"
 	MatchLow  = "low"
@@ -103,7 +102,6 @@ type scored struct {
 	high  bool
 }
 
-// evaluate says whether a candidate fits a line and how well.
 func evaluate(l PlannedLine, c db.ForecastCandidate) (scored, bool) {
 	sign := 1
 	if l.Line.Amount < 0 {

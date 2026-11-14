@@ -50,14 +50,12 @@ func ListCashAccounts(ctx context.Context, q Querier) ([]CashAccountRow, error) 
 	return out, rows.Err()
 }
 
-// CardAccountRow is a credit card account.
 type CardAccountRow struct {
 	ID   int64
 	Name string
 }
 
-// ListCreditCards returns the credit card accounts (liability, subtype credit_card, not
-// placeholders), oldest first.
+// ListCreditCards excludes placeholder accounts, oldest first.
 func ListCreditCards(ctx context.Context, q Querier) ([]CardAccountRow, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, name FROM accounts
@@ -106,7 +104,6 @@ func CardLastPayers(ctx context.Context, q Querier) (map[int64]int64, error) {
 	return out, rows.Err()
 }
 
-// ForecastSplitRow is one split of a forecast entry on one of the asked accounts.
 type ForecastSplitRow struct {
 	TransactionID     int64
 	Date              string
@@ -156,7 +153,6 @@ func ListForecastSplits(ctx context.Context, q Querier, accountIDs []int64, to s
 	return out, rows.Err()
 }
 
-// ForecastCardPaymentRow is a forecast transfer into a credit card.
 type ForecastCardPaymentRow struct {
 	TransactionID int64
 	Date          string

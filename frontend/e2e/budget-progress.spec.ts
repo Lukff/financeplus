@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, pickFromRowMenu, spend } from "./helpers";
 
-// Planejar › Orçamento after UX3-S5 (configuration only; the tracking moved to Relatórios › Gastos
-// and Início): the monthly limit, the month's own exception, the total, and the sidebar badge.
+// Planejar › Orçamento: monthly limits, month exceptions, totals, and sidebar badge.
 // Spending is posted today; the mock clock is the first day of the current month.
 
 const now = new Date();
@@ -45,7 +44,7 @@ test("the tab lists the monthly limits, the month's exception and their total, w
   await createBudget(page, /^Casa/, "10000");
   await createBudget(page, "Mercado", "4000");
   await createBudget(page, "Viagem", "10000");
-  await page.getByTestId("help-tip").click(); // the intro lives in the help of the page head (UX4-S5)
+  await page.getByTestId("help-tip").click();
   await expect(page.getByText(/acompanhamento fica em Relatórios/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("columnheader", { name: "Limite mensal" })).toBeVisible();
@@ -53,7 +52,6 @@ test("the tab lists the monthly limits, the month's exception and their total, w
   await expect(row(page, "Viagem").getByTestId("budget-this-month")).toHaveText("igual");
   // Mercado counts inside Casa, so the total is Casa + Viagem.
   await expect(page.getByTestId("budget-total")).toContainText("200,00");
-  // No progress here any more.
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect(page.getByTestId("budget-state")).toHaveCount(0);
 

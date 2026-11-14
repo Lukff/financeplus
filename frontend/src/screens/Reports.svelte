@@ -124,7 +124,7 @@
   </div>
 
   <!-- Caixa has its own horizon and accounts controls and ignores the period, so the shared bar
-       would be a second control for the same decision (UX1-S12, "one control per decision"). -->
+       would be a second control for the same decision. -->
   {#if tab !== "caixa"}
     <div class="fp-card filters">
       <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar"} onchange={changeFilter} />

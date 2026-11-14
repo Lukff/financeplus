@@ -51,7 +51,6 @@ func splitIDs(text string) []int64 {
 	return out
 }
 
-// InsertPromotion records what a forecast was before it was promoted.
 func InsertPromotion(ctx context.Context, e Execer, p Promotion) error {
 	var payee any
 	if p.PayeeID != 0 {
@@ -69,7 +68,6 @@ func InsertPromotion(ctx context.Context, e Execer, p Promotion) error {
 	return wrapErr("insert promotion", err)
 }
 
-// ListPromotions returns the promotions of an import batch.
 func ListPromotions(ctx context.Context, q Querier, batchID int64) ([]Promotion, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT transaction_id, batch_id, original_date, original_time, original_description, COALESCE(original_payee_id, 0),
@@ -109,13 +107,12 @@ func ListPromotions(ctx context.Context, q Querier, batchID int64) ([]Promotion,
 	return out, rows.Err()
 }
 
-// DeletePromotion forgets a promotion (after it was undone).
 func DeletePromotion(ctx context.Context, e Execer, transactionID int64) error {
 	_, err := e.ExecContext(ctx, `DELETE FROM import_promotions WHERE transaction_id = ?`, transactionID)
 	return wrapErr("delete promotion", err)
 }
 
-// SetSplitAmountOrNull sets the amount of a split (nil clears it) and the estimated flag.
+// SetSplitAmountOrNull clears the amount when nil.
 func SetSplitAmountOrNull(ctx context.Context, e Execer, splitID int64, amount *int64, estimated bool) error {
 	_, err := e.ExecContext(ctx, `UPDATE splits SET amount = ?, amount_estimated = ? WHERE id = ?`, amount, estimated, splitID)
 	return wrapErr("set split amount", err)
@@ -178,19 +175,16 @@ func ListForecastCandidates(ctx context.Context, q Querier, accountID int64) ([]
 	return out, rows.Err()
 }
 
-// ClearTransactionImportBatch detaches a transaction from its import batch.
 func ClearTransactionImportBatch(ctx context.Context, e Execer, transactionID int64) error {
 	_, err := e.ExecContext(ctx, `UPDATE transactions SET import_batch_id = NULL WHERE id = ?`, transactionID)
 	return wrapErr("clear transaction import batch", err)
 }
 
-// InsertImportCreatedPlan records that a batch created an installment plan.
 func InsertImportCreatedPlan(ctx context.Context, e Execer, batchID, planID int64) error {
 	_, err := e.ExecContext(ctx, `INSERT INTO import_created_plans (plan_id, batch_id) VALUES (?, ?)`, planID, batchID)
 	return wrapErr("insert import created plan", err)
 }
 
-// ListImportCreatedPlans returns the plans a batch created.
 func ListImportCreatedPlans(ctx context.Context, q Querier, batchID int64) ([]int64, error) {
 	rows, err := q.QueryContext(ctx, `SELECT plan_id FROM import_created_plans WHERE batch_id = ? ORDER BY plan_id`, batchID)
 	if err != nil {

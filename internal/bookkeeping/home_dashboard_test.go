@@ -47,7 +47,7 @@ func TestHomeLayoutDefaultSetGet(t *testing.T) {
 	}
 }
 
-func TestHomeLayoutStoredBeforeUX3(t *testing.T) {
+func TestHomeLayoutStoredLegacy(t *testing.T) {
 	ctx := context.Background()
 	f := newSchedFixture(t)
 	if err := db.SetMeta(ctx, f.conn, bookkeeping.MetaHomeLayout, `{"cards":["upcoming","budget","spending","cashflow"]}`); err != nil {

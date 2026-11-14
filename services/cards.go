@@ -9,19 +9,16 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// CardService answers the credit card questions of the open ledger: the card's statements (faturas)
-// and what is inside each one.
 type CardService struct {
 	session *ledgers.Session
 	now     func() time.Time
 }
 
-// NewCardService returns the service over a session.
 func NewCardService(session *ledgers.Session) *CardService {
 	return &CardService{session: session, now: time.Now}
 }
 
-// StatementView is one fatura. Amounts are centavos: what the fatura owes.
+// StatementView represents one credit card statement; amounts are centavos owed.
 type StatementView struct {
 	Month string `json:"month"` // closing month, YYYY-MM
 	Start string `json:"start"` // first date of the period
@@ -48,7 +45,6 @@ type StatementView struct {
 	DaysLeft int `json:"daysLeft"`
 }
 
-// StatementsView is a card's statements: the open one, the previews after it and the closed ones.
 type StatementsView struct {
 	AccountID  int64           `json:"accountId"`
 	ClosingDay int             `json:"closingDay"`
@@ -153,22 +149,20 @@ func paymentViews(in []cards.Payment) []PaymentView {
 	return out
 }
 
-// PayStatementInput is the payment of a fatura.
 type PayStatementInput struct {
 	CardID int64 `json:"cardId"`
-	// Month is the fatura's closing month, YYYY-MM.
+	// Month is the statement's closing month, YYYY-MM.
 	Month string `json:"month"`
-	// FromID is the bank account the money leaves.
+	// FromID is the source account the payment leaves.
 	FromID int64  `json:"fromId"`
 	Date   string `json:"date"` // YYYY-MM-DD
-	// Amount is in centavos: the remaining total for a full payment, less for a partial one.
+	// Amount is in centavos (positive).
 	Amount int64 `json:"amount"`
 	// Description is shown in the registers, so the frontend supplies it in the user's language.
 	Description string `json:"description"`
 }
 
-// Pay posts the payment of a fatura as a transfer from a bank account to the card and links it to
-// the fatura. It returns the transaction id.
+// Pay posts a transfer from FromID to CardID and links it to the statement.
 func (s *CardService) Pay(in PayStatementInput) (int64, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -179,7 +173,7 @@ func (s *CardService) Pay(in PayStatementInput) (int64, error) {
 	})
 }
 
-// StatementPayments lists the payments linked to a fatura, oldest first.
+// StatementPayments returns linked payments oldest first.
 func (s *CardService) StatementPayments(accountID int64, month string) ([]PaymentView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -192,8 +186,7 @@ func (s *CardService) StatementPayments(accountID int64, month string) ([]Paymen
 	return paymentViews(pays), nil
 }
 
-// SuggestedPayments lists transfers into the card that could be attached to a fatura. Nothing is
-// linked by asking.
+// SuggestedPayments lists transfers into the card that could be linked without modifying anything.
 func (s *CardService) SuggestedPayments(accountID int64, month string) ([]PaymentView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -206,7 +199,6 @@ func (s *CardService) SuggestedPayments(accountID int64, month string) ([]Paymen
 	return paymentViews(pays), nil
 }
 
-// LinkPayment attaches an existing transfer into the card to a fatura.
 func (s *CardService) LinkPayment(accountID int64, month string, transactionID int64) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -215,7 +207,7 @@ func (s *CardService) LinkPayment(accountID int64, month string, transactionID i
 	return bookkeeping.LinkStatementPayment(context.Background(), conn, accountID, month, transactionID)
 }
 
-// UnlinkPayment detaches a payment from its fatura; the transfer stays.
+// UnlinkPayment detaches a payment from its statement while keeping the transfer.
 func (s *CardService) UnlinkPayment(transactionID int64) error {
 	conn, err := s.session.DB()
 	if err != nil {

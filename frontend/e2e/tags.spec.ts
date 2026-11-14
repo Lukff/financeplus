@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, openRegister, registerRow, openFilters, clickRowAction, pickFromRowMenu } from "./helpers";
 
-/** The list of tags on the Tags screen. */
 const tagList = (page: Page) => page.getByRole("region", { name: "Tags", exact: true });
 
 async function newTag(page: Page, name: string) {
@@ -18,7 +17,6 @@ async function newSubtag(page: Page, parent: string, name: string) {
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-/** Opens the quick entry as an expense with the amount and description filled in. */
 async function startExpense(page: Page, digits: string, description: string) {
   await page.keyboard.press("g");
   await page.getByLabel("Quanto").fill(digits);
@@ -30,12 +28,11 @@ async function save(page: Page) {
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-/** Opens the tags field of the quick entry. */
 async function openTags(page: Page) {
   await page.getByRole("button", { name: "Tags", exact: true }).click();
 }
 
-/** Picks tags in the open list, one after the other (the list stays open). */
+/** Picks tags in the open list, which stays open between clicks. */
 async function pickTags(page: Page, ...names: string[]) {
   for (const name of names) await page.getByRole("option", { name, exact: true }).click();
 }

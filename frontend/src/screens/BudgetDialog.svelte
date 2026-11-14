@@ -16,11 +16,8 @@
     open: boolean;
     /** The month on screen ("YYYY-MM"): where a budget that is not "todo mês" is written. */
     month: string;
-    /** Set to edit this budget; otherwise a new one is created. */
     budget?: BudgetRow | null;
-    /** Tag preselected when creating ("+ Definir limite" on a spending row). */
     tagId?: number;
-    /** Called after a successful save, so the screen reloads its list. */
     onsaved?: () => void;
   }
 

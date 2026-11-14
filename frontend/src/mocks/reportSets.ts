@@ -1,17 +1,11 @@
-// An in-memory port of internal/reportsets (ReportFilterService), M5-S10: same JSON shapes and the
-// same rules. A set belongs to one tab; stores a period shortcut (a custom range is never stored,
-// the result says periodSaved false), tags (none on the net worth tab) and accounts; the name is 1
-// to 60 characters and unique per tab ignoring case and accents; at most one default per tab
-// (moving it is one write, marking the current default again changes nothing); an update
-// overwrites tags, accounts and period; a tag or account used by a set cannot be deleted (the tag
-// and account mocks ask `filterSetsUsingTag` / `filterSetsUsingAccount`). The tag and account
-// existence checks go through the services the screens use, so they follow the open ledger.
+// One set belongs to one tab; custom ranges are never stored (periodSaved = false); net worth
+// ignores tags. Names are 1-60 chars and unique per tab ignoring case and accents. At most one
+// default per tab; updates overwrite tags, accounts, and period.
 
 interface Deps {
   ledgerId: () => string | null;
-  /** The ids of every tag of the open ledger. */
   tagIds: () => Promise<number[]>;
-  /** The ids of the real (asset or liability) accounts of the open ledger. */
+  /** Real (asset or liability) accounts only. */
   accountIds: () => Promise<number[]>;
 }
 
@@ -53,12 +47,12 @@ function setsOf(ledger: string): StoredSet[] {
   return list;
 }
 
-/** How many saved sets use the tag (the tag mock refuses to delete it while this is above zero). */
+/** Counts sets using the tag (blocks tag deletion while > 0). */
 export function filterSetsUsingTag(ledger: string | null, tagId: number): number {
   return ledger ? setsOf(ledger).filter((s) => s.tagIds.includes(tagId)).length : 0;
 }
 
-/** How many saved sets use the account. */
+
 export function filterSetsUsingAccount(ledger: string | null, accountId: number): number {
   return ledger ? setsOf(ledger).filter((s) => s.accountIds.includes(accountId)).length : 0;
 }

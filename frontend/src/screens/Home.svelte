@@ -34,7 +34,6 @@
   let summary = $state.raw<HomeSummaryView | null>(null);
   let loadError = $state("");
 
-  // Loads on open and again whenever an entry is saved (quick entry or register edit).
   $effect(() => {
     void quickEntry.saved;
     HomeService.Summary().then(
@@ -46,7 +45,6 @@
     );
   });
 
-  /** The dashboard cards the user chose, in order: stored in the ledger; the default until it loads. */
   let layout = $state<string[]>(defaultLayout());
   let customizeOpen = $state(false);
   $effect(() => {
@@ -57,7 +55,6 @@
   });
 
   const tone = $derived(summary ? resultTone(summary.result) : "flat");
-  // A livro that has accounts but nothing in them yet: the first thing to do is bring a statement.
   const emptyLedger = $derived(
     !!summary && !hasNoAccounts(summary) && [...(summary.assets ?? []), ...(summary.liabilities ?? [])].every((a) => a.balance === 0) &&
       summary.income === 0 && summary.expenses === 0 && summary.untaggedCount === 0,
@@ -247,7 +244,6 @@
     container-type: inline-size;
   }
   .stats {
-    /* Three metrics of the same size side by side; when the card is narrow they stack as a group. */
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3) var(--space-6);

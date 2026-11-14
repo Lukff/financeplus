@@ -1,6 +1,4 @@
-// In-memory port of the PreferenceService (bookkeeping.Preferences / SetPreference): same
-// validation, same {code} errors. Values are kept per ledger and mirrored in sessionStorage so a
-// page reload keeps them, like the ledger file does in the real app.
+// Kept per ledger and mirrored in sessionStorage so values survive page reloads.
 
 import { normalizePreference } from "../lib/preferences";
 
@@ -36,7 +34,7 @@ export function createPreferenceBackend(ledgerId: () => string | null) {
       const result = normalizePreference(key, value);
       if ("code" in result) fail(result.code, { key });
       const values = read(id);
-      // Unchanged means no write (the real call does not bump the change counter either).
+      // Unchanged means no write.
       if (values[key] !== result.value) {
         values[key] = result.value;
         try {

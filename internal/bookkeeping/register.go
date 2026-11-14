@@ -10,17 +10,14 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of the register and transaction editing.
 var (
 	ErrTransactionNotFound = errs.New("transaction_not_found")
 	ErrNotSimpleEntry      = errs.New("transaction_not_simple")
 	ErrInvalidRegisterPage = errs.New("invalid_register_page")
 )
 
-// MaxRegisterPageSize bounds one register page.
 const MaxRegisterPageSize = 500
 
-// RegisterQuery selects a page of an account's register.
 type RegisterQuery struct {
 	Filter db.RegisterFilter
 	Limit  int // 1..MaxRegisterPageSize

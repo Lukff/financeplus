@@ -3,7 +3,6 @@
 
   interface Props {
     table: ChartTable;
-    /** Accessible name of the table (usually the card title). */
     label: string;
     /** Called with the row key when a row is activated; makes rows keyboard reachable buttons. */
     onselect?: (key: string) => void;

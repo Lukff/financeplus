@@ -10,18 +10,14 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// LedgerService lets the frontend list, create, open, switch, rename and delete ledgers. The open
-// ledger lives in the session holder; this service keeps no database handle of its own.
 type LedgerService struct {
 	session *ledgers.Session
 }
 
-// NewLedgerService returns the service over a session.
 func NewLedgerService(session *ledgers.Session) *LedgerService {
 	return &LedgerService{session: session}
 }
 
-// LedgerSummary is a ledger as the picker shows it.
 type LedgerSummary struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -81,12 +77,10 @@ func (s *LedgerService) Current() *LedgerSummary {
 	return &sum
 }
 
-// Close closes the open ledger ("switch ledger": the frontend returns to the picker).
 func (s *LedgerService) Close() error {
 	return s.session.Close()
 }
 
-// Rename renames a ledger.
 func (s *LedgerService) Rename(id, name string) (LedgerSummary, error) {
 	e, err := s.session.Rename(context.Background(), id, name)
 	if err != nil {
@@ -95,8 +89,8 @@ func (s *LedgerService) Rename(id, name string) (LedgerSummary, error) {
 	return summary(e), nil
 }
 
-// Delete removes a ledger that is not open. confirmName must be its exact name; a final backup is
-// kept in the backups folder.
+// Delete removes a ledger that is not open. confirmName must match its exact name; a final backup
+// is kept in the backups folder.
 func (s *LedgerService) Delete(id, confirmName string) error {
 	if err := s.session.Delete(context.Background(), id, confirmName); err != nil {
 		return err
@@ -108,7 +102,6 @@ func (s *LedgerService) Delete(id, confirmName string) error {
 	return nil
 }
 
-// LedgerFileInfo identifies a ledger file.
 type LedgerFileInfo struct {
 	LedgerID      string `json:"ledgerId"`
 	Name          string `json:"name"`
@@ -135,7 +128,6 @@ func (s *LedgerService) SetPassword(id, password string) (LedgerSummary, error) 
 	return summary(e), nil
 }
 
-// ChangePassword replaces a ledger's open password; the current one is required.
 func (s *LedgerService) ChangePassword(id, current, password string) (LedgerSummary, error) {
 	e, err := s.session.ChangePassword(context.Background(), id, current, password)
 	if err != nil {
@@ -144,7 +136,6 @@ func (s *LedgerService) ChangePassword(id, current, password string) (LedgerSumm
 	return summary(e), nil
 }
 
-// RemovePassword removes a ledger's open password; the current one is required.
 func (s *LedgerService) RemovePassword(id, current string) (LedgerSummary, error) {
 	e, err := s.session.RemovePassword(context.Background(), id, current)
 	if err != nil {

@@ -4,13 +4,9 @@
   import type { Snippet } from "svelte";
 
   interface Props {
-    /** Content of the button. */
     trigger: Snippet;
-    /** Classes of the button (an `fp-btn` variant, `fp-iconbtn`). */
     triggerClass?: string;
-    /** Accessible name of the button when its content is only an icon. */
     triggerLabel?: string;
-    /** Accessible name of the panel. */
     label: string;
     /** Panel role: "group" for controls, "note" for text. */
     role?: "group" | "note";

@@ -179,6 +179,74 @@ func checkNoWails(imports map[string][]string) []Issue {
 	return out
 }
 
+var storyID = regexp.MustCompile(`\b(?:M[1-9]\d*-S[1-9]\d*|UX[1-9]\d*-S[1-9]\d*|T[1-9]\d*)\b`)
+
+// checkStoryIDs reports story or task IDs inside code comments; history belongs in docs/ and git.
+func checkStoryIDs(files map[string]string) []Issue {
+	var out []Issue
+	for _, name := range sortedKeys(files) {
+		inBlock, inHTML := false, false
+		norm := strings.ReplaceAll(files[name], "\r\n", "\n")
+		for i, line := range strings.Split(norm, "\n") {
+			comment := lineComments(line, &inBlock, &inHTML)
+			for _, id := range storyID.FindAllString(comment, -1) {
+				out = append(out, Issue{
+					"story-id", name, id,
+					fmt.Sprintf("line %d: story or task id %s in comment (keep history in docs/ and git)", i+1, id),
+				})
+			}
+		}
+	}
+	return out
+}
+
+// lineComments extracts comment text on line, tracking multi-line /* */ and <!-- --> blocks.
+// Delimiters only start after start-of-line or whitespace so URLs (https://) and globs (*.ts) are ignored.
+func lineComments(line string, inBlock, inHTML *bool) string {
+	var out strings.Builder
+	for i := 0; i < len(line); {
+		if *inBlock {
+			if end := strings.Index(line[i:], "*/"); end >= 0 {
+				out.WriteString(line[i : i+end])
+				out.WriteByte(' ')
+				*inBlock = false
+				i += end + 2
+				continue
+			}
+			out.WriteString(line[i:])
+			break
+		}
+		if *inHTML {
+			if end := strings.Index(line[i:], "-->"); end >= 0 {
+				out.WriteString(line[i : i+end])
+				out.WriteByte(' ')
+				*inHTML = false
+				i += end + 3
+				continue
+			}
+			out.WriteString(line[i:])
+			break
+		}
+		atBoundary := i == 0 || line[i-1] == ' ' || line[i-1] == '\t'
+		if atBoundary && strings.HasPrefix(line[i:], "//") {
+			out.WriteString(line[i+2:])
+			break
+		}
+		if atBoundary && strings.HasPrefix(line[i:], "/*") {
+			*inBlock = true
+			i += 2
+			continue
+		}
+		if atBoundary && strings.HasPrefix(line[i:], "<!--") {
+			*inHTML = true
+			i += 4
+			continue
+		}
+		i++
+	}
+	return out.String()
+}
+
 var commitSubject = regexp.MustCompile(`^(feat|fix|docs|refactor|test|chore|perf|build|ci|style)(\([^)]+\))?!?: \S`)
 
 var attribution = regexp.MustCompile(`(?i)co-authored-by|generated with`)

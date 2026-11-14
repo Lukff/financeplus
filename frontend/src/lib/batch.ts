@@ -1,6 +1,3 @@
-// Pure helpers of the batch edit: the form the dialog holds, the input sent to BatchService and
-// how a refusal names the transactions it is about. No Svelte, so they are cheap to unit test.
-
 import type { BatchChangesInput } from "$bindings";
 import { payeeFields, type PayeeSelection } from "./payees";
 

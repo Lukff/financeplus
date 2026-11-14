@@ -2,7 +2,7 @@
 // every source implements, the registry sources register themselves in, the normalized
 // StatementLine and StatementInfo they produce, the fingerprint used to deduplicate lines, and the
 // import pipeline (Plan classifies a statement's lines without writing; Commit writes the batch
-// through internal/bookkeeping in one database transaction). It has no Wails imports.
+// through internal/bookkeeping in one database transaction).
 package importers
 
 import (
@@ -14,17 +14,14 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of the importers package.
 var (
-	// ErrInvalidImporter: an importer was registered with an empty ID.
 	ErrInvalidImporter = errs.New("importer_invalid")
-	// ErrDuplicateImporter: an importer with the same ID is already registered.
+	// ErrDuplicateImporter is returned when an importer ID is already registered (Params: id).
 	ErrDuplicateImporter = errs.New("importer_duplicate_id")
-	// ErrUnknownImporter: no importer is registered with the requested ID.
+	// ErrUnknownImporter is returned when no importer is registered for an ID (Params: id).
 	ErrUnknownImporter = errs.New("importer_unknown")
 )
 
-// AccountKind is the kind of account a statement describes.
 type AccountKind string
 
 const (
@@ -123,14 +120,11 @@ type Importer interface {
 	ID() string
 	// DisplayName is a neutral name of the source (a proper noun, not UI prose).
 	DisplayName() string
-	// AccountKinds lists the account kinds the source can describe.
 	AccountKinds() []AccountKind
 	// Extensions lists the file extensions the source reads, lower case and without the dot (for
 	// example "ofx"). They feed the file picker filter and the list of supported formats.
 	Extensions() []string
-	// Detect inspects the file contents and says how well the importer can read it.
 	Detect(data []byte) Confidence
-	// Parse reads the whole file.
 	Parse(data []byte) (Statement, error)
 }
 
@@ -140,12 +134,10 @@ type Registry struct {
 	byID map[string]Importer
 }
 
-// NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
 	return &Registry{byID: map[string]Importer{}}
 }
 
-// Register adds an importer. An empty or already used ID is refused.
 func (r *Registry) Register(imp Importer) error {
 	id := imp.ID()
 	if id == "" {
@@ -160,7 +152,6 @@ func (r *Registry) Register(imp Importer) error {
 	return nil
 }
 
-// Get returns the importer with the given ID.
 func (r *Registry) Get(id string) (Importer, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -223,7 +214,6 @@ func normalizeExtensions(exts []string) []string {
 	return out
 }
 
-// Match is an importer that recognizes a file.
 type Match struct {
 	Importer   Importer
 	Confidence Confidence

@@ -76,7 +76,6 @@ func TestImportHistoryAndUndo(t *testing.T) {
 		t.Errorf("missing batch: %v", err)
 	}
 
-	// The earlier import is blocked by the link; the preview says so and no snapshot is made.
 	pv, err := svc.UndoPreview(ra.BatchID)
 	if err != nil || !pv.Blocked || len(pv.LaterBatchIDs) != 1 || pv.LaterBatchIDs[0] != rc.BatchID {
 		t.Fatalf("preview: %v %+v", err, pv)
@@ -119,7 +118,6 @@ func TestImportHistoryAndUndo(t *testing.T) {
 		}
 	}
 
-	// Re-importing the same card file after the undo imports it again.
 	plan, _ = svc.Plan(creq)
 	if plan.Counts.New != 42 || plan.Counts.TransferPair != 1 || plan.SameFileBatchID != 0 {
 		t.Errorf("plan after undo: %+v", plan.Counts)

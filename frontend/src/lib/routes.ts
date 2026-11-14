@@ -39,7 +39,7 @@ export const routes: readonly Route[] = [
 
 /** Screens outside the sidebar (and its Ctrl+N shortcuts): reached from a chip or a link. */
 const hiddenRoutes: readonly Route[] = [
-  // Reached from Contas, an account's register, Início or a dropped file (UX1-S15); Contas stays marked.
+  // Reached from Contas, an account's register, Início or a dropped file; Contas stays marked.
   { id: "import", path: "/importar", icon: Download, label: () => m.imp_title(), layout: "work", sidebar: "accounts" },
   { id: "sync", path: "/sincronizacao", icon: RefreshCw, label: () => m.sync_title(), layout: "wide" },
   { id: "sync", path: "/sincronizacao/escolher", icon: RefreshCw, label: () => m.sync_choice_title(), layout: "wide" },

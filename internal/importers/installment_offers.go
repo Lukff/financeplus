@@ -11,7 +11,6 @@ import (
 	"financeplus/internal/textfold"
 )
 
-// Refusals of the installment decisions of a review (M4-S7).
 var (
 	// ErrPlanNotOffered: "criar parcelamento" was chosen for a line that does not offer it.
 	ErrPlanNotOffered = errs.New("import_plan_not_offered")
@@ -47,7 +46,6 @@ type DiscountMatch struct {
 // "desconto antecipacao" (folded) with the merchant after it, which statements may cut short.
 var discountText = regexp.MustCompile(`^desconto\s+antecipacao\s*[-:]?\s*(.*)$`)
 
-// discountMerchant returns the merchant of a "Desconto Antecipação <loja>" line.
 func discountMerchant(description string) (string, bool) {
 	m := discountText.FindStringSubmatch(textfold.Fold(description))
 	if m == nil {

@@ -11,7 +11,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of the transaction details and split editing.
 var (
 	ErrTransactionNotPosted = errs.New("transaction_not_posted")
 	ErrDuplicateSplit       = errs.New("duplicate_split")
@@ -23,7 +22,6 @@ var (
 	ErrReconciledSplit = errs.New("reconciled_split")
 )
 
-// Reconcile states as stored.
 const (
 	ReconcileNone       = "none"
 	ReconcileCleared    = "cleared"
@@ -60,7 +58,6 @@ type TransactionDetail struct {
 	Splits      []SplitDetail
 }
 
-// GetTransactionDetail returns a transaction with all its splits.
 func GetTransactionDetail(ctx context.Context, q db.Querier, id int64) (TransactionDetail, error) {
 	hdr, err := db.GetTransaction(ctx, q, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -164,7 +161,6 @@ func (h TransactionHeader) clean() TransactionHeader {
 	return h
 }
 
-// prepare runs the validation that needs no database and returns the equivalent input.
 func prepare(h TransactionHeader, edits []SplitEdit) (TransactionInput, error) {
 	in := TransactionInput{
 		Date: h.Date, Time: h.Time, Description: h.Description, Notes: h.Notes, Status: StatusPosted,

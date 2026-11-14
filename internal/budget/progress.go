@@ -8,20 +8,19 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Progress states of a budget (M5-S4). The thresholds are constants, not settings.
+// Progress states of a budget. The thresholds are constants, not settings.
 const (
 	StateWithin = "within" // under NearPercent of the ceiling
 	StateNear   = "near"   // from NearPercent up to and including 100%
 	StateOver   = "over"   // above 100%
 
-	// NearPercent is where "perto do limite" starts (inclusive).
+	// NearPercent is inclusive.
 	NearPercent = 80
 )
 
 // ErrHistoryMonths: the history length is not between 1 and MaxHistoryMonths. Params: months.
 var ErrHistoryMonths = errs.New("budget_history_months_invalid")
 
-// Default and largest history lengths.
 const (
 	DefaultHistoryMonths = 12
 	MaxHistoryMonths     = 60
@@ -229,7 +228,6 @@ func HistoryFor(ctx context.Context, q db.Querier, tagID int64, accountIDs []int
 	return h, nil
 }
 
-// HistoryOf is HistoryFor for the tag and accounts of a stored budget (default or exception).
 func HistoryOf(ctx context.Context, q db.Querier, budgetID int64, months int, today string) (History, error) {
 	b, err := Get(ctx, q, budgetID)
 	if err != nil {
@@ -238,7 +236,7 @@ func HistoryOf(ctx context.Context, q db.Querier, budgetID int64, months int, to
 	return HistoryFor(ctx, q, b.TagID, b.AccountIDs, months, today)
 }
 
-// MonthLimit is the limit of a tag in force in one month (UX3-S3): Budgeted is false in a month
+// MonthLimit is the limit of a tag in force in one month: Budgeted is false in a month
 // with neither a default nor an exception for the tag.
 type MonthLimit struct {
 	Month    string `json:"month"`

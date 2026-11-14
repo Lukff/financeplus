@@ -23,7 +23,6 @@
   import PasswordField from "$lib/components/PasswordField.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
-  // One dialog state per action; `error` is the translated message of the last failed attempt.
   let createOpen = $state(false);
   let createName = $state("");
   let createError = $state("");
@@ -38,9 +37,7 @@
   let deleteTyped = $state("");
   let deleteError = $state("");
 
-  // Open password (an app lock). "unlock" asks before opening a locked ledger; the others are the
-  // set / change / remove flow, which starts from the manage dialog when the ledger is locked.
-  // Passwords live only in these fields and are cleared as soon as a dialog closes.
+  // Keep passwords only in local state and clear them when any dialog closes.
   let unlockTarget = $state<LedgerSummary | null>(null);
   let unlockOpen = $state(false);
   let unlockPassword = $state("");
@@ -83,7 +80,7 @@
       await ledgerState.create(createName);
     } catch (error) {
       createError = errorMessage(error);
-      return false; // keep the dialog open
+      return false;
     }
   }
 
@@ -148,7 +145,6 @@
     removeOpen = true;
   }
 
-  /** The message for a new password that is not acceptable yet, or "" when it is fine. */
   function newPasswordProblem(): string {
     switch (passwordProblem(newPassword, repeatPassword)) {
       case "too_short":
@@ -170,7 +166,7 @@
       clearPasswords();
     } catch (error) {
       passwordError = errorMessage(error);
-      return false; // keep the dialog open
+      return false;
     }
   }
 
@@ -208,7 +204,6 @@
       await ledgerState.open(unlockTarget.id, unlockPassword);
       unlockPassword = "";
     } catch (error) {
-      // One generic message for any failure; the field is emptied and focused for another try.
       unlockError = errorMessage(error);
       unlockPassword = "";
       unlockInput?.focus();
@@ -241,7 +236,6 @@
       <p class="fp-muted">{m.picker_text()}</p>
     </div>
     {#if !loadError && ledgerState.ledgers.length > 0}
-      <!-- Next to the title, so they stay in view however long the list is. -->
       <div class="actions">
         <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
         <!-- Adding a ledger from a sync folder is a once-per-machine step: it stays in this menu. -->
@@ -268,8 +262,7 @@
     <ul class="list">
       {#each ledgerState.ledgers as ledger, index (ledger.id)}
         <li class="fp-card row">
-          <!-- The whole row opens the ledger; the rest lives in the row menu. The most recently opened
-               ledger comes first and is the preselected one: it has focus. -->
+          <!-- Preselect and focus the most recently opened ledger. -->
           <!-- svelte-ignore a11y_autofocus -->
           <button
             type="button"

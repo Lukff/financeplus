@@ -1,6 +1,6 @@
 // Package synth generates a synthetic, deterministic categorized history and statement lines for
-// the suggestion tests and benchmarks (M2-S8). Every name is invented from syllables; nothing comes
-// from a real statement. It imports nothing from the app, so any test package can use it.
+// suggestion tests and benchmarks. Every name is invented from syllables; nothing comes from a
+// real statement. It imports nothing from the app, so any test package can use it.
 package synth
 
 import (
@@ -30,7 +30,6 @@ var syllables = []string{
 	"so", "ta", "te", "ti", "to", "va", "ve", "vi", "vo", "za", "zo", "tri", "pra", "bra", "cla", "flo",
 }
 
-// word makes a pronounceable word of 2 or 3 syllables.
 func word(r *rand.Rand) string {
 	n := 2 + r.IntN(2)
 	var b strings.Builder

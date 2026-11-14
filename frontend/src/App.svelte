@@ -94,7 +94,7 @@
   });
 
   // Dropping a file anywhere must never make the webview open it: the browser default is cancelled
-  // for every drag of files, on every screen and before a ledger is open. ImportDrop (door 4) and the
+  // for every drag of files, on every screen and before a ledger is open. ImportDrop and the
   // importer's own drop zone decide what a drop means.
   const hasFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
   const keepFileOut = (event: DragEvent) => {

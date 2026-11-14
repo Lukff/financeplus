@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// The "Gastos" tab of Relatórios on the mock bindings: bars by tag tree, drill-down, breadcrumb,
-// the overlap notice, the register links and the URL state.
-
 /**
  * Casa (R$ 150: Mercado 100 and 50 directly on Casa), Lazer (R$ 50) and Viagem (R$ 20), where the
  * hotel carries both Lazer and Viagem, plus R$ 7 without tags: the distinct total is R$ 207 and the
@@ -35,7 +32,6 @@ test("level 0 ranks the trees with Sem tags and the distinct total beside the su
   await expect(bars(page).getByRole("button").first()).toContainText("Casa");
   await expect(bar(page, "Sem tags")).toContainText("7,00");
 
-  // Casa + Lazer + Viagem + Sem tags = 227, but the hotel is in two groups: the real total is 207.
   await expect(page.getByTestId("spending-total")).toContainText("207,00");
   await expect(page.getByTestId("spending-sum")).toContainText("227,00");
   await expect(page.getByTestId("spending-overlap")).toContainText("Um gasto pode estar em mais de um grupo");
@@ -52,16 +48,14 @@ test("drilling down shows the children and what is direct on the node; the bread
   await expect(page.getByRole("navigation", { name: "Caminho até este grupo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Dentro de Casa" })).toBeVisible();
 
-  // children + direct = parent
   await expect(bars(page).getByRole("button")).toHaveCount(2);
   await expect(bar(page, "Mercado")).toContainText("100,00");
   await expect(bar(page, "Direto em Casa")).toContainText("50,00");
   await expect(page.getByTestId("spending-total")).toContainText("150,00");
-  // One tree below the top: nothing overlaps.
+  // One tree below top level: no overlap.
   await expect(page.getByTestId("spending-overlap")).toHaveCount(0);
   await expect(page.getByTestId("spending-sum")).toHaveCount(0);
 
-  // browser back = one level up; the breadcrumb does the same
   await page.goBack();
   await expect(bars(page).getByRole("button")).toHaveCount(4);
   await bar(page, "Casa").click();
@@ -83,7 +77,7 @@ test("the trees picker narrows the top and the overlap notice goes away with a s
   await expect(bars(page).getByRole("button")).toHaveCount(2);
   await expect(page.getByTestId("spending-overlap")).toBeVisible();
   await expect(page.getByTestId("spending-sum")).toContainText("200,00");
-  // The hotel is under Lazer and Viagem, but only Lazer and Casa are shown: nothing double counted.
+  // Hotel belongs to Lazer and Viagem, but only Lazer and Casa are selected.
   await expect(page.getByTestId("spending-total")).toContainText("200,00");
 
   await trees.getByRole("button", { name: "Lazer", exact: true }).click();
@@ -142,9 +136,8 @@ test("bars work from the keyboard and the table view shows the same figures", as
   await expect(table).toContainText("100,00");
 });
 
-test("one-month periods show each tag's limit on its row; the switch and longer periods hide them (UX3-S2)", async ({ page }) => {
+test("one-month periods show each tag's limit on its row; the switch and longer periods hide them", async ({ page }) => {
   await setup(page);
-  // A limit of R$ 100 on Casa (spent R$ 150) and R$ 80 on Mercado (spent R$ 100, inside Casa).
   for (const [tag, digits] of [[/^Casa/, "10000"], ["Mercado", "8000"]] as const) {
     await page.evaluate(() => (window.location.hash = "/orcamentos"));
     await page.getByRole("button", { name: "Novo orçamento" }).first().click();
@@ -178,7 +171,7 @@ test("one-month periods show each tag's limit on its row; the switch and longer 
   await expect(bars(page).getByText(/acima/)).toHaveCount(0);
 });
 
-test("Mês a mês of one tag draws each month's limit and counts the months over it (UX3-S3)", async ({ page }) => {
+test("Mês a mês of one tag draws each month's limit and counts the months over it", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
   await page.getByRole("button", { name: "Novo orçamento" }).first().click();
@@ -190,17 +183,15 @@ test("Mês a mês of one tag draws each month's limit and counts the months over
 
   await goTo(page, "Relatórios");
   await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
-  // Several trees: no line.
   await expect(page.getByTestId("limit-line")).toHaveCount(0);
   await bar(page, "Casa").click();
   await expect(page.getByTestId("limit-line")).toBeVisible();
   await expect(page.getByTestId("limit-over")).toHaveCount(1); // only this month (R$ 150 of R$ 100)
-  // Same scale as the columns: the R$ 100 line sits below the top of this month's R$ 150 column,
-  // at about two thirds of its height (the plot is in reais, the limits in centavos).
+  // Same scale as the columns (plot is in reais, limits in centavos).
   const geometry = await page.locator('[data-testid="limit-line"]').evaluate((svg) => {
     const line = svg.querySelector("path")!.getBoundingClientRect();
     const bars = Array.from(svg.parentElement!.querySelectorAll(".lc-bar")).map((el) => el.getBoundingClientRect());
-    // A stacked column is several segments: its top is the highest one, its base the lowest.
+    // Stacked columns consist of several bar segments.
     return { lineY: line.top, barTop: Math.min(...bars.map((r) => r.top)), barBottom: Math.max(...bars.map((r) => r.bottom)) };
   });
   expect(geometry.lineY).toBeGreaterThan(geometry.barTop);
@@ -213,9 +204,8 @@ test("Mês a mês of one tag draws each month's limit and counts the months over
   await expect(table).toContainText("100,00");
 });
 
-test("a subtag's limit line: opening it from the list or filtering by it alone (UX3-S3)", async ({ page }) => {
+test("a subtag's limit line: opening it from the list or filtering by it alone", async ({ page }) => {
   await setup(page);
-  // A limit of R$ 80 on Mercado, a subtag of Casa (spent R$ 100 this month).
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
   await page.getByRole("button", { name: "Novo orçamento" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();

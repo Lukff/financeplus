@@ -6,13 +6,11 @@
 
   interface Props {
     open: boolean;
-    /** Every registered source, from ImportService.Sources(): the list never has a copy of its own. */
     sources: readonly ImportSource[];
   }
 
   let { open = $bindable(), sources }: Props = $props();
 
-  /** Friendly name and where-to-get-it tip of the sources the app ships; an unknown ID falls back to its neutral name. */
   const TEXTS: Record<string, { name: () => string; tip: () => string }> = {
     ofx: { name: () => m.imp_source_ofx_name(), tip: () => m.imp_source_ofx_tip() },
     mercadopago: { name: () => m.imp_source_mercadopago_name(), tip: () => m.imp_source_mercadopago_tip() },

@@ -7,13 +7,11 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// BatchService edits, deletes and summarizes many transactions at once in the open ledger. Every
-// write is all-or-nothing in one database transaction.
+// BatchService executes batch updates and deletions atomically in one database transaction.
 type BatchService struct {
 	session *ledgers.Session
 }
 
-// NewBatchService returns the service over a session.
 func NewBatchService(session *ledgers.Session) *BatchService {
 	return &BatchService{session: session}
 }
@@ -68,16 +66,14 @@ func (in BatchChangesInput) changes() bookkeeping.BatchChanges {
 	return ch
 }
 
-// BatchResult reports how many transactions a write touched.
 type BatchResult struct {
 	Count int `json:"count"`
 }
 
-// Update applies the changes to every listed transaction, or to none: on any problem the call
-// fails and nothing is written. Refusals that name transactions ("batch_not_found",
-// "batch_not_posted", "batch_not_simple", "batch_counterpart_type", "batch_tags_not_applicable",
-// "batch_tag_same_tree", "batch_reconciled") carry the params transaction_ids (ids, at most 50)
-// and count.
+// Update applies the changes atomically to all listed transactions. Refusals naming transactions
+// ("batch_not_found", "batch_not_posted", "batch_not_simple", "batch_counterpart_type",
+// "batch_tags_not_applicable", "batch_tag_same_tree", "batch_reconciled") carry params
+// transaction_ids (at most 50) and count.
 func (s *BatchService) Update(transactionIDs []int64, in BatchChangesInput) (BatchResult, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -87,8 +83,8 @@ func (s *BatchService) Update(transactionIDs []int64, in BatchChangesInput) (Bat
 	return BatchResult{Count: n}, err
 }
 
-// Delete removes every listed transaction, or none. Transactions with reconciled splits need
-// confirmReconciled ("batch_reconciled" otherwise). The frontend asks for confirmation first.
+// Delete removes all listed transactions atomically. Reconciled splits require confirmReconciled
+// ("batch_reconciled" otherwise).
 func (s *BatchService) Delete(transactionIDs []int64, confirmReconciled bool) (BatchResult, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -98,7 +94,6 @@ func (s *BatchService) Delete(transactionIDs []int64, confirmReconciled bool) (B
 	return BatchResult{Count: n}, err
 }
 
-// BatchSummary is the count and total of a selection as seen in one account's register.
 type BatchSummary struct {
 	// Count is how many of the ids are in that register; Missing how many are not.
 	Count   int `json:"count"`
@@ -108,7 +103,6 @@ type BatchSummary struct {
 	Total int64 `json:"total"`
 }
 
-// Summary counts the transactions and totals them for the account's register.
 func (s *BatchService) Summary(accountID int64, transactionIDs []int64) (BatchSummary, error) {
 	conn, err := s.session.DB()
 	if err != nil {

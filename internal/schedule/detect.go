@@ -30,7 +30,6 @@ type Covered struct {
 	Kind        string
 }
 
-// DetectOptions tunes the detection.
 type DetectOptions struct {
 	// Today is the date the detection works from; it never reads the clock.
 	Today string
@@ -109,7 +108,6 @@ func abs(n int) int {
 	return n
 }
 
-// lowerMedian is the lower middle value of the ints.
 func lowerMedian(v []int) int {
 	s := append([]int(nil), v...)
 	sort.Ints(s)

@@ -73,7 +73,6 @@
     skipped: m.imp_outcome_skipped,
   };
 
-  /** Newest first like the review and the register; file order within a day. */
   const lines = $derived(
     detail ? [...(detail.lines ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.lineNo - b.lineNo) : [],
   );

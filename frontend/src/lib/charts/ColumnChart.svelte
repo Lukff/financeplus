@@ -1,5 +1,4 @@
 <script lang="ts">
-  // Months (or any categories) on x, amounts on y; several series grouped side by side or stacked.
   import { BarChart } from "layerchart";
   import { m } from "$lib/paraglide/messages";
   import { formatBRL } from "$lib/format";
@@ -16,10 +15,9 @@
     onselect?: (selection: ChartSelection) => void;
     /** Amount formatter for the tooltip, centavos in. */
     format?: (centavos: number) => string;
-    /** Names the chart for assistive technology. */
     ariaLabel: string;
     height?: number;
-    /** A limit per category (UX3-S3), drawn as a dashed step line; null where there is none. */
+    /** Limit per category in centavos, drawn as a dashed step line; null where there is none. */
     limits?: (number | null)[];
     /** Categories over their own limit, marked with a triangle on the line (shape, not only colour). */
     over?: boolean[];

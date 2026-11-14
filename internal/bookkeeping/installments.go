@@ -14,24 +14,20 @@ import (
 	"financeplus/internal/installment"
 )
 
-// Domain errors of installment purchases (M4-S3).
 var (
-	// ErrInstallmentCount: the number of installments is outside 2 to 48. Params: min, max.
+	// Params: min, max.
 	ErrInstallmentCount = errs.New("installment_count_invalid")
-	// ErrInstallmentAmount: a total or an installment amount that cannot be split (zero, below one
+	// ErrInstallmentAmount: total or installment amount cannot be split (zero, below one
 	// centavo per installment, or below what was already posted).
 	ErrInstallmentAmount = errs.New("installment_amount_invalid")
-	// ErrPlanNotFound: the plan does not exist.
-	ErrPlanNotFound = errs.New("installment_plan_not_found")
+	ErrPlanNotFound      = errs.New("installment_plan_not_found")
 	// ErrPlanHasPosted: realized installments cannot be rewritten. Params: number.
-	ErrPlanHasPosted = errs.New("installment_plan_has_posted")
-	// ErrPlanInvalidSelection: the chosen installments or transactions cannot be used for this.
+	ErrPlanHasPosted        = errs.New("installment_plan_has_posted")
 	ErrPlanInvalidSelection = errs.New("installment_plan_invalid_selection")
-	// ErrDiscountInvalid: the anticipation discount is negative or larger than what is anticipated.
+	// ErrDiscountInvalid: anticipation discount is negative or larger than the anticipated total.
 	ErrDiscountInvalid = errs.New("installment_discount_invalid")
 )
 
-// MinInstallments and MaxInstallments bound the installments of a purchase.
 const (
 	MinInstallments = 2
 	MaxInstallments = installment.MaxCount
@@ -254,8 +250,8 @@ func loadPlan(ctx context.Context, q db.Querier, id int64) (db.InstallmentPlan, 
 	return p, err
 }
 
-// expenseOf returns the Expenses account of a plan's installments: the account of the first one's
-// non-card split.
+// planWriterOf builds a planWriter using the first item's non-card split, falling back to the
+// Expenses root.
 func planWriterOf(ctx context.Context, q db.Querier, plan db.InstallmentPlan, items []db.PlanTransaction) (planWriter, error) {
 	w := planWriter{plan: plan, tagIDs: plan.TagIDs, description: plan.Description}
 	if plan.PayeeID != 0 {
@@ -287,7 +283,6 @@ type PlanDetail struct {
 	Items []db.PlanTransaction
 }
 
-// GetInstallmentPlan returns a plan and its transactions.
 func GetInstallmentPlan(ctx context.Context, q db.Querier, id int64) (PlanDetail, error) {
 	p, err := loadPlan(ctx, q, id)
 	if err != nil {

@@ -30,7 +30,6 @@ func TestPayeeServiceEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create on the fly through an entry, reuse by a differently written name, select by id.
 	a, err := entries.Create(EntryInput{Kind: "expense", Amount: 1000, FromID: bank, Date: "2026-10-20",
 		Description: "Almoço", PayeeName: "Restaurante Sabor"})
 	if err != nil {
@@ -64,7 +63,6 @@ func TestPayeeServiceEndToEnd(t *testing.T) {
 		t.Errorf("accent-insensitive text = %+v", got)
 	}
 
-	// Edit through the register form: payee left alone, replaced and cleared.
 	edit := EntryInput{Kind: "expense", Amount: 1000, FromID: bank, Date: "2026-10-20", Description: "Almoço"}
 	if err := register.Update(a, edit); err != nil {
 		t.Fatal(err)
@@ -81,7 +79,6 @@ func TestPayeeServiceEndToEnd(t *testing.T) {
 		t.Errorf("cleared: %+v", d)
 	}
 
-	// Details panel: set by name on a multi-split update.
 	d, _ := transactions.Get(a)
 	in := TransactionInput{Date: d.Date, Description: d.Description, PayeeName: "Padaria"}
 	for _, s := range d.Splits {
@@ -94,7 +91,6 @@ func TestPayeeServiceEndToEnd(t *testing.T) {
 		t.Errorf("details payee = %+v", d)
 	}
 
-	// Rename, duplicate refusal, merge, delete refusal.
 	if _, err := payees.Create("PADARIA"); ToPayload(err).Code != "payee_name_taken" {
 		t.Errorf("duplicate: %v", err)
 	}

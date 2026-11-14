@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, openRegister } from "./helpers";
 
-// UX1-S4: one page container. The title of every screen starts at the same x and y, at any window width.
+// One page container: every screen's title starts at the same x and y across window widths.
 
 const ROUTES = ["Início", "Contas", "Importar", "Planejar", "Relatórios", "Organizar", "Configurações"];
-// 1024 and 2560 bracket the widths in between: the title position is one CSS container (T11).
+// 1024 and 2560 bracket the widths in between: the title position is one CSS container.
 const WIDTHS = [1024, 2560];
 
 let lastTitle = "";
@@ -12,7 +12,7 @@ let lastTitle = "";
 async function titleBox(page: Page) {
   const read = () =>
     page.locator("main h1").first().evaluate((el) => {
-      // The page head, not the h1: inner screens put a back link above the title (UX4-S5).
+      // Inner screens place a back link in the page head above the title, not inside h1.
       const r = (el.closest("header") ?? el).getBoundingClientRect();
       return { x: r.left, y: r.top };
     }).catch(() => ({ x: 0, y: 0 }));

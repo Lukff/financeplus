@@ -11,7 +11,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// ImportBatchSummary is one import in the history.
 type ImportBatchSummary struct {
 	ID int64 `json:"id"`
 	// CreatedAt and UndoneAt are UTC timestamps (YYYY-MM-DDTHH:MM:SSZ); UndoneAt is empty while active.
@@ -30,7 +29,6 @@ type ImportBatchSummary struct {
 	UndoneAt    string `json:"undoneAt"`
 }
 
-// ImportBatchLine is one line of a past import, with what came out of it.
 type ImportBatchLine struct {
 	LineNo      int    `json:"lineNo"`
 	Date        string `json:"date"`
@@ -46,13 +44,12 @@ type ImportBatchLine struct {
 	Linked bool `json:"linked"`
 }
 
-// ImportBatchDetail is a past import with its lines in file order.
+// ImportBatchDetail keeps lines in file order.
 type ImportBatchDetail struct {
 	Batch ImportBatchSummary `json:"batch"`
 	Lines []ImportBatchLine  `json:"lines"`
 }
 
-// ImportUndoPreview says what undoing a batch would do (counts of transactions).
 type ImportUndoPreview struct {
 	BatchID int64 `json:"batchId"`
 	Delete  int   `json:"delete"`
@@ -74,13 +71,12 @@ type ImportUndoPreview struct {
 	NeedsConfirmation bool `json:"needsConfirmation"`
 }
 
-// ImportUndoRequest asks to undo a batch; Confirm accepts the changes the preview warned about.
+// ImportUndoRequest asks to undo a batch; Confirm accepts changes the preview warned about.
 type ImportUndoRequest struct {
 	BatchID int64 `json:"batchId"`
 	Confirm bool  `json:"confirm"`
 }
 
-// ImportUndoResult reports a completed undo.
 type ImportUndoResult struct {
 	Deleted int `json:"deleted"`
 	Demoted int `json:"demoted"`
@@ -112,7 +108,7 @@ func (s *ImportService) History() ([]ImportBatchSummary, error) {
 	return out, nil
 }
 
-// Batch returns one import with its lines. It fails with "import_batch_not_found".
+// Batch fails with "import_batch_not_found".
 func (s *ImportService) Batch(id int64) (ImportBatchDetail, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -152,8 +148,8 @@ func (s *ImportService) Batch(id int64) (ImportBatchDetail, error) {
 	return out, nil
 }
 
-// UndoPreview says what undoing the batch would do, without writing anything. It fails with
-// "import_batch_not_found" or "import_batch_already_undone".
+// UndoPreview computes the undo impact read-only. Fails with "import_batch_not_found" or
+// "import_batch_already_undone".
 func (s *ImportService) UndoPreview(id int64) (ImportUndoPreview, error) {
 	conn, err := s.session.DB()
 	if err != nil {

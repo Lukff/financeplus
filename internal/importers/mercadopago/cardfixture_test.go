@@ -24,8 +24,6 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the generated card invoice fixtures")
 
-// ---- minimal PDF writer ----
-
 type pdfText struct {
 	x, y, size float64
 	s          string
@@ -93,8 +91,6 @@ func writePDF(pages [][]pdfText) []byte {
 	fmt.Fprintf(&buf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
 	return buf.Bytes()
 }
-
-// ---- invoice layout ----
 
 type fixtureMove struct{ date, desc, value string }
 

@@ -7,11 +7,10 @@ import (
 	"strings"
 )
 
-// ReviewFilter narrows the to-review list (M2-S9). Nil fields do not filter.
+// ReviewFilter narrows the to-review list. Nil fields do not filter.
 type ReviewFilter struct {
 	// AccountID keeps transactions that touch this (real) account.
-	AccountID *int64
-	// ImportBatchID keeps transactions created by this import batch.
+	AccountID     *int64
 	ImportBatchID *int64
 	// DateFrom and DateTo are YYYY-MM-DD, inclusive.
 	DateFrom, DateTo *string

@@ -1,6 +1,4 @@
 <script lang="ts">
-  // "Próximas contas" on the Home: overdue entries first (a red block with a count and "Resolver"), then "A seguir", then scheduled
-  // entries (known, estimated or still to be defined) and card statement due dates, up to 5 rows.
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { HomeService, ScheduleService } from "$bindings";

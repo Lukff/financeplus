@@ -72,7 +72,6 @@
     }
   }
 
-  // A remembered frase-senha is used when none is typed.
   const remembered = $derived(syncStatus.vault?.remembered ?? false);
   const remoteWhen = $derived(info?.remoteModifiedAt ? formatTimestampDateTime(info.remoteModifiedAt) : "");
 </script>

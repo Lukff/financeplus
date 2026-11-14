@@ -7,8 +7,8 @@ import (
 	"financeplus/internal/importers"
 )
 
-// A card invoice that states its closing and due dates records them for the card's statement
-// (M4-S1); a file without a summary, or one imported into a bank account, records nothing.
+// A card invoice that states its closing and due dates records them for the card's statement;
+// a file without a summary, or one imported into a bank account, records nothing.
 func TestCommitRecordsTheDatesAnInvoiceStates(t *testing.T) {
 	l := newLedger(t)
 	st := sample(t, "nubank-card.ofx")

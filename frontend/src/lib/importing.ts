@@ -1,6 +1,3 @@
-// Pure helpers of the import screen: file bytes, target account choice, the review table's
-// actions, filters and totals. No Svelte and no bindings calls, so they are cheap to unit test.
-
 import type { AccountView, ImportLineCounterpart, ImportLineDecision, ImportLinePayee, ImportLineTags, ImportPlanLine, ImportSource, TagNode } from "$bindings";
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
@@ -149,8 +146,6 @@ export function selectedTotal(lines: readonly ImportPlanLine[], selected: Readon
   return lines.reduce((sum, l) => (selected.has(l.index) ? sum + l.amount : sum), 0);
 }
 
-// ---------- payees ----------
-
 /** What the review holds for the payee of one line: the chosen payee (or a new name) and whether to remember it. */
 export interface PayeeChoice {
   selection: PayeeSelection;
@@ -228,8 +223,6 @@ export function payeesFor(
   }
   return out;
 }
-
-// ---------- tags ----------
 
 type ProposedRules = Pick<ImportPlanLine["rules"], "tagIds" | "rules">;
 type ProposedSuggestion = Pick<ImportPlanLine["suggestion"], "tagId" | "source" | "confidence" | "support" | "total">;
@@ -350,8 +343,6 @@ export function tagsFor(
   return out;
 }
 
-// ---------- re-evaluating the review after a rule is created from it ----------
-
 /** What SuggestLines answers for one line: the rules, the history and the payee a rule sets. */
 export interface LineAnswer extends Categorization {
   index: number;
@@ -450,8 +441,6 @@ export function applyReevaluation(state: ReviewState, answers: readonly LineAnsw
   return out;
 }
 
-// ---------- transfers between the user's own accounts ----------
-
 /**
  * The accounts a line can be a transfer with: the user's own accounts as the transfer form lists
  * them (open, visible, non-placeholder assets and liabilities), never the target account itself.
@@ -490,8 +479,6 @@ export function counterpartsFor(
   }
   return out;
 }
-
-// ---------- history ----------
 
 export type LineOutcome = "created" | "duplicate" | "skipped";
 
@@ -535,8 +522,6 @@ export function undoState(p: { blocked: boolean; needsConfirmation: boolean }, a
   return { allowed: !p.needsConfirmation || acknowledged, confirm: p.needsConfirmation && acknowledged };
 }
 
-// ---------- forecasts (M4-S7) ----------
-
 /**
  * Which forecast each line replaces: a line that seems to be one gets it by default only when the
  * match is sure (high confidence, no equal alternatives); anything else starts as "create new" (0),
@@ -568,8 +553,6 @@ export function forecastsFor(
   }
   return out;
 }
-
-// ---------- installment plans and discounts (M4-S7) ----------
 
 /** The plan a discount line joins by default: the only one proposed. With several the user chooses. */
 export function initialDiscountChoices(

@@ -19,7 +19,6 @@ type Session struct {
 	current *Entry
 }
 
-// NewSession returns a session with no ledger open.
 func NewSession(m *Manager) *Session { return &Session{manager: m} }
 
 // Manager returns the manager behind the session (listing and creating need no open ledger).
@@ -45,7 +44,6 @@ func (s *Session) open(ctx context.Context, id, password string) (Entry, error) 
 	return entry, nil
 }
 
-// Close closes the open ledger, if any ("switch ledger" returns to the picker).
 func (s *Session) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -61,7 +59,7 @@ func (s *Session) closeLocked() error {
 	return err
 }
 
-// Current returns the open ledger, or nil if none is open.
+// Current returns a copy of the open ledger entry, or nil if none is open.
 func (s *Session) Current() *Entry {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

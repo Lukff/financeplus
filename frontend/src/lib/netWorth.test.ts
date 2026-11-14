@@ -55,7 +55,6 @@ describe("empty series", () => {
   });
 });
 
-// Moved from e2e/reports-networth.spec.ts ("the value label says Hoje only when the period ends today ...").
 describe("current value label", () => {
   it("says Hoje when the figures are as of today", () => {
     expect(currentValueLabel(today, today)).toBe("Hoje");

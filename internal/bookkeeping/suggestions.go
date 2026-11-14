@@ -7,7 +7,7 @@ import (
 	"financeplus/internal/db"
 )
 
-// Categorizer is what proposing tags for a line needs: the rules and the tagged history (M2-S8).
+// Categorizer holds the rules and tagged history used to propose tags for a line.
 // Rules come first; the history only suggests a tag when no rule gives one.
 type Categorizer struct {
 	Rules     RuleBook
@@ -49,7 +49,6 @@ func LoadCategorizer(ctx context.Context, q db.Querier, texts Texts) (Categorize
 	return Categorizer{Rules: rules, Suggester: categorize.NewSuggester(history, rules.Refs)}, nil
 }
 
-// Categorize runs the rules over the line and suggests its most likely tag.
 func (c Categorizer) Categorize(l categorize.Line) (categorize.Result, categorize.Suggestion) {
 	res := c.Rules.Evaluate(l)
 	return res, c.Suggester.Suggest(res, l)

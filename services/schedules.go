@@ -11,22 +11,17 @@ import (
 	"financeplus/internal/schedule/businessday"
 )
 
-// ScheduleService manages the scheduled transactions of the open ledger (what repeats: rent, salary,
-// subscriptions, bills) and their forecast occurrences.
 type ScheduleService struct {
 	session *ledgers.Session
 	now     func() time.Time
 }
 
-// NewScheduleService returns the service over a session.
 func NewScheduleService(session *ledgers.Session) *ScheduleService {
 	return &ScheduleService{session: session, now: time.Now}
 }
 
 func (s *ScheduleService) today() string { return s.now().Format("2006-01-02") }
 
-// ScheduleInput is a scheduled transaction: the template of one entry, how it repeats and how its
-// date adjusts to business days.
 type ScheduleInput struct {
 	Name string `json:"name"`
 	// Description is the text of every occurrence; empty uses the name.
@@ -57,7 +52,6 @@ func (in ScheduleInput) toBookkeeping(today string) bookkeeping.ScheduleInput {
 	}
 }
 
-// ScheduleView is a scheduled transaction as the lists show it.
 type ScheduleView struct {
 	ID          int64         `json:"id"`
 	Name        string        `json:"name"`
@@ -104,7 +98,6 @@ func scheduleView(ctx context.Context, q db.Querier, sum bookkeeping.ScheduleSum
 	return v, nil
 }
 
-// List returns every scheduled transaction with its next date and overdue count.
 func (s *ScheduleService) List() ([]ScheduleView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -124,7 +117,6 @@ func (s *ScheduleService) List() ([]ScheduleView, error) {
 	return out, nil
 }
 
-// Get returns one scheduled transaction.
 func (s *ScheduleService) Get(id int64) (ScheduleView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -190,14 +182,13 @@ func (s *ScheduleService) TopUp() (int, error) {
 	return bookkeeping.TopUpSchedules(context.Background(), conn, s.today())
 }
 
-// DateView is a date a rule would give: the nominal one and the one it lands on.
 type DateView struct {
 	Nominal  string `json:"nominal"`
 	Date     string `json:"date"`
 	Adjusted bool   `json:"adjusted"`
 }
 
-// Preview returns the next n dates of a rule, with the business-day adjustment, without writing.
+// Preview returns the next n adjusted dates (n outside 1..24 defaults to 6) without writing.
 func (s *ScheduleService) Preview(rule schedule.Rule, adjust string, n int) ([]DateView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -217,7 +208,6 @@ func (s *ScheduleService) Preview(rule schedule.Rule, adjust string, n int) ([]D
 	return out, nil
 }
 
-// DueView is a forecast occurrence of a scheduled transaction that is coming up or overdue.
 type DueView struct {
 	TransactionID int64  `json:"transactionId"`
 	ScheduleID    int64  `json:"scheduleId"`
@@ -235,8 +225,7 @@ type DueView struct {
 	Overdue bool `json:"overdue"`
 }
 
-// Due lists the forecast occurrences up to `days` ahead (30 for the Agendados screen), overdue ones
-// first.
+// Due lists overdue and upcoming forecast occurrences up to days ahead, overdue first.
 func (s *ScheduleService) Due(days int) ([]DueView, error) {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -270,14 +259,12 @@ func (s *ScheduleService) Due(days int) ([]DueView, error) {
 	return out, nil
 }
 
-// RealizeInput turns a forecast occurrence into the real transaction.
 type RealizeInput struct {
 	TransactionID int64  `json:"transactionId"`
 	Date          string `json:"date"`   // YYYY-MM-DD
 	Amount        int64  `json:"amount"` // centavos, > 0
 }
 
-// Realize posts a forecast occurrence with the real date and amount.
 func (s *ScheduleService) Realize(in RealizeInput) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -314,7 +301,6 @@ type OccurrenceInput struct {
 	TagIDs        *[]int64 `json:"tagIds"`
 }
 
-// UpdateOccurrence changes the date, amount or tags of one forecast occurrence.
 func (s *ScheduleService) UpdateOccurrence(in OccurrenceInput) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -325,7 +311,6 @@ func (s *ScheduleService) UpdateOccurrence(in OccurrenceInput) error {
 	})
 }
 
-// ScheduleSuggestionView is a series of charges that repeats, offered as a scheduled transaction.
 type ScheduleSuggestionView struct {
 	// Key identifies it to dismiss it.
 	Key         string `json:"key"`
@@ -394,19 +379,16 @@ func (s *ScheduleService) CreateFromSuggestion(in ScheduleInput, transactionIDs 
 	return CreatedFromSuggestion{ScheduleID: id, Linked: linked}, nil
 }
 
-// CreatedFromSuggestion is what creating a schedule from a suggestion did.
 type CreatedFromSuggestion struct {
 	ScheduleID int64 `json:"scheduleId"`
 	Linked     int   `json:"linked"`
 }
 
-// DismissedView is a suggestion the user turned down.
 type DismissedView struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 }
 
-// Dismiss remembers that the user does not want a suggestion; the label is what it was called.
 func (s *ScheduleService) Dismiss(key, label string) error {
 	conn, err := s.session.DB()
 	if err != nil {
@@ -415,7 +397,6 @@ func (s *ScheduleService) Dismiss(key, label string) error {
 	return bookkeeping.DismissSuggestion(context.Background(), conn, key, label)
 }
 
-// Restore brings a dismissed suggestion back.
 func (s *ScheduleService) Restore(key string) error {
 	conn, err := s.session.DB()
 	if err != nil {

@@ -1,12 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, openRegister } from "./helpers";
 
-// A lightweight guard against layout regressions: the main screens at a few window widths never
-// scroll the page sideways, and the controls that matter stay on screen. One page, one browser.
-
 const WIDTHS = [640, 1024, 1440];
 
-/** The page must not scroll horizontally (inner scrollers are fine). */
+/** Checks page and <main> horizontal overflow only; inner scrollers are allowed. */
 async function expectNoPageOverflow(page: Page, where: string) {
   const overflow = await page.evaluate(() => {
     const el = document.scrollingElement!;

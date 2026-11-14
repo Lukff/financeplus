@@ -7,7 +7,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// The bounds of a tag comparison.
 const (
 	CompareMinTags = 2
 	CompareMaxTags = 8
@@ -58,8 +57,6 @@ type TagComparison struct {
 	Count  int             `json:"count"`
 }
 
-// SpendingByTags compares tagIDs (2 to 8 distinct) over the filter, in three grouped queries
-// however many tags are chosen.
 func SpendingByTags(ctx context.Context, q db.Querier, f Filter, kind Kind, tagIDs []int64) (TagComparison, error) {
 	if err := checkKind(kind); err != nil {
 		return TagComparison{}, err

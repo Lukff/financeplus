@@ -1,5 +1,3 @@
-// Pure path helpers of the router (no component imports, so they can be unit tested).
-
 /** The `aba` (tab) query parameter of a path, or "" when there is none. */
 export function tabParam(fullPath: string): string {
   return new URLSearchParams(fullPath.split("?")[1] ?? "").get("aba") ?? "";

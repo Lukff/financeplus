@@ -37,10 +37,8 @@
     accountState.refresh().catch((error) => (loadError = errorMessage(error)));
   });
 
-  // Plain view: what I have and what I owe. The advanced view adds the accounting roots.
   const types = $derived<AccountType[]>(advanced ? ["asset", "liability", "income", "expense", "equity"] : ["asset", "liability"]);
 
-  /** An account shows unless it (or an ancestor) is hidden or closed and "show hidden" is off. */
   const visibleIds = $derived.by(() => {
     const out = new Set<number>();
     const off = new Set<number>();
@@ -52,8 +50,7 @@
     return out;
   });
 
-  // Groups the user closed, kept on this machine (like the sidebar): a UI convenience, not a
-  // preference of the ledger. Their accounts are left out of the list until the group is opened.
+  // Groups the user closed, kept on this machine (like the sidebar): a UI convenience, not a ledger preference.
   const COLLAPSED_KEY = "fp.accounts.collapsed";
   function readCollapsed(): Set<number> {
     try {
@@ -75,7 +72,7 @@
       /* the list still works without storage */
     }
   }
-  // Accounts under a closed group (at any depth); the list is in tree order, parents first.
+  // Assumes accountState.list is in tree order (parents before children).
   const folded = $derived.by(() => {
     const out = new Set<number>();
     for (const a of accountState.list) if (out.has(a.parentId) || collapsed.has(a.parentId)) out.add(a.id);
@@ -91,7 +88,6 @@
     }),
   );
 
-  // The queue of each account row (the same list the "A revisar" tab shows, filtered by account).
   $effect(() => {
     void quickEntry.saved;
     const ids = accountState.list.filter((a) => !a.root && !a.placeholder && (a.type === "asset" || a.type === "liability")).map((a) => a.id);

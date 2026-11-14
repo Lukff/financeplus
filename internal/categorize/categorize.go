@@ -1,8 +1,8 @@
 // Package categorize evaluates categorization rules against statement lines and existing
-// transactions. It is pure Go: no database, no Wails, no clock. Given the same rules, tag facts and
-// line it always returns the same result.
+// transactions. It is pure Go: no database, no clock. Given the same rules, tag facts and line it
+// always returns the same result.
 //
-// Semantics (M2-S7, tags only since M2-S11):
+// Semantics:
 //   - Rules run in priority order (lower first, ties by id). Disabled and broken rules are skipped.
 //   - All the conditions a rule sets must hold (AND); a rule without conditions never matches.
 //   - The first matching rule wins and stops the evaluation, unless it is a "continue" rule: those
@@ -20,7 +20,6 @@ import (
 	"financeplus/internal/textfold"
 )
 
-// DescriptionOp is how a rule compares the description.
 type DescriptionOp string
 
 const (
@@ -29,7 +28,6 @@ const (
 	OpEquals     DescriptionOp = "equals"
 )
 
-// Valid reports whether the operator is known.
 func (o DescriptionOp) Valid() bool {
 	return o == OpContains || o == OpStartsWith || o == OpEquals
 }
@@ -38,12 +36,9 @@ func (o DescriptionOp) Valid() bool {
 type Direction string
 
 const (
-	// DirAny: no condition on the direction.
 	DirAny Direction = ""
-	// DirIn: money coming into the account (a positive line).
-	DirIn Direction = "in"
-	// DirOut: money leaving the account (a negative line).
-	DirOut Direction = "out"
+	DirIn  Direction = "in"  // positive line
+	DirOut Direction = "out" // negative line
 )
 
 // Conditions are what a line must satisfy; zero values mean "no condition".
@@ -57,44 +52,37 @@ type Conditions struct {
 	AccountID            int64
 }
 
-// Empty reports whether no condition is set.
 func (c Conditions) Empty() bool {
 	return c.DescriptionOp == "" && c.PayeeID == 0 && c.AmountMin == nil && c.AmountMax == nil &&
 		c.Direction == DirAny && c.AccountID == 0
 }
 
-// Actions are what a matching rule gives the line.
 type Actions struct {
 	// TagIDs are the tags the rule adds, in order (at most one per tree).
 	TagIDs  []int64
 	PayeeID int64
 }
 
-// Empty reports whether no action is set.
 func (a Actions) Empty() bool {
 	return len(a.TagIDs) == 0 && a.PayeeID == 0
 }
 
-// Rule is a categorization rule.
 type Rule struct {
 	ID       int64
 	Name     string
 	Priority int
 	Enabled  bool
-	// Continue lets later rules add more after this one matched.
 	Continue bool
 	Conditions
 	Actions
 }
 
-// Line is what a rule is evaluated against.
 type Line struct {
 	// Description is the raw description; Texts are other readings of it (the cleaned merchant or
 	// counterparty name). The description condition holds when it holds for any of them.
 	Description string
 	Texts       []string
-	// PayeeID is the line's payee (proposed or current), 0 for none.
-	PayeeID int64
+	PayeeID     int64 // 0 for none
 	// Amount is signed centavos from the account's perspective (positive: money in).
 	Amount    int64
 	AccountID int64
@@ -114,7 +102,6 @@ type Refs struct {
 	Accounts map[int64]bool
 }
 
-// Problems of a broken rule, as stable codes.
 const (
 	ProblemTag      = "tag_missing"
 	ProblemPayee    = "payee_missing"     // the payee condition
@@ -144,10 +131,8 @@ func (r Rule) Problems(refs Refs) []string {
 	return out
 }
 
-// Broken reports whether the rule names something that no longer exists.
 func (r Rule) Broken(refs Refs) bool { return len(r.Problems(refs)) > 0 }
 
-// Sort orders rules for evaluation: priority, then id.
 func Sort(rules []Rule) {
 	sort.SliceStable(rules, func(i, j int) bool {
 		if rules[i].Priority != rules[j].Priority {
@@ -238,18 +223,16 @@ type Result struct {
 	RuleIDs []int64
 }
 
-// Empty reports whether the rules gave nothing.
 func (r Result) Empty() bool {
 	return len(r.TagIDs) == 0 && r.PayeeID == 0
 }
 
-// Evaluate runs the rules over the line (see the package documentation for the semantics). The
-// rules need not be sorted; disabled and broken ones are skipped.
+// Evaluate runs the rules over the line; rules need not be sorted.
 func Evaluate(rules []Rule, refs Refs, l Line) Result {
 	ordered := append([]Rule(nil), rules...)
 	Sort(ordered)
 	var res Result
-	treeTaken := map[int64]bool{} // trees that already have a tag
+	treeTaken := map[int64]bool{}
 	for _, r := range ordered {
 		if !r.Enabled || r.Broken(refs) || !Matches(r.Conditions, l) {
 			continue
@@ -274,8 +257,7 @@ func Evaluate(rules []Rule, refs Refs, l Line) Result {
 	return res
 }
 
-// MayContinue reports whether a rule with these actions may be a "continue" rule: it adds tags
-// only (existing ones) and sets no payee.
+// MayContinue reports whether actions qualify for a "continue" rule (existing tags only, no payee).
 func MayContinue(a Actions, refs Refs) bool {
 	if a.PayeeID != 0 || len(a.TagIDs) == 0 {
 		return false

@@ -17,12 +17,9 @@ const SourceID = "ofx"
 
 // Domain errors of the OFX importer. Params carry the line and/or tag involved.
 var (
-	// ErrNotOFX: the content is not an OFX document.
-	ErrNotOFX = errs.New("ofx_not_ofx")
-	// ErrUnsupportedEncoding: the declared encoding or charset is not supported.
+	ErrNotOFX              = errs.New("ofx_not_ofx")
 	ErrUnsupportedEncoding = errs.New("ofx_unsupported_encoding")
-	// ErrNoStatement: no bank or credit card statement with transactions was found.
-	ErrNoStatement = errs.New("ofx_no_statement")
+	ErrNoStatement         = errs.New("ofx_no_statement")
 	// ErrMultipleStatements: the file holds more than one statement; reading only one would
 	// silently drop money.
 	ErrMultipleStatements = errs.New("ofx_multiple_statements")
@@ -34,7 +31,6 @@ var (
 
 func init() { importers.Register(Importer{}) }
 
-// Importer implements importers.Importer for OFX files.
 type Importer struct{}
 
 func (Importer) ID() string          { return SourceID }
@@ -67,7 +63,6 @@ func (Importer) Detect(data []byte) importers.Confidence {
 	return 0
 }
 
-// Parse reads a whole OFX file.
 func (Importer) Parse(data []byte) (importers.Statement, error) {
 	text, err := decode(data)
 	if err != nil {

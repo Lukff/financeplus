@@ -1,6 +1,4 @@
-// Pure helpers of the saved report filters (M5-S10): what a set stores, how it lands on the filter
-// bar and when the bar still matches it. No Svelte and no bindings at runtime, so they are cheap to
-// unit test. The service shapes mirror internal/reportsets.
+// Shapes mirror internal/reportsets.
 
 import {
   netWorthOnlyPeriods,
@@ -69,7 +67,6 @@ export function matchesSet(filter: ReportFilterState, set: SavedReportSet, today
   return !filter.includeUntagged && sameIds(filter.tagIds, set.tagIds) && sameIds(filter.accountIds, set.accountIds);
 }
 
-/** The default set of a tab, if any. */
 export function defaultSet(sets: readonly SavedReportSet[]): SavedReportSet | undefined {
   return sets.find((s) => s.isDefault);
 }

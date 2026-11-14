@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ACCOUNT, createChecking, goTo, openLedger, openRegister, sample } from "./helpers";
 
-// UX1-S15: Importar left the sidebar. Four doors lead to it: the Contas list, an account's register,
-// Início, and a file dropped on the window. The queue count is the same everywhere it is shown.
+// Four entry points lead to Importar (Contas, register, Início, window file drop) and share one queue count.
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
 const importer = (page: Page) => page.getByRole("heading", { level: 1, name: "Importar extrato" });
@@ -55,7 +54,7 @@ test("door 1: Contas has the button with I; the importer's back arrow returns an
   await expect(page).toHaveURL(/#\/importar$/);
   await expect(nav(page).getByRole("link", { name: "Contas" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("tab")).toHaveText(["Importar", "A revisar", "Histórico"]);
-  await expect(page.getByLabel("Em qual conta entra?")).toHaveCount(0); // no file yet: the importer behaves as before
+  await expect(page.getByLabel("Em qual conta entra?")).toHaveCount(0); // no file selected yet
 
   await page.getByRole("button", { name: "Voltar para Contas" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Contas" })).toBeVisible();

@@ -22,7 +22,6 @@
   const id = $derived(idProp ?? `password-${uid}`);
   const messageId = $derived(`${id}-msg`);
 
-  // The password is hidden by default; the eye button toggles it for this field only.
   let visible = $state(false);
 </script>
 

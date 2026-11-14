@@ -68,8 +68,9 @@
   600 characters; *Open checks* holds only unchecked items. History files are exempt from the path
   rule. Reasoned exceptions live in `tools/docscheck/allowlist.txt`; an entry that matches nothing
   fails.
-- **Code layout:** nothing under `internal/` or `services/` imports Wails (thin-layer principle).
-  Migration hashes were left out on purpose (13/11/2026).
+- **Code layout:** nothing under `internal/` or `services/` imports Wails (thin-layer principle); code
+  comments carry no story or task IDs (`M*-S*`, `UX*-S*`, `T*`, `story-id` rule). Migration hashes
+  were left out on purpose (13/11/2026).
 - **Git hooks** in `.githooks/` (LF through `.gitattributes`), enabled once per clone with
   `task hooks` (`core.hooksPath`): `commit-msg` refuses a message that is not one
   `type: description` line or carries an attribution line; `pre-commit` refuses a change to

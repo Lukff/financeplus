@@ -117,7 +117,6 @@ func TestSeed(t *testing.T) {
 		t.Errorf("roots = %d, want %d", got, len(want))
 	}
 
-	// Tags only (00010): no tag groups at all.
 	var groups int
 	conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE name = 'tag_groups'`).Scan(&groups)
 	if groups != 0 {
@@ -147,7 +146,6 @@ func TestSchemaTooNewIsRefused(t *testing.T) {
 	if !errors.Is(err, ErrSchemaTooNew) {
 		t.Fatalf("Open: err = %v, want ErrSchemaTooNew", err)
 	}
-	// The error carries what the UI needs to explain itself.
 	if e, ok := errs.As(err); !ok || e.Params["found"] != supported+1 || e.Params["supported"] != supported {
 		t.Errorf("params = %v", e)
 	}

@@ -6,10 +6,6 @@
 
 <script lang="ts">
   import Badge from "$lib/components/Badge.svelte";
-  // The "Caixa" tab of Relatórios (M5-S8): the projected balance of the cash accounts over the next
-  // 3, 6 or 12 months, with the lowest point, a warning when it goes below zero, the dated events and
-  // what the projection could not count. Go owns the numbers; this only draws them. Everything on
-  // screen is a projection, and says so.
   import Banknote from "@lucide/svelte/icons/banknote";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Info from "@lucide/svelte/icons/info";

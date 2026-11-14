@@ -395,7 +395,6 @@ func TestSimpleEditAndDeleteOfReconciledNeedConfirmation(t *testing.T) {
 		t.Errorf("state after confirmed edit = %s %s", st, d)
 	}
 
-	// Delete.
 	id2 := e.spend(t, 500, "2026-10-06", nil, "snack")
 	sp2 := e.splitOf(t, id2, e.nubank)
 	if _, err := ReconcileFinish(ctx, e.conn, e.nubank, "2026-10-31", 150000-1500-500, []int64{sp, sp2}); err != nil {
@@ -416,7 +415,6 @@ func TestSimpleEditAndDeleteOfReconciledNeedConfirmation(t *testing.T) {
 	e.integrity(t)
 }
 
-// paramOf reads a parameter of a domain error.
 func paramOf(err error, key string) any {
 	if e, ok := errs.As(err); ok {
 		return e.Params[key]

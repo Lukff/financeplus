@@ -1,8 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// UX1-S7: a field has one focus ring (the wrapper's) and the main amount of a dialog is large.
-
 const outlineStyle = (el: Locator) => el.evaluate((n) => getComputedStyle(n).outlineStyle);
 const shadow = (el: Locator) => el.evaluate((n) => getComputedStyle(n).boxShadow);
 const fontSize = (el: Locator) => el.evaluate((n) => getComputedStyle(n).fontSize);

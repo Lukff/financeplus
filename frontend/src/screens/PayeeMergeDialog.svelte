@@ -10,9 +10,8 @@
 
   interface Props {
     open: boolean;
-    /** The payee that goes away: its transactions move to the one picked here. */
+    /** Target receives transactions moved from this payee. */
     from: PayeeItem | null;
-    /** Every payee, to pick the target among. */
     payees: readonly PayeeItem[];
     onmerged?: () => void;
   }

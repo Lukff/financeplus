@@ -4,7 +4,7 @@ import { render } from "vitest-browser-svelte";
 import RowHarness from "../../test/RowHarness.svelte";
 
 // Pomar row actions: icon actions take no room and are transparent until hover or keyboard focus,
-// so amounts sit at the row's edge (ListRow.svelte styles). Ported from the register/row-menu E2E checks.
+// so amounts sit at the row's edge (ListRow.svelte styles).
 const style = (el: Element) => getComputedStyle(el);
 
 describe("ListRow icon actions", () => {

@@ -12,16 +12,14 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of payee aliases.
 var (
 	ErrAliasNotFound = errs.New("payee_alias_not_found")
 	// ErrAliasPatternEmpty: the pattern has nothing left after normalization.
 	ErrAliasPatternEmpty   = errs.New("payee_alias_pattern_empty")
 	ErrAliasPatternTooLong = errs.New("payee_alias_pattern_too_long")
-	// ErrAliasMatchInvalid (param match_type): not one of equals, starts_with, contains.
+	// Params: match_type.
 	ErrAliasMatchInvalid = errs.New("payee_alias_match_invalid")
-	// ErrAliasExists (params pattern, match_type, alias_id): the same pattern and match type already
-	// points somewhere.
+	// Params: pattern, match_type, alias_id.
 	ErrAliasExists = errs.New("payee_alias_exists")
 )
 
@@ -34,7 +32,6 @@ const (
 	MatchContains   MatchType = db.AliasContains
 )
 
-// Valid reports whether t is one of the three match types.
 func (t MatchType) Valid() bool {
 	return t == MatchEquals || t == MatchStartsWith || t == MatchContains
 }
@@ -53,14 +50,12 @@ func MatchKey(s string) string {
 	return strings.TrimSpace(installmentSuffix.ReplaceAllString(key, ""))
 }
 
-// AliasInput is the editable part of an alias.
 type AliasInput struct {
 	Pattern   string // normalized with MatchKey before it is stored
 	MatchType MatchType
 	PayeeID   int64
 }
 
-// AliasInfo is an alias with its payee's name.
 type AliasInfo struct {
 	ID                 int64
 	Pattern            string

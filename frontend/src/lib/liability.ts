@@ -1,7 +1,6 @@
-// How a register amount reads to the person (UX1-S1). The Go core hands the register amounts in
-// "natural" sign: an asset grows with money in, a liability grows with debt. For a liability that
-// makes a card purchase a positive number, which on screen looked like income. Presentation only:
-// this helper turns the natural figure into what the reader should see. Pure, no Svelte.
+// The Go core hands register amounts in "natural" sign: an asset grows with money in, a liability
+// grows with debt (so a card purchase is positive in natural sign). Presentation only: this helper
+// turns the natural figure into what the reader should see.
 
 import { isTransferLine, type AccountRef } from "./register";
 

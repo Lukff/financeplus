@@ -1,7 +1,4 @@
-// Pure logic of the spending row (UX3-S1): one tag's spending with or without a limit. Without a
-// limit the bar is proportional to the largest amount of the list; with a limit it is progress to
-// the limit, and the state follows the budget rule of the Go core (internal/budget: near from
-// NearPercent up to and including 100%, over above). Money is int64 centavos.
+// State follows internal/budget (near >= NearPercent up to 100%, over > 100%). Money is int64 centavos.
 
 /** Same threshold as budget.NearPercent in Go. */
 export const NEAR_PERCENT = 80;

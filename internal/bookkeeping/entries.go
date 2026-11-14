@@ -10,7 +10,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of simple entries.
 var (
 	ErrUnknownEntryKind  = errs.New("unknown_entry_kind")
 	ErrAmountNotPositive = errs.New("amount_not_positive")
@@ -22,7 +21,6 @@ var (
 // EntryKind is what the user says happened: money spent, money received, money moved.
 type EntryKind string
 
-// The kinds of simple entry.
 const (
 	EntryExpense  EntryKind = "expense"
 	EntryIncome   EntryKind = "income"
@@ -181,7 +179,6 @@ func entryAccount(ctx context.Context, q db.Querier, id int64, rootType string) 
 
 func isReal(typ string) bool { return typ == TypeAsset || typ == TypeLiability }
 
-// checkEntryTypes enforces which kinds of account each form takes.
 func checkEntryTypes(kind EntryKind, from, to db.Account) error {
 	bad := func(role string, a db.Account) error {
 		return ErrEntryAccountType.With("kind", string(kind), "role", role, "type", a.Type)

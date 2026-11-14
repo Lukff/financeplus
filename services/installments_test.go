@@ -50,7 +50,6 @@ func TestInstallmentServiceEndToEnd(t *testing.T) {
 		t.Fatalf("after anticipating: %+v", plan)
 	}
 
-	// Edit the installment still to come, then cancel it.
 	amount := int64(2000)
 	if err := svc.Edit(EditInput{PlanID: id, Number: 2, Scope: "following", Amount: &amount}); err != nil {
 		t.Fatal(err)

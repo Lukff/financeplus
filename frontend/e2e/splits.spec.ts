@@ -10,7 +10,6 @@ async function pickTag(page: Page, n: number, name: string) {
   await page.keyboard.press("Escape");
 }
 
-/** A ledger with Nubank (R$ 1.000,00), two tags with a subtag each and a R$ 300,00 expense. */
 async function setup(page: Page) {
   await openLedger(page, {
     accounts: [{ name: "Nubank", opening: 100000 }],
@@ -28,7 +27,6 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   await setup(page);
   await openDetails(page, "Compras do mês");
 
-  // The details list every part with its side and amount.
   const details = panel(page, "Compras do mês");
   await expect(details.getByText("Partes do lançamento")).toBeVisible();
   await expect(details.getByTestId("split-view")).toHaveCount(2);
@@ -42,7 +40,6 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   await expect(part(page, 3)).toBeVisible();
   await expect(remaining).toContainText("Fechado");
 
-  // Lowering the first part leaves R$ 50 open: the indicator says so and saving is blocked.
   await part(page, 1).getByLabel("Valor").fill("25000");
   await expect(remaining).toContainText("Falta R$ 50,00 de débito para fechar");
   await expect(save).toBeDisabled();
@@ -58,7 +55,6 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   await save.click();
   await expect(editor).toBeHidden();
 
-  // The register reloads: one line showing the tags of both parts, the balance is unchanged.
   await expect(registerRow(page, "Compras do mês")).toContainText("Limpeza");
   await expect(registerRow(page, "Compras do mês").getByTestId("tags-more")).toHaveAttribute("title", /Mercado/);
   await expect(registerRow(page, "Compras do mês")).toContainText("−300,00");
@@ -99,7 +95,6 @@ test("an unbalanced or incomplete transaction cannot be saved", async ({ page })
   await part(page, 1).getByLabel("Valor").fill("30000");
   await expect(save).toBeEnabled();
 
-  // Fewer than two parts and a part without amount are blocked too.
   await part(page, 2).getByRole("button", { name: "Remover a parte 2" }).click();
   await expect(editor.getByText("pelo menos duas partes")).toBeVisible();
   await expect(save).toBeDisabled();
@@ -123,7 +118,6 @@ test("a line with more than two parts opens the details panel instead of the sim
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  // Clicking the row opens the details too.
   await registerRow(page, "Compras do mês").getByText("Compras do mês").click();
   await expect(panel(page, "Compras do mês").getByTestId("split-view")).toHaveCount(3);
   await page.keyboard.press("Escape");

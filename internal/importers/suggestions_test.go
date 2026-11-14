@@ -186,7 +186,7 @@ func TestCommitRecordsSuggestionsAndUndoAcceptsThem(t *testing.T) {
 	if err != nil || prev.Retagged != 0 || prev.NeedsConfirmation() {
 		t.Fatalf("preview = %+v %v", prev, err)
 	}
-	// Accepting a low suggestion afterwards (S9) is a tag change made after the import.
+	// Accepting a low suggestion afterwards is a tag change made after the import.
 	var telecom int64
 	for i, x := range p.Lines {
 		if x.Line.Description == "Telecom Exemplo Flex" {
@@ -235,9 +235,9 @@ func TestCategorizeLineFollowsThePayee(t *testing.T) {
 	}
 }
 
-// BenchmarkPlanSuggestions is the M2-S8 performance criterion end to end: planning a 500-line
-// statement (classification, payees, rules and suggestions, reading the history from SQLite) over a
-// ledger with 50 000 tagged transactions. Not a gate: run it with
+// BenchmarkPlanSuggestions measures planning a 500-line statement (classification, payees, rules
+// and suggestions, reading the history from SQLite) over a ledger with 50 000 tagged transactions,
+// against a one-second target. Not a gate: run it with
 //
 //	go test -run XXX -bench PlanSuggestions ./internal/importers/
 //

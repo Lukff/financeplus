@@ -1,7 +1,4 @@
-// Pure helpers of the Home dashboard (M5-S9): the cards the user can turn on, off and reorder, the
-// layout rules (the same as bookkeeping.HomeLayout in Go), the "Personalizar" list model and the
-// shaping of what each card draws. No Svelte here so they are cheap to unit test. Money is int64
-// centavos; Go owns the numbers.
+// Layout rules mirror bookkeeping.HomeLayout in Go. Money is int64 centavos; Go owns the numbers.
 
 import { statementsPath } from "./cards";
 import { reportsPath, defaultFilter, withPeriod } from "./reportFilter";
@@ -11,7 +8,7 @@ import { cashFlowPath } from "./cashFlow";
 /** The dashboard cards, in the default order. The fixed blocks of the Home are not part of it. */
 export const HOME_CARDS = ["spending", "networth", "upcoming", "cashflow"] as const;
 
-/** Ids of cards merged into another (UX3-S4): the old "budget" card is now part of "spending". */
+/** Maps retired card ids to their replacement so saved layouts keep working. */
 const RETIRED: Record<string, HomeCardId> = { budget: "spending" };
 export type HomeCardId = (typeof HOME_CARDS)[number];
 
@@ -35,8 +32,6 @@ export function cleanLayout(ids: readonly unknown[]): HomeCardId[] {
 export function sameLayout(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
 }
-
-// --- the "Personalizar" list ------------------------------------------------------------------
 
 export interface CustomizeRow {
   id: HomeCardId;
@@ -76,9 +71,6 @@ export function moveRow(rows: readonly CustomizeRow[], id: HomeCardId, delta: -1
   return next;
 }
 
-// --- ranges and links -------------------------------------------------------------------------
-
-/** First day of the month of `today` (YYYY-MM-DD). */
 export const monthStartOf = (today: string): string => `${today.slice(0, 7)}-01`;
 
 /** First day of the month that is `back` months before the one of `today`. */
@@ -100,8 +92,6 @@ export function spendingWindow(today: string) {
 export const spendingLink = (today: string): string => reportsPath("gastos", withPeriod(defaultFilter(today), "este-mes", today));
 export const netWorthLink = (today: string): string => netWorthPath(withPeriod(defaultFilter(today), "6-meses", today));
 export const cashLink = (): string => cashFlowPath([], 3);
-
-// --- upcoming card ----------------------------------------------------------------------------
 
 /** HomeService.Upcoming rows. */
 export interface UpcomingRow {
@@ -200,8 +190,6 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
   bills.sort(order);
   return { rows: bills.slice(0, Math.max(0, limit)), overdueCount: bills.filter((b) => b.overdue).length };
 }
-
-// --- cash card --------------------------------------------------------------------------------
 
 /** The part of ReportService.CashFlow the warning reads. */
 export interface CashWarningSource {

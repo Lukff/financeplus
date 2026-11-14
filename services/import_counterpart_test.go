@@ -7,10 +7,6 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// The Pix the user sent from one of their banks to the other: imported from the Nubank sample with
-// the other account chosen on the line, it is a transfer; the other bank's file then finds the same
-// movement as a possible duplicate and leaves it out, and undoing the first import needs no
-// confirmation.
 func TestImportServiceCounterpartAcrossBothBanks(t *testing.T) {
 	ctx := context.Background()
 	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
@@ -44,7 +40,6 @@ func TestImportServiceCounterpartAcrossBothBanks(t *testing.T) {
 		t.Fatal("the incoming Pix is not in the sample")
 	}
 
-	// Refusals come back as codes with the line and the account.
 	bad := ImportCommitRequest{ImportRequest: req, Counterparts: []ImportLineCounterpart{{Index: pix, AccountID: nubank}}}
 	if p := ToPayload(oneErr(svc.Commit(bad))); p.Code != "import_counterpart_same_account" || p.Params["line"] != pix+1 {
 		t.Errorf("same account: %+v", p)

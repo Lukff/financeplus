@@ -9,8 +9,6 @@
   import Button from "$lib/components/Button.svelte";
   import Select from "$lib/components/Select.svelte";
 
-  // Door 4 (UX1-S15): a statement dropped anywhere on the window asks which account it belongs to
-  // and opens the importer with it. The importer's own drop zone keeps handling drops on its screen.
   let phase = $state<"idle" | "over" | "dropped">("idle");
   let dropped = $state.raw<File | null>(null);
   let accountId = $state<number | string>(0);

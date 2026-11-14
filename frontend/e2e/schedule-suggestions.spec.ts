@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-// The mock backend reads "today" from window.__mockToday: the dates are the same every day.
+// Fixed "today" keeps recurring-date suggestions deterministic.
 const TODAY = "2026-04-20";
 
 test.beforeEach(async ({ page }) => {
@@ -58,7 +58,6 @@ test("creating the schedule from a suggestion fills the form and links the old c
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByText("Agendamento criado. 4 lançamentos antigos foram ligados a ele.")).toBeVisible();
 
-  // The suggestion is gone and nothing in the register changed.
   await expect(page.getByTestId("suggestion-row")).toHaveCount(0);
   await page.getByRole("tab", { name: "Contas fixas" }).click();
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Streaming Exemplo" })).toContainText("todo dia 12");

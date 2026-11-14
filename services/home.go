@@ -10,30 +10,26 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-// HomeService answers the Home screen: balances, net worth, the month so far and what still has
-// no tags. It asks the session for the database on every call.
 type HomeService struct {
 	session *ledgers.Session
 	now     func() time.Time
 }
 
-// NewHomeService returns the service over a session.
 func NewHomeService(session *ledgers.Session) *HomeService {
 	return &HomeService{session: session, now: time.Now}
 }
 
-// HomeAccountView is a real account on the Home summary (natural sign).
+// HomeAccountView balances use natural signs.
 type HomeAccountView struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
 	Group   string `json:"group"`
 	Subtype string `json:"subtype"`
 	Balance int64  `json:"balance"`
-	// Statement is the open fatura of a credit card with its cycle set; nil for everything else.
+	// Statement is the open statement of a credit card with its cycle set; nil otherwise.
 	Statement *HomeStatementView `json:"statement"`
 }
 
-// HomeStatementView is the open fatura of a card on the Home summary.
 type HomeStatementView struct {
 	Total int64  `json:"total"`
 	Due   string `json:"due"` // YYYY-MM-DD
@@ -75,7 +71,6 @@ func homeAccounts(ctx context.Context, q db.Querier, in []bookkeeping.HomeAccoun
 	return out
 }
 
-// Summary returns the Home summary of the open ledger for the machine's local date.
 func (s *HomeService) Summary() (HomeSummaryView, error) {
 	conn, err := s.session.DB()
 	if err != nil {

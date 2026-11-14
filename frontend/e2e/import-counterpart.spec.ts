@@ -5,7 +5,7 @@ import { ACCOUNT, openLedger, openRegister, registerRow, review } from "./helper
 // "Transferência recebida pelo Pix - MARIA TESTE DA SILVA" of R$ 3.200,00 on 04/03, and the
 // synthetic other-bank-account.ofx has the same movement leaving the other bank that day.
 
-// The register windows its rows, and the page margin (UX1-S4) leaves it a little less height: a taller window keeps the row in view.
+// The register windows its rows, so a taller window keeps the row in view.
 test.use({ viewport: { width: 1280, height: 900 } });
 
 const OTHER = "other-bank-account.ofx";

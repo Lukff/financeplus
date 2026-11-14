@@ -9,9 +9,7 @@
   import PasswordField from "$lib/components/PasswordField.svelte";
 
   interface Props {
-    /** Called with the livro that was added (the picker opens it, asking its open password if it has one). */
     onadded: (ledger: LedgerSummary) => void;
-    /** Called with the id of a livro that is already here, when the user chooses to open it. */
     onopen: (id: string) => void;
   }
 
@@ -31,7 +29,7 @@
   }
 
   /**
-   * Picks the folder and checks it (and whether its livro is already here) before asking for the
+   * Picks the folder and validates it (and whether its livro is already local) before asking for the
    * frase-senha: an empty passphrase only runs those checks.
    */
   export async function start() {
@@ -42,11 +40,10 @@
       toasts.push({ title: errorMessage(cause), detail: rawDetail(cause), tone: "error" });
       return;
     }
-    if (!picked) return; // cancelled
+    if (!picked) return;
     await begin(picked);
   }
 
-  /** Same as start() for a folder that is already chosen (for example one the sync screen turned down). */
   export async function begin(picked: string) {
     try {
       await SyncService.AddFromFolder(picked, "", false);

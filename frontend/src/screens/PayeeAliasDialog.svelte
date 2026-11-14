@@ -13,9 +13,7 @@
 
   interface Props {
     open: boolean;
-    /** Set to edit this alias; otherwise one is created. */
     alias?: PayeeAlias | null;
-    /** Called after a successful save, so the screen reloads its list. */
     onsaved?: () => void;
   }
 

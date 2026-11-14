@@ -146,6 +146,20 @@
   `docs/decisions/testing.md` (*Consistency checks*). Added beyond the first scope: the Wails rule also
   covers `services/`, and `DOCSCHECK_SKIP_CHANGELOG=1` for typo-level decision fixes with the user's OK.
 
+- **T15: Trim code comments (requested 13/11/2026; done 13/11/2026).** Many comments repeat
+  the backlog (story ids, history of a decision) or say what the next line does. Keep only what the code
+  cannot say: why a choice was made, a constraint or a workaround (such as the WebView2 crash in the filter
+  panels), and the contract of an exported function or prop when its name is not enough. Story ids and
+  history live in `docs/` and git, not in code. Done file by file, with an `AGENTS.md` rule so new code
+  follows it; no behavior change.
+
+  **Shipped 13/11/2026:** 367 source and test files trimmed across Go and the frontend (removing story/task
+  IDs, decision dates, history notes, boilerplate headers, dividers and obvious restatements while keeping
+  whys, constraints, contracts and directives); dead leftover popover handlers in
+  `frontend/src/lib/components/FilterBar.svelte` removed; `design-guard.baseline.json` lowered (`Home.svelte`
+  and `ImportFlow.svelte` `<style>` lines); `AGENTS.md` updated with the comment rule; and `tools/docscheck`
+  gained the `story-id` rule (`docs/decisions/testing.md`).
+
 ## Changes without a story
 
 - **24/10/2026, bring back a deleted livro from its sync folder:** choosing a folder whose livro is not on

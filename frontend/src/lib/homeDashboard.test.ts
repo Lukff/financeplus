@@ -23,7 +23,7 @@ describe("cleanLayout", () => {
     expect(cleanLayout(["spending", "nope", "upcoming", "spending", 3, ""])).toEqual(["spending", "upcoming"]);
     expect(cleanLayout([])).toEqual([]);
   });
-  it("the retired budget card becomes the spending card, in the first of their places (UX3-S4)", () => {
+  it("maps a retired card id to its replacement, in the first of their places", () => {
     expect(cleanLayout(["networth", "budget", "upcoming", "spending"])).toEqual(["networth", "spending", "upcoming"]);
     expect(cleanLayout(["budget"])).toEqual(["spending"]);
   });

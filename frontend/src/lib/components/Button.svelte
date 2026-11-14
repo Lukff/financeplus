@@ -6,7 +6,6 @@
   interface Props extends Omit<HTMLButtonAttributes, "children"> {
     variant?: "primary" | "secondary" | "soft" | "ghost" | "quiet" | "danger";
     size?: "sm" | "md" | "lg";
-    /** Lucide icon shown before the label. */
     icon?: LucideIcon;
     /** Shortcut hint shown as `fp-kbd`, e.g. "N" or "Ctrl Enter". */
     shortcut?: string;

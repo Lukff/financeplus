@@ -148,8 +148,6 @@
     }
   }
 
-  // ---------- describing a rule ----------
-
   const accountName = (id: number) => {
     const a = accountState.list.find((x) => x.id === id);
     return a ? displayName(a) : m.rules_missing();

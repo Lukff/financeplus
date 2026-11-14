@@ -297,7 +297,6 @@ func AccountPath(ctx context.Context, q Querier, id int64) (string, error) {
 	return path, nil
 }
 
-// UpcomingRow is a forecast transaction touching an account.
 type UpcomingRow struct {
 	TransactionID int64
 	Date          string

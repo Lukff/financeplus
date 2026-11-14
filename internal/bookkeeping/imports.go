@@ -10,7 +10,6 @@ import (
 	"financeplus/internal/errs"
 )
 
-// Domain errors of statement imports on the ledger side.
 var (
 	// ErrTransferNotEligible: the transaction cannot be turned into a transfer to the account (it
 	// is not a two-split posted transaction whose other side is an Income or Expenses account).
@@ -19,18 +18,13 @@ var (
 	// Refusals of the other account chosen for an imported line (a transfer between the user's own
 	// accounts). Each carries account_id; the pipeline adds the line (from 1).
 
-	// ErrCounterpartSameAccount: the other account is the target account itself.
 	ErrCounterpartSameAccount = errs.New("import_counterpart_same_account")
-	// ErrCounterpartNotFound: the other account does not exist.
-	ErrCounterpartNotFound = errs.New("import_counterpart_not_found")
-	// ErrCounterpartNotReal: the other account is not a real account (asset or liability) (param type).
-	ErrCounterpartNotReal = errs.New("import_counterpart_not_real")
-	// ErrCounterpartPlaceholder: the other account is a placeholder (a group).
+	ErrCounterpartNotFound    = errs.New("import_counterpart_not_found")
+	// Params: type.
+	ErrCounterpartNotReal     = errs.New("import_counterpart_not_real")
 	ErrCounterpartPlaceholder = errs.New("import_counterpart_placeholder")
-	// ErrCounterpartClosed: the other account is closed.
-	ErrCounterpartClosed = errs.New("import_counterpart_closed")
-	// ErrCounterpartWithPayeeOrTags: the line has another account and also a payee or tags; a transfer
-	// between the user's own accounts carries neither.
+	ErrCounterpartClosed      = errs.New("import_counterpart_closed")
+	// ErrCounterpartWithPayeeOrTags: a transfer between own accounts cannot carry a payee or tags.
 	ErrCounterpartWithPayeeOrTags = errs.New("import_counterpart_with_payee_or_tags")
 )
 

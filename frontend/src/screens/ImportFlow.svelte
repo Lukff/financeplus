@@ -97,7 +97,7 @@
   type Step = "pick" | "account" | "review";
 
   interface Props {
-    /** The account already chosen by the door the user came through (register, drop); 0 for none. */
+    /** Preselected target account ID; 0 for none. */
     preferredAccountId?: number;
   }
 
@@ -105,7 +105,6 @@
 
   const count = new Intl.NumberFormat("pt-BR");
 
-  /** The registered sources: the accepted types, the picker filter and the details list all come from here. */
   let sources = $state.raw<ImportSource[]>([]);
   let sourcesOpen = $state(false);
   const formats = $derived(extensionsLabel(acceptedExtensions(sources)));
@@ -121,7 +120,7 @@
   let readError = $state<{ file: string; message: string } | null>(null);
   let dragging = $state(false);
 
-  /** The file as it was sent to Go: the bytes (base64) are sent again with every call. */
+  /** Base64 file payload kept on the client because every Go call re-reads it. */
   let file = $state.raw<{ name: string; data: string; info: ImportFile } | null>(null);
   let accountId = $state<number | string>(0);
   let confirmKind = $state(false);
@@ -129,31 +128,21 @@
   let plan = $state.raw<ImportPlan | null>(null);
   let actions = $state.raw<Record<number, LineAction>>({});
   let payeeChoices = $state.raw<Record<number, PayeeChoice>>({});
-  /** The line whose payee is being changed (one at a time). */
   let editingPayee = $state<number | null>(null);
-  /** The tags each line will get (the rules' proposal until the user changes it). */
   let tagChoices = $state.raw<Record<number, number[]>>({});
-  /** The line whose tags are being changed (one at a time). */
   let editingTags = $state<number | null>(null);
-  /** The lines the user said are transfers with another of their own accounts: line index -> that account. */
   let counterparts = $state.raw<Record<number, number>>({});
-  /** The forecast each line replaces (0: a new transaction is created), by line index. */
   let forecastChoices = $state.raw<Record<number, number>>({});
-  /** The lines that also create an installment plan from their marker, by line index. */
   let planChoices = $state.raw<Record<number, boolean>>({});
-  /** The installment plan each discount line joins (0: an ordinary credit), by line index. */
   let discountChoices = $state.raw<Record<number, number>>({});
-  /** The line whose other account is being chosen (one at a time). */
   let editingCounterpart = $state<number | null>(null);
-  /** What the rules and the history propose after the user changed a line's payee (SuggestLine); the plan's otherwise. */
   let categories = $state.raw<Record<number, Categorization>>({});
-  /** The payee each line was last categorized with, so a stale SuggestLine answer is dropped. */
+  /** Tracks the payee last sent to SuggestLine so stale responses are discarded. */
   let categorizedPayee = $state.raw<Record<number, number>>({});
-  /** The rule offered after a correction (one at a time), and the descriptions the user said no to in this review. */
   let offer = $state.raw<{ index: number; tagIds: number[] } | null>(null);
   let declined = $state.raw<Set<string>>(new Set());
   let ruleOpen = $state(false);
-  /** The line the open rule dialog was offered from (-1 for none): it keeps what the user set when the rule is saved. */
+  /** Source line index for the open rule dialog (-1 when none); preserved when re-evaluating other lines. */
   let ruleSource = -1;
   let ruleInitial = $state.raw<RuleForm | null>(null);
   let filter = $state<StatusFilter>("all");
@@ -165,8 +154,6 @@
     accountState.refresh().catch(() => {});
     tagState.refresh().catch(() => {});
   });
-
-  // ---------- choosing the file ----------
 
   function reset() {
     step = "pick";
@@ -210,7 +197,6 @@
     }
   }
 
-  /** The native dialog is opened by the Wails shell; it hands back the file's bytes. */
   async function chooseWithDialog() {
     pickingDialog = true;
     try {
@@ -223,7 +209,6 @@
     }
   }
 
-  // A file dropped on the window while another screen was open (UX1-S15): the overlay chose the account.
   $effect(() => {
     const dropped = pendingDrop.file ? untrack(() => pendingDrop.take()) : null;
     if (!dropped) return;
@@ -259,8 +244,6 @@
       readError = { file: dropped.name, message: errorMessage(error) };
     }
   }
-
-  // ---------- target account ----------
 
   const kind = $derived(file?.info.statement.accountKind ?? "bank");
 
@@ -312,8 +295,6 @@
       planning = false;
     }
   }
-
-  // ---------- review ----------
 
   const lines = $derived<ImportPlanLine[]>(plan?.lines ?? []);
   const byIndex = $derived(new Map(lines.map((l) => [l.index, l])));
@@ -411,9 +392,6 @@
     actions = { ...actions, [line.index]: actions[line.index] === "link" ? "create" : "link" };
   }
 
-  // ---------- transfers between the user's own accounts ----------
-
-  // The same accounts and labels as the transfer form (QuickEntry): what the user has, then what they owe.
   const counterpartOptions = $derived([
     { value: 0, label: m.imp_counterpart_choose() },
     ...counterpartAccounts(accountState.list, Number(accountId)).map((a) => ({
@@ -423,13 +401,11 @@
     })),
   ]);
 
-  /** "Veio de" for money in, "Foi para" for money out, as in the register's entry form. */
   const counterpartLabel = (line: ImportPlanLine) => (counterpartDirection(line.amount) === "from" ? m.entry_from_income() : m.entry_to());
 
   /**
-   * Makes the line a transfer with the account (0 makes it an ordinary line again). The payee and
-   * tags stay as they were, hidden and not sent, so undoing the choice brings them back; the rule
-   * offer of the line goes away, since a transfer has no tags to make a rule from.
+   * Makes the line a transfer with the account (0 restores an ordinary line). Existing payee and
+   * tags stay hidden (not sent) so undoing restores them, and any rule offer clears.
    */
   function setCounterpart(line: ImportPlanLine, accountId: number) {
     counterparts = withCounterpart(counterparts, line.index, accountId);
@@ -439,16 +415,13 @@
     if (offer?.index === line.index) offer = null;
   }
 
-  // ---------- payees ----------
-
   function setPayee(line: ImportPlanLine, selection: PayeeSelection) {
     payeeChoices = withPayee(payeeChoices, line.index, selection);
     const payeeId = selection?.id ?? 0;
     if (payeeId !== (categorizedPayee[line.index] ?? line.payee.payeeId)) recategorize(line, payeeId);
   }
 
-  // A new payee runs the rules (a payee condition may now hold) and the history (the payee's own)
-  // again for the line. The tags follow only while the user has not edited them.
+  // Re-apply suggested tags only while the user has not edited them.
   async function recategorize(line: ImportPlanLine, payeeId: number) {
     categorizedPayee = { ...categorizedPayee, [line.index]: payeeId };
     try {
@@ -486,8 +459,6 @@
     }
   }
 
-  // ---------- tags ----------
-
   const tagOf = (id: number) => findTag(tagState.tree, id);
   const catOf = (line: ImportPlanLine): Categorization => categories[line.index] ?? line;
 
@@ -505,14 +476,12 @@
     return kind === "changed" ? m.imp_tags_changed() : "";
   }
 
-  /** Whether the "Sugerida" mark shows: the tags are still the proposal and the history pre-filled the tag. */
   function suggestedBadge(line: ImportPlanLine): boolean {
     const c = catOf(line);
     const kind = tagsKind(c, tagChoices[line.index]);
     return (kind === "rule" || kind === "suggested") && prefilledSuggestion(c) > 0;
   }
 
-  /** Why the history suggests what it does, for the suggestion's tooltip and hint. */
   function suggestionWhy(line: ImportPlanLine): string {
     const { source, support, total } = catOf(line).suggestion;
     const n = { support: count.format(support), total: count.format(total) };
@@ -533,14 +502,11 @@
     offerRule(line, next);
   }
 
-  // ---------- rule from a correction ----------
-
   function offerRule(line: ImportPlanLine, tagIds: number[]) {
     if (tagIds.length === 0 || declined.has(offerKey(line))) return;
     offer = { index: line.index, tagIds };
   }
 
-  /** "Agora não": the same description is not offered again in this review. */
   function dismissOffer(line: ImportPlanLine) {
     declined = new Set([...declined, offerKey(line)]);
     offer = null;
@@ -554,11 +520,7 @@
     ruleOpen = true;
   }
 
-  /**
-   * The rule was saved: the other lines of this review are evaluated again with the full rule set,
-   * so the new rule reaches the ones it matches. Only lines that still carry an automatic proposal
-   * change (see applyReevaluation); the line it came from and anything the user decided stay.
-   */
+  /** Re-evaluates untouched lines with the new rule; skips the source line and manual edits. */
   async function reevaluateAfterRule() {
     const source = ruleSource;
     ruleSource = -1;
@@ -593,8 +555,6 @@
     actions = withIncluded(actions, lines, lines.filter((l) => l.status === "new").map((l) => l.index), included);
   }
 
-  // Row selection, with the same total and keyboard behavior as the register: click toggles, shift
-  // extends from the anchor, Space toggles, arrows move (shift extends), Ctrl+A selects the lot, Esc clears.
   const selectedCount = $derived(selection.ids.size);
   const selTotal = $derived(selectedTotal(lines, selection.ids));
   let listEl = $state<HTMLElement>();
@@ -649,8 +609,6 @@
   function includeSelected(included: boolean) {
     actions = withIncluded(actions, lines, selection.ids, included);
   }
-
-  // ---------- confirming ----------
 
   const confirmLabel = $derived(
     nothing
@@ -1420,7 +1378,6 @@
       --cols: 28px 84px minmax(0, 1fr) 100px 150px;
     }
   }
-  /* Too narrow for five columns: each line becomes a small card (date and amount, then the text, then the situation). */
   @container imp (max-width: 639px) {
     .list {
       --cols: 28px minmax(0, 1fr) auto;

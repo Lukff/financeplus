@@ -21,7 +21,6 @@
     main: Snippet;
     more?: Snippet;
     pills?: FilterPill[];
-    /** Shows "Limpar filtros". */
     filtered?: boolean;
     onclear?: () => void;
     end?: Snippet;
@@ -29,39 +28,6 @@
   }
 
   let { label, main, more, pills = [], filtered = false, onclear, end, testid }: Props = $props();
-
-  let panel = $state<HTMLDetailsElement>();
-
-  // Closing on the focusout of a press inside the panel crashes the WebView2 renderer: a press inside
-  // keeps it open, a press outside closes it.
-  let pressing = false;
-  function onPress(event: PointerEvent) {
-    if (!panel?.open) return;
-    const target = event.target as Node;
-    pressing = panel.contains(target);
-    if (!pressing) panel.open = false;
-  }
-  function onRelease() {
-    pressing = false;
-  }
-  function onLeave(event: FocusEvent) {
-    if (pressing) return;
-    if (panel?.open && !panel.contains(event.relatedTarget as Node | null)) panel.open = false;
-  }
-  // The panel opens towards the side with room, so it never leaves the window.
-  let alignEnd = $state(false);
-  function placePanel(event: MouseEvent) {
-    const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    alignEnd = r.left + 420 > window.innerWidth - 8;
-  }
-
-  function onEscape(event: KeyboardEvent) {
-    if (event.key === "Escape" && panel?.open) {
-      event.stopPropagation();
-      panel.open = false;
-      panel.querySelector("summary")?.focus();
-    }
-  }
 </script>
 
 <div class="filterbar" role="group" aria-label={label} data-testid={testid}>

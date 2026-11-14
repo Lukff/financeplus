@@ -15,11 +15,9 @@
 
   interface Props {
     open: boolean;
-    /** Set to edit this tag; otherwise a tag is created. */
     tag?: TagNode | null;
-    /** Create mode: the parent of the new tag (0 = top level). */
+    /** Parent tag ID in create mode (0 = top level). */
     parentId?: number;
-    /** Edit mode: the user asked to delete the tag. */
     ondelete?: (tag: TagNode) => void;
   }
 
@@ -36,8 +34,7 @@
   const topLevel = $derived(parent === 0);
   const parentTag = $derived(!tag && parentId ? findTag(tagState.tree, parentId) : undefined);
 
-  // Where an existing tag can move: anywhere except under itself. Moving it into another tree is
-  // refused by the core while a split would end up with two tags of that tree.
+  // Moving into another tree is rejected by the core while any split would end up with two tags from that tree.
   const parentOptions = $derived.by(() => {
     if (!tag) return [];
     const blocked = new Set(subtreeIds(tag));

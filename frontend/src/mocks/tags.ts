@@ -1,8 +1,3 @@
-// A small in-memory port of the Go tag rules (internal/bookkeeping/tags.go), enough to run the
-// Tags screen, the pickers and the register filters in a plain browser. One forest of tags per
-// ledger, at most one tag per tree on a split (tag_same_tree), like the real thing. The account backend (./accounts.ts) owns the
-// transactions; it hands this module the splits it needs to count usage and detach tags.
-
 import { budgetsUsingTag } from "./budgets";
 import { filterSetsUsingTag } from "./reportSets";
 
@@ -110,10 +105,7 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
 
   const clean = (name: string, code: string) => name.trim() || fail(code);
 
-  /**
-   * Validates a tag set like checkTagSet in Go: every tag exists, repeats are dropped and no two
-   * tags share a tree (same root), failing with tag_same_tree. Returns the ids sorted.
-   */
+  /** Validates existence, drops repeats, and enforces one tag per tree (sorted result). */
   function checkSet(ids: readonly number[]): number[] {
     const s = store();
     const byRoot = new Map<number, number>();
@@ -130,16 +122,11 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
     return out.sort((a, b) => a - b);
   }
 
-  /** The tags as TagRefs ordered by path. */
   const refs = (ids: readonly number[]): TagRef[] => ids.map(ref).sort((a, b) => a.path.localeCompare(b.path));
 
-  /** The tag and its descendants, for the register's tag filter. */
   const descendants = (id: number): number[] => subtree(store(), tag(store(), id).id);
 
-  /**
-   * The set `base` with `add` merged in, an earlier tag of a tree winning over a later one (the
-   * rules' "earlier wins"). Unknown ids are dropped.
-   */
+  /** Merges `add` into `base` with earlier tags winning per tree; drops unknown ids. */
   function mergeFirstWins(base: readonly number[], add: readonly number[]): number[] {
     const s = store();
     const roots = new Set<number>();

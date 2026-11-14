@@ -55,7 +55,7 @@ func ListBudgets(ctx context.Context, q Querier) ([]Budget, error) {
 	return out, arows.Err()
 }
 
-// GetBudget returns one budget, or sql.ErrNoRows.
+// GetBudget returns sql.ErrNoRows when missing.
 func GetBudget(ctx context.Context, q Querier, id int64) (Budget, error) {
 	var b Budget
 	err := q.QueryRowContext(ctx, `SELECT id, COALESCE(month, ''), tag_id, amount FROM budgets WHERE id = ?`, id).
@@ -79,7 +79,6 @@ func GetBudget(ctx context.Context, q Querier, id int64) (Budget, error) {
 	return b, rows.Err()
 }
 
-// InsertBudget adds a budget with its accounts and returns its id.
 func InsertBudget(ctx context.Context, e Execer, b Budget) (int64, error) {
 	var month any
 	if b.Month != "" {
@@ -96,7 +95,7 @@ func InsertBudget(ctx context.Context, e Execer, b Budget) (int64, error) {
 	return id, ReplaceBudgetAccounts(ctx, e, id, b.AccountIDs)
 }
 
-// UpdateBudget changes the tag and amount of a budget (the month scope stays) and touches updated_at.
+// UpdateBudget leaves the month scope unchanged.
 func UpdateBudget(ctx context.Context, e Execer, id, tagID, amount int64) error {
 	_, err := e.ExecContext(ctx,
 		`UPDATE budgets SET tag_id = ?, amount = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`,
@@ -107,7 +106,6 @@ func UpdateBudget(ctx context.Context, e Execer, id, tagID, amount int64) error 
 	return nil
 }
 
-// ReplaceBudgetAccounts makes accountIDs the only accounts of a budget.
 func ReplaceBudgetAccounts(ctx context.Context, e Execer, budgetID int64, accountIDs []int64) error {
 	if _, err := e.ExecContext(ctx, `DELETE FROM budget_accounts WHERE budget_id = ?`, budgetID); err != nil {
 		return fmt.Errorf("clear budget accounts: %w", err)
@@ -128,14 +126,12 @@ func DeleteBudget(ctx context.Context, e Execer, id int64) error {
 	return nil
 }
 
-// CountBudgetsOfTag is how many budgets (default and exceptions) use a tag.
 func CountBudgetsOfTag(ctx context.Context, q Querier, tagID int64) (int, error) {
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM budgets WHERE tag_id = ?`, tagID).Scan(&n)
 	return n, err
 }
 
-// CountBudgetsOfAccount is how many budgets are narrowed to an account.
 func CountBudgetsOfAccount(ctx context.Context, q Querier, accountID int64) (int, error) {
 	var n int
 	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM budget_accounts WHERE account_id = ?`, accountID).Scan(&n)

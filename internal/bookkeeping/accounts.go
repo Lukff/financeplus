@@ -16,7 +16,6 @@ import (
 // MaxAccountNameLength is the longest account name, in characters.
 const MaxAccountNameLength = 80
 
-// Account types, as stored.
 const (
 	TypeAsset     = "asset"
 	TypeLiability = "liability"
@@ -25,7 +24,6 @@ const (
 	TypeEquity    = "equity"
 )
 
-// Domain errors of account management.
 var (
 	ErrAccountNameEmpty    = errs.New("account_name_empty")
 	ErrAccountNameTooLong  = errs.New("account_name_too_long")
@@ -111,7 +109,6 @@ func SuggestAccount(ctx context.Context, q db.Querier, kind Kind) (Suggestion, e
 	return s, nil
 }
 
-// NewAccount describes an account to create.
 type NewAccount struct {
 	Name string
 	Kind Kind
@@ -314,7 +311,7 @@ func postOpeningBalance(ctx context.Context, tx *sql.Tx, in openingText, typ str
 	return postInTx(ctx, tx, txIn)
 }
 
-// RenameAccount renames an account. Root accounts are fixed.
+// RenameAccount refuses root accounts.
 func RenameAccount(ctx context.Context, conn TxBeginner, id int64, name string) error {
 	name, err := cleanAccountName(name)
 	if err != nil {
@@ -396,7 +393,6 @@ func MoveAccount(ctx context.Context, conn TxBeginner, id, newParentID int64) er
 	})
 }
 
-// SetAccountHidden hides an account from the everyday views, or shows it again.
 func SetAccountHidden(ctx context.Context, conn TxBeginner, id int64, hidden bool) error {
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
 		if _, err := editable(ctx, tx, id); err != nil {
