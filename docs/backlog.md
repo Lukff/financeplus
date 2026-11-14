@@ -196,9 +196,11 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
      the bindings (`src/mocks/contract.ts`, checked by `task check`), but nothing compares
      behaviour. To decide: a few smoke tests on the real services (import, post, sync) or accepting
      the drift explicitly.
-  2. **Migration coverage (M).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
+  2. **Migration coverage (M; on hold).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
      those are the only data rewrites today. Action: one table-driven test that builds a
      populated ledger at each old version (`MigrateUpTo`), opens it and runs `CheckIntegrity`.
+     On hold (14/11/2026): the migrations will be squashed once the app reaches its first version
+     for real use; the test is written against the squashed set.
   3. **Frontend refresh after writes (M).** `quickEntry.saved` is used as a global "ledger
      changed" signal; `App.svelte` repeats the route+focus refresh pair for sync, budget alerts
      and review; writes outside quick entry (batch edit, import, review) wait for a route change.
