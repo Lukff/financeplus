@@ -260,3 +260,47 @@ func TestHomeUpcomingPaidStatementIsLeftOut(t *testing.T) {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
+
+func TestHomeHiddenTrees(t *testing.T) {
+	ctx := context.Background()
+	f := newSchedFixture(t)
+	got, err := bookkeeping.HomeHiddenTrees(ctx, f.conn)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("default = %v, %v", got, err)
+	}
+	start := f.counter()
+
+	got, err = bookkeeping.SetHomeHiddenTrees(ctx, f.conn, []int64{9, 3, 0, -2, 9})
+	if err != nil || !slices.Equal(got, []int64{3, 9}) {
+		t.Fatalf("set = %v, %v", got, err)
+	}
+	if f.counter() != start+1 {
+		t.Errorf("changed set: counter %d, want %d", f.counter(), start+1)
+	}
+	if _, err := bookkeeping.SetHomeHiddenTrees(ctx, f.conn, []int64{3, 9, 3}); err != nil {
+		t.Fatal(err)
+	}
+	if f.counter() != start+1 {
+		t.Errorf("same set bumped the counter: %d", f.counter())
+	}
+	got, _ = bookkeeping.HomeHiddenTrees(ctx, f.conn)
+	if !slices.Equal(got, []int64{3, 9}) {
+		t.Errorf("read back = %v", got)
+	}
+	if got, err = bookkeeping.SetHomeHiddenTrees(ctx, f.conn, nil); err != nil || len(got) != 0 {
+		t.Errorf("clear = %v, %v", got, err)
+	}
+
+	tooMany := make([]int64, bookkeeping.MaxHomeHiddenTrees+1)
+	if _, err := bookkeeping.SetHomeHiddenTrees(ctx, f.conn, tooMany); !errors.Is(err, bookkeeping.ErrHomeHiddenTreesInvalid) {
+		t.Errorf("too many ids: err = %v", err)
+	}
+
+	if err := db.SetMeta(ctx, f.conn, bookkeeping.MetaHomeHiddenTrees, `garbage`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = bookkeeping.HomeHiddenTrees(ctx, f.conn); err != nil || len(got) != 0 {
+		t.Errorf("unreadable = %v, %v", got, err)
+	}
+	f.integrity()
+}

@@ -60,3 +60,24 @@ func (s *HomeService) Upcoming(limit int) ([]UpcomingView, error) {
 	}
 	return out, nil
 }
+
+// HiddenTrees returns the root tag ids of the trees without a budget that the spending card
+// leaves out. Empty by default: every tree is shown. It lives in the ledger.
+func (s *HomeService) HiddenTrees() ([]int64, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	return bookkeeping.HomeHiddenTrees(context.Background(), conn)
+}
+
+// SetHiddenTrees stores the hidden root tag ids (repeated and non-positive ids are dropped) and
+// returns the set now in force. More than bookkeeping.MaxHomeHiddenTrees ids is
+// "home_hidden_trees_invalid".
+func (s *HomeService) SetHiddenTrees(ids []int64) ([]int64, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return nil, err
+	}
+	return bookkeeping.SetHomeHiddenTrees(context.Background(), conn, ids)
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
 import type { BudgetItem } from "./budgets";
-import { homeSpending, limitsByTag, otherLimit, singleMonth, subLimits } from "./spendLimits";
+import { hiddenRoots, homeSpending, limitsByTag, otherLimit, singleMonth, subLimits, treesWithoutBudget } from "./spendLimits";
 
 const item = (id: number, tagId: number, planned: number, accountIds: number[] = []): BudgetItem => ({
   id, tagId, planned, realized: planned / 2, amount: planned, accountIds, month: "", fromDefault: true, remaining: 0, percent: 0, state: "within", forecastAhead: null,
@@ -50,6 +50,26 @@ describe("homeSpending", () => {
     const got = homeSpending(bars, limits, (id) => `t${id}`, () => undefined, 1);
     expect(got.limited.map((r) => r.label)).toEqual(["t2", "t3", "t1"]);
     expect(got.plain.map((r) => r.label)).toEqual(["E"]);
+  });
+});
+
+describe("hidden trees", () => {
+  const root = (id: number) => ({ id, parentId: 0, name: `t${id}`, children: [] }) as unknown as TagNode;
+  const tree = [root(1), root(2), root(3)];
+  it("leaves hidden roots out of the card rows before taking the top ones", () => {
+    const bars = [
+      { key: "tag:4", label: "D", value: 400 },
+      { key: "tag:5", label: "E", value: 300 },
+      { key: "tag:6", label: "F", value: 200 },
+    ];
+    const got = homeSpending(bars, new Map(), () => "", () => undefined, 2, new Set([4]));
+    expect(got.plain.map((r) => r.label)).toEqual(["E", "F"]);
+  });
+  it("offers the roots without a budget of their own, in tree order", () => {
+    expect(treesWithoutBudget(tree, limitsByTag([item(1, 2, 100)])).map((t) => t.id)).toEqual([1, 3]);
+  });
+  it("ignores stored ids that are not roots any more", () => {
+    expect([...hiddenRoots(tree, [3, 99, 1])].sort()).toEqual([1, 3]);
   });
 });
 

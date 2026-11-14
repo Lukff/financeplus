@@ -8,9 +8,10 @@
   import { spendingLink, spendingWindow } from "$lib/homeDashboard";
   import { todayISO } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
+  import { homeSpendingTrees } from "$lib/homeSpendingTrees.svelte";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { barItems, type Labels, type TagBreakdownData } from "$lib/reportSpending";
-  import { homeSpending, limitsByTag } from "$lib/spendLimits";
+  import { hiddenRoots, homeSpending, limitsByTag } from "$lib/spendLimits";
   import { attentionCounts, spendStatus } from "$lib/spendRow";
   import { findTag, treeInfoLookup } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
@@ -26,6 +27,7 @@
   $effect(() => {
     void quickEntry.saved;
     if (!tagState.loaded) tagState.refresh().catch(() => {});
+    homeSpendingTrees.load().catch(() => {});
     loader.run(async () => {
       const [breakdown, progress] = await Promise.all([
         ReportService.SpendingByTag(spendingWindow(today), "expense", 0),
@@ -51,6 +53,8 @@
       limits,
       (id) => findTag(tagState.tree, id)?.name ?? "",
       (id) => tagSlotColor(info(id)?.slot),
+      undefined,
+      hiddenRoots(tagState.tree, homeSpendingTrees.hidden),
     ),
   );
   const largest = $derived(Math.max(0, ...rows.plain.map((r) => r.value)));

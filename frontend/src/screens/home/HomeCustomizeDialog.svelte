@@ -2,7 +2,8 @@
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import { tick } from "svelte";
-  import { HomeService } from "$bindings";
+  import { BudgetService, HomeService } from "$bindings";
+  import type { BudgetProgress } from "$lib/budgets";
   import { errorMessage } from "$lib/errors";
   import {
     HOME_CARDS,
@@ -15,10 +16,15 @@
     type CustomizeRow,
     type HomeCardId,
   } from "$lib/homeDashboard";
+  import { homeSpendingTrees } from "$lib/homeSpendingTrees.svelte";
   import { m } from "$lib/paraglide/messages";
+  import { todayISO } from "$lib/opening";
+  import { hiddenRoots, limitsByTag, treesWithoutBudget } from "$lib/spendLimits";
+  import { tagState } from "$lib/tags.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
+  import Switch from "$lib/components/Switch.svelte";
 
   interface Props {
     open: boolean;
@@ -32,11 +38,23 @@
   let error = $state("");
   let list: HTMLUListElement | undefined = $state();
 
+  let hidden = $state<number[]>([]);
+  let budgeted = $state.raw<ReadonlyMap<number, unknown>>(new Map());
+
   $effect(() => {
     if (!open) return;
     rows = rowsFromLayout(layout);
     error = "";
+    hidden = [...hiddenRoots(tagState.tree, homeSpendingTrees.hidden)];
+    if (!tagState.loaded) tagState.refresh().catch(() => {});
+    BudgetService.Progress(todayISO().slice(0, 7)).then(
+      (progress) => (budgeted = limitsByTag((progress as unknown as BudgetProgress).items ?? [])),
+      () => (budgeted = new Map()),
+    );
   });
+
+  const trees = $derived(treesWithoutBudget(tagState.tree, budgeted as ReadonlyMap<number, never>));
+  const setShown = (id: number, shown: boolean) => (hidden = shown ? hidden.filter((h) => h !== id) : [...hidden, id]);
 
   const titles: Record<HomeCardId, () => string> = {
     spending: m.home_dash_card_spending,
@@ -61,6 +79,8 @@
     error = "";
     try {
       const saved = await HomeService.SetLayout(layoutFromRows(rows));
+      // Hidden ids of trees that now have a budget stay stored: they apply again if the budget goes away.
+      await homeSpendingTrees.save([...new Set([...homeSpendingTrees.hidden.filter((id) => !trees.some((t) => t.id === id)), ...hidden])]);
       onsaved?.(saved ?? []);
     } catch (e) {
       error = errorMessage(e);
@@ -84,6 +104,19 @@
       </li>
     {/each}
   </ul>
+  {#if trees.length}
+    <section aria-labelledby="home-trees-title">
+      <p id="home-trees-title" class="fp-card-label">{m.home_dash_trees_title()}</p>
+      <p class="fp-muted">{m.home_dash_trees_text()}</p>
+      <ul class="rows" aria-label={m.home_dash_trees_list()}>
+        {#each trees as tree (tree.id)}
+          <li class="row">
+            <Switch label={m.home_dash_trees_show({ name: tree.name })} checked={!hidden.includes(tree.id)} onchange={(on) => setShown(tree.id, on)} testid="home-tree-switch" />
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   {#if none}<p class="fp-muted" data-testid="home-customize-none">{m.home_dash_all_hidden()}</p>{/if}
   <div>
     <Button variant="ghost" disabled={isDefault} onclick={() => (rows = rowsFromLayout(defaultLayout()))}>

@@ -75,7 +75,8 @@ export interface HomeSpendRow {
 
 /**
  * The rows of the Início card: every tag with a limit (over, near, within, using the budget's own
- * realized amount), then the largest top-level tags without a limit (`top` at most).
+ * realized amount), then the largest top-level tags without a limit (`top` at most), minus the
+ * `hidden` roots.
  * `bars` are the top-level rows of SpendingByTag (keys `tag:<id>`); other keys are left out.
  */
 export function homeSpending(
@@ -84,6 +85,7 @@ export function homeSpending(
   nameOf: (tagId: number) => string,
   colorOf: (tagId: number) => string | undefined,
   top = 4,
+  hidden: ReadonlySet<number> = new Set(),
 ): { limited: HomeSpendRow[]; plain: HomeSpendRow[] } {
   const rank = (r: HomeSpendRow) => {
     const s = spendStatus(r.value, r.limit, 0).state;
@@ -93,9 +95,20 @@ export function homeSpending(
     .map((l) => ({ key: `tag:${l.tagId}`, label: nameOf(l.tagId), value: l.realized, limit: l.planned, color: colorOf(l.tagId) }))
     .sort((a, b) => rank(a) - rank(b) || b.value / b.limit - a.value / a.limit || a.label.localeCompare(b.label, "pt-BR"));
   const plain = bars
-    .filter((b) => b.key.startsWith("tag:") && !limits.has(Number(b.key.slice(4))) && b.value > 0)
+    .filter((b) => b.key.startsWith("tag:") && !limits.has(Number(b.key.slice(4))) && !hidden.has(Number(b.key.slice(4))) && b.value > 0)
     .sort((a, b) => b.value - a.value)
     .slice(0, top)
     .map((b) => ({ key: b.key, label: b.label, value: b.value, limit: null, color: b.color }));
   return { limited, plain };
+}
+
+/** The tree roots without a limit of their own, in tree order: the ones the user may hide on the Início card. */
+export function treesWithoutBudget(tree: readonly TagNode[], limits: ReadonlyMap<number, TagLimit>): { id: number; name: string }[] {
+  return tree.filter((root) => !limits.has(root.id)).map((root) => ({ id: root.id, name: root.name }));
+}
+
+/** The stored hidden ids that are still roots of the tree; deleted or moved tags are ignored. */
+export function hiddenRoots(tree: readonly TagNode[], ids: readonly number[]): Set<number> {
+  const roots = new Set(tree.map((root) => root.id));
+  return new Set(ids.filter((id) => roots.has(id)));
 }

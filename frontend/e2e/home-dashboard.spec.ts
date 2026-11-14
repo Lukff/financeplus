@@ -111,6 +111,39 @@ test("budget, spending, next bills and the cash warning follow the data", async 
   await expect(rows.nth(1)).toHaveAttribute("data-state", "near");
 });
 
+test("Personalizar hides a tree without a budget from the spending card and keeps it after a reload", async ({ page }) => {
+  await openLedger(page, {
+    accounts: ACCOUNTS,
+    tags: [{ name: "Mercado" }, { name: "Quem" }],
+    entries: [
+      { amount: 5000, description: "Feira", tags: ["Mercado"] },
+      { amount: 8500, description: "Mesada", tags: ["Quem"] },
+    ],
+  });
+  await createBudget(page, "Mercado", "10000");
+  await goTo(page, "Início");
+  const spending = card(page, "spending");
+  await expect(spending.getByTestId("home-spend-row").filter({ hasText: "Quem" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Personalizar" }).click();
+  const customize = page.getByRole("dialog", { name: "Personalizar o início" });
+  await expect(customize.getByText("Árvores sem orçamento em Gastos do mês")).toBeVisible();
+  await expect(customize.getByRole("switch", { name: "Mostrar Mercado" })).toHaveCount(0);
+  await customize.getByRole("switch", { name: "Mostrar Quem" }).uncheck();
+  await customize.getByRole("button", { name: "Salvar" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(spending.getByTestId("home-spend-row").filter({ hasText: "Quem" })).toHaveCount(0);
+  await expect(spending.getByTestId("home-spend-row").filter({ hasText: "Mercado" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await goTo(page, "Início");
+  await expect(card(page, "spending").getByTestId("home-spend-row").filter({ hasText: "Mercado" })).toBeVisible();
+  await expect(card(page, "spending").getByTestId("home-spend-row").filter({ hasText: "Quem" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Personalizar" }).click();
+  await expect(page.getByRole("switch", { name: "Mostrar Quem" })).not.toBeChecked();
+});
+
 test("Personalizar toggles and reorders the cards, with the keyboard, and keeps the choice after a reload", async ({ page }) => {
   await open(page);
   await goTo(page, "Início");

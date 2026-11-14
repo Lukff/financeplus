@@ -45,6 +45,8 @@ export interface HomeDashboardDeps {
 const WINDOW_DAYS = 90;
 const MAX_UPCOMING = 20;
 const STORAGE_KEY = "mock-home-layout";
+const HIDDEN_KEY = "mock-home-hidden-trees";
+const MAX_HIDDEN_TREES = 256;
 
 function fail(code: string, params?: Record<string, unknown>): never {
   throw Object.assign(new Error(code), { name: "RuntimeError", cause: { code, params } });
@@ -79,6 +81,26 @@ export function createHomeDashboardBackend(deps: HomeDashboardDeps) {
     return defaultLayout();
   }
 
+  const hiddenTrees = new Map<string, number[]>();
+
+  function readHidden(id: string): number[] {
+    const known = hiddenTrees.get(id);
+    if (known) return known;
+    try {
+      const raw = sessionStorage.getItem(`${HIDDEN_KEY}:${id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return cleanHidden(parsed);
+      }
+    } catch {
+      /* no storage: nothing hidden */
+    }
+    return [];
+  }
+
+  const cleanHidden = (ids: readonly unknown[]): number[] =>
+    [...new Set(ids.filter((v): v is number => Number.isInteger(v) && (v as number) > 0))].sort((a, b) => a - b);
+
   const ledger = () => deps.ledgerId() ?? fail("no_ledger_open");
 
   return {
@@ -97,6 +119,22 @@ export function createHomeDashboardBackend(deps: HomeDashboardDeps) {
         } catch {
           /* ignore */
         }
+      }
+      return Promise.resolve([...next]);
+    },
+
+    HiddenTrees: () => Promise.resolve([...readHidden(ledger())]),
+
+    SetHiddenTrees: (ids: number[] | null) => {
+      const id = ledger();
+      const input = ids ?? [];
+      if (input.length > MAX_HIDDEN_TREES) fail("home_hidden_trees_invalid", { max: MAX_HIDDEN_TREES });
+      const next = cleanHidden(input);
+      hiddenTrees.set(id, next);
+      try {
+        sessionStorage.setItem(`${HIDDEN_KEY}:${id}`, JSON.stringify(next));
+      } catch {
+        /* ignore */
       }
       return Promise.resolve([...next]);
     },

@@ -215,6 +215,45 @@
     `internal/cards/installment_descriptions_test.go`; Vitest on `refreshedDescription`; the "Tirar da compra"
     E2E checks the register text.
 
+- **T9: Follow-ups of M5 (found 29/10/2026; reviewed in the app 14/11/2026; done 14/11/2026).** Small items left by the M5 build, none of which blocks the milestone. Reviewed in the real
+  window on a test livro: the Caixa filter bar item (the tab now has its own 3/6/12 months control) and
+  the repeated "Próximos agendados" Home card (only "Próximas contas" is left) are already solved.
+  - **Register links from reports:** "Ver lançamentos" in Gastos (and the links of Orçamentos and
+    Comparar tags) opens the first real account (`ReportsSpending.svelte` `registerAccount`) and the
+    register ignores `de`/`ate` (`registerLinkFromPath` parses them, `App.svelte` never passes them).
+    Seen 14/11/2026: Alimentação in November opened Conta Corrente with all 28 entries of every month,
+    and the card spending of the same tag was not there. **Decided with the user 14/11/2026:** a
+    new **all-accounts entries list** (no fixed account, a Conta column, the same filters as the
+    register plus `de`/`ate`), which every report link opens with its tag and period, so its total
+    matches the report; Contas gets a "Todos os lançamentos" link that opens it unfiltered. No new
+    sidebar item. The per-account register also reads `de`/`ate`. This unblocks S5's open criterion
+    "the distinct total equals the register's total" (add that test).
+  - **Caixa chart:** the lowest point is in the summary and as a badge in the table, not on the chart;
+    mark it there. Add a service-level Go test for cash flow (only `internal/reports` has one).
+  - **Home "Gastos do mês" card:** since UX3 it lists the budgets, but a tree without a budget still
+    closes the list (seen 14/11/2026: "Quem R$ 85,00", a spending already counted under Alimentação).
+    **Decided with the user 14/11/2026:** Personalizar lets the user pick which trees without a
+    budget the card shows; a tree starts **shown** (a new livro and a new tree look as today), and the
+    user hides the ones that repeat spending, such as "Quem". The overlap notice stays while two shown
+    groups can count the same spending. The choice is saved per livro with the Home layout.
+  - **Fixtures in git worktrees:** the repository uses `core.autocrlf=true` and `.gitattributes` only
+    covers `.githooks/*`, so the Mercado Pago PDF fixtures can turn CRLF in a fresh worktree; add
+    `*.pdf binary` (and the other fixtures) so parallel work in worktrees runs the full Go suite.
+  - **Mock `report_filter_unknown_tag` on Gastos:** not reproduced on 14/11/2026 (reloading Relatórios
+    on the mock build logs no such error); check once with a tag in the filter, drop it if still clean.
+  - **Budgets (test notes only):** the realized amount costs one query per budget (bounded, fine
+    today); installments are tested as card entries on different dates, not through the
+    installment-plan API.
+  - **Out of scope:** new report types.
+  - **As built (14/11/2026):** fixtures keep their bytes (`.gitattributes`); the register reads `de`/`ate`;
+    `#/lancamentos` lists every account's entries (`RegisterService.All`, its `sum` equals the spending report's
+    total for a tag and period, Go test `TestAllEntriesSumMatchesReports`) and is what report links and the
+    Contas button open; the Caixa chart marks its lowest point (`LineChart` `mark`) and has a service test;
+    Personalizar hides trees without a budget from "Gastos do mês" (meta `home_hidden_trees`, the hidden root
+    ids; a tree starts shown). The mock `report_filter_unknown_tag` was not reproduced (only raised when a
+    saved set is applied, and those calls swallow the error), so nothing changed there. The budget test notes
+    stay as notes.
+
 - **T5: Schedules adjust for weekends only; drop the holidays feature (decided and done
   27/10/2026).** After validating M4 in the real window the user did not like the holidays feature
   (the Configurações card, the custom holiday list, the Carnival switch). A short survey of GnuCash,
