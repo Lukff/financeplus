@@ -41,11 +41,22 @@ for (const { width, height, scale } of SIZES) {
     test.use({ viewport: { width, height }, deviceScaleFactor: scale });
 
     test("no screen scrolls the page; the import review keeps its action inside the window", async ({ page }) => {
-      await openLedger(page, { accounts: [{ name: "Nubank", opening: 123456789 }, { name: "Mercado Pago cartão", kind: "credit_card" }] });
+      await openLedger(page, {
+        accounts: [{ name: "Nubank", opening: 123456789 }, { name: "Mercado Pago cartão", kind: "credit_card" }],
+        entries: Array.from({ length: 25 }, (_, i) => ({ amount: 1000 + i * 100, description: `Lançamento ${i + 1}` })),
+      });
 
       for (const name of ["Início", "Contas", "Planejar", "Organizar", "Importar"]) {
         await goTo(page, name);
         await expectShellFits(page, name);
+        if (name === "Planejar") {
+          const card = page.locator(".fp-card", { has: page.locator(".fp-empty:not(.fp-empty--compact)") }).first();
+          const empty = card.locator(".fp-empty:not(.fp-empty--compact)").first();
+          await expect(empty).toBeVisible();
+          const eBox = (await empty.boundingBox())!;
+          const cBox = (await card.boundingBox())!;
+          expect(Math.abs((eBox.x + eBox.width / 2) - (cBox.x + cBox.width / 2)), "empty centered in card").toBeLessThanOrEqual(2);
+        }
       }
 
       await dropFile(page, "card-invoice.pdf", invoice);
@@ -72,6 +83,12 @@ for (const { width, height, scale } of SIZES) {
 
       await openRegister(page, "Nubank");
       await expectShellFits(page, "Register");
+
+      const scroller = page.locator(".fp-table-scroll");
+      await expect(scroller).toBeVisible();
+      const sBox = (await scroller.boundingBox())!;
+      expect(sBox.y, "register list top in viewport").toBeLessThan(height);
+      expect(sBox.height, "register list visible height").toBeGreaterThanOrEqual(120);
     });
   });
 }

@@ -1,7 +1,6 @@
 <script lang="ts">
   import DateInput from "$lib/components/DateInput.svelte";
   import { untrack } from "svelte";
-  import X from "@lucide/svelte/icons/x";
   import { ReconcileService } from "$bindings";
   import type { ReconcileSession } from "$bindings";
   import { errorMessage } from "$lib/errors";
@@ -11,7 +10,6 @@
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
-  import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import Amount from "$lib/components/Amount.svelte";
 
@@ -116,10 +114,6 @@
 </script>
 
 <Dialog bind:open xwide title={m.reconcile_title({ name: accountName })} hideActions>
-  {#snippet headerEnd()}
-    <IconButton icon={X} size="sm" label={m.reconcile_cancel()} shortcut="Esc" onclick={() => (open = false)} />
-  {/snippet}
-
   {#if step === "form"}
     <form
       class="form"

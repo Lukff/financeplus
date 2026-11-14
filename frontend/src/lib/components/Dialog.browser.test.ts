@@ -28,12 +28,31 @@ describe("Dialog", () => {
     await expect.element(dialog()).toBeVisible();
   });
 
+  test("× button cancels a dismissible dialog and respects beforeCancel", async () => {
+    const oncancel = vi.fn();
+    let allow = false;
+    render(Dialog, { open: true, title, confirmLabel: "Excluir", beforeCancel: () => allow, oncancel });
+    await expect.element(dialog()).toBeVisible();
+    await page.getByRole("button", { name: "Fechar" }).click();
+    expect(oncancel).not.toHaveBeenCalled();
+    await expect.element(dialog()).toBeVisible();
+
+    allow = true;
+    await page.getByRole("button", { name: "Fechar" }).click();
+    expect(oncancel).toHaveBeenCalledTimes(1);
+    await expect.element(dialog()).not.toBeInTheDocument();
+  });
+
   test("focus lands on the first action on open, and Tab wraps inside the dialog both ways", async () => {
     render(Dialog, { open: true, title, confirmLabel: "Excluir" });
     await expect.element(dialog()).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    await expect.element(page.getByRole("button", { name: "Fechar" })).toHaveFocus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     await expect.element(page.getByRole("button", { name: "Excluir" })).toHaveFocus();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(page.getByRole("button", { name: "Fechar" })).toHaveFocus();
     await userEvent.keyboard("{Tab}");
     await expect.element(page.getByRole("button", { name: "Cancelar" })).toHaveFocus();
   });

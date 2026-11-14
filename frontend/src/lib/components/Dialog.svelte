@@ -1,7 +1,9 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
+  import X from "@lucide/svelte/icons/x";
   import { m } from "$lib/paraglide/messages";
   import Button from "./Button.svelte";
+  import IconButton from "./IconButton.svelte";
 
   interface Props {
     open: boolean;
@@ -29,7 +31,6 @@
     beforeCancel?: () => boolean;
     /** The dialog brings its own buttons (inside its content) instead of cancel and confirm. */
     hideActions?: boolean;
-    headerEnd?: Snippet;
     footerNote?: Snippet;
     children?: Snippet;
   }
@@ -50,7 +51,6 @@
     oncancel,
     beforeCancel,
     hideActions = false,
-    headerEnd,
     footerNote,
     children,
   }: Props = $props();
@@ -153,16 +153,20 @@
     >
       <div class="title-row">
         <h2 class="fp-dialog-title" id={titleId}>{title}</h2>
-        {@render headerEnd?.()}
+        {#if dismissible}
+          <IconButton icon={X} size="sm" label={m.action_close()} shortcut="Esc" onclick={cancel} />
+        {/if}
       </div>
       {#if description}<p class="fp-dialog-body" id={descriptionId}>{description}</p>{/if}
       {@render children?.()}
       {#if !hideActions}
       <div class="fp-dialog-actions">
         {#if footerNote}<div class="footer-note">{@render footerNote()}</div>{/if}
-        <Button variant={confirmLabel ? "quiet" : "secondary"} onclick={cancel}>
-          {cancelLabel ?? (confirmLabel ? m.action_cancel() : m.action_close())}
-        </Button>
+        {#if dismissible}
+          <Button variant="quiet" onclick={cancel}>
+            {cancelLabel ?? m.action_cancel()}
+          </Button>
+        {/if}
         {#if confirmLabel}
           <Button
             variant={tone === "danger" ? "danger" : "primary"}

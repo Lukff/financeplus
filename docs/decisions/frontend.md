@@ -67,8 +67,9 @@
   are out of scope until decided otherwise.
 - **Screens compose, components style** *(Decided 12/11/2026, UX2-S5; extended 13/11/2026, UX4-S1)*: a screen
   builds no Pomar element by hand and owns as little CSS as possible; the styling lives in `lib/components`.
-  `frontend/src/lib/design-guard.test.ts` enforces it: no hand-built `fp-amount`, `fp-badge` or `fp-acc` in
-  screens (short allowlist); per file, the `<style>` lines of a screen, the re-declarations of the shared
+  `frontend/src/lib/design-guard.test.ts` enforces it: no hand-built `fp-amount`, `fp-badge`, `fp-acc`,
+  `fp-scrim` or `fp-dialog` in screens (short allowlist); per file, the `<style>` lines of a screen, the
+  re-declarations of the shared
   layout names (`.screen`, `.list`, `.center`, `.head`, `.actions`, `.form`) and the declarations of color,
   background, font size and weight, radius, gap, padding and margin that are not a token, 0 or a keyword may
   only go down from `design-guard.baseline.json` (a new file gets 30 style lines and none of the others;
@@ -113,6 +114,11 @@
   filter bar or a popover (`sm`) and the main action of a creation dialog (`lg`). A link inside text is a
   `TextLink` (`action` or `name`), never the browser's default link; going back is a `BackLink`. Rare actions of
   a page head go to a "⋯" menu after the primary action.
+- **Dialogs** *(Decided 14/11/2026, UX4-S9)*: every dismissible dialog has `×` (`aria-label="Fechar"`, `Esc`) in
+  the head and `Cancelar` (`quiet`) to the left of the right-aligned action in `.fp-dialog-actions`; `Esc`, `×` and
+  `Cancelar` run the same `beforeCancel` path. Creation dialogs may add a note at the left of the footer
+  (`margin-right: auto`). Transaction details use "Saiu de / Foi para" in view mode (splits and totals) and show
+  "Débito / Crédito" only while editing splits.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
   devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
   together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's

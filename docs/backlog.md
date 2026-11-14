@@ -307,9 +307,12 @@ Done 14/11/2026. Guard baseline: 3,241 `<style>` lines in screens, 276 raw value
 
 ### UX4-S9: Dialogs
 
-- [ ] Every dialog: × in the head, footer with Cancelar (`quiet`) and the action at the right, Esc and ×
+Done 14/11/2026. Guard baseline lowered (67 files: 2,755 `<style>` lines and 45 shared declarations across
+55 screens; 226 raw values total, 155 in screens).
+
+- [x] Every dialog: × in the head, footer with Cancelar (`quiet`) and the action at the right, Esc and ×
   cancel; creation dialogs may add a note at the left of the footer.
-- [ ] Transaction details say "Saiu de / Foi para"; "Débito / Crédito" only after "Editar partes".
+- [x] Transaction details say "Saiu de / Foi para"; "Débito / Crédito" only after "Editar partes".
 
 ### UX4-S10: Forecasts and Planejar lists as tables
 
@@ -323,7 +326,7 @@ anything is published to the Pomar.
   column waits empty for hover; pencil ("Mudar só esta") and "⋯" (skip, delete) on hover; an amount not
   defined yet is a "Definir valor" link in the amount cell. Changed from the approved mockup after the
   user's review: hover-only buttons left a hole in a table row.
-- [ ] Início upcoming card on the same forecast row (left for UX4-S8, with the cards).
+- [x] Início upcoming card on the same forecast row (left for UX4-S8, with the cards).
 - [x] Register: forecasts are a collapsible "Previstos" group at the top of the register table (next 30
   days, "3 de 36 · ainda não entram no saldo", "Ver todos (n)" for the rest), followed by a "Lançamentos"
   group; the separate scrolling forecasts box is gone.

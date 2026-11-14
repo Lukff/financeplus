@@ -100,18 +100,9 @@
   {:else if error}
     <p class="fp-hint fp-hint--error" role="alert">{error}</p>
   {/if}
-  <div class="buttons">
-    <Button variant="primary" disabled={busy || (needsPassphrase && passphrase === "")} onclick={send}>{m.sync_send()}</Button>
-    <Button variant="secondary" disabled={busy} onclick={closeAnyway}>{failed ? m.sync_close_anyway() : m.sync_close_without_sending()}</Button>
+  <div class="fp-dialog-actions">
     <Button variant="quiet" disabled={busy} onclick={() => closeGuard.cancel()}>{m.sync_choice_cancel()}</Button>
+    <Button variant="secondary" disabled={busy} onclick={closeAnyway}>{failed ? m.sync_close_anyway() : m.sync_close_without_sending()}</Button>
+    <Button variant="primary" disabled={busy || (needsPassphrase && passphrase === "")} onclick={send}>{m.sync_send()}</Button>
   </div>
 </Dialog>
-
-<style>
-  .buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    justify-content: flex-end;
-  }
-</style>

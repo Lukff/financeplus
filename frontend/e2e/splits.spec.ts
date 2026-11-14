@@ -30,8 +30,10 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   const details = panel(page, "Compras do mês");
   await expect(details.getByText("Partes do lançamento")).toBeVisible();
   await expect(details.getByTestId("split-view")).toHaveCount(2);
-  await expect(details.getByTestId("split-view").filter({ hasText: "Débito" })).toContainText("300,00");
-  await expect(details.getByTestId("split-view").filter({ hasText: "Crédito" })).toContainText("Nubank");
+  await expect(details.getByTestId("split-view").filter({ hasText: "Foi para" })).toContainText("300,00");
+  await expect(details.getByTestId("split-view").filter({ hasText: "Saiu de" })).toContainText("Nubank");
+  await expect(details.getByText("Débito")).toHaveCount(0);
+  await expect(details.getByText("Crédito")).toHaveCount(0);
 
   await details.getByRole("button", { name: "Dividir este gasto" }).click();
   const editor = panel(page, "Dividir o gasto");
@@ -65,10 +67,10 @@ test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a l
   await expect(after.getByTestId("split-view")).toHaveCount(3);
   const groceries = after.getByTestId("split-view").filter({ hasText: "250,00" });
   await expect(groceries).toContainText("Mercado");
-  await expect(groceries).toContainText("Débito");
+  await expect(groceries).toContainText("Foi para");
   const cleaning = after.getByTestId("split-view").filter({ hasText: "50,00" }).filter({ hasText: "Limpeza" });
-  await expect(cleaning).toContainText("Débito");
-  await expect(after.getByText(/Total de débitos: R\$\s*300,00/)).toBeVisible();
+  await expect(cleaning).toContainText("Foi para");
+  await expect(after.getByText(/Saiu de: R\$\s*300,00 · Foi para: R\$\s*300,00/)).toBeVisible();
 });
 
 test("the fill-the-rest button closes the transaction", async ({ page }) => {
@@ -173,5 +175,5 @@ test("leaving the editor with changes asks before discarding", async ({ page }) 
   await expect(panel(page, "Editar as partes")).toBeVisible();
   await panel(page, "Editar as partes").getByRole("button", { name: "Voltar" }).click();
   await page.getByRole("dialog", { name: "Descartar as alterações?" }).getByRole("button", { name: "Descartar" }).click();
-  await expect(panel(page, "Compras do mês").getByTestId("split-view").filter({ hasText: "Débito" })).toContainText("300,00");
+  await expect(panel(page, "Compras do mês").getByTestId("split-view").filter({ hasText: "Foi para" })).toContainText("300,00");
 });

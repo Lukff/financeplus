@@ -5,7 +5,6 @@
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
-  import X from "@lucide/svelte/icons/x";
   import { EntryService, InstallmentService, RegisterService } from "$bindings";
   import { rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
@@ -23,7 +22,6 @@
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import InstallmentFields from "$lib/components/InstallmentFields.svelte";
-  import IconButton from "$lib/components/IconButton.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
   import Select from "$lib/components/Select.svelte";
@@ -192,6 +190,10 @@
     return true;
   }
 
+  function cancel() {
+    if (beforeCancel()) quickEntry.open = false;
+  }
+
   /** "Continuar editando": the prompt disappears, so put the focus back on the amount. */
   async function keepEditing() {
     askDiscard = false;
@@ -308,10 +310,6 @@
 </script>
 
 <Dialog bind:open={quickEntry.open} wide title={editing ? m.entry_edit_title() : m.entry_title()} hideActions {beforeCancel}>
-  {#snippet headerEnd()}
-    <IconButton icon={X} size="sm" label={m.entry_close()} shortcut="Esc" onclick={() => (quickEntry.open = false)} />
-  {/snippet}
-
   <!-- Ctrl+Enter bubbles up from any field of the form: saves and starts a new entry. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <form
@@ -325,7 +323,10 @@
   >
     {#if realOptions.length === 0}
       <p class="fp-muted">{m.entry_no_accounts()}</p>
-      <div><Button variant="primary" onclick={goToAccounts}>{m.entry_go_accounts()}</Button></div>
+      <div class="fp-dialog-actions">
+        <Button variant="quiet" onclick={cancel}>{m.action_cancel()}</Button>
+        <Button variant="primary" onclick={goToAccounts}>{m.entry_go_accounts()}</Button>
+      </div>
     {:else}
       {#if !editing}
       <div class="fp-segment" role="group" aria-label={m.entry_type_label()}>
@@ -387,7 +388,7 @@
       </div>
 
       <details class="more" bind:open={moreOpen}>
-        <summary>{m.entry_more()}</summary>
+        <summary class="text-label">{m.entry_more()}</summary>
         <div class="payee">
           <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
         </div>
@@ -423,7 +424,8 @@
         </div>
       {:else}
         <div class="fp-dialog-actions footer">
-          <span class="fp-hint">{editing ? "" : m.entry_hint()}</span>
+          <span class="fp-hint note">{editing ? "" : m.entry_hint()}</span>
+          <Button variant="quiet" onclick={cancel}>{m.action_cancel()}</Button>
           <Button type="submit" variant="primary" size="lg" shortcut="Enter" disabled={saving}>{m.entry_save()}</Button>
         </div>
       {/if}
@@ -450,8 +452,6 @@
   }
   .more summary {
     cursor: pointer;
-    font-size: 12.5px;
-    font-weight: 700;
     color: var(--ink-muted);
   }
   .payee {
@@ -464,9 +464,10 @@
     margin-top: var(--space-3);
   }
   .footer {
-    justify-content: space-between;
-    align-items: center;
     flex-wrap: nowrap;
+  }
+  .note {
+    margin-right: auto;
   }
   .discard {
     justify-content: space-between;

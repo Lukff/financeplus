@@ -419,8 +419,8 @@
 >
   <p class="fp-hint">{m.ledger_password_lock_note()}</p>
   <p class="fp-hint">{m.ledger_password_no_recovery()}</p>
-  <div class="dialog-actions">
-    <Button variant="quiet" onclick={() => (manageOpen = false)}>{m.action_close()}</Button>
+  <div class="fp-dialog-actions">
+    <Button variant="quiet" onclick={() => (manageOpen = false)}>{m.action_cancel()}</Button>
     <Button variant="secondary" onclick={startRemove}>{m.ledger_password_remove()}</Button>
     <Button variant="primary" data-autofocus onclick={startChange}>{m.ledger_password_change()}</Button>
   </div>
@@ -475,12 +475,6 @@
 </Dialog>
 
 <style>
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: var(--space-4);
-  }
   .name :global(.lock) {
     display: inline-block;
     vertical-align: -2px;

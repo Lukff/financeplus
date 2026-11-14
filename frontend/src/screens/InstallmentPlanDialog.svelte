@@ -88,7 +88,7 @@
   }
 </script>
 
-<Dialog bind:open={planDialog.open} xwide title={plan ? m.inst_plan_title({ name: plan.description }) : m.inst_details_title()} hideActions>
+<Dialog bind:open={planDialog.open} xwide title={plan ? m.inst_plan_title({ name: plan.description }) : m.inst_details_title()}>
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
   {#if plan}
     <div class="summary" data-testid="plan-summary">

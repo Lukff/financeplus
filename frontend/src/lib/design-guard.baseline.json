@@ -109,11 +109,6 @@
     "shared": 0,
     "raw": 1
   },
-  "screens/CloseGuardDialog.svelte": {
-    "styleLines": 6,
-    "shared": 0,
-    "raw": 0
-  },
   "screens/DevCharts.svelte": {
     "styleLines": 21,
     "shared": 0,
@@ -195,7 +190,7 @@
     "raw": 1
   },
   "screens/LedgerPicker.svelte": {
-    "styleLines": 107,
+    "styleLines": 101,
     "shared": 3,
     "raw": 1
   },
@@ -230,9 +225,9 @@
     "raw": 0
   },
   "screens/QuickEntryDialog.svelte": {
-    "styleLines": 50,
+    "styleLines": 49,
     "shared": 0,
-    "raw": 4
+    "raw": 2
   },
   "screens/ReconcileDialog.svelte": {
     "styleLines": 84,
@@ -335,8 +330,8 @@
     "raw": 2
   },
   "screens/TransactionDetailsDialog.svelte": {
-    "styleLines": 150,
+    "styleLines": 145,
     "shared": 1,
-    "raw": 11
+    "raw": 8
   }
 }

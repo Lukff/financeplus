@@ -1,12 +1,12 @@
-// Screens compose, components style. A file under screens/ must not hand-build an amount, a badge
-// or an account row with the Pomar classes; it uses Amount, Badge and ListRow/AccountRow instead.
+// Screens compose, components style. A file under screens/ must not hand-build an amount, a badge,
+// a dialog shell or an account row with the Pomar classes; it uses Amount, Badge, Dialog and ListRow/AccountRow instead.
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const screensDir = join(__dirname, "..", "screens");
-const forbidden = /\bfp-(?:amount|badge|acc)(?![\w])/;
+const forbidden = /\bfp-(?:(?:amount|badge|acc)(?![\w])|(?:scrim|dialog(?:-title)?)(?![\w-]))/;
 
 /** Files that may still use the classes, with the most hits allowed and why. Keep it short. */
 const allowlist: Record<string, { max: number; reason: string }> = {
@@ -36,7 +36,7 @@ function hits(file: string): string[] {
 }
 
 describe("design guard: screens compose, components style", () => {
-  it("no screen builds fp-amount, fp-badge or fp-acc by hand beyond the allowlist", () => {
+  it("no screen builds fp-amount, fp-badge, fp-acc, fp-scrim or fp-dialog by hand beyond the allowlist", () => {
     const problems: string[] = [];
     for (const file of svelteFiles(screensDir)) {
       const rel = relative(screensDir, file).split(sep).join("/");

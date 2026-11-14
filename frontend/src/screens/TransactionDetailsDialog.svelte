@@ -5,7 +5,6 @@
   import { tick, untrack } from "svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import X from "@lucide/svelte/icons/x";
   import { InstallmentService, TransactionService } from "$bindings";
   import type { PlanView } from "$bindings";
   import { installmentLabel } from "$lib/installments";
@@ -201,19 +200,15 @@
       : undefined,
   );
 
-  const sideLabel = (side: string) => (side === "credit" ? m.txd_credit() : m.txd_debit());
+  const sideLabel = (side: string) => (side === "credit" ? m.entry_from_expense() : m.entry_to());
 </script>
 
 <Dialog bind:open={txDetails.open} xwide {title} description={subtitle} hideActions {beforeCancel}>
-  {#snippet headerEnd()}
-    <IconButton icon={X} size="sm" label={m.txd_close()} shortcut="Esc" onclick={() => (beforeCancel() ? (txDetails.open = false) : undefined)} />
-  {/snippet}
-
   <div class="content" bind:this={root}>
     {#if loadError}
       <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
       <div class="fp-dialog-actions">
-        <Button variant="secondary" onclick={() => (txDetails.open = false)}>{m.txd_close()}</Button>
+        <Button variant="quiet" onclick={() => (txDetails.open = false)}>{m.action_cancel()}</Button>
       </div>
     {:else if !detail}
       <p class="fp-muted">{m.txd_loading()}</p>
@@ -262,7 +257,7 @@
               </div>
               {#if s.memo || (s.tags?.length ?? 0) > 0 || s.reconcileState !== "none" || s.estimated}
                 <div class="meta">
-                  {#if s.memo}<span class="fp-muted memo">{s.memo}</span>{/if}
+                  {#if s.memo}<span class="fp-muted text-caption">{s.memo}</span>{/if}
                   {#each s.tags ?? [] as tag (tag.id)}
                     <TagChip {tag} />
                   {/each}
@@ -278,13 +273,13 @@
           {/each}
         </ul>
         <p class="fp-muted totals">
-          {m.txd_total_debit()}: <strong class="fp-num">{formatBRL(viewDebits)}</strong> · {m.txd_total_credit()}:
-          <strong class="fp-num">{formatBRL(viewCredits)}</strong>
+          {m.entry_from_expense()}: <strong class="fp-num">{formatBRL(viewCredits)}</strong> · {m.entry_to()}:
+          <strong class="fp-num">{formatBRL(viewDebits)}</strong>
         </p>
       </section>
 
       <div class="fp-dialog-actions">
-        <Button variant="quiet" onclick={() => (txDetails.open = false)}>{m.txd_close()}</Button>
+        <Button variant="quiet" onclick={() => (txDetails.open = false)}>{m.action_cancel()}</Button>
         {#if canDivide}
           <Button variant="secondary" onclick={() => beginEdit(true)}>{m.txd_divide()}</Button>
         {/if}
@@ -324,7 +319,7 @@
 
           {#each drafts as d, i (d.key)}
             <fieldset class="edit-part">
-              <legend>{m.txd_part_n({ n: i + 1 })}</legend>
+              <legend class="text-label">{m.txd_part_n({ n: i + 1 })}</legend>
               <div class="row1">
                 <Select label={m.txd_account()} options={accountOptions} bind:value={d.accountId} />
                 <div class="fp-field">
@@ -486,9 +481,6 @@
     align-items: center;
     gap: 6px;
   }
-  .memo {
-    font-size: 12.5px;
-  }
   .totals {
     margin: var(--space-2) 0 0;
     text-align: right;
@@ -527,8 +519,6 @@
   }
   .edit-part legend {
     padding: 0 6px;
-    font-size: 12.5px;
-    font-weight: 700;
     color: var(--ink-muted);
   }
   .row1 {

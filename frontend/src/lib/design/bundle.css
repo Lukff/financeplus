@@ -265,7 +265,7 @@
 .fp-dialog--wide { max-width: 560px; }
 .fp-dialog-title { margin: 0; font-size: 19px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
 .fp-dialog-body { margin: 0; font-size: 14px; color: var(--ink-muted); }
-.fp-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.fp-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .fp-panel { width: var(--size-panel); background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .fp-flow { display: grid; grid-template-columns: minmax(0,1fr) 20px minmax(0,1fr); align-items: center; gap: 6px; }
 .fp-flow-box { display: flex; flex-direction: column; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-sunken); font-size: 13px; font-weight: 700; }
