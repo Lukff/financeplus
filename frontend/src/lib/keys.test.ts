@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyLabel, matches, parseSpec } from "./keys";
+import { keyLabel, matches, parseSpec, specFromEvent } from "./keys";
 
 const ev = (key: string, mods: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean } = {}) => ({
   key,
@@ -45,5 +45,35 @@ describe("keyLabel", () => {
     expect(keyLabel("ctrl+b")).toBe("Ctrl B");
     expect(keyLabel("ctrl+enter")).toBe("Ctrl Enter");
     expect(keyLabel("?")).toBe("?");
+  });
+});
+
+describe("specFromEvent", () => {
+  const key = (k: string, mods: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {}) => ({
+    key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods,
+  });
+  it.each([
+    [key("n"), "n"],
+    [key("N", { shiftKey: true }), "shift+n"],
+    [key("k", { ctrlKey: true }), "ctrl+k"],
+    [key("K", { metaKey: true, shiftKey: true }), "ctrl+shift+k"],
+    [key("1", { ctrlKey: true, altKey: true }), "ctrl+alt+1"],
+    [key("?", { shiftKey: true }), "?"],
+    [key("/"), "/"],
+    [key("F2"), "f2"],
+    [key("Control", { ctrlKey: true }), null],
+    [key("Shift", { shiftKey: true }), null],
+    [key("Escape"), null],
+    [key(" "), null],
+    [key("Tab"), null],
+    [key("Enter"), null],
+    [key("Dead"), null],
+  ])("%j -> %s", (event, spec) => {
+    expect(specFromEvent(event)).toBe(spec);
+  });
+
+  it("round-trips with matches", () => {
+    const event = key("L", { ctrlKey: true, shiftKey: true });
+    expect(matches(event, parseSpec(specFromEvent(event)!))).toBe(true);
   });
 });

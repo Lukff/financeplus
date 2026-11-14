@@ -42,3 +42,23 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
+
+// Keys that never become a shortcut: modifiers alone, keys the app and the browser need (focus,
+// dialogs, forms) and keys that are not a key yet (a dead key of an accent).
+const NOT_A_SHORTCUT = new Set(["control", "shift", "alt", "meta", "os", "escape", "tab", "enter", " ", "backspace", "dead", "process", "unidentified", "capslock", "numlock", "contextmenu"]);
+
+/**
+ * The key spec of a keydown, for recording a shortcut, or null when it cannot be one. Shift is kept
+ * for letters and named keys ("shift+n", "shift+f2") and dropped for symbols it produces ("?" is
+ * already Shift+/). Cmd counts as Ctrl.
+ */
+export function specFromEvent(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">): string | null {
+  const key = event.key.toLowerCase();
+  if (NOT_A_SHORTCUT.has(key) || key.includes("+")) return null;
+  const parts: string[] = [];
+  if (event.ctrlKey || event.metaKey) parts.push("ctrl");
+  if (event.altKey) parts.push("alt");
+  if (event.shiftKey && (/^[a-z]$/.test(key) || key.length > 1)) parts.push("shift");
+  parts.push(key);
+  return parts.join("+");
+}

@@ -19,10 +19,10 @@
       <section>
         <h3 class="text-label fp-muted">{group.title()}</h3>
         <ul>
-          {#each items as item (item.keys)}
+          {#each items as item (item.id)}
             <li>
               <span>{item.label()}</span>
-              <kbd class="fp-kbd">{keyLabel(item.keys)}</kbd>
+              {#if item.keys}<kbd class="fp-kbd">{keyLabel(item.keys)}</kbd>{/if}
             </li>
           {/each}
         </ul>

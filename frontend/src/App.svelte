@@ -139,6 +139,7 @@
       shortcuts.register({
         id: "help",
         keys: "?",
+        fixed: true,
         group: "general",
         label: () => m.shortcut_help(),
         run: () => (helpOpen = true),

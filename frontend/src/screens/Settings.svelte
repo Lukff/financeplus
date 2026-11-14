@@ -7,12 +7,30 @@
   import { CONTENT_WIDTHS, type ContentWidth } from "$lib/contentWidth";
   import BackupList from "./BackupList.svelte";
   import Segment from "$lib/components/Segment.svelte";
+  import ShortcutEditor from "$lib/components/ShortcutEditor.svelte";
+  import { shortcuts, type ShortcutGroup } from "$lib/shortcuts.svelte";
+  import { preferences } from "$lib/preferences.svelte";
+  import { parseOverrides, PREF_SHORTCUTS, withKey, withoutOverride } from "$lib/shortcutKeys";
 
   const labels: Record<ThemePreference, () => string> = {
     light: () => m.settings_theme_light(),
     dark: () => m.settings_theme_dark(),
     system: () => m.settings_theme_system(),
   };
+
+  const groupTitles: Record<ShortcutGroup, () => string> = {
+    general: () => m.shortcuts_group_general(),
+    navigation: () => m.shortcuts_group_navigation(),
+  };
+  const shortcutItems = $derived(
+    (["general", "navigation"] as const).flatMap((group) =>
+      shortcuts.list
+        .filter((s) => s.group === group)
+        .map((s) => ({ id: s.id, label: s.label(), group, keys: s.keys, defaultKeys: s.defaultKeys, fixed: !!s.fixed })),
+    ),
+  );
+  const overrides = $derived(parseOverrides(preferences.get(PREF_SHORTCUTS)));
+  const defaults = $derived(shortcuts.list.map((s) => ({ id: s.id, keys: s.defaultKeys })));
 
   const widthLabels: Record<ContentWidth, () => string> = {
     centered: () => m.settings_width_centered(),
@@ -57,6 +75,21 @@
     <div>
       <a class="fp-btn fp-btn--secondary" href="#/sincronizacao" data-testid="settings-sync-link">{m.settings_sync_open()}</a>
     </div>
+  </div>
+
+  <div class="fp-card fp-stack" data-testid="settings-shortcuts">
+    <div class="head">
+      <h2 class="text-title-3">{m.settings_shortcuts_title()}</h2>
+      <p class="hint">{m.settings_shortcuts_hint()}</p>
+    </div>
+    <ShortcutEditor
+      items={shortcutItems}
+      groupTitle={(g) => groupTitles[g as ShortcutGroup]()}
+      onchange={(id, spec, takeFrom) => void preferences.set(PREF_SHORTCUTS, withKey(defaults, overrides, id, spec, takeFrom))}
+      onreset={(id) => void preferences.set(PREF_SHORTCUTS, withoutOverride(overrides, id))}
+      onresetall={() => void preferences.set(PREF_SHORTCUTS, "{}")}
+      onrecording={(on) => (shortcuts.paused = on)}
+    />
   </div>
 
   <BackupList />

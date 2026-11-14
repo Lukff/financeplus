@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
@@ -26,6 +27,8 @@ const (
 	PrefLastAccounts     = "quick_entry.last_accounts"
 	PrefPayFromPrefix    = "pay_from."
 	PrefCommandRecent    = "command_bar.recent"
+	PrefShortcuts        = "shortcuts"
+	maxShortcuts         = 64
 	maxCommandRecent     = 8
 	maxCommandID         = 200
 	maxPreferenceValue   = 2048
@@ -41,6 +44,10 @@ var (
 	payFromKey      = regexp.MustCompile(`^pay_from\.[1-9][0-9]{0,15}$`)
 	lastAccountKind = []string{"expense", "income", "transfer"}
 	commandBarModes = []string{"command", "search"}
+	shortcutID      = regexp.MustCompile(`^[a-z0-9][a-z0-9:/._-]{0,63}$`)
+	// A key spec as the frontend writes it: lowercase modifiers in this order, then one key.
+	shortcutSpec = regexp.MustCompile(`^(?:ctrl\+)?(?:alt\+)?(?:shift\+)?[^+\sA-Z]{1,12}$`)
+	modifierKeys = []string{"ctrl", "alt", "shift", "meta", "control"}
 )
 
 // lastAccountsEntry is the remembered pair of accounts of one kind of quick entry.
@@ -96,6 +103,29 @@ func normalizePreference(key, value string) (string, error) {
 				if id == "" || len(id) > maxCommandID {
 					return bad()
 				}
+			}
+		}
+		raw, err := json.Marshal(parsed)
+		if err != nil {
+			return "", err
+		}
+		return string(raw), nil
+	case key == PrefShortcuts:
+		// The keys the user chose, by shortcut id; "" means no key. Ids are the frontend's.
+		var parsed map[string]string
+		if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil || len(parsed) > maxShortcuts {
+			return bad()
+		}
+		for id, spec := range parsed {
+			if !shortcutID.MatchString(id) {
+				return bad()
+			}
+			if spec == "" {
+				continue
+			}
+			parts := strings.Split(spec, "+")
+			if !shortcutSpec.MatchString(spec) || slices.Contains(modifierKeys, parts[len(parts)-1]) {
+				return bad()
 			}
 		}
 		raw, err := json.Marshal(parsed)

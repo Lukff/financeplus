@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortcuts } from "$lib/shortcuts.svelte";
   import Eye from "@lucide/svelte/icons/eye";
   import Popover from "$lib/components/Popover.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
@@ -130,7 +131,7 @@
       {#if hasAccounts}
         <Button variant="secondary" icon={List} onclick={() => router.go(allEntriesPath())}>{m.entries_open()}</Button>
       {/if}
-      <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath())}>{m.imp_action()}</Button>
+      <Button variant="secondary" icon={Download} shortcut={shortcuts.hint("import")} onclick={() => router.go(importPath())}>{m.imp_action()}</Button>
     {/snippet}
     {#snippet primary()}
       {#if !accountState.loaded || hasAccounts}

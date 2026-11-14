@@ -34,10 +34,16 @@
   import Switch from "$lib/components/Switch.svelte";
   import TextField from "$lib/components/TextField.svelte";
   import CommandPalette, { type PaletteSection } from "$lib/components/CommandPalette.svelte";
+  import ShortcutEditor from "$lib/components/ShortcutEditor.svelte";
   import DevCharts from "./DevCharts.svelte";
 
   let name = $state("Lucas");
   let dialogOpen = $state(false);
+  let devKeys = $state([
+    { id: "a", label: m.shortcut_new_entry(), group: "g", keys: "n", defaultKeys: "n" },
+    { id: "b", label: m.shortcut_import(), group: "g", keys: "ctrl+i", defaultKeys: "i" },
+    { id: "c", label: m.shortcut_help(), group: "g", keys: "?", defaultKeys: "?", fixed: true },
+  ]);
   let paletteOpen = $state(false);
   let paletteText = $state("");
   const paletteSections = $derived<PaletteSection[]>([
@@ -201,6 +207,16 @@
     </div>
   </div>
 
+  <Card pad="work">
+    <ShortcutEditor
+      items={devKeys}
+      groupTitle={() => m.shortcuts_group_general()}
+      onchange={(id, spec, takeFrom) => (devKeys = devKeys.map((k) => (k.id === id ? { ...k, keys: spec } : k.id === takeFrom ? { ...k, keys: "" } : k)))}
+      onreset={(id) => (devKeys = devKeys.map((k) => (k.id === id ? { ...k, keys: k.defaultKeys } : k)))}
+      onresetall={() => (devKeys = devKeys.map((k) => ({ ...k, keys: k.defaultKeys })))}
+      onrecording={() => {}}
+    />
+  </Card>
   <Card center><EmptyState icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} actions={[{ label: m.nav_home(), variant: "primary", onclick: () => {} }]} /></Card>
   <Section title={m.nav_reports()} data-testid="dev-section">
     <Card pad="work"><EmptyState compact tone="neutral" icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} /></Card>

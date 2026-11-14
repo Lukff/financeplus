@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { keyLabel } from "$lib/keys";
+  import { shortcuts } from "$lib/shortcuts.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
   import FilterBar, { type FilterPill } from "$lib/components/FilterBar.svelte";
@@ -673,7 +673,7 @@
         {#if account.subtype === "credit_card"}
           <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}>{m.cards_open_faturas()}</Button>
         {/if}
-        <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath(accountId))}>{m.imp_action()}</Button>
+        <Button variant="secondary" icon={Download} shortcut={shortcuts.hint("import")} onclick={() => router.go(importPath(accountId))}>{m.imp_action()}</Button>
       {/if}
     {/snippet}
     {#snippet primary()}
@@ -722,7 +722,7 @@
             icon={Search}
             placeholder={m.register_filter_text_placeholder()}
             data-filter-text
-            shortcut={keyLabel("ctrl+f")}
+            shortcut={shortcuts.hint("filter.focus")}
             autocomplete="off"
           />
         </div>

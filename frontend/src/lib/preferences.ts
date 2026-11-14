@@ -10,6 +10,10 @@ export const PREF_COMMAND_RECENT = "command_bar.recent";
 export const COMMAND_BAR_MODES = ["command", "search"] as const;
 export type CommandBarMode = (typeof COMMAND_BAR_MODES)[number];
 export const MAX_COMMAND_RECENT = 8;
+export const PREF_SHORTCUTS = "shortcuts";
+const SHORTCUT_ID = /^[a-z0-9][a-z0-9:/._-]{0,63}$/;
+const SHORTCUT_SPEC = /^(?:ctrl\+)?(?:alt\+)?(?:shift\+)?[^+\sA-Z]{1,12}$/;
+const MODIFIERS = ["ctrl", "alt", "shift", "meta", "control"];
 
 export type EntryKindKey = "expense" | "income" | "transfer";
 export const ENTRY_KINDS: readonly EntryKindKey[] = ["expense", "income", "transfer"];
@@ -95,6 +99,23 @@ export function normalizePreference(key: string, value: string): Normalized {
       if (!(COMMAND_BAR_MODES as readonly string[]).includes(mode) || !Array.isArray(ids) || ids.length > MAX_COMMAND_RECENT) return bad;
       if (!ids.every((id) => typeof id === "string" && id !== "" && id.length <= 200)) return bad;
       out[mode] = ids as string[];
+    }
+    return { value: JSON.stringify(out) };
+  }
+  if (key === PREF_SHORTCUTS) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return bad;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).length > 64) return bad;
+    const out: Record<string, string> = {};
+    for (const id of Object.keys(parsed).sort()) {
+      const spec = (parsed as Record<string, unknown>)[id];
+      if (!SHORTCUT_ID.test(id) || typeof spec !== "string") return bad;
+      if (spec && (!SHORTCUT_SPEC.test(spec) || MODIFIERS.includes(spec.split("+").pop() ?? ""))) return bad;
+      out[id] = spec;
     }
     return { value: JSON.stringify(out) };
   }

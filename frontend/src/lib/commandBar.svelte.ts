@@ -65,7 +65,7 @@ class CommandBar {
         group: s.checked ? "settings" : s.group === "navigation" ? "screens" : "actions",
         label: s.label,
         keywords: s.keywords,
-        shortcut: s.keys,
+        shortcut: s.keys || undefined,
         checked: s.checked,
         available: s.when,
         run: s.run,

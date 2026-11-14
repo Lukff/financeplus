@@ -135,7 +135,15 @@
   text filter, exists only while a register or Todos os lançamentos shows an `input[data-filter-text]`):
   while it is false the shortcut does not run and the command is not in the bar. The webview's own find
   bar never opens: WebView2 runs with browser accelerator keys off (Wails sets
-  `AreBrowserAcceleratorKeysEnabled` to false), and `App.svelte` also cancels Ctrl+F on every screen. Screens that own a creation dialog pick up a
+  `AreBrowserAcceleratorKeysEnabled` to false), and `App.svelte` also cancels Ctrl+F on every screen.
+- **Shortcut keys are the user's** *(Decided 14/11/2026, UX5-S3)*: `Shortcut.keys` is the default; the
+  registry (`shortcuts.list`) applies the livro preference `shortcuts` (`lib/shortcutKeys.ts`) and every
+  place that shows a key reads the one in force (`shortcuts.hint(id)` for button hints, the shortcuts
+  dialog, the command bar). `fixed` keeps **?** unchangeable. Configurações records a key with
+  `ShortcutEditor` (`specFromEvent`: Shift kept for letters and named keys, modifiers alone, Esc, Tab,
+  Enter, Space and Backspace refused) and pauses the shortcuts meanwhile (`shortcuts.paused`). A key in use
+  asks before "Trocar" leaves the other shortcut without a key. Shift+letter runs a `shift+` shortcut
+  before a bare one. Screens that own a creation dialog pick up a
   request from `createRequest` (Nova conta, Nova tag); the sync screen picks up `syncStatus.requested`
   (send or receive), which replaced the ledger menu's `sendRequested`. Search mode (UX5-S2) matches
   accounts, tags (by path) and payees in the frontend (`lib/search.ts`, five per group plus "Ver todos") and

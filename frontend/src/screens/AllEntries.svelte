@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { keyLabel } from "$lib/keys";
+  import { shortcuts } from "$lib/shortcuts.svelte";
   import { amountQuery } from "$lib/search";
   import { untrack } from "svelte";
   import Info from "@lucide/svelte/icons/info";
@@ -181,7 +181,7 @@
   <FilterBar label={m.register_filters_label()} {pills} {filtered} onclear={clearFilters} testid="entries-filters">
     {#snippet main()}
       <div class="fp-field grow">
-        <TextField label={m.register_filter_text()} bind:value={text} icon={Search} placeholder={m.register_filter_text_placeholder()} data-filter-text shortcut={keyLabel("ctrl+f")} autocomplete="off" />
+        <TextField label={m.register_filter_text()} bind:value={text} icon={Search} placeholder={m.register_filter_text_placeholder()} data-filter-text shortcut={shortcuts.hint("filter.focus")} autocomplete="off" />
       </div>
       <DateInput label={m.register_filter_from()} id="all-from" bind:value={dateFrom} clearable />
       <DateInput label={m.register_filter_to()} id="all-to" bind:value={dateTo} clearable />

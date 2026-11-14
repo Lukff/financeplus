@@ -21,6 +21,11 @@ describe("normalizePreference", () => {
     ["command_bar.recent", '{"command":[""]}', { code: "preference_invalid" }],
     ["command_bar.recent", '{"command":["a","b","c","d","e","f","g","h","i"]}', { code: "preference_invalid" }],
     ["command_bar.recent", "[]", { code: "preference_invalid" }],
+    ["shortcuts", '{"search":"ctrl+shift+f","entry.new":""}', { value: '{"entry.new":"","search":"ctrl+shift+f"}' }],
+    ["shortcuts", '{"import":"ctrl+"}', { code: "preference_invalid" }],
+    ["shortcuts", '{"import":"ctrl"}', { code: "preference_invalid" }],
+    ["shortcuts", '{"import":"Ctrl+I"}', { code: "preference_invalid" }],
+    ["shortcuts", '{"Bad Id":"x"}', { code: "preference_invalid" }],
   ])("%s = %s", (key, value, expected) => {
     expect(normalizePreference(key, value)).toEqual(expected);
   });

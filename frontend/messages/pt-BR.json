@@ -2210,5 +2210,18 @@
   "cmdbar_see_all": "Ver todos ({count})",
   "cmdbar_search_hint": "Digite o nome de uma conta, tag ou favorecido, um texto de lançamento ou um valor. Apague a / para voltar aos comandos.",
   "cmdbar_search_empty": "Nada encontrado com “{term}”.",
-  "shortcut_focus_filter": "Ir para o filtro de texto"
+  "shortcut_focus_filter": "Focar o filtro de texto",
+  "settings_shortcuts_title": "Atalhos do teclado",
+  "settings_shortcuts_hint": "Clique em Alterar e pressione a tecla ou a combinação nova; Esc cancela. A lista de atalhos (?) não muda.",
+  "shortcuts_change": "Alterar",
+  "shortcuts_change_aria": "Alterar o atalho de {name}",
+  "shortcuts_default": "Padrão",
+  "shortcuts_default_aria": "Voltar {name} ao padrão ({key})",
+  "shortcuts_reset_all": "Restaurar todos",
+  "shortcuts_recording": "Pressione as teclas…",
+  "shortcuts_none": "Sem tecla",
+  "shortcuts_fixed": "Fixo",
+  "shortcuts_conflict": "{key} já é de “{name}”. Trocar deixa “{name}” sem tecla.",
+  "shortcuts_swap": "Trocar",
+  "shortcuts_reserved": "{key} é da lista de atalhos e não pode ser usada."
 }

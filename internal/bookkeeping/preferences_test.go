@@ -44,6 +44,14 @@ func TestSetPreferenceValidation(t *testing.T) {
 		{"command bar empty id", "command_bar.recent", `{"command":[""]}`, "", bookkeeping.ErrPreferenceInvalid},
 		{"command bar too many", "command_bar.recent", `{"command":["a","b","c","d","e","f","g","h","i"]}`, "", bookkeeping.ErrPreferenceInvalid},
 		{"command bar not json", "command_bar.recent", `[]`, "", bookkeeping.ErrPreferenceInvalid},
+		{"shortcuts", "shortcuts", `{"search":"ctrl+shift+f","entry.new":"","go:/contas":"alt+2"}`,
+			`{"entry.new":"","go:/contas":"alt+2","search":"ctrl+shift+f"}`, nil},
+		{"shortcuts bare key", "shortcuts", `{"import":"/"}`, `{"import":"/"}`, nil},
+		{"shortcuts bad key spec", "shortcuts", `{"import":"ctrl+"}`, "", bookkeeping.ErrPreferenceInvalid},
+		{"shortcuts modifier only", "shortcuts", `{"import":"ctrl"}`, "", bookkeeping.ErrPreferenceInvalid},
+		{"shortcuts uppercase spec", "shortcuts", `{"import":"Ctrl+I"}`, "", bookkeeping.ErrPreferenceInvalid},
+		{"shortcuts bad id", "shortcuts", `{"Bad Id":"x"}`, "", bookkeeping.ErrPreferenceInvalid},
+		{"shortcuts not an object", "shortcuts", `["x"]`, "", bookkeeping.ErrPreferenceInvalid},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -108,6 +108,35 @@ payee or entry from anywhere.
 
 **Depends on:** UX5-S1.
 
+### UX5-S3: Choose the keys of the shortcuts
+
+**As a** user, **I want** to change the key of each shortcut in Configurações **so that** the app fits the
+keys my hands already know. Requested 12/11/2026; detailed with the user on 14/11/2026.
+
+**Decisions:**
+- Every global shortcut can change except **?** (the shortcuts list, so it can always be found) and Esc
+  (dialogs). The registry stays the single source: the shortcuts dialog, the command bar and the key hints
+  on buttons (Novo lançamento N, Importar I, Recolher Ctrl B, the Ctrl F in the filters) show the key in force.
+- The new key is **recorded**: "Alterar" waits for a key or combination, Esc cancels. Bare keys (letters,
+  digits, "/") and combinations with Ctrl, Alt or Shift are accepted; a modifier alone is not a key.
+- **Conflict:** a key already used by another shortcut shows "Já usada por …" with "Trocar", which gives
+  the key to this one and leaves the other without a key (until a new one is chosen), or "Cancelar".
+- Each changed shortcut has "Padrão"; "Restaurar todos" puts every key back. A shortcut may have no key.
+- Stored in the livro as the preference `shortcuts` (only the changed ones, by shortcut id).
+
+**Acceptance criteria:**
+- [x] Configurações has a "Atalhos do teclado" card listing every shortcut with its key, grouped as in the
+  shortcuts dialog, with "Alterar" (and "Padrão" when changed); **?** is listed as "Fixo".
+- [x] Recording a key changes it at once; the old key stops working and the new one works.
+- [x] A conflicting key asks first; "Trocar" leaves the other shortcut without a key. The key of **?** is
+  refused ("é da lista de atalhos").
+- [x] "Padrão" and "Restaurar todos" put the keys back.
+- [x] Global shortcuts do not run while a key is being recorded.
+- [x] Hints on buttons, the shortcuts dialog and the command bar show the key in force (none when empty).
+  When "n" and "shift+n" both exist, Shift+N runs the one that names Shift.
+- [x] Go and Vitest tests for the preference, key parsing from events and the overrides; E2E on the mock
+  build (`shortcut-keys.spec.ts`): change, Esc, conflict and swap, reset, fixed key, kept after reopening.
+
 ---
 
 ## Technical tasks (not tied to a milestone)
@@ -220,10 +249,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
-- Customizable shortcuts in Configurações (requested 12/11/2026): change the key of each global shortcut
-  (N, G/R/T/C, I, Ctrl+1…6, Ctrl+B, ?…). To decide: which shortcuts can change, conflict handling, reset to
-  default; stored in the ledger, like every personal preference (T13). The shortcut registry that already
-  feeds the sidebar and the shortcuts list would be the single source.
 - One-time import of history from GnuCash.
 - Envelope / zero-based budgets with rollover.
 - Multi-currency UI.

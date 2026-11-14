@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { shortcuts } from "$lib/shortcuts.svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
-  import { keyLabel } from "$lib/keys";
   import { m } from "$lib/paraglide/messages";
   import { routes, type Route, type RouteId } from "$lib/routes";
   import Button from "./Button.svelte";
@@ -44,16 +44,16 @@
       icon={collapsed ? PanelLeftOpen : PanelLeftClose}
       size="sm"
       label={toggleLabel}
-      shortcut={keyLabel("ctrl+b")}
+      shortcut={shortcuts.hint("sidebar.toggle")}
       aria-expanded={!collapsed}
       onclick={ontoggle}
     />
   </div>
 
   {#if collapsed}
-    <IconButton icon={Plus} variant="soft" label={m.action_new_entry()} shortcut="N" onclick={onnew} />
+    <IconButton icon={Plus} variant="soft" label={m.action_new_entry()} shortcut={shortcuts.hint("entry.new")} onclick={onnew} />
   {:else}
-    <Button class="new" variant="primary" icon={Plus} shortcut="N" onclick={onnew}>{m.action_new_entry()}</Button>
+    <Button class="new" variant="primary" icon={Plus} shortcut={shortcuts.hint("entry.new")} onclick={onnew}>{m.action_new_entry()}</Button>
   {/if}
 
   <div class="items">
