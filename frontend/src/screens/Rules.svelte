@@ -197,12 +197,12 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if loaded && rules.length === 0}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState icon={ListChecks} title={m.rules_empty_title()} text={m.rules_empty_text()} actions={[{ label: m.rules_new(), variant: "primary", onclick: newRule }]} />
     </div>
   {:else if rules.length > 0}
     <p class="fp-hint hint">{m.rules_reorder_hint()}</p>
-    <ol class="fp-card list" aria-label={m.rules_list_label()} bind:this={listEl} data-testid="rules">
+    <ol class="fp-card fp-card--work fp-plain list" aria-label={m.rules_list_label()} bind:this={listEl} data-testid="rules">
       {#each rules as r, i (r.id)}
         {@const broken = isBroken(r)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -269,14 +269,7 @@
   .hint {
     margin: 0;
   }
-  .center {
-    display: flex;
-    justify-content: center;
-  }
   .list {
-    list-style: none;
-    margin: 0;
-    padding: var(--space-1);
     display: flex;
     flex-direction: column;
   }

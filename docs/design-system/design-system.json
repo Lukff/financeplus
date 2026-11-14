@@ -29,10 +29,10 @@
     "Marca"
   ],
   "lastChange": {
-    "at": "2026-11-14T22:00:00Z",
+    "at": "2026-11-14T23:30:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "UX4-S10: linha prevista com o relógio na coluna de situação, previstos como grupo da tabela, tabela sem cabeçalho fixo, listas de configuração como tabelas."
+    "note": "UX4-S8: Card (wide e work), Section, EmptyState compacto e as classes de layout da tela (fp-screen, fp-stack, fp-actions, fp-plain)."
   },
   "layout": "files",
   "libraries": [],

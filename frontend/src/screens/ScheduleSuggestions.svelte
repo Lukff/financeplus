@@ -98,11 +98,11 @@
 
 {#snippet findButton()}<Button variant="secondary" icon={Search} onclick={search} disabled={searching}>{m.sugg_find()}</Button>{/snippet}
 
-<section class="screen" data-testid="suggestions">
+<section class="fp-screen" data-testid="suggestions">
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 
   {#if searched && found.length === 0}
-    <div class="fp-card center"><EmptyState icon={Lightbulb} tone="neutral" title={m.sugg_empty()} /></div>
+    <div class="fp-card fp-card--center"><EmptyState icon={Lightbulb} tone="neutral" title={m.sugg_empty()} /></div>
   {:else if found.length > 0}
     <div class="fp-card fp-table-card" style="--cols: minmax(160px, 1.4fr) minmax(120px, 1fr) 64px 104px 130px 88px 72px">
       <div class="fp-table" role="table" aria-label={m.sugg_title()}>
@@ -166,15 +166,6 @@
 <ScheduleDialog bind:open={formOpen} schedule={null} suggestion={picked} onsaved={() => quickEntry.saved++} />
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-  .center {
-    display: flex;
-    justify-content: center;
-  }
   h2 {
     margin: var(--space-2) 0 0;
   }

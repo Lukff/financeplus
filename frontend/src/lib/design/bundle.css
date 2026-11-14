@@ -336,3 +336,17 @@ select option:disabled { color: var(--ink-muted); }
 /* ---------- dica do gráfico (LayerChart) ---------- */
 /* O contêiner padrão da dica pinta uma caixa escura em volta do cartão: a única superfície é o cartão. */
 .fp-chart .lc-tooltip-container, .lc-tooltip-container[data-variant] { background: transparent !important; box-shadow: none !important; padding: 0 !important; backdrop-filter: none !important; }
+/* Page layout: a screen is a column of blocks; a card has one of two paddings; a section is a titled block. */
+.fp-screen { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.fp-stack { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.fp-card--wide { padding: var(--space-5); }
+.fp-card--work { padding: var(--space-3); }
+.fp-card--center { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.fp-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.fp-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--size-control); }
+.fp-section-head > h2, .fp-section-head > h3 { margin: 0; }
+.fp-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.fp-plain { list-style: none; margin: 0; padding: 0; }
+.fp-empty--compact { flex-direction: row; max-width: none; gap: var(--space-3); padding: var(--space-3) var(--space-4); text-align: left; }
+.fp-empty--compact .fp-empty-ico { width: 32px; height: 32px; }
+.fp-empty--compact p { font-size: 13px; }

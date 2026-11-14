@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import PageHead from "$lib/components/PageHead.svelte";
   import { untrack } from "svelte";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
@@ -264,7 +265,7 @@
   </article>
 {/snippet}
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={account ? m.cards_title({ name: displayName(account) }) : m.nav_accounts()} back={{ to: account ? displayName(account) : m.nav_accounts(), label: m.imp_back({ screen: account ? displayName(account) : m.nav_accounts() }), onclick: () => router.go(registerPath(accountId)) }}>
     {#snippet secondary()}
       {#if view}
@@ -278,7 +279,7 @@
   {/if}
 
   {#if missingCycle}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={CreditCard}
         title={m.cards_missing_title()}
@@ -287,7 +288,7 @@
       />
     </div>
   {:else if view}
-    <div class="fp-card lists">
+    <div class="fp-card fp-card--work lists">
       <h2 class="text-title-3">{m.cards_open_title()}</h2>
       {@render statement(view.open, "open")}
 
@@ -295,14 +296,14 @@
       {#each view.future as s (s.month)}
         {@render statement(s, "future")}
       {:else}
-        <p class="fp-muted fp-group">{m.cards_empty_future()}</p>
+        <EmptyState compact tone="neutral" icon={CalendarClock} title={m.cards_empty_future()} />
       {/each}
 
       <h2 class="text-title-3">{m.cards_closed_title()}</h2>
       {#each view.closed as s (s.month)}
         {@render statement(s, "closed")}
       {:else}
-        <p class="fp-muted">{m.cards_empty_closed()}</p>
+        <EmptyState compact tone="neutral" icon={CalendarClock} title={m.cards_empty_closed()} />
       {/each}
     </div>
   {/if}
@@ -313,20 +314,10 @@
 <CardDaysDialog bind:open={daysOpen} {accountId} closingDay={view?.closingDay ?? account?.closingDay ?? 0} dueDay={view?.dueDay ?? account?.dueDay ?? 0} onsaved={load} />
 
 <style>
-  .center {
-    display: flex;
-    justify-content: center;
-  }
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
   .lists {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-3);
     container: statements / inline-size;
   }
   .lists h2 {

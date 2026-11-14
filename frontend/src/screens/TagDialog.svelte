@@ -106,7 +106,7 @@
   confirmLabel={tag ? m.tags_tag_save() : m.tags_tag_create()}
   onconfirm={save}
 >
-  <div class="form">
+  <div class="fp-stack">
     <TextField label={m.tags_tag_name()} bind:value={name} error={nameError} autocomplete="off" data-autofocus maxlength={80} />
 
     {#if tag}
@@ -170,11 +170,6 @@
 </Dialog>
 
 <style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .swatches {
     display: flex;
     flex-wrap: wrap;

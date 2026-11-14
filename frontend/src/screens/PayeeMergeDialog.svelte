@@ -64,7 +64,7 @@
   {#if others.length === 0}
     <p class="fp-muted">{m.payees_merge_none()}</p>
   {:else}
-    <div class="form">
+    <div class="fp-stack">
       <Select label={m.payees_merge_target()} {options} bind:value={intoId} />
       {#if from && into}
         <p class="explain" data-testid="merge-summary">
@@ -78,11 +78,6 @@
 </Dialog>
 
 <style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .explain {
     margin: 0;
   }

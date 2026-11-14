@@ -7,7 +7,7 @@
   let { route }: { route: Route } = $props();
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={route.label()} />
   <div class="fp-card body">
     <EmptyState icon={route.icon} title={m.placeholder_title()} text={m.placeholder_text()} />
@@ -15,11 +15,6 @@
 </section>
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
   .body {
     display: flex;
     justify-content: center;

@@ -53,7 +53,7 @@
   }
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.imp_title()} help={pageSlot.help} primary={pageSlot.primary} back={{ to: originName, label: m.imp_back({ screen: originName }), onclick: () => router.go(origin) }} />
 
   <div class="fp-tabs" role="tablist" aria-label={m.imp_tabs_label()}>
@@ -94,11 +94,6 @@
 </section>
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
   .rules-link {
     margin: 0 0 var(--space-3);
   }

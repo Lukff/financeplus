@@ -8,3 +8,4 @@ Estado vazio com ícone num círculo suave, um título curto, uma frase e a pró
 - A frase diz o que fazer ou por que está vazio (um filtro ligado).
 - Primeira vez de um livro novo: convite para criar a primeira conta, com o mesmo componente.
 - No máximo duas ações; a principal é Button `primary`.
+- Compacto (`fp-empty--compact`, Svelte `compact`): uma linha com o ícone pequeno à esquerda, para "nada aqui" dentro de uma seção ou de um cartão que tem mais coisas ("Nada previsto para os próximos 30 dias"). Sem ações.

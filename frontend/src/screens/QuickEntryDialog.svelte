@@ -315,7 +315,7 @@
   <!-- Ctrl+Enter bubbles up from any field of the form: saves and starts a new entry. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <form
-    class="form"
+    class="fp-stack"
     data-quick-entry
     onsubmit={(event) => {
       event.preventDefault();
@@ -432,11 +432,6 @@
 </Dialog>
 
 <style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
   .flow {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

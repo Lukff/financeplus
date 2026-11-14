@@ -102,7 +102,7 @@
   }
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.reports_title()} />
 
   <div class="fp-tabs" role="tablist" aria-label={m.reports_tabs_label()}>
@@ -153,11 +153,6 @@
 </section>
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
   .body {
     display: flex;
     justify-content: center;

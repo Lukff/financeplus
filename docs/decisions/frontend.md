@@ -104,6 +104,11 @@
   todos" for the rest) above a "Lançamentos" group; Planejar's three tabs (Contas fixas, Orçamento, Sugestões)
   use the same table card, with the tab's action in the page head. Orçamento only sets limits: tracking is in
   Relatórios › Gastos, reached from each row ("Ver gastos") and the month bar (decided 14/11/2026, UX4-S10).
+- **Cards, sections and screen layout** *(Decided 14/11/2026, UX4-S8)*: a card has one of two paddings
+  (`wide` 20 px, `work` 12 px) or none (a table card), never its own; a titled block is a `Section`. A screen
+  is an `fp-screen` column with one gap; stacks, action rows and plain lists use `fp-stack`, `fp-actions` and
+  `fp-plain` from the Pomar bundle instead of local CSS. "Nothing here" inside a section is a compact
+  EmptyState.
 - **Buttons and links** *(Decided 14/11/2026, UX4-S7)*: buttons are `md` except inside a card head, a row, a
   filter bar or a popover (`sm`) and the main action of a creation dialog (`lg`). A link inside text is a
   `TextLink` (`action` or `name`), never the browser's default link; going back is a `BackLink`. Rare actions of

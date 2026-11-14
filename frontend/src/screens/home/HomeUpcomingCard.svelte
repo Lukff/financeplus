@@ -11,7 +11,6 @@
   import { quickEntry } from "$lib/quickEntry.svelte";
   import Amount from "$lib/components/Amount.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import ListRow from "$lib/components/ListRow.svelte";
   import HomeCard from "./HomeCard.svelte";
 
   const LIMIT = 5;
@@ -48,24 +47,22 @@
 
 {#snippet billRow(row: UpcomingBill)}
   {@const amount = amountOf(row)}
-  <ListRow data-testid="home-upcoming-row" data-kind={row.kind} data-overdue={row.overdue}>
-    {#snippet start()}
-      {#if row.date === today}
-        <span class="date today">{m.home_dash_upcoming_today()}</span>
-      {:else}
-        <span class="fp-tnum date">{shortDate(row.date)}</span>
-      {/if}
+  <div class="fp-tr fp-tr--body" role="row" data-testid="home-upcoming-row" data-kind={row.kind} data-overdue={row.overdue}>
+    <span role="cell" class={["fp-tnum", row.overdue && "late", row.date === today && "today"]}>
+      {row.date === today ? m.home_dash_upcoming_today() : shortDate(row.date)}
+    </span>
+    <span role="cell">
       <TextLink tone="name" truncate href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</TextLink>
       {#if row.overdue}<span class="fp-sr" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</span>{/if}
-    {/snippet}
-    {#snippet end()}
+    </span>
+    <span role="cell" class="fp-num">
       {#if row.unknown}
-        <span class="fp-muted unknown">{m.sched_amount_unknown()}</span>
+        <span class="fp-muted">{m.sched_amount_unknown()}</span>
       {:else}
-        <Amount class="fp-num" text={amount.text} tone={amount.tone} />
+        <Amount text={amount.text} tone={amount.tone} />
       {/if}
-    {/snippet}
-  </ListRow>
+    </span>
+  </div>
 {/snippet}
 
 <HomeCard
@@ -79,76 +76,35 @@
   {#if rows.length === 0}
     <EmptyState icon={CalendarClock} tone="neutral" title={m.home_dash_upcoming_empty_title()} text={m.home_dash_upcoming_empty_text()} />
   {:else}
-    {#if overdueRows.length > 0}
-      <div class="overdue" data-testid="home-overdue-block">
-        <div class="overdue-head">
-          <TriangleAlert size={14} aria-hidden="true" />
-          <span class="count" data-testid="home-overdue">
-            {overdueCount === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueCount) })}
-          </span>
-          <TextLink class="resolve" href="#/agendados">{m.home_dash_upcoming_resolve()}</TextLink>
-        </div>
-        <ul class="next">
+    <div class="fp-table upcoming" role="table" aria-label={m.home_dash_card_upcoming()}>
+      {#if overdueRows.length > 0}
+        <div role="rowgroup" data-testid="home-overdue-block">
+          <div class="fp-group late" role="row">
+            <span role="cell" data-testid="home-overdue"><TriangleAlert size={14} aria-hidden="true" /> {overdueCount === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueCount) })}</span>
+            <span role="cell"><TextLink href="#/agendados">{m.home_dash_upcoming_resolve()}</TextLink></span>
+          </div>
           {#each overdueRows as row (row.key)}{@render billRow(row)}{/each}
-        </ul>
-      </div>
-    {/if}
-    {#if nextRows.length > 0}
-      {#if overdueRows.length > 0}<p class="section-label">{m.home_dash_upcoming_next()}</p>{/if}
-      <ul class="next">
-        {#each nextRows as row (row.key)}{@render billRow(row)}{/each}
-      </ul>
-    {/if}
+        </div>
+      {/if}
+      {#if nextRows.length > 0}
+        <div role="rowgroup">
+          {#if overdueRows.length > 0}<div class="fp-group" role="row"><span role="cell">{m.home_dash_upcoming_next()}</span></div>{/if}
+          {#each nextRows as row (row.key)}{@render billRow(row)}{/each}
+        </div>
+      {/if}
+    </div>
   {/if}
 </HomeCard>
 
 <style>
-  .next {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  .upcoming {
+    --cols: 52px minmax(0, 1fr) auto;
   }
-  .overdue {
-    background: var(--negative-soft);
-    border-radius: var(--radius-lg);
-    padding: 12px 12px 6px;
-  }
-  .overdue-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
+  .late {
     color: var(--negative);
   }
-  .count {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--negative);
-  }
-  .overdue-head :global(.resolve) {
-    margin-left: auto;
-  }
-  .section-label {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ink-muted);
-  }
-  .date {
-    flex: 0 0 44px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-muted);
-  }
-  .date.today {
+  .today {
     font-weight: 700;
     color: var(--accent-ink);
-  }
-  .unknown {
-    font-size: 13px;
-    text-align: right;
   }
 </style>

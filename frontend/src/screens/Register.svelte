@@ -707,7 +707,7 @@
     {/if}
 
     {#if loadedOnce && total === 0}
-      <div class="fp-card center">
+      <div class="fp-card fp-card--center">
         {#if filtered}
           <EmptyState
             icon={Search}
@@ -818,7 +818,7 @@
                         <ClockFading class="fp-ico" aria-hidden="true" />
                       {/if}
                     </span>
-                    <span role="cell" class="actions">
+                    <span role="cell" class="rowact">
                       {#if u.scheduleId}
                         <ForecastActions compact bind:this={forecastActions[u.transactionId]} transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} onchanged={() => quickEntry.saved++} />
                       {/if}
@@ -912,7 +912,7 @@
                     {/if}
                   </span>
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
-                  <span role="cell" class="actions" onclick={(event) => event.stopPropagation()}>
+                  <span role="cell" class="rowact" onclick={(event) => event.stopPropagation()}>
                     <RowActions
                       reveal
                       label={m.row_menu_aria({ name: label(entry) })}
@@ -1137,7 +1137,7 @@
   .neg {
     color: var(--negative);
   }
-  .actions {
+  .rowact {
     display: flex;
     justify-content: flex-end;
     gap: 2px;
@@ -1147,10 +1147,6 @@
     height: 10px;
     border-radius: var(--radius-sm);
     background: var(--surface-sunken);
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
   /* Narrower screens drop the least needed columns; their data stays in the details and in tooltips. */
   @container register (max-width: 999px) {

@@ -73,7 +73,7 @@
   confirmLabel={alias ? m.payees_alias_save() : m.payees_alias_create()}
   onconfirm={save}
 >
-  <div class="form">
+  <div class="fp-stack">
     <TextField label={m.payees_alias_text()} bind:value={pattern} hint={m.payees_alias_text_hint()} error={patternError} autocomplete="off" data-autofocus />
     <Select label={m.payees_alias_match()} options={matchOptions} bind:value={matchType} />
     <div>
@@ -84,10 +84,3 @@
   </div>
 </Dialog>
 
-<style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-</style>

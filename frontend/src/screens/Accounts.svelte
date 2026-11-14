@@ -113,7 +113,7 @@
   }
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.accounts_title()}>
     {#snippet secondary()}
       <Popover label={m.view_menu_panel()} triggerClass="fp-btn fp-btn--secondary" testid="accounts-view">
@@ -133,7 +133,7 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if accountState.loaded && !hasAccounts}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={Wallet}
         title={m.accounts_empty_title()}
@@ -145,7 +145,7 @@
     <div class="cards">
       {#each sections as section (section.type)}
         {#if section.root}
-          <section class="fp-card" aria-labelledby={`sec-${section.type}`}>
+          <section class="fp-card fp-card--work" aria-labelledby={`sec-${section.type}`}>
             <div class="fp-acc-group head">
               <span id={`sec-${section.type}`} class="text-title-3">
                 {rootLabel(section.type)}
@@ -161,7 +161,7 @@
             {#if section.items.length === 0}
               <p class="fp-muted empty">{m.accounts_empty_group()}</p>
             {:else}
-              <ul class="list">
+              <ul class="rows">
                 {#each section.items as account (account.id)}
                   <AccountRow
                     {account}
@@ -187,11 +187,6 @@
 <OpeningBalanceDialog bind:open={openingOpen} account={openingTarget} />
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
   .cards {
     display: grid;
     gap: var(--space-4);
@@ -215,16 +210,12 @@
   .empty {
     margin: var(--space-2) 6px;
   }
-  .list {
+  .rows {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
     gap: 2px;
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
 </style>

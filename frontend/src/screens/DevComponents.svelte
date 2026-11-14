@@ -10,7 +10,9 @@
   import { toasts } from "$lib/toasts.svelte";
   import Amount from "$lib/components/Amount.svelte";
   import Badge from "$lib/components/Badge.svelte";
+  import Card from "$lib/components/Card.svelte";
   import CardHeader from "$lib/components/CardHeader.svelte";
+  import Section from "$lib/components/Section.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -62,7 +64,7 @@
   let devPick = $state("a");
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.dev_components_title()} />
   <p class="fp-muted">{m.dev_components_text()}</p>
 
@@ -180,7 +182,10 @@
     </div>
   </div>
 
-  <div class="fp-card center"><EmptyState icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} actions={[{ label: m.nav_home(), variant: "primary", onclick: () => {} }]} /></div>
+  <Card center><EmptyState icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} actions={[{ label: m.nav_home(), variant: "primary", onclick: () => {} }]} /></Card>
+  <Section title={m.nav_reports()} data-testid="dev-section">
+    <Card pad="work"><EmptyState compact tone="neutral" icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} /></Card>
+  </Section>
 
   <h2 class="text-title-3">{m.dev_charts_title()}</h2>
   <p class="fp-muted">{m.dev_charts_text()}</p>
@@ -201,11 +206,6 @@
 <style>
   .spends {
     max-width: 460px;
-  }
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
   }
   p {
     margin: 0;
@@ -230,9 +230,5 @@
     color: var(--ink);
     padding: var(--space-4);
     border-radius: var(--radius-xl);
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
 </style>

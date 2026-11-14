@@ -141,7 +141,7 @@
 
 {#snippet newBudget()}<Button variant="primary" icon={Plus} onclick={create}>{m.budget_new()}</Button>{/snippet}
 
-<section class="screen">
+<section class="fp-screen">
 
   <div class="monthbar" role="group" aria-label={m.budget_month_nav()}>
     <IconButton icon={ChevronLeft} label={m.budget_month_prev()} onclick={() => setMonth(shiftMonth(month, -1))} />
@@ -171,7 +171,7 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if loaded && shown.length === 0}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={Target}
         title={m.budget_empty_title()}
@@ -180,7 +180,7 @@
       />
     </div>
   {:else if loaded}
-    <div class="fp-card fp-table-card list">
+    <div class="fp-card fp-table-card limits">
       <div class="fp-table" role="table" aria-label={m.budget_list_label()}>
         <div role="rowgroup">
           <div class="fp-tr fp-tr--head" role="row">
@@ -263,11 +263,6 @@
 />
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .monthbar {
     display: flex;
     align-items: center;
@@ -294,7 +289,7 @@
   .monthname::first-letter {
     text-transform: uppercase;
   }
-  .list {
+  .limits {
     --cols: minmax(0, 2fr) minmax(0, 1fr) 190px 96px 64px;
   }
   .child .tagcell {
@@ -305,9 +300,5 @@
   }
   .tomonth {
     margin-left: auto;
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
 </style>

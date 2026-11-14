@@ -128,12 +128,12 @@
 
 {#snippet newPayeeButton()}<Button variant="primary" icon={Plus} onclick={newPayee}>{m.payees_new()}</Button>{/snippet}
 
-<section class="screen">
+<section class="fp-screen">
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if loaded && payees.length === 0}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={Store}
         title={m.payees_empty_title()}
@@ -153,11 +153,11 @@
       />
     </div>
     {#if shown.length === 0}
-      <div class="fp-card center">
+      <div class="fp-card fp-card--center">
         <EmptyState icon={Search} tone="neutral" title={m.payees_empty_filtered_title()} text={m.payees_empty_filtered_text()} />
       </div>
     {:else}
-      <div class="fp-card fp-table-card list">
+      <div class="fp-card fp-table-card payees">
         <div class="fp-table" role="table" aria-label={m.payees_list_label()}>
           <div class="fp-tr fp-tr--head head" role="row">
             <span role="columnheader">{m.payees_col_name()}</span>
@@ -168,7 +168,7 @@
             <div class="fp-tr fp-tr--body" role="row">
               <span role="cell" class="pname" title={payee.name}>{payee.name}</span>
               <span role="cell" class="fp-num fp-muted">{uses(payee.uses)}</span>
-              <span role="cell" class="actions">
+              <span role="cell" class="rowact">
                 <IconButton icon={Pencil} size="sm" label={m.payees_rename_aria({ name: payee.name })} onclick={() => rename(payee)} />
                 <IconButton icon={Combine} size="sm" label={m.payees_merge_aria({ name: payee.name })} onclick={() => merge(payee)} />
                 <IconButton icon={Trash2} size="sm" label={m.payees_delete_aria({ name: payee.name })} onclick={() => remove(payee)} />
@@ -186,7 +186,7 @@
       </header>
       <p class="fp-muted intro">{m.payees_alias_intro()}</p>
       {#if aliases.length === 0}
-        <div class="fp-card center">
+        <div class="fp-card fp-card--center">
           <EmptyState
             icon={ScanText}
             tone="neutral"
@@ -196,7 +196,7 @@
           />
         </div>
       {:else}
-        <div class="fp-card fp-table-card list aliaslist">
+        <div class="fp-card fp-table-card payees aliaslist">
           <div class="fp-table" role="table" aria-label={m.payees_alias_list_label()}>
             <div class="fp-tr fp-tr--head head" role="row">
               <span role="columnheader">{m.payees_alias_col_payee()}</span>
@@ -209,7 +209,7 @@
                 <span role="cell" class="pname" title={alias.payeeName}>{alias.payeeName}</span>
                 <span role="cell" class="fp-muted">{matchLabel(alias.matchType)}</span>
                 <span role="cell" class="pname" title={alias.pattern}>{alias.pattern}</span>
-                <span role="cell" class="actions">
+                <span role="cell" class="rowact">
                   <IconButton icon={Pencil} size="sm" label={m.payees_alias_edit_aria({ text: alias.pattern })} onclick={() => editAlias(alias)} />
                   <IconButton icon={Trash2} size="sm" label={m.payees_alias_delete_aria({ text: alias.pattern })} onclick={() => removeAlias(alias)} />
                 </span>
@@ -253,11 +253,6 @@
 {/if}
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .subhead {
     display: flex;
     align-items: center;
@@ -272,7 +267,7 @@
   .search {
     max-width: 320px;
   }
-  .list {
+  .payees {
     --cols: minmax(0, 1fr) 140px 112px;
   }
   .pname {
@@ -281,14 +276,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .actions {
+  .rowact {
     display: flex;
     justify-content: flex-end;
     gap: 2px;
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
   .aliases {
     display: flex;

@@ -36,7 +36,7 @@
   ]);
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.nav_plan()} help={pageSlot.help} primary={pageSlot.primary} />
   <PageTabs {tabs} current={tab} label={m.plan_tabs_label()} id="plan" />
 
@@ -51,10 +51,3 @@
   </div>
 </section>
 
-<style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-</style>

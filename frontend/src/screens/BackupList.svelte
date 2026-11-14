@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Archive from "@lucide/svelte/icons/archive";
+  import EmptyState from "$lib/components/EmptyState.svelte";
   import { BackupService } from "$bindings";
   import type { BackupView } from "$bindings";
   import { errorMessage } from "$lib/errors";
@@ -67,7 +69,7 @@
   }
 </script>
 
-<div class="fp-card block" data-testid="backups">
+<div class="fp-card fp-stack" data-testid="backups">
   <div class="head">
     <h2 class="text-title-3">{m.backup_title()}</h2>
     <p class="hint">{m.backup_hint()}</p>
@@ -76,7 +78,7 @@
   {#if backups === null}
     <!-- Intentionally blank while loading to avoid flashing the empty state. -->
   {:else if backups.length === 0}
-    <p class="hint" data-testid="backups-empty">{m.backup_empty()}</p>
+    <div data-testid="backups-empty"><EmptyState compact tone="neutral" icon={Archive} title={m.backup_empty()} /></div>
   {:else}
     <ul class="list">
       {#each backups as backup (backup.name)}
@@ -119,11 +121,6 @@
 </Dialog>
 
 <style>
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
   h2,
   p {
     margin: 0;

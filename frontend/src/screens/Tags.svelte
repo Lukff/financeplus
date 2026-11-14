@@ -98,13 +98,13 @@
 
 {#snippet newTagButton()}<Button variant="primary" icon={Plus} onclick={() => newTag()}>{m.tags_new_tag()}</Button>{/snippet}
 
-<section class="screen">
+<section class="fp-screen">
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if tagState.loaded}
     {#if tagState.tree.length}
-      <section class="fp-card list" aria-label={m.tags_title()}>
+      <section class="fp-card fp-card--work list" aria-label={m.tags_title()}>
         <ul class="tree root">
           {#each tagState.tree as tag (tag.id)}
             {@render node(tag, 0)}
@@ -112,7 +112,7 @@
         </ul>
       </section>
     {:else}
-      <div class="fp-card center">
+      <div class="fp-card fp-card--center">
         <EmptyState icon={Tag} title={m.tags_empty_title()} text={m.tags_empty_text()} actions={[{ label: m.tags_new_tag(), variant: "primary", onclick: () => newTag() }]} />
       </div>
     {/if}
@@ -148,11 +148,6 @@
 {/if}
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .tree {
     list-style: none;
     margin: 0;
@@ -177,9 +172,5 @@
     flex: none;
     font-size: 12px;
     white-space: nowrap;
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
 </style>

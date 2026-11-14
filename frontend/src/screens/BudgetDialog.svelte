@@ -85,7 +85,7 @@
   {confirmLabel}
   onconfirm={save}
 >
-  <div class="form">
+  <div class="fp-stack">
     <TagPicker
       label={m.budget_tag()}
       tags={tagState.tree}
@@ -129,11 +129,6 @@
 </Dialog>
 
 <style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   .accounts {
     border: 0;
     margin: 0;

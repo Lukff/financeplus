@@ -62,7 +62,7 @@
   );
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.nav_home()}>
     {#snippet secondary()}
       {#if summary && !hasNoAccounts(summary)}
@@ -74,7 +74,7 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.home_load_failed()} {loadError}</p>
   {:else if summary && hasNoAccounts(summary)}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={Wallet}
         title={m.home_empty_title()}
@@ -108,7 +108,7 @@
         {#if items.length === 0}
           <p class="fp-muted">{emptyText}</p>
         {:else}
-          <ul class="list">
+          <ul class="rows">
             {#each items as account (account.id)}
               {@const Icon = accountIcon({ subtype: account.subtype, placeholder: false })}
               <li class="fp-acc">
@@ -206,15 +206,6 @@
   .start p {
     margin: 0;
   }
-  .center {
-    display: flex;
-    justify-content: center;
-  }
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
   .dash {
     display: flex;
     flex-direction: column;
@@ -255,7 +246,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  .list {
+  .rows {
     list-style: none;
     margin: 0;
     padding: 0;

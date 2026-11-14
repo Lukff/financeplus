@@ -361,7 +361,7 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.rev_load_failed()} {loadError}</p>
   {:else if !loading && entries.length === 0}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       {#if filtered}
         <EmptyState icon={Search} tone="neutral" title={m.rev_empty_filtered_title()} text={m.rev_empty_filtered_text()} actions={[{ label: m.rev_filter_clear(), onclick: clearFilters }]} />
       {:else}
@@ -532,10 +532,6 @@
   .bar button:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
   .list {
     --cols: 28px 84px minmax(0, 1fr) minmax(90px, 170px) 104px 190px;

@@ -292,10 +292,18 @@ Done 14/11/2026. Guard baseline: 3,241 `<style>` lines in screens, 276 raw value
 - [x] Limits list: "igual" (no exception this month) and "Todas as contas" are no longer written on every row
   (Pomar *O padrão não é informação*; screen readers still hear "igual"); row actions appear on hover and focus.
 
-- [ ] `Card` organism with two paddings (`wide` 20 px, `work` 12 px) and `Section` organism (`h2` with
-  `text-title-3`); CardHeader titles follow the heading order.
-- [ ] No accent border on cards; every "nothing here" text is an EmptyState (compact variant in a section).
-- [ ] Every screen uses them; `.screen`, `.list`, `.center`, `.block` re-declarations go.
+- [x] `Card` (`wide` 20 px, `work` 12 px, `none` for a table card, `center` for an EmptyState) and `Section`
+  (`h2`/`h3` with `text-title-3`) in `lib/components` and the catalog; layout classes in the Pomar bundle
+  (`fp-screen` with one gap, `fp-stack`, `fp-actions`, `fp-plain`, `fp-section`). List cards (Contas, Tags,
+  Regras, Faturas) use the `work` padding; Sync is as wide as every other page.
+- [x] No accent border on cards (none was left); the screen-level "nothing here" texts are compact
+  EmptyStates (next 30 days in Contas fixas, the statements, backups). Texts inside dialogs stay text.
+- [x] Screens use them: 33 files lost their `.screen`, `.center`, `.block`, `.form`, `.actions` and list-reset
+  re-declarations (guard: 95 to 45 shared names, 3041 to 2773 style lines). What is left is not the plain
+  pattern (the import review's 16 `.list` selectors, the ledger picker, the register's sized screen) and stays
+  for the screens' own work.
+- [x] Início › Próximas contas on the forecast row of the tables: one line per bill, an "Atrasadas · n" group
+  line in `negative` with "Resolver" instead of the red block. Approved by the user on screenshots.
 
 ### UX4-S9: Dialogs
 

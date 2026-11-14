@@ -17,11 +17,19 @@
     tone?: "invite" | "neutral";
     /** At most two; the main one is a primary Button. */
     actions?: EmptyAction[];
+    /** One line inside a section ("nothing in the next 30 days"), instead of a centered block. */
+    compact?: boolean;
   }
 
-  let { icon: Icon, title, text, tone = "invite", actions = [] }: Props = $props();
+  let { icon: Icon, title, text, tone = "invite", actions = [], compact = false }: Props = $props();
 </script>
 
+{#if compact}
+  <div class="fp-empty fp-empty--compact">
+    <span class={["fp-empty-ico", tone === "neutral" && "neutral"]}><Icon class="fp-ico" aria-hidden="true" /></span>
+    <p><strong>{title}</strong>{#if text}<br /><span class="fp-muted">{text}</span>{/if}</p>
+  </div>
+{:else}
 <div class="fp-empty">
   <span class={["fp-empty-ico", tone === "neutral" && "neutral"]}><Icon class="fp-ico fp-ico--lg" aria-hidden="true" /></span>
   <h3>{title}</h3>
@@ -36,6 +44,7 @@
     </div>
   {/if}
 </div>
+{/if}
 
 <style>
   .neutral {

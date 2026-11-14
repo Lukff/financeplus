@@ -76,11 +76,11 @@
   const remoteWhen = $derived(info?.remoteModifiedAt ? formatTimestampDateTime(info.remoteModifiedAt) : "");
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.sync_choice_title()} />
 
   {#if info}
-    <div class="fp-card block">
+    <div class="fp-card fp-stack">
       <p>{m.sync_choice_intro()}</p>
       <p class="strong">{m.sync_choice_no_merge()}</p>
       <dl class="facts">
@@ -135,22 +135,11 @@
 </Dialog>
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
   h2,
   p,
   dl,
   dd {
     margin: 0;
-  }
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    max-width: 640px;
   }
   .strong {
     font-weight: 700;

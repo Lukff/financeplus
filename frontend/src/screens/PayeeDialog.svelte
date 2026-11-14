@@ -61,16 +61,9 @@
   confirmLabel={payee ? m.payees_save() : m.payees_create()}
   onconfirm={save}
 >
-  <div class="form">
+  <div class="fp-stack">
     <TextField label={m.payees_name()} bind:value={name} error={nameError} autocomplete="off" data-autofocus maxlength={MAX_PAYEE_NAME} />
     {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
   </div>
 </Dialog>
 
-<style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-</style>

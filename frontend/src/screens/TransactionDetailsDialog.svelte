@@ -294,7 +294,7 @@
       </div>
     {:else}
       <form
-        class="form"
+        class="fp-stack"
         onsubmit={(event) => {
           event.preventDefault();
           save();
@@ -492,11 +492,6 @@
   .totals {
     margin: var(--space-2) 0 0;
     text-align: right;
-  }
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
   }
   .head {
     display: grid;

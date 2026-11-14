@@ -143,21 +143,21 @@
   }
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.sync_title()} help={m.sync_intro()} />
 
   {#if !on || !status}
-    <div class="fp-card block" data-testid="sync-off">
+    <div class="fp-card fp-stack" data-testid="sync-off">
       <div class="head">
         <h2 class="text-title-3">{m.sync_off_title()}</h2>
         <p class="hint">{m.sync_off_hint()}</p>
       </div>
-      <div class="actions">
+      <div class="fp-row">
         <Button variant="primary" disabled={busy} onclick={chooseFolder}>{m.sync_choose_folder()}</Button>
       </div>
     </div>
   {:else}
-    <div class="fp-card block" data-testid="sync-on">
+    <div class="fp-card fp-stack" data-testid="sync-on">
       <div class="head">
         <h2 class="text-title-3">{m.sync_state_title()}</h2>
         {#if chip && Icon}
@@ -186,20 +186,20 @@
         <p class="hint">{m.sync_remote_modified_hint()}</p>
       {/if}
 
-      <div class="actions">
+      <div class="fp-row">
         <Button variant="primary" disabled={busy || !canSend} onclick={() => act("send")}>{m.sync_send()}</Button>
         <Button variant="primary" disabled={busy || !canReceive} onclick={() => act("receive")}>{m.sync_receive()}</Button>
         <Button variant="secondary" disabled={busy} onclick={chooseFolder}>{m.sync_change_folder()}</Button>
       </div>
     </div>
 
-    <div class="fp-card block" data-testid="sync-passphrase-card">
+    <div class="fp-card fp-stack" data-testid="sync-passphrase-card">
       <div class="head">
         <h2 class="text-title-3">{m.sync_passphrase_card_title()}</h2>
         <p class="hint">{remembered ? m.sync_passphrase_remembered() : m.sync_passphrase_not_remembered()}</p>
         <p class="hint">{m.sync_passphrase_loss()}</p>
       </div>
-      <div class="actions">
+      <div class="fp-row">
         <Button variant="secondary" disabled={busy || !canChange} onclick={() => (changeOpen = true)}>{m.sync_change()}</Button>
         {#if remembered}
           <Button variant="quiet" disabled={busy} onclick={forget}>{m.sync_forget()}</Button>
@@ -207,11 +207,11 @@
       </div>
     </div>
 
-    <div class="fp-card block">
+    <div class="fp-card fp-stack">
       <Switch label={m.sync_ask_on_close()} description={m.sync_ask_on_close_hint()} checked={status.askOnClose} onchange={setAskOnClose} />
     </div>
 
-    <div class="actions">
+    <div class="fp-row">
       <Button variant="danger" onclick={() => (disableOpen = true)}>{m.sync_disable()}</Button>
     </div>
   {/if}
@@ -243,22 +243,11 @@
 />
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
   h2,
   p,
   dl,
   dd {
     margin: 0;
-  }
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    max-width: 560px;
   }
   .hint {
     color: var(--ink-muted);
@@ -267,10 +256,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-  }
-  .actions {
-    display: flex;
-    gap: var(--space-2);
   }
   .facts {
     display: grid;

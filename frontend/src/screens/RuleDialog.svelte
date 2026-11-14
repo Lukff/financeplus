@@ -137,7 +137,7 @@
   confirmLabel={rule ? m.rules_save() : m.rules_create()}
   onconfirm={save}
 >
-  <div class="form">
+  <div class="fp-stack">
     <TextField label={m.rules_name()} bind:value={form.name} hint={m.rules_name_hint()} error={nameError} autocomplete="off" data-autofocus />
 
     <fieldset>
@@ -218,11 +218,6 @@
 </Dialog>
 
 <style>
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   fieldset {
     display: flex;
     flex-direction: column;

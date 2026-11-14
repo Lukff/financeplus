@@ -247,7 +247,7 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if ledgerState.ledgers.length === 0}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={BookOpen}
         title={m.ledger_empty_title()}
@@ -581,9 +581,5 @@
     gap: var(--space-2);
     justify-content: flex-start;
     gap: var(--space-3);
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
 </style>

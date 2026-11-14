@@ -20,10 +20,10 @@
   };
 </script>
 
-<section class="screen">
+<section class="fp-screen">
   <PageHead title={m.nav_settings()} />
 
-  <div class="fp-card block">
+  <div class="fp-card fp-stack">
     <div class="head">
       <h2 class="text-title-3" id="theme-title">{m.settings_theme_title()}</h2>
       <p class="hint">{m.settings_theme_hint()}</p>
@@ -36,7 +36,7 @@
     />
   </div>
 
-  <div class="fp-card block" data-testid="settings-width">
+  <div class="fp-card fp-stack" data-testid="settings-width">
     <div class="head">
       <h2 class="text-title-3" id="width-title">{m.settings_width_title()}</h2>
       <p class="hint">{m.settings_width_hint()}</p>
@@ -49,7 +49,7 @@
     />
   </div>
 
-  <div class="fp-card block">
+  <div class="fp-card fp-stack">
     <div class="head">
       <h2 class="text-title-3">{m.sync_title()}</h2>
       <p class="hint">{m.settings_sync_hint()}</p>
@@ -63,19 +63,9 @@
 </section>
 
 <style>
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
   h2,
   p {
     margin: 0;
-  }
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
   }
   .hint {
     color: var(--ink-muted);

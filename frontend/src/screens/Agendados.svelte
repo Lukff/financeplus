@@ -154,12 +154,12 @@
 
 {#snippet newSchedule()}<Button variant="primary" icon={Plus} onclick={startNew}>{m.sched_new()}</Button>{/snippet}
 
-<section class="screen">
+<section class="fp-screen">
 
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 
   {#if loaded && schedules.length === 0}
-    <div class="fp-card center">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={CalendarClock}
         title={m.sched_empty_title()}
@@ -181,7 +181,7 @@
           </div>
         </div>
         {#if due.length === 0}
-          <p class="fp-muted empty">{m.sched_due_empty()}</p>
+          <EmptyState compact tone="neutral" icon={CalendarClock} title={m.sched_due_empty()} />
         {/if}
         {#if overdueDue.length > 0}
           <div role="rowgroup" data-testid="sched-overdue-block">
@@ -273,21 +273,8 @@
 />
 
 <style>
-  .center {
-    display: flex;
-    justify-content: center;
-  }
-  .screen {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
   h2 {
     margin: var(--space-2) 0 0;
-  }
-  .empty {
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
   }
   .late {
     color: var(--negative);

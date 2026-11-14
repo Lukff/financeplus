@@ -731,7 +731,7 @@
         <div><strong>{m.imp_read_error_title({ file: readError.file })}</strong><br />{readError.message}</div>
       </div>
     {/if}
-    <div class="actions">
+    <div class="fp-actions">
       <Button variant="ghost" onclick={reset}>{m.imp_cancel()}</Button>
       <Button variant="primary" disabled={!Number(accountId) || (mismatch && !confirmKind) || planning} onclick={startReview}>
         {planning ? m.imp_checking() : m.imp_review()}
@@ -743,7 +743,7 @@
         <h2 class="fp-card-title">{m.imp_review_title()}</h2>
         <span class="fp-muted">{m.imp_review_for({ file: plan.fileName, account: targetName })}</span>
       </div>
-      <span class="actions">
+      <span class="fp-actions">
         <Button variant="ghost" onclick={reset}>{m.imp_cancel()}</Button>
         <Button variant="primary" disabled={nothing || committing} onclick={confirm}>{committing ? m.imp_importing() : confirmLabel}</Button>
       </span>
@@ -871,7 +871,7 @@
     {/if}
 
     {#if visible.length === 0}
-      <div class="fp-card center">
+      <div class="fp-card fp-card--center">
         <EmptyState icon={Search} tone="neutral" title={m.imp_empty_filtered_title()} text={m.imp_empty_filtered_text()} actions={[{ label: m.imp_filter_all(), onclick: () => setFilter("all") }]} />
       </div>
     {:else}
@@ -1200,12 +1200,6 @@
     color: var(--info);
     margin-top: var(--space-2);
   }
-  .actions {
-    display: flex;
-    gap: var(--space-2);
-    justify-content: flex-end;
-    flex-wrap: wrap;
-  }
   .reviewbar {
     position: sticky;
     top: calc(-1 * var(--space-4));
@@ -1251,10 +1245,6 @@
   }
   .bar {
     align-self: flex-start;
-  }
-  .center {
-    display: flex;
-    justify-content: center;
   }
   .list {
     --cols: 28px 84px minmax(0, 1fr) 112px 190px;

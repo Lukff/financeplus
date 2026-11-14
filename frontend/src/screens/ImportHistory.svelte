@@ -94,7 +94,7 @@
   <div class="history">
     <BackLink to={m.imp_tab_history()} label={m.imp_hist_back()} onclick={() => router.go(historyPath())} />
     {#if notFound}
-      <div class="fp-card center">
+      <div class="fp-card fp-card--center">
         <EmptyState icon={FileQuestion} tone="neutral" title={m.imp_hist_not_found_title()} text={m.imp_hist_not_found_text()} />
       </div>
     {:else if loadError}
@@ -112,7 +112,7 @@
           {#if b.undone}
             <Badge data-testid="batch-undone">{m.imp_hist_undone()}</Badge>
           {:else}
-            <span class="actions">
+            <span class="fp-row">
               {#if b.created > 0}
                 <a class="fp-btn fp-btn--secondary" href={`#${registerPath(b.accountId, { batchId: b.id })}`}>{m.imp_hist_view_register()}</a>
               {/if}
@@ -171,7 +171,7 @@
 {:else if batches === null}
   <p class="fp-muted">{m.imp_history_loading()}</p>
 {:else if batches.length === 0}
-  <div class="fp-card center">
+  <div class="fp-card fp-card--center">
     <EmptyState
       icon={History}
       title={m.imp_history_empty_title()}
@@ -219,10 +219,6 @@
     gap: var(--space-3);
     container: imphist / inline-size;
   }
-  .center {
-    display: flex;
-    justify-content: center;
-  }
   .head {
     display: flex;
     flex-direction: column;
@@ -243,11 +239,6 @@
   .title h2 {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
   }
   .facts {
     display: flex;
