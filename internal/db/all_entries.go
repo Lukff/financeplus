@@ -13,7 +13,10 @@ import (
 // not filter.
 type AllEntriesFilter struct {
 	DateFrom, DateTo *string // YYYY-MM-DD, inclusive
-	Text             string  // substring of description or notes, ignoring case and accents
+	Text             string  // substring of description, notes or payee name, ignoring case and accents
+	// Amount (centavos, positive) matches the amount the transaction moves. With Text, a row
+	// matching either one is kept: a typed "45,90" can be a description or an amount.
+	Amount *int64
 	// TagID keeps transactions with an Income/Expenses split tagged with this tag or a descendant,
 	// and counts only those splits in the amount.
 	TagID   *int64
@@ -100,8 +103,10 @@ func ListAllEntries(ctx context.Context, q Querier, f AllEntriesFilter, limit, o
 	}
 	rs, err := q.QueryContext(ctx, with+`
 		SELECT t.id, t.date, t.time, t.description, t.notes, COALESCE(c.n, 0), COALESCE(c.s, 0),
-		       (SELECT COALESCE(SUM(CASE WHEN y.amount > 0 THEN y.amount END), 0) FROM splits y WHERE y.transaction_id = t.id)
+		       (SELECT COALESCE(SUM(CASE WHEN y.amount > 0 THEN y.amount END), 0) FROM splits y WHERE y.transaction_id = t.id),
+		       COALESCE(pn.name, '')
 		FROM transactions t
+		LEFT JOIN payees pn ON pn.id = t.payee_id
 		LEFT JOIN (SELECT x.transaction_id AS tid, COUNT(*) AS n, SUM(x.amount) AS s
 		           FROM splits x JOIN accounts a ON a.id = x.account_id
 		           WHERE `+counted+` GROUP BY x.transaction_id) c ON c.tid = t.id
@@ -121,13 +126,19 @@ func ListAllEntries(ctx context.Context, q Querier, f AllEntriesFilter, limit, o
 			n     int
 			s     int64
 			moved int64
+			payee string
 		)
-		if err := rs.Scan(&r.TransactionID, &r.Date, &tm, &r.Description, &r.Notes, &n, &s, &moved); err != nil {
+		if err := rs.Scan(&r.TransactionID, &r.Date, &tm, &r.Description, &r.Notes, &n, &s, &moved, &payee); err != nil {
 			return nil, 0, 0, fmt.Errorf("scan all entries: %w", err)
 		}
 		// SQLite folds only ASCII case, so the text match runs in Go.
-		if text != "" && !strings.Contains(textfold.Fold(r.Description), text) && !strings.Contains(textfold.Fold(r.Notes), text) {
-			continue
+		if text != "" || f.Amount != nil {
+			byText := text != "" && (strings.Contains(textfold.Fold(r.Description), text) ||
+				strings.Contains(textfold.Fold(r.Notes), text) || strings.Contains(textfold.Fold(payee), text))
+			byAmount := f.Amount != nil && moved == *f.Amount
+			if !byText && !byAmount {
+				continue
+			}
 		}
 		if tm.Valid {
 			v := tm.String

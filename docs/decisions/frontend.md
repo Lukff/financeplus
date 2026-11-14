@@ -123,8 +123,9 @@
   (`margin-right: auto`). Transaction details use "Saiu de / Foi para" in view mode (splits and totals) and show
   "Débito / Crédito" only while editing splits.
 - **Command bar** *(Decided 14/11/2026, UX5-S1)*: one `CommandPalette` for commands and search, hosted by
-  `screens/CommandBarHost.svelte` and driven by `lib/commandBar.svelte.ts`. Ctrl+K opens it with `>` typed
-  (command mode); "/" will open it empty (search mode, UX5-S2); typing or deleting `>` switches mode. Its
+  `screens/CommandBarHost.svelte` and driven by `lib/commandBar.svelte.ts`. Ctrl+K opens it empty
+  (command mode, the default); "/" opens it with `/` typed (search mode); typing or deleting the `/` switches
+  mode. Its
   commands are every registered shortcut (`Shortcut.id`; `bar: false` leaves out the keys that open the bar)
   plus `commandBar.register` entries without a key; a shortcut with `checked` is a toggled setting and lists
   under Configurações with Ligado/Desligado, a choice with `current` shows "Atual". Matching and order live
@@ -132,7 +133,13 @@
   Ações, Telas, Configurações). Each mode's last eight picks are the livro preference `command_bar.recent`.
   Ctrl+K does nothing while another modal dialog is open. Screens that own a creation dialog pick up a
   request from `createRequest` (Nova conta, Nova tag); the sync screen picks up `syncStatus.requested`
-  (send or receive), which replaced the ledger menu's `sendRequested`.
+  (send or receive), which replaced the ledger menu's `sendRequested`. Search mode (UX5-S2) matches
+  accounts, tags (by path) and payees in the frontend (`lib/search.ts`, five per group plus "Ver todos") and
+  entries in Go (`RegisterService.All` with `text`, now also over the payee name, and `amount`, the amount
+  moved; text or amount keeps a row), loaded by `lib/barSearch.svelte.ts`. Search ids carry their kind
+  (`account:3`, `tag:5`, `payee:2`); entries are not kept as recents. An entry opens
+  `#/contas/<id>?de=D&ate=D&lancamento=<tx>`, which selects and focuses that row; `#/lancamentos?texto=`
+  starts the list with a text filter.
 - **Component tests: Vitest browser mode** *(Decided 12/11/2026, T10; narrow scope)*: two new
   devDependencies, both pinned to the exact version of `vitest` (`5.0.5`, so the three always move
   together): **`@vitest/browser-playwright`** (the provider that runs the tests in Playwright's

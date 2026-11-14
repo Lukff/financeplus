@@ -156,7 +156,7 @@
             </div>
           {/each}
         {:else}
-          <p class="fp-muted empty">{empty}</p>
+          {#if empty}<p class="fp-muted empty">{empty}</p>{/if}
         {/each}
         <div class="fp-listfoot" aria-hidden="true">
           <span>↑↓ {m.cmdbar_foot_move()}</span>

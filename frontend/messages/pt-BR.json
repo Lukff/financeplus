@@ -2186,7 +2186,6 @@
   "cmdbar_group_recent": "Recentes",
   "cmdbar_group_suggested": "Sugestões",
   "cmdbar_empty": "Nenhum comando com “{term}”.",
-  "cmdbar_search_soon": "A pesquisa de contas, tags e lançamentos ainda não existe. Digite > para ver os comandos.",
   "cmdbar_foot_move": "navegar",
   "cmdbar_foot_run": "executar",
   "cmdbar_foot_close": "fechar",
@@ -2202,5 +2201,13 @@
   "cmd_sync_keywords": "sincronizar sincronização nuvem",
   "cmd_switch_ledger": "Trocar de livro",
   "cmd_go_sync": "Ir para Sincronização",
-  "cmd_go_entries": "Ir para Todos os lançamentos"
+  "cmd_go_entries": "Ir para Todos os lançamentos",
+  "shortcut_search": "Pesquisar contas, tags, favorecidos e lançamentos",
+  "cmdbar_group_accounts": "Contas",
+  "cmdbar_group_tags": "Tags",
+  "cmdbar_group_payees": "Favorecidos",
+  "cmdbar_group_entries": "Lançamentos",
+  "cmdbar_see_all": "Ver todos ({count})",
+  "cmdbar_search_hint": "Digite o nome de uma conta, tag ou favorecido, um texto de lançamento ou um valor. Apague a / para voltar aos comandos.",
+  "cmdbar_search_empty": "Nada encontrado com “{term}”."
 }

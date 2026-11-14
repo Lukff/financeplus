@@ -20,6 +20,8 @@ export interface RegisterLink {
   /** Period (YYYY-MM-DD, inclusive): `de` and `ate` in the path (used by reports). */
   from?: string;
   to?: string;
+  /** The entry to select once the register shows it (the command bar's search links here). */
+  transactionId?: number;
 }
 
 /** The hash path of an account's register, optionally with filters (`?tag=12`, `?sem-tags=1`). */
@@ -33,6 +35,7 @@ export function registerPath(accountId: number, link: RegisterLink = {}): string
   if (link.scheduleId) params.set("agendamento", String(link.scheduleId));
   if (link.from) params.set("de", link.from);
   if (link.to) params.set("ate", link.to);
+  if (link.transactionId) params.set("lancamento", String(link.transactionId));
   const query = params.toString();
   return `${REGISTER_PREFIX}${accountId}${query ? `?${query}` : ""}`;
 }
@@ -60,6 +63,8 @@ export function registerLinkFromPath(path: string): RegisterLink {
   if (from) link.from = from;
   const to = date(params.get("ate"));
   if (to) link.to = to;
+  const transactionId = id(params.get("lancamento"));
+  if (transactionId) link.transactionId = transactionId;
   return link;
 }
 

@@ -9,6 +9,8 @@ export interface AllEntriesLink {
   /** Period, YYYY-MM-DD inclusive. */
   from?: string;
   to?: string;
+  /** Text typed in the search filter (the command bar's "Ver todos" links here). */
+  text?: string;
 }
 
 export function allEntriesPath(link: AllEntriesLink = {}): string {
@@ -19,6 +21,7 @@ export function allEntriesPath(link: AllEntriesLink = {}): string {
   if (link.accountId) params.set("conta", String(link.accountId));
   if (link.from) params.set("de", link.from);
   if (link.to) params.set("ate", link.to);
+  if (link.text) params.set("texto", link.text);
   const query = params.toString();
   return `${ALL_ENTRIES_PATH}${query ? `?${query}` : ""}`;
 }
@@ -36,6 +39,8 @@ export function allEntriesLinkFromPath(path: string): AllEntriesLink {
   }
   if (date(params.get("de"))) link.from = date(params.get("de"));
   if (date(params.get("ate"))) link.to = date(params.get("ate"));
+  const text = params.get("texto")?.trim();
+  if (text) link.text = text;
   return link;
 }
 

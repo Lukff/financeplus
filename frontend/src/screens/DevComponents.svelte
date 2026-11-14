@@ -33,14 +33,14 @@
   import Segment from "$lib/components/Segment.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import TextField from "$lib/components/TextField.svelte";
-  import CommandPalette from "$lib/components/CommandPalette.svelte";
+  import CommandPalette, { type PaletteSection } from "$lib/components/CommandPalette.svelte";
   import DevCharts from "./DevCharts.svelte";
 
   let name = $state("Lucas");
   let dialogOpen = $state(false);
   let paletteOpen = $state(false);
-  let paletteText = $state("> ");
-  const paletteSections = $derived([
+  let paletteText = $state("");
+  const paletteSections = $derived<PaletteSection[]>([
     {
       id: "actions",
       title: m.cmdbar_group_actions(),

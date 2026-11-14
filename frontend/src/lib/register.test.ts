@@ -32,6 +32,11 @@ describe("paths", () => {
     expect(registerLinkFromPath("/contas/5")).toEqual({});
     expect(registerLinkFromPath("/contas/5?tag=abc")).toEqual({});
   });
+  it("carries the entry to select", () => {
+    expect(registerPath(5, { from: "2026-11-02", to: "2026-11-02", transactionId: 8 })).toBe("/contas/5?de=2026-11-02&ate=2026-11-02&lancamento=8");
+    expect(registerLinkFromPath("/contas/5?lancamento=8")).toEqual({ transactionId: 8 });
+    expect(registerLinkFromPath("/contas/5?lancamento=0")).toEqual({});
+  });
   it("carries a payee filter alone or with a tag", () => {
     expect(registerPath(5, { payeeId: 3 })).toBe("/contas/5?favorecido=3");
     expect(registerPath(5, { tagId: 12, payeeId: 3 })).toBe("/contas/5?tag=12&favorecido=3");

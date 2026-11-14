@@ -142,6 +142,17 @@
         }),
       }),
       shortcuts.register({
+        id: "search",
+        keys: "/",
+        group: "general",
+        label: () => m.shortcut_search(),
+        bar: false,
+        run: inLedger(() => {
+          if (!commandBar.open && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+          commandBar.toggle("search");
+        }),
+      }),
+      shortcuts.register({
         id: "sidebar.toggle",
         keys: "ctrl+b",
         group: "general",
@@ -328,7 +339,7 @@
             {#if isStatementsPath(router.path)}
               <Statements accountId={registerId} />
             {:else}
-            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} initialPlanId={registerLink.planId} initialScheduleId={registerLink.scheduleId} initialFrom={registerLink.from} initialTo={registerLink.to} />
+            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} initialPlanId={registerLink.planId} initialScheduleId={registerLink.scheduleId} initialFrom={registerLink.from} initialTo={registerLink.to} initialTransactionId={registerLink.transactionId} />
             {/if}
           {/key}
         {:else}

@@ -647,7 +647,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   const RegisterService = {
     /** Every posted transaction across accounts (Go: RegisterService.All). */
-    All: (q: { text: string; dateFrom: string; dateTo: string; tagId: number | null; untagged: boolean; payeeId: number | null; accountId: number | null; limit: number; offset: number }) => {
+    All: (q: { text: string; amount?: number | null; dateFrom: string; dateTo: string; tagId: number | null; untagged: boolean; payeeId: number | null; accountId: number | null; limit: number; offset: number }) => {
       const list = store();
       const text = foldName(q.text);
       const wanted = q.tagId ? tags.descendants(q.tagId) : [];
@@ -659,7 +659,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const rows = txs()
         .filter((t) =>
           (!q.dateFrom || t.date >= q.dateFrom) && (!q.dateTo || t.date <= q.dateTo) &&
-          (!text || foldName(t.description).includes(text) || foldName(t.notes).includes(text)) &&
+          ((!text && !q.amount) ||
+            (!!text && [t.description, t.notes, payees.ref(t.payeeId)?.name ?? ""].some((v) => foldName(v).includes(text))) ||
+            (!!q.amount && t.splits.reduce((sum, s) => sum + Math.max(s.raw, 0), 0) === q.amount)) &&
           (!q.payeeId || t.payeeId === q.payeeId) &&
           (!q.accountId || t.splits.some((s) => s.accountId === q.accountId)))
         .map((t) => {

@@ -28,27 +28,27 @@ export interface CommandSection<C extends Command = Command> {
   items: C[];
 }
 
-const COMMAND_PREFIX = ">";
+const SEARCH_PREFIX = "/";
 
-/** The mode the input text is in: a leading ">" means commands, anything else is a search. */
+/** The mode the input text is in: a leading "/" means search, anything else is a command. */
 export function parseInput(text: string): { mode: CommandBarMode; term: string } {
-  if (text.startsWith(COMMAND_PREFIX)) return { mode: "command", term: text.slice(1).trim() };
-  return { mode: "search", term: text.trim() };
+  if (text.startsWith(SEARCH_PREFIX)) return { mode: "search", term: text.slice(1).trim() };
+  return { mode: "command", term: text.trim() };
 }
 
 /** The input text that opens `mode` with `term` typed. */
 export function inputFor(mode: CommandBarMode, term: string): string {
-  return mode === "command" ? `${COMMAND_PREFIX}${term ? ` ${term}` : ""}` : term;
+  return mode === "search" ? `${SEARCH_PREFIX}${term}` : term;
 }
 
 const words = (text: string) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /** 0 when it does not match; higher is better. Every typed word must start a word of the label or keywords. */
-function score(command: Command, term: string): number {
+export function scoreText(text: string, keywords: string, term: string): number {
   const typed = words(term);
   if (!typed.length) return 0;
-  const label = words(command.label);
-  const all = [...label, ...words(command.keywords ?? "")];
+  const label = words(text);
+  const all = [...label, ...words(keywords)];
   if (!typed.every((t) => all.some((w) => w.startsWith(t)))) return 0;
   if (label[0]?.startsWith(typed[0])) return 3;
   return typed.every((t) => label.some((w) => w.startsWith(t))) ? 2 : 1;
@@ -68,7 +68,7 @@ export function rankCommands<C extends Command>(commands: readonly C[], term: st
     const suggestedItems = pick(suggested);
     return suggestedItems.length ? [{ group: "suggested", items: suggestedItems }] : [];
   }
-  const scored = commands.map((c, i) => ({ c, i, s: score(c, term) })).filter((x) => x.s > 0);
+  const scored = commands.map((c, i) => ({ c, i, s: scoreText(c.label, c.keywords ?? "", term) })).filter((x) => x.s > 0);
   return COMMAND_GROUPS.flatMap((group) => {
     const items = scored
       .filter((x) => x.c.group === group)

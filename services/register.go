@@ -240,8 +240,10 @@ func (s *RegisterService) Upcoming(accountID int64) ([]UpcomingEntry, error) {
 
 // AllEntriesQuery selects a page of the all-accounts list. Empty strings and nil pointers do not filter.
 type AllEntriesQuery struct {
-	// Text matches description or notes, ignoring case and accents.
+	// Text matches description, notes or payee name, ignoring case and accents.
 	Text string `json:"text"`
+	// Amount (centavos, positive) matches the amount moved; with Text, either one keeps a row.
+	Amount *int64 `json:"amount"`
 	// DateFrom and DateTo are YYYY-MM-DD, inclusive.
 	DateFrom string `json:"dateFrom"`
 	DateTo   string `json:"dateTo"`
@@ -305,6 +307,9 @@ func (s *RegisterService) All(q AllEntriesQuery) (AllEntriesPage, error) {
 		return AllEntriesPage{}, err
 	}
 	f := db.AllEntriesFilter{Text: q.Text, Untagged: q.Untagged}
+	if q.Amount != nil && *q.Amount > 0 {
+		f.Amount = q.Amount
+	}
 	if q.DateFrom != "" {
 		f.DateFrom = &q.DateFrom
 	}

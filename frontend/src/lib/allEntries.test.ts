@@ -8,6 +8,12 @@ describe("all entries links", () => {
     expect(allEntriesLinkFromPath(allEntriesPath(link))).toEqual(link);
   });
 
+  it("carries the search text", () => {
+    expect(allEntriesPath({ text: "45,90 pão" })).toBe("/lancamentos?texto=45%2C90+p%C3%A3o");
+    expect(allEntriesLinkFromPath(allEntriesPath({ text: "45,90 pão" }))).toEqual({ text: "45,90 pão" });
+    expect(allEntriesLinkFromPath("/lancamentos?texto=%20")).toEqual({});
+  });
+
   it("prefers untagged over a tag and drops bad values", () => {
     expect(allEntriesPath({ untagged: true, tagId: 3 })).toBe("/lancamentos?sem-tags=1");
     expect(allEntriesLinkFromPath("/lancamentos?tag=x&de=2026-1-1&conta=0")).toEqual({});

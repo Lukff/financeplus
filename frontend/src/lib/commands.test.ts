@@ -14,20 +14,20 @@ const all: Command[] = [
 
 describe("parseInput", () => {
   it.each([
-    [">", "command", ""],
-    ["> contas", "command", "contas"],
-    [">tema", "command", "tema"],
-    ["", "search", ""],
-    ["mercado", "search", "mercado"],
-    ["  >x", "search", ">x"],
+    ["", "command", ""],
+    ["contas", "command", "contas"],
+    ["/", "search", ""],
+    ["/mercado", "search", "mercado"],
+    ["/ 45,90", "search", "45,90"],
+    ["  /x", "command", "/x"],
   ])("%j is %s mode with term %j", (text, mode, term) => {
     expect(parseInput(text)).toEqual({ mode, term });
   });
 
   it("round-trips through inputFor", () => {
-    expect(inputFor("command", "")).toBe(">");
-    expect(parseInput(inputFor("command", "abc"))).toEqual({ mode: "command", term: "abc" });
-    expect(inputFor("search", "abc")).toBe("abc");
+    expect(inputFor("search", "")).toBe("/");
+    expect(parseInput(inputFor("search", "abc"))).toEqual({ mode: "search", term: "abc" });
+    expect(inputFor("command", "abc")).toBe("abc");
   });
 });
 

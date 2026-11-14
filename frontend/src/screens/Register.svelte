@@ -79,9 +79,12 @@
     /** Period (YYYY-MM-DD, inclusive) a report link opens with. */
     initialFrom?: string;
     initialTo?: string;
+    /** An entry to select (and focus) once the first page shows it. */
+    initialTransactionId?: number;
   }
 
-  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId, initialScheduleId, initialFrom, initialTo }: Props = $props();
+  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId, initialScheduleId, initialFrom, initialTo, initialTransactionId }: Props = $props();
+  let pendingFocus = untrack(() => initialTransactionId ?? 0);
 
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
@@ -240,6 +243,7 @@
       if (keyChanged) selection = emptySelection;
       reload(keyChanged).then(() => {
         if (!keyChanged) pruneSelection();
+        else if (pendingFocus) selectLinked();
       });
     });
   });
@@ -249,6 +253,16 @@
     void range.end;
     untrack(ensure);
   });
+
+  /** Selects and focuses the linked entry when it is on the first page; once. */
+  function selectLinked() {
+    const id = pendingFocus;
+    pendingFocus = 0;
+    const index = pages.get(0)?.findIndex((e) => e.transactionId === id) ?? -1;
+    if (index < 0) return;
+    selection = { ids: new Set([id]), anchor: index };
+    void tick().then(() => scroller?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.focus());
+  }
 
   // Multi-selection. The ids are what is selected; rows are positions in register order, so a
   // range works even over rows that are not loaded (the ordered ids come from the backend).

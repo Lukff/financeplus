@@ -42,8 +42,9 @@ One bar for commands and search, opened from any screen. Detailed with the user 
 list to two modes and updates the Pomar after approval.
 
 **Shared decisions:**
-- **One component, two modes.** Ctrl+K opens it in **command mode** (prefix `>` in the input); "/" opens it
-  in **search mode** (no prefix). Typing or deleting the `>` switches mode without closing the bar. "/"
+- **One component, two modes.** Ctrl+K opens it in **command mode** (empty input, no prefix); "/" opens it
+  in **search mode** (`/` typed in the input). Typing or deleting the `/` switches mode without closing the
+  bar (changed from a `>` command prefix on 14/11/2026 at the user's request). "/"
   only opens the bar when focus is not in a text field.
 - **Before typing,** each mode lists its own recent choices (last items picked in that mode), stored in
   the ledger like every personal preference (T13).
@@ -77,7 +78,7 @@ action or setting without the mouse.
   construction (only `bar: false` leaves one out).
 - [x] Vitest for ranking and mode parsing (`commands.test.ts`, recents in `preferences.test.ts`); E2E on the
   mock build (`command-bar.spec.ts`): open, filter, run an action, Nova conta / Nova tag, toggle a setting,
-  Esc returns focus, `>` switches mode.
+  Esc returns focus, the `/` prefix switches mode.
 
 ### UX5-S2: Search mode ("/")
 
@@ -85,20 +86,25 @@ action or setting without the mouse.
 payee or entry from anywhere.
 
 **Acceptance criteria:**
-- [ ] "/" opens the bar in search mode (outside text fields); typing `>` switches to command mode.
-- [ ] Results grouped as Contas, Tags, Favorecidos, Lançamentos, at most five per group, with
-  "Ver todos" at the end of a group that has more.
-- [ ] **Contas** open the account register; **Tags** open the tag's entries; **Favorecidos** open the entry
-  list filtered by that payee.
-- [ ] **Lançamentos** match description, payee and memo; text that parses as an amount ("R$ 45",
-  "45,90") also matches the entry amount. Picking one opens its account register with the entry
-  selected; "Ver todos" opens the entry list filtered by the typed text.
-- [ ] Entry search runs in Go (a read-only query in `internal/db` through a service, `textfold`
-  matching, a result limit) and answers without a visible wait on a ledger of a few years; forecasts
-  are labeled as such.
-- [ ] Empty input shows the recent searches/picks of search mode.
-- [ ] "/" is listed in the shortcuts dialog; the Pomar page shows search mode.
-- [ ] Go table tests for the query (text, amount, accents, limit); E2E on the mock build for each group.
+- [x] "/" opens the bar in search mode with `/` typed (outside text fields, not over another dialog);
+  deleting the `/` switches to command mode and typing it comes back.
+- [x] Results grouped as Contas, Tags, Favorecidos, Lançamentos, at most five per group, with
+  "Ver todos (n)" at the end of a group that has more.
+- [x] **Contas** open the account register; **Tags** and **Favorecidos** open Todos os lançamentos filtered
+  by that tag or payee. "Ver todos" of Contas, Tags and Favorecidos opens Contas, Organizar › Tags and
+  Organizar › Favorecidos.
+- [x] **Lançamentos** match description, notes and payee name; text that reads as an amount ("R$ 45",
+  "45,90", "1.234,56") also matches the amount the entry moves. Picking one opens its account register on
+  that day with the entry selected and focused; "Ver todos" opens Todos os lançamentos with the typed text
+  (`?texto=`), whose text filter now also finds payees and amounts.
+- [x] Entry search runs in Go (`RegisterService.All` with `text` and `amount`, five rows plus the total);
+  only posted entries are searched, so there are no forecasts to label.
+- [x] Empty input shows the recent picks of search mode (accounts, tags, payees; entries and "Ver todos"
+  are not remembered), or a hint.
+- [x] "/" is listed in the shortcuts dialog; the Pomar page shows search mode.
+- [x] Go table tests for the query (payee text, amount, transfer, text or amount); Vitest for amount parsing
+  and name matching; E2E on the mock build for accounts, tags, entries by text and by amount, "Ver todos"
+  and nothing found. Payees are covered by the Go and unit tests only (the mock seed has no payees).
 
 **Depends on:** UX5-S1.
 

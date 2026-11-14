@@ -78,12 +78,15 @@ class CommandBar {
     return parseRecent(preferences.get(PREF_COMMAND_RECENT), mode);
   }
 
-  /** Closes the bar, remembers the pick and runs it (after closing, so focus is back where it was). */
-  run(command: ResolvedCommand) {
+  /**
+   * Closes the bar, remembers the pick in the mode's recent list (unless `remember` is false: a
+   * "Ver todos" or an entry, which the empty bar could not show again) and runs it.
+   */
+  run(item: { id: string; run: () => void }, remember = true) {
     const mode = this.mode;
     this.open = false;
-    void preferences.set(PREF_COMMAND_RECENT, pushRecent(preferences.get(PREF_COMMAND_RECENT), mode, command.id));
-    command.run();
+    if (remember) void preferences.set(PREF_COMMAND_RECENT, pushRecent(preferences.get(PREF_COMMAND_RECENT), mode, item.id));
+    item.run();
   }
 }
 

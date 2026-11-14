@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { amountQuery } from "$lib/search";
   import { untrack } from "svelte";
   import Info from "@lucide/svelte/icons/info";
   import Search from "@lucide/svelte/icons/search";
@@ -44,8 +45,8 @@
   const PAGE = 500;
   const count = new Intl.NumberFormat("pt-BR");
 
-  let text = $state("");
-  let debouncedText = $state("");
+  let text = $state(untrack(() => initial.text ?? ""));
+  let debouncedText = $state(untrack(() => initial.text ?? ""));
   let dateFrom = $state(untrack(() => initial.from ?? ""));
   let dateTo = $state(untrack(() => initial.to ?? ""));
   let tagIds = $state<number[]>(untrack(() => (initial.tagId ? [initial.tagId] : [])));
@@ -81,6 +82,8 @@
   function query(offset: number) {
     return {
       text: debouncedText,
+      // A typed "45,90" also finds the entries of that amount.
+      amount: amountQuery(debouncedText),
       dateFrom,
       dateTo,
       tagId: onlyUntagged ? null : (tagIds[0] ?? null),

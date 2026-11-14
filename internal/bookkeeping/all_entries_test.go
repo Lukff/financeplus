@@ -151,6 +151,11 @@ func TestAllEntriesFilters(t *testing.T) {
 		{"text in the notes", with(func(x *db.AllEntriesFilter) { x.Text = "EQUIPÉ" }), []int64{f.lunch}, -1000},
 		{"text and tag", with(func(x *db.AllEntriesFilter) { x.Text = "salario"; x.TagID = &f.food }), []int64{}, 0},
 		{"text finds a transfer, left out of the sum", with(func(x *db.AllEntriesFilter) { x.Text = "saque" }), []int64{f.move}, 0},
+		{"text finds the payee name", with(func(x *db.AllEntriesFilter) { x.Text = "padaria" }), []int64{f.market}, -2500},
+		{"amount alone matches the amount moved", with(func(x *db.AllEntriesFilter) { v := int64(3000); x.Amount = &v }), []int64{f.rent}, -3000},
+		{"amount matches a transfer", with(func(x *db.AllEntriesFilter) { v := int64(4000); x.Amount = &v }), []int64{f.move}, 0},
+		{"text or amount", with(func(x *db.AllEntriesFilter) { v := int64(700); x.Text = "mercado"; x.Amount = &v }),
+			[]int64{f.fee, f.market}, -700 - 2500},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
