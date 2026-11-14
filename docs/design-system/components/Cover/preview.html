@@ -1,0 +1,36 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>FinancePlus Pomar</title></head>
+<body style="margin:0">
+<div class="fp" style="position:relative;width:960px;height:288px;overflow:hidden;background:var(--bg)">
+  <!--
+    blocos: accent (pílula vertical 120×280), tag-2 (pílula 220×80), seq-2 (disco r=112), ink (bloco 200×150, radius-xl), tag-3 (disco r=40)
+    arranjo: pilha escalonada à direita de x=480, pílula de accent e bloco de ink sangrando no topo e na base
+    padrão: "macio, raios grandes" → discos e pílulas; 12 pontos de r=5 em passo de 24 (space-6) recortados na pílula de accent, na cor de bg
+    escalas: passo space-6 (24), raio radius-xl (20) no bloco de ink, pílulas e discos com raio = metade do lado menor
+  -->
+  <svg width="960" height="288" viewBox="0 0 960 288" aria-hidden="true" style="position:absolute;inset:0">
+    <style>
+      .c-acc{fill:var(--accent)} .c-or{fill:var(--tag-2)} .c-aq{fill:var(--tag-3)} .c-seq{fill:var(--seq-2)} .c-ink{fill:var(--ink)} .c-bg{fill:var(--bg)}
+      .r-xl{rx:var(--radius-xl)}
+    </style>
+    <circle class="c-seq" cx="812" cy="150" r="112"></circle>
+    <rect class="c-acc" x="548" y="-40" width="120" height="280" rx="60"></rect>
+    <rect class="c-or" x="692" y="28" width="220" height="80" rx="40"></rect>
+    <rect class="c-ink r-xl" x="716" y="168" width="200" height="150"></rect>
+    <circle class="c-aq" cx="904" cy="214" r="40"></circle>
+    <g class="c-bg">
+      <circle cx="584" cy="48" r="5"></circle><circle cx="608" cy="48" r="5"></circle><circle cx="632" cy="48" r="5"></circle>
+      <circle cx="584" cy="72" r="5"></circle><circle cx="608" cy="72" r="5"></circle><circle cx="632" cy="72" r="5"></circle>
+      <circle cx="584" cy="96" r="5"></circle><circle cx="608" cy="96" r="5"></circle><circle cx="632" cy="96" r="5"></circle>
+      <circle cx="584" cy="120" r="5"></circle><circle cx="608" cy="120" r="5"></circle><circle cx="632" cy="120" r="5"></circle>
+    </g>
+  </svg>
+  <div style="position:absolute;left:40px;bottom:36px;max-width:440px">
+    <div style="font-family:var(--font-sans);font-size:64px;line-height:0.95;font-weight:800;letter-spacing:-0.03em;color:var(--ink)">FinancePlus<br>Pomar</div>
+    <p style="margin:14px 0 0;font-size:14px;font-weight:600;color:var(--ink-muted)">Macio por fora, denso por dentro.</p>
+  </div>
+</div>
+</body>
+</html>

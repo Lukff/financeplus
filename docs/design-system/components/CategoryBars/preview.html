@@ -1,0 +1,46 @@
+<!-- @dsCard group="Dados" height=470 subtitle="gastos por categoria: composição e barras ordenadas" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>CategoryBars</title></head>
+<body style="margin:0">
+<div class="fp fp-stage">
+  <section class="fp-card" aria-labelledby="cb-t" style="width:620px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:2px"><h2 id="cb-t" class="fp-card-label" style="margin:0;font-weight:700">Gastos de out/2026 por categoria</h2><span class="fp-amount" style="font-size:28px;line-height:34px;letter-spacing:-0.02em">R$ 6.284,72</span></div>
+      <span class="fp-hint">+4% vs. set/2026</span>
+    </div>
+    <div role="img" aria-label="Composição: moradia 37%, alimentação 24%, transporte 10%, casa 11%, demais 18%" id="comp" style="display:flex;gap:2px;height:16px"></div>
+    <div role="table" aria-label="Gastos por categoria" id="list" style="display:flex;flex-direction:column;gap:2px"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:10px"><span class="fp-hint">Clique numa categoria para abrir as subcategorias.</span><button type="button" class="fp-btn fp-btn--secondary fp-btn--sm">Ver como tabela</button></div>
+  </section>
+</div>
+<script>
+  var hatch = 'repeating-linear-gradient(45deg, var(--tag-none) 0 3px, var(--ink-muted) 3px 4.5px)';
+  var data = [
+    ['moradia', 1, 2350.00], ['alimentação', 2, 1480.20], ['transporte', 3, 612.40], ['casa', 4, 689.80],
+    ['saúde', 5, 180.00], ['lazer', 7, 284.90], ['assinaturas', 8, 119.70], ['outras (taxas)', 0, 18.32], ['sem categoria', -1, 549.40]
+  ];
+  var total = 6284.72, max = 2350;
+  var fill = function (s) { return s === -1 ? hatch : s === 0 ? 'var(--tag-none)' : 'var(--tag-' + s + ')'; };
+  var brl = function (v) { return v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var comp = document.getElementById('comp');
+  data.forEach(function (d, i) {
+    var s = document.createElement('span');
+    s.title = d[0] + ' · ' + Math.round(d[2] / total * 100) + '%';
+    s.style.cssText = 'flex:' + d[2] + ' 1 0px;min-width:3px;background:' + fill(d[1]) + ';border-radius:' + (i === 0 ? '6px 0 0 6px' : i === data.length - 1 ? '0 6px 6px 0' : '0');
+    comp.appendChild(s);
+  });
+  var list = document.getElementById('list');
+  data.slice().sort(function (a, b) { return b[2] - a[2]; }).forEach(function (d) {
+    var r = document.createElement('div');
+    r.setAttribute('role', 'row');
+    r.style.cssText = 'display:grid;grid-template-columns:150px minmax(0,1fr) 96px 40px;column-gap:12px;align-items:center;height:34px;padding:0 8px;border-radius:10px;font-size:13px' + (d[1] === 2 ? ';background:var(--accent-soft)' : '');
+    r.innerHTML = '<span role="rowheader" style="display:flex;align-items:center;gap:8px;font-weight:700"><span aria-hidden="true" style="width:10px;height:10px;border-radius:3px;background:' + fill(d[1]) + '"></span>' + d[0] + (d[1] === -1 ? ' <span class="fp-badge fp-badge--warning" style="height:18px;font-size:11px">revisar</span>' : '') + '</span>' +
+      '<span role="cell" aria-hidden="true" style="display:flex"><span style="width:' + (d[2] / max * 100).toFixed(1) + '%;min-width:3px;height:14px;border-radius:0 4px 4px 0;background:' + fill(d[1]) + '"></span></span>' +
+      '<span role="cell" class="fp-amount" style="text-align:right">R$ ' + brl(d[2]) + '</span>' +
+      '<span role="cell" class="fp-muted" style="text-align:right;font-weight:600;font-size:12.5px">' + Math.round(d[2] / total * 100) + '%</span>';
+    list.appendChild(r);
+  });
+</script>
+</body>
+</html>

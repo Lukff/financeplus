@@ -1,0 +1,26 @@
+<!-- @dsCard group="Formulários" height=400 subtitle="árvore, busca, grupos e criar na hora" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>TagPicker</title></head>
+<body style="margin:0">
+<div class="fp fp-stage" style="align-items:flex-start">
+  <div class="fp-field" style="width:360px">
+    <span class="fp-label">Categoria e tags</span>
+    <div class="fp-control fp-control--focus" style="height:auto;min-height:36px;padding:5px 10px;flex-wrap:wrap;gap:6px">
+      <span class="fp-chip fp-chip--t2"><span><span class="fp-chip-parent">alimentação ›</span> mercado</span><button type="button" class="fp-chip-x" aria-label="Remover alimentação › mercado"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button></span>
+      <input class="fp-input" value="via" role="combobox" aria-expanded="true" aria-controls="tp" aria-label="Adicionar tag" style="min-width:80px;height:24px">
+    </div>
+    <div class="fp-popover" id="tp" role="listbox" aria-label="Tags" style="width:360px">
+      <div class="fp-listhead">Categoria · uma por lançamento</div>
+      <div class="fp-option" role="option" aria-selected="false" style="color:var(--ink-muted)"><span class="fp-chip fp-chip--t2" style="opacity:.6"><span>alimentação › mercado</span></span><span class="fp-option-end">já escolhida</span></div>
+      <div class="fp-listhead">Projeto · várias permitidas</div>
+      <div class="fp-option" role="option" aria-selected="true"><span class="fp-chip fp-chip--t7 fp-chip--free"><span><mark>via</mark>gem-chile-2026</span></span><span class="fp-option-end">12 lançamentos</span></div>
+      <div class="fp-listhead">Pessoa</div>
+      <div class="fp-option" role="option" aria-selected="false"><span class="fp-chip fp-chip--t5 fp-chip--free"><span>Helena (<mark>via</mark> Pix)</span></span></div>
+      <div class="fp-option fp-option--create" role="option" aria-selected="false"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>Criar tag “via…” em <strong style="font-weight:800">Projeto</strong><span class="fp-option-end"><kbd class="fp-kbd">Ctrl Enter</kbd></span></div>
+      <div class="fp-listfoot"><span>↑↓ escolher</span><span>Enter adicionar</span><span>⌫ remove a última</span><span>→ abre subtags</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -186,3 +186,5 @@
   groups are kept per machine.
 - **13/11/2026, no focus ring on the ledger picker at startup:** the last opened ledger keeps focus
   (Enter opens it), but its ring shows only once the keyboard moves (Tab, arrows) or focus leaves it.
+- **14/11/2026, design system source in the repo:** the Pomar files live in `docs/design-system/`, so
+  agents other than Claude Code read the same rules; the artifact is published from that folder.

@@ -1,0 +1,37 @@
+<!-- @dsCard group="Formulários" height=200 subtitle="saída, entrada, erro" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>MoneyInput</title></head>
+<body style="margin:0">
+<div class="fp fp-stage" style="align-items:flex-start;gap:18px">
+  <div class="fp-field" style="width:330px">
+    <label class="fp-label" for="m1">Valor</label>
+    <div class="fp-control fp-money fp-control--focus">
+      <div class="fp-sign" role="group" aria-label="Sentido">
+        <button type="button" class="fp-sign-out" aria-pressed="true"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"></path></svg>Saída</button>
+        <button type="button" class="fp-sign-in" aria-pressed="false"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12"></path><path d="M6 12h12"></path></svg>Entrada</button>
+      </div>
+      <span class="fp-affix">R$</span>
+      <input id="m1" class="fp-input fp-input--num" inputmode="decimal" value="287,43">
+    </div>
+    <span class="fp-hint">Digite só números: 28743 vira 287,43. Tecla − ou + troca o sentido.</span>
+  </div>
+  <div class="fp-field" style="width:330px">
+    <label class="fp-label" for="m2">Valor</label>
+    <div class="fp-control fp-money">
+      <div class="fp-sign" role="group" aria-label="Sentido">
+        <button type="button" class="fp-sign-out" aria-pressed="false"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"></path></svg>Saída</button>
+        <button type="button" class="fp-sign-in" aria-pressed="true"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12"></path><path d="M6 12h12"></path></svg>Entrada</button>
+      </div>
+      <span class="fp-affix">R$</span>
+      <input id="m2" class="fp-input fp-input--num" inputmode="decimal" value="9.200,00" style="color:var(--positive)">
+    </div>
+  </div>
+  <div class="fp-field" style="width:220px">
+    <label class="fp-label" for="m3">Parcela</label>
+    <div class="fp-control fp-control--error"><span class="fp-affix">R$</span><input id="m3" class="fp-input fp-input--num" value="0,00" aria-invalid="true" aria-describedby="m3e"></div>
+    <span class="fp-hint fp-hint--error" id="m3e">Informe um valor maior que zero.</span>
+  </div>
+</div>
+</body>
+</html>

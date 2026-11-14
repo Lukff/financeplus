@@ -1,0 +1,52 @@
+<!-- @dsCard group="Dados" height=330 subtitle="sem limite, dentro, perto, acima e subtag" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>SpendRow</title>
+<style>
+  .sr-list{display:flex;flex-direction:column}
+  .spend{display:flex;flex-direction:column;border-radius:var(--radius-md)}
+  .row{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:var(--radius-md);color:var(--ink)}
+  .spend--sub .row{padding:4px 10px 4px 28px}
+  .top{display:flex;align-items:baseline;gap:var(--space-2)}
+  .dot{flex:none;width:8px;height:8px;border-radius:50%;align-self:center}
+  .name{flex:1;min-width:0;font-size:14px;font-weight:700}
+  .spend--sub .name{font-size:13px;font-weight:600;color:var(--ink-muted)}
+  .value{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+  .spend--sub .value{font-weight:700}
+  .note{min-width:92px;text-align:right;font-size:12px;font-weight:600;color:var(--ink-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .note--near{font-weight:700;color:var(--warning)}
+  .note--over{font-weight:700;color:var(--negative)}
+  .track{display:block;height:6px;border-radius:var(--radius-pill);overflow:hidden}
+  .track--limit{background:var(--surface-sunken)}
+  .fill{display:block;height:100%;border-radius:var(--radius-pill)}
+  .fill--within{background:var(--positive)}
+  .fill--near{background:var(--warning)}
+  .fill--over{background:var(--negative)}
+  .sr-divider{height:1px;background:var(--line);margin:6px 10px}
+</style></head>
+<body style="margin:0">
+<div class="fp fp-stage">
+  <div class="fp-card sr-list" style="width:440px">
+    <div class="spend" data-state="over"><div class="row" role="group" aria-label="transporte: R$ 612,40 de R$ 500,00, R$ 112,40 acima do limite">
+      <span class="top" aria-hidden="true"><span class="dot" style="background:var(--tag-3)"></span><span class="name">transporte</span><span class="value">R$ 612,40</span><span class="note note--over">R$ 112,40 acima</span></span>
+      <span class="track track--limit" aria-hidden="true"><span class="fill fill--over" style="width:100%"></span></span></div></div>
+    <div class="spend" data-state="near"><div class="row" role="group" aria-label="alimentação: R$ 682,40 de R$ 800,00, perto do limite, restam R$ 117,60">
+      <span class="top" aria-hidden="true"><span class="dot" style="background:var(--tag-2)"></span><span class="name">alimentação</span><span class="value">R$ 682,40</span><span class="note note--near">restam R$ 117,60</span></span>
+      <span class="track track--limit" aria-hidden="true"><span class="fill fill--near" style="width:85%"></span></span></div>
+      <div class="spend spend--sub"><div class="row" role="group" aria-label="mercado: R$ 410,00 de R$ 600,00, 68% do limite"><span class="top" aria-hidden="true"><span class="name">mercado</span><span class="value">R$ 410,00</span><span class="note">de R$ 600,00</span></span></div></div>
+      <div class="spend spend--sub"><div class="row" role="group" aria-label="restaurantes: R$ 272,40"><span class="top" aria-hidden="true"><span class="name">restaurantes</span><span class="value">R$ 272,40</span><span class="note"></span></span></div></div>
+    </div>
+    <div class="spend" data-state="within"><div class="row" role="group" aria-label="moradia: R$ 1.200,00 de R$ 2.000,00, 60% do limite">
+      <span class="top" aria-hidden="true"><span class="dot" style="background:var(--tag-1)"></span><span class="name">moradia</span><span class="value">R$ 1.200,00</span><span class="note">de R$ 2.000,00</span></span>
+      <span class="track track--limit" aria-hidden="true"><span class="fill fill--within" style="width:60%"></span></span></div></div>
+    <div class="sr-divider" role="separator"></div>
+    <div class="spend" data-state="plain"><div class="row" role="group" aria-label="lazer: R$ 340,00">
+      <span class="top" aria-hidden="true"><span class="dot" style="background:var(--tag-7)"></span><span class="name">lazer</span><span class="value">R$ 340,00</span><span class="note fp-hint">+ Definir limite</span></span>
+      <span class="track" aria-hidden="true"><span class="fill" style="width:100%;background:var(--tag-7)"></span></span></div></div>
+    <div class="spend" data-state="plain"><div class="row" role="group" aria-label="assinaturas: R$ 89,90">
+      <span class="top" aria-hidden="true"><span class="dot" style="background:var(--tag-8)"></span><span class="name">assinaturas</span><span class="value">R$ 89,90</span><span class="note"></span></span>
+      <span class="track" aria-hidden="true"><span class="fill" style="width:26%;background:var(--tag-8)"></span></span></div></div>
+  </div>
+</div>
+</body>
+</html>

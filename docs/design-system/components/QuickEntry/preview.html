@@ -1,0 +1,30 @@
+<!-- @dsCard group="Sobreposições" height=600 subtitle="N de qualquer tela; Gastei, Recebi, Transferi, Cartão" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>QuickEntry</title></head>
+<body style="margin:0">
+<div class="fp fp-scrim" style="min-height:600px">
+  <form class="fp-dialog fp-dialog--wide" role="dialog" aria-modal="true" aria-labelledby="qe-t" onsubmit="return false" style="gap:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 class="fp-dialog-title" id="qe-t">Novo lançamento</h2><button type="button" class="fp-iconbtn fp-iconbtn--sm" aria-label="Fechar (Esc)"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button></div>
+    <div class="fp-segment" role="group" aria-label="Tipo">
+      <button type="button" aria-pressed="true"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--negative)"><path d="M6 12h12"></path></svg>Gastei<kbd class="fp-kbd">G</kbd></button>
+      <button type="button" aria-pressed="false"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12"></path><path d="M6 12h12"></path></svg>Recebi<kbd class="fp-kbd">R</kbd></button>
+      <button type="button" aria-pressed="false"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"></path><path d="M20 7H4"></path><path d="m8 21-4-4 4-4"></path><path d="M4 17h16"></path></svg>Transferi<kbd class="fp-kbd">T</kbd></button>
+      <button type="button" aria-pressed="false"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path></svg>Cartão<kbd class="fp-kbd">C</kbd></button>
+    </div>
+    <div class="fp-control fp-money fp-control--focus" style="padding:0 14px"><span class="fp-affix">R$</span><input class="fp-input fp-input--num" aria-label="Valor" value="287,43" style="text-align:left"></div>
+    <div class="fp-field"><label class="fp-label" for="qe-d">Descrição</label><div class="fp-control"><input id="qe-d" class="fp-input" value="Compra do mês"></div></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:8px;align-items:end">
+      <div class="fp-field"><span class="fp-label">Saiu de</span><button type="button" class="fp-control" style="font:inherit;cursor:pointer;text-align:left"><span style="flex:1;font-weight:700;font-size:13.5px">Nubank</span><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></div>
+      <svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true" style="margin-bottom:10px;color:var(--ink-muted)"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>
+      <div class="fp-field"><span class="fp-label">Categoria</span><div class="fp-control" style="padding:0 6px"><span class="fp-chip fp-chip--t2"><span>alimentação › mercado</span></span></div></div>
+    </div>
+    <div class="fp-field"><span class="fp-label">Data</span><div class="fp-row"><button type="button" class="fp-quick" aria-pressed="false">Hoje</button><button type="button" class="fp-quick" aria-pressed="true">Ontem · 19/10</button><button type="button" class="fp-quick" aria-pressed="false">Outra data…</button></div></div>
+    <div class="fp-dialog-actions" style="justify-content:space-between;align-items:center">
+      <span class="fp-hint">Tab avança · Ctrl Enter salva e abre outro</span>
+      <button type="submit" class="fp-btn fp-btn--primary fp-btn--lg">Salvar<kbd class="fp-kbd">Enter</kbd></button>
+    </div>
+  </form>
+</div>
+</body>
+</html>

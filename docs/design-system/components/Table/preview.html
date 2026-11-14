@@ -1,0 +1,36 @@
+<!-- @dsCard group="Dados" height=420 subtitle="cabeçalho, grupo, hover, selecionada, foco, prevista, total" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Table</title></head>
+<body style="margin:0">
+<div class="fp fp-stage fp-stage--col">
+  <div class="fp-card" style="padding:12px">
+    <div class="fp-table" role="table" aria-label="Lançamentos da conta Nubank" style="--cols: 20px 46px minmax(0,1fr) 120px 170px 18px 92px 92px">
+      <div class="fp-tr fp-tr--head" role="row">
+        <span role="columnheader"><input type="checkbox" aria-label="Selecionar todos"></span><span role="columnheader">Data</span><span role="columnheader">Descrição</span><span role="columnheader">Favorecido</span><span role="columnheader">Categoria e tags</span><span role="columnheader" aria-label="Situação"></span><span role="columnheader" class="fp-num">Valor</span><span role="columnheader" class="fp-num">Saldo</span>
+      </div>
+      <div class="fp-group" role="row"><span role="rowheader" style="color:var(--forecast)">Previstos</span><span>até 10/11</span></div>
+      <div class="fp-tr fp-tr--forecast" role="row">
+        <span role="cell"><input type="checkbox" aria-label="Selecionar Aluguel"></span><span role="cell" class="fp-tnum" style="font-weight:600">10/11</span><span role="cell" style="font-weight:600">Aluguel nov/2026</span><span role="cell">Imobiliária Lar</span><span role="cell"><span class="fp-chip fp-chip--t1"><span>moradia › aluguel</span></span></span><span role="cell" aria-label="Previsto" title="Previsto"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"></circle><path d="M12 7v5l3 2"></path></svg></span><span role="cell" class="fp-num fp-amount fp-amount--forecast">−2.100,00</span><span role="cell" class="fp-num" style="font-weight:600">2.873,27</span>
+      </div>
+      <div class="fp-group" role="row"><span role="rowheader">Outubro</span><span>13 lançamentos</span></div>
+      <div class="fp-tr fp-tr--body fp-tr--hover" role="row">
+        <span role="cell"><input type="checkbox" aria-label="Selecionar Pix enviado"></span><span role="cell" class="fp-tnum fp-muted" style="font-weight:600">20/10</span><span role="cell" style="font-weight:600">Pix enviado</span><span role="cell" class="fp-muted">Pedro Almeida</span><span role="cell"><span class="fp-chip fp-chip--empty"><span>Sem categoria</span></span></span><span role="cell"></span><span role="cell" class="fp-num fp-amount">−150,00</span><span role="cell" class="fp-num fp-muted" style="font-weight:600">8.432,17</span>
+      </div>
+      <div class="fp-tr fp-tr--body fp-tr--selected fp-tr--focus" role="row" aria-selected="true">
+        <span role="cell"><input type="checkbox" checked aria-label="Selecionar Compra do mês"></span><span role="cell" class="fp-tnum fp-muted" style="font-weight:600">19/10</span><span role="cell" style="font-weight:600">Compra do mês</span><span role="cell" class="fp-muted">Pão de Açúcar</span><span role="cell"><span class="fp-chip fp-chip--t2"><span>alimentação › mercado</span></span></span><span role="cell" class="fp-muted" aria-label="Compensado" title="Compensado"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span role="cell" class="fp-num fp-amount">−287,43</span><span role="cell" class="fp-num fp-muted" style="font-weight:600">8.615,07</span>
+      </div>
+      <div class="fp-tr fp-tr--body" role="row">
+        <span role="cell"><input type="checkbox" aria-label="Selecionar Aplicação Tesouro"></span><span role="cell" class="fp-tnum fp-muted" style="font-weight:600">17/10</span><span role="cell" style="font-weight:600">Aplicação Tesouro</span><span role="cell" class="fp-muted">Tesouro Direto</span><span role="cell"><span class="fp-chip fp-chip--transfer"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"></path><path d="M20 7H4"></path><path d="m8 21-4-4 4-4"></path><path d="M4 17h16"></path></svg><span>para Tesouro Selic</span></span></span><span role="cell" class="fp-muted" aria-label="Compensado" title="Compensado"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span role="cell" class="fp-num fp-amount fp-amount--transfer">−1.000,00</span><span role="cell" class="fp-num fp-muted" style="font-weight:600">8.971,00</span>
+      </div>
+      <div class="fp-tr fp-tr--body" role="row">
+        <span role="cell"><input type="checkbox" aria-label="Selecionar Pix recebido"></span><span role="cell" class="fp-tnum fp-muted" style="font-weight:600">15/10</span><span role="cell" style="font-weight:600">Pix recebido · site</span><span role="cell" class="fp-muted">Agência Norte</span><span role="cell" style="display:flex;gap:4px"><span class="fp-chip fp-chip--t6"><span>renda › freelance</span></span><span class="fp-chip fp-chip--more" title="site-agencia-norte (Projeto)">+1</span></span><span role="cell" style="color:var(--positive)" aria-label="Conciliado" title="Conciliado"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg></span><span role="cell" class="fp-num fp-amount fp-amount--income">+1.350,00</span><span role="cell" class="fp-num fp-muted" style="font-weight:600">10.025,80</span>
+      </div>
+      <div class="fp-tr fp-tr--total" role="row">
+        <span role="cell"></span><span role="cell"></span><span role="cell">Total do período</span><span role="cell"></span><span role="cell"></span><span role="cell"></span><span role="cell" class="fp-num fp-tnum">+4.265,28</span><span role="cell"></span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

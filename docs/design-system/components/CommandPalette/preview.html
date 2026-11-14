@@ -1,0 +1,23 @@
+<!-- @dsCard group="Sobreposições" height=430 subtitle="Ctrl K de qualquer tela" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>CommandPalette</title></head>
+<body style="margin:0">
+<div class="fp fp-scrim" style="min-height:430px;align-items:flex-start">
+  <div class="fp-palette" role="dialog" aria-modal="true" aria-label="Paleta de comandos">
+    <div class="fp-palette-input"><svg class="fp-ico fp-ico--lg" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--ink-muted)"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input value="nub" role="combobox" aria-expanded="true" aria-controls="cp" aria-label="Buscar ou executar comando"><kbd class="fp-kbd">Esc</kbd></div>
+    <div class="fp-palette-list" id="cp" role="listbox" aria-label="Resultados">
+      <div class="fp-listhead">Contas</div>
+      <div class="fp-option" role="option" aria-selected="true"><span class="fp-tile" style="width:24px;height:24px;flex-basis:24px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5H3z"></path><path d="M5 10v8"></path><path d="M10 10v8"></path><path d="M14 10v8"></path><path d="M19 10v8"></path><path d="M3 21h18"></path></svg></span><span>Abrir <mark>Nub</mark>ank</span><span class="fp-option-end fp-tnum">R$ 8.432,17</span></div>
+      <div class="fp-option" role="option" aria-selected="false"><span class="fp-tile" style="width:24px;height:24px;flex-basis:24px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path></svg></span><span>Abrir Cartão <mark>Nub</mark>ank</span><span class="fp-option-end">fatura vence 27/10</span></div>
+      <div class="fp-listhead">Ações</div>
+      <div class="fp-option" role="option" aria-selected="false"><span class="fp-tile" style="width:24px;height:24px;flex-basis:24px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg></span><span>Importar extrato do <mark>Nub</mark>ank</span><span class="fp-option-end"><kbd class="fp-kbd">I</kbd></span></div>
+      <div class="fp-option" role="option" aria-selected="false"><span class="fp-tile" style="width:24px;height:24px;flex-basis:24px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 4 4-4 4"></path><path d="M20 7H4"></path><path d="m8 21-4-4 4-4"></path><path d="M4 17h16"></path></svg></span><span>Pagar fatura do Cartão <mark>Nub</mark>ank</span></div>
+      <div class="fp-listhead">Lançamentos</div>
+      <div class="fp-option" role="option" aria-selected="false"><span class="fp-tnum fp-muted" style="width:40px">27/10</span><span>Pagamento fatura <mark>Nub</mark>ank</span><span class="fp-option-end fp-amount" style="color:var(--forecast)">−3.248,90</span></div>
+      <div class="fp-listfoot"><span>↑↓ navegar</span><span>Enter abrir</span><span>Tab filtrar por tipo</span><span>&gt; só comandos</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

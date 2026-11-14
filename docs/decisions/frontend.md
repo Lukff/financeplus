@@ -47,6 +47,13 @@
   recorded in the [changelog](changelog.md). Besides CSS variables, the generator emits the `text-*` type
   classes from `tokens.json`. Our own additions (sidebar rail, dialog positioning, toast host)
   live in each component's scoped `<style>`, never in `bundle.css`.
+- **Design system source in the repo** *(Decided 14/11/2026)*: the Pomar's files (`README.md`, the
+  component READMEs and previews, the content rules, `bundle.css`, `tokens.json`, fonts,
+  `design-system.json`) live in `docs/design-system/`, the source every agent reads and edits, not only
+  Claude Code. The artifact is a published view: it is updated from that folder (each file published at
+  `project/<path>`) once a change is approved, never edited on its own. `frontend/src/lib/design/` keeps the
+  copy the app imports; `src/lib/pomar-copy.test.ts` fails if its `bundle.css` or `tokens.json` differs
+  from `docs/design-system/`.
 - **Frontend tooling** *(Decided, M1-S1)*: Vite with a hash router (a desktop webview has no
   server to resolve paths); shared state in rune-based classes in `*.svelte.ts` modules;
   **Vitest** for pure-TS unit tests (formatters, key matching), with its own

@@ -1,0 +1,25 @@
+<!-- @dsCard group="Formulários" height=300 subtitle="fechado e aberto, com saldo" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Select</title></head>
+<body style="margin:0">
+<div class="fp fp-stage" style="align-items:flex-start;gap:20px">
+  <div class="fp-field" style="width:240px">
+    <span class="fp-label" id="s1l">Saiu de</span>
+    <button type="button" class="fp-control" aria-haspopup="listbox" aria-labelledby="s1l s1v" style="font:inherit;cursor:pointer;text-align:left"><span class="fp-tile" style="width:22px;height:22px;flex-basis:22px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5H3z"></path><path d="M5 10v8"></path><path d="M10 10v8"></path><path d="M14 10v8"></path><path d="M19 10v8"></path><path d="M3 21h18"></path></svg></span><span id="s1v" style="flex:1;font-size:13.5px;font-weight:700">Nubank</span><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+  </div>
+  <div class="fp-field" style="width:300px">
+    <span class="fp-label">Foi para</span>
+    <div class="fp-control fp-control--focus"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="fp-input" value="ca" role="combobox" aria-expanded="true" aria-controls="s2list" aria-label="Foi para"></div>
+    <div class="fp-popover" id="s2list" role="listbox" aria-label="Contas">
+      <div class="fp-listhead">O que eu tenho</div>
+      <div class="fp-option" role="option" aria-selected="true"><span class="fp-tile" style="width:22px;height:22px;flex-basis:22px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle></svg></span><span><mark>Ca</mark>rteira</span><span class="fp-option-end fp-tnum">R$ 186,00</span></div>
+      <div class="fp-listhead">O que eu devo</div>
+      <div class="fp-option" role="option" aria-selected="false"><span class="fp-tile" style="width:22px;height:22px;flex-basis:22px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path></svg></span><span><mark>Ca</mark>rtão Nubank</span><span class="fp-option-end fp-tnum">R$ 3.248,90</span></div>
+      <div class="fp-option" role="option" aria-selected="false"><span class="fp-tile" style="width:22px;height:22px;flex-basis:22px;border-radius:7px"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path></svg></span><span><mark>Ca</mark>rtão Santander</span><span class="fp-option-end fp-tnum">R$ 1.562,35</span></div>
+      <div class="fp-listfoot"><span>↑↓ escolher</span><span>Enter confirmar</span><span>Esc fechar</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "v": 3,
+  "assetGroups": {
+    "Marca": {
+      "files": {
+        "financeplus-icone.svg": {
+          "blob": "80cea158ca01df582709f942167ce327",
+          "name": "financeplus-icone.svg",
+          "size": 255,
+          "type": "image/svg+xml"
+        }
+      },
+      "name": "Marca",
+      "order": [
+        "financeplus-icone.svg"
+      ],
+      "tile": "m"
+    }
+  },
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-10-21T03:20:00Z",
+    "v": 1
+  },
+  "docs": {
+    "sections": []
+  },
+  "groups": [
+    "Marca"
+  ],
+  "lastChange": {
+    "at": "2026-11-14T22:00:00Z",
+    "by": "Lucas",
+    "via": "Claude Code",
+    "note": "UX4-S10: linha prevista com o relógio na coluna de situação, previstos como grupo da tabela, tabela sem cabeçalho fixo, listas de configuração como tabelas."
+  },
+  "layout": "files",
+  "libraries": [],
+  "namespace": "FinancePlus",
+  "sections": {},
+  "title": "FinancePlus Pomar"
+}

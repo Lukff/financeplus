@@ -18,10 +18,13 @@ through **tags**; budgets, recurrences, credit card statements/installments, das
 - `docs/backlog.md`: current and upcoming milestones, technical tasks and *Open checks*; finished
   milestones and tracks are archived one file each in `docs/backlog/` (skill `archive-milestone`),
   finished technical tasks and changes without a story in `docs/backlog/technical-tasks-done.md`.
-- **Design system "FinancePlus Pomar"** (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ),
-  vendored in `frontend/src/lib/design/`: tokens, components, and content rules for amounts,
-  statuses, density, and data viz. UI work follows it; do not invent colors, sizes, or badge
-  variants.
+- **Design system "FinancePlus Pomar"**: its source is `docs/design-system/` (start at its `README.md`, then
+  the component READMEs and `densidade.md`, `dados.md`, `valores.md`, `status.md`, `dialogos.md`): tokens,
+  components, and content rules for amounts, statuses, density, and data viz. UI work follows it; do not
+  invent colors, sizes, or badge variants. The app imports a copy of its CSS and tokens from
+  `frontend/src/lib/design/` (a test keeps the two equal). A design change edits `docs/design-system/` in
+  the same commit as the code; the published view (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ) is
+  updated from it, once, after the user approves the change.
 - `docs/design-brief.md`: history only (the brief that produced the design system).
 
 **`docs/` is the source of truth and reference for the current state of the project, always.**
@@ -75,7 +78,7 @@ All the core lives in pure Go packages **with no Wails imports**. Wails is only 
 
 ```
 main.go               # Wails v3 entry point (shell only)
-frontend/             # Svelte 5 + TS; design system in src/lib/design/
+frontend/             # Svelte 5 + TS; copy of the design system CSS in src/lib/design/
 internal/bookkeeping/ # domain: accounts, transactions, splits, balancing rules
 internal/ledgers/     # ledger registry, open password, add from sync folder
 internal/errs/        # typed domain errors (stable code + params)
@@ -93,7 +96,7 @@ internal/config/      # machine-local config (paths, machine id, keyring)
 internal/textfold/    # case- and accent-insensitive matching
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures
-docs/
+docs/                 # design-system/: the Pomar (design system source)
 ```
 
 ## Stack and conventions

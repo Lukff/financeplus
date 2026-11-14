@@ -1,0 +1,34 @@
+<!-- @dsCard group="Sobreposições" height=760 subtitle="detalhes do lançamento com a camada avançada aberta" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>SidePanel</title></head>
+<body style="margin:0">
+<div class="fp fp-stage" style="align-items:flex-start">
+  <aside class="fp-panel" aria-label="Detalhes do lançamento">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="fp-hint" style="font-weight:700">2 de 3 selecionados</span><button type="button" class="fp-iconbtn fp-iconbtn--sm fp-iconbtn--filled" aria-label="Fechar painel (Esc)"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px">
+      <span class="fp-badge fp-badge--negative">Gasto</span>
+      <h2 style="margin:0;font-size:18px;font-weight:800">Compra do mês</h2>
+      <span class="fp-amount fp-amount--lg">−R$ 287,43</span>
+    </div>
+    <div class="fp-flow"><div class="fp-flow-box"><small>Saiu de</small>Nubank</div><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true" style="justify-self:center;color:var(--ink-muted)"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg><div class="fp-flow-box"><small>Foi para</small>Gastos</div></div>
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="fp-label">Categoria</span><span class="fp-chip fp-chip--t2 fp-chip--lg" style="align-self:flex-start"><span>alimentação › mercado</span></span></div>
+    <div style="display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:12px;font-size:13px">
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="fp-label">Data</span><span class="fp-tnum" style="font-weight:600">19/10/2026 · 18:42</span></div>
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="fp-label">Favorecido</span><span style="font-weight:600">Pão de Açúcar</span></div>
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="fp-label">Situação</span><span class="fp-badge fp-badge--plain" style="color:var(--ink)"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Compensado</span></div>
+      <div style="display:flex;flex-direction:column;gap:2px"><span class="fp-label">Outras tags</span><button type="button" class="fp-chip fp-chip--add" style="align-self:flex-start">+ Adicionar</button></div>
+    </div>
+    <details class="fp-advanced" open>
+      <summary><span class="fp-tile"><svg class="fp-ico fp-ico--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"></path><path d="M4 12h10"></path><path d="M4 18h16"></path></svg></span><span style="flex:1;display:flex;flex-direction:column"><strong style="font-size:13px;font-weight:700">Modo avançado</strong><span class="fp-hint">2 partidas · equilibrado</span></span><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></summary>
+      <div class="fp-splits">
+        <div class="fp-split fp-muted" style="font-size:11.5px;font-weight:700"><span>Conta</span><span>Tipo</span><span class="fp-num">Valor</span></div>
+        <div class="fp-split"><code>Ativos:Banco:Nubank</code><span>Crédito</span><span class="fp-num fp-amount" style="font-weight:700">287,43</span></div>
+        <div class="fp-split"><span style="display:flex;flex-direction:column;gap:4px"><code>Despesas</code><span class="fp-chip fp-chip--t2" style="align-self:flex-start;height:20px;font-size:11px"><span>alimentação › mercado</span></span></span><span>Débito</span><span class="fp-num fp-amount" style="font-weight:700">287,43</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--line)"><span class="fp-badge fp-badge--plain" style="color:var(--positive)"><svg class="fp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Soma zero</span><button type="button" class="fp-btn fp-btn--ghost fp-btn--sm">Dividir em categorias</button></div>
+      </div>
+    </details>
+  </aside>
+</div>
+</body>
+</html>

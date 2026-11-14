@@ -1,0 +1,21 @@
+<!-- @dsCard group="Formulários" height=220 subtitle="linha, painel Filtros e pílulas" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>FilterBar</title></head>
+<body style="margin:0">
+<div class="fp fp-stage" style="align-items:flex-start">
+  <div style="display:flex;flex-direction:column;gap:8px;width:560px">
+    <div style="display:flex;align-items:flex-end;gap:12px">
+      <div class="fp-field" style="flex:1"><label class="fp-label" for="q">Buscar</label><div class="fp-control"><input id="q" class="fp-input" placeholder="Descrição ou observação"></div></div>
+      <div class="fp-field" style="width:150px"><label class="fp-label" for="d">De</label><div class="fp-control"><input id="d" class="fp-input fp-tnum" placeholder="dd/mm/aaaa"></div></div>
+      <button type="button" class="fp-btn fp-btn--secondary">Filtros (2)</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 4px 0 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink)">Tag: mercado <button type="button" class="fp-iconbtn fp-iconbtn--sm" aria-label="Tirar o filtro Tag: mercado">×</button></span>
+      <span style="display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 4px 0 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink)">Só sem tags <button type="button" class="fp-iconbtn fp-iconbtn--sm" aria-label="Tirar o filtro Só sem tags">×</button></span>
+      <button type="button" class="fp-btn fp-btn--quiet fp-btn--sm">Limpar filtros</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

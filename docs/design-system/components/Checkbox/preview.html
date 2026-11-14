@@ -1,0 +1,14 @@
+<!-- @dsCard group="Formulários" height=120 subtitle="marcado, misto, desmarcado, desativado" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Checkbox</title></head>
+<body style="margin:0">
+<div class="fp fp-stage" style="gap:22px">
+  <label class="fp-check"><input type="checkbox" checked>Ignorar duplicadas</label>
+  <label class="fp-check"><input type="checkbox" id="mix">Selecionar todas (3 de 15)</label>
+  <label class="fp-check"><input type="checkbox">Mostrar contas fechadas</label>
+  <label class="fp-check" style="opacity:.5"><input type="checkbox" disabled>Conciliar automaticamente</label>
+</div>
+<script>document.getElementById('mix').indeterminate = true;</script>
+</body>
+</html>
