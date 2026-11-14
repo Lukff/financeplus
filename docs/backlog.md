@@ -139,35 +139,31 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
     a change when the commands or requirements change.
   - **Out of scope:** application behavior, rewriting `docs/`, a contribution guide.
 
-- **T9: Follow-ups of M5 (found 29/10/2026; to be detailed before it starts).** Small items left
-  by the M5 build, none of which blocks the milestone:
-  - **Register links from reports:** the register is per account, has no all-accounts view and
-    ignores `de`/`ate` in the URL, so the links from Gastos, Orçamentos and Comparar tags open one
-    account without the period. Wanted: the register reads `de`/`ate`, and a cross-account list
-    (or a clear rule for which account opens). This also unblocks S5's open criterion "the distinct
-    total equals the register's total" (add that test).
-  - **Caixa tab filter bar:** the period control of the shared bar does nothing on the Caixa tab
-    (the tag control is already hidden); the saved-filters menu lives in the same bar. Hide the
-    period control for that tab through a per-tab prop, and mark the lowest point on the chart (today
-    it is in the summary and the table only). Add a service-level Go test for cash flow.
-  - **Budgets:** the realized amount costs one query per budget (bounded, fine today); installments
-    are tested as card entries on different dates, not through the installment-plan API.
-  - **Reports on the Gastos tab:** the mock logs an unhandled `report_filter_unknown_tag` while the
-    tags load after a reload; harmless in the tests, worth removing.
-  - **Fixtures in git worktrees:** the Mercado Pago PDF fixtures are converted to CRLF in a fresh
-    worktree because there is no `.gitattributes`; add `*.pdf binary` (and the other fixtures) so
-    parallel work in worktrees runs the full Go suite.
-  - **Home "Gastos do mês" card (found 02/11/2026 during the validation):** the card draws one
-    bar per tag **tree** (root), so a spending tagged in two trees shows up twice (for example
-    Alimentação R$ 560,00 and Quem R$ 85,00 for a month whose total is R$ 560,00). It is correct
-    under the overlap rule and the card says so, but a root such as "Quem" says little about where
-    the money went. Wanted: decide whether the card should show the first-level tags inside the
-    main trees (or let the user pick which trees count), keeping the overlap notice.
-  - **Home "Próximas contas" and "Próximos agendados" repeat each other (found 02/11/2026 during
-    the validation):** the M5 card "Próximas contas" (forecasts with a known amount plus statements
-    due within 90 days) and the older M4 card "Próximos agendados" list almost the same entries; only
-    the new one has the statements. Wanted: decide whether to merge them or remove one.
-  - **Out of scope:** new report types and the M5 validation itself (the user's).
+- **T9: Follow-ups of M5 (found 29/10/2026; reviewed in the app 14/11/2026; to be detailed before it
+  starts).** Small items left by the M5 build, none of which blocks the milestone. Reviewed in the real
+  window on a test livro: the Caixa filter bar item (the tab now has its own 3/6/12 months control) and
+  the repeated "Próximos agendados" Home card (only "Próximas contas" is left) are already solved.
+  - **Register links from reports:** "Ver lançamentos" in Gastos (and the links of Orçamentos and
+    Comparar tags) opens the first real account (`ReportsSpending.svelte` `registerAccount`) and the
+    register ignores `de`/`ate` (`registerLinkFromPath` parses them, `App.svelte` never passes them).
+    Seen 14/11/2026: Alimentação in November opened Conta Corrente with all 28 entries of every month,
+    and the card spending of the same tag was not there. Wanted: the register reads `de`/`ate`, and a
+    cross-account list (or a clear rule for which account opens). This also unblocks S5's open
+    criterion "the distinct total equals the register's total" (add that test).
+  - **Caixa chart:** the lowest point is in the summary and as a badge in the table, not on the chart;
+    mark it there. Add a service-level Go test for cash flow (only `internal/reports` has one).
+  - **Home "Gastos do mês" card:** since UX3 it lists the budgets, but a tree without a budget still
+    closes the list (seen 14/11/2026: "Quem R$ 85,00", a spending already counted under Alimentação).
+    Wanted: decide whether trees without a budget belong on the card, keeping the overlap notice.
+  - **Fixtures in git worktrees:** the repository uses `core.autocrlf=true` and `.gitattributes` only
+    covers `.githooks/*`, so the Mercado Pago PDF fixtures can turn CRLF in a fresh worktree; add
+    `*.pdf binary` (and the other fixtures) so parallel work in worktrees runs the full Go suite.
+  - **Mock `report_filter_unknown_tag` on Gastos:** not reproduced on 14/11/2026 (reloading Relatórios
+    on the mock build logs no such error); check once with a tag in the filter, drop it if still clean.
+  - **Budgets (test notes only):** the realized amount costs one query per budget (bounded, fine
+    today); installments are tested as card entries on different dates, not through the
+    installment-plan API.
+  - **Out of scope:** new report types.
 
 ---
 
