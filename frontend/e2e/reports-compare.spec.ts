@@ -85,7 +85,7 @@ test("asks for at least two tags, compares them with the overlap and the distinc
   await expect(rows).toHaveCount(2);
 
   await rows.first().getByRole("link").click();
-  await expect(page).toHaveURL(/#\/contas\/\d+\?tag=\d+&de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}$/);
+  await expect(page).toHaveURL(/#\/lancamentos\?tag=\d+&de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}$/);
 });
 
 test("a tag and its subtag are flagged as nested; disjoint tags have nothing in common; at most 8 tags can be compared", async ({ page }) => {

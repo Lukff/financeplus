@@ -102,22 +102,22 @@ test("the register links: a tag without subtags opens as itself, a node and its 
   await expect(page.getByRole("heading", { name: "Dentro de Lazer" })).toBeVisible();
   await expect(bar(page, "Lazer")).toBeVisible(); // named after the tag, not "Direto em Lazer"
   await bar(page, "Lazer").click();
-  await expect(page).toHaveURL(/#\/contas\/\d+\?tag=\d+&de=\d{4}-\d{2}-01&ate=\d{4}-\d{2}-\d{2}$/);
-  await expect(page.getByRole("heading", { name: "Extrato de Nubank" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/lancamentos\?tag=\d+&de=\d{4}-\d{2}-01&ate=\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByRole("heading", { name: "Todos os lançamentos" })).toBeVisible();
 
   // Inside a node the register link of the node and of a direct row carry the tag.
   await goTo(page, "Relatórios");
   await bar(page, "Casa").click();
   const link = page.getByRole("link", { name: "Ver lançamentos de Casa" });
-  await expect(link).toHaveAttribute("href", /#\/contas\/\d+\?tag=\d+&de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}$/);
+  await expect(link).toHaveAttribute("href", /#\/lancamentos\?tag=\d+&de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}$/);
   await bar(page, "Direto em Casa").click();
-  await expect(page).toHaveURL(/#\/contas\/\d+\?tag=\d+&de=/);
+  await expect(page).toHaveURL(/#\/lancamentos\?tag=\d+&de=/);
 
   // Sem tags opens the register on the entries without tags.
   await goTo(page, "Relatórios");
   await expect(bar(page, "Sem tags")).toBeVisible();
   await bar(page, "Sem tags").click();
-  await expect(page).toHaveURL(/#\/contas\/\d+\?sem-tags=1&de=/);
+  await expect(page).toHaveURL(/#\/lancamentos\?sem-tags=1&de=/);
 });
 
 test("bars work from the keyboard and the table view shows the same figures", async ({ page }) => {

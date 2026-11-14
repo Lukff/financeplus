@@ -646,6 +646,46 @@ export function createAccountBackend(ledgerId: () => string | null) {
   }
 
   const RegisterService = {
+    /** Every posted transaction across accounts (Go: RegisterService.All). */
+    All: (q: { text: string; dateFrom: string; dateTo: string; tagId: number | null; untagged: boolean; payeeId: number | null; accountId: number | null; limit: number; offset: number }) => {
+      const list = store();
+      const text = foldName(q.text);
+      const wanted = q.tagId ? tags.descendants(q.tagId) : [];
+      const isReal = (id: number) => {
+        const a = byId(list, id);
+        return (a.type === "asset" || a.type === "liability") && a.parentId !== 0 && !a.placeholder;
+      };
+      const isFlow = (id: number) => ["income", "expense"].includes(byId(list, id).type);
+      const rows = txs()
+        .filter((t) =>
+          (!q.dateFrom || t.date >= q.dateFrom) && (!q.dateTo || t.date <= q.dateTo) &&
+          (!text || foldName(t.description).includes(text) || foldName(t.notes).includes(text)) &&
+          (!q.payeeId || t.payeeId === q.payeeId) &&
+          (!q.accountId || t.splits.some((s) => s.accountId === q.accountId)))
+        .map((t) => {
+          const flows = t.splits.filter((s) => isFlow(s.accountId));
+          const counted = q.tagId ? flows.filter((s) => s.tagIds.some((id) => wanted.includes(id))) : q.untagged ? flows.filter((s) => s.tagIds.length === 0) : flows;
+          const real = t.splits.filter((s) => isReal(s.accountId)).sort((x, y) => x.raw - y.raw);
+          const transfer = flows.length === 0;
+          return {
+            keep: (!q.tagId && !q.untagged) || counted.length > 0,
+            entry: {
+              transactionId: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes,
+              payee: payees.ref(t.payeeId), tags: tags.refs([...new Set(counted.flatMap((s) => s.tagIds))]),
+              untagged: flows.some((s) => s.tagIds.length === 0),
+              accountIds: [...new Set(real.map((s) => s.accountId))], accountNames: [...new Set(real.map((s) => byId(list, s.accountId).name))],
+              amount: transfer ? Math.abs(real.find((s) => s.raw > 0)?.raw ?? 0) : -counted.reduce((sum, s) => sum + s.raw, 0),
+              transfer,
+              ...schedules.scheduleRef(t),
+              ...installments.refOf(t),
+            },
+          };
+        })
+        .filter((r) => r.keep)
+        .map((r) => r.entry)
+        .sort((x, y) => y.date.localeCompare(x.date) || (y.time || "").localeCompare(x.time || "") || y.transactionId - x.transactionId);
+      return ok({ entries: rows.slice(q.offset, q.offset + q.limit), total: rows.length, sum: rows.filter((r) => !r.transfer).reduce((s, r) => s + r.amount, 0) });
+    },
     Upcoming: (accountId: number) => {
       const account = byId(store(), accountId);
       return ok(

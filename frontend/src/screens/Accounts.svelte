@@ -2,6 +2,8 @@
   import Eye from "@lucide/svelte/icons/eye";
   import Popover from "$lib/components/Popover.svelte";
   import PageHead from "$lib/components/PageHead.svelte";
+  import List from "@lucide/svelte/icons/list";
+  import { allEntriesPath } from "$lib/allEntries";
   import Download from "@lucide/svelte/icons/download";
   import Plus from "@lucide/svelte/icons/plus";
   import Wallet from "@lucide/svelte/icons/wallet";
@@ -121,6 +123,9 @@
         <Switch label={m.accounts_show_hidden()} bind:checked={showHidden} />
         <Switch label={m.accounts_advanced()} bind:checked={advanced} />
       </Popover>
+      {#if hasAccounts}
+        <Button variant="secondary" icon={List} onclick={() => router.go(allEntriesPath())}>{m.entries_open()}</Button>
+      {/if}
       <Button variant="secondary" icon={Download} shortcut="I" onclick={() => router.go(importPath())}>{m.imp_action()}</Button>
     {/snippet}
     {#snippet primary()}

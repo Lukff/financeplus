@@ -19,7 +19,7 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
-  import { registerPath } from "$lib/register";
+  import { allEntriesPath, singleAccount } from "$lib/allEntries";
   import { linkIds, withCompare } from "$lib/reportCompare";
   import { reportsPath, toServiceFilter, type ReportFilterState } from "$lib/reportFilter";
   import {
@@ -229,13 +229,9 @@
     router.replace(pathFor({ months: Number(event.currentTarget.value) as SpendingMonths }));
   }
 
-  // The register shows one account at a time: the one picked in the filter, or the first open
-  // real account. The tag and the period travel in the link.
-  const registerAccount = $derived(
-    filter.accountIds[0] ?? accountState.list.find((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder && !a.closed)?.id,
-  );
-  function registerHref(link: { tagId?: number; untagged?: boolean }): string | null {
-    return registerAccount ? `#${registerPath(registerAccount, { ...link, from: filter.from, to: filter.to })}` : null;
+  // The all-accounts list, so its total matches the report: the tag, the period and a single picked account travel.
+  function registerHref(link: { tagId?: number; untagged?: boolean }): string {
+    return `#${allEntriesPath({ ...link, accountId: singleAccount(filter.accountIds), from: filter.from, to: filter.to })}`;
   }
 
   function pick(key: string) {

@@ -35,6 +35,8 @@
   import Reports from "./screens/Reports.svelte";
   import InstallmentPlanDialog from "./screens/InstallmentPlanDialog.svelte";
   import Organizar from "./screens/Organizar.svelte";
+  import AllEntries from "./screens/AllEntries.svelte";
+  import { allEntriesLinkFromPath } from "$lib/allEntries";
   import Planejar from "./screens/Planejar.svelte";
   import Statements from "./screens/Statements.svelte";
   import Settings from "./screens/Settings.svelte";
@@ -231,6 +233,8 @@
         <Planejar />
       {:else if route?.id === "organize"}
         <Organizar />
+      {:else if route?.id === "entries"}
+        {#key router.path}<AllEntries initial={allEntriesLinkFromPath(router.path)} />{/key}
       {:else if route?.id === "import"}
         <Import />
       {:else if route?.id === "reports"}

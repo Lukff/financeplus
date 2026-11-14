@@ -237,3 +237,113 @@ func (s *RegisterService) Upcoming(accountID int64) ([]UpcomingEntry, error) {
 	}
 	return out, nil
 }
+
+// AllEntriesQuery selects a page of the all-accounts list. Empty strings and nil pointers do not filter.
+type AllEntriesQuery struct {
+	// Text matches description or notes, ignoring case and accents.
+	Text string `json:"text"`
+	// DateFrom and DateTo are YYYY-MM-DD, inclusive.
+	DateFrom string `json:"dateFrom"`
+	DateTo   string `json:"dateTo"`
+	// TagID keeps transactions with an Income/Expenses split tagged with this tag or any descendant,
+	// counting only those splits; null/0 means no filter.
+	TagID *int64 `json:"tagId"`
+	// Untagged keeps transactions with an untagged Income/Expenses split, counting only those splits.
+	Untagged bool `json:"untagged"`
+	// PayeeID keeps transactions of this payee; null/0 means no filter.
+	PayeeID *int64 `json:"payeeId"`
+	// AccountID keeps transactions touching this account; null/0 means no filter.
+	AccountID *int64 `json:"accountId"`
+	// Limit is 1..500; Offset is the number of rows to skip from the newest.
+	Limit  int `json:"limit"`
+	Offset int `json:"offset"`
+}
+
+// AllEntry is one posted transaction of the all-accounts list.
+type AllEntry struct {
+	TransactionID int64  `json:"transactionId"`
+	Date          string `json:"date"`
+	// Time is HH:MM or empty.
+	Time        string `json:"time"`
+	Description string `json:"description"`
+	Notes       string `json:"notes"`
+	// Payee is null when the transaction has none.
+	Payee *Payee `json:"payee"`
+	// Tags are the distinct tags on the counted Income/Expenses splits, ordered by path.
+	Tags []TagRef `json:"tags"`
+	// Untagged flags an Income/Expenses split without tags.
+	Untagged bool `json:"untagged"`
+	// AccountIDs and AccountNames are the real accounts touched, money out first.
+	AccountIDs   []int64  `json:"accountIds"`
+	AccountNames []string `json:"accountNames"`
+	// Amount is the negated sum of the counted Income/Expenses splits: spending is negative, income
+	// positive. A transfer (Transfer true) carries the absolute amount moved instead.
+	Amount   int64 `json:"amount"`
+	Transfer bool  `json:"transfer"`
+	// InstallmentPlanID, InstallmentNo and InstallmentCount make the line "parcela No de Count" of a
+	// plan (zeros when it is not an installment; No is zero for the plan's discount).
+	InstallmentPlanID int64 `json:"installmentPlanId"`
+	InstallmentNo     int   `json:"installmentNo"`
+	InstallmentCount  int   `json:"installmentCount"`
+	// ScheduleID and ScheduleName name the schedule the transaction belongs to (0 and empty for none).
+	ScheduleID   int64  `json:"scheduleId"`
+	ScheduleName string `json:"scheduleName"`
+}
+
+// AllEntriesPage holds entries newest first, the number matching the filter and Sum, the total of
+// Amount over every matching non-transfer entry (not only this page).
+type AllEntriesPage struct {
+	Entries []AllEntry `json:"entries"`
+	Total   int        `json:"total"`
+	Sum     int64      `json:"sum"`
+}
+
+// All lists the posted transactions across every account, one row per transaction.
+func (s *RegisterService) All(q AllEntriesQuery) (AllEntriesPage, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return AllEntriesPage{}, err
+	}
+	f := db.AllEntriesFilter{Text: q.Text, Untagged: q.Untagged}
+	if q.DateFrom != "" {
+		f.DateFrom = &q.DateFrom
+	}
+	if q.DateTo != "" {
+		f.DateTo = &q.DateTo
+	}
+	if q.TagID != nil && *q.TagID != 0 {
+		f.TagID = q.TagID
+	}
+	if q.PayeeID != nil && *q.PayeeID != 0 {
+		f.PayeeID = q.PayeeID
+	}
+	if q.AccountID != nil && *q.AccountID != 0 {
+		f.AccountID = q.AccountID
+	}
+	page, err := bookkeeping.AllEntries(context.Background(), conn,
+		bookkeeping.AllEntriesQuery{Filter: f, Limit: q.Limit, Offset: q.Offset})
+	if err != nil {
+		return AllEntriesPage{}, err
+	}
+	out := AllEntriesPage{Total: page.Total, Sum: page.Sum, Entries: make([]AllEntry, 0, len(page.Entries))}
+	for _, e := range page.Entries {
+		ae := AllEntry{
+			TransactionID: e.TransactionID, Date: e.Date, Description: e.Description, Notes: e.Notes,
+			Tags: tagRefs(e.Tags), Untagged: e.Untagged, AccountIDs: e.AccountIDs, AccountNames: e.AccountNames,
+			Amount: e.Amount, Transfer: e.Transfer,
+			InstallmentPlanID: e.InstallmentPlanID, InstallmentNo: e.InstallmentNo, InstallmentCount: e.InstallmentCount,
+			ScheduleID: e.ScheduleID, ScheduleName: e.ScheduleName,
+		}
+		if ae.AccountIDs == nil {
+			ae.AccountIDs, ae.AccountNames = []int64{}, []string{}
+		}
+		if e.PayeeID != 0 {
+			ae.Payee = &Payee{ID: e.PayeeID, Name: e.PayeeName}
+		}
+		if e.Time != nil {
+			ae.Time = *e.Time
+		}
+		out.Entries = append(out.Entries, ae)
+	}
+	return out, nil
+}

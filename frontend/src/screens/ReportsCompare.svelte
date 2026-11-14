@@ -9,11 +9,10 @@
   import CardHeader from "$lib/components/CardHeader.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
-  import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
-  import { registerPath } from "$lib/register";
+  import { allEntriesPath, singleAccount } from "$lib/allEntries";
   import {
     canCompare,
     COMPARE_MAX,
@@ -91,11 +90,9 @@
   const isEmpty = $derived(!data || data.count === 0);
   const periodText = $derived(m.reports_spending_period_range({ from: formatDate(filter.from), to: formatDate(filter.to) }));
 
-  const registerAccount = $derived(
-    filter.accountIds[0] ?? accountState.list.find((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder && !a.closed)?.id,
-  );
-  function registerHref(tagId: number): string | null {
-    return registerAccount ? `#${registerPath(registerAccount, { tagId, from: filter.from, to: filter.to })}` : null;
+  // The all-accounts list, so its total matches the report: the tag, the period and a single picked account travel.
+  function registerHref(tagId: number): string {
+    return `#${allEntriesPath({ tagId, accountId: singleAccount(filter.accountIds), from: filter.from, to: filter.to })}`;
   }
   function openTag(selection: ChartSelection) {
     const id = compareIdOfKey(selection.seriesKey ?? selection.key);
