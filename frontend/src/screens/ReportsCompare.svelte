@@ -11,6 +11,7 @@
   import TagPicker from "$lib/components/TagPicker.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { m } from "$lib/paraglide/messages";
   import { allEntriesPath, singleAccount } from "$lib/allEntries";
   import {
@@ -52,6 +53,7 @@
   let latest = 0;
 
   $effect(() => {
+    void ledgerActivity.changes;
     if (!tagState.loaded) return;
     const selection = [...ids];
     const base = toServiceFilter(filter, { tags: false });

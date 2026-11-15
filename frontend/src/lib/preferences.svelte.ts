@@ -1,6 +1,7 @@
 import { PreferenceService } from "$bindings";
 import { errorMessage } from "./errors";
 import { PREF_CONTENT_WIDTH, PREF_LAST_ACCOUNTS, PREF_PAY_FROM, PREF_THEME, planMigration } from "./preferences";
+import { syncStatus } from "./sync.svelte";
 import { toasts } from "./toasts.svelte";
 
 // Legacy per-machine storage keys read once to backfill a ledger that has no value yet; the theme
@@ -92,11 +93,16 @@ class PreferencesState {
   async set(key: string, value: string) {
     if (!this.loaded || this.values[key] === value) return;
     const previous = this.values[key];
+    const generation = this.#generation;
     this.values = { ...this.values, [key]: value };
     try {
       const saved = await PreferenceService.Set(key, value);
+      if (generation !== this.#generation) return; // another ledger opened meanwhile: not its value
       this.values = { ...this.values, [key]: saved };
+      // A preference syncs but writes quietly (no ledger-changed event): refresh "changes to send".
+      void syncStatus.refresh();
     } catch (error) {
+      if (generation !== this.#generation) return;
       const back = { ...this.values };
       if (previous === undefined) delete back[key];
       else back[key] = previous;

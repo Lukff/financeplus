@@ -3,9 +3,9 @@ import type { SyncPassphrase, SyncStatus } from "$bindings";
 
 /**
  * The sync status of the open ledger, mirrored from Go, and whether this computer can remember
- * (and does remember) its frase-senha. It is read, never pushed: on open, after every sync action
- * and every write that refreshes the accounts, on route change and on window focus (the cloud
- * program may have delivered a file meanwhile).
+ * (and does remember) its frase-senha. It is read, never pushed: on open, after every sync action,
+ * after every write (the ledger-changed event, or the preference store for quiet writes), on route
+ * change and on window focus (the cloud program may have delivered a file meanwhile).
  */
 class SyncStatusStore {
   status = $state.raw<SyncStatus | null>(null);

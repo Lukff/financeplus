@@ -86,3 +86,8 @@ func renameInFile(ctx context.Context, path, name string) error {
 	}
 	return db.CloseFile(conn, path)
 }
+
+func removeSidecars(path string) {
+	os.Remove(path + "-wal")
+	os.Remove(path + "-shm")
+}

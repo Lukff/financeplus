@@ -1,3 +1,4 @@
+import { toastsToDrop } from "./toastLimit";
 export type ToastTone = "neutral" | "success" | "error";
 
 export interface ToastOptions {
@@ -24,9 +25,10 @@ class ToastStore {
 
   push(options: ToastOptions): number {
     const toast: Toast = { ...options, id: this.#nextId++, tone: options.tone ?? "neutral" };
-    this.items = [...this.items, toast].slice(-MAX_VISIBLE);
     const timeout = options.timeout ?? (toast.tone === "error" ? 0 : 6000);
     if (timeout > 0) this.#timers.set(toast.id, setTimeout(() => this.dismiss(toast.id), timeout));
+    this.items = [...this.items, toast];
+    for (const id of toastsToDrop(this.items.map((t) => t.id), MAX_VISIBLE, (id) => this.#timers.has(id))) this.dismiss(id);
     return toast.id;
   }
 

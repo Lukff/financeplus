@@ -99,13 +99,16 @@ func (s *Session) passwordOpLocked(ctx context.Context, id string, fn passwordFn
 	if isOpen {
 		conn = s.conn
 	} else {
+		if err := m.ensureFile(id); err != nil {
+			return Entry{}, err
+		}
 		if conn, err = db.Open(ctx, m.ledgerPath(id)); err != nil {
 			return Entry{}, err
 		}
-		defer conn.Close()
 	}
 	var nowLocked bool
-	err = db.Write(ctx, conn, func(tx *sql.Tx) error {
+	// The open password is not ledger data on the screens, and the ledger may not be the open one.
+	err = db.WriteQuietly(ctx, conn, func(tx *sql.Tx) error {
 		hash, locked, err := openPasswordHash(ctx, tx)
 		if err != nil {
 			return err
@@ -116,6 +119,11 @@ func (s *Session) passwordOpLocked(ctx context.Context, id string, fn passwordFn
 		_, nowLocked, err = openPasswordHash(ctx, tx)
 		return err
 	})
+	if !isOpen {
+		if cerr := db.CloseFile(conn, m.ledgerPath(id)); cerr != nil && err == nil {
+			err = cerr
+		}
+	}
 	if err != nil {
 		return Entry{}, err
 	}

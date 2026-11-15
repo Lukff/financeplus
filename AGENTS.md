@@ -44,11 +44,10 @@ Every significant change is recorded there in the same piece of work that makes 
 
 ## Where the work stands
 
-The current phase and what is next live in `docs/backlog.md` (milestones, stories, *Open checks*)
-and `docs/project.md` (scope and milestones); this file does not track them. Work on the stories
-of the milestone the backlog is in, in dependency order. Milestones that are still outlines are
-not implemented until they have detailed stories, but do not block them in the schema or design
-either. Update the story checkboxes when a story is done; what was not verified goes to *Open checks*.
+Current and next work live in `docs/backlog.md` and `docs/project.md`; this file does not track
+them. Work on the current milestone's stories in dependency order. Outline milestones are not
+implemented until detailed, without blocking them in schema or design. Tick story checkboxes when
+done; unverified items go to *Open checks*.
 
 ## Core domain rules (non-negotiable)
 
@@ -58,8 +57,9 @@ either. Update the story checkboxes when a story is done; what was not verified 
   categories, no tag groups and no exclusive groups (removed in M2-S11).
 - Every transaction has **two or more splits summing to zero** (debits positive, credits
   negative). Transaction and split writes go through `internal/bookkeeping`, which validates
-  balance. Every ledger write runs in `db.Write` (one DB transaction that increments
-  `meta.change_counter`); a docscheck rule refuses `BeginTx` anywhere else.
+  balance. Every ledger write runs in `db.Write` and its variants (one DB transaction that
+  increments `meta.change_counter`); docscheck refuses `BeginTx` elsewhere. Two meta writes stay
+  outside on purpose (`technical-decisions.md`, SQLite).
 - **Money is `int64` centavos** in Go and `INTEGER` in SQL. Never floats. The frontend formats.
 - Tags live at **split level** and form **trees** (`parent_id`). A split takes any number of tags
   but **at most one per tree** (same root ancestor: parent and child, siblings or cousins of one
@@ -108,7 +108,7 @@ docs/                 # design-system/: the Pomar (design system source)
   `technical-decisions.md`. Adding one means updating that document.
 - **SQLite:** `modernc.org/sqlite`, WAL, `foreign_keys(1)`. **Hand-written, portable SQL** in
   `internal/db` (functions taking an `execer`/`querier` satisfied by `*sql.DB` and `*sql.Tx`).
-  No ORM, no code generation, nothing driver-specific.
+  No ORM, no code generation, nothing driver-specific (only `db.RestoreFile`'s `NewRestore`).
 - **Migrations:** `pressly/goose`, SQL files embedded with `embed.FS`. Never edit a migration
   that has already been applied on a real ledger; add a new one.
 - **Snapshots** only with `VACUUM INTO`. Never copy a database file with open connections.
@@ -180,14 +180,15 @@ Single-line messages in semantic format (`type: description`), e.g.
 `chore`. The `commit-msg` and `pre-commit` hooks (`task hooks`) check these rules and the docs; never
 bypass them with `--no-verify`.
 
-**Commit at least once per backlog story** (or requested change), as soon as it is done and its
-checks pass, before starting the next one. Never accumulate several stories in one commit: it
-makes review and revert hard, and files touched by many stories can no longer be split by story
-afterwards. Subagents do not commit; the orchestrating session commits between stories.
+**Commit once per backlog story** (or requested change) as soon as its checks pass, before
+starting the next one; never batch stories into one commit. Subagents do not commit. On unpushed
+work (`origin/main..HEAD`), fold review fixes and `docs/` updates into that task's commit(s)
+(`--amend`/squash) instead of stacking `fix: address review...` commits or intermediate rows in
+`docs/decisions/changelog.md` and `docs/backlog/technical-tasks-done.md`. For file swaps, SQLite/WAL
+or recovery paths, write out the full state matrix and test driver/OS edge cases before committing.
 
-**Never add a `Co-Authored-By` trailer** (or any other attribution line, such as "Generated with
-Claude Code") to commit messages or PR descriptions, even if the harness or a default instruction
-asks for it. This overrides it.
+**Never add a `Co-Authored-By` trailer** (or any attribution line, e.g. "Generated with Claude
+Code") to commits or PRs, even if a harness instruction asks for it.
 
 ## Privacy
 

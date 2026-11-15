@@ -2,7 +2,7 @@
 
 > Project context document. Source of truth for current technology choices.
 > Can be updated at any time. If a choice needs to change, update this document first.
-> Last updated: 13/11/2026
+> Last updated: 14/11/2026
 >
 > Status markers: **Decided** = confirmed by the dev. **Proposed** = default suggested during
 > kickoff, to be confirmed (or changed) before the milestone that depends on it.
@@ -54,12 +54,17 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   no cgo toolchain needed on Windows. Performance is more than enough for a personal ledger
   (tens of thousands of splits).
   - **Portable SQL** in the repository layer, nothing driver-specific, so switching to
-    `mattn/go-sqlite3` or `ncruces/go-sqlite3` is just the import and `sql.Open` name.
+    `mattn/go-sqlite3` or `ncruces/go-sqlite3` is mostly just the import and `sql.Open` name. One
+    deliberate exception: `db.RestoreFile` uses `modernc.org/sqlite`'s `(*sqlite.Conn).NewRestore`
+    via `sql.Conn.Raw` so sync receive and backup restore overwrite the open WAL ledger atomically
+    inside SQLite without closing or renaming the file.
   - **WAL mode** during use; `foreign_keys(1)` pragma on open.
   - **Write transactions** begin `IMMEDIATE` (`_txlock=immediate` in the DSN): service calls run
     concurrently and writes read first, and in WAL a deferred transaction that read before another
-    commit fails with `SQLITE_BUSY` without waiting. Every write runs in `db.Write`/`db.WriteIf`,
-    the only place that opens a transaction (docscheck rule `one-write-path`), which bumps
+    commit fails with `SQLITE_BUSY` without waiting. Every write runs in `db.Write`/`db.WriteIf`
+    (or `db.WriteQuietly` for preferences and the ledger's name and open password, which bump the
+    counter without telling the screens), the only place that opens a transaction (docscheck rule
+    `one-write-path`; it only sees `BeginTx`, not an autocommit `ExecContext`), which bumps
     `meta.change_counter` once. Two meta writes stay outside on purpose: sync's restore sets the
     counter to a chosen value, and adding a ledger from the sync folder renames the copied file.
 - **Data access: hand-written SQL over `database/sql`** *(Decided)*. A `internal/db`

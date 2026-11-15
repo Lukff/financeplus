@@ -30,7 +30,6 @@ own unchecked boxes too.
 
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
 - [ ] **Screens reload after writes** in the real window (Go event `financeplus:ledger-changed`; checked on the mock build only).
-- [ ] **Receive that cannot reopen the ledger:** the screens react to the session closing (Go tests only).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.

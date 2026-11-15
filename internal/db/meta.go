@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 )
 
@@ -66,7 +67,10 @@ const MetaOpenPassword = "open_password_hash"
 // connection, without opening the ledger as the active session. ok is false when the key is
 // not set.
 func ReadMetaReadOnly(ctx context.Context, path, key string) (value string, ok bool, err error) {
-	conn, err := sql.Open("sqlite", dsn(path)+"&mode=ro")
+	if _, err := os.Stat(path); err != nil {
+		return "", false, fmt.Errorf("read meta %s: %w", key, err)
+	}
+	conn, err := sql.Open("sqlite", dsnReadOnly(path))
 	if err != nil {
 		return "", false, fmt.Errorf("open %s: %w", path, err)
 	}

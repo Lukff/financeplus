@@ -112,18 +112,29 @@ sync folder; only ciphertext is written there.
    (`sync_schema_too_new`), `not_a_ledger` and integrity issues refuse (`sync_remote_corrupt`), a
    different `ledger_id` refuses (`sync_ledger_mismatch`). An older schema is migrated on the copy,
    then the integrity check runs on it.
-4. Back up the current database (`before-pull`, or `discarded-local` from the choice), close the
-   session, make sure no `-wal`/`-shm` of the old file remains, rename the verified copy over
-   `ledgers/<ledger_id>.db` (same volume), reopen. A failure after the backup puts it back
-   (`sync_replace_failed`); if the file put back cannot be reopened either, the session closes
-   (no ledger open) instead of keeping an entry without a database.
+4. Back up the current database (`before-pull`, or `discarded-local` from the choice) and
+   overwrite the open WAL ledger in place from the verified copy (`db.RestoreFile` calls
+   `modernc.org/sqlite`'s `(*sqlite.Conn).NewRestore` via `sql.Conn.Raw` with the verified copy
+   opened read-only via `file:...?mode=ro`, copying all pages in a single SQLite pager
+   transaction under the session lock; if the copy's SQLite `page_size` differs from the
+   destination's, a temporary copy in `<dataDir>/tmp/` is first vacuumed to the destination's
+   `page_size`). SQLite keeps the open connection in WAL mode, truncates excess pages, and rolls
+   back if any step fails, leaving the open ledger untouched and returning `ledger_replace_failed`
+   without closing the session or renaming database files on disk. (`sync_replace_failed` stays
+   on the send path for failures replacing the file in the sync folder.)
+   Short-lived read-only helpers (`db.Inspect`, `db.ReadMetaReadOnly`, `db.BackupFile`,
+   `db.ReadFileStats`) also open via a `file:` URI with `mode=ro` (no `journal_mode(WAL)`), so
+   they never create a missing file or switch backups (`VACUUM INTO`) to WAL (reading a closed WAL
+   ledger leaves empty `-wal`/`-shm` index files until it is closed with writes); without a file
+   on disk, opening returns `ledger_file_missing`.
 5. Store the copy's hash, the received `change_counter` and `lastSyncAt`. From step 4 on the
    ledger is received: a state that cannot be stored is logged and the receive still succeeds
    (the next status then reads as both changed, where the user chooses).
 
-A file opened only to change its meta (restore, adding from the folder) or to check a copy is
-closed with `db.CloseFile`: the WAL is checkpointed and its sidecars removed only after that and the
-close succeed, so a write still in the WAL is never deleted with them.
+A closed ledger opened only to change its meta (rename, open-password changes, restore, adding
+from the folder) or a copy opened to check it is closed with `db.CloseFile`: the WAL is
+checkpointed and its sidecars removed only after that and the close succeed, so a write still in the
+WAL is never deleted with them.
 
 Any refusal leaves the local ledger and the stored state untouched. The open password hash travels
 inside the database, so a receive may bring a different open password: it is not asked again in the
@@ -208,7 +219,8 @@ into `<dataDir>/tmp/` (inner `ledger_id` equal to the file name's) → move to
 `VACUUM INTO` copies per ledger in `<dataDir>/backups/<ledger_id>/`, never in a sync folder.
 *As built (M2-S5):* `ledgers.Session.Snapshot(kind)` writes `<UTC timestamp with ms>-<kind>.db` and
 keeps the newest 30 of that kind (`SnapshotKeep`); other files, such as a deleted ledger's final
-backup, are never pruned; the import undo uses kind `before-undo`. *M3:*
+backup (`-deleted.db`), are not listed and are never pruned; the import undo uses kind
+`before-undo`. *M3:*
 
 | Kind | Written | Format |
 |---|---|---|
@@ -221,6 +233,6 @@ backup, are never pruned; the import undo uses kind `before-undo`. *M3:*
 
 Retention: the newest **30 per kind**, `.db` and `.fpl.age` of a kind counted together. Restore,
 from Configurações, verifies the backup like a received copy (same `ledger_id`, schema not newer,
-integrity), writes `before-restore`, replaces the file the same way a receive does and sets
-`change_counter` to the previous local value + 1; a `.fpl.age` backup asks for the passphrase. No
-daily backups in M3.
+integrity), writes `before-restore`, replaces the open database in place the same way a receive
+does and sets `change_counter` to the previous local value + 1; a `.fpl.age` backup asks for the
+passphrase. No daily backups in M3.

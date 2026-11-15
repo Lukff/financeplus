@@ -43,6 +43,7 @@
   let openingTarget = $state<AccountView | null>(null);
 
   $effect(() => {
+    void ledgerActivity.changes;
     accountState.refresh().catch((error) => (loadError = errorMessage(error)));
   });
 

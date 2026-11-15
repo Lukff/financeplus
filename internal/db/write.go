@@ -36,6 +36,17 @@ func Write(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) error) erro
 // WriteIf is Write for writes that may turn out to change nothing: changed=false commits nothing
 // and does not bump the counter.
 func WriteIf(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) (changed bool, err error)) error {
+	return write(ctx, conn, fn, true)
+}
+
+// WriteQuietly is Write for a change no screen shows as ledger data (a personal preference such as
+// the theme): it bumps the counter, so sync still sees it, but OnWrite is not called, so the open
+// screens do not reload.
+func WriteQuietly(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) error) error {
+	return write(ctx, conn, func(tx *sql.Tx) (bool, error) { return true, fn(tx) }, false)
+}
+
+func write(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) (changed bool, err error), announce bool) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
@@ -51,19 +62,25 @@ func WriteIf(ctx context.Context, conn TxBeginner, fn func(tx *sql.Tx) (changed 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
-	if fn := afterWrite.Load(); fn != nil {
+	if fn := afterWrite.Load(); announce && fn != nil {
 		(*fn)()
 	}
 	return nil
 }
 
 // CloseFile closes a connection opened on one ledger file and removes its -wal and -shm. The WAL
-// is checkpointed first and the sidecars stay when that or the close fails: a write still in the
-// WAL would be lost with them.
+// is checkpointed first and the sidecars stay when that does not finish or the close fails: a
+// write still in the WAL would be lost with them. A checkpoint blocked by another connection is
+// reported in its result row (busy), not as an error, so the row is read.
 func CloseFile(conn *sql.DB, path string) error {
-	if _, err := conn.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+	var busy, logFrames, done int
+	if err := conn.QueryRow(`PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &done); err != nil {
 		conn.Close()
 		return fmt.Errorf("checkpoint %s: %w", path, err)
+	}
+	if busy != 0 {
+		conn.Close()
+		return fmt.Errorf("checkpoint %s: blocked by another connection", path)
 	}
 	if err := conn.Close(); err != nil {
 		return fmt.Errorf("close %s: %w", path, err)

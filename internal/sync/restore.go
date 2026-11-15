@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"financeplus/internal/db"
+	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
 )
 
@@ -80,8 +81,10 @@ func (s *Syncer) Restore(ctx context.Context, name, passphrase string) (ReceiveR
 		return ReceiveResult{}, ledgers.ErrBackupOtherLedger
 	}
 	_, newPassword, err := migrateAndCheck(ctx, plain)
-	if err != nil {
-		return ReceiveResult{}, ledgers.ErrBackupUnreadable
+	if _, coded := errs.As(err); coded {
+		return ReceiveResult{}, ledgers.ErrBackupUnreadable // the backup itself is bad
+	} else if err != nil {
+		return ReceiveResult{}, err // a local failure (closing the copy), not the backup
 	}
 	local, err := s.session.ChangeCounter(ctx)
 	if err != nil {
@@ -98,7 +101,10 @@ func (s *Syncer) Restore(ctx context.Context, name, passphrase string) (ReceiveR
 	if _, err := s.session.Snapshot(ctx, ledgers.SnapshotBeforeRestore); err != nil {
 		return ReceiveResult{}, err
 	}
-	if err := s.session.ReplaceCurrent(ctx, plain, s.renameFile); err != nil {
+	if s.hooks.beforeReplace != nil {
+		s.hooks.beforeReplace(plain)
+	}
+	if err := s.session.ReplaceCurrent(ctx, plain); err != nil {
 		return ReceiveResult{}, err
 	}
 	return res, nil

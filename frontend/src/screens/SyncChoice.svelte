@@ -49,9 +49,9 @@
         await SyncService.KeepMine(passphrase, info.remoteHash);
         toasts.push({ title: m.sync_choice_kept_toast(), tone: "success", timeout: 10000 });
       } else {
-        const result = await SyncService.UseFolder(passphrase, info.remoteHash);
+        const result = await SyncService.UseFolder(passphrase, info!.remoteHash);
         toasts.push({ title: m.sync_choice_used_toast(), tone: "success", timeout: 10000 });
-        if (result.passwordChanged) toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
+        if (result?.passwordChanged) toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
       }
       passphrase = "";
       backToSync(); // leave first: a reload below remounts the screens and this one must be gone

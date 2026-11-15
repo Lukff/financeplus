@@ -109,3 +109,18 @@ func TestOnWriteRunsAfterACommitOnly(t *testing.T) {
 		t.Fatalf("calls = %d, want 1 (only the committed write)", calls)
 	}
 }
+
+func TestWriteQuietlyBumpsWithoutTellingTheScreens(t *testing.T) {
+	ctx := context.Background()
+	conn, _ := newLedger(t)
+	before := counter(t, conn)
+	calls := 0
+	OnWrite(func() { calls++ })
+	t.Cleanup(func() { OnWrite(nil) })
+	if err := WriteQuietly(ctx, conn, func(tx *sql.Tx) error { return SetMeta(ctx, tx, MetaDisplayName, "Q") }); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 0 || counter(t, conn) != before+1 {
+		t.Fatalf("calls = %d, counter = %d (before %d)", calls, counter(t, conn), before)
+	}
+}

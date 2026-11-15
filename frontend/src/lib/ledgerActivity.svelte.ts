@@ -1,5 +1,6 @@
 import { Events } from "@wailsio/runtime";
 import { logFailure } from "./logFailure";
+import { settler } from "./settle";
 
 /** Emitted by the Go shell after every committed write (`db.OnWrite`). */
 const LEDGER_CHANGED_EVENT = "financeplus:ledger-changed";
@@ -16,16 +17,10 @@ class LedgerActivity {
 
 export const ledgerActivity = new LedgerActivity();
 
-// A burst of writes (a loop of calls) becomes one change: screens reload once, after it.
-let pending = false;
-const bump = () => {
-  if (pending) return;
-  pending = true;
-  setTimeout(() => {
-    pending = false;
-    ledgerActivity.changes++;
-  }, 0);
-};
+// Writes close together (a save and the preference it remembers, a loop of calls) become one
+// change: screens reload once, 75 ms after the last of them and at most 500 ms after the first. Go
+// emits each event on its own, so merging within one task would not be enough.
+const bump = settler(() => ledgerActivity.changes++, 75, 500);
 if (__MOCK_BINDINGS__) window.addEventListener(MOCK_LEDGER_CHANGED_EVENT, bump);
 else Events.On(LEDGER_CHANGED_EVENT, bump);
 

@@ -148,7 +148,7 @@ func Inspect(ctx context.Context, path string) (LedgerInfo, error) {
 	if _, err := os.Stat(path); err != nil {
 		return LedgerInfo{}, fmt.Errorf("inspect %s: %w", path, err)
 	}
-	conn, err := sql.Open("sqlite", dsn(path)+"&mode=ro")
+	conn, err := sql.Open("sqlite", dsnReadOnly(path))
 	if err != nil {
 		return LedgerInfo{}, fmt.Errorf("open %s: %w", path, err)
 	}
@@ -180,6 +180,13 @@ func Inspect(ctx context.Context, path string) (LedgerInfo, error) {
 // before another one committed cannot take the write lock and fails without waiting.
 func dsn(path string) string {
 	return path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
+}
+
+// dsnReadOnly builds a URI connection string that opens path strictly read-only, so SQLite never
+// creates a missing file or switches a backup's journal mode to WAL.
+func dsnReadOnly(path string) string {
+	r := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
+	return "file:" + r.Replace(filepath.ToSlash(path)) + "?mode=ro&_pragma=busy_timeout(5000)"
 }
 
 func newProvider(conn *sql.DB) (*goose.Provider, error) {

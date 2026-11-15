@@ -159,6 +159,30 @@ export function visibleRange(scrollTop: number, viewport: number, rowHeight: num
   return { start: Math.min(end, Math.max(0, first - overscan)), end };
 }
 
+/** Fetches several pages at once and returns them by page number with the total of the last answer. */
+export async function fetchPages<T>(
+  pages: number[],
+  fetch: (page: number) => Promise<{ entries: T[] | null; total: number }>,
+): Promise<{ pages: Map<number, T[]>; total: number }> {
+  const results = await Promise.all(pages.map(fetch));
+  return { pages: new Map(pages.map((page, i) => [page, results[i].entries ?? []])), total: results.at(-1)?.total ?? 0 };
+}
+
+/**
+ * The pages after a keep-place reload: the fresh pages win, pages loaded while it ran stay, and
+ * stale pages still in view stay on screen until refetched (`refetch`), so nothing blanks.
+ */
+export function mergeReload<T>(
+  old: Map<number, T[]>,
+  fresh: Map<number, T[]>,
+  loadedSince: Set<number>,
+  inView: number[],
+): { pages: Map<number, T[]>; refetch: number[] } {
+  const keep = (p: number) => !fresh.has(p) && (loadedSince.has(p) || inView.includes(p));
+  const refetch = inView.filter((p) => !fresh.has(p) && !loadedSince.has(p) && old.has(p));
+  return { pages: new Map([...[...old].filter(([p]) => keep(p)), ...fresh]), refetch };
+}
+
 /** Indexes of the pages that cover rows [start, end). */
 export function pagesFor(start: number, end: number, pageSize: number): number[] {
   if (end <= start) return [];

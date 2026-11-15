@@ -180,7 +180,8 @@ func SetPreference(ctx context.Context, conn interface {
 	if err == nil && current == next {
 		return next, nil
 	}
-	err = inTx(ctx, conn, func(tx *sql.Tx) error {
+	// A preference is not ledger data on screen: it syncs, but the open screens do not reload.
+	err = db.WriteQuietly(ctx, conn, func(tx *sql.Tx) error {
 		return db.SetMeta(ctx, tx, metaKey, next)
 	})
 	if err != nil {

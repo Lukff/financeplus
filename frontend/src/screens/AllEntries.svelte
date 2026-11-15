@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ledgerActivity } from "$lib/ledgerActivity.svelte";
+  import { logFailure } from "$lib/logFailure";
   import { shortcuts } from "$lib/shortcuts.svelte";
   import { amountQuery } from "$lib/search";
   import { untrack } from "svelte";
@@ -116,6 +117,11 @@
   $effect(() => {
     void [debouncedText, dateFrom, dateTo, tagIds, onlyUntagged, payeeFilter, accountFilter, ledgerActivity.changes];
     untrack(() => load(false));
+  });
+  $effect(() => {
+    void ledgerActivity.changes;
+    accountState.refresh().catch(logFailure);
+    tagState.refresh().catch(logFailure);
   });
 
   const filtered = $derived(!!dateFrom || !!dateTo || !!debouncedText || tagIds.length > 0 || onlyUntagged || !!payeeFilter || !!initialPayee || accountFilter !== 0);

@@ -38,6 +38,7 @@
   } from "$lib/cashFlow";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { m } from "$lib/paraglide/messages";
   import type { ReportFilterState } from "$lib/reportFilter";
   import { router } from "$lib/router.svelte";
@@ -58,6 +59,7 @@
   let request = 0;
 
   $effect(() => {
+    void ledgerActivity.changes;
     const wanted = { from: "", to: "", tagIds: [], accountIds: [...accountIds], includeUntagged: false };
     const months = horizon;
     const chosen = payersList(payers);

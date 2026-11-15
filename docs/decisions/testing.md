@@ -78,7 +78,7 @@
   `internal/db/write.go` calls `BeginTx` (`one-write-path`); a source file (tests and E2E aside) has at
   most 800 lines, and the few already above it are listed with their size and may only shrink
   (`file-size`); every `errs.New` code under `internal/` and `services/` has a text in
-  `frontend/src/lib/errors.ts` (`error-codes`); code comments carry no story or task IDs (`M*-S*`, `UX*-S*`, `T*`, `story-id` rule). Migration hashes
+  `frontend/src/lib/errors.ts` (`error-codes`; only literal `errs.New("…")` calls are seen); code comments carry no story or task IDs (`M*-S*`, `UX*-S*`, `T*`, `story-id` rule). Migration hashes
   were left out on purpose (13/11/2026).
 - **Git hooks** in `.githooks/` (LF through `.gitattributes`), enabled once per clone with
   `task hooks` (`core.hooksPath`): `commit-msg` refuses a message that is not one

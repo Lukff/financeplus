@@ -1,3 +1,4 @@
+import { unchanged } from "./unchanged";
 // One set belongs to one tab; custom ranges are never stored (periodSaved = false); net worth
 // ignores tags. Names are 1-60 chars and unique per tab ignoring case and accents. At most one
 // default per tab; updates overwrite tags, accounts, and period.
@@ -155,12 +156,13 @@ export function createReportSetBackend(deps: Deps) {
       if (!set.isDefault) {
         for (const s of list) if (s.tab === set.tab) s.isDefault = false;
         set.isDefault = true;
-      }
+      } else unchanged();
       return ok(undefined);
     },
 
     ClearDefault: (id: number) => {
       const set = find(store(), id);
+      if (!set.isDefault) unchanged();
       set.isDefault = false;
       return ok(undefined);
     },

@@ -1,3 +1,4 @@
+import { unchanged } from "./unchanged";
 import { detect, type Txn } from "../lib/detect";
 import { adjustDate } from "../lib/businessday";
 import { addDaysIso, between, ruleError, type Rule } from "../lib/recurrence";
@@ -246,6 +247,7 @@ export function createScheduleBackend(d: ScheduleDeps) {
       const h = horizon(today);
       const due = list().filter((s) => !s.paused && s.generatedThrough < h);
       due.forEach((s) => generate(s, today));
+      if (due.length === 0) unchanged();
       return ok(due.length);
     },
 

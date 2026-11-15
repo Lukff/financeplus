@@ -32,8 +32,10 @@ var (
 	ErrNameTooLong          = errs.New("ledger_name_too_long")
 	ErrNameTaken            = errs.New("ledger_name_taken")
 	ErrConfirmationMismatch = errs.New("confirmation_mismatch")
-	ErrInUse                = errs.New("ledger_in_use")
-	ErrNoLedgerOpen         = errs.New("no_ledger_open")
+	ErrInUse        = errs.New("ledger_in_use")
+	ErrNoLedgerOpen = errs.New("no_ledger_open")
+	// ErrFileMissing: the ledger's database file is missing.
+	ErrFileMissing = errs.New("ledger_file_missing")
 )
 
 type Entry struct {
@@ -100,6 +102,25 @@ func (m *Manager) registryPath() string { return filepath.Join(m.dataDir, "ledge
 func (m *Manager) ledgersDir() string   { return filepath.Join(m.dataDir, "ledgers") }
 func (m *Manager) ledgerPath(id string) string {
 	return filepath.Join(m.ledgersDir(), id+".db")
+}
+
+// hasFile reports whether the ledger's database file exists on disk.
+func (m *Manager) hasFile(id string) bool {
+	_, err := os.Stat(m.ledgerPath(id))
+	return err == nil
+}
+
+// ensureFile makes sure the ledger's file exists before anything opens it, since opening a missing
+// SQLite file creates an empty one.
+func (m *Manager) ensureFile(id string) error {
+	_, err := os.Stat(m.ledgerPath(id))
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return ErrFileMissing.With("id", id)
+	}
+	return err
 }
 func (m *Manager) backupDir(id string) string { return filepath.Join(m.dataDir, "backups", id) }
 
@@ -176,6 +197,9 @@ func (m *Manager) open(ctx context.Context, id, password string) (*sql.DB, Entry
 	if i < 0 {
 		return nil, Entry{}, ErrNotFound.With("id", id)
 	}
+	if err := m.ensureFile(id); err != nil {
+		return nil, Entry{}, err
+	}
 	if err := m.backupBeforeMigration(ctx, id); err != nil {
 		return nil, Entry{}, err
 	}
@@ -229,15 +253,26 @@ func (m *Manager) rename(ctx context.Context, id, name string, conn *sql.DB) (En
 	if nameTaken(entries, name, id) {
 		return Entry{}, ErrNameTaken.With("name", name)
 	}
+	var closedConn *sql.DB
 	if conn == nil {
+		if err := m.ensureFile(id); err != nil {
+			return Entry{}, err
+		}
 		if conn, err = db.Open(ctx, m.ledgerPath(id)); err != nil {
 			return Entry{}, err
 		}
-		defer conn.Close()
+		closedConn = conn
 	}
-	err = db.Write(ctx, conn, func(tx *sql.Tx) error {
+	// The name is not ledger data on the screens (the picker reloads its own list), and the ledger
+	// may not be the open one: it syncs, but no screen reloads.
+	err = db.WriteQuietly(ctx, conn, func(tx *sql.Tx) error {
 		return db.SetMeta(ctx, tx, db.MetaDisplayName, name)
 	})
+	if closedConn != nil {
+		if cerr := db.CloseFile(closedConn, m.ledgerPath(id)); cerr != nil && err == nil {
+			err = cerr
+		}
+	}
 	if err != nil {
 		return Entry{}, err
 	}
@@ -263,6 +298,9 @@ func (m *Manager) delete(ctx context.Context, id, confirmName string) error {
 	}
 	if confirmName != entries[i].Name {
 		return ErrConfirmationMismatch.With("name", entries[i].Name)
+	}
+	if err := m.ensureFile(id); err != nil {
+		return err
 	}
 
 	conn, err := db.Open(ctx, m.ledgerPath(id))
@@ -304,7 +342,7 @@ func (m *Manager) load(ctx context.Context) ([]Entry, error) {
 	}
 	kept := rf.Ledgers[:0]
 	for _, e := range rf.Ledgers {
-		if _, err := os.Stat(m.ledgerPath(e.ID)); err == nil {
+		if m.hasFile(e.ID) { // never moves files: a swap may be running
 			kept = append(kept, e)
 		} else {
 			slog.Warn("ledger file missing, dropping from registry", "ledger_id", e.ID)

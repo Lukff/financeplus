@@ -17,6 +17,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL } from "$lib/format";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { m } from "$lib/paraglide/messages";
   import { isBroken, moveTarget, reorder } from "$lib/rules";
   import { findTag } from "$lib/tags";
@@ -57,6 +58,7 @@
   }
 
   $effect(() => {
+    void ledgerActivity.changes;
     load();
     accountState.refresh().catch(logFailure);
     tagState.refresh().catch(logFailure);

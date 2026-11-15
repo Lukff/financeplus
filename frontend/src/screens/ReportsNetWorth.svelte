@@ -14,6 +14,7 @@
   import { columnsTable } from "$lib/charts/tables";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatMonthShort } from "$lib/format";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { currentValueLabel, isEmptySeries, netWorthServiceFilter, netWorthVariations, type NetWorthPoint, type Variation } from "$lib/netWorth";
   import { m } from "$lib/paraglide/messages";
   import type { ReportFilterState } from "$lib/reportFilter";
@@ -37,6 +38,7 @@
   let request = 0;
 
   $effect(() => {
+    void ledgerActivity.changes;
     const wanted = serviceFilter;
     const mine = ++request;
     loading = true;

@@ -89,18 +89,17 @@ type Syncer struct {
 	now     func() time.Time
 	// workFactor overrides the age scrypt work factor when positive (tests lower it).
 	workFactor int
-	// renameFile swaps the received ledger in (os.Rename; tests inject faults).
-	renameFile func(oldpath, newpath string) error
 	hooks      struct {
-		afterPartial func() error // after the .partial is written, before the final check
-		beforeRename func()       // right before the folder file is checked and replaced
-		beforeState  func() error // a receive, after the swap, before the sync state is stored
+		afterPartial  func() error     // after the .partial is written, before the final check
+		beforeRename  func()           // right before the folder file is checked and replaced
+		beforeReplace func(src string) // right before ReplaceCurrent runs
+		beforeState   func() error     // a receive, after the replace, before the sync state is stored
 	}
 }
 
 // New returns a syncer over the session. It keeps no database handle and no passphrase.
 func New(session *ledgers.Session) *Syncer {
-	return &Syncer{session: session, vault: config.Keyring{}, now: time.Now, renameFile: os.Rename}
+	return &Syncer{session: session, vault: config.Keyring{}, now: time.Now}
 }
 
 func (s *Syncer) manager() *ledgers.Manager { return s.session.Manager() }

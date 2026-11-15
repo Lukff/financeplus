@@ -38,7 +38,7 @@
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { asState, nextCleared, toggleNeedsConfirmation } from "$lib/reconcile";
   import { importPath } from "$lib/importing";
-  import { entryToForm, pagesFor, visibleRange, type AccountRef } from "$lib/register";
+  import { entryToForm, fetchPages, mergeReload, pagesFor, visibleRange, type AccountRef } from "$lib/register";
   import { amountToneClass, amountView, balanceKind } from "$lib/liability";
   import { allSelected, clampIndex, clickSelection, emptySelection, modsOf, selectAll, sumKnown, toggled, type SelectionState } from "$lib/selection";
   import { router } from "$lib/router.svelte";
@@ -113,12 +113,8 @@
     const id = scheduleFilter;
     if (id === null) return;
     let live = true;
-    ScheduleService.List().then((l) => {
-      if (live) scheduleFilterName = (l ?? []).find((s) => s.id === id)?.name ?? "";
-    }, logFailure);
-    return () => {
-      live = false;
-    };
+    ScheduleService.List().then((l) => live && (scheduleFilterName = (l ?? []).find((s) => s.id === id)?.name ?? ""), logFailure);
+    return () => void (live = false);
   });
   let upcoming = $state<UpcomingEntry[]>([]);
   /** Whether the forecasts group is open; null keeps a long one collapsed until the user toggles. */
@@ -138,13 +134,10 @@
   $effect(() => {
     const wanted = untrack(() => payeeFilter);
     if (!wanted || wanted.name) return;
-    PayeeService.List().then(
-      (all) => {
-        const hit = (all ?? []).find((p) => p.id === wanted.id);
-        if (hit && payeeFilter?.id === wanted.id) payeeFilter = { id: hit.id, name: hit.name };
-      },
-      logFailure,
-    );
+    PayeeService.List().then((all) => {
+      const hit = (all ?? []).find((p) => p.id === wanted.id);
+      if (hit && payeeFilter?.id === wanted.id) payeeFilter = { id: hit.id, name: hit.name };
+    }, logFailure);
   });
 
   $effect(() => {
@@ -170,7 +163,8 @@
   let loadedOnce = $state(false);
   let loadError = $state("");
   let generation = 0;
-  const inflight = new Set<number>();
+  const inflight = new Map<number, number>();
+  let loadedSince = new Set<number>(); // pages loaded since the last reload began (kept if the user scrolls meanwhile)
 
   let scroller = $state<HTMLElement>();
   let scrollTop = $state(0);
@@ -200,19 +194,20 @@
   }
 
   async function loadPage(page: number, gen: number) {
-    if (inflight.has(page)) return;
-    inflight.add(page);
+    if (inflight.get(page) === gen) return;
+    inflight.set(page, gen); // by generation: an older answer finishing late must not clear it
     try {
       const result = await RegisterService.List(queryFor(PAGE, page * PAGE));
       if (gen !== generation) return; // the filters changed meanwhile
       pages = new Map(pages).set(page, result.entries ?? []);
+      loadedSince.add(page);
       total = result.total;
       loadedOnce = true;
       loadError = "";
     } catch (error) {
       if (gen === generation) loadError = errorMessage(error);
     } finally {
-      inflight.delete(page);
+      if (inflight.get(page) === gen) inflight.delete(page);
     }
   }
 
@@ -222,20 +217,32 @@
     }
   }
 
-  async function reload(resetScroll: boolean) {
-    generation++;
+  // A filter change (or the first load) starts from the top, empty; after a write the rows stay until fresh ones arrive.
+  async function reload(resetScroll: boolean): Promise<boolean> {
+    const gen = ++generation;
     inflight.clear();
-    pages = new Map();
-    if (resetScroll && scroller) {
-      scroller.scrollTop = 0;
-      scrollTop = 0;
+    loadedSince = new Set();
+    if (resetScroll || !loadedOnce) {
+      pages = new Map();
+      if (scroller) scroller.scrollTop = scrollTop = 0;
+      await loadPage(0, gen);
+    } else {
+      const wanted = pagesFor(range.start, range.end, PAGE);
+      try {
+        const fresh = await fetchPages(wanted.length ? wanted : [0], (p) => RegisterService.List(queryFor(PAGE, p * PAGE)));
+        if (gen !== generation) return false;
+        const merged = mergeReload(pages, fresh.pages, loadedSince, pagesFor(range.start, range.end, PAGE));
+        [pages, total, loadError] = [merged.pages, fresh.total, ""];
+        merged.refetch.forEach((p) => loadPage(p, gen));
+      } catch (error) {
+        if (gen === generation) loadError = errorMessage(error);
+      }
     }
-    await loadPage(Math.floor(scrollTop / ROW / PAGE), generation);
-    ensure();
+    if (gen === generation) ensure();
+    return gen === generation;
   }
 
-  let lastKey = "";
-  let lastSaved = -1;
+  let lastKey = "", lastSaved = -1;
 
   // Reload on any filter change (back to the top) and after an entry was saved (keep the place).
   $effect(() => {
@@ -248,18 +255,13 @@
       lastSaved = saved;
       accountState.refresh().catch(logFailure);
       const forAccount = accountId;
-      RegisterService.Upcoming(forAccount).then(
-        (rows) => {
-          if (forAccount === accountId) upcoming = rows ?? [];
-        },
-        () => {
-          if (forAccount === accountId) upcoming = [];
-        },
-      );
+      RegisterService.Upcoming(forAccount)
+        .then((rows) => rows ?? [], () => [])
+        .then((rows) => forAccount === accountId && (upcoming = rows));
       if (keyChanged) selection = emptySelection;
-      reload(keyChanged).then(() => {
-        if (!keyChanged) pruneSelection();
-        else if (pendingFocus) selectLinked();
+      reload(keyChanged).then((current) => {
+        if (current && pendingFocus) selectLinked();
+        else if (current && !keyChanged) pruneSelection();
       });
     });
   });
@@ -574,10 +576,9 @@
       toasts.push({ title: errorMessage(error), tone: "error" });
       return false;
     }
-    if (reconcileFilter !== "") {
-      return true;
-    }
-    // Patch the loaded line in place: no reload, so the list does not flash or lose its place.
+    // With a reconcile filter the line may leave the list: the reload that follows the write handles
+    // it. Otherwise patch the line now, so the mark shows before that reload arrives.
+    if (reconcileFilter !== "") return true;
     const next = new Map(pages);
     for (const [key, rows] of next) {
       const at = rows.findIndex((e) => e.transactionId === entry.transactionId);

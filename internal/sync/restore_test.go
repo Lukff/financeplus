@@ -301,28 +301,28 @@ func TestRestoreRefusals(t *testing.T) {
 }
 
 func TestFailureDuringARestorePutsTheFileBack(t *testing.T) {
-	for _, failOn := range []int{1, 2} {
-		m, folder := setup(t)
-		m.rename("Ana antes")
-		good := m.snapshot(ledgers.SnapshotBeforeUndo)
-		m.rename("Ana depois")
-		counter := m.counter()
-		calls := 0
-		m.syncer.renameFile = func(a, b string) error {
-			calls++
-			if calls == failOn {
-				return errBoom
-			}
-			return os.Rename(a, b)
-		}
-		_, err := m.restore(good, "")
-		if !errors.Is(err, ledgers.ErrReplaceFailed) {
-			t.Fatalf("failOn %d: err = %v", failOn, err)
-		}
-		if m.displayName() != "Ana depois" || m.counter() != counter {
-			t.Errorf("failOn %d: the ledger changed", failOn)
-		}
-		m.write() // the session still works
-		assertSound(t, []*machine{m}, folder)
+	m, folder := setup(t)
+	m.rename("Ana antes")
+	good := m.snapshot(ledgers.SnapshotBeforeUndo)
+	m.rename("Ana depois")
+	counter := m.counter()
+	m.syncer.hooks.beforeReplace = func(src string) {
+		_ = os.WriteFile(src, nil, 0o600)
 	}
+	_, err := m.restore(good, "")
+	if !errors.Is(err, ledgers.ErrReplaceFailed) {
+		t.Fatalf("err = %v, want ErrReplaceFailed", err)
+	}
+	if m.displayName() != "Ana depois" || m.counter() != counter {
+		t.Errorf("the ledger changed")
+	}
+	m.syncer.hooks.beforeReplace = nil
+	if _, err := m.restore(good, ""); err != nil {
+		t.Fatalf("retry restore: %v", err)
+	}
+	if m.displayName() != "Ana antes" {
+		t.Errorf("after retry: displayName = %q, want Ana antes", m.displayName())
+	}
+	m.write() // the session still works
+	assertSound(t, []*machine{m}, folder)
 }

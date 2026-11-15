@@ -106,7 +106,6 @@
       loadError = "";
       const here = new Set(rows.map((e) => e.transactionId));
       if ([...selection.ids].some((id) => !here.has(id))) selection = { ...selection, ids: new Set([...selection.ids].filter((id) => here.has(id))) };
-      reviewState.refresh().catch(logFailure);
     } catch (error) {
       if (token === loadToken) loadError = errorMessage(error);
     } finally {
@@ -188,8 +187,7 @@
       const gone = new Set(done.map((e) => e.transactionId));
       selection = { ...selection, ids: new Set([...selection.ids].filter((id) => !gone.has(id))) };
       await tagState.refresh().catch(logFailure);
-      offerRule(done, tagIds);
-      await load(Math.max(PAGE_SIZE, entries.length));
+      offerRule(done, tagIds); // the list reloads on the write itself (ledgerActivity)
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
     } finally {
@@ -501,7 +499,7 @@
 </Dialog>
 
 <!-- A new rule changes the live suggestions of the rows (rules come first), so the list is read again. It tags nothing by itself. -->
-<RuleDialog bind:open={ruleOpen} initial={ruleInitial} onsaved={() => load(Math.max(PAGE_SIZE, entries.length))} />
+<RuleDialog bind:open={ruleOpen} initial={ruleInitial} />
 
 <style>
   .review {

@@ -18,7 +18,7 @@ func BackupFile(ctx context.Context, path, dest string) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
 		return fmt.Errorf("create backup dir: %w", err)
 	}
-	conn, err := sql.Open("sqlite", dsn(path)+"&mode=ro")
+	conn, err := sql.Open("sqlite", dsnReadOnly(path))
 	if err != nil {
 		return fmt.Errorf("open %s: %w", path, err)
 	}
@@ -37,7 +37,7 @@ type FileStats struct {
 
 // ReadFileStats opens path read-only without migrating it.
 func ReadFileStats(ctx context.Context, path string) (FileStats, error) {
-	conn, err := sql.Open("sqlite", dsn(path)+"&mode=ro")
+	conn, err := sql.Open("sqlite", dsnReadOnly(path))
 	if err != nil {
 		return FileStats{}, fmt.Errorf("open %s: %w", path, err)
 	}

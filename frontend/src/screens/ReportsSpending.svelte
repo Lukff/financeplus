@@ -18,6 +18,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { m } from "$lib/paraglide/messages";
   import { allEntriesPath, singleAccount } from "$lib/allEntries";
   import { linkIds, withCompare } from "$lib/reportCompare";
@@ -78,6 +79,7 @@
   let latest = 0;
 
   $effect(() => {
+    void ledgerActivity.changes;
     if (!tagState.loaded) return;
     const base = { ...toServiceFilter(filter), tagIds: onlyRoots.length ? [...onlyRoots] : [...filter.tagIds] };
     const window = { ...base, from: range.from, to: range.to };
@@ -105,7 +107,7 @@
   let limits = $state.raw<Map<number, TagLimit>>(new Map());
   let limitsLoad = $state(0);
   $effect(() => {
-    void limitsLoad;
+    void [limitsLoad, ledgerActivity.changes];
     const asked = showLimits ? month : null;
     const accounts = [...filter.accountIds]; // read here so a change of the account filter reloads
     if (!asked) {
@@ -122,7 +124,7 @@
   const lineTag = $derived(view.limits ? limitTagOf(node, onlyRoots, filter.tagIds) : null);
   let monthLimits = $state.raw<MonthLimit[]>([]);
   $effect(() => {
-    void limitsLoad;
+    void [limitsLoad, ledgerActivity.changes];
     const tag = lineTag;
     const accounts = [...filter.accountIds];
     const first = range.from.slice(0, 7);
@@ -142,7 +144,7 @@
   // button that narrows the report to those accounts (where it then applies).
   let defaults = $state.raw<BudgetRow[]>([]);
   $effect(() => {
-    void limitsLoad;
+    void [limitsLoad, ledgerActivity.changes];
     if (!view.limits) return;
     BudgetService.ListDefaults().then(
       (rows) => (defaults = (rows ?? []) as BudgetRow[]),

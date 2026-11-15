@@ -26,6 +26,7 @@
   } from "$lib/budgets";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatMonthShort } from "$lib/format";
+  import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { todayISO } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { router } from "$lib/router.svelte";
@@ -78,10 +79,11 @@
   }
 
   $effect(() => {
-    void month;
+    void [month, ledgerActivity.changes];
     load();
   });
   $effect(() => {
+    void ledgerActivity.changes;
     tagState.refresh().catch(logFailure);
     accountState.refresh().catch(logFailure);
   });

@@ -147,7 +147,10 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, 
 	if _, err := s.session.Snapshot(ctx, o.snapshotKind); err != nil {
 		return ReceiveResult{}, err
 	}
-	if err := s.session.ReplaceCurrent(ctx, plainPath, s.renameFile); err != nil {
+	if s.hooks.beforeReplace != nil {
+		s.hooks.beforeReplace(plainPath)
+	}
+	if err := s.session.ReplaceCurrent(ctx, plainPath); err != nil {
 		return ReceiveResult{}, err
 	}
 
@@ -260,12 +263,19 @@ func verifyReceived(ctx context.Context, path, ledgerID string) (int64, string, 
 
 // migrateAndCheck opens a copy (migrating an older schema, on the copy only), runs the integrity
 // check and returns its change counter and open password hash. Anything wrong is sync_remote_corrupt.
-func migrateAndCheck(ctx context.Context, path string) (int64, string, error) {
+// The copy is closed with its WAL checkpointed: the swap renames only the main file, so a
+// migration left in the WAL would be lost.
+func migrateAndCheck(ctx context.Context, path string) (counter int64, password string, err error) {
 	conn, err := db.Open(ctx, path)
 	if err != nil {
 		return 0, "", ErrRemoteCorrupt
 	}
-	defer db.CloseFile(conn, path)
+	defer func() {
+		if cerr := db.CloseFile(conn, path); cerr != nil && err == nil {
+			// A local failure, not a bad file in the folder: reported as an internal error.
+			counter, password, err = 0, "", fmt.Errorf("close the received copy: %w", cerr)
+		}
+	}()
 	issues, err := bookkeeping.CheckIntegrity(ctx, conn)
 	if err != nil {
 		return 0, "", ErrRemoteCorrupt
@@ -273,7 +283,7 @@ func migrateAndCheck(ctx context.Context, path string) (int64, string, error) {
 	if len(issues) > 0 {
 		return 0, "", ErrRemoteCorrupt.With("count", len(issues))
 	}
-	counter, err := db.ChangeCounter(ctx, conn)
+	counter, err = db.ChangeCounter(ctx, conn)
 	if err != nil {
 		return 0, "", ErrRemoteCorrupt
 	}

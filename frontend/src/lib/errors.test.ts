@@ -169,4 +169,12 @@ describe("import errors", () => {
   it("counts the reconciled entries that block an undo", () => {
     expect(errorMessage({ code: "import_undo_reconciled", params: { count: 3 } })).toContain("3");
   });
+
+  it("translates sync and local replace failures distinctly", () => {
+    const remote = errorMessage({ code: "sync_replace_failed" });
+    const local = errorMessage({ code: "ledger_replace_failed" });
+    expect(remote).not.toBe(fallback);
+    expect(local).not.toBe(fallback);
+    expect(local).not.toBe(remote);
+  });
 });

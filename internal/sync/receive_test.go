@@ -349,52 +349,45 @@ func TestAReceivedLedgerThatFailsTheIntegrityCheckIsCorrupt(t *testing.T) {
 	}
 }
 
-func TestFailureAtTheRenameRestoresTheLocalFile(t *testing.T) {
-	for _, failOn := range []int{1, 2} {
-		a, b, folderA, folderB := pair(t)
-		aSendsV2(t, a, b, folderA, folderB)
-		stateBefore := b.syncState()
-		calls := 0
-		b.syncer.renameFile = func(oldpath, newpath string) error {
-			calls++
-			if calls == failOn {
-				return errBoom
-			}
-			return os.Rename(oldpath, newpath)
-		}
-		_, err := b.receive(pass)
-		wantCode(t, err, ErrReplaceFailed)
-		if b.displayName() != "Ana" {
-			t.Errorf("failOn %d: the local ledger changed", failOn)
-		}
-		if b.syncState() != stateBefore {
-			t.Errorf("failOn %d: the stored state changed", failOn)
-		}
-		b.write() // the session still works on the restored file
-		if len(b.backups(ledgers.SnapshotBeforePull)) != 1 {
-			t.Errorf("failOn %d: the backup is missing", failOn)
-		}
-		assertSound(t, []*machine{b}, folderB)
-
-		b.syncer.renameFile = os.Rename // and a retry (after undoing the local write) can succeed
-	}
-}
-
-func TestAStaleWalBeforeTheReplaceLeavesOnlyTheReceivedData(t *testing.T) {
+func TestFailureAtTheReplaceLeavesTheLocalLedgerUntouched(t *testing.T) {
 	a, b, folderA, folderB := pair(t)
 	aSendsV2(t, a, b, folderA, folderB)
-	ledgerPath := filepath.Join(b.dataDir, "ledgers", b.ledger.ID+".db")
-	calls := 0
-	b.syncer.renameFile = func(oldpath, newpath string) error {
-		calls++
-		err := os.Rename(oldpath, newpath)
-		if calls == 1 && err == nil { // the old file is aside and its connection closed
-			writeFile(t, ledgerPath+"-wal", bytes.Repeat([]byte{0xAB}, 4096))
-			writeFile(t, ledgerPath+"-shm", bytes.Repeat([]byte{0xCD}, 4096))
-		}
-		return err
+	stateBefore := b.syncState()
+	b.syncer.hooks.beforeReplace = func(src string) {
+		_ = os.WriteFile(src, nil, 0o600)
 	}
+	_, err := b.receive(pass)
+	wantCode(t, err, ledgers.ErrReplaceFailed)
+	if b.displayName() != "Ana" {
+		t.Errorf("the local ledger changed to %q", b.displayName())
+	}
+	if b.syncState() != stateBefore {
+		t.Errorf("the stored state changed")
+	}
+	if len(b.backups(ledgers.SnapshotBeforePull)) != 1 {
+		t.Errorf("the backup is missing")
+	}
+	assertSound(t, []*machine{b}, folderB)
+
+	b.syncer.hooks.beforeReplace = nil
 	b.mustReceive(pass)
+	if b.displayName() != "Ana v2" {
+		t.Errorf("retry display name = %q, want Ana v2", b.displayName())
+	}
+	b.write() // the session still works on the received ledger
+}
+
+func TestUncheckpointedWalBeforeTheReplaceLeavesOnlyTheReceivedData(t *testing.T) {
+	a, b, folderA, folderB := pair(t)
+	aSendsV2(t, a, b, folderA, folderB)
+	b.write() // uncheckpointed WAL frames on the open DB before UseFolder replaces it
+	choice, err := b.syncer.Choice(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.syncer.UseFolder(context.Background(), pass, choice.RemoteHash); err != nil {
+		t.Fatal(err)
+	}
 	if b.displayName() != "Ana v2" || b.counter() != a.counter() {
 		t.Errorf("B = %q counter %d", b.displayName(), b.counter())
 	}
@@ -513,31 +506,4 @@ func TestAStateWriteFailureAfterTheReplaceStillReceives(t *testing.T) {
 		t.Errorf("B = %q counter %d", b.displayName(), b.counter())
 	}
 	b.write() // the session works on the received file
-}
-
-// When the swap fails and the old file cannot be reopened either, the session must say no ledger
-// is open, not keep an entry whose database is gone.
-func TestAReplaceThatCannotReopenClosesTheSession(t *testing.T) {
-	a, b, folderA, folderB := pair(t)
-	aSendsV2(t, a, b, folderA, folderB)
-	calls := 0
-	b.syncer.renameFile = func(oldpath, newpath string) error {
-		calls++
-		if calls == 1 {
-			if err := os.Rename(oldpath, newpath); err != nil {
-				return err
-			}
-			writeFile(t, newpath, bytes.Repeat([]byte{0xAB}, 4096)) // the file set aside is unreadable
-			return nil
-		}
-		return errBoom
-	}
-	_, err := b.receive(pass)
-	wantCode(t, err, ErrReplaceFailed)
-	if cur := b.session.Current(); cur != nil {
-		t.Errorf("Current = %+v, want no ledger open", cur)
-	}
-	if _, err := b.session.DB(); err == nil {
-		t.Error("DB has a connection")
-	}
 }

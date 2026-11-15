@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountIdFromPath, entryToForm, pagesFor, registerLinkFromPath, registerPath, visibleRange, type AccountRef, type EntryLine } from "./register";
+import { accountIdFromPath, entryToForm, fetchPages, mergeReload, pagesFor, registerLinkFromPath, registerPath, visibleRange, type AccountRef, type EntryLine } from "./register";
 
 const bank: AccountRef = { id: 10, type: "asset", root: false };
 const other: AccountRef = { id: 11, type: "asset", root: false };
@@ -107,5 +107,27 @@ describe("windowing", () => {
     expect(registerPath(5, { tagId: 12, from: "2026-01-01", to: "2026-03-31" })).toBe("/contas/5?tag=12&de=2026-01-01&ate=2026-03-31");
     expect(registerLinkFromPath("/contas/5?tag=12&de=2026-01-01&ate=2026-03-31")).toEqual({ tagId: 12, from: "2026-01-01", to: "2026-03-31" });
     expect(registerLinkFromPath("/contas/5?de=ontem")).toEqual({});
+  });
+});
+
+describe("mergeReload", () => {
+  const old = new Map([[0, ["a0"]], [1, ["a1"]], [2, ["a2"]], [5, ["a5"]]]);
+  it("keeps fresh pages, pages loaded meanwhile and stale pages in view, and lists those to refetch", () => {
+    const fresh = new Map([[0, ["f0"]]]);
+    const { pages, refetch } = mergeReload(old, fresh, new Set([1]), [0, 1, 2]);
+    expect([...pages.entries()].sort()).toEqual([[0, ["f0"]], [1, ["a1"]], [2, ["a2"]]]);
+    expect(refetch).toEqual([2]);
+  });
+  it("drops stale pages out of view", () => {
+    const { pages } = mergeReload(old, new Map([[0, ["f0"]]]), new Set(), [0]);
+    expect([...pages.keys()]).toEqual([0]);
+  });
+});
+
+describe("fetchPages", () => {
+  it("returns the pages by number with the last total", async () => {
+    const out = await fetchPages([2, 3], async (p) => ({ entries: p === 2 ? ["x"] : null, total: 10 + p }));
+    expect([...out.pages.entries()]).toEqual([[2, ["x"]], [3, []]]);
+    expect(out.total).toBe(13);
   });
 });
