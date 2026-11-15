@@ -13,7 +13,7 @@
   import { displayName } from "$lib/accounts";
   import type { AllEntriesLink } from "$lib/allEntries";
   import { errorMessage, payloadOf } from "$lib/errors";
-  import { formatBRL, formatDate } from "$lib/format";
+  import { formatBRL, formatDate, formatCount } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import type { PayeeSelection } from "$lib/payees";
   import { quickEntry } from "$lib/quickEntry.svelte";
@@ -45,7 +45,6 @@
   let { initial }: Props = $props();
 
   const PAGE = 500;
-  const count = new Intl.NumberFormat("pt-BR");
 
   let text = $state(untrack(() => initial.text ?? ""));
   let debouncedText = $state(untrack(() => initial.text ?? ""));
@@ -171,7 +170,7 @@
     {#snippet sub()}
       {#if loaded}
         <span class="fp-muted" data-testid="entries-summary">
-          {total === 1 ? m.entries_count_one() : m.entries_count({ count: count.format(total) })} · {m.entries_total()}
+          {total === 1 ? m.entries_count_one() : m.entries_count({ count: formatCount(total) })} · {m.entries_total()}
           <Amount value={sum} data-testid="entries-sum" />
         </span>
       {/if}
@@ -255,7 +254,7 @@
       </div>
     </div>
     {#if entries.length < total}
-      <p><TextLink onclick={() => load(true)}>{m.entries_more({ count: count.format(total - entries.length) })}</TextLink></p>
+      <p><TextLink onclick={() => load(true)}>{m.entries_more({ count: formatCount(total - entries.length) })}</TextLink></p>
     {/if}
   {/if}
 </section>

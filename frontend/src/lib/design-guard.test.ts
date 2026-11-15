@@ -192,3 +192,20 @@ describe("design guard: DevComponents is the catalog", () => {
     expect(done, "remove from notInCatalog").toEqual([]);
   });
 });
+
+describe("design guard: colours and numbers come from the system", () => {
+  const files = [...svelteFiles(screensDir), ...svelteFiles(join(__dirname, "components"))];
+
+  it("no screen or component writes a hex colour in its <style> (tokens only)", () => {
+    const problems = files.flatMap((file) => {
+      const style = readFileSync(file, "utf8").match(/<style[\s\S]*?<\/style>/g)?.join("\n") ?? "";
+      return /#[0-9a-fA-F]{3,8}\b/.test(style) ? [relative(screensDir, file)] : [];
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("no screen builds its own Intl.NumberFormat (formatCount and formatBRL in $lib/format)", () => {
+    const problems = svelteFiles(screensDir).filter((file) => readFileSync(file, "utf8").includes("new Intl.NumberFormat"));
+    expect(problems.map((f) => relative(screensDir, f))).toEqual([]);
+  });
+});

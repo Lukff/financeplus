@@ -95,6 +95,7 @@ internal/reportsets/  # saved report filters
 internal/sync/        # send/receive of one encrypted file, state, encryption, both-changed choice
 internal/config/      # machine-local config (paths, machine id, keyring)
 internal/textfold/    # case- and accent-insensitive matching
+internal/dates/       # day and month arithmetic shared by the core
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures
 docs/                 # design-system/: the Pomar (design system source)

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"financeplus/internal/cards"
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -35,12 +36,12 @@ var (
 	// ErrAccountInFilterSet: a saved report filter uses the account. Params: account_id, count.
 	ErrAccountInFilterSet = errs.New("account_in_filter_set")
 	// ErrAccountInBudget: a monthly budget is narrowed to the account. Params: account_id, count.
-	ErrAccountInBudget = errs.New("account_in_budget")
-	ErrAccountHasChildren  = errs.New("account_has_children")
-	ErrBalanceNotZero      = errs.New("account_balance_not_zero")
-	ErrOpenChildren        = errs.New("account_has_open_children")
-	ErrOpeningNotAllowed   = errs.New("opening_balance_not_allowed")
-	ErrUnknownKind         = errs.New("unknown_account_kind")
+	ErrAccountInBudget    = errs.New("account_in_budget")
+	ErrAccountHasChildren = errs.New("account_has_children")
+	ErrBalanceNotZero     = errs.New("account_balance_not_zero")
+	ErrOpenChildren       = errs.New("account_has_open_children")
+	ErrOpeningNotAllowed  = errs.New("opening_balance_not_allowed")
+	ErrUnknownKind        = errs.New("unknown_account_kind")
 )
 
 // Kind is what the user says an account is. The app turns it into a type, a subtype and a
@@ -161,7 +162,7 @@ func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, 
 		if info.typ != TypeAsset && info.typ != TypeLiability {
 			return 0, ErrOpeningNotAllowed.With("type", info.typ)
 		}
-		if !validDate(in.OpeningDate) {
+		if !dates.Valid(in.OpeningDate) {
 			return 0, ErrInvalidDate.With("date", in.OpeningDate)
 		}
 		if opening > MaxAmount || opening < -MaxAmount {

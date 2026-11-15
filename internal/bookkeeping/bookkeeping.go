@@ -9,6 +9,7 @@ import (
 	"errors"
 	"time"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -116,7 +117,7 @@ func postInTx(ctx context.Context, tx *sql.Tx, in TransactionInput) (int64, erro
 }
 
 func validate(in TransactionInput) error {
-	if !validDate(in.Date) {
+	if !dates.Valid(in.Date) {
 		return ErrInvalidDate.With("date", in.Date)
 	}
 	if in.Time != nil && !validClock(*in.Time) {
@@ -166,11 +167,6 @@ func checkAccounts(ctx context.Context, q db.Querier, splits []SplitInput) error
 		}
 	}
 	return nil
-}
-
-func validDate(s string) bool {
-	t, err := time.Parse("2006-01-02", s)
-	return err == nil && t.Format("2006-01-02") == s
 }
 
 func validClock(s string) bool {

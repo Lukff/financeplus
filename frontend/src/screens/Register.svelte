@@ -29,7 +29,7 @@
   import { statementsPath } from "$lib/cards";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
-  import { formatBRL, formatDate } from "$lib/format";
+  import { formatBRL, formatDate, formatCount } from "$lib/format";
   import { installmentLabel } from "$lib/installments";
   import { planDialog } from "$lib/planDialog.svelte";
   import { canAdjustOpening } from "$lib/opening";
@@ -91,7 +91,6 @@
 
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
   const PAGE = 100; // rows per List call (the service accepts 1..500)
-  const count = new Intl.NumberFormat("pt-BR");
 
   let dateFrom = $state(untrack(() => initialFrom ?? ""));
   let dateTo = $state(untrack(() => initialTo ?? ""));
@@ -779,14 +778,14 @@
     {:else}
       {#if selectedCount > 0}
         <div class="fp-batchbar bar" role="region" aria-label={m.batch_bar_label()}>
-          <strong data-testid="batch-count">{selectedCount === 1 ? m.batch_selected_one() : m.batch_selected({ count: count.format(selectedCount) })}</strong>
+          <strong data-testid="batch-count">{selectedCount === 1 ? m.batch_selected_one() : m.batch_selected({ count: formatCount(selectedCount) })}</strong>
           <span
             class="fp-batchbar-total"
             data-testid="batch-total"
             aria-label={selTotal === null ? undefined : m.batch_total_aria({ total: formatBRL(selTotal) })}
           >{selTotal === null ? m.batch_total_calculating() : formatBRL(selTotal)}</span>
           {#if !everythingSelected}
-            <button type="button" onclick={selectEverything}>{m.batch_select_all({ count: count.format(total) })}</button>
+            <button type="button" onclick={selectEverything}>{m.batch_select_all({ count: formatCount(total) })}</button>
           {/if}
           {#if account?.subtype === "credit_card" && selectedCount >= 2}
             <button type="button" onclick={() => (groupOpen = true)}>{m.inst_group_button()}</button>
@@ -798,7 +797,7 @@
       {/if}
       <p class="fp-muted total" aria-live="polite">
         {#if loadedOnce}
-          {total === 1 ? m.register_count_one() : m.register_count({ count: count.format(total) })}
+          {total === 1 ? m.register_count_one() : m.register_count({ count: formatCount(total) })}
         {:else}
           {m.register_loading()}
         {/if}
@@ -846,7 +845,7 @@
                     <Segment size="sm" options={periodOptions} bind:value={upcomingView.period} onchange={() => (upcomingChoice = true)} label={m.register_upcoming_period_label()} />
                   {/if}
                 </span>
-                <span role="cell">{upcomingShown.length < upcoming.length ? m.register_upcoming_window({ shown: count.format(upcomingShown.length), total: count.format(upcoming.length) }) : m.register_upcoming_count({ count: count.format(upcoming.length) })} · {m.register_upcoming_note()}</span>
+                <span role="cell">{upcomingShown.length < upcoming.length ? m.register_upcoming_window({ shown: formatCount(upcomingShown.length), total: formatCount(upcoming.length) }) : m.register_upcoming_count({ count: formatCount(upcoming.length) })} · {m.register_upcoming_note()}</span>
               </div>
               {#if upcomingOpen}
                 {#each upcomingShown as u (u.transactionId)}

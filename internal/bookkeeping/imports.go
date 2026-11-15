@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
@@ -135,10 +134,9 @@ func (w *ImportWriter) PostImported(batchID int64, l ImportedLine) (int64, error
 		return 0, err
 	}
 	if len(tags) > 0 {
-		var splitID int64
-		if err := w.tx.QueryRowContext(w.ctx, `SELECT id FROM splits WHERE transaction_id = ? AND account_id = ?`,
-			id, counterpart).Scan(&splitID); err != nil {
-			return 0, fmt.Errorf("imported counterpart split: %w", err)
+		splitID, err := db.SplitIDOf(w.ctx, w.tx, id, counterpart)
+		if err != nil {
+			return 0, err
 		}
 		if err := db.ReplaceSplitTags(w.ctx, w.tx, splitID, tags); err != nil {
 			return 0, err
@@ -225,9 +223,8 @@ func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.
 		return db.ImportLineLink{}, err
 	}
 	link := db.ImportLineLink{SplitID: splitID}
-	if err := w.tx.QueryRowContext(w.ctx, `SELECT account_id FROM splits WHERE id = ?`, splitID).
-		Scan(&link.PreviousAccountID); err != nil {
-		return db.ImportLineLink{}, fmt.Errorf("link transfer: %w", err)
+	if link.PreviousAccountID, err = db.SplitAccountID(w.ctx, w.tx, splitID); err != nil {
+		return db.ImportLineLink{}, err
 	}
 	if link.PreviousTagIDs, err = db.SplitTagIDs(w.ctx, w.tx, splitID); err != nil {
 		return db.ImportLineLink{}, err

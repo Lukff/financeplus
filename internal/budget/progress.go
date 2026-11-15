@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -167,11 +168,6 @@ type History struct {
 	Points     []HistoryPoint `json:"points"`
 }
 
-func addMonths(month string, delta int) string {
-	t, _ := time.Parse("2006-01", month)
-	return t.AddDate(0, delta, 0).Format("2006-01")
-}
-
 func sameSet(a, b []int64) bool {
 	a, b = uniqueSorted(a), uniqueSorted(b)
 	if len(a) != len(b) {
@@ -202,7 +198,7 @@ func HistoryFor(ctx context.Context, q db.Querier, tagID int64, accountIDs []int
 	}
 	accountIDs = uniqueSorted(accountIDs)
 	last := today[:7]
-	first := addMonths(last, -(months - 1))
+	first := dates.AddMonths(last, -(months - 1))
 	all, err := db.ListBudgets(ctx, q)
 	if err != nil {
 		return History{}, err
@@ -215,7 +211,7 @@ func HistoryFor(ctx context.Context, q db.Querier, tagID int64, accountIDs []int
 	}
 	h := History{TagID: tagID, AccountIDs: accountIDs, Points: make([]HistoryPoint, 0, months)}
 	for i := 0; i < months; i++ {
-		m := addMonths(first, i)
+		m := dates.AddMonths(first, i)
 		p := HistoryPoint{Month: m, Realized: realized[m]}
 		for _, r := range Effective(all, m) {
 			if r.TagID == tagID && sameSet(r.AccountIDs, accountIDs) {
@@ -256,7 +252,7 @@ func LimitsByMonth(ctx context.Context, q db.Querier, tagID int64, accountIDs []
 		return nil, ErrMonthInvalid.With("month", last)
 	}
 	count := 0
-	for m := first; m <= last; m = addMonths(m, 1) {
+	for m := first; m <= last; m = dates.AddMonths(m, 1) {
 		count++
 		if count > MaxHistoryMonths {
 			return nil, ErrHistoryMonths.With("months", count)
@@ -268,7 +264,7 @@ func LimitsByMonth(ctx context.Context, q db.Querier, tagID int64, accountIDs []
 	}
 	out := make([]MonthLimit, 0, count)
 	for i := 0; i < count; i++ {
-		m := addMonths(first, i)
+		m := dates.AddMonths(first, i)
 		p := MonthLimit{Month: m}
 		for _, r := range Effective(all, m) {
 			if r.TagID == tagID && sameSet(r.AccountIDs, accountIDs) {

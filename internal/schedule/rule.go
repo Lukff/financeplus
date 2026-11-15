@@ -18,8 +18,8 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
-	"time"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/errs"
 )
 
@@ -249,11 +249,6 @@ func inRange(v []int, lo, hi int) bool {
 	return true
 }
 
-func validDate(s string) bool {
-	_, err := time.Parse(dateLayout, s)
-	return err == nil
-}
-
 // Validate returns ErrRuleInvalid (param: field) or ErrUnsupportedCombination.
 func (r Rule) Validate() error {
 	switch r.Day.Kind {
@@ -271,7 +266,7 @@ func (r Rule) Validate() error {
 		if r.Day.Every < 1 {
 			return invalid("day")
 		}
-		if r.Day.Anchor != "" && !validDate(r.Day.Anchor) {
+		if r.Day.Anchor != "" && !dates.Valid(r.Day.Anchor) {
 			return invalid("day")
 		}
 	case DaysWeekdays:
@@ -300,7 +295,7 @@ func (r Rule) Validate() error {
 		if r.Month.Every < 1 {
 			return invalid("month")
 		}
-		if r.Month.Anchor != "" && !validDate(r.Month.Anchor) {
+		if r.Month.Anchor != "" && !dates.Valid(r.Month.Anchor) {
 			return invalid("month")
 		}
 	default:
@@ -309,7 +304,7 @@ func (r Rule) Validate() error {
 	if r.Day.Kind == DaysInterval && r.Month.Kind != MonthsAny {
 		return ErrUnsupportedCombination
 	}
-	if r.Start != "" && !validDate(r.Start) || r.Until != "" && !validDate(r.Until) {
+	if r.Start != "" && !dates.Valid(r.Start) || r.Until != "" && !dates.Valid(r.Until) {
 		return invalid("end")
 	}
 	if r.Count < 0 || r.Count > 0 && r.Start == "" {

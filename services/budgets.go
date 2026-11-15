@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"time"
 
 	"financeplus/internal/budget"
 	"financeplus/internal/ledgers"
@@ -9,10 +10,11 @@ import (
 
 type BudgetService struct {
 	session *ledgers.Session
+	now     func() time.Time
 }
 
 func NewBudgetService(session *ledgers.Session) *BudgetService {
-	return &BudgetService{session: session}
+	return &BudgetService{session: session, now: time.Now}
 }
 
 type BudgetRow = budget.Row

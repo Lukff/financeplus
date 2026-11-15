@@ -197,6 +197,38 @@ func checkOneWritePath(code map[string]string) []Issue {
 	return out
 }
 
+// errorsFile is where the frontend turns domain error codes into text.
+const errorsFile = "frontend/src/lib/errors.ts"
+
+var (
+	goErrorCode = regexp.MustCompile(`errs\.New\("([a-z0-9_]+)"\)`)
+	tsErrorCode = regexp.MustCompile(`(?m)^\s+([a-z0-9_]+):\s*\(`)
+)
+
+// checkErrorCodes reports domain error codes created in Go (errs.New) that the frontend does not
+// translate: the user would see the generic message instead of what went wrong.
+func checkErrorCodes(code map[string]string) []Issue {
+	translated := map[string]bool{}
+	for _, m := range tsErrorCode.FindAllStringSubmatch(code[errorsFile], -1) {
+		translated[m[1]] = true
+	}
+	seen := map[string]bool{}
+	var out []Issue
+	for _, name := range sortedKeys(code) {
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") ||
+			!(strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "services/")) {
+			continue
+		}
+		for _, m := range goErrorCode.FindAllStringSubmatch(code[name], -1) {
+			if c := m[1]; !translated[c] && !seen[c] {
+				seen[c] = true
+				out = append(out, Issue{"error-codes", name, c, fmt.Sprintf("error code %q has no text in %s", c, errorsFile)})
+			}
+		}
+	}
+	return out
+}
+
 // maxFileLines caps a source file (tests and E2E specs aside). Files already above it are listed in
 // oversizedFiles with their size when the cap came in: they may shrink, never grow. Lower an entry
 // when a file shrinks and drop it once the file is under the cap.

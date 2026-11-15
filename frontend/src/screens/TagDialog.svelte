@@ -185,7 +185,7 @@
     padding: 0;
     border: 2px solid transparent;
     border-radius: 50%;
-    color: #fff;
+    color: var(--on-accent);
     cursor: pointer;
   }
   .swatch.none {

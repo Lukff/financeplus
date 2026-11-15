@@ -3,6 +3,7 @@ package bookkeeping
 import (
 	"context"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 )
 
@@ -47,7 +48,7 @@ type HomeSummary struct {
 // Home computes the Home summary in SQL. today is the machine's local date (YYYY-MM-DD), taken
 // as a parameter so the result is testable.
 func Home(ctx context.Context, q db.Querier, today string) (HomeSummary, error) {
-	if !validDate(today) {
+	if !dates.Valid(today) {
 		return HomeSummary{}, ErrInvalidDate.With("date", today)
 	}
 	s := HomeSummary{Today: today, MonthStart: today[:8] + "01", Assets: []HomeAccount{}, Liabilities: []HomeAccount{}}

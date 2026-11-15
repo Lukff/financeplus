@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -47,7 +48,7 @@ type NetWorthSeries struct {
 //     as of today and later months are omitted. The last point therefore equals bookkeeping.Home's
 //     net worth for that day whenever no posted entry is dated after it.
 func NetWorth(ctx context.Context, q db.Querier, f Filter, today string) (NetWorthSeries, error) {
-	if !validDate(today) {
+	if !dates.Valid(today) {
 		return NetWorthSeries{}, ErrTodayInvalid.With("date", today)
 	}
 	check := f

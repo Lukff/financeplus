@@ -47,7 +47,7 @@
       class={["fp-input fp-input--num", size === "lg" && "text-amount-lg"]}
       inputmode="decimal"
       autocomplete="off"
-      placeholder="0,00"
+      placeholder={formatBRL(0, { symbol: false })}
       value={shown}
       data-autofocus={autofocus ? "" : undefined}
       {oninput}

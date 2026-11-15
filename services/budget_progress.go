@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"time"
 
 	"financeplus/internal/budget"
 )
@@ -11,7 +10,7 @@ type BudgetProgressMonth = budget.MonthProgress
 
 type BudgetHistory = budget.History
 
-func budgetToday() string { return time.Now().Format("2006-01-02") }
+func (s *BudgetService) today() string { return s.now().Format("2006-01-02") }
 
 // Progress returns budget progress for month ("YYYY-MM"); the current month also includes ForecastAhead.
 func (s *BudgetService) Progress(month string) (BudgetProgressMonth, error) {
@@ -19,7 +18,7 @@ func (s *BudgetService) Progress(month string) (BudgetProgressMonth, error) {
 	if err != nil {
 		return BudgetProgressMonth{}, err
 	}
-	return budget.Progress(context.Background(), conn, month, budgetToday())
+	return budget.Progress(context.Background(), conn, month, s.today())
 }
 
 // History returns up to months months (0 means 12; valid 1..60), ending at the current month.
@@ -28,7 +27,7 @@ func (s *BudgetService) History(budgetID int64, months int) (BudgetHistory, erro
 	if err != nil {
 		return BudgetHistory{}, err
 	}
-	return budget.HistoryOf(context.Background(), conn, budgetID, months, budgetToday())
+	return budget.HistoryOf(context.Background(), conn, budgetID, months, s.today())
 }
 
 type MonthLimit = budget.MonthLimit
@@ -49,5 +48,5 @@ func (s *BudgetService) OverCount() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return budget.OverCount(context.Background(), conn, budgetToday())
+	return budget.OverCount(context.Background(), conn, s.today())
 }

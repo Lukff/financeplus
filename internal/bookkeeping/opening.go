@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -123,7 +124,7 @@ func SetOpeningBalance(ctx context.Context, conn TxBeginner, in OpeningBalanceIn
 	if in.Amount > MaxAmount || in.Amount < -MaxAmount {
 		return OpeningBalanceResult{}, ErrAmountOutOfRange.With("amount", in.Amount)
 	}
-	if in.Amount != 0 && !validDate(in.Date) {
+	if in.Amount != 0 && !dates.Valid(in.Date) {
 		return OpeningBalanceResult{}, ErrInvalidDate.With("date", in.Date)
 	}
 	var res OpeningBalanceResult

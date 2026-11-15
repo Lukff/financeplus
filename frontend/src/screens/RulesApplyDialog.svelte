@@ -4,7 +4,7 @@
   import { RuleService } from "$bindings";
   import type { RuleApplyPreview } from "$bindings";
   import { errorMessage } from "$lib/errors";
-  import { formatBRL, formatDate } from "$lib/format";
+  import { formatBRL, formatDate, formatCount } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
@@ -19,7 +19,6 @@
 
   let { open = $bindable(), onapplied }: Props = $props();
 
-  const count = new Intl.NumberFormat("pt-BR");
 
   let preview = $state.raw<RuleApplyPreview | null>(null);
   let loadError = $state("");
@@ -46,7 +45,7 @@
     if (!preview || total === 0) return false;
     try {
       const n = await RuleService.ApplyToUntagged(preview.transactionIds ?? []);
-      toasts.push({ title: n === 1 ? m.rules_apply_done_one() : m.rules_apply_done({ count: count.format(n) }), tone: "success" });
+      toasts.push({ title: n === 1 ? m.rules_apply_done_one() : m.rules_apply_done({ count: formatCount(n) }), tone: "success" });
       onapplied?.();
       return true;
     } catch (error) {
@@ -60,7 +59,7 @@
   bind:open
   wide
   title={m.rules_apply_title()}
-  confirmLabel={total > 0 ? (total === 1 ? m.rules_apply_confirm_one() : m.rules_apply_confirm({ count: count.format(total) })) : undefined}
+  confirmLabel={total > 0 ? (total === 1 ? m.rules_apply_confirm_one() : m.rules_apply_confirm({ count: formatCount(total) })) : undefined}
   onconfirm={apply}
 >
   <div class="body" data-testid="rules-apply">
@@ -73,8 +72,8 @@
     {:else}
       <p data-testid="rules-apply-summary">
         {total === 1
-          ? m.rules_apply_summary_one({ total: count.format(preview.untagged) })
-          : m.rules_apply_summary({ count: count.format(total), total: count.format(preview.untagged) })}
+          ? m.rules_apply_summary_one({ total: formatCount(preview.untagged) })
+          : m.rules_apply_summary({ count: formatCount(total), total: formatCount(preview.untagged) })}
       </p>
       <p class="fp-muted note">{m.rules_apply_note()}</p>
       <ul class="items" aria-label={m.rules_apply_list_label()}>
@@ -97,7 +96,7 @@
         {/each}
       </ul>
       {#if total > items.length}
-        <p class="fp-muted">{m.rules_apply_more({ count: count.format(total - items.length) })}</p>
+        <p class="fp-muted">{m.rules_apply_more({ count: formatCount(total - items.length) })}</p>
       {/if}
     {/if}
   </div>

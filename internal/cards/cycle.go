@@ -7,6 +7,7 @@ package cards
 import (
 	"time"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/errs"
 )
 
@@ -69,8 +70,7 @@ func dayIn(year int, month time.Month, day int) string {
 }
 
 func AddMonths(month string, n int) string {
-	y, m := parseMonth(month)
-	return time.Date(y, m+time.Month(n), 1, 0, 0, 0, 0, time.UTC).Format(monthLayout)
+	return dates.AddMonths(month, n)
 }
 
 func AddDays(date string, n int) (string, error) {

@@ -159,6 +159,19 @@ func TestCheckOneWritePath(t *testing.T) {
 	}
 }
 
+func TestCheckErrorCodes(t *testing.T) {
+	code := map[string]string{
+		errorsFile:                 "const translators = {\n  known_code: () => m.x(),\n};",
+		"internal/a/a.go":          `var A = errs.New("known_code"); var B = errs.New("new_code")`,
+		"internal/a/a_test.go":     `var C = errs.New("test_only")`,
+		"tools/docscheck/rules.go": `errs.New("not_core")`,
+	}
+	got := checkErrorCodes(code)
+	if len(got) != 1 || got[0].Value != "new_code" {
+		t.Fatalf("got %v, want only new_code", got)
+	}
+}
+
 func TestCheckFileSize(t *testing.T) {
 	line := "x\n"
 	long := strings.Repeat(line, maxFileLines+1)

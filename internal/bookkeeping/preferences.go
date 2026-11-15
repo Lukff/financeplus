@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -147,24 +146,18 @@ func normalizePreference(key, value string) (string, error) {
 // A preference never set is absent: the caller decides the default (and may migrate an older
 // value). Unreadable stored values are left out. Read only.
 func Preferences(ctx context.Context, q db.Querier) (map[string]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT key, value FROM meta WHERE substr(key, 1, ?) = ?`,
-		len(MetaPreferencePrefix), MetaPreferencePrefix)
+	stored, err := db.MetaWithPrefix(ctx, q, MetaPreferencePrefix)
 	if err != nil {
-		return nil, fmt.Errorf("list preferences: %w", err)
+		return nil, err
 	}
-	defer rows.Close()
 	out := map[string]string{}
-	for rows.Next() {
-		var key, value string
-		if err := rows.Scan(&key, &value); err != nil {
-			return nil, fmt.Errorf("scan preference: %w", err)
-		}
+	for key, value := range stored {
 		key = key[len(MetaPreferencePrefix):]
 		if norm, err := normalizePreference(key, value); err == nil {
 			out[key] = norm
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // SetPreference stores one preference and returns the value now in force. The key must be a known

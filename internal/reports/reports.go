@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -63,11 +64,6 @@ type Filter struct {
 
 const dateLayout = "2006-01-02"
 
-func validDate(s string) bool {
-	d, err := time.Parse(dateLayout, s)
-	return err == nil && d.Format(dateLayout) == s
-}
-
 func checkKind(k Kind) error {
 	if k != KindExpense && k != KindIncome {
 		return ErrUnknownKind.With("kind", string(k))
@@ -76,7 +72,7 @@ func checkKind(k Kind) error {
 }
 
 func (f Filter) Validate(ctx context.Context, q db.Querier) error {
-	if !validDate(f.From) || !validDate(f.To) || f.From > f.To {
+	if !dates.Valid(f.From) || !dates.Valid(f.To) || f.From > f.To {
 		return ErrRangeInvalid.With("from", f.From, "to", f.To)
 	}
 	tags, err := db.ReportExistingTagIDs(ctx, q, f.TagIDs)

@@ -91,7 +91,7 @@ func main() {
 	// exits, so the same ledger file is never open in two processes. A dev build has its own id, so
 	// it can run next to an installed copy.
 	var mainWindow *application.WebviewWindow
-	instanceID := "com.lukff.financeplus"
+	instanceID := "app.financeplus"
 	if version == "dev" {
 		instanceID += ".dev"
 	}

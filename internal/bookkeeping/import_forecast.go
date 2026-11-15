@@ -28,36 +28,6 @@ type PromoteInput struct {
 	TagIDs []int64
 }
 
-type promotedSplitRow struct {
-	id        int64
-	accountID int64
-	amount    *int64
-	estimated bool
-}
-
-func loadTwoSplits(ctx context.Context, tx *sql.Tx, id int64) ([]promotedSplitRow, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id, account_id, amount, amount_estimated FROM splits WHERE transaction_id = ? ORDER BY id`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []promotedSplitRow
-	for rows.Next() {
-		var (
-			r   promotedSplitRow
-			amt sql.NullInt64
-		)
-		if err := rows.Scan(&r.id, &r.accountID, &amt, &r.estimated); err != nil {
-			return nil, err
-		}
-		if amt.Valid {
-			r.amount = &amt.Int64
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
-}
-
 // PromoteForecast turns a forecast transaction into the real one an import line describes: the
 // line's date, description and amount, the forecast's payee and tags unless the line brings its own,
 // and its link to the schedule or the installment plan untouched. What the forecast was is kept so
@@ -76,7 +46,7 @@ func (w *ImportWriter) PromoteForecast(batchID int64, in PromoteInput) error {
 	if t.Status != StatusForecast || in.Amount == 0 {
 		return mismatch()
 	}
-	splits, err := loadTwoSplits(w.ctx, w.tx, in.TransactionID)
+	splits, err := db.SplitAmounts(w.ctx, w.tx, in.TransactionID)
 	if err != nil {
 		return err
 	}
@@ -84,9 +54,9 @@ func (w *ImportWriter) PromoteForecast(batchID int64, in PromoteInput) error {
 		return mismatch()
 	}
 	mine, other := 0, 1
-	if splits[1].accountID == in.AccountID {
+	if splits[1].AccountID == in.AccountID {
 		mine, other = 1, 0
-	} else if splits[0].accountID != in.AccountID {
+	} else if splits[0].AccountID != in.AccountID {
 		return mismatch()
 	}
 	// The first split is the debit: the account is on that side for a positive amount.
@@ -97,28 +67,28 @@ func (w *ImportWriter) PromoteForecast(batchID int64, in PromoteInput) error {
 	// What the forecast was, before anything changes.
 	promo := db.Promotion{
 		TransactionID: in.TransactionID, BatchID: batchID, Date: t.Date, Time: t.Time, Description: t.Description,
-		SplitA: db.PromotedSplit{ID: splits[0].id, Amount: splits[0].amount, Estimated: splits[0].estimated},
-		SplitB: db.PromotedSplit{ID: splits[1].id, Amount: splits[1].amount, Estimated: splits[1].estimated},
+		SplitA: db.PromotedSplit{ID: splits[0].ID, Amount: splits[0].Amount, Estimated: splits[0].Estimated},
+		SplitB: db.PromotedSplit{ID: splits[1].ID, Amount: splits[1].Amount, Estimated: splits[1].Estimated},
 	}
 	if t.PayeeID != nil {
 		promo.PayeeID = *t.PayeeID
 	}
-	otherAcc, err := db.GetAccount(w.ctx, w.tx, splits[other].accountID)
+	otherAcc, err := db.GetAccount(w.ctx, w.tx, splits[other].AccountID)
 	if err != nil {
 		return err
 	}
 	if otherAcc.Type == TypeExpense || otherAcc.Type == TypeIncome {
-		promo.TaggedSplitID = splits[other].id
+		promo.TaggedSplitID = splits[other].ID
 		if promo.Tags, err = db.SplitTagIDs(w.ctx, w.tx, promo.TaggedSplitID); err != nil {
 			return err
 		}
 	}
 
 	// The real amounts first (a posted transaction needs them), then the status.
-	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[mine].id, Amt(in.Amount), false); err != nil {
+	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[mine].ID, Amt(in.Amount), false); err != nil {
 		return err
 	}
-	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[other].id, Amt(-in.Amount), false); err != nil {
+	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[other].ID, Amt(-in.Amount), false); err != nil {
 		return err
 	}
 	hdr := db.TransactionRow{Date: in.Date, Description: in.Description, Notes: t.Notes, Status: StatusPosted}

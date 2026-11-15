@@ -20,7 +20,7 @@
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
-  import { formatBRL, formatDate } from "$lib/format";
+  import { formatBRL, formatDate, formatCount } from "$lib/format";
   import {
     acceptedExtensions,
     applyReevaluation,
@@ -104,7 +104,6 @@
 
   let { preferredAccountId = 0 }: Props = $props();
 
-  const count = new Intl.NumberFormat("pt-BR");
 
   let sources = $state.raw<ImportSource[]>([]);
   let sourcesOpen = $state(false);
@@ -485,7 +484,7 @@
 
   function suggestionWhy(line: ImportPlanLine): string {
     const { source, support, total } = catOf(line).suggestion;
-    const n = { support: count.format(support), total: count.format(total) };
+    const n = { support: formatCount(support), total: formatCount(total) };
     if (source === "payee") return total === 1 ? m.imp_suggestion_why_payee_one() : m.imp_suggestion_why_payee(n);
     if (source === "history") return total === 1 ? m.imp_suggestion_why_history_one() : m.imp_suggestion_why_history(n);
     return "";
@@ -543,7 +542,7 @@
         const payees = result.payees;
         plan = { ...plan, lines: (plan.lines ?? []).map((l) => (payees[l.index] ? { ...l, payee: payees[l.index] } : l)) };
         const n = result.updated.length;
-        toasts.push({ title: n === 1 ? m.imp_rule_applied_one() : m.imp_rule_applied({ count: count.format(n) }), tone: "success" });
+        toasts.push({ title: n === 1 ? m.imp_rule_applied_one() : m.imp_rule_applied({ count: formatCount(n) }), tone: "success" });
       }
     } catch {
       // The review keeps what it had; the rule is saved and applies from the next plan.
@@ -616,7 +615,7 @@
       ? m.imp_confirm_none()
       : summary.create === 1 && summary.link === 0
         ? m.imp_confirm_one()
-        : m.imp_confirm({ count: count.format(summary.create + summary.link) }),
+        : m.imp_confirm({ count: formatCount(summary.create + summary.link) }),
   );
 
   async function confirm() {
@@ -636,7 +635,7 @@
       });
       const n = result.created;
       toasts.push({
-        title: n === 1 ? m.imp_done_one() : m.imp_done({ count: count.format(n) }),
+        title: n === 1 ? m.imp_done_one() : m.imp_done({ count: formatCount(n) }),
         detail: result.linked > 0 ? m.imp_done_detail({ linked: String(result.linked) }) : undefined,
         tone: "success",
         action: { label: m.imp_done_history(), run: () => router.go(historyPath(result.batchId)) },
@@ -702,7 +701,7 @@
         <div><dt class="fp-card-label">{m.imp_file_source()}</dt><dd data-testid="file-source">{info.sourceName}</dd></div>
         <div><dt class="fp-card-label">{m.imp_file_kind()}</dt><dd>{kindLabel}</dd></div>
         <div><dt class="fp-card-label">{m.imp_file_period()}</dt><dd>{periodText(info.periodStart, info.periodEnd)}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_file_lines()}</dt><dd>{count.format(info.lineCount)}</dd></div>
+        <div><dt class="fp-card-label">{m.imp_file_lines()}</dt><dd>{formatCount(info.lineCount)}</dd></div>
       </dl>
     </div>
 
@@ -752,14 +751,14 @@
 
     <div class="fp-card summary" aria-label={m.imp_review_title()}>
       <dl class="facts">
-        <div><dt class="fp-card-label">{m.imp_sum_create()}</dt><dd data-testid="sum-create">{count.format(summary.create)}</dd></div>
+        <div><dt class="fp-card-label">{m.imp_sum_create()}</dt><dd data-testid="sum-create">{formatCount(summary.create)}</dd></div>
         <div><dt class="fp-card-label">{m.imp_sum_in()}</dt><dd class="fp-amount fp-amount--income" data-testid="sum-in">{formatBRL(summary.inflow, { sign: true })}</dd></div>
         <div><dt class="fp-card-label">{m.imp_sum_out()}</dt><dd><Amount value={summary.outflow} data-testid="sum-out" /></dd></div>
         <div><dt class="fp-card-label">{m.imp_sum_period()}</dt><dd>{periodText(plan.periodStart, plan.periodEnd)}</dd></div>
       </dl>
       {#if summary.transfer > 0}
         <p class="fp-muted line" data-testid="sum-transfer">
-          {summary.transfer === 1 ? m.imp_sum_transfer_one() : m.imp_sum_transfer({ count: count.format(summary.transfer) })}
+          {summary.transfer === 1 ? m.imp_sum_transfer_one() : m.imp_sum_transfer({ count: formatCount(summary.transfer) })}
         </p>
       {/if}
       {#if replacing > 0}
@@ -825,7 +824,7 @@
           <ul class="invoice-cards" aria-label={m.imp_invoice_cards()} data-testid="invoice-cards">
             {#each inv.cards as card (card.last4)}
               <li class="fp-muted">
-                {m.imp_invoice_card({ last4: card.last4 })}: {card.lineCount === 1 ? m.imp_invoice_card_lines_one() : m.imp_invoice_card_lines({ count: count.format(card.lineCount) })}{#if card.total !== null}, {formatBRL(card.total)}{/if}
+                {m.imp_invoice_card({ last4: card.last4 })}: {card.lineCount === 1 ? m.imp_invoice_card_lines_one() : m.imp_invoice_card_lines({ count: formatCount(card.lineCount) })}{#if card.total !== null}, {formatBRL(card.total)}{/if}
               </li>
             {/each}
           </ul>
@@ -851,7 +850,7 @@
       <div class="fp-tabs" role="tablist" aria-label={m.imp_filter_label()}>
         {#each filters as f (f.id)}
           <button type="button" class="fp-ftab" role="tab" aria-selected={filter === f.id} onclick={() => setFilter(f.id)}>
-            {f.label}<span class="fp-ftab-n">{count.format(f.n)}</span>
+            {f.label}<span class="fp-ftab-n">{formatCount(f.n)}</span>
           </button>
         {/each}
       </div>
@@ -863,7 +862,7 @@
 
     {#if selectedCount > 0}
       <div class="fp-batchbar bar" role="region" aria-label={m.imp_batch_label()}>
-        <strong data-testid="batch-count">{selectedCount === 1 ? m.imp_selected_one() : m.imp_selected({ count: count.format(selectedCount) })}</strong>
+        <strong data-testid="batch-count">{selectedCount === 1 ? m.imp_selected_one() : m.imp_selected({ count: formatCount(selectedCount) })}</strong>
         <span class="fp-batchbar-total" data-testid="batch-total">{formatBRL(selTotal)}</span>
         <button type="button" onclick={() => includeSelected(true)}>{m.imp_batch_include()}</button>
         <button type="button" onclick={() => includeSelected(false)}>{m.imp_batch_exclude()}</button>

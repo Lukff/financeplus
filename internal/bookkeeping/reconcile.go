@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sort"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -76,7 +77,7 @@ func checkReconcilable(ctx context.Context, q db.Querier, accountID int64, date 
 	if acc.Type != TypeAsset && acc.Type != TypeLiability {
 		return acc, ErrReconcileAccountType.With("account_id", accountID, "type", acc.Type)
 	}
-	if !validDate(date) {
+	if !dates.Valid(date) {
 		return acc, ErrInvalidDate.With("date", date)
 	}
 	return acc, nil

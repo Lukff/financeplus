@@ -1768,6 +1768,7 @@
   "error_report_filter_unknown_tag": "Uma das tags do filtro não existe mais.",
   "error_report_filter_unknown_account": "Uma das contas do filtro não existe ou não é uma das suas contas.",
   "error_report_kind_unknown": "Esse tipo de relatório não existe.",
+  "error_report_today_invalid": "A data de hoje do computador não é válida; confira o relógio do sistema.",
   "reports_networth_title": "Patrimônio",
   "reports_networth_view_label": "Como mostrar",
   "reports_networth_view_net": "Patrimônio",

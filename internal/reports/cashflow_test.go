@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"financeplus/internal/bookkeeping"
+	"financeplus/internal/dates"
 )
 
 const cfToday = "2026-10-15"
@@ -94,12 +95,12 @@ func TestCashFlowStartAndForecasts(t *testing.T) {
 	l := newLedger(t)
 	l.earn("2026-09-01", 100000, l.bank)
 	l.earn("2026-09-02", 5000, l.wallet)
-	l.cfForecast("2026-10-20", l.bank, cfAmt(-3000), false)  // known
-	l.cfForecast("2026-10-25", l.bank, cfAmt(-4000), true)   // estimated
-	l.cfForecast("2026-11-05", l.bank, cfAmt(20000), false)  // income
-	l.cfForecast("2026-10-30", l.bank, nil, false)           // no amount
-	l.cfForecast("2026-10-01", l.bank, cfAmt(-999), false)   // overdue, never matched
-	l.cfForecast("2027-11-01", l.bank, cfAmt(-1), false)     // beyond every horizon
+	l.cfForecast("2026-10-20", l.bank, cfAmt(-3000), false) // known
+	l.cfForecast("2026-10-25", l.bank, cfAmt(-4000), true)  // estimated
+	l.cfForecast("2026-11-05", l.bank, cfAmt(20000), false) // income
+	l.cfForecast("2026-10-30", l.bank, nil, false)          // no amount
+	l.cfForecast("2026-10-01", l.bank, cfAmt(-999), false)  // overdue, never matched
+	l.cfForecast("2027-11-01", l.bank, cfAmt(-1), false)    // beyond every horizon
 	before := l.counter()
 	r := l.cf(Filter{}, 3, CashFlowOptions{})
 
@@ -163,7 +164,7 @@ func TestCashFlowHorizons(t *testing.T) {
 	if !errors.Is(err, ErrHorizonInvalid) {
 		t.Errorf("err = %v", err)
 	}
-	if got := addMonthsClamped("2026-08-31", 6); got != "2027-02-28" {
+	if got := dates.AddMonthsClamped("2026-08-31", 6); got != "2027-02-28" {
 		t.Errorf("clamp = %s", got)
 	}
 }

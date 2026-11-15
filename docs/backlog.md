@@ -211,22 +211,14 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
      single-instance, OS keyring and half-synced cloud files are not in automation; Wails stays
      pinned at alpha. Not actionable until a Wails upgrade, which stays its own task.
 
-  **Nits (one small chore):**
-  - Four screens build their own `Intl.NumberFormat` (`AllEntries`, `ImportFlow`, `Register`,
-    `RulesApplyDialog`) instead of `formatCount()`.
-  - `TagDialog.svelte` uses `color: #fff` instead of `var(--on-accent)`; `MoneyInput` placeholder
-    `"0,00"`. Consider adding hex colours and `Intl.NumberFormat` to the design guard.
-  - Date helpers duplicated: `validDate` three times, month arithmetic four or five ways
-    (`budget`, `reports`, `cards`, `installments`, `schedule`). A small shared dates package.
-  - `services/budget_progress.go` calls `time.Now()` while other services inject `now`.
-  - No test compares Go error codes with `frontend/src/lib/errors.ts` (`report_today_invalid` is
-    missing there).
+  **Nits left (small):**
   - Ledger rename commits the DB before saving the registry; a locked ledger is migrated before
-    its password is checked.
-  - Raw SQL outside `internal/db` in `bookkeeping/imports.go`, `import_forecast.go`,
-    `preferences.go`.
-  - The single-instance id in `main.go` contains a personal handle; the repo is treated as public.
-  - Stale agent folders under `.claude/worktrees/` pollute repo-wide searches.
+    its password is checked. Both change behaviour on failure paths; decide before changing.
+  - E2E `reports.spec.ts` "everything works from the keyboard" fails about 1 run in 10 under
+    `--repeat-each=20` (the accounts popover is still open after Escape); seen on 14/11/2026 with
+    and without the ledger-changed announcements, so it predates them.
+  - Stale agent folders under `.claude/worktrees/` (not known to git) pollute repo-wide searches;
+    delete them once the user confirms nothing in them is wanted.
 
   **Observations, no action planned:** `internal/db` is tested mostly through callers; card code
   spans `cards`, `bookkeeping`, `db` and `installment`; service adapters for backups, budgets and

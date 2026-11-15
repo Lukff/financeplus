@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"financeplus/internal/cards"
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/installment"
@@ -77,10 +78,10 @@ func checkPlanInput(in InstallmentPlanInput) error {
 	if in.Total <= 0 || in.Total < int64(in.Count) || in.Total > MaxAmount {
 		return ErrInstallmentAmount.With("total", in.Total)
 	}
-	if !validDate(in.PurchaseDate) {
+	if !dates.Valid(in.PurchaseDate) {
 		return ErrInvalidDate.With("date", in.PurchaseDate)
 	}
-	if !validDate(in.Today) {
+	if !dates.Valid(in.Today) {
 		return ErrInvalidDate.With("date", in.Today)
 	}
 	return nil
@@ -368,7 +369,7 @@ type AnticipateInput struct {
 // transaction id (0 when there is no discount). There is no undo, like the bank's: deleting the
 // transactions is the ordinary way back.
 func AnticipateInstallments(ctx context.Context, conn TxBeginner, in AnticipateInput) (int64, error) {
-	if !validDate(in.Date) {
+	if !dates.Valid(in.Date) {
 		return 0, ErrInvalidDate.With("date", in.Date)
 	}
 	if len(in.Numbers) == 0 {
@@ -899,7 +900,7 @@ func groupInTx(ctx context.Context, tx *sql.Tx, in GroupInstallmentsInput) (int6
 				// The dates run from the first installment's own position in the plan.
 				base := purchase
 				if numbers[0] > 1 {
-					base = cardsShiftMonths(purchase, -(numbers[0] - 1))
+					base = dates.AddMonthsClamped(purchase, -(numbers[0] - 1))
 				}
 				dates, err := cal.InstallmentDates(base, count)
 				if err != nil {
@@ -932,37 +933,6 @@ func groupInTx(ctx context.Context, tx *sql.Tx, in GroupInstallmentsInput) (int6
 		return 0, err
 	}
 	return planID, nil
-}
-
-// cardsShiftMonths moves a YYYY-MM-DD date by n months, clamping the day.
-func cardsShiftMonths(date string, n int) string {
-	month := cards.AddMonths(cards.MonthOf(date), n)
-	day := 0
-	fmt.Sscanf(date[8:], "%d", &day)
-	return clampDay(month, day)
-}
-
-func clampDay(month string, day int) string {
-	var y, m int
-	fmt.Sscanf(month, "%d-%d", &y, &m)
-	last := daysInMonth(y, m)
-	if day > last {
-		day = last
-	}
-	return fmt.Sprintf("%04d-%02d-%02d", y, m, day)
-}
-
-func daysInMonth(y, m int) int {
-	switch m {
-	case 4, 6, 9, 11:
-		return 30
-	case 2:
-		if y%4 == 0 && (y%100 != 0 || y%400 == 0) {
-			return 29
-		}
-		return 28
-	}
-	return 31
 }
 
 // DetachInstallment takes a transaction out of its plan without deleting it. The plan's count and

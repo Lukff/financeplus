@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"sort"
-	"time"
 
 	"financeplus/internal/cards"
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -189,7 +189,7 @@ type CashFlowOptions struct {
 //
 // Read-only. today is the machine's local date.
 func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, today string, opts CashFlowOptions) (CashFlowResult, error) {
-	if !validDate(today) {
+	if !dates.Valid(today) {
 		return CashFlowResult{}, ErrTodayInvalid.With("date", today)
 	}
 	if horizonMonths != 3 && horizonMonths != 6 && horizonMonths != 12 {
@@ -242,7 +242,7 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 		}
 	}
 
-	res := CashFlowResult{Today: today, HorizonMonths: horizonMonths, End: addMonthsClamped(today, horizonMonths),
+	res := CashFlowResult{Today: today, HorizonMonths: horizonMonths, End: dates.AddMonthsClamped(today, horizonMonths),
 		Accounts: []CashAccount{}, Points: []CashFlowPoint{}, Events: []CashFlowEvent{},
 		Pending: []CashFlowPending{}, Cards: []CashFlowCard{}, Statements: []CashFlowStatement{}}
 	for _, a := range accs {
@@ -478,13 +478,4 @@ func absInt(n int64) int64 {
 		return -n
 	}
 	return n
-}
-
-// addMonthsClamped moves a YYYY-MM-DD date by n months, keeping the day or the last day of a
-// shorter month (31 Jan + 1 month = 28/29 Feb).
-func addMonthsClamped(date string, n int) string {
-	d, _ := time.Parse(dateLayout, date)
-	first := time.Date(d.Year(), d.Month()+time.Month(n), 1, 0, 0, 0, 0, time.UTC)
-	last := first.AddDate(0, 1, -1).Day()
-	return time.Date(first.Year(), first.Month(), min(d.Day(), last), 0, 0, 0, 0, time.UTC).Format(dateLayout)
 }

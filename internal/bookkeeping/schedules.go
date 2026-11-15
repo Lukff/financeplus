@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/schedule"
@@ -496,7 +497,7 @@ func RealizeForecast(ctx context.Context, conn TxBeginner, in RealizeInput) erro
 	if in.Amount <= 0 || in.Amount > MaxAmount {
 		return ErrAmountNotPositive.With("amount", in.Amount)
 	}
-	if !validDate(in.Date) {
+	if !dates.Valid(in.Date) {
 		return ErrInvalidDate.With("date", in.Date)
 	}
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
@@ -525,7 +526,7 @@ func UpdateOccurrence(ctx context.Context, conn TxBeginner, in UpdateOccurrenceI
 	if in.Amount != nil && (*in.Amount <= 0 || *in.Amount > MaxAmount) {
 		return ErrAmountNotPositive.With("amount", *in.Amount)
 	}
-	if in.Date != "" && !validDate(in.Date) {
+	if in.Date != "" && !dates.Valid(in.Date) {
 		return ErrInvalidDate.With("date", in.Date)
 	}
 	return inTx(ctx, conn, func(tx *sql.Tx) error {

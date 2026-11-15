@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/textfold"
 )
 
@@ -95,9 +96,7 @@ func parseISO(s string) time.Time {
 	return t
 }
 
-func daysInMonthOf(t time.Time) int {
-	return time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
-}
+func daysInMonthOf(t time.Time) int { return dates.DaysIn(t.Year(), t.Month()) }
 
 func monthIdx(t time.Time) int { return t.Year()*12 + int(t.Month()) - 1 }
 

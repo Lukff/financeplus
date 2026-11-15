@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sort"
 
+	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -187,7 +188,7 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 	var date, desc string
 	if ch.Date != nil {
 		date = *ch.Date
-		if !validDate(date) {
+		if !dates.Valid(date) {
 			return 0, ErrInvalidDate.With("date", date)
 		}
 	}
