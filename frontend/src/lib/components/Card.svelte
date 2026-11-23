@@ -17,7 +17,14 @@
 
 <svelte:element
   this={as}
-  class={["fp-card", pad === "wide" && "fp-card--wide", pad === "work" && "fp-card--work", pad === "none" && "fp-table-card", center && "fp-card--center", className]}
+  class={[
+    "fp-card",
+    pad === "wide" && "fp-card--wide",
+    pad === "work" && "fp-card--work",
+    pad === "none" && "fp-table-card",
+    center && "fp-card--center",
+    className,
+  ]}
   {...rest}
 >
   {@render children()}

@@ -16,7 +16,6 @@
   import { formatBRL, formatCount, formatDate, formatTimestampDate } from "$lib/format";
   import { offerKey, ruleFormFromLine, ruleText } from "$lib/importing";
   import { m } from "$lib/paraglide/messages";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
   import {
     PAGE_SIZE,
@@ -105,7 +104,8 @@
       total = all;
       loadError = "";
       const here = new Set(rows.map((e) => e.transactionId));
-      if ([...selection.ids].some((id) => !here.has(id))) selection = { ...selection, ids: new Set([...selection.ids].filter((id) => here.has(id))) };
+      if ([...selection.ids].some((id) => !here.has(id)))
+        selection = { ...selection, ids: new Set([...selection.ids].filter((id) => here.has(id))) };
     } catch (error) {
       if (token === loadToken) loadError = errorMessage(error);
     } finally {
@@ -149,23 +149,38 @@
 
   const countText = $derived(total === 1 ? m.rev_count_one() : m.rev_count({ count: formatCount(total) }));
   const everything = $derived(reviewState.count);
-  const filteredText = $derived(filtered && everything > total ? m.rev_count_of({ count: formatCount(total), all: formatCount(everything) }) : "");
+  const filteredText = $derived(
+    filtered && everything > total ? m.rev_count_of({ count: formatCount(total), all: formatCount(everything) }) : "",
+  );
 
   const pills = $derived.by(() => {
     const out: FilterPill[] = [];
     if (accountId !== emptyFilters.accountId) {
       const label = accountOptions.find((o) => o.value === accountId)?.label ?? "";
-      out.push({ key: "account", label: `${m.rev_filter_account()}: ${label}`, onremove: () => (accountId = emptyFilters.accountId) });
+      out.push({
+        key: "account",
+        label: `${m.rev_filter_account()}: ${label}`,
+        onremove: () => (accountId = emptyFilters.accountId),
+      });
     }
     if (batchId !== emptyFilters.batchId) {
       const label = batchOptions.find((o) => o.value === batchId)?.label ?? "";
-      out.push({ key: "batch", label: `${m.rev_filter_batch()}: ${label}`, onremove: () => (batchId = emptyFilters.batchId) });
+      out.push({
+        key: "batch",
+        label: `${m.rev_filter_batch()}: ${label}`,
+        onremove: () => (batchId = emptyFilters.batchId),
+      });
     }
     return out;
   });
 
   function clearFilters() {
-    ({ accountId, batchId, from, to } = { accountId: emptyFilters.accountId, batchId: emptyFilters.batchId, from: "", to: "" });
+    ({ accountId, batchId, from, to } = {
+      accountId: emptyFilters.accountId,
+      batchId: emptyFilters.batchId,
+      from: "",
+      to: "",
+    });
   }
 
   const ids = $derived(entries.map((e) => e.transactionId));
@@ -175,7 +190,11 @@
   const suggestible = $derived(assignmentsFor(entries, selection.ids));
   const selTotal = $derived(selectedTotal(entries, selection.ids));
 
-  const tagNames = (tagIds: readonly number[]) => tagIds.map((id) => findTag(tagState.tree, id)?.name ?? "").filter(Boolean).join(", ");
+  const tagNames = (tagIds: readonly number[]) =>
+    tagIds
+      .map((id) => findTag(tagState.tree, id)?.name ?? "")
+      .filter(Boolean)
+      .join(", ");
 
   async function tagging(run: () => Promise<number>, done: ReviewEntry[], tagIds: number[]) {
     if (busy) return;
@@ -196,7 +215,15 @@
   }
 
   function setTags(done: ReviewEntry[], tagIds: number[]) {
-    return tagging(() => ReviewService.SetTags(done.map((e) => e.transactionId), tagIds), done, tagIds);
+    return tagging(
+      () =>
+        ReviewService.SetTags(
+          done.map((e) => e.transactionId),
+          tagIds,
+        ),
+      done,
+      tagIds,
+    );
   }
 
   function accept(entry: ReviewEntry) {
@@ -280,7 +307,13 @@
     if (event.defaultPrevented) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     const row = target?.closest<HTMLElement>("[data-position]") ?? null;
-    if (target && target !== row && ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) && event.key !== "Escape") return;
+    if (
+      target &&
+      target !== row &&
+      ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) &&
+      event.key !== "Escape"
+    )
+      return;
     const mod = event.ctrlKey || event.metaKey;
     if (event.key === "Escape" && selection.ids.size > 0) {
       event.preventDefault();
@@ -301,7 +334,10 @@
       event.preventDefault();
       const next = clampIndex(position, event.key === "ArrowDown" ? 1 : -1, ids.length);
       if (event.shiftKey) {
-        const base = selection.anchor === null ? clickSelection(selection, position, ids[position], { shift: false, toggle: false }, null) : selection;
+        const base =
+          selection.anchor === null
+            ? clickSelection(selection, position, ids[position], { shift: false, toggle: false }, null)
+            : selection;
         selection = clickSelection(base, next, ids[next], { shift: true, toggle: false }, ids);
       }
       focusRow(next);
@@ -342,18 +378,29 @@
 
   <div class="offerarea" aria-live="polite">
     {#if offer}
-      <RuleOffer tag={tagNames(offer.tagIds)} text={ruleText(offer.entry)} oncreate={createRule} ondismiss={dismissOffer} />
+      <RuleOffer
+        tag={tagNames(offer.tagIds)}
+        text={ruleText(offer.entry)}
+        oncreate={createRule}
+        ondismiss={dismissOffer}
+      />
     {/if}
   </div>
 
   {#if selection.ids.size > 0}
     <div class="fp-batchbar bar" role="region" aria-label={m.rev_batch_label()}>
-      <strong data-testid="batch-count">{selection.ids.size === 1 ? m.rev_selected_one() : m.rev_selected({ count: formatCount(selection.ids.size) })}</strong>
+      <strong data-testid="batch-count"
+        >{selection.ids.size === 1
+          ? m.rev_selected_one()
+          : m.rev_selected({ count: formatCount(selection.ids.size) })}</strong
+      >
       <span class="fp-batchbar-total" data-testid="batch-total">{formatBRL(selTotal)}</span>
       <button type="button" disabled={suggestible.length === 0 || busy} onclick={acceptSelected}>
         {m.rev_batch_use({ count: formatCount(suggestible.length) })}
       </button>
-      <button type="button" disabled={busy} onclick={() => ((batchPick = []), (batchOpen = true))}>{m.rev_batch_pick()}</button>
+      <button type="button" disabled={busy} onclick={() => ((batchPick = []), (batchOpen = true))}
+        >{m.rev_batch_pick()}</button
+      >
       <button type="button" onclick={() => (selection = emptySelection)}>{m.rev_batch_clear()}</button>
     </div>
   {/if}
@@ -363,7 +410,13 @@
   {:else if !loading && entries.length === 0}
     <div class="fp-card fp-card--center">
       {#if filtered}
-        <EmptyState icon={Search} tone="neutral" title={m.rev_empty_filtered_title()} text={m.rev_empty_filtered_text()} actions={[{ label: m.rev_filter_clear(), onclick: clearFilters }]} />
+        <EmptyState
+          icon={Search}
+          tone="neutral"
+          title={m.rev_empty_filtered_title()}
+          text={m.rev_empty_filtered_text()}
+          actions={[{ label: m.rev_filter_clear(), onclick: clearFilters }]}
+        />
       {:else}
         <EmptyState icon={CircleCheck} tone="neutral" title={m.rev_empty_title()} text={m.rev_empty_text()} />
       {/if}
@@ -371,7 +424,14 @@
   {:else}
     <!-- A scrollable region must be reachable by keyboard; the rows inside are the focus stops. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="fp-card fp-table-card list" role="region" tabindex="0" aria-label={m.rev_list_label()} bind:this={listEl} onkeydown={onlistkeydown}>
+    <div
+      class="fp-card fp-table-card list"
+      role="region"
+      tabindex="0"
+      aria-label={m.rev_list_label()}
+      bind:this={listEl}
+      onkeydown={onlistkeydown}
+    >
       <div class="fp-table" role="table" aria-rowcount={entries.length + 1}>
         <div class="fp-tr fp-tr--head head-row" role="row">
           <span role="columnheader"><span class="fp-sr">{m.rev_col_select()}</span></span>
@@ -385,7 +445,11 @@
           {@const selected = selection.ids.has(entry.transactionId)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
-            class={["fp-tr fp-tr--body row", selected && "fp-tr--selected", editing === entry.transactionId && "editing"]}
+            class={[
+              "fp-tr fp-tr--body row",
+              selected && "fp-tr--selected",
+              editing === entry.transactionId && "editing",
+            ]}
             role="row"
             tabindex="0"
             data-position={position}
@@ -416,7 +480,10 @@
                     variant="secondary"
                     size="sm"
                     disabled={busy}
-                    aria-label={m.imp_suggestion_accept_aria({ tag: entry.suggestion.tag.name, description: entry.description })}
+                    aria-label={m.imp_suggestion_accept_aria({
+                      tag: entry.suggestion.tag.name,
+                      description: entry.description,
+                    })}
                     onclick={() => accept(entry)}
                   >
                     {m.imp_suggestion_accept()}
@@ -427,10 +494,23 @@
             </span>
             <span role="cell" class="c-account">
               {#if entry.accountName}
-                <TextLink tone="name" truncate class="fp-muted" href={`#${registerPath(entry.accountId, { untagged: true })}`} title={entry.accountName} data-no-select>{entry.accountName}</TextLink>
+                <TextLink
+                  tone="name"
+                  truncate
+                  class="fp-muted"
+                  href={`#${registerPath(entry.accountId, { untagged: true })}`}
+                  title={entry.accountName}
+                  data-no-select>{entry.accountName}</TextLink
+                >
               {/if}
             </span>
-            <Amount role="cell" class="fp-num" tone={entry.amount > 0 ? "income" : undefined} data-testid="amount" text={formatBRL(entry.amount, { symbol: false, sign: true })} />
+            <Amount
+              role="cell"
+              class="fp-num"
+              tone={entry.amount > 0 ? "income" : undefined}
+              data-testid="amount"
+              text={formatBRL(entry.amount, { symbol: false, sign: true })}
+            />
             <span role="cell" class="actions" data-no-select>
               {#if editing === entry.transactionId}
                 <span class="picker">
@@ -443,7 +523,12 @@
                     allowCreate
                   />
                 </span>
-                <Button variant="primary" size="sm" disabled={busy || rowPick.length === 0} onclick={() => applyPick(entry)}>{m.rev_pick_apply()}</Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={busy || rowPick.length === 0}
+                  onclick={() => applyPick(entry)}>{m.rev_pick_apply()}</Button
+                >
                 <Button variant="quiet" size="sm" onclick={() => (editing = null)}>{m.rev_pick_cancel()}</Button>
               {:else}
                 <RowActions
@@ -459,7 +544,12 @@
                   ]}
                 >
                   {#snippet primary()}
-                    <Button variant="secondary" size="sm" aria-label={m.rev_pick_aria({ description: entry.description })} onclick={() => startPick(entry)}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label={m.rev_pick_aria({ description: entry.description })}
+                      onclick={() => startPick(entry)}
+                    >
                       {m.rev_pick()}
                     </Button>
                   {/snippet}
@@ -473,7 +563,9 @@
         <div class="more">
           <span class="fp-muted">{m.rev_shown({ shown: formatCount(entries.length), total: formatCount(total) })}</span>
           <Button variant="secondary" size="sm" disabled={loading} onclick={more}>{m.rev_more()}</Button>
-          <Button variant="quiet" size="sm" onclick={selectEverything}>{m.rev_select_all({ count: formatCount(total) })}</Button>
+          <Button variant="quiet" size="sm" onclick={selectEverything}
+            >{m.rev_select_all({ count: formatCount(total) })}</Button
+          >
         </div>
       {/if}
     </div>
@@ -482,7 +574,9 @@
 
 <Dialog
   bind:open={batchOpen}
-  title={selectedIds.length === 1 ? m.rev_batch_dialog_title_one() : m.rev_batch_dialog_title({ count: formatCount(selectedIds.length) })}
+  title={selectedIds.length === 1
+    ? m.rev_batch_dialog_title_one()
+    : m.rev_batch_dialog_title({ count: formatCount(selectedIds.length) })}
   description={m.rev_batch_dialog_text()}
   confirmLabel={m.rev_batch_dialog_confirm()}
   confirmDisabled={batchPick.length === 0}

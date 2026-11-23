@@ -6,7 +6,15 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatCount, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
-  import { canFinish, difference, differenceKind, initialMarked, markedTotal, signedBalance, toggleMark } from "$lib/reconcile";
+  import {
+    canFinish,
+    difference,
+    differenceKind,
+    initialMarked,
+    markedTotal,
+    signedBalance,
+    toggleMark,
+  } from "$lib/reconcile";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
@@ -89,10 +97,15 @@
     finishing = true;
     finishError = "";
     try {
-      const result = await ReconcileService.Finish(accountId, session.statementDate, session.statementBalance, [...marked]);
+      const result = await ReconcileService.Finish(accountId, session.statementDate, session.statementBalance, [
+        ...marked,
+      ]);
       toasts.push({
         title: m.reconcile_done(),
-        detail: result.reconciled === 1 ? m.reconcile_done_detail_one() : m.reconcile_done_detail({ count: formatCount(result.reconciled) }),
+        detail:
+          result.reconciled === 1
+            ? m.reconcile_done_detail_one()
+            : m.reconcile_done_detail({ count: formatCount(result.reconciled) }),
         tone: "success",
       });
       open = false;
@@ -138,7 +151,9 @@
     <div class="pick">
       <p class="fp-dialog-body">
         {m.reconcile_pick_hint()}
-        {#if session.lastReconcileDate}<span class="fp-muted">{m.reconcile_last({ date: formatDate(session.lastReconcileDate) })}</span>{/if}
+        {#if session.lastReconcileDate}<span class="fp-muted"
+            >{m.reconcile_last({ date: formatDate(session.lastReconcileDate) })}</span
+          >{/if}
       </p>
 
       <dl class="sum" data-testid="reconcile-summary">
@@ -173,7 +188,9 @@
         <p class="fp-muted">{m.reconcile_empty()}</p>
       {:else}
         <div class="toolbar">
-          <Button variant="quiet" size="sm" onclick={toggleAll}>{allMarked ? m.reconcile_clear_all() : m.reconcile_select_all()}</Button>
+          <Button variant="quiet" size="sm" onclick={toggleAll}
+            >{allMarked ? m.reconcile_clear_all() : m.reconcile_select_all()}</Button
+          >
         </div>
         <div class="lines fp-card fp-table-card" role="group" aria-label={m.reconcile_list_label()}>
           <div class="fp-tr fp-tr--head head" aria-hidden="true">
@@ -195,7 +212,9 @@
                 <span class="dtext">{label(c.description)}</span>
                 {#if c.payeeName}<span class="fp-muted payee">{c.payeeName}</span>{/if}
               </span>
-              <span class={["fp-num fp-amount", c.amount > 0 && "fp-amount--income"]}>{formatBRL(c.amount, { symbol: false, sign: true })}</span>
+              <span class={["fp-num fp-amount", c.amount > 0 && "fp-amount--income"]}
+                >{formatBRL(c.amount, { symbol: false, sign: true })}</span
+              >
             </label>
           {/each}
         </div>
@@ -205,7 +224,9 @@
 
       <div class="fp-dialog-actions">
         <Button variant="quiet" onclick={() => (step = "form")}>{m.reconcile_back()}</Button>
-        <Button variant="primary" disabled={!canFinish(diff) || finishing} onclick={finish}>{m.reconcile_finish()}</Button>
+        <Button variant="primary" disabled={!canFinish(diff) || finishing} onclick={finish}
+          >{m.reconcile_finish()}</Button
+        >
       </div>
     </div>
   {/if}

@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], entries: [{ amount: 1500, description: "Padaria" }] });
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    entries: [{ amount: 1500, description: "Padaria" }],
+  });
 });
 
 test("Ctrl+F focuses the text filter of a register and selects what is typed there", async ({ page }) => {

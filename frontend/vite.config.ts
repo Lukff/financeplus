@@ -18,7 +18,10 @@ export default defineConfig({
       {
         find: /^\$bindings$/,
         replacement: fileURLToPath(
-          new URL(mockBindings ? "./src/mocks/services.ts" : "./bindings/financeplus/services/index.ts", import.meta.url),
+          new URL(
+            mockBindings ? "./src/mocks/services.ts" : "./bindings/financeplus/services/index.ts",
+            import.meta.url,
+          ),
         ),
       },
     ],

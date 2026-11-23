@@ -19,7 +19,14 @@
     type ReportPeriod,
     type ReportTab,
   } from "$lib/reportFilter";
-  import { applySet, matchesSet, MAX_SET_NAME, periodWillNotBeSaved, toSetInput, type SavedReportSet } from "$lib/reportSets";
+  import {
+    applySet,
+    matchesSet,
+    MAX_SET_NAME,
+    periodWillNotBeSaved,
+    toSetInput,
+    type SavedReportSet,
+  } from "$lib/reportSets";
   import { reportSetState } from "$lib/reportSets.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "./Button.svelte";
@@ -75,10 +82,18 @@
   const pills = $derived.by(() => {
     const out: FilterPill[] = [];
     if (filter.accountIds.length) {
-      out.push({ key: "accounts", label: `${m.reports_accounts_label()}: ${accountSummary}`, onremove: () => onchange({ ...filter, accountIds: [] }) });
+      out.push({
+        key: "accounts",
+        label: `${m.reports_accounts_label()}: ${accountSummary}`,
+        onremove: () => onchange({ ...filter, accountIds: [] }),
+      });
     }
     if (showTags && filter.includeUntagged) {
-      out.push({ key: "untagged", label: m.reports_untagged_label(), onremove: () => onchange({ ...filter, includeUntagged: false }) });
+      out.push({
+        key: "untagged",
+        label: m.reports_untagged_label(),
+        onremove: () => onchange({ ...filter, includeUntagged: false }),
+      });
     }
     return out;
   });
@@ -126,14 +141,17 @@
     pressing = false;
   }
 
-
   let setsPanel = $state<HTMLDetailsElement>();
   const sets = $derived(reportSetState.tab === tab ? reportSetState.sets : []);
   const activeSet = $derived(sets.find((s) => s.id === reportSetState.appliedId && matchesSet(filter, s, today)));
 
   $effect(() => {
     const current = tab;
-    reportSetState.load(current).catch((error) => toasts.push({ title: m.reports_sets_load_error(), detail: errorMessage(error), tone: "error" }));
+    reportSetState
+      .load(current)
+      .catch((error) =>
+        toasts.push({ title: m.reports_sets_load_error(), detail: errorMessage(error), tone: "error" }),
+      );
   });
 
   function closeSetsOnLeave(event: FocusEvent) {
@@ -173,7 +191,9 @@
       if (set.isDefault) await ReportFilterService.ClearDefault(set.id);
       else await ReportFilterService.SetDefault(set.id);
       toasts.push({
-        title: set.isDefault ? m.reports_sets_toast_default_cleared({ name: set.name }) : m.reports_sets_toast_default_set({ name: set.name }),
+        title: set.isDefault
+          ? m.reports_sets_toast_default_cleared({ name: set.name })
+          : m.reports_sets_toast_default_set({ name: set.name }),
         tone: "success",
       });
     });
@@ -206,7 +226,9 @@
       reportSetState.appliedId = saved.id;
       await reportSetState.refresh();
       toasts.push({
-        title: saved.periodSaved ? m.reports_sets_toast_saved({ name }) : m.reports_sets_toast_saved_no_period({ name }),
+        title: saved.periodSaved
+          ? m.reports_sets_toast_saved({ name })
+          : m.reports_sets_toast_saved_no_period({ name }),
         tone: "success",
       });
       return true;
@@ -248,7 +270,9 @@
       const saved = await ReportFilterService.Update(set.id, toSetInput(filter, { tags: showTags }));
       reportSetState.appliedId = set.id;
       toasts.push({
-        title: saved.periodSaved ? m.reports_sets_toast_updated({ name: set.name }) : m.reports_sets_toast_updated_no_period({ name: set.name }),
+        title: saved.periodSaved
+          ? m.reports_sets_toast_updated({ name: set.name })
+          : m.reports_sets_toast_updated_no_period({ name: set.name }),
         tone: "success",
       });
     });
@@ -291,8 +315,20 @@
     </div>
 
     {#if filter.period === "personalizado"}
-      <DateInput label={m.reports_from()} id={fromId} value={filter.from} max={filter.to} onchange={(v) => changeRange(v, filter.to)} />
-      <DateInput label={m.reports_to()} id={toId} value={filter.to} min={filter.from} onchange={(v) => changeRange(filter.from, v)} />
+      <DateInput
+        label={m.reports_from()}
+        id={fromId}
+        value={filter.from}
+        max={filter.to}
+        onchange={(v) => changeRange(v, filter.to)}
+      />
+      <DateInput
+        label={m.reports_to()}
+        id={toId}
+        value={filter.to}
+        min={filter.from}
+        onchange={(v) => changeRange(filter.from, v)}
+      />
     {/if}
 
     {#if showTags}
@@ -315,7 +351,11 @@
       <div class="accounts" role="group" aria-labelledby={`${accountsId}-label`} data-testid="report-accounts">
         {#each accounts as a (a.id)}
           <label class="fp-check item" style:padding-left="{a.depth * 14}px">
-            <input type="checkbox" checked={filter.accountIds.includes(a.id)} onchange={(e) => toggleAccount(a.id, e.currentTarget.checked)} />
+            <input
+              type="checkbox"
+              checked={filter.accountIds.includes(a.id)}
+              onchange={(e) => toggleAccount(a.id, e.currentTarget.checked)}
+            />
             {a.name}
             {#if a.closed}<span class="fp-muted">{m.reports_account_closed()}</span>{/if}
             {#if a.hidden}<span class="fp-muted">{m.reports_account_hidden()}</span>{/if}
@@ -326,7 +366,11 @@
       </div>
     </div>
     {#if showTags}
-      <Switch label={m.reports_untagged_label()} checked={filter.includeUntagged} onchange={(on) => onchange({ ...filter, includeUntagged: on })} />
+      <Switch
+        label={m.reports_untagged_label()}
+        checked={filter.includeUntagged}
+        onchange={(on) => onchange({ ...filter, includeUntagged: on })}
+      />
     {/if}
   {/snippet}
 
@@ -338,7 +382,9 @@
       <details bind:this={setsPanel} class="picker" onfocusout={closeSetsOnLeave} onkeydown={closeSetsOnEscape}>
         <summary class="fp-input summary" aria-labelledby={`${setsId}-label`} data-testid="report-sets">
           <Bookmark class="fp-ico fp-ico--sm" aria-hidden="true" />
-          <span class="value">{activeSet ? m.reports_sets_active({ name: activeSet.name }) : m.reports_sets_menu()}</span>
+          <span class="value"
+            >{activeSet ? m.reports_sets_active({ name: activeSet.name }) : m.reports_sets_menu()}</span
+          >
           <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
         </summary>
         <div class="fp-popover list sets-list" role="group" aria-label={m.reports_sets_list_label()}>
@@ -355,15 +401,32 @@
                   <span class="set-name">{s.name}</span>
                   {#if s.isDefault}<span class="fp-badge fp-badge--accent">{m.reports_sets_default_badge()}</span>{/if}
                 </button>
-                <IconButton size="sm" icon={Pencil} label={m.reports_sets_rename_action({ name: s.name })} onclick={() => openRename(s)} />
-                <IconButton size="sm" icon={RefreshCw} label={m.reports_sets_update_action({ name: s.name })} onclick={() => openUpdate(s)} />
+                <IconButton
+                  size="sm"
+                  icon={Pencil}
+                  label={m.reports_sets_rename_action({ name: s.name })}
+                  onclick={() => openRename(s)}
+                />
+                <IconButton
+                  size="sm"
+                  icon={RefreshCw}
+                  label={m.reports_sets_update_action({ name: s.name })}
+                  onclick={() => openUpdate(s)}
+                />
                 <IconButton
                   size="sm"
                   icon={s.isDefault ? StarOff : Star}
-                  label={s.isDefault ? m.reports_sets_default_clear_action({ name: s.name }) : m.reports_sets_default_action({ name: s.name })}
+                  label={s.isDefault
+                    ? m.reports_sets_default_clear_action({ name: s.name })
+                    : m.reports_sets_default_action({ name: s.name })}
                   onclick={() => toggleDefault(s)}
                 />
-                <IconButton size="sm" icon={Trash2} label={m.reports_sets_delete_action({ name: s.name })} onclick={() => openDelete(s)} />
+                <IconButton
+                  size="sm"
+                  icon={Trash2}
+                  label={m.reports_sets_delete_action({ name: s.name })}
+                  onclick={() => openDelete(s)}
+                />
               </li>
             {:else}
               <li class="fp-muted empty">{m.reports_sets_empty()}</li>
@@ -397,13 +460,27 @@
       data-autofocus
       oninput={() => (saveError = "")}
     />
-    {#if customPeriod}<p class="fp-hint" role="note" data-testid="report-sets-period-note">{m.reports_sets_period_not_saved()}</p>{/if}
+    {#if customPeriod}<p class="fp-hint" role="note" data-testid="report-sets-period-note">
+        {m.reports_sets_period_not_saved()}
+      </p>{/if}
   </div>
 </Dialog>
 
-<Dialog bind:open={renameOpen} title={m.reports_sets_rename_title()} confirmLabel={m.reports_sets_rename_confirm()} onconfirm={confirmRename}>
+<Dialog
+  bind:open={renameOpen}
+  title={m.reports_sets_rename_title()}
+  confirmLabel={m.reports_sets_rename_confirm()}
+  onconfirm={confirmRename}
+>
   <div class="dialog-form">
-    <TextField label={m.reports_sets_name_label()} maxlength={MAX_SET_NAME} bind:value={renameName} error={renameError} data-autofocus oninput={() => (renameError = "")} />
+    <TextField
+      label={m.reports_sets_name_label()}
+      maxlength={MAX_SET_NAME}
+      bind:value={renameName}
+      error={renameError}
+      data-autofocus
+      oninput={() => (renameError = "")}
+    />
   </div>
 </Dialog>
 

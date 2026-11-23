@@ -24,7 +24,15 @@ export interface Suggestion {
   total: number;
 }
 
-export const noSuggestion = (): Suggestion => ({ tagId: 0, source: "", confidence: "", ruleId: 0, ruleName: "", support: 0, total: 0 });
+export const noSuggestion = (): Suggestion => ({
+  tagId: 0,
+  source: "",
+  confidence: "",
+  ruleId: 0,
+  ruleName: "",
+  support: 0,
+  total: 0,
+});
 
 interface Tally {
   tag: number;
@@ -43,7 +51,28 @@ interface Doc extends Tallies {
   weights: number;
 }
 
-const STOP_WORDS = new Set(["de", "da", "do", "das", "dos", "e", "em", "no", "na", "nos", "nas", "a", "o", "as", "os", "para", "pelo", "pela", "por", "com"]);
+const STOP_WORDS = new Set([
+  "de",
+  "da",
+  "do",
+  "das",
+  "dos",
+  "e",
+  "em",
+  "no",
+  "na",
+  "nos",
+  "nas",
+  "a",
+  "o",
+  "as",
+  "os",
+  "para",
+  "pelo",
+  "pela",
+  "por",
+  "com",
+]);
 
 /** The same reading as categorize.Tokens: folded, split, no numbers, no one-letter pieces, no function words; sorted, distinct. */
 export function tokens(description: string): string[] {
@@ -130,7 +159,14 @@ export function createSuggester(history: readonly HistoryEntry[]) {
       if (t.count > best.count || (t.count === best.count && t.last > best.last)) best = t;
     }
     const high = best.count >= HIGH_MIN_SUPPORT && best.count >= HIGH_MIN_SHARE * total;
-    return { ...noSuggestion(), tagId: best.tag, source: "payee", confidence: high ? "high" : "low", support: best.count, total };
+    return {
+      ...noSuggestion(),
+      tagId: best.tag,
+      source: "payee",
+      confidence: high ? "high" : "low",
+      support: best.count,
+      total,
+    };
   }
 
   function fromDescription(description: string): Suggestion {
@@ -163,18 +199,37 @@ export function createSuggester(history: readonly HistoryEntry[]) {
       if (
         !best ||
         sc.score > best.score ||
-        (sc.score === best.score && (sc.support > best.support || (sc.support === best.support && (sc.last > best.last || (sc.last === best.last && sc.tag < best.tag)))))
+        (sc.score === best.score &&
+          (sc.support > best.support ||
+            (sc.support === best.support && (sc.last > best.last || (sc.last === best.last && sc.tag < best.tag)))))
       ) {
         best = sc;
       }
     }
     const high = best!.strong >= HIGH_MIN_SUPPORT && best!.score >= HIGH_MIN_SHARE * sum;
-    return { ...noSuggestion(), tagId: best!.tag, source: "history", confidence: high ? "high" : "low", support: best!.support, total };
+    return {
+      ...noSuggestion(),
+      tagId: best!.tag,
+      source: "history",
+      confidence: high ? "high" : "low",
+      support: best!.support,
+      total,
+    };
   }
 
   /** The rules' first tag, then the payee's history, then the description's. */
-  function suggest(rules: { tagIds: number[]; tagRuleIds: number[] }, line: { description: string; payeeId: number }): Suggestion {
-    if (rules.tagIds.length > 0) return { ...noSuggestion(), tagId: rules.tagIds[0], source: "rule", confidence: "high", ruleId: rules.tagRuleIds[0] };
+  function suggest(
+    rules: { tagIds: number[]; tagRuleIds: number[] },
+    line: { description: string; payeeId: number },
+  ): Suggestion {
+    if (rules.tagIds.length > 0)
+      return {
+        ...noSuggestion(),
+        tagId: rules.tagIds[0],
+        source: "rule",
+        confidence: "high",
+        ruleId: rules.tagRuleIds[0],
+      };
     const ts = line.payeeId ? byPayee.get(line.payeeId) : undefined;
     if (ts && ts.tags.length > 0) return fromPayee(ts);
     return fromDescription(line.description);

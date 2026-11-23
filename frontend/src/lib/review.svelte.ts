@@ -19,7 +19,12 @@ class ReviewState {
   async refreshAccounts(ids: readonly number[]) {
     const [total, totals] = await Promise.all([
       ReviewService.Count(),
-      Promise.all(ids.map(async (id) => [id, (await ReviewService.List(queryFor({ ...emptyFilters, accountId: id }, 1, 0))).total] as const)),
+      Promise.all(
+        ids.map(
+          async (id) =>
+            [id, (await ReviewService.List(queryFor({ ...emptyFilters, accountId: id }, 1, 0))).total] as const,
+        ),
+      ),
     ]);
     this.count = total;
     this.byAccount = Object.fromEntries(totals.filter(([, n]) => n > 0));

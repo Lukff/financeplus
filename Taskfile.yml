@@ -48,6 +48,32 @@ tasks:
     cmds:
       - go vet ./...
 
+  lint:
+    summary: Runs Go and frontend static analysis, module drift check, type check and formatting check
+    cmds:
+      - go vet ./...
+      - go mod tidy -diff
+      - go mod verify
+      - go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./internal/... ./services/... ./tools/... .
+      - task: check
+      - pnpm --dir frontend run lint
+      - pnpm --dir frontend run format:check
+
+  audit:
+    summary: Checks Go and frontend production dependencies for known vulnerabilities
+    cmds:
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - pnpm --dir frontend audit --prod
+
+  verify:
+    summary: Runs the full validation pipeline (lint, unit/component/docs tests, coverage floor, security audit, E2E)
+    cmds:
+      - task: lint
+      - task: test
+      - go run ./tools/docscheck coverage
+      - task: audit
+      - task: e2e
+
   hooks:
     summary: Enables the repository git hooks in .githooks (T14), once per clone - commit message rules and docs consistency
     cmds:

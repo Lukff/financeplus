@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CENTAVOS, centavosFromDigits, formatBRL, formatDate, formatMonthLong, formatMonthShort, formatBytes, formatTimestampDate, formatTimestampDateTime } from "./format";
+import {
+  MAX_CENTAVOS,
+  centavosFromDigits,
+  formatBRL,
+  formatDate,
+  formatMonthLong,
+  formatMonthShort,
+  formatBytes,
+  formatTimestampDate,
+  formatTimestampDateTime,
+} from "./format";
 
 const nb = " ";
 

@@ -33,7 +33,9 @@ test("imports the account sample, goes to the register of the batch and does not
   await expect(confirm(page, "Importar 22 lançamentos")).toBeEnabled();
 
   // Lines are listed newest first whatever the order of the file.
-  const dates = (await page.locator(".list [role=row][data-position] span.fp-tnum").allTextContents()).map((d) => d.split("/").reverse().join("-"));
+  const dates = (await page.locator(".list [role=row][data-position] span.fp-tnum").allTextContents()).map((d) =>
+    d.split("/").reverse().join("-"),
+  );
   expect(dates).toEqual([...dates].sort().reverse());
 
   await confirm(page, "Importar 22 lançamentos").click();
@@ -60,7 +62,9 @@ test("imports the account sample, goes to the register of the batch and does not
   await expect(page.getByTestId("dropzone")).toBeVisible();
 });
 
-test("a card file: the payment already imported can be linked as a transfer instead of duplicated", async ({ page }) => {
+test("a card file: the payment already imported can be linked as a transfer instead of duplicated", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
 
   await review(page, ACCOUNT, "Nubank");
@@ -115,7 +119,10 @@ test("without linking, the payment is simply created and the user can leave line
 
   await review(page, CARD, "Nubank cartão");
   // Leave the first line out by its checkbox, then import: 42 transactions.
-  await rows(page).first().getByRole("checkbox", { name: /^Incluir/ }).uncheck();
+  await rows(page)
+    .first()
+    .getByRole("checkbox", { name: /^Incluir/ })
+    .uncheck();
   await expect(page.getByTestId("sum-create")).toHaveText("42");
   await confirm(page, "Importar 42 lançamentos").click();
   await expect(page.getByText("42 lançamentos importados")).toBeVisible();
@@ -137,7 +144,11 @@ test("selecting rows shows their total, and select all / none work on the new li
   const amounts = async (...rowsToSum: ReturnType<typeof rows>[]) => {
     let sum = 0;
     for (const r of rowsToSum) {
-      const text = (await r.locator(".fp-amount").innerText()).replace("−", "-").replace("+", "").replace(/\./g, "").replace(",", ".");
+      const text = (await r.locator(".fp-amount").innerText())
+        .replace("−", "-")
+        .replace("+", "")
+        .replace(/\./g, "")
+        .replace(",", ".");
       sum += Math.round(parseFloat(text) * 100);
     }
     return sum;
@@ -146,7 +157,12 @@ test("selecting rows shows their total, and select all / none work on the new li
   await third.locator(".fp-tnum").click({ modifiers: ["Shift"] });
   await expect(page.getByTestId("batch-count")).toHaveText("3 linhas selecionadas");
   const total = await amounts(rows(page).nth(0), rows(page).nth(1), rows(page).nth(2));
-  const shown = (await page.getByTestId("batch-total").innerText()).replace("−", "-").replace("R$", "").replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+  const shown = (await page.getByTestId("batch-total").innerText())
+    .replace("−", "-")
+    .replace("R$", "")
+    .replace(/\s/g, "")
+    .replace(/\./g, "")
+    .replace(",", ".");
   expect(Math.round(parseFloat(shown) * 100)).toBe(total);
 
   await page.getByRole("button", { name: "Deixar de fora" }).click();

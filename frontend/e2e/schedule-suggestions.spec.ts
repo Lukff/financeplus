@@ -14,7 +14,11 @@ async function setup(page: Page) {
   await openLedger(page, {
     accounts: [{ name: "Nubank", opening: 1000000 }],
     entries: [
-      ...["2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"].map((date) => ({ amount: 3990, description: "Streaming Exemplo", date })),
+      ...["2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"].map((date) => ({
+        amount: 3990,
+        description: "Streaming Exemplo",
+        date,
+      })),
       { amount: 1500, description: "Café", date: "2026-03-20" }, // something that does not repeat
     ],
   });
@@ -63,5 +67,10 @@ test("creating the schedule from a suggestion fills the form and links the old c
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Streaming Exemplo" })).toContainText("todo dia 12");
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Streaming Exemplo" }).and(page.locator(":not([data-testid=upcoming-row])"))).toHaveCount(4);
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: "Streaming Exemplo" })
+      .and(page.locator(":not([data-testid=upcoming-row])")),
+  ).toHaveCount(4);
 });

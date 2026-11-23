@@ -59,7 +59,9 @@
     });
   });
 
-  const title = $derived(tag ? m.tags_tag_edit_title() : parentTag ? m.tags_tag_new_in({ parent: parentTag.name }) : m.tags_tag_new_title());
+  const title = $derived(
+    tag ? m.tags_tag_edit_title() : parentTag ? m.tags_tag_new_in({ parent: parentTag.name }) : m.tags_tag_new_title(),
+  );
 
   function showError(error: unknown) {
     const code = payloadOf(error)?.code ?? "";
@@ -101,14 +103,16 @@
   const colorNone = $derived(tag ? m.tags_color_none() : m.tags_color_auto());
 </script>
 
-<Dialog
-  bind:open
-  {title}
-  confirmLabel={tag ? m.tags_tag_save() : m.tags_tag_create()}
-  onconfirm={save}
->
+<Dialog bind:open {title} confirmLabel={tag ? m.tags_tag_save() : m.tags_tag_create()} onconfirm={save}>
   <div class="fp-stack">
-    <TextField label={m.tags_tag_name()} bind:value={name} error={nameError} autocomplete="off" data-autofocus maxlength={80} />
+    <TextField
+      label={m.tags_tag_name()}
+      bind:value={name}
+      error={nameError}
+      autocomplete="off"
+      data-autofocus
+      maxlength={80}
+    />
 
     {#if tag}
       <Select label={m.tags_tag_parent()} options={parentOptions} bind:value={parent} />
@@ -177,9 +181,8 @@
     gap: 8px;
   }
   .swatch {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-grid;
+    place-items: center;
     width: 28px;
     height: 28px;
     padding: 0;
@@ -193,6 +196,7 @@
     border: 1.5px dashed var(--line-strong);
     color: var(--ink-muted);
   }
+  /* prettier-ignore */
   .swatch[aria-checked="true"] {
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
   }

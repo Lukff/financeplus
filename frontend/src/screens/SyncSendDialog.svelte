@@ -60,7 +60,13 @@
 <Dialog
   bind:open
   title={mode === "receive" ? m.sync_receive_title() : creating ? m.sync_send_title_first() : m.sync_send_title()}
-  description={mode === "receive" ? m.sync_receive_text() : missing ? m.sync_send_missing_text() : creating ? m.sync_send_first_text() : m.sync_send_text()}
+  description={mode === "receive"
+    ? m.sync_receive_text()
+    : missing
+      ? m.sync_send_missing_text()
+      : creating
+        ? m.sync_send_first_text()
+        : m.sync_send_text()}
   confirmLabel={mode === "receive" ? (incomplete ? m.sync_receive_retry() : m.sync_receive()) : m.sync_send()}
   confirmDisabled={passphrase === "" || (creating && mode === "send" && repeat === "")}
   onconfirm={confirm}

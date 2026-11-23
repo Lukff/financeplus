@@ -79,7 +79,15 @@ export function createReviewBackend(host: ReviewHost) {
     let recordedFlag = false;
     if (rec && rec.tagId > 0 && safeTag(rec.tagId)) {
       if (rec.confidence === "low") {
-        found = { tagId: rec.tagId, source: rec.source, confidence: "low", ruleId: 0, ruleName: "", support: 0, total: 0 };
+        found = {
+          tagId: rec.tagId,
+          source: rec.source,
+          confidence: "low",
+          ruleId: 0,
+          ruleName: "",
+          support: 0,
+          total: 0,
+        };
         recordedFlag = true;
       }
     } else {
@@ -101,7 +109,14 @@ export function createReviewBackend(host: ReviewHost) {
       importBatchId: t.importBatchId ?? 0,
       suggestion:
         found && tag
-          ? { tag, source: found.source, confidence: found.confidence, support: found.support, total: found.total, recorded: recordedFlag }
+          ? {
+              tag,
+              source: found.source,
+              confidence: found.confidence,
+              support: found.support,
+              total: found.total,
+              recorded: recordedFlag,
+            }
           : null,
     };
   }
@@ -116,7 +131,8 @@ export function createReviewBackend(host: ReviewHost) {
     const missing = [...byTx.keys()].filter((id) => !all.has(id));
     if (missing.length) fail("batch_not_found", { transaction_ids: missing.slice(0, 50), count: missing.length });
     const notPosted = [...byTx.keys()].filter((id) => all.get(id)!.forecast);
-    if (notPosted.length) fail("batch_not_posted", { transaction_ids: notPosted.slice(0, 50), count: notPosted.length });
+    if (notPosted.length)
+      fail("batch_not_posted", { transaction_ids: notPosted.slice(0, 50), count: notPosted.length });
     for (const [id, tagIds] of byTx) {
       if (tagIds.length === 0) fail("review_no_tags", { transaction_id: id });
       byTx.set(id, host.checkTags(tagIds));
@@ -137,13 +153,15 @@ export function createReviewBackend(host: ReviewHost) {
 
   const ReviewService = {
     List: (q: Query) => {
-      if (q.limit < 1 || q.limit > 500 || q.offset < 0) fail("invalid_register_page", { limit: q.limit, offset: q.offset });
+      if (q.limit < 1 || q.limit > 500 || q.offset < 0)
+        fail("invalid_register_page", { limit: q.limit, offset: q.offset });
       const all = pending(q);
       return ok({ entries: all.slice(q.offset, q.offset + q.limit).map(entry), total: all.length });
     },
     SelectAll: (q: Query) => ok(pending(q).map(({ t }) => t.id)),
     Count: () => ok(pending({ accountId: null, importBatchId: null, dateFrom: "", dateTo: "" }).length),
-    SetTags: (ids: number[], tagIds: number[]) => ok(setTags((ids ?? []).map((transactionId) => ({ transactionId, tagIds })))),
+    SetTags: (ids: number[], tagIds: number[]) =>
+      ok(setTags((ids ?? []).map((transactionId) => ({ transactionId, tagIds })))),
     SetTagsEach: (assignments: Assignment[]) => ok(setTags(assignments)),
   };
 

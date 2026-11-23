@@ -13,7 +13,6 @@
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { filterPayees } from "$lib/payees";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
@@ -32,7 +31,10 @@
 
   async function load() {
     try {
-      [payees, aliases] = await Promise.all([PayeeService.List().then((l) => l ?? []), PayeeService.ListAliases().then((l) => l ?? [])]);
+      [payees, aliases] = await Promise.all([
+        PayeeService.List().then((l) => l ?? []),
+        PayeeService.ListAliases().then((l) => l ?? []),
+      ]);
       loadError = "";
     } catch (error) {
       loadError = errorMessage(error);
@@ -47,7 +49,8 @@
   });
 
   const shown = $derived(filterPayees(payees, query));
-  const uses = (n: number) => (n === 1 ? m.payees_uses_one() : n === 0 ? m.payees_uses_none() : m.payees_uses({ count: String(n) }));
+  const uses = (n: number) =>
+    n === 1 ? m.payees_uses_one() : n === 0 ? m.payees_uses_none() : m.payees_uses({ count: String(n) });
 
   let editOpen = $state(false);
   let editTarget = $state<PayeeItem | null>(null);
@@ -79,7 +82,11 @@
   let aliasDeleteTarget = $state<PayeeAlias | null>(null);
 
   const matchLabel = (type: string) =>
-    type === "starts_with" ? m.payees_alias_match_starts_with() : type === "contains" ? m.payees_alias_match_contains() : m.payees_alias_match_equals();
+    type === "starts_with"
+      ? m.payees_alias_match_starts_with()
+      : type === "contains"
+        ? m.payees_alias_match_contains()
+        : m.payees_alias_match_equals();
 
   function newAlias() {
     aliasTarget = null;
@@ -130,7 +137,6 @@
 {#snippet newPayeeButton()}<Button variant="primary" icon={Plus} onclick={newPayee}>{m.payees_new()}</Button>{/snippet}
 
 <section class="fp-screen">
-
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if loaded && payees.length === 0}
@@ -155,7 +161,12 @@
     </div>
     {#if shown.length === 0}
       <div class="fp-card fp-card--center">
-        <EmptyState icon={Search} tone="neutral" title={m.payees_empty_filtered_title()} text={m.payees_empty_filtered_text()} />
+        <EmptyState
+          icon={Search}
+          tone="neutral"
+          title={m.payees_empty_filtered_title()}
+          text={m.payees_empty_filtered_text()}
+        />
       </div>
     {:else}
       <div class="fp-card fp-table-card payees">
@@ -170,9 +181,24 @@
               <span role="cell" class="pname" title={payee.name}>{payee.name}</span>
               <span role="cell" class="fp-num fp-muted">{uses(payee.uses)}</span>
               <span role="cell" class="rowact">
-                <IconButton icon={Pencil} size="sm" label={m.payees_rename_aria({ name: payee.name })} onclick={() => rename(payee)} />
-                <IconButton icon={Combine} size="sm" label={m.payees_merge_aria({ name: payee.name })} onclick={() => merge(payee)} />
-                <IconButton icon={Trash2} size="sm" label={m.payees_delete_aria({ name: payee.name })} onclick={() => remove(payee)} />
+                <IconButton
+                  icon={Pencil}
+                  size="sm"
+                  label={m.payees_rename_aria({ name: payee.name })}
+                  onclick={() => rename(payee)}
+                />
+                <IconButton
+                  icon={Combine}
+                  size="sm"
+                  label={m.payees_merge_aria({ name: payee.name })}
+                  onclick={() => merge(payee)}
+                />
+                <IconButton
+                  icon={Trash2}
+                  size="sm"
+                  label={m.payees_delete_aria({ name: payee.name })}
+                  onclick={() => remove(payee)}
+                />
               </span>
             </div>
           {/each}
@@ -211,8 +237,18 @@
                 <span role="cell" class="fp-muted">{matchLabel(alias.matchType)}</span>
                 <span role="cell" class="pname" title={alias.pattern}>{alias.pattern}</span>
                 <span role="cell" class="rowact">
-                  <IconButton icon={Pencil} size="sm" label={m.payees_alias_edit_aria({ text: alias.pattern })} onclick={() => editAlias(alias)} />
-                  <IconButton icon={Trash2} size="sm" label={m.payees_alias_delete_aria({ text: alias.pattern })} onclick={() => removeAlias(alias)} />
+                  <IconButton
+                    icon={Pencil}
+                    size="sm"
+                    label={m.payees_alias_edit_aria({ text: alias.pattern })}
+                    onclick={() => editAlias(alias)}
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    size="sm"
+                    label={m.payees_alias_delete_aria({ text: alias.pattern })}
+                    onclick={() => removeAlias(alias)}
+                  />
                 </span>
               </div>
             {/each}

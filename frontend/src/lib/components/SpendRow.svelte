@@ -30,7 +30,19 @@
     testid?: string;
   }
 
-  let { label, value, limit = null, largest, color = tagColor(1), sub = false, onselect, leads, action, children, testid }: Props = $props();
+  let {
+    label,
+    value,
+    limit = null,
+    largest,
+    color = tagColor(1),
+    sub = false,
+    onselect,
+    leads,
+    action,
+    children,
+    testid,
+  }: Props = $props();
 
   const status = $derived(spendStatus(value, limit, largest));
   const spent = $derived(formatBRL(value));
@@ -62,13 +74,19 @@
     {/if}
     {#if onselect && leads}
       <span class="leads">
-        {#if leads === "drill"}<ChevronRight class="fp-ico fp-ico--sm" />{:else}<ExternalLink class="fp-ico fp-ico--sm" />{/if}
+        {#if leads === "drill"}<ChevronRight class="fp-ico fp-ico--sm" />{:else}<ExternalLink
+            class="fp-ico fp-ico--sm"
+          />{/if}
       </span>
     {/if}
   </span>
   {#if !sub}
     <span class={["track", status.state !== "plain" && "track--limit"]} aria-hidden="true">
-      <span class={["fill", `fill--${status.state}`]} style:width="{status.bar}%" style:background={status.state === "plain" ? color : undefined}></span>
+      <span
+        class={["fill", `fill--${status.state}`]}
+        style:width="{status.bar}%"
+        style:background={status.state === "plain" ? color : undefined}
+      ></span>
     </span>
   {/if}
 {/snippet}
@@ -76,7 +94,16 @@
 <div class={["spend", sub && "spend--sub"]} data-testid={testid} data-state={status.state}>
   <div class="head">
     {#if onselect}
-      <button type="button" class="row" aria-label={leads === "drill" ? m.spend_row_leads_drill({ row: aria }) : leads === "register" ? m.spend_row_leads_register({ row: aria }) : aria} onclick={onselect}>{@render line()}</button>
+      <button
+        type="button"
+        class="row"
+        aria-label={leads === "drill"
+          ? m.spend_row_leads_drill({ row: aria })
+          : leads === "register"
+            ? m.spend_row_leads_register({ row: aria })
+            : aria}
+        onclick={onselect}>{@render line()}</button
+      >
     {:else}
       <div class="row" role="group" aria-label={aria}>{@render line()}</div>
     {/if}

@@ -9,9 +9,17 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
-  import { balanceAfter, defaultOpeningDate, previewParts, fromNatural, openingChange, toNatural, todayISO, type OpeningDirection } from "$lib/opening";
+  import {
+    balanceAfter,
+    defaultOpeningDate,
+    previewParts,
+    fromNatural,
+    openingChange,
+    toNatural,
+    todayISO,
+    type OpeningDirection,
+  } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
@@ -93,7 +101,11 @@
         openingAccountName: m.account_opening_account_name(),
       });
       const title =
-        result.outcome === "created" ? m.toast_opening_created() : result.outcome === "removed" ? m.toast_opening_removed() : m.toast_opening_updated();
+        result.outcome === "created"
+          ? m.toast_opening_created()
+          : result.outcome === "removed"
+            ? m.toast_opening_removed()
+            : m.toast_opening_updated();
       toasts.push({ title, tone: "success" });
     } catch (error) {
       const message = errorMessage(error);
@@ -117,7 +129,9 @@
 >
   {#if current}
     <p class="fp-muted line" data-testid="opening-current">
-      {current.exists ? m.opening_current({ amount: formatBRL(current.amount), date: formatDate(current.date) }) : m.opening_current_none()}
+      {current.exists
+        ? m.opening_current({ amount: formatBRL(current.amount), date: formatDate(current.date) })
+        : m.opening_current_none()}
     </p>
     {#if locked}
       <div class="note" role="status">
@@ -144,11 +158,11 @@
       {/if}
       <p class="line" role="status" data-testid="opening-preview">
         {#if change === "none"}
-          {#each previewParts(m.opening_preview_same({ amount: AMOUNT_MARK }), { [AMOUNT_MARK]: current.balance }) as part}
+          {#each previewParts( m.opening_preview_same( { amount: AMOUNT_MARK } ), { [AMOUNT_MARK]: current.balance } ) as part, i (i)}
             {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}>{formatBRL(part)}</span>{/if}
           {/each}
         {:else}
-          {#each previewParts(m.opening_preview({ from: FROM_MARK, to: TO_MARK }), { [FROM_MARK]: current.balance, [TO_MARK]: after }) as part}
+          {#each previewParts( m.opening_preview( { from: FROM_MARK, to: TO_MARK } ), { [FROM_MARK]: current.balance, [TO_MARK]: after } ) as part, i (i)}
             {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}>{formatBRL(part)}</span>{/if}
           {/each}
         {/if}
@@ -163,7 +177,11 @@
   tone="danger"
   title={m.opening_remove_title({ name })}
   description={current
-    ? m.opening_remove_text({ amount: formatBRL(current.amount), from: formatBRL(current.balance), to: formatBRL(after) })
+    ? m.opening_remove_text({
+        amount: formatBRL(current.amount),
+        from: formatBRL(current.balance),
+        to: formatBRL(after),
+      })
     : ""}
   confirmLabel={m.opening_remove_confirm()}
   onconfirm={write}

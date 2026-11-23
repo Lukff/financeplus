@@ -42,7 +42,13 @@
   }
 </script>
 
-<Dialog bind:open title={m.cards_edit_days_title()} confirmLabel={m.cards_edit_days_save()} confirmDisabled={!closingDay || !dueDay} onconfirm={save}>
+<Dialog
+  bind:open
+  title={m.cards_edit_days_title()}
+  confirmLabel={m.cards_edit_days_save()}
+  confirmDisabled={!closingDay || !dueDay}
+  onconfirm={save}
+>
   <CardDaysFields bind:closingDay bind:dueDay />
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>

@@ -20,11 +20,20 @@ export interface AmountInput {
   counterpart?: AccountRef;
 }
 
-export function amountParts({ value, size, muted = false, tone, account, counterpart }: AmountInput): { text: string; classes: string[] } {
-  const view = account ? amountView(value, account, counterpart) : { value, tone: tone === "forecast" ? ("plain" as const) : (tone ?? ("plain" as const)) };
-  const classes = ["fp-amount", amountToneClass(view.tone), !account && tone === "forecast" && "fp-amount--forecast", size && `fp-amount--${size}`, muted && "fp-muted"].filter(
-    (c): c is string => Boolean(c),
-  );
+export function amountParts({ value, size, muted = false, tone, account, counterpart }: AmountInput): {
+  text: string;
+  classes: string[];
+} {
+  const view = account
+    ? amountView(value, account, counterpart)
+    : { value, tone: tone === "forecast" ? ("plain" as const) : (tone ?? ("plain" as const)) };
+  const classes = [
+    "fp-amount",
+    amountToneClass(view.tone),
+    !account && tone === "forecast" && "fp-amount--forecast",
+    size && `fp-amount--${size}`,
+    muted && "fp-muted",
+  ].filter((c): c is string => Boolean(c));
   return { text: formatBRL(view.value), classes };
 }
 

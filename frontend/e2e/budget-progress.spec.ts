@@ -18,7 +18,10 @@ async function openBudgets(page: Page, which = month) {
 
 async function createBudget(page: Page, tag: string | RegExp, digits: string) {
   await page.getByRole("button", { name: "Novo limite" }).first().click();
-  await dialog(page).getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await dialog(page)
+    .getByRole("button", { name: /Escolher a tag|Tag/ })
+    .first()
+    .click();
   await page.getByRole("option", { name: tag }).first().click();
   await dialog(page).getByLabel("Limite do mês").fill(digits);
   await dialog(page).getByRole("button", { name: "Criar limite" }).click();
@@ -29,9 +32,15 @@ const badge = (page: Page) => page.getByRole("link", { name: /Planejar/ }).locat
 
 /** A ledger with the tags below and the entries given (centavos, posted today). */
 async function start(page: Page, entries: { amount: number; description: string; tags: string[] }[] = []) {
-  await page.addInitScript((today) => ((window as unknown as { __mockToday: string }).__mockToday = today), `${month}-01`);
+  await page.addInitScript(
+    (today) => ((window as unknown as { __mockToday: string }).__mockToday = today),
+    `${month}-01`,
+  );
   await openLedger(page, {
-    accounts: [{ name: "Nubank", opening: 100000 }, { name: "Cartão A", kind: "credit_card" }],
+    accounts: [
+      { name: "Nubank", opening: 100000 },
+      { name: "Cartão A", kind: "credit_card" },
+    ],
     tags: [{ name: "Casa" }, { name: "Lazer" }, { name: "Viagem" }, { name: "Mercado", parent: "Casa" }],
     entries,
   });
@@ -50,7 +59,9 @@ test("the tab lists the monthly limits, the month's exception and their total, w
   await expect(page.getByRole("columnheader", { name: "Limite mensal" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Contas" })).toBeVisible();
   // Tracking lives in Relatórios: each limit links to its spending in the month.
-  await expect(row(page, "Viagem").getByRole("link", { name: "Ver os gastos de Viagem no mês nos relatórios" })).toHaveAttribute("href", /aba=gastos|relatorios\?/);
+  await expect(
+    row(page, "Viagem").getByRole("link", { name: "Ver os gastos de Viagem no mês nos relatórios" }),
+  ).toHaveAttribute("href", /aba=gastos|relatorios\?/);
   await expect(row(page, "Viagem").getByTestId("budget-this-month")).toHaveText("igual");
   // Mercado counts inside Casa, so the total is Casa + Viagem.
   await expect(page.getByTestId("budget-total")).toContainText("200,00");

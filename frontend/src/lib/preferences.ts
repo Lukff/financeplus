@@ -28,7 +28,8 @@ const PAY_FROM_KEY = /^pay_from\.[1-9][0-9]{0,15}$/;
 
 export const payFromKey = (cardId: number) => `${PREF_PAY_FROM}${cardId}`;
 
-const validId = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER;
+const validId = (n: unknown): n is number =>
+  typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER;
 
 type RawEntry = { from?: unknown; to?: unknown } | null;
 
@@ -80,8 +81,12 @@ export function normalizePreference(key: string, value: string): Normalized {
     for (const kind of Object.keys(parsed).sort()) {
       const entry = (parsed as Record<string, RawEntry>)[kind];
       if (!(ENTRY_KINDS as readonly string[]).includes(kind) || !entry || typeof entry !== "object") return bad;
-      if ((entry.from !== undefined && !validId(entry.from)) || (entry.to !== undefined && !validId(entry.to))) return bad;
-      out[kind] = { ...(entry.from ? { from: entry.from as number } : {}), ...(entry.to ? { to: entry.to as number } : {}) };
+      if ((entry.from !== undefined && !validId(entry.from)) || (entry.to !== undefined && !validId(entry.to)))
+        return bad;
+      out[kind] = {
+        ...(entry.from ? { from: entry.from as number } : {}),
+        ...(entry.to ? { to: entry.to as number } : {}),
+      };
     }
     return { value: JSON.stringify(out) };
   }
@@ -96,7 +101,12 @@ export function normalizePreference(key: string, value: string): Normalized {
     const out: Record<string, string[]> = {};
     for (const mode of Object.keys(parsed).sort()) {
       const ids = (parsed as Record<string, unknown>)[mode];
-      if (!(COMMAND_BAR_MODES as readonly string[]).includes(mode) || !Array.isArray(ids) || ids.length > MAX_COMMAND_RECENT) return bad;
+      if (
+        !(COMMAND_BAR_MODES as readonly string[]).includes(mode) ||
+        !Array.isArray(ids) ||
+        ids.length > MAX_COMMAND_RECENT
+      )
+        return bad;
       if (!ids.every((id) => typeof id === "string" && id !== "" && id.length <= 200)) return bad;
       out[mode] = ids as string[];
     }

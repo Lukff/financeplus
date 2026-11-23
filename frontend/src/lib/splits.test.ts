@@ -18,17 +18,50 @@ const draft = (over: Partial<SplitDraft>): SplitDraft => ({ ...blankDraft(1), ..
 
 function split(over: Partial<SplitDetail>): SplitDetail {
   return {
-    id: 1, accountId: 1, accountPath: "", accountType: "asset", amount: 0, side: "debit", estimated: false, memo: "",
-    reconcileState: "none", reconcileDate: "", tags: null, ...over,
+    id: 1,
+    accountId: 1,
+    accountPath: "",
+    accountType: "asset",
+    amount: 0,
+    side: "debit",
+    estimated: false,
+    memo: "",
+    reconcileState: "none",
+    reconcileDate: "",
+    tags: null,
+    ...over,
   };
 }
 
 function detail(splits: SplitDetail[], status = "posted"): TransactionDetail {
-  return { id: 7, date: "2026-10-20", time: "", description: "Mercado", notes: "", status, payeeId: 0, payeeName: "", scheduleId: 0, scheduleName: "", splitCount: splits.length, splits };
+  return {
+    id: 7,
+    date: "2026-10-20",
+    time: "",
+    description: "Mercado",
+    notes: "",
+    status,
+    payeeId: 0,
+    payeeName: "",
+    scheduleId: 0,
+    scheduleName: "",
+    splitCount: splits.length,
+    splits,
+  };
 }
 
 const expense = detail([
-  split({ id: 10, accountId: 5, accountType: "expense", amount: 30000, side: "debit", tags: [{ id: 3, rootId: 2, name: "Mercado", path: "Casa > Mercado", colorSlot: 1 }, { id: 8, rootId: 8, name: "Viagem", path: "Viagem", colorSlot: 2 }] }),
+  split({
+    id: 10,
+    accountId: 5,
+    accountType: "expense",
+    amount: 30000,
+    side: "debit",
+    tags: [
+      { id: 3, rootId: 2, name: "Mercado", path: "Casa > Mercado", colorSlot: 1 },
+      { id: 8, rootId: 8, name: "Viagem", path: "Viagem", colorSlot: 2 },
+    ],
+  }),
   split({ id: 11, accountId: 2, accountType: "asset", amount: -30000, side: "credit" }),
 ]);
 
@@ -49,28 +82,44 @@ describe("remaining", () => {
 
 describe("amountToClose", () => {
   it("fills the split with what the others leave open", () => {
-    const ds = [draft({ key: 1, amount: 25000, side: "debit" }), draft({ key: 2, amount: 30000, side: "credit" }), draft({ key: 3, amount: null })];
+    const ds = [
+      draft({ key: 1, amount: 25000, side: "debit" }),
+      draft({ key: 2, amount: 30000, side: "credit" }),
+      draft({ key: 3, amount: null }),
+    ];
     expect(amountToClose(ds, 3)).toEqual({ amount: 5000, side: "debit" });
   });
   it("returns null when the others already balance", () => {
-    const ds = [draft({ key: 1, amount: 100, side: "debit" }), draft({ key: 2, amount: 100, side: "credit" }), draft({ key: 3, amount: null })];
+    const ds = [
+      draft({ key: 1, amount: 100, side: "debit" }),
+      draft({ key: 2, amount: 100, side: "credit" }),
+      draft({ key: 3, amount: null }),
+    ];
     expect(amountToClose(ds, 3)).toBeNull();
   });
 });
 
 describe("saveBlock", () => {
-  const ok = [draft({ amount: 100, side: "debit", accountId: 5 }), draft({ amount: 100, side: "credit", accountId: 2 })];
+  const ok = [
+    draft({ amount: 100, side: "debit", accountId: 5 }),
+    draft({ amount: 100, side: "credit", accountId: 2 }),
+  ];
   it("allows a balanced transaction of two splits", () => expect(saveBlock(ok)).toBeNull());
   it("blocks fewer than two splits", () => expect(saveBlock([ok[0]])).toBe("too_few"));
-  it("blocks a split without an account", () => expect(saveBlock([ok[0], { ...ok[1], accountId: 0 }])).toBe("no_account"));
-  it("blocks a split without an amount", () => expect(saveBlock([ok[0], { ...ok[1], amount: null }])).toBe("no_amount"));
+  it("blocks a split without an account", () =>
+    expect(saveBlock([ok[0], { ...ok[1], accountId: 0 }])).toBe("no_account"));
+  it("blocks a split without an amount", () =>
+    expect(saveBlock([ok[0], { ...ok[1], amount: null }])).toBe("no_amount"));
   it("blocks an unbalanced transaction", () => expect(saveBlock([ok[0], { ...ok[1], amount: 90 }])).toBe("unbalanced"));
 });
 
 describe("drafts and input", () => {
   it("reads the sides from the signs", () => {
     const ds = draftsFromDetail(expense);
-    expect(ds.map((d) => [d.side, d.amount])).toEqual([["debit", 30000], ["credit", 30000]]);
+    expect(ds.map((d) => [d.side, d.amount])).toEqual([
+      ["debit", 30000],
+      ["credit", 30000],
+    ]);
     expect(ds[0].tagIds).toEqual([3, 8]);
     expect(signedAmount(ds[1])).toBe(-30000);
   });
@@ -97,8 +146,14 @@ describe("drafts and input", () => {
     const header = { date: "2026-10-20", time: "", description: "Mercado", notes: "" };
     const ds = draftsFromDetail(expense);
     const taggable = (id: number) => id === 5;
-    expect(buildInput(header, ds, taggable, false, { id: 4, name: "Feira" })).toMatchObject({ payeeId: 4, payeeName: "" });
-    expect(buildInput(header, ds, taggable, false, { id: 0, name: " Padaria  Nova " })).toMatchObject({ payeeId: null, payeeName: "Padaria Nova" });
+    expect(buildInput(header, ds, taggable, false, { id: 4, name: "Feira" })).toMatchObject({
+      payeeId: 4,
+      payeeName: "",
+    });
+    expect(buildInput(header, ds, taggable, false, { id: 0, name: " Padaria  Nova " })).toMatchObject({
+      payeeId: null,
+      payeeName: "Padaria Nova",
+    });
   });
 
   it("recognizes a simple expense and prefills an extra part on the same expense account", () => {

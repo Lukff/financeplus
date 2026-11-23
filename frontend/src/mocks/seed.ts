@@ -51,8 +51,13 @@ interface Services {
 
 /** The group (placeholder parent) the dialogs name for each kind, like the account_group_* messages. */
 const GROUPS: Record<string, string> = {
-  checking: "Bancos", savings: "Bancos", cash: "Dinheiro", credit_card: "Cartões de crédito",
-  investment: "Investimentos", loan: "Empréstimos", receivable: "A receber",
+  checking: "Bancos",
+  savings: "Bancos",
+  cash: "Dinheiro",
+  credit_card: "Cartões de crédito",
+  investment: "Investimentos",
+  loan: "Empréstimos",
+  receivable: "A receber",
 };
 
 function today(): string {
@@ -68,20 +73,32 @@ export async function applySeed(svc: Services): Promise<void> {
   g.__mockSeedApplied = true;
   const seed = g.__mockSeed;
   const named = (list: { id: number; name: string }[], name: string, what: string) =>
-    list.find((x) => x.name === name)?.id ?? (() => { throw new Error(`seed: unknown ${what} "${name}"`); })();
+    list.find((x) => x.name === name)?.id ??
+    (() => {
+      throw new Error(`seed: unknown ${what} "${name}"`);
+    })();
 
   for (const a of seed.accounts ?? []) {
     const kind = a.kind ?? "checking";
     await svc.createAccount({
-      name: a.name, kind, parentId: 0,
+      name: a.name,
+      kind,
+      parentId: 0,
       groupName: GROUPS[kind] ?? "",
-      closingDay: a.closingDay ?? 0, dueDay: a.dueDay ?? 0,
-      openingBalance: a.opening ?? 0, openingDate: today(),
-      openingDescription: "Saldo inicial", openingAccountName: "Saldos iniciais",
+      closingDay: a.closingDay ?? 0,
+      dueDay: a.dueDay ?? 0,
+      openingBalance: a.opening ?? 0,
+      openingDate: today(),
+      openingDescription: "Saldo inicial",
+      openingAccountName: "Saldos iniciais",
     });
   }
   for (const t of seed.tags ?? []) {
-    await svc.createTag({ parentId: t.parent ? named(svc.tags(), t.parent, "parent tag") : 0, name: t.name, colorSlot: 0 });
+    await svc.createTag({
+      parentId: t.parent ? named(svc.tags(), t.parent, "parent tag") : 0,
+      name: t.name,
+      colorSlot: 0,
+    });
   }
   const first = seed.accounts?.[0]?.name;
   for (const e of seed.entries ?? []) {
@@ -90,8 +107,14 @@ export async function applySeed(svc: Services): Promise<void> {
     const real = account ? named(svc.accounts(), account, "account") : 0;
     const to = e.to ? named(svc.accounts(), e.to, "account") : 0;
     await svc.createEntry({
-      kind, amount: e.amount, description: e.description, notes: "", date: e.date ?? today(), time: "",
-      fromId: kind === "income" ? 0 : real, toId: kind === "income" ? real : kind === "transfer" ? to : 0,
+      kind,
+      amount: e.amount,
+      description: e.description,
+      notes: "",
+      date: e.date ?? today(),
+      time: "",
+      fromId: kind === "income" ? 0 : real,
+      toId: kind === "income" ? real : kind === "transfer" ? to : 0,
       tagIds: kind === "transfer" ? null : (e.tags ?? []).map((n) => named(svc.tags(), n, "tag")),
     });
   }

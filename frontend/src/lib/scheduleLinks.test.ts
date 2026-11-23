@@ -7,7 +7,13 @@ describe("schedule links", () => {
     expect(scheduleIdFromPath(schedulePath(7))).toBe(7);
   });
 
-  it.each(["/planejar", "/planejar?agendamento=", "/planejar?agendamento=0", "/planejar?agendamento=x1", "/planejar?aba=orcamento"])("ignores %s", (path) => {
+  it.each([
+    "/planejar",
+    "/planejar?agendamento=",
+    "/planejar?agendamento=0",
+    "/planejar?agendamento=x1",
+    "/planejar?aba=orcamento",
+  ])("ignores %s", (path) => {
     expect(scheduleIdFromPath(path)).toBeNull();
   });
 

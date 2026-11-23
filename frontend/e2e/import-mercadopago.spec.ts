@@ -64,7 +64,8 @@ test("a statement whose balances do not add up is refused, naming the line", asy
 
 test("a statement with no movements says it has no lines", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Mercado Pago" }] });
-  const empty = csv.split("\n").slice(0, 4).join("\n").replace("1500,00;393,33;-888,40;1004,93", "10,00;0,00;0,00;10,00") + "\n";
+  const empty =
+    csv.split("\n").slice(0, 4).join("\n").replace("1500,00;393,33;-888,40;1004,93", "10,00;0,00;0,00;10,00") + "\n";
   await drop(page, empty);
   await expect(page.getByTestId("read-error")).toContainText("não tem nenhum lançamento");
 });

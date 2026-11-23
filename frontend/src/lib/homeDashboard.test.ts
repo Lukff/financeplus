@@ -37,7 +37,12 @@ describe("cleanLayout", () => {
 describe("customize rows", () => {
   it("lists the visible cards first, then the hidden ones in default order", () => {
     const rows = rowsFromLayout(["cashflow", "upcoming"]);
-    expect(rows.map((r) => `${r.id}:${r.visible}`)).toEqual(["cashflow:true", "upcoming:true", "spending:false", "networth:false"]);
+    expect(rows.map((r) => `${r.id}:${r.visible}`)).toEqual([
+      "cashflow:true",
+      "upcoming:true",
+      "spending:false",
+      "networth:false",
+    ]);
     expect(layoutFromRows(rows)).toEqual(["cashflow", "upcoming"]);
   });
   it("toggles and moves rows, and stays put at the ends", () => {
@@ -95,10 +100,28 @@ describe("links and cash warning", () => {
 
 describe("mergeUpcoming", () => {
   const due = (id: number, date: string, extra: Partial<DueRow> = {}): DueRow => ({
-    transactionId: id, date, description: `d${id}`, payee: "", amount: 1000, unknown: false, estimated: false, overdue: false, ...extra,
+    transactionId: id,
+    date,
+    description: `d${id}`,
+    payee: "",
+    amount: 1000,
+    unknown: false,
+    estimated: false,
+    overdue: false,
+    ...extra,
   });
   const up = (kind: "forecast" | "statement", date: string, extra: Partial<UpcomingRow> = {}): UpcomingRow => ({
-    kind, date, description: kind, amount: 500, estimated: false, flow: "expense", transactionId: 0, scheduleId: 0, accountId: 0, month: "", ...extra,
+    kind,
+    date,
+    description: kind,
+    amount: 500,
+    estimated: false,
+    flow: "expense",
+    transactionId: 0,
+    scheduleId: 0,
+    accountId: 0,
+    month: "",
+    ...extra,
   });
 
   it.each([
@@ -113,7 +136,10 @@ describe("mergeUpcoming", () => {
     {
       name: "an entry in both lists counts once, and a farther forecast is added",
       due: [due(1, "2026-11-20")],
-      upcoming: [up("forecast", "2026-11-20", { transactionId: 1 }), up("forecast", "2026-12-20", { transactionId: 9 })],
+      upcoming: [
+        up("forecast", "2026-11-20", { transactionId: 1 }),
+        up("forecast", "2026-12-20", { transactionId: 9 }),
+      ],
       limit: 5,
       keys: ["f1", "f9"],
       overdue: 0,
@@ -141,7 +167,10 @@ describe("mergeUpcoming", () => {
   it("carries the direction: due kind, upcoming flow, statements always out", () => {
     const out = mergeUpcoming(
       [due(1, "2026-11-20", { kind: "income" }), due(2, "2026-11-21", { kind: "transfer" }), due(3, "2026-11-22")],
-      [up("forecast", "2026-11-23", { transactionId: 4, flow: "income" }), up("statement", "2026-11-24", { accountId: 5, month: "2026-11", flow: "income" })],
+      [
+        up("forecast", "2026-11-23", { transactionId: 4, flow: "income" }),
+        up("statement", "2026-11-24", { accountId: 5, month: "2026-11", flow: "income" }),
+      ],
       10,
     );
     expect(out.rows.map((r) => r.flow)).toEqual(["income", "transfer", "expense", "income", "expense"]);

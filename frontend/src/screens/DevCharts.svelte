@@ -52,7 +52,11 @@
 
   const balanceSeries: ChartSeries[] = [{ key: "balance", label: m.dev_series_balance(), color: tagColor(1) }];
   const balanceValues = [310000, 355000, 402000, 188000, 120000, -45000];
-  const balanceData: ChartCategory[] = monthKeys.map((key, i) => ({ key, label: monthLabels[i], values: { balance: balanceValues[i] } }));
+  const balanceData: ChartCategory[] = monthKeys.map((key, i) => ({
+    key,
+    label: monthLabels[i],
+    values: { balance: balanceValues[i] },
+  }));
 
   const scales = [
     ...Array.from({ length: 7 }, (_, i) => sequentialStep(i + 1)),
@@ -67,15 +71,44 @@
     <BarList items={rankItems} onselect={(s) => (picked = s.key)} ariaLabel={m.dev_chart_bars_title()} />
   </ChartCard>
 
-  <ChartCard title={m.dev_chart_columns_title()} period={m.dev_chart_period()} table={columnsTable(incomeExpenseData, incomeExpense)} legend={incomeExpense} onselect={(key) => (picked = key)}>
-    <ColumnChart categories={incomeExpenseData} series={incomeExpense} ariaLabel={m.dev_chart_columns_title()} onselect={(s) => (picked = s.key)} />
+  <ChartCard
+    title={m.dev_chart_columns_title()}
+    period={m.dev_chart_period()}
+    table={columnsTable(incomeExpenseData, incomeExpense)}
+    legend={incomeExpense}
+    onselect={(key) => (picked = key)}
+  >
+    <ColumnChart
+      categories={incomeExpenseData}
+      series={incomeExpense}
+      ariaLabel={m.dev_chart_columns_title()}
+      onselect={(s) => (picked = s.key)}
+    />
   </ChartCard>
 
-  <ChartCard title={m.dev_chart_stacked_title()} period={m.dev_chart_period()} table={columnsTable(stackedData, tagSeries, { total: true })} legend={tagSeries} onselect={(key) => (picked = key)}>
-    <ColumnChart categories={stackedData} series={tagSeries} layout="stacked" ariaLabel={m.dev_chart_stacked_title()} onselect={(s) => (picked = s.key)} />
+  <ChartCard
+    title={m.dev_chart_stacked_title()}
+    period={m.dev_chart_period()}
+    table={columnsTable(stackedData, tagSeries, { total: true })}
+    legend={tagSeries}
+    onselect={(key) => (picked = key)}
+  >
+    <ColumnChart
+      categories={stackedData}
+      series={tagSeries}
+      layout="stacked"
+      ariaLabel={m.dev_chart_stacked_title()}
+      onselect={(s) => (picked = s.key)}
+    />
   </ChartCard>
 
-  <ChartCard title={m.dev_chart_line_title()} period={m.dev_chart_period()} table={columnsTable(balanceData, balanceSeries)} legend={balanceSeries} onselect={(key) => (picked = key)}>
+  <ChartCard
+    title={m.dev_chart_line_title()}
+    period={m.dev_chart_period()}
+    table={columnsTable(balanceData, balanceSeries)}
+    legend={balanceSeries}
+    onselect={(key) => (picked = key)}
+  >
     <LineChart
       categories={balanceData}
       series={balanceSeries}
@@ -87,8 +120,18 @@
     />
   </ChartCard>
 
-  <ChartCard title={m.dev_chart_step_title()} period={m.dev_chart_period()} table={columnsTable(balanceData, balanceSeries)}>
-    <LineChart categories={balanceData} series={balanceSeries} step ariaLabel={m.dev_chart_step_title()} onselect={(s) => (picked = s.key)} />
+  <ChartCard
+    title={m.dev_chart_step_title()}
+    period={m.dev_chart_period()}
+    table={columnsTable(balanceData, balanceSeries)}
+  >
+    <LineChart
+      categories={balanceData}
+      series={balanceSeries}
+      step
+      ariaLabel={m.dev_chart_step_title()}
+      onselect={(s) => (picked = s.key)}
+    />
   </ChartCard>
 
   <ChartCard title={m.dev_chart_empty_title()} table={{ columns: [], rows: [] }} empty>

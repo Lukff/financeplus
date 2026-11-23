@@ -77,7 +77,14 @@
   const closeAnyway = () => closeGuard.finish();
 </script>
 
-<Dialog bind:open title={m.sync_close_title()} description={m.sync_close_text()} hideActions dismissible={!busy} oncancel={() => closeGuard.cancel()}>
+<Dialog
+  bind:open
+  title={m.sync_close_title()}
+  description={m.sync_close_text()}
+  hideActions
+  dismissible={!busy}
+  oncancel={() => closeGuard.cancel()}
+>
   {#if reask}
     <p class="fp-hint" data-testid="sync-reask">{m.sync_passphrase_reask()}</p>
   {/if}
@@ -102,7 +109,11 @@
   {/if}
   <div class="fp-dialog-actions">
     <Button variant="quiet" disabled={busy} onclick={() => closeGuard.cancel()}>{m.sync_choice_cancel()}</Button>
-    <Button variant="secondary" disabled={busy} onclick={closeAnyway}>{failed ? m.sync_close_anyway() : m.sync_close_without_sending()}</Button>
-    <Button variant="primary" disabled={busy || (needsPassphrase && passphrase === "")} onclick={send}>{m.sync_send()}</Button>
+    <Button variant="secondary" disabled={busy} onclick={closeAnyway}
+      >{failed ? m.sync_close_anyway() : m.sync_close_without_sending()}</Button
+    >
+    <Button variant="primary" disabled={busy || (needsPassphrase && passphrase === "")} onclick={send}
+      >{m.sync_send()}</Button
+    >
   </div>
 </Dialog>

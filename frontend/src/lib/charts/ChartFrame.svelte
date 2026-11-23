@@ -20,7 +20,15 @@
 
 <!-- A focusable group: the arrow keys walk the categories (see the chart components). -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div class="fp-chart frame" role="group" aria-label={`${ariaLabel}. ${hint}`} tabindex="0" style:height={`${height}px`} {onkeydown} {onblur}>
+<div
+  class="fp-chart frame"
+  role="group"
+  aria-label={`${ariaLabel}. ${hint}`}
+  tabindex="0"
+  style:height={`${height}px`}
+  {onkeydown}
+  {onblur}
+>
   <div class="plot" aria-hidden="true">
     {@render children()}
   </div>

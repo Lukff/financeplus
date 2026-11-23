@@ -53,9 +53,7 @@ test("filters narrow the list by text and by amount", async ({ page }) => {
 test("edit changes the entry and the balance; delete asks first and moves it back", async ({ page }) => {
   await openLedger(page, {
     accounts: [{ name: "Nubank", opening: 100000 }],
-    entries: [
-      { amount: 5000, description: "Almoço" },
-    ],
+    entries: [{ amount: 5000, description: "Almoço" }],
   });
   await openRegister(page, "Nubank");
 
@@ -108,13 +106,21 @@ test("an empty register invites the first entry", async ({ page }) => {
 test("a register with 10,000 entries renders a window of rows and loads more on scroll", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await page.evaluate(async () => {
-    const { AccountService, EntryService } = (window as unknown as { __mocks: typeof import("../src/mocks/services") }).__mocks;
+    const { AccountService, EntryService } = (window as unknown as { __mocks: typeof import("../src/mocks/services") })
+      .__mocks;
     const accounts = await AccountService.List();
     const bank = accounts.find((a: { name: string }) => a.name === "Nubank");
     for (let i = 0; i < 10_000; i++) {
       const day = String((i % 28) + 1).padStart(2, "0");
       await EntryService.Create({
-        kind: "expense", amount: 100, fromId: bank.id, toId: 0, date: `2025-01-${day}`, time: "", description: `Compra ${i}`, notes: "",
+        kind: "expense",
+        amount: 100,
+        fromId: bank.id,
+        toId: 0,
+        date: `2025-01-${day}`,
+        time: "",
+        description: `Compra ${i}`,
+        notes: "",
       });
     }
   });
@@ -122,7 +128,9 @@ test("a register with 10,000 entries renders a window of rows and loads more on 
   await expect(page.getByText("10.001 lançamentos")).toBeVisible();
   expect(await page.getByRole("row").count()).toBeLessThan(80);
 
-  await page.getByRole("rowgroup", { name: /Lançamentos de Nubank/ }).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page
+    .getByRole("rowgroup", { name: /Lançamentos de Nubank/ })
+    .evaluate((el) => (el.scrollTop = el.scrollHeight));
   // The oldest entry (rows only exist once their page was fetched) is "Compra 0", 01/01/2025.
   await expect(page.getByRole("cell", { name: "Compra 0", exact: true })).toBeVisible();
   expect(await page.getByRole("row").count()).toBeLessThan(80);

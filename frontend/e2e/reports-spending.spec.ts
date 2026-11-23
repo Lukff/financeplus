@@ -26,7 +26,9 @@ const hash = (page: Page) => new URL(page.url()).hash;
 const bars = (page: Page) => page.locator('ul[aria-label^="Para onde"], ul[aria-label^="Dentro de"]');
 const bar = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}:`) });
 
-test("level 0 ranks the trees with Sem tags and the distinct total beside the sum of the bars; a period without spending shows the empty state", async ({ page }) => {
+test("level 0 ranks the trees with Sem tags and the distinct total beside the sum of the bars; a period without spending shows the empty state", async ({
+  page,
+}) => {
   await setup(page);
   await expect(bars(page).getByRole("button")).toHaveCount(4);
   await expect(bars(page).getByRole("button").first()).toContainText("Casa");
@@ -59,12 +61,17 @@ test("drilling down shows the children and what is direct on the node; the bread
   await page.goBack();
   await expect(bars(page).getByRole("button")).toHaveCount(4);
   await bar(page, "Casa").click();
-  await page.getByRole("navigation", { name: "Caminho até este grupo" }).getByRole("button", { name: "Todas as tags" }).click();
+  await page
+    .getByRole("navigation", { name: "Caminho até este grupo" })
+    .getByRole("button", { name: "Todas as tags" })
+    .click();
   expect(hash(page)).toBe("#/relatorios");
   await expect(bars(page).getByRole("button")).toHaveCount(4);
 });
 
-test("the trees picker narrows the top and the overlap notice goes away with a single tree; the node survives a filter change and is read back from the address", async ({ page }) => {
+test("the trees picker narrows the top and the overlap notice goes away with a single tree; the node survives a filter change and is read back from the address", async ({
+  page,
+}) => {
   await setup(page);
   const trees = page.getByRole("group", { name: "Árvores" });
   await trees.getByRole("button", { name: "Casa", exact: true }).click();
@@ -95,7 +102,9 @@ test("the trees picker narrows the top and the overlap notice goes away with a s
   await expect.poll(() => hash(page)).toMatch(/&meses=24$/);
 });
 
-test("the register links: a tag without subtags opens as itself, a node and its direct row, and Sem tags carry the tag and the period", async ({ page }) => {
+test("the register links: a tag without subtags opens as itself, a node and its direct row, and Sem tags carry the tag and the period", async ({
+  page,
+}) => {
   await setup(page);
   // A tag without subtags opens like the others (its own chart); its row and button lead to the register.
   await bar(page, "Lazer").click();
@@ -136,12 +145,21 @@ test("bars work from the keyboard and the table view shows the same figures", as
   await expect(table).toContainText("100,00");
 });
 
-test("one-month periods show each tag's limit on its row; the switch and longer periods hide them", async ({ page }) => {
+test("one-month periods show each tag's limit on its row; the switch and longer periods hide them", async ({
+  page,
+}) => {
   await setup(page);
-  for (const [tag, digits] of [[/^Casa/, "10000"], ["Mercado", "8000"]] as const) {
+  for (const [tag, digits] of [
+    [/^Casa/, "10000"],
+    ["Mercado", "8000"],
+  ] as const) {
     await page.evaluate(() => (window.location.hash = "/orcamentos"));
     await page.getByRole("button", { name: "Novo limite" }).first().click();
-    await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Escolher a tag|Tag/ })
+      .first()
+      .click();
     await page.getByRole("option", { name: tag }).first().click();
     await page.getByRole("dialog").getByLabel("Limite do mês").fill(digits);
     await page.getByRole("dialog").getByRole("button", { name: "Criar limite" }).click();
@@ -175,7 +193,11 @@ test("Mês a mês of one tag draws each month's limit and counts the months over
   await setup(page);
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
   await page.getByRole("button", { name: "Novo limite" }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Escolher a tag|Tag/ })
+    .first()
+    .click();
   await page.getByRole("option", { name: /^Casa/ }).first().click();
   await page.getByRole("dialog").getByLabel("Limite do mês").fill("10000");
   await page.getByRole("dialog").getByRole("button", { name: "Criar limite" }).click();
@@ -192,7 +214,11 @@ test("Mês a mês of one tag draws each month's limit and counts the months over
     const line = svg.querySelector("path")!.getBoundingClientRect();
     const bars = Array.from(svg.parentElement!.querySelectorAll(".lc-bar")).map((el) => el.getBoundingClientRect());
     // Stacked columns consist of several bar segments.
-    return { lineY: line.top, barTop: Math.min(...bars.map((r) => r.top)), barBottom: Math.max(...bars.map((r) => r.bottom)) };
+    return {
+      lineY: line.top,
+      barTop: Math.min(...bars.map((r) => r.top)),
+      barBottom: Math.max(...bars.map((r) => r.bottom)),
+    };
   });
   expect(geometry.lineY).toBeGreaterThan(geometry.barTop);
   expect(geometry.lineY).toBeLessThan(geometry.barBottom);
@@ -208,7 +234,11 @@ test("a subtag's limit line: opening it from the list or filtering by it alone",
   await setup(page);
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
   await page.getByRole("button", { name: "Novo limite" }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Escolher a tag|Tag/ })
+    .first()
+    .click();
   await page.getByRole("option", { name: "Mercado" }).first().click();
   await page.getByRole("dialog").getByLabel("Limite do mês").fill("8000");
   await page.getByRole("dialog").getByRole("button", { name: "Criar limite" }).click();
@@ -225,20 +255,32 @@ test("a subtag's limit line: opening it from the list or filtering by it alone",
   // The same through the tag filter: the chart shows only Mercado, so the stack and the line compare the same amount.
   await goTo(page, "Relatórios");
   await page.getByTestId("report-filters").getByLabel("Período").selectOption("6-meses");
-  const tagsField = page.getByTestId("report-filters").getByRole("button", { name: /Adicionar|Tags/ }).first();
+  const tagsField = page
+    .getByTestId("report-filters")
+    .getByRole("button", { name: /Adicionar|Tags/ })
+    .first();
   await tagsField.click();
-  await page.getByRole("option", { name: /Mercado/ }).first().click();
+  await page
+    .getByRole("option", { name: /Mercado/ })
+    .first()
+    .click();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("limit-line")).toBeVisible();
   await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
 });
 
-test("a limit over some accounts is announced, and 'Ver só essas contas' narrows the report so it applies", async ({ page }) => {
+test("a limit over some accounts is announced, and 'Ver só essas contas' narrows the report so it applies", async ({
+  page,
+}) => {
   await setup(page);
   // Lazer (R$ 50 this month, all on Nubank) has a R$ 40 limit only on Nubank.
   await page.evaluate(() => (window.location.hash = "/orcamentos"));
   await page.getByRole("button", { name: "Novo limite" }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Escolher a tag|Tag/ })
+    .first()
+    .click();
   await page.getByRole("option", { name: "Lazer" }).first().click();
   await page.getByRole("dialog").getByLabel("Limite do mês").fill("4000");
   await page.getByRole("dialog").getByLabel("Nubank").check();
@@ -266,4 +308,3 @@ test("a limit over some accounts is announced, and 'Ver só essas contas' narrow
   await expect(page.getByTestId("limit-line")).toBeVisible();
   await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
 });
-

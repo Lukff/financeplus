@@ -22,7 +22,7 @@
   {/if}
   <div class="title">
     <div class="line">
-      <h1 class="text-title-2 fp-page-title name" title={title}>{title}</h1>
+      <h1 class="text-title-2 fp-page-title name" {title}>{title}</h1>
       {#if help}<HelpTip {title} text={help} />{/if}
     </div>
     {#if sub}<div class="sub">{@render sub()}</div>{/if}

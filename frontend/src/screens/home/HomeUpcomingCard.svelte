@@ -7,9 +7,14 @@
   import { CardLoader } from "$lib/cardLoader.svelte";
   import { formatBRL } from "$lib/format";
   import { todayISO } from "$lib/opening";
-  import { mergeUpcoming, type DueRow, type UpcomingBill, type UpcomingMerge, type UpcomingRow } from "$lib/homeDashboard";
+  import {
+    mergeUpcoming,
+    type DueRow,
+    type UpcomingBill,
+    type UpcomingMerge,
+    type UpcomingRow,
+  } from "$lib/homeDashboard";
   import { m } from "$lib/paraglide/messages";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import Amount from "$lib/components/Amount.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import HomeCard from "./HomeCard.svelte";
@@ -24,7 +29,10 @@
     loader.run(async () => {
       // The bills (statements, known amounts, 90 days) and what is scheduled or overdue (30 days)
       // are two lists; the second failing only leaves its entries out.
-      const [upcoming, due] = await Promise.all([HomeService.Upcoming(MAX_ROWS), ScheduleService.Due(DUE_DAYS).catch(() => [])]);
+      const [upcoming, due] = await Promise.all([
+        HomeService.Upcoming(MAX_ROWS),
+        ScheduleService.Due(DUE_DAYS).catch(() => []),
+      ]);
       return mergeUpcoming((due ?? []) as DueRow[], (upcoming ?? []) as UpcomingRow[], LIMIT);
     });
   });
@@ -48,13 +56,24 @@
 
 {#snippet billRow(row: UpcomingBill)}
   {@const amount = amountOf(row)}
-  <div class="fp-tr fp-tr--body" role="row" data-testid="home-upcoming-row" data-kind={row.kind} data-overdue={row.overdue}>
+  <div
+    class="fp-tr fp-tr--body"
+    role="row"
+    data-testid="home-upcoming-row"
+    data-kind={row.kind}
+    data-overdue={row.overdue}
+  >
     <span role="cell" class={["fp-tnum", row.overdue && "late", row.date === today && "today"]}>
       {row.date === today ? m.home_dash_upcoming_today() : shortDate(row.date)}
     </span>
     <span role="cell">
-      <TextLink tone="name" truncate href={`#${row.link}`}>{row.kind === "statement" ? m.home_dash_upcoming_statement({ name: row.description }) : row.description}</TextLink>
-      {#if row.overdue}<span class="fp-sr" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</span>{/if}
+      <TextLink tone="name" truncate href={`#${row.link}`}
+        >{row.kind === "statement"
+          ? m.home_dash_upcoming_statement({ name: row.description })
+          : row.description}</TextLink
+      >
+      {#if row.overdue}<span class="fp-sr" data-testid="home-overdue-badge">{m.home_dash_upcoming_overdue_badge()}</span
+        >{/if}
     </span>
     <span role="cell" class="fp-num">
       {#if row.unknown}
@@ -75,13 +94,23 @@
   linkLabel={m.sched_home_all()}
 >
   {#if rows.length === 0}
-    <EmptyState icon={CalendarClock} tone="neutral" title={m.home_dash_upcoming_empty_title()} text={m.home_dash_upcoming_empty_text()} />
+    <EmptyState
+      icon={CalendarClock}
+      tone="neutral"
+      title={m.home_dash_upcoming_empty_title()}
+      text={m.home_dash_upcoming_empty_text()}
+    />
   {:else}
     <div class="fp-table upcoming" role="table" aria-label={m.home_dash_card_upcoming()}>
       {#if overdueRows.length > 0}
         <div role="rowgroup" data-testid="home-overdue-block">
           <div class="fp-group late" role="row">
-            <span role="cell" data-testid="home-overdue"><TriangleAlert size={14} aria-hidden="true" /> {overdueCount === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueCount) })}</span>
+            <span role="cell" data-testid="home-overdue"
+              ><TriangleAlert size={14} aria-hidden="true" />
+              {overdueCount === 1
+                ? m.home_dash_upcoming_overdue_one()
+                : m.home_dash_upcoming_overdue_many({ count: String(overdueCount) })}</span
+            >
             <span role="cell"><TextLink href="#/agendados">{m.home_dash_upcoming_resolve()}</TextLink></span>
           </div>
           {#each overdueRows as row (row.key)}{@render billRow(row)}{/each}
@@ -89,7 +118,9 @@
       {/if}
       {#if nextRows.length > 0}
         <div role="rowgroup">
-          {#if overdueRows.length > 0}<div class="fp-group" role="row"><span role="cell">{m.home_dash_upcoming_next()}</span></div>{/if}
+          {#if overdueRows.length > 0}<div class="fp-group" role="row">
+              <span role="cell">{m.home_dash_upcoming_next()}</span>
+            </div>{/if}
           {#each nextRows as row (row.key)}{@render billRow(row)}{/each}
         </div>
       {/if}

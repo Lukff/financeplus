@@ -55,8 +55,10 @@
     load(batchId);
   });
 
-  const plural = (n: number, one: () => string, many: (p: { count: string }) => string) => (n === 1 ? one() : many({ count: formatCount(n) }));
-  const periodText = (from: string, to: string) => (from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "");
+  const plural = (n: number, one: () => string, many: (p: { count: string }) => string) =>
+    n === 1 ? one() : many({ count: formatCount(n) });
+  const periodText = (from: string, to: string) =>
+    from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "";
 
   function counts(b: ImportBatchSummary): string {
     return [
@@ -96,7 +98,12 @@
     <BackLink to={m.imp_tab_history()} label={m.imp_hist_back()} onclick={() => router.go(historyPath())} />
     {#if notFound}
       <div class="fp-card fp-card--center">
-        <EmptyState icon={FileQuestion} tone="neutral" title={m.imp_hist_not_found_title()} text={m.imp_hist_not_found_text()} />
+        <EmptyState
+          icon={FileQuestion}
+          tone="neutral"
+          title={m.imp_hist_not_found_title()}
+          text={m.imp_hist_not_found_text()}
+        />
       </div>
     {:else if loadError}
       <div class="fp-hint fp-hint--error" role="alert">{loadError}</div>
@@ -108,23 +115,36 @@
         <div class="titlerow">
           <div class="title">
             <h2 class="fp-card-title">{b.fileName}</h2>
-            <span class="fp-muted">{m.imp_hist_meta({ source: b.sourceName, date: formatTimestampDate(b.createdAt) })}</span>
+            <span class="fp-muted"
+              >{m.imp_hist_meta({ source: b.sourceName, date: formatTimestampDate(b.createdAt) })}</span
+            >
           </div>
           {#if b.undone}
             <Badge data-testid="batch-undone">{m.imp_hist_undone()}</Badge>
           {:else}
             <span class="fp-row">
               {#if b.created > 0}
-                <a class="fp-btn fp-btn--secondary" href={`#${registerPath(b.accountId, { batchId: b.id })}`}>{m.imp_hist_view_register()}</a>
+                <a class="fp-btn fp-btn--secondary" href={`#${registerPath(b.accountId, { batchId: b.id })}`}
+                  >{m.imp_hist_view_register()}</a
+                >
               {/if}
               <Button variant="danger" icon={Undo2} onclick={() => (undoOpen = true)}>{m.imp_hist_undo()}</Button>
             </span>
           {/if}
         </div>
         <dl class="facts">
-          <div><dt class="fp-card-label">{m.imp_hist_col_account()}</dt><dd>{b.accountName}</dd></div>
-          <div><dt class="fp-card-label">{m.imp_hist_col_period()}</dt><dd>{periodText(b.periodStart, b.periodEnd)}</dd></div>
-          <div><dt class="fp-card-label">{m.imp_hist_col_result()}</dt><dd data-testid="batch-counts">{counts(b)}</dd></div>
+          <div>
+            <dt class="fp-card-label">{m.imp_hist_col_account()}</dt>
+            <dd>{b.accountName}</dd>
+          </div>
+          <div>
+            <dt class="fp-card-label">{m.imp_hist_col_period()}</dt>
+            <dd>{periodText(b.periodStart, b.periodEnd)}</dd>
+          </div>
+          <div>
+            <dt class="fp-card-label">{m.imp_hist_col_result()}</dt>
+            <dd data-testid="batch-counts">{counts(b)}</dd>
+          </div>
         </dl>
         {#if b.undone}
           <p class="fp-muted undone-note">{m.imp_hist_undone_on({ date: formatTimestampDate(b.undoneAt) })}</p>
@@ -151,11 +171,21 @@
                   <span class="fp-muted hint">{m.imp_hist_line_gone()}</span>
                 {/if}
               </span>
-              <Amount role="cell" class="fp-num" tone={amountTone(b, line)} text={formatBRL(line.amount, { symbol: false, sign: true })} />
+              <Amount
+                role="cell"
+                class="fp-num"
+                tone={amountTone(b, line)}
+                text={formatBRL(line.amount, { symbol: false, sign: true })}
+              />
               <span role="cell"><Badge tone={resultBadgeTone(result)}>{resultLabel[result]()}</Badge></span>
               <span role="cell" class="open">
                 {#if href}
-                  <a class="fp-btn fp-btn--ghost fp-btn--sm iconlink" href={`#${href}`} aria-label={m.imp_hist_line_open({ description: line.description })} title={m.imp_hist_view_register()}>
+                  <a
+                    class="fp-btn fp-btn--ghost fp-btn--sm iconlink"
+                    href={`#${href}`}
+                    aria-label={m.imp_hist_line_open({ description: line.description })}
+                    title={m.imp_hist_view_register()}
+                  >
                     <ExternalLink class="fp-ico" aria-hidden="true" />
                   </a>
                 {/if}
@@ -194,10 +224,21 @@
         {#each batches as b (b.id)}
           <!-- The file name is the link; a click anywhere on the row does the same. -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
-          <div class={["fp-tr fp-tr--body row", b.undone && "is-undone"]} role="row" data-batch={b.id} onclick={() => router.go(historyPath(b.id))}>
+          <div
+            class={["fp-tr fp-tr--body row", b.undone && "is-undone"]}
+            role="row"
+            data-batch={b.id}
+            onclick={() => router.go(historyPath(b.id))}
+          >
             <span role="cell" class="fp-tnum">{formatTimestampDate(b.createdAt)}</span>
             <span role="cell" class="file">
-              <TextLink tone="name" truncate href={`#${historyPath(b.id)}`} aria-label={m.imp_hist_open_aria({ file: b.fileName })} onclick={(e) => e.stopPropagation()}>{b.fileName}</TextLink>
+              <TextLink
+                tone="name"
+                truncate
+                href={`#${historyPath(b.id)}`}
+                aria-label={m.imp_hist_open_aria({ file: b.fileName })}
+                onclick={(e) => e.stopPropagation()}>{b.fileName}</TextLink
+              >
               <span class="fp-muted hint">{b.sourceName}</span>
             </span>
             <span role="cell" class="account" title={b.accountName}>{b.accountName}</span>

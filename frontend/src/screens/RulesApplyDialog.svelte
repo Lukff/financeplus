@@ -19,7 +19,6 @@
 
   let { open = $bindable(), onapplied }: Props = $props();
 
-
   let preview = $state.raw<RuleApplyPreview | null>(null);
   let loadError = $state("");
 
@@ -45,7 +44,10 @@
     if (!preview || total === 0) return false;
     try {
       const n = await RuleService.ApplyToUntagged(preview.transactionIds ?? []);
-      toasts.push({ title: n === 1 ? m.rules_apply_done_one() : m.rules_apply_done({ count: formatCount(n) }), tone: "success" });
+      toasts.push({
+        title: n === 1 ? m.rules_apply_done_one() : m.rules_apply_done({ count: formatCount(n) }),
+        tone: "success",
+      });
       onapplied?.();
       return true;
     } catch (error) {
@@ -59,7 +61,11 @@
   bind:open
   wide
   title={m.rules_apply_title()}
-  confirmLabel={total > 0 ? (total === 1 ? m.rules_apply_confirm_one() : m.rules_apply_confirm({ count: formatCount(total) })) : undefined}
+  confirmLabel={total > 0
+    ? total === 1
+      ? m.rules_apply_confirm_one()
+      : m.rules_apply_confirm({ count: formatCount(total) })
+    : undefined}
   onconfirm={apply}
 >
   <div class="body" data-testid="rules-apply">
@@ -91,7 +97,9 @@
                 <span class="fp-muted by">{m.rules_apply_by({ names: (it.ruleNames ?? []).join(", ") })}</span>
               </span>
             </span>
-            <span class={["fp-num fp-amount", it.amount > 0 && "fp-amount--income"]}>{formatBRL(it.amount, { symbol: false, sign: true })}</span>
+            <span class={["fp-num fp-amount", it.amount > 0 && "fp-amount--income"]}
+              >{formatBRL(it.amount, { symbol: false, sign: true })}</span
+            >
           </li>
         {/each}
       </ul>

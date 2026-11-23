@@ -43,7 +43,9 @@ const refusals: [string, RegExp][] = [
   ["/nuvem/varios", /cópias de mais de um livro/],
   ["/nuvem/dentro-dos-dados", /dentro da pasta onde este computador guarda os livros/],
 ];
-test("an empty folder, one with several livros and one inside the data folder are refused before asking for anything", async ({ page }) => {
+test("an empty folder, one with several livros and one inside the data folder are refused before asking for anything", async ({
+  page,
+}) => {
   for (const [folder, message] of refusals) {
     await pickAndAdd(page, folder);
     await expect(page.getByRole("alert").filter({ hasText: message }), folder).toBeVisible();
@@ -52,7 +54,9 @@ test("an empty folder, one with several livros and one inside the data folder ar
   }
 });
 
-test("an incomplete file and a newer app version are explained in the dialog and nothing is added", async ({ page }) => {
+test("an incomplete file and a newer app version are explained in the dialog and nothing is added", async ({
+  page,
+}) => {
   await pickAndAdd(page, "/nuvem/incompleto");
   const dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
@@ -60,7 +64,9 @@ test("an incomplete file and a newer app version are explained in the dialog and
   await expect(dialog.getByRole("alert")).toContainText("ainda não chegou inteiro");
   await dialog.getByRole("button", { name: "Cancelar" }).click();
 
-  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/versao-nova"));
+  await page.evaluate(
+    () => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/versao-nova"),
+  );
   await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
   await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
   const second = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
@@ -99,7 +105,9 @@ test("a folder with a deleted livro's copy offers to bring it back from the sync
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
-  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/livro-excluido"));
+  await page.evaluate(
+    () => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/livro-excluido"),
+  );
   await page.getByRole("button", { name: "Escolher a pasta…" }).click();
 
   const offer = page.getByRole("dialog", { name: "Essa pasta guarda um livro que não está neste computador" });

@@ -77,7 +77,7 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
 
   function path(s: Store, t: MockTag): string {
     const names = [t.name];
-    for (let cur = t; cur.parentId; ) {
+    for (let cur = t; cur.parentId;) {
       cur = tag(s, cur.parentId);
       names.unshift(cur.name);
     }
@@ -146,8 +146,17 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
     List: () => {
       const s = store();
       type TagRow = {
-        id: number; parentId: number; rootId: number; name: string; path: string; colorSlot: number;
-        ownColorSlot: number; hidden: boolean; usage: number; totalUsage: number; children: TagRow[];
+        id: number;
+        parentId: number;
+        rootId: number;
+        name: string;
+        path: string;
+        colorSlot: number;
+        ownColorSlot: number;
+        hidden: boolean;
+        usage: number;
+        totalUsage: number;
+        children: TagRow[];
       };
       const build = (parentId: number): TagRow[] =>
         s.tags
@@ -157,9 +166,17 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
             const children = build(t.id);
             const own = usage(t.id);
             return {
-              id: t.id, parentId: t.parentId, rootId: root(s, t).id, name: t.name, path: path(s, t),
-              colorSlot: root(s, t).colorSlot, ownColorSlot: t.colorSlot, hidden: t.hidden,
-              usage: own, totalUsage: own + children.reduce((sum, c) => sum + c.totalUsage, 0), children,
+              id: t.id,
+              parentId: t.parentId,
+              rootId: root(s, t).id,
+              name: t.name,
+              path: path(s, t),
+              colorSlot: root(s, t).colorSlot,
+              ownColorSlot: t.colorSlot,
+              hidden: t.hidden,
+              usage: own,
+              totalUsage: own + children.reduce((sum, c) => sum + c.totalUsage, 0),
+              children,
             };
           });
       return ok(build(0));
@@ -206,7 +223,9 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
       const newRoot = parentId ? root(s, tag(s, parentId)).id : id;
       if (newRoot !== root(s, t).id) {
         const target = new Set(subtree(s, newRoot).filter((x) => !moved.includes(x)));
-        const splits = allSplits().filter((sp) => sp.tagIds.some((x) => moved.includes(x)) && sp.tagIds.some((x) => target.has(x))).length;
+        const splits = allSplits().filter(
+          (sp) => sp.tagIds.some((x) => moved.includes(x)) && sp.tagIds.some((x) => target.has(x)),
+        ).length;
         if (splits > 0 && parentId) fail("tag_move_conflicts", { tag_id: id, parent_id: parentId, splits });
       }
       const wasTop = t.parentId === 0;
@@ -248,5 +267,14 @@ export function createTagBackend(ledgerId: () => string | null, allSplits: () =>
     },
   };
 
-  return { service, checkSet, refs, descendants, ref, mergeFirstWins, all: () => store().tags, rootOf: (id: number) => root(store(), tag(store(), id)).id };
+  return {
+    service,
+    checkSet,
+    refs,
+    descendants,
+    ref,
+    mergeFirstWins,
+    all: () => store().tags,
+    rootOf: (id: number) => root(store(), tag(store(), id)).id,
+  };
 }

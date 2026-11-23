@@ -48,9 +48,16 @@ export function openingChange(current: OpeningState, amount: number, date: strin
 }
 
 /** Only open, non-group real accounts have an opening balance to adjust. */
-export function canAdjustOpening(account: Pick<AccountView, "type" | "root" | "placeholder" | "closed"> | null | undefined): boolean {
+export function canAdjustOpening(
+  account: Pick<AccountView, "type" | "root" | "placeholder" | "closed"> | null | undefined,
+): boolean {
   if (!account) return false;
-  return (account.type === "asset" || account.type === "liability") && !account.root && !account.placeholder && !account.closed;
+  return (
+    (account.type === "asset" || account.type === "liability") &&
+    !account.root &&
+    !account.placeholder &&
+    !account.closed
+  );
 }
 
 /**

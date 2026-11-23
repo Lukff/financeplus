@@ -17,7 +17,11 @@ export function upcomingCutoff(today: string, period: UpcomingPeriod): string | 
 }
 
 /** Forecasts a period shows; overdue ones (before today) always pass, since they sort first and are dated earlier than any cutoff. */
-export function upcomingInPeriod<T extends { date: string }>(rows: readonly T[], today: string, period: UpcomingPeriod): T[] {
+export function upcomingInPeriod<T extends { date: string }>(
+  rows: readonly T[],
+  today: string,
+  period: UpcomingPeriod,
+): T[] {
   const cutoff = upcomingCutoff(today, period);
   return cutoff === null ? [...rows] : rows.filter((r) => r.date <= cutoff);
 }

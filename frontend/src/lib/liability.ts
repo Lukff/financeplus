@@ -31,7 +31,11 @@ export interface AmountView {
  * Liabilities: debt up (purchase, withdrawal) reads "−" in ink; debt down by a payment from an own
  * account is neutral; debt down by anything else (a refund) is positive but never green.
  */
-export function amountView(amount: number, account: { type: string } | undefined, counterpart: AccountRef | undefined): AmountView {
+export function amountView(
+  amount: number,
+  account: { type: string } | undefined,
+  counterpart: AccountRef | undefined,
+): AmountView {
   const transfer = isTransferLine(counterpart);
   if (!isLiability(account)) {
     return { value: amount, tone: transfer ? "transfer" : amount > 0 ? "income" : "plain" };

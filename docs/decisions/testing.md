@@ -80,11 +80,32 @@
   (`file-size`); every `errs.New` code under `internal/` and `services/` has a text in
   `frontend/src/lib/errors.ts` (`error-codes`; only literal `errs.New("…")` calls are seen); code comments carry no story or task IDs (`M*-S*`, `UX*-S*`, `T*`, `story-id` rule). Migration hashes
   were left out on purpose (13/11/2026).
+- **Go, SQL & frontend invariants in `tools/docscheck`** *(Decided 16/11/2026, T1)*: `gofmt` on every Go file
+  (LF-normalized); `no-float-money` bans `float32`/`float64` in structs and signatures under `internal/` and
+  `services/` (two non-monetary entries allowlisted); `no-ledger-mixing` bans package-level `*sql.DB`/`*sql.Tx`
+  variables and `ledger_id` schema columns; `service-errors` bans `errors.New`/`fmt.Errorf` in exported
+  `services/` methods; `sql-rows` requires every `Query`/`QueryContext` in `internal/db/` to close and check
+  `Err()` (directly or via a verified scan helper); `complexity` caps cyclomatic complexity at 20 with a
+  ratchet map for existing functions; `svelte-runes` bans legacy Svelte 3/4 syntax (`export let`, `$:`,
+  `createEventDispatcher`, `svelte/store`); `i18n-unused` requires every key in
+  `frontend/messages/pt-br.json` to be referenced in `frontend/src/`; `playwright-channel` forbids hardcoded
+  browser channels in `frontend/playwright.config.ts` and `frontend/vitest.config.ts`.
+- **Pipeline, static analysis, security & coverage floor** *(Decided 16/11/2026, T1)*: `task lint` runs
+  `go vet ./...`, `go mod tidy -diff`, `go mod verify`, `staticcheck@v0.8.2`
+  (`./internal/... ./services/... ./tools/... .`),
+  `task check`, ESLint and Prettier (`format:check`); `task audit` runs `govulncheck@v1.1.4 ./...` and
+  `pnpm --dir frontend audit --prod`; `go run ./tools/docscheck coverage` enforces a per-package statement
+  coverage floor on `internal/` (`tools/docscheck/coverage-baseline.json`, updated with `COVERAGE_WRITE=1`);
+  `task verify` runs `lint`, `test`, `coverage`, `audit` and `e2e` in order, stopping at the first failure.
+  `go test -race` was dropped (16/11/2026): production code has no goroutines in `internal/` or `services/`
+  and uses pure-Go SQLite with `CGO_ENABLED=0`.
 - **Git hooks** in `.githooks/` (LF through `.gitattributes`), enabled once per clone with
   `task hooks` (`core.hooksPath`): `commit-msg` refuses a message that is not one
   `type: description` line or carries an attribution line; `pre-commit` refuses a change to
-  `technical-decisions.md` or `docs/decisions/*.md` without a changelog row, warns (does not refuse)
-  when code changes with nothing under `docs/` (tests excluded), then runs the docs rules. Each hook
+  `technical-decisions.md` or `docs/decisions/*.md` without a changelog row, refuses staged privacy
+  violations (`privacy-staged`: `*.db*`, `*.age`, `local/*`, statement extensions outside `testdata/`, and
+  `PRIVATE KEY` headers), warns (does not refuse)
+  when code changes with nothing under `docs/` (tests excluded), then runs the docs and code rules. Each hook
   is `go run ./tools/docscheck <hook>`, about a second with the build cache.
   `DOCSCHECK_SKIP_CHANGELOG=1` lets a typo-level decisions fix through without a row, only with the
   user's agreement; hooks are never skipped with `--no-verify`.

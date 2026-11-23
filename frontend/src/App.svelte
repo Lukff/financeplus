@@ -266,8 +266,18 @@
         available: () => canReceiveFrom(syncState()),
         run: goSync("receive"),
       }),
-      commandBar.register({ id: "ledger.switch", group: "actions", label: () => m.cmd_switch_ledger(), run: () => void switchLedger() }),
-      commandBar.register({ id: "go:/lancamentos", group: "screens", label: () => m.cmd_go_entries(), run: () => router.go(allEntriesPath()) }),
+      commandBar.register({
+        id: "ledger.switch",
+        group: "actions",
+        label: () => m.cmd_switch_ledger(),
+        run: () => void switchLedger(),
+      }),
+      commandBar.register({
+        id: "go:/lancamentos",
+        group: "screens",
+        label: () => m.cmd_go_entries(),
+        run: () => router.go(allEntriesPath()),
+      }),
       commandBar.register({
         id: "go:/sincronizacao",
         group: "screens",
@@ -292,7 +302,9 @@
 
   const route = $derived(router.route);
   // The budget is a card screen, the other tabs of Planejar are tables.
-  const layout = $derived(route?.id === "plan" && tabParam(router.path) === "orcamento" ? "wide" : (route?.layout ?? "wide"));
+  const layout = $derived(
+    route?.id === "plan" && tabParam(router.path) === "orcamento" ? "wide" : (route?.layout ?? "wide"),
+  );
   const registerId = $derived(accountIdFromPath(router.path));
   const registerLink = $derived(registerLinkFromPath(router.path));
   const showDev = $derived((import.meta.env.DEV || __MOCK_BINDINGS__) && router.path === "/dev/componentes");
@@ -324,50 +336,61 @@
       ontoggle={() => sidebar.toggle()}
     />
     <main>
-    <div class="fp-page" data-layout={layout}>
-    {#key ledgerState.generation}
-      {#if showDev}
-        <DevComponents />
-      {:else if route?.id === "home"}
-        <Home />
-      {:else if route?.id === "accounts"}
-        {#if registerId !== null}
-          <!-- A new link (another filter) opens a fresh register. -->
-          {#key router.path}
-            {#if isStatementsPath(router.path)}
-              <Statements accountId={registerId} />
+      <div class="fp-page" data-layout={layout}>
+        {#key ledgerState.generation}
+          {#if showDev}
+            <DevComponents />
+          {:else if route?.id === "home"}
+            <Home />
+          {:else if route?.id === "accounts"}
+            {#if registerId !== null}
+              <!-- A new link (another filter) opens a fresh register. -->
+              {#key router.path}
+                {#if isStatementsPath(router.path)}
+                  <Statements accountId={registerId} />
+                {:else}
+                  <Register
+                    accountId={registerId}
+                    initialTagId={registerLink.tagId}
+                    initialUntagged={registerLink.untagged}
+                    initialPayeeId={registerLink.payeeId}
+                    initialBatchId={registerLink.batchId}
+                    initialPlanId={registerLink.planId}
+                    initialScheduleId={registerLink.scheduleId}
+                    initialFrom={registerLink.from}
+                    initialTo={registerLink.to}
+                    initialTransactionId={registerLink.transactionId}
+                  />
+                {/if}
+              {/key}
             {:else}
-            <Register accountId={registerId} initialTagId={registerLink.tagId} initialUntagged={registerLink.untagged} initialPayeeId={registerLink.payeeId} initialBatchId={registerLink.batchId} initialPlanId={registerLink.planId} initialScheduleId={registerLink.scheduleId} initialFrom={registerLink.from} initialTo={registerLink.to} initialTransactionId={registerLink.transactionId} />
+              <Accounts />
             {/if}
-          {/key}
-        {:else}
-          <Accounts />
-        {/if}
-      {:else if route?.id === "plan"}
-        <Planejar />
-      {:else if route?.id === "organize"}
-        <Organizar />
-      {:else if route?.id === "entries"}
-        {#key router.path}<AllEntries initial={allEntriesLinkFromPath(router.path)} />{/key}
-      {:else if route?.id === "import"}
-        <Import />
-      {:else if route?.id === "reports"}
-        <Reports />
-      {:else if route?.id === "settings"}
-        <Settings />
-      {:else if route?.id === "sync"}
-        {#if router.path === "/sincronizacao/escolher"}
-          <SyncChoice />
-        {:else}
-          <Sync />
-        {/if}
-      {:else if route}
-        {#key route.id}
-          <Placeholder {route} />
+          {:else if route?.id === "plan"}
+            <Planejar />
+          {:else if route?.id === "organize"}
+            <Organizar />
+          {:else if route?.id === "entries"}
+            {#key router.path}<AllEntries initial={allEntriesLinkFromPath(router.path)} />{/key}
+          {:else if route?.id === "import"}
+            <Import />
+          {:else if route?.id === "reports"}
+            <Reports />
+          {:else if route?.id === "settings"}
+            <Settings />
+          {:else if route?.id === "sync"}
+            {#if router.path === "/sincronizacao/escolher"}
+              <SyncChoice />
+            {:else}
+              <Sync />
+            {/if}
+          {:else if route}
+            {#key route.id}
+              <Placeholder {route} />
+            {/key}
+          {/if}
         {/key}
-      {/if}
-    {/key}
-    </div>
+      </div>
     </main>
   </div>
 {/if}

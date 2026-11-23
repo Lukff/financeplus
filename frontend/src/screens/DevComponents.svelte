@@ -55,7 +55,11 @@
         { id: "b", label: m.shortcut_import(), shortcut: "i" },
       ],
     },
-    { id: "settings", title: m.cmdbar_group_settings(), items: [{ id: "c", label: m.shortcut_toggle_width(), end: m.cmdbar_on() }] },
+    {
+      id: "settings",
+      title: m.cmdbar_group_settings(),
+      items: [{ id: "c", label: m.shortcut_toggle_width(), end: m.cmdbar_on() }],
+    },
   ]);
   let ledgerPath = $state("");
 
@@ -64,7 +68,10 @@
   async function inspect() {
     try {
       const info = await LedgerService.InspectLedgerFile(ledgerPath);
-      toasts.push({ title: m.dev_inspect_result({ name: info.name, version: String(info.schemaVersion) }), tone: "success" });
+      toasts.push({
+        title: m.dev_inspect_result({ name: info.name, version: String(info.schemaVersion) }),
+        tone: "success",
+      });
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
     }
@@ -128,7 +135,11 @@
     </div>
     <div class="fp-card" data-testid="dev-card-head">
       <CardHeader title={m.nav_reports()} subtitle={m.nav_home()}>
-        {#snippet aside()}<Amount value={123456} size="md" /><IconButton icon={X} size="sm" label={m.action_close()} />{/snippet}
+        {#snippet aside()}<Amount value={123456} size="md" /><IconButton
+            icon={X}
+            size="sm"
+            label={m.action_close()}
+          />{/snippet}
       </CardHeader>
     </div>
     <div class="fp-row" data-testid="dev-metrics">
@@ -140,7 +151,9 @@
     </div>
     <ul class="rows" data-testid="dev-list-row">
       <ListRow>
-        {#snippet start()}<span class="fp-tile"><Plus class="fp-ico fp-ico--sm" aria-hidden="true" /></span><span class="fp-acc-name">{m.nav_accounts()}</span>{/snippet}
+        {#snippet start()}<span class="fp-tile"><Plus class="fp-ico fp-ico--sm" aria-hidden="true" /></span><span
+            class="fp-acc-name">{m.nav_accounts()}</span
+          >{/snippet}
         {#snippet middle()}<Badge tone="warning">{m.nav_import()}</Badge>{/snippet}
         {#snippet end()}
           <Amount value={-4590} />
@@ -166,7 +179,11 @@
       <BackLink to={m.nav_home()} label={m.action_close()} onclick={() => {}} />
     </p>
     <div data-testid="dev-page-head">
-      <PageHead title={m.nav_accounts()} help={m.dev_field_hint()} back={{ to: m.nav_home(), label: m.action_close(), onclick: () => {} }}>
+      <PageHead
+        title={m.nav_accounts()}
+        help={m.dev_field_hint()}
+        back={{ to: m.nav_home(), label: m.action_close(), onclick: () => {} }}
+      >
         {#snippet secondary()}
           <Popover label={m.view_menu_panel()} triggerClass="fp-btn fp-btn--secondary">
             {#snippet trigger()}{m.view_menu()}{/snippet}
@@ -180,14 +197,45 @@
     <div class="fields" data-testid="dev-form-atoms">
       <DateInput label={m.dev_field_label()} bind:value={devDate} hint={m.date_input_keys()} />
       <Field label={m.nav_reports()} hint={m.dev_field_hint()}>
-        {#snippet children(c)}<div class="fp-control"><input id={c.id} class="fp-input" aria-describedby={c.describedBy} /></div>{/snippet}
+        {#snippet children(c)}<div class="fp-control">
+            <input id={c.id} class="fp-input" aria-describedby={c.describedBy} />
+          </div>{/snippet}
       </Field>
       <Switch label={m.nav_tags()} description={m.dev_field_hint()} bind:checked={devOn} />
     </div>
-    <Segment label={m.nav_reports()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }]} />
-    <Segment size="sm" label={m.nav_reports()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }]} />
-    <OptionGrid label={m.nav_accounts()} bind:value={devPick} options={[{ value: "a", label: m.nav_home() }, { value: "b", label: m.nav_accounts() }, { value: "c", label: m.nav_tags() }]} columns={3} />
-    <FilterBar label={m.nav_reports()} filtered={devOn} pills={devOn ? [{ key: "t", label: m.nav_tags(), onremove: () => (devOn = false) }] : []} onclear={() => (devOn = false)}>
+    <Segment
+      label={m.nav_reports()}
+      bind:value={devPick}
+      options={[
+        { value: "a", label: m.nav_home() },
+        { value: "b", label: m.nav_accounts() },
+      ]}
+    />
+    <Segment
+      size="sm"
+      label={m.nav_reports()}
+      bind:value={devPick}
+      options={[
+        { value: "a", label: m.nav_home() },
+        { value: "b", label: m.nav_accounts() },
+      ]}
+    />
+    <OptionGrid
+      label={m.nav_accounts()}
+      bind:value={devPick}
+      options={[
+        { value: "a", label: m.nav_home() },
+        { value: "b", label: m.nav_accounts() },
+        { value: "c", label: m.nav_tags() },
+      ]}
+      columns={3}
+    />
+    <FilterBar
+      label={m.nav_reports()}
+      filtered={devOn}
+      pills={devOn ? [{ key: "t", label: m.nav_tags(), onremove: () => (devOn = false) }] : []}
+      onclear={() => (devOn = false)}
+    >
       {#snippet main()}<TextField label={m.nav_reports()} icon={Search} />{/snippet}
       {#snippet more()}<Switch label={m.nav_tags()} bind:checked={devOn} />{/snippet}
     </FilterBar>
@@ -211,15 +259,33 @@
     <ShortcutEditor
       items={devKeys}
       groupTitle={() => m.shortcuts_group_general()}
-      onchange={(id, spec, takeFrom) => (devKeys = devKeys.map((k) => (k.id === id ? { ...k, keys: spec } : k.id === takeFrom ? { ...k, keys: "" } : k)))}
+      onchange={(id, spec, takeFrom) =>
+        (devKeys = devKeys.map((k) =>
+          k.id === id ? { ...k, keys: spec } : k.id === takeFrom ? { ...k, keys: "" } : k,
+        ))}
       onreset={(id) => (devKeys = devKeys.map((k) => (k.id === id ? { ...k, keys: k.defaultKeys } : k)))}
       onresetall={() => (devKeys = devKeys.map((k) => ({ ...k, keys: k.defaultKeys })))}
       onrecording={() => {}}
     />
   </Card>
-  <Card center><EmptyState icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} actions={[{ label: m.nav_home(), variant: "primary", onclick: () => {} }]} /></Card>
+  <Card center
+    ><EmptyState
+      icon={Inbox}
+      title={m.placeholder_title()}
+      text={m.placeholder_text()}
+      actions={[{ label: m.nav_home(), variant: "primary", onclick: () => {} }]}
+    /></Card
+  >
   <Section title={m.nav_reports()} data-testid="dev-section">
-    <Card pad="work"><EmptyState compact tone="neutral" icon={Inbox} title={m.placeholder_title()} text={m.placeholder_text()} /></Card>
+    <Card pad="work"
+      ><EmptyState
+        compact
+        tone="neutral"
+        icon={Inbox}
+        title={m.placeholder_title()}
+        text={m.placeholder_text()}
+      /></Card
+    >
   </Section>
 
   <h2 class="text-title-3">{m.dev_charts_title()}</h2>

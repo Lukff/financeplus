@@ -191,4 +191,8 @@
   `$bindings` alias. `VITE_MOCK_BINDINGS=1` points it at `frontend/src/mocks/services.ts`
   (in-memory, same `{code, params}` errors), so the UI runs in a plain browser. M1-S5 builds the
   Playwright harness on top of it.
+- **Linting and formatting** *(Decided 16/11/2026, T1)*: `frontend/eslint.config.js` (ESLint 10,
+  `@eslint/js`, `typescript-eslint`, `eslint-plugin-svelte`, `globals`) and `frontend/.prettierrc` (Prettier 3
+  with `prettier-plugin-svelte`, `printWidth: 120`, `endOfLine: "auto"`) are devDependencies in
+  `frontend/package.json` (`pnpm --dir frontend run lint` and `format:check`, part of `task lint`).
 - **Go module name** is `financeplus` (private for now; rename if the repository is published).

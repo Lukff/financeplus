@@ -49,8 +49,16 @@ describe("keyLabel", () => {
 });
 
 describe("specFromEvent", () => {
-  const key = (k: string, mods: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {}) => ({
-    key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods,
+  const key = (
+    k: string,
+    mods: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {},
+  ) => ({
+    key: k,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...mods,
   });
   it.each([
     [key("n"), "n"],
@@ -78,7 +86,15 @@ describe("specFromEvent", () => {
   });
 
   it("reads AltGr (Ctrl+Alt on Windows) as Ctrl+Alt and the physical key, not the character it types", () => {
-    const altGr = (k: string, code: string) => ({ key: k, code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, getModifierState: (m: string) => m === "AltGraph" });
+    const altGr = (k: string, code: string) => ({
+      key: k,
+      code,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      getModifierState: (m: string) => m === "AltGraph",
+    });
     expect(specFromEvent(altGr("ñ", "KeyN"))).toBe("ctrl+alt+n");
     expect(specFromEvent(altGr("²", "Digit2"))).toBe("ctrl+alt+2");
     expect(matches(altGr("ñ", "KeyN"), parseSpec("ctrl+alt+n"))).toBe(true);

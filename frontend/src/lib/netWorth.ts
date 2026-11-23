@@ -43,7 +43,10 @@ export function variationOf(from: number, to: number): Variation {
  * The variation of the last point against the previous month and against the start of the period.
  * Each is null when there is nothing to compare with (a single point).
  */
-export function netWorthVariations(points: readonly NetWorthPoint[]): { month: Variation | null; period: Variation | null } {
+export function netWorthVariations(points: readonly NetWorthPoint[]): {
+  month: Variation | null;
+  period: Variation | null;
+} {
   if (points.length < 2) return { month: null, period: null };
   const last = points[points.length - 1];
   return { month: variationOf(points[points.length - 2].net, last.net), period: variationOf(points[0].net, last.net) };

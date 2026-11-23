@@ -81,7 +81,9 @@
     try {
       const saved = await HomeService.SetLayout(layoutFromRows(rows));
       // Hidden ids of trees that now have a budget stay stored: they apply again if the budget goes away.
-      await homeSpendingTrees.save([...new Set([...homeSpendingTrees.hidden.filter((id) => !trees.some((t) => t.id === id)), ...hidden])]);
+      await homeSpendingTrees.save([
+        ...new Set([...homeSpendingTrees.hidden.filter((id) => !trees.some((t) => t.id === id)), ...hidden]),
+      ]);
       onsaved?.(saved ?? []);
     } catch (e) {
       error = errorMessage(e);
@@ -90,17 +92,42 @@
   }
 </script>
 
-<Dialog bind:open title={m.home_dash_customize_title()} description={m.home_dash_customize_text()} confirmLabel={m.home_dash_save()} onconfirm={save}>
+<Dialog
+  bind:open
+  title={m.home_dash_customize_title()}
+  description={m.home_dash_customize_text()}
+  confirmLabel={m.home_dash_save()}
+  onconfirm={save}
+>
   <ul class="rows" bind:this={list} aria-label={m.home_dash_customize_list()}>
     {#each rows as row (row.id)}
       <li data-card={row.id} class={["row", !row.visible && "off"]}>
         <label class="fp-check">
-          <input type="checkbox" checked={row.visible} onchange={() => (rows = toggleRow(rows, row.id))} aria-label={m.home_dash_show({ name: title(row.id) })} />
+          <input
+            type="checkbox"
+            checked={row.visible}
+            onchange={() => (rows = toggleRow(rows, row.id))}
+            aria-label={m.home_dash_show({ name: title(row.id) })}
+          />
           <span>{title(row.id)}</span>
         </label>
         <span class="moves">
-          <IconButton icon={ArrowUp} size="sm" label={m.home_dash_move_up({ name: title(row.id) })} data-move="up" disabled={!canMoveRow(rows, row.id, -1)} onclick={() => move(row.id, -1)} />
-          <IconButton icon={ArrowDown} size="sm" label={m.home_dash_move_down({ name: title(row.id) })} data-move="down" disabled={!canMoveRow(rows, row.id, 1)} onclick={() => move(row.id, 1)} />
+          <IconButton
+            icon={ArrowUp}
+            size="sm"
+            label={m.home_dash_move_up({ name: title(row.id) })}
+            data-move="up"
+            disabled={!canMoveRow(rows, row.id, -1)}
+            onclick={() => move(row.id, -1)}
+          />
+          <IconButton
+            icon={ArrowDown}
+            size="sm"
+            label={m.home_dash_move_down({ name: title(row.id) })}
+            data-move="down"
+            disabled={!canMoveRow(rows, row.id, 1)}
+            onclick={() => move(row.id, 1)}
+          />
         </span>
       </li>
     {/each}
@@ -112,7 +139,12 @@
       <ul class="rows" aria-label={m.home_dash_trees_list()}>
         {#each trees as tree (tree.id)}
           <li class="row">
-            <Switch label={m.home_dash_trees_show({ name: tree.name })} checked={!hidden.includes(tree.id)} onchange={(on) => setShown(tree.id, on)} testid="home-tree-switch" />
+            <Switch
+              label={m.home_dash_trees_show({ name: tree.name })}
+              checked={!hidden.includes(tree.id)}
+              onchange={(on) => setShown(tree.id, on)}
+              testid="home-tree-switch"
+            />
           </li>
         {/each}
       </ul>

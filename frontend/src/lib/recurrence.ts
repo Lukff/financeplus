@@ -85,7 +85,12 @@ function generate(rule: Rule, lo: string, hi: string): string[] {
     const diff = Math.round((parse(lo).getTime() - anchor.getTime()) / 86_400_000);
     const k = Math.floor(diff / n) + 1;
     const out: string[] = [];
-    for (let d = new Date(anchor.getTime() + k * n * 86_400_000); iso(d) <= hi; d = new Date(d.getTime() + n * 86_400_000)) out.push(iso(d));
+    for (
+      let d = new Date(anchor.getTime() + k * n * 86_400_000);
+      iso(d) <= hi;
+      d = new Date(d.getTime() + n * 86_400_000)
+    )
+      out.push(iso(d));
     return out;
   }
   const a = parse(rule.month.anchor || lo);
@@ -94,11 +99,19 @@ function generate(rule: Rule, lo: string, hi: string): string[] {
   const lod = parse(lo);
   const hid = parse(hi);
   const out = new Set<string>();
-  for (let idx = monthIndex(lod.getUTCFullYear(), lod.getUTCMonth() + 1); idx <= monthIndex(hid.getUTCFullYear(), hid.getUTCMonth() + 1); idx++) {
+  for (
+    let idx = monthIndex(lod.getUTCFullYear(), lod.getUTCMonth() + 1);
+    idx <= monthIndex(hid.getUTCFullYear(), hid.getUTCMonth() + 1);
+    idx++
+  ) {
     const y = Math.floor(idx / 12);
     const m = (idx % 12) + 1;
     if (rule.month.kind === "list" && !months.has(m)) continue;
-    if (rule.month.kind === "interval" && (((idx - gridStart) % (rule.month.every ?? 1)) + (rule.month.every ?? 1)) % (rule.month.every ?? 1) !== 0) continue;
+    if (
+      rule.month.kind === "interval" &&
+      (((idx - gridStart) % (rule.month.every ?? 1)) + (rule.month.every ?? 1)) % (rule.month.every ?? 1) !== 0
+    )
+      continue;
     for (const d of daysOfMonth(rule, y, m)) {
       const date = `${y}-${pad(m)}-${pad(d)}`;
       if (date > lo && date <= hi) out.add(date);
@@ -134,8 +147,10 @@ export function ruleError(rule: Rule): { code: string; field?: string } | null {
   if (d.kind === "list" && !ints(d.days, -31, 31, false)) return { code: "rule_invalid", field: "day" };
   if (d.kind === "interval" && !((d.every ?? 0) >= 1)) return { code: "rule_invalid", field: "day" };
   if (d.kind === "weekdays" && !ints(d.weekdays, 1, 7)) return { code: "rule_invalid", field: "day" };
-  if (d.kind === "nth_weekdays" && (!ints(d.weekdays, 1, 7) || !ints(d.nth, -4, 4, false))) return { code: "rule_invalid", field: "day" };
-  if (!["any", "list", "interval", "weekdays", "nth_weekdays"].includes(d.kind)) return { code: "rule_invalid", field: "day" };
+  if (d.kind === "nth_weekdays" && (!ints(d.weekdays, 1, 7) || !ints(d.nth, -4, 4, false)))
+    return { code: "rule_invalid", field: "day" };
+  if (!["any", "list", "interval", "weekdays", "nth_weekdays"].includes(d.kind))
+    return { code: "rule_invalid", field: "day" };
   const m = rule.month;
   if (m.kind === "list" && !ints(m.months, 1, 12)) return { code: "rule_invalid", field: "month" };
   if (m.kind === "interval" && !((m.every ?? 0) >= 1)) return { code: "rule_invalid", field: "month" };

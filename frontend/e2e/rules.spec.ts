@@ -1,8 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review, pickFromRowMenu, clickRowAction } from "./helpers";
+import {
+  ACCOUNT,
+  goTo,
+  openLedger,
+  openRegister,
+  registerRow,
+  review,
+  pickFromRowMenu,
+  clickRowAction,
+} from "./helpers";
 
-const importButton = (page: Page) => page.getByRole("button", { name: /^Importar \d+ lançamentos?$|^Importar 1 lançamento$/ });
-const reviewRow = (page: Page, text: string | RegExp) => page.getByRole("row").filter({ has: page.getByRole("checkbox") }).filter({ hasText: text });
+const importButton = (page: Page) =>
+  page.getByRole("button", { name: /^Importar \d+ lançamentos?$|^Importar 1 lançamento$/ });
+const reviewRow = (page: Page, text: string | RegExp) =>
+  page
+    .getByRole("row")
+    .filter({ has: page.getByRole("checkbox") })
+    .filter({ hasText: text });
 const ruleNames = (page: Page) => page.getByTestId("rules").getByTestId("rule-name");
 
 async function openRules(page: Page) {
@@ -73,15 +87,15 @@ test("rules are reordered with the buttons and the keyboard, turned off, duplica
   await expect(page.getByRole("menuitem", { name: /^Subir/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  const row = page.locator('[data-rule]').filter({ hasText: "Primeira" });
+  const row = page.locator("[data-rule]").filter({ hasText: "Primeira" });
   await row.focus();
   await page.keyboard.press("Alt+ArrowUp");
   await expect(ruleNames(page)).toHaveText(["Primeira", "Segunda"]);
-  await expect(page.locator('[data-rule]').filter({ hasText: "Primeira" })).toBeFocused();
+  await expect(page.locator("[data-rule]").filter({ hasText: "Primeira" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "agora na posição 1" })).toBeAttached();
 
   await page.getByRole("switch", { name: "Regra “Segunda” ativa" }).uncheck();
-  await expect(page.locator('[data-rule]').filter({ hasText: "Segunda" })).toContainText("Desativada");
+  await expect(page.locator("[data-rule]").filter({ hasText: "Segunda" })).toContainText("Desativada");
 
   // Duplicate inserts right after the original.
   await pickFromRowMenu(page, page, "Primeira", "Duplicar a regra “Primeira”");
@@ -140,7 +154,10 @@ test("a rule whose tag was deleted is shown as broken and skipped", async ({ pag
   await goTo(page, "Tags");
   await clickRowAction(page.getByRole("button", { name: "Editar a tag Transitória" }));
   await page.getByRole("button", { name: "Excluir tag" }).click();
-  await page.getByRole("dialog", { name: "Excluir a tag “Transitória”?" }).getByRole("button", { name: "Excluir", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Excluir a tag “Transitória”?" })
+    .getByRole("button", { name: "Excluir", exact: true })
+    .click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await openRules(page);

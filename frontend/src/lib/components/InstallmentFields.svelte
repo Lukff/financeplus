@@ -19,7 +19,14 @@
     mode?: AmountMode;
   }
 
-  let { cardId, date, amount, on = $bindable(false), count = $bindable(3), mode = $bindable("total") }: Props = $props();
+  let {
+    cardId,
+    date,
+    amount,
+    on = $bindable(false),
+    count = $bindable(3),
+    mode = $bindable("total"),
+  }: Props = $props();
 
   const total = $derived(totalFor(mode, amount, count));
   const counts = Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => {
@@ -32,7 +39,17 @@
 
   // The table follows what the user types, a moment after the last keystroke.
   $effect(() => {
-    const wanted = { cardId, purchaseDate: date, count, total, description: "x", payeeId: null, payeeName: "", tagIds: [], expenseId: 0 };
+    const wanted = {
+      cardId,
+      purchaseDate: date,
+      count,
+      total,
+      description: "x",
+      payeeId: null,
+      payeeName: "",
+      tagIds: [],
+      expenseId: 0,
+    };
     if (!on || total <= 0) {
       rows = [];
       error = "";
@@ -63,8 +80,12 @@
       <div class="fp-field">
         <span class="fp-label" id="inst-mode-label">{m.inst_mode_label()}</span>
         <div class="fp-segment" role="group" aria-labelledby="inst-mode-label">
-          <button type="button" aria-pressed={mode === "total"} onclick={() => (mode = "total")}>{m.inst_mode_total()}</button>
-          <button type="button" aria-pressed={mode === "each"} onclick={() => (mode = "each")}>{m.inst_mode_each()}</button>
+          <button type="button" aria-pressed={mode === "total"} onclick={() => (mode = "total")}
+            >{m.inst_mode_total()}</button
+          >
+          <button type="button" aria-pressed={mode === "each"} onclick={() => (mode = "each")}
+            >{m.inst_mode_each()}</button
+          >
         </div>
       </div>
     </div>
@@ -91,7 +112,9 @@
               <td>{monthLabel(r.month)}</td>
               <td class="fp-num fp-amount">{formatBRL(r.amount)}</td>
               <td>
-                {#if r.forecast}<span class="fp-badge fp-badge--forecast">{m.inst_state_forecast()}</span>{:else}<span class="fp-badge">{m.inst_state_posted()}</span>{/if}
+                {#if r.forecast}<span class="fp-badge fp-badge--forecast">{m.inst_state_forecast()}</span>{:else}<span
+                    class="fp-badge">{m.inst_state_posted()}</span
+                  >{/if}
               </td>
             </tr>
           {/each}

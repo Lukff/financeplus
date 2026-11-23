@@ -104,7 +104,11 @@
       <div class="list">
         {#each accounts as a (a.id)}
           <label class="fp-check">
-            <input type="checkbox" checked={accountIds.includes(a.id)} onchange={(e) => toggleAccount(a.id, e.currentTarget.checked)} />
+            <input
+              type="checkbox"
+              checked={accountIds.includes(a.id)}
+              onchange={(e) => toggleAccount(a.id, e.currentTarget.checked)}
+            />
             {a.name}
           </label>
         {:else}
@@ -118,11 +122,17 @@
         <input type="checkbox" class="fp-switch" role="switch" bind:checked={everyMonth} />
         <span>
           <strong>{m.budget_every_month()}</strong>
-          <span class="fp-muted block">{everyMonth ? m.budget_every_month_hint() : m.budget_this_month_only_hint({ month: monthLabel(month) })}</span>
+          <span class="fp-muted block"
+            >{everyMonth
+              ? m.budget_every_month_hint()
+              : m.budget_this_month_only_hint({ month: monthLabel(month) })}</span
+          >
         </span>
       </label>
     {:else if editingDefault}
-      <p class="fp-hint fp-hint--warning" role="note" data-testid="budget-default-warning">{m.budget_default_warning({ month: monthLabel(month) })}</p>
+      <p class="fp-hint fp-hint--warning" role="note" data-testid="budget-default-warning">
+        {m.budget_default_warning({ month: monthLabel(month) })}
+      </p>
     {/if}
 
     {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}

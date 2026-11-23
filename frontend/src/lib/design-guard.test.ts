@@ -14,10 +14,19 @@ const allowlist: Record<string, { max: number; reason: string }> = {
   "Accounts.svelte": { max: 1, reason: "group header row (fp-acc-group), not a data row" },
   "DevComponents.svelte": { max: 1, reason: "component gallery shows the raw class next to the atom" },
   "Home.svelte": { max: 2, reason: "net-worth account list: link row with fp-acc, not a ListRow" },
-  "ImportFlow.svelte": { max: 4, reason: "amount tones (fn strings), signed amounts without symbol in grid and summary" },
+  "ImportFlow.svelte": {
+    max: 4,
+    reason: "amount tones (fn strings), signed amounts without symbol in grid and summary",
+  },
   "ReconcileDialog.svelte": { max: 1, reason: "candidate amount without symbol and with sign" },
-  "Register.svelte": { max: 1, reason: "register grid cells: signed amounts without symbol, tone from amountToneClass" },
-  "ReportsCashFlow.svelte": { max: 2, reason: "dashed badge modifier on top of the warning tone; signed amount (sign:true)" },
+  "Register.svelte": {
+    max: 1,
+    reason: "register grid cells: signed amounts without symbol, tone from amountToneClass",
+  },
+  "ReportsCashFlow.svelte": {
+    max: 2,
+    reason: "dashed badge modifier on top of the warning tone; signed amount (sign:true)",
+  },
   "RuleDialog.svelte": { max: 1, reason: "preview amount without symbol, with sign" },
   "RulesApplyDialog.svelte": { max: 1, reason: "preview amount without symbol, with sign" },
   "TransactionDetailsDialog.svelte": { max: 1, reason: "split amount without symbol" },
@@ -75,7 +84,8 @@ type Metrics = { styleLines: number; shared: number; raw: number };
 const NEW_FILE: Metrics = { styleLines: 30, shared: 0, raw: 0 };
 
 const sharedName = /\.(?:screen|list|center|head|actions|form)(?![\w-])/g;
-const tokenProps = /^\s*(color|background(?:-color)?|font-size|font-weight|border-radius|gap|row-gap|column-gap|padding(?:-[a-z]+)?|margin(?:-[a-z]+)?)\s*:\s*([^;]+);?/;
+const tokenProps =
+  /^\s*(color|background(?:-color)?|font-size|font-weight|border-radius|gap|row-gap|column-gap|padding(?:-[a-z]+)?|margin(?:-[a-z]+)?)\s*:\s*([^;]+);?/;
 const rawLength = /(?:^|[^\w.-])-?\d*\.?\d+(?:px|rem|em)\b/;
 const rawColor = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/;
 
@@ -198,14 +208,19 @@ describe("design guard: colours and numbers come from the system", () => {
 
   it("no screen or component writes a hex colour in its <style> (tokens only)", () => {
     const problems = files.flatMap((file) => {
-      const style = readFileSync(file, "utf8").match(/<style[\s\S]*?<\/style>/g)?.join("\n") ?? "";
+      const style =
+        readFileSync(file, "utf8")
+          .match(/<style[\s\S]*?<\/style>/g)
+          ?.join("\n") ?? "";
       return /#[0-9a-fA-F]{3,8}\b/.test(style) ? [relative(screensDir, file)] : [];
     });
     expect(problems).toEqual([]);
   });
 
   it("no screen builds its own Intl.NumberFormat (formatCount and formatBRL in $lib/format)", () => {
-    const problems = svelteFiles(screensDir).filter((file) => readFileSync(file, "utf8").includes("new Intl.NumberFormat"));
+    const problems = svelteFiles(screensDir).filter((file) =>
+      readFileSync(file, "utf8").includes("new Intl.NumberFormat"),
+    );
     expect(problems.map((f) => relative(screensDir, f))).toEqual([]);
   });
 });

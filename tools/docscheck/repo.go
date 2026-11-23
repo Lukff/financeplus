@@ -230,8 +230,51 @@ func checkRepository(r repo) ([]Issue, error) {
 	issues = append(issues, checkOneWritePath(code)...)
 	issues = append(issues, checkFileSize(code)...)
 	issues = append(issues, checkErrorCodes(code)...)
+	issues = append(issues, checkGofmt(code)...)
+	issues = append(issues, checkNoFloatMoney(code)...)
+	issues = append(issues, checkServiceErrors(code)...)
+	issues = append(issues, checkSQLRows(code)...)
+	issues = append(issues, checkComplexity(code)...)
+	issues = append(issues, checkSvelteRunes(code)...)
+
+	migrations, err := r.readGlob("internal/db/migrations", ".sql")
+	if err != nil {
+		return nil, err
+	}
+	issues = append(issues, checkNoLedgerMixing(code, migrations)...)
+
+	ptBR, err := r.read("frontend/messages/pt-br.json")
+	if err != nil {
+		return nil, err
+	}
+	issues = append(issues, checkI18nUnused(ptBR, code)...)
+
+	configs := map[string]string{}
+	for _, cfg := range []string{"frontend/playwright.config.ts", "frontend/vitest.config.ts"} {
+		if c, ok := code[cfg]; ok {
+			configs[cfg] = c
+		}
+	}
+	issues = append(issues, checkPlaywrightChannel(configs)...)
 
 	return applyAllowlist(issues, parseAllowlist(allowlistText)), nil
+}
+
+func (r repo) readGlob(dir, suffix string) (map[string]string, error) {
+	names, err := r.listDir(dir, false, suffix)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(names))
+	for _, n := range names {
+		rel := dir + "/" + n
+		c, err := r.read(rel)
+		if err != nil {
+			return nil, err
+		}
+		out[rel] = c
+	}
+	return out, nil
 }
 
 type allowEntry struct{ rule, file, value string }

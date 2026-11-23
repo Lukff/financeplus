@@ -72,11 +72,21 @@ describe("import history helpers", () => {
 
   it("links created lines to the register, nothing after an undo", () => {
     const batch = { id: 3, accountId: 12, undone: false };
-    expect(lineRegisterPath(batch, { outcome: "created", linked: false, transactionId: 9 }, registerPath)).toBe("/contas/12?importacao=3");
-    expect(lineRegisterPath(batch, { outcome: "created", linked: true, transactionId: 9 }, registerPath)).toBe("/contas/12");
+    expect(lineRegisterPath(batch, { outcome: "created", linked: false, transactionId: 9 }, registerPath)).toBe(
+      "/contas/12?importacao=3",
+    );
+    expect(lineRegisterPath(batch, { outcome: "created", linked: true, transactionId: 9 }, registerPath)).toBe(
+      "/contas/12",
+    );
     expect(lineRegisterPath(batch, { outcome: "skipped", linked: false, transactionId: 9 }, registerPath)).toBe("");
     expect(lineRegisterPath(batch, { outcome: "created", linked: false, transactionId: 0 }, registerPath)).toBe("");
-    expect(lineRegisterPath({ ...batch, undone: true }, { outcome: "created", linked: false, transactionId: 9 }, registerPath)).toBe("");
+    expect(
+      lineRegisterPath(
+        { ...batch, undone: true },
+        { outcome: "created", linked: false, transactionId: 9 },
+        registerPath,
+      ),
+    ).toBe("");
   });
 
   it("asks for the extra confirmation only when something changed", () => {
@@ -88,25 +98,77 @@ describe("import history helpers", () => {
 });
 
 const account = (over: Partial<AccountView>): AccountView => ({
-  id: 1, parentId: 10, name: "Conta", type: "asset", subtype: "bank", placeholder: false, hidden: false,
-  closed: false, root: false, depth: 2, closingDay: 0, dueDay: 0, balance: 0, total: 0, ...over,
+  id: 1,
+  parentId: 10,
+  name: "Conta",
+  type: "asset",
+  subtype: "bank",
+  placeholder: false,
+  hidden: false,
+  closed: false,
+  root: false,
+  depth: 2,
+  closingDay: 0,
+  dueDay: 0,
+  balance: 0,
+  total: 0,
+  ...over,
 });
 
-const none: ImportPlanLine["payee"] = { source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: "", maskedDocument: "", bank: "" };
+const none: ImportPlanLine["payee"] = {
+  source: "",
+  payeeId: 0,
+  name: "",
+  aliasId: 0,
+  ruleId: 0,
+  ruleName: "",
+  aliasPattern: "",
+  maskedDocument: "",
+  bank: "",
+};
 const noRules: ImportPlanLine["rules"] = { tagIds: [], tagRuleIds: [], rules: [] };
-const noSuggestion: ImportPlanLine["suggestion"] = { tagId: 0, source: "", confidence: "", ruleId: 0, ruleName: "", support: 0, total: 0 };
-const suggested = (over: Partial<ImportPlanLine["suggestion"]>): ImportPlanLine["suggestion"] => ({ ...noSuggestion, ...over });
+const noSuggestion: ImportPlanLine["suggestion"] = {
+  tagId: 0,
+  source: "",
+  confidence: "",
+  ruleId: 0,
+  ruleName: "",
+  support: 0,
+  total: 0,
+};
+const suggested = (over: Partial<ImportPlanLine["suggestion"]>): ImportPlanLine["suggestion"] => ({
+  ...noSuggestion,
+  ...over,
+});
 const proposal = (over: Partial<ImportPlanLine["payee"]>): ImportPlanLine["payee"] => ({ ...none, ...over });
 
 const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => ({
-  index, date: "2026-03-10", time: "", amount: -1000, description: `Linha ${index}`, externalId: "", status: "new",
-  defaultAction: "create", allowedActions: ["create", "skip"], matchTransactionId: 0, matchAccountId: 0, payee: none, rules: noRules,
-  suggestion: noSuggestion, cleanedName: "", forecast: null, installmentOffer: null, discount: null, ...over,
+  index,
+  date: "2026-03-10",
+  time: "",
+  amount: -1000,
+  description: `Linha ${index}`,
+  externalId: "",
+  status: "new",
+  defaultAction: "create",
+  allowedActions: ["create", "skip"],
+  matchTransactionId: 0,
+  matchAccountId: 0,
+  payee: none,
+  rules: noRules,
+  suggestion: noSuggestion,
+  cleanedName: "",
+  forecast: null,
+  installmentOffer: null,
+  discount: null,
+  ...over,
 });
 
 const dup = (index: number) => line(index, { status: "duplicate", defaultAction: "", allowedActions: ["skip"] });
-const possible = (index: number) => line(index, { status: "possible_duplicate", defaultAction: "skip", allowedActions: ["skip", "create"] });
-const pair = (index: number) => line(index, { status: "transfer_pair", amount: 74230, allowedActions: ["create", "link", "skip"] });
+const possible = (index: number) =>
+  line(index, { status: "possible_duplicate", defaultAction: "skip", allowedActions: ["skip", "create"] });
+const pair = (index: number) =>
+  line(index, { status: "transfer_pair", amount: 74230, allowedActions: ["create", "link", "skip"] });
 
 describe("bytesToBase64", () => {
   it("round-trips bytes beyond one chunk", () => {
@@ -143,7 +205,13 @@ describe("target accounts", () => {
 });
 
 describe("review actions", () => {
-  const lines = [line(0, { date: "2026-03-02" }), dup(1), possible(2), pair(3), line(4, { date: "2026-03-20", amount: 500 })];
+  const lines = [
+    line(0, { date: "2026-03-02" }),
+    dup(1),
+    possible(2),
+    pair(3),
+    line(4, { date: "2026-03-20", amount: 500 }),
+  ];
 
   it("sorts newest first and keeps file order within a day", () => {
     expect(displayOrder(lines)).toEqual([4, 1, 2, 3, 0]);
@@ -169,7 +237,14 @@ describe("review actions", () => {
 
   it("summarizes what will be created", () => {
     const actions = { ...defaultActions(lines), 3: "link" as const };
-    expect(summarize(lines, actions)).toEqual({ create: 2, transfer: 0, link: 1, skip: 2, inflow: 500, outflow: -1000 });
+    expect(summarize(lines, actions)).toEqual({
+      create: 2,
+      transfer: 0,
+      link: 1,
+      skip: 2,
+      inflow: 500,
+      outflow: -1000,
+    });
   });
 
   it("filters by status and totals a selection", () => {
@@ -232,7 +307,12 @@ describe("payees in the review", () => {
       { index: 2, payeeId: 0, payeeName: "Cafe Exemplo", remember: true },
     ]);
     const typed = withPayee(c, 2, { id: 0, name: "  Cafe   Novo " });
-    expect(payeesFor(lines, { ...actions }, typed).find((x) => x.index === 2)).toEqual({ index: 2, payeeId: 0, payeeName: "Cafe Novo", remember: true });
+    expect(payeesFor(lines, { ...actions }, typed).find((x) => x.index === 2)).toEqual({
+      index: 2,
+      payeeId: 0,
+      payeeName: "Cafe Novo",
+      remember: true,
+    });
     // A linked line keeps the payee of the transaction it points to: nothing is sent.
     expect(payeesFor(lines, { 0: "link", 1: "skip", 2: "skip", 3: "skip" }, c)).toEqual([]);
   });
@@ -240,7 +320,9 @@ describe("payees in the review", () => {
 
 describe("tags proposed by the rules", () => {
   const ruled = (index: number, tagIds: number[], names: string[]) =>
-    line(index, { rules: { tagIds, tagRuleIds: tagIds.map(() => 1), rules: names.map((name, i) => ({ id: i + 1, name })) } });
+    line(index, {
+      rules: { tagIds, tagRuleIds: tagIds.map(() => 1), rules: names.map((name, i) => ({ id: i + 1, name })) },
+    });
 
   it("starts from the proposal and marks where the tags come from", () => {
     const lines = [ruled(0, [5, 9], ["Mercado", "Saídas"]), ruled(1, [], [])];
@@ -262,8 +344,12 @@ describe("tags proposed by the rules", () => {
   });
 
   it("pre-fills a high suggestion, never a low one, and never over a rule's tags", () => {
-    const high = line(0, { suggestion: suggested({ tagId: 6, source: "payee", confidence: "high", support: 3, total: 3 }) });
-    const low = line(1, { suggestion: suggested({ tagId: 7, source: "history", confidence: "low", support: 1, total: 1 }) });
+    const high = line(0, {
+      suggestion: suggested({ tagId: 6, source: "payee", confidence: "high", support: 3, total: 3 }),
+    });
+    const low = line(1, {
+      suggestion: suggested({ tagId: 7, source: "history", confidence: "low", support: 1, total: 1 }),
+    });
     const withRule = ruled(2, [9], ["Saídas"]);
     withRule.suggestion = suggested({ tagId: 9, source: "rule", confidence: "high", ruleId: 1 });
     const ruleTag = ruled(3, [5], ["Mercado"]);
@@ -280,12 +366,24 @@ describe("tags proposed by the rules", () => {
 
   // Trees: 5 and 6 are in one tree (5 is the root), 7 and 9 are roots of their own.
   const tn = (id: number, rootId: number): TagNode => ({
-    id, parentId: id === rootId ? 0 : rootId, rootId, name: `t${id}`, path: `t${id}`, colorSlot: 0, ownColorSlot: 0, hidden: false, usage: 0, totalUsage: 0, children: [],
+    id,
+    parentId: id === rootId ? 0 : rootId,
+    rootId,
+    name: `t${id}`,
+    path: `t${id}`,
+    colorSlot: 0,
+    ownColorSlot: 0,
+    hidden: false,
+    usage: 0,
+    totalUsage: 0,
+    children: [],
   });
   const tree = [{ ...tn(5, 5), children: [tn(6, 5)] }, tn(7, 7), tn(9, 9)];
 
   it("offers a low suggestion while it fits, and accepting never doubles a tree", () => {
-    const low = line(1, { suggestion: suggested({ tagId: 7, source: "history", confidence: "low", support: 1, total: 1 }) });
+    const low = line(1, {
+      suggestion: suggested({ tagId: 7, source: "history", confidence: "low", support: 1, total: 1 }),
+    });
     const high = line(0, { suggestion: suggested({ tagId: 6, source: "payee", confidence: "high" }) });
     expect(offeredSuggestion(low, [], tree)).toBe(7);
     expect(offeredSuggestion(low, [9], tree)).toBe(7); // other trees combine
@@ -312,9 +410,19 @@ describe("tags proposed by the rules", () => {
   });
 
   it("prefills the rule from the cleaned name, the chosen tags and the payee", () => {
-    const pix = line(0, { description: "Transferência enviada pelo Pix - JOAO EXEMPLO - •••.123.456-•• - BANCO", cleanedName: "Joao Exemplo" });
+    const pix = line(0, {
+      description: "Transferência enviada pelo Pix - JOAO EXEMPLO - •••.123.456-•• - BANCO",
+      cleanedName: "Joao Exemplo",
+    });
     const form = ruleFormFromLine(pix, [6, 9], { id: 4, name: "João Exemplo" });
-    expect(form).toMatchObject({ name: "Joao Exemplo", descriptionOp: "contains", description: "Joao Exemplo", tagIds: [6, 9], setPayee: { id: 4, name: "João Exemplo" }, enabled: true });
+    expect(form).toMatchObject({
+      name: "Joao Exemplo",
+      descriptionOp: "contains",
+      description: "Joao Exemplo",
+      tagIds: [6, 9],
+      setPayee: { id: 4, name: "João Exemplo" },
+      enabled: true,
+    });
     // A payee that does not exist yet cannot be named by a rule.
     expect(ruleFormFromLine(pix, [6], { id: 0, name: "Novo" }).setPayee).toBeNull();
     // Without a cleaned name the raw description is used, and the key ignores case and accents.
@@ -355,7 +463,11 @@ describe("transfers between the user's own accounts", () => {
   });
 
   const lines = [
-    line(0, { amount: 320000, payee: proposal({ source: "new", name: "Maria", aliasPattern: "maria" }), rules: { tagIds: [9], tagRuleIds: [1], rules: [] } }),
+    line(0, {
+      amount: 320000,
+      payee: proposal({ source: "new", name: "Maria", aliasPattern: "maria" }),
+      rules: { tagIds: [9], tagRuleIds: [1], rules: [] },
+    }),
     line(1, { payee: proposal({ source: "new", name: "Padaria", aliasPattern: "padaria" }) }),
     possible(2),
   ];
@@ -435,7 +547,10 @@ describe("re-evaluating the review after a rule is created from it", () => {
 
   it("replaces an automatic suggestion or older rule tag in the same tree, never a chosen one", () => {
     const suggestedLine = line(1, { suggestion: history(5) }); // history tag 5, tree T
-    const olderRule = line(2, { rules: { tagIds: [5], tagRuleIds: [1], rules: [{ id: 1, name: "Antiga" }] }, suggestion: suggested({ tagId: 5, source: "rule", confidence: "high", ruleId: 1 }) });
+    const olderRule = line(2, {
+      rules: { tagIds: [5], tagRuleIds: [1], rules: [{ id: 1, name: "Antiga" }] },
+      suggestion: suggested({ tagId: 5, source: "rule", confidence: "high", ruleId: 1 }),
+    });
     const chosen = line(3, { suggestion: history(5) });
     const lines = [line(0, {}), suggestedLine, olderRule, chosen];
     const s = state(lines, { tagChoices: { 0: [6], 1: [5], 2: [5], 3: [6] } });
@@ -448,12 +563,27 @@ describe("re-evaluating the review after a rule is created from it", () => {
   });
 
   it("applies the rule's payee only to a payee the user left alone", () => {
-    const lines = [line(0, {}), line(1, { payee: proposal({ source: "new", name: "Padaria Sol", aliasPattern: "padaria sol" }) }), line(2, {})];
-    const s = state(lines, { payeeChoices: { ...initialPayeeChoices(lines), 2: { selection: { id: 9, name: "Minha escolha" }, remember: false } } });
+    const lines = [
+      line(0, {}),
+      line(1, { payee: proposal({ source: "new", name: "Padaria Sol", aliasPattern: "padaria sol" }) }),
+      line(2, {}),
+    ];
+    const s = state(lines, {
+      payeeChoices: {
+        ...initialPayeeChoices(lines),
+        2: { selection: { id: 9, name: "Minha escolha" }, remember: false },
+      },
+    });
     const sol = { id: 4, name: "Padaria Sol" };
     const r = applyReevaluation(s, [ruleAnswer(1, 7, sol), ruleAnswer(2, 7, sol)], 0);
     expect(r.payeeChoices[1]).toEqual({ selection: sol, remember: false });
-    expect(r.payees[1]).toMatchObject({ source: "rule", payeeId: 4, name: "Padaria Sol", ruleName: "Nova", aliasPattern: "padaria sol" });
+    expect(r.payees[1]).toMatchObject({
+      source: "rule",
+      payeeId: 4,
+      name: "Padaria Sol",
+      ruleName: "Nova",
+      aliasPattern: "padaria sol",
+    });
     expect(r.payeeChoices[2].selection).toEqual({ id: 9, name: "Minha escolha" });
     expect(r.payees[2]).toBeUndefined();
     expect(r.tagChoices[2]).toEqual([7]); // tags were still automatic there
@@ -466,7 +596,9 @@ describe("re-evaluating the review after a rule is created from it", () => {
     expect(linesToReevaluate(sent, 0)).toHaveLength(1);
     const now = state(lines, { tagChoices: { 0: [], 1: [3] }, actions: { 0: "create", 1: "skip" } });
     expect(applyReevaluation(now, [ruleAnswer(1, 7)], 0).updated).toEqual([]);
-    expect(applyReevaluation(state(lines, { tagChoices: { 0: [], 1: [3] } }), [ruleAnswer(1, 7)], 0).tagChoices[1]).toEqual([3]);
+    expect(
+      applyReevaluation(state(lines, { tagChoices: { 0: [], 1: [3] } }), [ruleAnswer(1, 7)], 0).tagChoices[1],
+    ).toEqual([3]);
   });
 
   it("changes nothing when the rule matches no other line", () => {

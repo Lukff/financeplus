@@ -3,7 +3,13 @@ import { attentionCounts, sortByAttention, spendStatus } from "./spendRow";
 
 describe("spendStatus", () => {
   it.each([
-    ["no limit: proportional to the largest", 5000, null, 10000, { state: "plain", bar: 50, percent: 0, remaining: 0, over: 0 }],
+    [
+      "no limit: proportional to the largest",
+      5000,
+      null,
+      10000,
+      { state: "plain", bar: 50, percent: 0, remaining: 0, over: 0 },
+    ],
     ["no limit: tiny amounts still show", 1, null, 100000, { state: "plain", bar: 2 }],
     ["no limit: zero is empty", 0, null, 100, { state: "plain", bar: 0 }],
     ["within", 7900, 10000, 0, { state: "within", percent: 79, bar: 79, remaining: 2100, over: 0 }],
@@ -22,7 +28,11 @@ describe("sortByAttention and attentionCounts", () => {
 
   it("puts over, near, within, then plain by amount", () => {
     expect(sortByAttention(rows).map((r) => r.status.state)).toEqual(["over", "near", "within", "plain", "plain"]);
-    expect(sortByAttention(rows).slice(3).map((r) => r.value)).toEqual([900, 300]);
+    expect(
+      sortByAttention(rows)
+        .slice(3)
+        .map((r) => r.value),
+    ).toEqual([900, 300]);
   });
 
   it("counts over and near", () => {

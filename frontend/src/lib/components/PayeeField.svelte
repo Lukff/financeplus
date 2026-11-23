@@ -23,7 +23,15 @@
     onchange?: (value: PayeeSelection) => void;
   }
 
-  let { label, value = $bindable(null), allowCreate = false, placeholder, hint, disabled = false, onchange }: Props = $props();
+  let {
+    label,
+    value = $bindable(null),
+    allowCreate = false,
+    placeholder,
+    hint,
+    disabled = false,
+    onchange,
+  }: Props = $props();
 
   const uid = $props.id();
   const inputId = `payee-${uid}`;
@@ -234,7 +242,9 @@
             onmousemove={() => (active = i)}
             onclick={() => pick(item)}
           >
-            <span class="name">{parts.before}{#if parts.match}<mark>{parts.match}</mark>{/if}{parts.after}</span>
+            <span class="name"
+              >{parts.before}{#if parts.match}<mark>{parts.match}</mark>{/if}{parts.after}</span
+            >
           </div>
         {/each}
         {#if creates}

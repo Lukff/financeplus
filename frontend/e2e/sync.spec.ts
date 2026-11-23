@@ -29,12 +29,16 @@ async function pick(page: Page, folder: string, button: string | RegExp = "Escol
 }
 
 async function setMock(page: Page, hook: Hook) {
-  await page.evaluate((h) => (globalThis as unknown as { __mockSync: { set(h: unknown): void } }).__mockSync.set(h), hook);
+  await page.evaluate(
+    (h) => (globalThis as unknown as { __mockSync: { set(h: unknown): void } }).__mockSync.set(h),
+    hook,
+  );
 }
 
 /** The attention dot on the ledger avatar. */
 const chip = (page: Page) => page.getByTestId("ledger-dot");
-const ledgerButton = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: /^Livro / });
+const ledgerButton = (page: Page) =>
+  page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: /^Livro / });
 
 /** Sync off or in sync: no dot and a plain name. Otherwise a dot and the state in the avatar's name. */
 async function expectState(page: Page, text: string | null, name = "Pessoal") {
@@ -43,7 +47,9 @@ async function expectState(page: Page, text: string | null, name = "Pessoal") {
     await expect(ledgerButton(page)).toHaveAccessibleName(`Livro ${name}`);
   } else {
     await expect(chip(page)).toBeVisible();
-    await expect(ledgerButton(page)).toHaveAccessibleName(`Livro ${name} · ${text.charAt(0).toLowerCase()}${text.slice(1)}`);
+    await expect(ledgerButton(page)).toHaveAccessibleName(
+      `Livro ${name} · ${text.charAt(0).toLowerCase()}${text.slice(1)}`,
+    );
   }
 }
 
@@ -221,13 +227,17 @@ async function typePassphrase(page: Page, dialogName: string | RegExp, value: st
   return dialog;
 }
 
-test("first send asks twice, states the loss, rejects a mismatch and then turns the chip to Sincronizado", async ({ page }) => {
+test("first send asks twice, states the loss, rejects a mismatch and then turns the chip to Sincronizado", async ({
+  page,
+}) => {
   await openSyncScreen(page);
   await pick(page, "/sync/pessoal");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Criar a cópia na pasta" });
-  await expect(dialog).toContainText("Sem a frase-senha, a cópia na pasta não pode ser aberta por ninguém, nem por você. O livro neste computador continua acessível.");
+  await expect(dialog).toContainText(
+    "Sem a frase-senha, a cópia na pasta não pode ser aberta por ninguém, nem por você. O livro neste computador continua acessível.",
+  );
   await expect(dialog.getByRole("button", { name: "Enviar" })).toBeDisabled();
 
   await typePassphrase(page, "Criar a cópia na pasta", PASS, "outra frase qualquer");
@@ -262,7 +272,9 @@ test("a later send asks once and checks the frase-senha", async ({ page }) => {
   const dialog = await typePassphrase(page, "Enviar o livro para a pasta", "frase errada 999");
   await expect(dialog.getByLabel("Repita a frase-senha")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Enviar" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha da cópia que está na pasta. Nada foi enviado.");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Essa não é a frase-senha da cópia que está na pasta. Nada foi enviado.",
+  );
 
   await typePassphrase(page, "Enviar o livro para a pasta", PASS);
   await dialog.getByRole("button", { name: "Enviar" }).click();
@@ -280,7 +292,9 @@ test("sending is refused when the folder has a version this computer has not rec
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   const dialog = await typePassphrase(page, "Enviar o livro para a pasta", PASS);
   await dialog.getByRole("button", { name: "Enviar" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("A pasta tem uma versão deste livro que este computador ainda não recebeu. Receba primeiro.");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "A pasta tem uma versão deste livro que este computador ainda não recebeu. Receba primeiro.",
+  );
   await expectState(page, "Versão diferente na pasta");
 });
 
@@ -321,14 +335,22 @@ test("receiving replaces the livro, shows the toast and the data on screen chang
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Receber" }).click();
 
-  await expect(page.getByRole("status").filter({ hasText: "Livro recebido da pasta. A versão anterior deste computador foi guardada como cópia de segurança." })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "Livro recebido da pasta. A versão anterior deste computador foi guardada como cópia de segurança.",
+    }),
+  ).toBeVisible();
   await expect(ledgerButton(page)).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText("Pessoal (do outro computador)");
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText(
+    "Pessoal (do outro computador)",
+  );
   await expectState(page, "Sincronizado", "Pessoal (do outro computador)");
   await expect(page.getByRole("button", { name: "Receber", exact: true })).toBeDisabled();
 });
 
-test("a wrong frase-senha, a newer app version, another livro, a damaged file and an incomplete one are refused; trying again works once it has arrived", async ({ page }) => {
+test("a wrong frase-senha, a newer app version, another livro, a damaged file and an incomplete one are refused; trying again works once it has arrived", async ({
+  page,
+}) => {
   await remoteChanged(page, { passphrase: PASS });
   const dialog = receiveDialog(page);
   await dialog.getByLabel("Frase-senha", { exact: true }).fill("não é essa frase");
@@ -352,7 +374,9 @@ test("a wrong frase-senha, a newer app version, another livro, a damaged file an
   await setMock(page, { remoteFault: "incomplete" });
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Receber" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("O arquivo na pasta ainda não chegou inteiro. O programa da nuvem provavelmente ainda está sincronizando.");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "O arquivo na pasta ainda não chegou inteiro. O programa da nuvem provavelmente ainda está sincronizando.",
+  );
   await expect(dialog.getByRole("alert")).toContainText("Nada foi alterado neste computador.");
   await expectState(page, "Versão diferente na pasta");
 
@@ -367,7 +391,9 @@ test("a change of the open password on the other computer is announced", async (
   const dialog = receiveDialog(page);
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Receber" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "vale a partir da próxima vez que o livro for aberto" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "vale a partir da próxima vez que o livro for aberto" }),
+  ).toBeVisible();
 });
 
 test("receiving with local changes is refused with the reason", async ({ page }) => {
@@ -379,7 +405,9 @@ test("receiving with local changes is refused with the reason", async ({ page })
   const dialog = receiveDialog(page);
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Receber" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Este computador tem alterações que ainda não foram enviadas. Envie primeiro.");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Este computador tem alterações que ainda não foram enviadas. Envie primeiro.",
+  );
 });
 
 // ---------- both changed ----------
@@ -387,12 +415,21 @@ test("receiving with local changes is refused with the reason", async ({ page })
 async function bothChanged(page: Page, hook: Hook = {}) {
   await openSyncScreen(page);
   await pick(page, "/sync/pessoal");
-  await setMock(page, { syncedHere: true, remote: "different", localChanges: 3, passphrase: PASS, remoteModifiedAt: "2026-10-22T14:30:00Z", ...hook });
+  await setMock(page, {
+    syncedHere: true,
+    remote: "different",
+    localChanges: 3,
+    passphrase: PASS,
+    remoteModifiedAt: "2026-10-22T14:30:00Z",
+    ...hook,
+  });
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expectState(page, "Mudou nos dois lados");
 }
 
-test("in both-changed, Enviar and Receber open the choice screen with only what is certain; cancelling changes nothing", async ({ page }) => {
+test("in both-changed, Enviar and Receber open the choice screen with only what is certain; cancelling changes nothing", async ({
+  page,
+}) => {
   await bothChanged(page);
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Mudou nos dois lados", level: 1 })).toBeVisible();
@@ -417,7 +454,9 @@ test("a livro never synced with this folder says so on the choice screen", async
   await openSyncScreen(page);
   await pick(page, "/sync/meu");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
-  await expect(page.getByTestId("choice-local")).toHaveText("Este computador ainda não sincronizou este livro com esta pasta.");
+  await expect(page.getByTestId("choice-local")).toHaveText(
+    "Este computador ainda não sincronizou este livro com esta pasta.",
+  );
 });
 
 test("Manter a minha asks for confirmation naming what is set aside, then sends", async ({ page }) => {
@@ -449,7 +488,9 @@ test("Usar a da pasta asks for confirmation, receives and the data on screen cha
   await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Usar a da pasta" }).click();
 
-  await expect(page.getByRole("status").filter({ hasText: "A versão deste computador ficou guardada nas cópias de segurança" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "A versão deste computador ficou guardada nas cópias de segurança" }),
+  ).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText("Pessoal (da pasta)");
   await expectState(page, "Sincronizado", "Pessoal (da pasta)");
 });
@@ -502,7 +543,9 @@ test("a remembered frase-senha sends and receives without a dialog, and can be f
   await firstSendRemembering(page);
   const card = page.getByTestId("sync-passphrase-card");
   await expect(card).toContainText("Este computador lembra a frase-senha");
-  await expect(card).toContainText("Sem a frase-senha, a cópia na pasta não pode ser aberta por ninguém, nem por você.");
+  await expect(card).toContainText(
+    "Sem a frase-senha, a cópia na pasta não pode ser aberta por ninguém, nem por você.",
+  );
   await localChanges(page);
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(toast(page, "Livro enviado para a pasta").last()).toBeVisible();
@@ -527,7 +570,9 @@ test("a remembered frase-senha sends and receives without a dialog, and can be f
   await expect(page.getByRole("dialog", { name: "Enviar o livro para a pasta" })).toBeVisible();
 });
 
-test("a frase-senha that was not remembered is asked every time, and without a password vault the option is disabled and says why", async ({ page }) => {
+test("a frase-senha that was not remembered is asked every time, and without a password vault the option is disabled and says why", async ({
+  page,
+}) => {
   await openSyncScreen(page);
   await pick(page, "/sync/pessoal");
   await setMock(page, { keyring: false });
@@ -535,7 +580,9 @@ test("a frase-senha that was not remembered is asked every time, and without a p
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   const first = page.getByRole("dialog", { name: "Criar a cópia na pasta" });
   await expect(first.getByLabel("Lembrar neste computador")).toBeDisabled();
-  await expect(first.getByTestId("sync-no-vault")).toHaveText("Este computador não oferece um cofre de senhas; a frase-senha será pedida a cada vez.");
+  await expect(first.getByTestId("sync-no-vault")).toHaveText(
+    "Este computador não oferece um cofre de senhas; a frase-senha será pedida a cada vez.",
+  );
   await typePassphrase(page, "Criar a cópia na pasta", PASS, PASS);
   await first.getByRole("button", { name: "Enviar" }).click();
   await expectState(page, "Sincronizado"); // sync still works
@@ -545,14 +592,18 @@ test("a frase-senha that was not remembered is asked every time, and without a p
   await expect(page.getByRole("dialog", { name: "Enviar o livro para a pasta" })).toBeVisible();
 });
 
-test("a remembered frase-senha that was changed on the other computer is asked again, and the new one replaces it", async ({ page }) => {
+test("a remembered frase-senha that was changed on the other computer is asked again, and the new one replaces it", async ({
+  page,
+}) => {
   await firstSendRemembering(page);
   await setMock(page, { passphrase: "frase trocada no outro" });
   await localChanges(page);
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Enviar o livro para a pasta" });
-  await expect(dialog.getByTestId("sync-reask")).toHaveText("A frase-senha pode ter sido trocada no outro computador. Digite a frase-senha atual.");
+  await expect(dialog.getByTestId("sync-reask")).toHaveText(
+    "A frase-senha pode ter sido trocada no outro computador. Digite a frase-senha atual.",
+  );
   await expect(dialog.getByLabel("Lembrar neste computador")).toBeChecked();
   await typePassphrase(page, "Enviar o livro para a pasta", "frase trocada no outro");
   await dialog.getByRole("button", { name: "Enviar" }).click();
@@ -566,7 +617,9 @@ test("a remembered frase-senha that was changed on the other computer is asked a
   await expectState(page, "Sincronizado");
 });
 
-test("changing the frase-senha: checks the current one, sends, and keeps the remembered entry in step", async ({ page }) => {
+test("changing the frase-senha: checks the current one, sends, and keeps the remembered entry in step", async ({
+  page,
+}) => {
   await openSyncScreen(page);
   await pick(page, "/sync/pessoal");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
@@ -601,7 +654,9 @@ test("changing the frase-senha: checks the current one, sends, and keeps the rem
   await expectState(page, "Sincronizado");
 });
 
-test("changing with a remembered frase-senha does not ask for the current one, and is not offered while the folder has another version", async ({ page }) => {
+test("changing with a remembered frase-senha does not ask for the current one, and is not offered while the folder has another version", async ({
+  page,
+}) => {
   await firstSendRemembering(page);
   await page.getByRole("button", { name: "Trocar a frase-senha…" }).click();
   const dialog = page.getByRole("dialog", { name: "Trocar a frase-senha" });

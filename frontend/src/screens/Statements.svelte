@@ -3,7 +3,6 @@
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import PageHead from "$lib/components/PageHead.svelte";
   import { untrack } from "svelte";
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import CreditCard from "@lucide/svelte/icons/credit-card";
@@ -15,7 +14,6 @@
   import { addDays, monthLabel } from "$lib/cards";
   import { installmentLabel } from "$lib/installments";
   import { planDialog } from "$lib/planDialog.svelte";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
@@ -28,7 +26,6 @@
   import Button from "$lib/components/Button.svelte";
   import ForecastActions from "$lib/components/ForecastActions.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import IconButton from "$lib/components/IconButton.svelte";
   import CardDaysDialog from "./CardDaysDialog.svelte";
   import PayStatementDialog from "./PayStatementDialog.svelte";
 
@@ -168,7 +165,10 @@
 {#snippet statement(s: StatementView, kind: "open" | "future" | "closed")}
   <article class={["card", kind]} data-testid="statement-{s.month}" data-state={s.state}>
     <button type="button" class="card-head" aria-expanded={!!expanded[s.month]} onclick={() => toggle(s.month)}>
-      {#if expanded[s.month]}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight class="fp-ico" aria-hidden="true" />{/if}
+      {#if expanded[s.month]}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight
+          class="fp-ico"
+          aria-hidden="true"
+        />{/if}
       <span class="card-title">
         <strong>{monthLabel(s.month)}</strong>
         <span class="fp-muted">{m.cards_period({ start: formatDate(s.start), end: formatDate(s.end) })}</span>
@@ -198,9 +198,13 @@
           <Badge tone="warning">{m.cards_state_due()}</Badge>
         {/if}
         {#if s.paymentState === "partial"}
-          <span class="fp-muted forecast" data-testid="remaining-{s.month}">{m.cards_remaining({ amount: formatBRL(s.remaining) })}</span>
+          <span class="fp-muted forecast" data-testid="remaining-{s.month}"
+            >{m.cards_remaining({ amount: formatBRL(s.remaining) })}</span
+          >
         {:else if s.paymentState === "paid" && s.remaining < 0}
-          <span class="fp-muted forecast" data-testid="remaining-{s.month}">{m.cards_credit({ amount: formatBRL(-s.remaining) })}</span>
+          <span class="fp-muted forecast" data-testid="remaining-{s.month}"
+            >{m.cards_credit({ amount: formatBRL(-s.remaining) })}</span
+          >
         {/if}
       </span>
     </button>
@@ -209,7 +213,11 @@
     {/if}
     {#if expanded[s.month]}
       <div class="tools">
-        <Button variant="secondary" onclick={() => startPay(s)} aria-label={m.cards_pay_title({ month: monthLabel(s.month) })}>{m.cards_pay_button()}</Button>
+        <Button
+          variant="secondary"
+          onclick={() => startPay(s)}
+          aria-label={m.cards_pay_title({ month: monthLabel(s.month) })}>{m.cards_pay_button()}</Button
+        >
         <Button variant="ghost" onclick={() => showSuggestions(s.month)}>{m.cards_payment_link()}</Button>
       </div>
       {#if suggestions[s.month]}
@@ -220,7 +228,12 @@
               <span class="fp-num">{formatDate(p.date)}</span>
               <span>{p.description}</span>
               <Amount class="fp-num" value={p.amount} />
-              <Button variant="secondary" onclick={() => link(s.month, p)} aria-label={m.cards_payment_link_aria({ date: formatDate(p.date) })}>{m.cards_payment_link_action()}</Button>
+              <Button
+                variant="secondary"
+                onclick={() => link(s.month, p)}
+                aria-label={m.cards_payment_link_aria({ date: formatDate(p.date) })}
+                >{m.cards_payment_link_action()}</Button
+              >
             </div>
           {:else}
             <p class="fp-muted">{m.cards_payment_suggest_empty()}</p>
@@ -235,7 +248,12 @@
               <span class="fp-num">{formatDate(p.date)}</span>
               <span>{p.description}</span>
               <Amount class="fp-num" value={p.amount} />
-              <Button variant="ghost" onclick={() => unlink(p)} aria-label={m.cards_payment_unlink_aria({ date: formatDate(p.date) })}>{m.cards_payment_unlink()}</Button>
+              <Button
+                variant="ghost"
+                onclick={() => unlink(p)}
+                aria-label={m.cards_payment_unlink_aria({ date: formatDate(p.date) })}
+                >{m.cards_payment_unlink()}</Button
+              >
             </div>
           {/each}
         </div>
@@ -248,16 +266,41 @@
               {r.payee || r.description}
               {#if r.forecast}<Badge tone="forecast">{m.cards_row_forecast()}</Badge>{/if}
               {#if r.installmentPlanId}
-                <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
-                  aria-label={r.installmentNo > 0 ? m.inst_badge_aria({ no: String(r.installmentNo), count: String(r.installmentCount) }) : m.inst_discount_badge_aria()}
-                  onclick={() => planDialog.show(r.installmentPlanId)}>{r.installmentNo > 0 ? installmentLabel(r.installmentNo, r.installmentCount) : m.inst_discount_badge()}</Badge>
+                <Badge
+                  tone="accent"
+                  class="plan-badge"
+                  data-testid="plan-badge"
+                  aria-label={r.installmentNo > 0
+                    ? m.inst_badge_aria({ no: String(r.installmentNo), count: String(r.installmentCount) })
+                    : m.inst_discount_badge_aria()}
+                  onclick={() => planDialog.show(r.installmentPlanId)}
+                  >{r.installmentNo > 0
+                    ? installmentLabel(r.installmentNo, r.installmentCount)
+                    : m.inst_discount_badge()}</Badge
+                >
               {/if}
-              {#if !r.forecast && r.scheduleId}<ScheduleBadge compact scheduleId={r.scheduleId} name={r.scheduleName} />{/if}
+              {#if !r.forecast && r.scheduleId}<ScheduleBadge
+                  compact
+                  scheduleId={r.scheduleId}
+                  name={r.scheduleName}
+                />{/if}
               {#if r.payment}<Badge>{m.cards_row_payment()}</Badge>{/if}
             </span>
-            <Amount role="cell" class="fp-num" text={r.amount === null ? m.cards_row_amount_unknown() : formatBRL(r.amount)} />
+            <Amount
+              role="cell"
+              class="fp-num"
+              text={r.amount === null ? m.cards_row_amount_unknown() : formatBRL(r.amount)}
+            />
             {#if r.forecast && r.scheduleId}
-              <span class="ract"><ForecastActions transactionId={r.transactionId} name={r.payee || r.description} date={r.date} amount={r.amount} onchanged={refresh} /></span>
+              <span class="ract"
+                ><ForecastActions
+                  transactionId={r.transactionId}
+                  name={r.payee || r.description}
+                  date={r.date}
+                  amount={r.amount}
+                  onchanged={refresh}
+                /></span
+              >
             {/if}
           </div>
         {:else}
@@ -269,10 +312,19 @@
 {/snippet}
 
 <section class="fp-screen">
-  <PageHead title={account ? m.cards_title({ name: displayName(account) }) : m.nav_accounts()} back={{ to: account ? displayName(account) : m.nav_accounts(), label: m.imp_back({ screen: account ? displayName(account) : m.nav_accounts() }), onclick: () => router.go(registerPath(accountId)) }}>
+  <PageHead
+    title={account ? m.cards_title({ name: displayName(account) }) : m.nav_accounts()}
+    back={{
+      to: account ? displayName(account) : m.nav_accounts(),
+      label: m.imp_back({ screen: account ? displayName(account) : m.nav_accounts() }),
+      onclick: () => router.go(registerPath(accountId)),
+    }}
+  >
     {#snippet secondary()}
       {#if view}
-        <Button variant="secondary" icon={Settings2} onclick={() => (daysOpen = true)}>{m.cards_edit_days_title()}</Button>
+        <Button variant="secondary" icon={Settings2} onclick={() => (daysOpen = true)}
+          >{m.cards_edit_days_title()}</Button
+        >
       {/if}
     {/snippet}
   </PageHead>
@@ -314,7 +366,13 @@
 
 <PayStatementDialog bind:open={payOpen} {accountId} statement={payFor} {today} onpaid={refresh} />
 
-<CardDaysDialog bind:open={daysOpen} {accountId} closingDay={view?.closingDay ?? account?.closingDay ?? 0} dueDay={view?.dueDay ?? account?.dueDay ?? 0} onsaved={load} />
+<CardDaysDialog
+  bind:open={daysOpen}
+  {accountId}
+  closingDay={view?.closingDay ?? account?.closingDay ?? 0}
+  dueDay={view?.dueDay ?? account?.dueDay ?? 0}
+  onsaved={load}
+/>
 
 <style>
   .lists {

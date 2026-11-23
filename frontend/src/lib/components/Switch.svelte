@@ -12,7 +12,16 @@
     testid?: string;
   }
 
-  let { checked = $bindable(false), label, description, note, hideLabel = false, disabled = false, onchange, testid }: Props = $props();
+  let {
+    checked = $bindable(false),
+    label,
+    description,
+    note,
+    hideLabel = false,
+    disabled = false,
+    onchange,
+    testid,
+  }: Props = $props();
 
   const uid = $props.id();
   const descId = $derived(description ? `switch-${uid}-desc` : undefined);
@@ -29,7 +38,9 @@
     onchange={(e) => onchange?.(e.currentTarget.checked)}
   />
   <span class={["text", hideLabel && "fp-sr"]}>
-    <span>{label}{#if note}<span class="fp-muted note">{note}</span>{/if}</span>
+    <span
+      >{label}{#if note}<span class="fp-muted note">{note}</span>{/if}</span
+    >
     {#if description}<span class="fp-hint" id={descId}>{description}</span>{/if}
   </span>
 </label>

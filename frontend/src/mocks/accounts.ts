@@ -1,4 +1,11 @@
-import { addDays, addMonths, closing as cardClosing, due as cardDue, period as cardPeriod, statementOf } from "../lib/cards";
+import {
+  addDays,
+  addMonths,
+  closing as cardClosing,
+  due as cardDue,
+  period as cardPeriod,
+  statementOf,
+} from "../lib/cards";
 import { foldName } from "../lib/payees";
 import { createInstallmentBackend } from "./installments";
 import { createScheduleBackend } from "./schedules";
@@ -119,7 +126,8 @@ function fail(code: string, params?: Record<string, unknown>): never {
 }
 
 const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
-const naturalSign = (type: string, raw: number) => (type === "liability" || type === "income" || type === "equity" ? -raw : raw);
+const naturalSign = (type: string, raw: number) =>
+  type === "liability" || type === "income" || type === "equity" ? -raw : raw;
 
 function cleanAccountName(name: string): string {
   const trimmed = name.trim();
@@ -145,7 +153,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
   let entrySeq = 1;
   let splitSeq = 1;
   const mkSplit = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({
-    id: splitSeq++, accountId, raw, tagIds, memo: "", reconcile: "none",
+    id: splitSeq++,
+    accountId,
+    raw,
+    tagIds,
+    memo: "",
+    reconcile: "none",
   });
 
   /** Posted transactions of the open ledger; balances are stored on accounts. */
@@ -177,14 +190,21 @@ export function createAccountBackend(ledgerId: () => string | null) {
     if (!list) {
       const types: AccountType[] = ["asset", "liability", "income", "expense", "equity"];
       list = types.map((type, i) =>
-        blank({ id: i + 1, parentId: 0, name: type, type, placeholder: type === "asset" || type === "liability" || type === "equity" }),
+        blank({
+          id: i + 1,
+          parentId: 0,
+          name: type,
+          type,
+          placeholder: type === "asset" || type === "liability" || type === "equity",
+        }),
       );
       stores.set(id, list);
     }
     return list;
   }
 
-  const byId = (list: MockAccount[], id: number) => list.find((a) => a.id === id) ?? fail("account_not_found", { account_id: id });
+  const byId = (list: MockAccount[], id: number) =>
+    list.find((a) => a.id === id) ?? fail("account_not_found", { account_id: id });
 
   function editable(list: MockAccount[], id: number): MockAccount {
     const account = byId(list, id);
@@ -202,9 +222,20 @@ export function createAccountBackend(ledgerId: () => string | null) {
   }
 
   type AccountRow = {
-    id: number; parentId: number; name: string; type: string; subtype: string; placeholder: boolean;
-    hidden: boolean; closed: boolean; root: boolean; depth: number; balance: number; total: number;
-    closingDay: number; dueDay: number;
+    id: number;
+    parentId: number;
+    name: string;
+    type: string;
+    subtype: string;
+    placeholder: boolean;
+    hidden: boolean;
+    closed: boolean;
+    root: boolean;
+    depth: number;
+    balance: number;
+    total: number;
+    closingDay: number;
+    dueDay: number;
   };
 
   const AccountService = {
@@ -215,13 +246,25 @@ export function createAccountBackend(ledgerId: () => string | null) {
         const at = rows.length;
         rows.push(null as unknown as AccountRow);
         let total = a.raw;
-        const children = list.filter((x) => x.parentId === a.id).sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
+        const children = list
+          .filter((x) => x.parentId === a.id)
+          .sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
         for (const c of children) total += walk(c, depth + 1);
         rows[at] = {
-          id: a.id, parentId: a.parentId, name: a.name, type: a.type, subtype: a.subtype,
-          placeholder: a.placeholder, hidden: a.hidden, closed: a.closed, root: a.parentId === 0, depth,
-          balance: naturalSign(a.type, a.raw), total: naturalSign(a.type, total),
-          closingDay: a.closingDay ?? 0, dueDay: a.dueDay ?? 0,
+          id: a.id,
+          parentId: a.parentId,
+          name: a.name,
+          type: a.type,
+          subtype: a.subtype,
+          placeholder: a.placeholder,
+          hidden: a.hidden,
+          closed: a.closed,
+          root: a.parentId === 0,
+          depth,
+          balance: naturalSign(a.type, a.raw),
+          total: naturalSign(a.type, total),
+          closingDay: a.closingDay ?? 0,
+          dueDay: a.dueDay ?? 0,
         };
         return total;
       };
@@ -233,8 +276,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const info = kindInfo[kind] ?? fail("unknown_account_kind", { kind });
       const list = store();
       const root = list.find((a) => a.parentId === 0 && a.type === info.type)!;
-      const group = info.group ? list.find((a) => a.parentId === root.id && a.placeholder && a.subtype === info.group) : undefined;
-      return ok({ kind, type: info.type, subtype: info.subtype, rootId: root.id, groupKey: info.group, groupId: group?.id ?? 0 });
+      const group = info.group
+        ? list.find((a) => a.parentId === root.id && a.placeholder && a.subtype === info.group)
+        : undefined;
+      return ok({
+        kind,
+        type: info.type,
+        subtype: info.subtype,
+        rootId: root.id,
+        groupKey: info.group,
+        groupId: group?.id ?? 0,
+      });
     },
 
     Create: (input: NewAccountInput) => {
@@ -265,7 +317,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
         if (!group) {
           const groupName = cleanAccountName(input.groupName);
           if (nameTaken(list, root.id, groupName)) fail("account_name_taken", { name: groupName });
-          group = blank({ id: seq++, parentId: root.id, name: groupName, type: info.type, subtype: info.group, placeholder: true });
+          group = blank({
+            id: seq++,
+            parentId: root.id,
+            name: groupName,
+            type: info.type,
+            subtype: info.group,
+            placeholder: true,
+          });
           created.push(group);
         }
         parentId = group.id;
@@ -282,7 +341,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
         if (!equity) {
           const equityName = cleanAccountName(input.openingAccountName);
           const equityRoot = list.find((a) => a.parentId === 0 && a.type === "equity")!;
-          equity = blank({ id: seq++, parentId: equityRoot.id, name: equityName, type: "equity", subtype: "opening_balances" });
+          equity = blank({
+            id: seq++,
+            parentId: equityRoot.id,
+            name: equityName,
+            type: "equity",
+            subtype: "opening_balances",
+          });
           created.push(equity);
         }
         const debit = info.type === "liability" ? -input.openingBalance : input.openingBalance;
@@ -291,7 +356,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
         equity.raw -= debit;
         equity.entries += 1;
         txs().push({
-          id: entrySeq++, date: input.openingDate, time: "", description: input.openingDescription, notes: "", payeeId: 0,
+          id: entrySeq++,
+          date: input.openingDate,
+          time: "",
+          description: input.openingDescription,
+          notes: "",
+          payeeId: 0,
           splits: [mkSplit(account.id, debit), mkSplit(equity.id, -debit)],
         });
       }
@@ -346,7 +416,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const account = editable(list, id);
       if (closed) {
         if (list.some((a) => a.parentId === id && !a.closed)) fail("account_has_open_children", { account_id: id });
-        if (subtree(list, id).reduce((sum, a) => sum + a.raw, 0) !== 0) fail("account_balance_not_zero", { account_id: id });
+        if (subtree(list, id).reduce((sum, a) => sum + a.raw, 0) !== 0)
+          fail("account_balance_not_zero", { account_id: id });
       }
       account.closed = closed;
       return ok(undefined);
@@ -361,7 +432,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (sets > 0) fail("account_in_filter_set", { account_id: id, count: sets });
       const budgets = budgetsUsingAccount(ledgerId(), id);
       if (budgets > 0) fail("account_in_budget", { account_id: id, count: budgets });
-      stores.set(ledgerId()!, list.filter((a) => a.id !== id));
+      stores.set(
+        ledgerId()!,
+        list.filter((a) => a.id !== id),
+      );
       return ok(undefined);
     },
 
@@ -374,14 +448,26 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .map((t) => t.date)
         .sort()[0];
       return ok({
-        accountId, exists: !!entry, transactionId: entry?.id ?? 0, amount: own ? naturalSign(account.type, own.raw) : 0,
-        date: entry?.date ?? "", reconciled: own?.reconcile === "reconciled", earliestDate: earliest ?? "",
+        accountId,
+        exists: !!entry,
+        transactionId: entry?.id ?? 0,
+        amount: own ? naturalSign(account.type, own.raw) : 0,
+        date: entry?.date ?? "",
+        reconciled: own?.reconcile === "reconciled",
+        earliestDate: earliest ?? "",
         balance: naturalSign(account.type, account.raw),
       });
     },
 
-    SetOpeningBalance: (input: { accountId: number; amount: number; date: string; openingDescription: string; openingAccountName: string }) => {
-      if (input.amount > MAX_AMOUNT || input.amount < -MAX_AMOUNT) fail("amount_out_of_range", { amount: input.amount });
+    SetOpeningBalance: (input: {
+      accountId: number;
+      amount: number;
+      date: string;
+      openingDescription: string;
+      openingAccountName: string;
+    }) => {
+      if (input.amount > MAX_AMOUNT || input.amount < -MAX_AMOUNT)
+        fail("amount_out_of_range", { amount: input.amount });
       if (input.amount !== 0 && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
       const account = openingAccount(input.accountId);
       if (account.placeholder) fail("placeholder_account", { account_id: account.id });
@@ -396,11 +482,22 @@ export function createAccountBackend(ledgerId: () => string | null) {
           const equityName = cleanAccountName(input.openingAccountName);
           const equityRoot = list.find((a) => a.parentId === 0 && a.type === "equity")!;
           if (nameTaken(list, equityRoot.id, equityName)) fail("account_name_taken", { name: equityName });
-          equity = blank({ id: seq++, parentId: equityRoot.id, name: equityName, type: "equity", subtype: "opening_balances" });
+          equity = blank({
+            id: seq++,
+            parentId: equityRoot.id,
+            name: equityName,
+            type: "equity",
+            subtype: "opening_balances",
+          });
           list.push(equity);
         }
         const tx: MockTx = {
-          id: entrySeq++, date: input.date, time: "", description: input.openingDescription, notes: "", payeeId: 0,
+          id: entrySeq++,
+          date: input.date,
+          time: "",
+          description: input.openingDescription,
+          notes: "",
+          payeeId: 0,
           splits: [mkSplit(account.id, debit), mkSplit(equity.id, -debit)],
         };
         apply(tx, 1);
@@ -408,10 +505,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
         return ok({ outcome: "created", transactionId: tx.id });
       }
       const own = entry.splits.find((s) => s.accountId === account.id)!;
-      if (own.reconcile === "reconciled") fail("opening_balance_reconciled", { account_id: account.id, transaction_id: entry.id });
+      if (own.reconcile === "reconciled")
+        fail("opening_balance_reconciled", { account_id: account.id, transaction_id: entry.id });
       if (input.amount === 0) {
         apply(entry, -1);
-        txStores.set(ledgerId()!, txs().filter((t) => t !== entry));
+        txStores.set(
+          ledgerId()!,
+          txs().filter((t) => t !== entry),
+        );
         return ok({ outcome: "removed", transactionId: 0 });
       }
       if (own.raw === debit && entry.date === input.date) return ok({ outcome: "unchanged", transactionId: entry.id });
@@ -431,7 +532,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   function openingAccount(id: number): MockAccount {
     const account = editable(store(), id);
-    if (account.type !== "asset" && account.type !== "liability") fail("opening_balance_not_allowed", { type: account.type });
+    if (account.type !== "asset" && account.type !== "liability")
+      fail("opening_balance_not_allowed", { type: account.type });
     return account;
   }
 
@@ -440,7 +542,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
     const equity = store().find((a) => a.type === "equity" && a.subtype === "opening_balances");
     if (!equity) return undefined;
     return txs()
-      .filter((t) => t.splits.length === 2 && t.splits.some((s) => s.accountId === accountId) && t.splits.some((s) => s.accountId === equity.id))
+      .filter(
+        (t) =>
+          t.splits.length === 2 &&
+          t.splits.some((s) => s.accountId === accountId) &&
+          t.splits.some((s) => s.accountId === equity.id),
+      )
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)[0];
   }
 
@@ -489,7 +596,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (input.amount <= 0) fail("amount_not_positive", { amount: input.amount });
       const root = (type: AccountType) => list.find((a) => a.parentId === 0 && a.type === type)!;
       const real = (a: MockAccount) => a.type === "asset" || a.type === "liability";
-      const pick = (id: number, fallback?: AccountType) => (id ? byId(list, id) : fallback ? root(fallback) : fail("account_not_found", { account_id: 0 }));
+      const pick = (id: number, fallback?: AccountType) =>
+        id ? byId(list, id) : fallback ? root(fallback) : fail("account_not_found", { account_id: 0 });
 
       let from: MockAccount;
       let to: MockAccount;
@@ -531,25 +639,48 @@ export function createAccountBackend(ledgerId: () => string | null) {
   }
 
   const installments = createInstallmentBackend({
-    ledgerId, accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(),
-    newTxId: () => entrySeq++, mkSplit, apply, today: () => todayIso(),
+    ledgerId,
+    accounts: () => store(),
+    posted: () => txs(),
+    forecasts: () => forecasts(),
+    newTxId: () => entrySeq++,
+    mkSplit,
+    apply,
+    today: () => todayIso(),
     checkTags: (ids) => entryTagIds("expense", ids),
     resolvePayee: (input) => payees.resolve(input as never),
     payeeName: (id) => payees.ref(id)?.name ?? "",
-    fail, ok,
+    fail,
+    ok,
   });
   const { InstallmentService } = installments;
   const schedules = createScheduleBackend({
-    ledgerId, accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(),
-    newTxId: () => entrySeq++, mkSplit, apply, today: () => todayIso(),
+    ledgerId,
+    accounts: () => store(),
+    posted: () => txs(),
+    forecasts: () => forecasts(),
+    newTxId: () => entrySeq++,
+    mkSplit,
+    apply,
+    today: () => todayIso(),
     resolveAccounts: (kind, fromId, toId) => {
-      const { from, to } = resolveEntry({ kind, amount: 1, fromId, toId, date: todayIso(), time: "", description: "x", notes: "" } as EntryInput);
+      const { from, to } = resolveEntry({
+        kind,
+        amount: 1,
+        fromId,
+        toId,
+        date: todayIso(),
+        time: "",
+        description: "x",
+        notes: "",
+      } as EntryInput);
       return { fromId: from.id, toId: to.id };
     },
     entryTagIds: (kind, ids) => entryTagIds(kind, ids),
     resolvePayee: (input) => payees.resolve(input as never),
     payeeName: (id) => payees.ref(id)?.name ?? "",
-    fail, ok,
+    fail,
+    ok,
   });
   const { ScheduleService } = schedules;
 
@@ -559,8 +690,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const tagIds = entryTagIds(input.kind, input.tagIds ?? null);
       const payeeId = payees.resolve(input) ?? 0;
       const tx: MockTx = {
-        id: entrySeq++, date: input.date, time: input.time, description: input.description, notes: input.notes,
-        payeeId, splits: entrySplits(input, from, to, tagIds),
+        id: entrySeq++,
+        date: input.date,
+        time: input.time,
+        description: input.description,
+        notes: input.notes,
+        payeeId,
+        splits: entrySplits(input, from, to, tagIds),
       };
       apply(tx, 1);
       txs().push(tx);
@@ -568,7 +704,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  const findTx = (id: number) => txs().find((t) => t.id === id) ?? fail("transaction_not_found", { transaction_id: id });
+  const findTx = (id: number) =>
+    txs().find((t) => t.id === id) ?? fail("transaction_not_found", { transaction_id: id });
 
   // Ascending by date, time (empty last), id: the order the running balance accumulates in.
   const byTime = (a: MockTx, b: MockTx) =>
@@ -596,64 +733,93 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   /** All matching register lines (unpaged), newest first. */
   function registerRows(q: RegisterQuery) {
-      const list = store();
-      const account = byId(list, q.accountId);
-      const text = foldName(q.text);
-      const wanted = q.tagId ? tags.descendants(q.tagId) : [];
-      let raw = 0;
-      const all = txs()
-        .filter((t) => t.splits.some((s) => s.accountId === q.accountId))
-        .sort(byTime)
-        .map((t) => {
-          const own = t.splits.filter((s) => s.accountId === q.accountId).reduce((sum, s) => sum + s.raw, 0);
-          raw += own;
-          const ownSplits = t.splits.filter((s) => s.accountId === q.accountId);
-          const states = ownSplits.map((s) => s.reconcile);
-          const reconcileState = states.every((x) => x === "reconciled") ? "reconciled" : states.every((x) => x === "none") ? "none" : "cleared";
-          const reconcileDate = ownSplits.map((s) => s.reconcileDate ?? "").sort().pop() ?? "";
-          const others = t.splits.filter((s) => s.accountId !== q.accountId);
-          const other = others.length === 1 ? byId(list, others[0].accountId) : undefined;
-          // Tags live on the Income/Expenses splits; a transfer or an opening balance shows none.
-          const taggedSplits = t.splits.filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type));
-          const untagged = taggedSplits.some((s) => s.tagIds.length === 0);
-          return {
-            tags: tags.refs([...new Set(taggedSplits.flatMap((s) => s.tagIds))]),
-            untagged,
-            tagIds: t.splits.flatMap((s) => s.tagIds),
-            importBatchId: t.importBatchId ?? 0,
-            payee: payees.ref(t.payeeId),
-            transactionId: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes,
-            counterpartId: other?.id ?? 0, counterpartName: other?.name ?? "", multiple: others.length > 1,
-            splitCount: t.splits.length, amount: naturalSign(account.type, own), balance: naturalSign(account.type, raw),
-            rawAmount: own, rawBalance: raw,
-            reconcileState, reconcileDate,
-            ...installments.refOf(t),
-            ...schedules.scheduleRef(t),
-          };
-        })
-        .reverse()
-        .filter(
-          (e) =>
-            (!q.dateFrom || e.date >= q.dateFrom) &&
-            (!q.dateTo || e.date <= q.dateTo) &&
-            (!text || foldName(e.description).includes(text) || foldName(e.notes).includes(text)) &&
-            (!q.payeeId || e.payee?.id === q.payeeId) &&
-            (q.amountMin === null || Math.abs(e.amount) >= q.amountMin) &&
-            (q.amountMax === null || Math.abs(e.amount) <= q.amountMax) &&
-            (!q.tagId || e.tagIds.some((id) => wanted.includes(id))) &&
-            (!q.untagged || e.untagged) &&
-            (!q.reconcile || e.reconcileState === q.reconcile) &&
-            (!q.importBatchId || e.importBatchId === q.importBatchId) &&
-            (!q.installmentPlanId || e.installmentPlanId === q.installmentPlanId) &&
-            (!q.scheduleId || e.scheduleId === q.scheduleId),
-        )
-        .map(({ tagIds: _tagIds, importBatchId: _batch, ...entry }) => entry);
-      return all;
+    const list = store();
+    const account = byId(list, q.accountId);
+    const text = foldName(q.text);
+    const wanted = q.tagId ? tags.descendants(q.tagId) : [];
+    let raw = 0;
+    const all = txs()
+      .filter((t) => t.splits.some((s) => s.accountId === q.accountId))
+      .sort(byTime)
+      .map((t) => {
+        const own = t.splits.filter((s) => s.accountId === q.accountId).reduce((sum, s) => sum + s.raw, 0);
+        raw += own;
+        const ownSplits = t.splits.filter((s) => s.accountId === q.accountId);
+        const states = ownSplits.map((s) => s.reconcile);
+        const reconcileState = states.every((x) => x === "reconciled")
+          ? "reconciled"
+          : states.every((x) => x === "none")
+            ? "none"
+            : "cleared";
+        const reconcileDate =
+          ownSplits
+            .map((s) => s.reconcileDate ?? "")
+            .sort()
+            .pop() ?? "";
+        const others = t.splits.filter((s) => s.accountId !== q.accountId);
+        const other = others.length === 1 ? byId(list, others[0].accountId) : undefined;
+        // Tags live on the Income/Expenses splits; a transfer or an opening balance shows none.
+        const taggedSplits = t.splits.filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type));
+        const untagged = taggedSplits.some((s) => s.tagIds.length === 0);
+        return {
+          tags: tags.refs([...new Set(taggedSplits.flatMap((s) => s.tagIds))]),
+          untagged,
+          tagIds: t.splits.flatMap((s) => s.tagIds),
+          importBatchId: t.importBatchId ?? 0,
+          payee: payees.ref(t.payeeId),
+          transactionId: t.id,
+          date: t.date,
+          time: t.time,
+          description: t.description,
+          notes: t.notes,
+          counterpartId: other?.id ?? 0,
+          counterpartName: other?.name ?? "",
+          multiple: others.length > 1,
+          splitCount: t.splits.length,
+          amount: naturalSign(account.type, own),
+          balance: naturalSign(account.type, raw),
+          rawAmount: own,
+          rawBalance: raw,
+          reconcileState,
+          reconcileDate,
+          ...installments.refOf(t),
+          ...schedules.scheduleRef(t),
+        };
+      })
+      .reverse()
+      .filter(
+        (e) =>
+          (!q.dateFrom || e.date >= q.dateFrom) &&
+          (!q.dateTo || e.date <= q.dateTo) &&
+          (!text || foldName(e.description).includes(text) || foldName(e.notes).includes(text)) &&
+          (!q.payeeId || e.payee?.id === q.payeeId) &&
+          (q.amountMin === null || Math.abs(e.amount) >= q.amountMin) &&
+          (q.amountMax === null || Math.abs(e.amount) <= q.amountMax) &&
+          (!q.tagId || e.tagIds.some((id) => wanted.includes(id))) &&
+          (!q.untagged || e.untagged) &&
+          (!q.reconcile || e.reconcileState === q.reconcile) &&
+          (!q.importBatchId || e.importBatchId === q.importBatchId) &&
+          (!q.installmentPlanId || e.installmentPlanId === q.installmentPlanId) &&
+          (!q.scheduleId || e.scheduleId === q.scheduleId),
+      )
+      .map(({ tagIds: _tagIds, importBatchId: _batch, ...entry }) => entry);
+    return all;
   }
 
   const RegisterService = {
     /** Every posted transaction across accounts (Go: RegisterService.All). */
-    All: (q: { text: string; amount?: number | null; dateFrom: string; dateTo: string; tagId: number | null; untagged: boolean; payeeId: number | null; accountId: number | null; limit: number; offset: number }) => {
+    All: (q: {
+      text: string;
+      amount?: number | null;
+      dateFrom: string;
+      dateTo: string;
+      tagId: number | null;
+      untagged: boolean;
+      payeeId: number | null;
+      accountId: number | null;
+      limit: number;
+      offset: number;
+    }) => {
       const list = store();
       const text = foldName(q.text);
       const wanted = q.tagId ? tags.descendants(q.tagId) : [];
@@ -663,26 +829,42 @@ export function createAccountBackend(ledgerId: () => string | null) {
       };
       const isFlow = (id: number) => ["income", "expense"].includes(byId(list, id).type);
       const rows = txs()
-        .filter((t) =>
-          (!q.dateFrom || t.date >= q.dateFrom) && (!q.dateTo || t.date <= q.dateTo) &&
-          ((!text && !q.amount) ||
-            (!!text && [t.description, t.notes, payees.ref(t.payeeId)?.name ?? ""].some((v) => foldName(v).includes(text))) ||
-            (!!q.amount && t.splits.reduce((sum, s) => sum + Math.max(s.raw, 0), 0) === q.amount)) &&
-          (!q.payeeId || t.payeeId === q.payeeId) &&
-          (!q.accountId || t.splits.some((s) => s.accountId === q.accountId)))
+        .filter(
+          (t) =>
+            (!q.dateFrom || t.date >= q.dateFrom) &&
+            (!q.dateTo || t.date <= q.dateTo) &&
+            ((!text && !q.amount) ||
+              (!!text &&
+                [t.description, t.notes, payees.ref(t.payeeId)?.name ?? ""].some((v) => foldName(v).includes(text))) ||
+              (!!q.amount && t.splits.reduce((sum, s) => sum + Math.max(s.raw, 0), 0) === q.amount)) &&
+            (!q.payeeId || t.payeeId === q.payeeId) &&
+            (!q.accountId || t.splits.some((s) => s.accountId === q.accountId)),
+        )
         .map((t) => {
           const flows = t.splits.filter((s) => isFlow(s.accountId));
-          const counted = q.tagId ? flows.filter((s) => s.tagIds.some((id) => wanted.includes(id))) : q.untagged ? flows.filter((s) => s.tagIds.length === 0) : flows;
+          const counted = q.tagId
+            ? flows.filter((s) => s.tagIds.some((id) => wanted.includes(id)))
+            : q.untagged
+              ? flows.filter((s) => s.tagIds.length === 0)
+              : flows;
           const real = t.splits.filter((s) => isReal(s.accountId)).sort((x, y) => x.raw - y.raw);
           const transfer = flows.length === 0;
           return {
             keep: (!q.tagId && !q.untagged) || counted.length > 0,
             entry: {
-              transactionId: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes,
-              payee: payees.ref(t.payeeId), tags: tags.refs([...new Set(counted.flatMap((s) => s.tagIds))]),
+              transactionId: t.id,
+              date: t.date,
+              time: t.time,
+              description: t.description,
+              notes: t.notes,
+              payee: payees.ref(t.payeeId),
+              tags: tags.refs([...new Set(counted.flatMap((s) => s.tagIds))]),
               untagged: flows.some((s) => s.tagIds.length === 0),
-              accountIds: [...new Set(real.map((s) => s.accountId))], accountNames: [...new Set(real.map((s) => byId(list, s.accountId).name))],
-              amount: transfer ? Math.abs(real.find((s) => s.raw > 0)?.raw ?? 0) : -counted.reduce((sum, s) => sum + s.raw, 0),
+              accountIds: [...new Set(real.map((s) => s.accountId))],
+              accountNames: [...new Set(real.map((s) => byId(list, s.accountId).name))],
+              amount: transfer
+                ? Math.abs(real.find((s) => s.raw > 0)?.raw ?? 0)
+                : -counted.reduce((sum, s) => sum + s.raw, 0),
               transfer,
               ...schedules.scheduleRef(t),
               ...installments.refOf(t),
@@ -691,8 +873,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
         })
         .filter((r) => r.keep)
         .map((r) => r.entry)
-        .sort((x, y) => y.date.localeCompare(x.date) || (y.time || "").localeCompare(x.time || "") || y.transactionId - x.transactionId);
-      return ok({ entries: rows.slice(q.offset, q.offset + q.limit), total: rows.length, sum: rows.filter((r) => !r.transfer).reduce((s, r) => s + r.amount, 0) });
+        .sort(
+          (x, y) =>
+            y.date.localeCompare(x.date) ||
+            (y.time || "").localeCompare(x.time || "") ||
+            y.transactionId - x.transactionId,
+        );
+      return ok({
+        entries: rows.slice(q.offset, q.offset + q.limit),
+        total: rows.length,
+        sum: rows.filter((r) => !r.transfer).reduce((s, r) => s + r.amount, 0),
+      });
     },
     Upcoming: (accountId: number) => {
       const account = byId(store(), accountId);
@@ -701,16 +892,23 @@ export function createAccountBackend(ledgerId: () => string | null) {
           .filter((t) => t.splits.some((s) => s.accountId === accountId))
           .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
           .map((t) => ({
-            transactionId: t.id, date: t.date, description: t.description, payee: payees.ref(t.payeeId)?.name ?? "",
-            amount: t.unknownAmount ? null : naturalSign(account.type, t.splits.find((s) => s.accountId === accountId)!.raw),
-            estimated: !!t.estimated, scheduleId: t.scheduleId ?? 0,
+            transactionId: t.id,
+            date: t.date,
+            description: t.description,
+            payee: payees.ref(t.payeeId)?.name ?? "",
+            amount: t.unknownAmount
+              ? null
+              : naturalSign(account.type, t.splits.find((s) => s.accountId === accountId)!.raw),
+            estimated: !!t.estimated,
+            scheduleId: t.scheduleId ?? 0,
             ...installments.refOf(t),
           })),
       );
     },
 
     List: (q: RegisterQuery) => {
-      if (q.limit < 1 || q.limit > 500 || q.offset < 0) fail("invalid_register_page", { limit: q.limit, offset: q.offset });
+      if (q.limit < 1 || q.limit > 500 || q.offset < 0)
+        fail("invalid_register_page", { limit: q.limit, offset: q.offset });
       const all = registerRows(q);
       return ok({ entries: all.slice(q.offset, q.offset + q.limit), total: all.length });
     },
@@ -718,7 +916,11 @@ export function createAccountBackend(ledgerId: () => string | null) {
     /** Every id matching the filters (limit and offset ignored) and the total of their Amount column. */
     SelectAll: (q: RegisterQuery) => {
       const all = registerRows(q);
-      return ok({ transactionIds: all.map((e) => e.transactionId), count: all.length, total: all.reduce((sum, e) => sum + e.amount, 0) });
+      return ok({
+        transactionIds: all.map((e) => e.transactionId),
+        count: all.length,
+        total: all.reduce((sum, e) => sum + e.amount, 0),
+      });
     },
 
     Update: (transactionId: number, input: EntryInput) => {
@@ -747,11 +949,16 @@ export function createAccountBackend(ledgerId: () => string | null) {
         fresh.id = old.id;
         fresh.memo = old.memo;
       });
-      if (touched.length > 0 && !input.confirmReconciled) fail("reconciled_split", { transaction_id: transactionId, split_ids: touched });
+      if (touched.length > 0 && !input.confirmReconciled)
+        fail("reconciled_split", { transaction_id: transactionId, split_ids: touched });
       apply(tx, -1);
       Object.assign(tx, {
-        date: input.date, time: input.time, description: input.description, notes: input.notes,
-        payeeId: payeeId ?? tx.payeeId, splits: next,
+        date: input.date,
+        time: input.time,
+        description: input.description,
+        notes: input.notes,
+        payeeId: payeeId ?? tx.payeeId,
+        splits: next,
       });
       apply(tx, 1);
       return ok(undefined);
@@ -760,13 +967,16 @@ export function createAccountBackend(ledgerId: () => string | null) {
     Delete: (transactionId: number, confirmReconciled: boolean) => {
       const tx = findTx(transactionId);
       const reconciled = tx.splits.filter((s) => s.reconcile === "reconciled").map((s) => s.id);
-      if (reconciled.length > 0 && !confirmReconciled) fail("reconciled_split", { transaction_id: transactionId, split_ids: reconciled });
+      if (reconciled.length > 0 && !confirmReconciled)
+        fail("reconciled_split", { transaction_id: transactionId, split_ids: reconciled });
       apply(tx, -1);
-      txStores.set(ledgerId()!, txs().filter((t) => t !== tx));
+      txStores.set(
+        ledgerId()!,
+        txs().filter((t) => t !== tx),
+      );
       return ok(undefined);
     },
   };
-
 
   // Validate the whole batch before writing.
   const MAX_BATCH = 50000;
@@ -774,7 +984,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
   const classOf = (type: string) => (taggable(type) ? type : "real");
 
   /** Refusal naming up to 50 transaction ids and the total count. */
-  const refuse = (code: string, ids: number[]): never => fail(code, { transaction_ids: ids.slice(0, 50), count: ids.length });
+  const refuse = (code: string, ids: number[]): never =>
+    fail(code, { transaction_ids: ids.slice(0, 50), count: ids.length });
 
   function batchTxs(rawIds: number[]): { ids: number[]; found: MockTx[] } {
     const ids = [...new Set(rawIds)];
@@ -812,7 +1023,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const add = input.addTagIds ?? [];
       const remove = input.removeTagIds ?? [];
       const hasPayee = (input.payeeId ?? null) !== null || !!(input.payeeName ?? "");
-      if (!add.length && !remove.length && !input.counterpart && !input.date && !input.description && !hasPayee) fail("batch_no_changes");
+      if (!add.length && !remove.length && !input.counterpart && !input.date && !input.description && !hasPayee)
+        fail("batch_no_changes");
       if (input.date && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("invalid_date", { date: input.date });
       if (input.description && !input.description.trim()) fail("description_empty");
       if (input.counterpart && input.counterpart.accountId === input.counterpart.registerAccountId) {
@@ -896,7 +1108,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (reconciled.length && !confirmReconciled) refuse("batch_reconciled", reconciled);
       for (const tx of found) apply(tx, -1);
       const gone = new Set(ids);
-      txStores.set(ledgerId()!, txs().filter((t) => !gone.has(t.id)));
+      txStores.set(
+        ledgerId()!,
+        txs().filter((t) => !gone.has(t.id)),
+      );
       return ok({ count: ids.length });
     },
 
@@ -929,8 +1144,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
           t.splits
             .filter((s) => ["income", "expense"].includes(byId(list, s.accountId).type) && s.tagIds.length === 0)
             .map((s) => ({
-              transactionId: t.id, splitId: s.id, date: t.date, time: t.time, description: t.description,
-              accountId: s.accountId, kind: byId(list, s.accountId).type === "expense" ? "expense" : "income", amount: Math.abs(s.raw),
+              transactionId: t.id,
+              splitId: s.id,
+              date: t.date,
+              time: t.time,
+              description: t.description,
+              accountId: s.accountId,
+              kind: byId(list, s.accountId).type === "expense" ? "expense" : "income",
+              amount: Math.abs(s.raw),
             })),
         );
       return ok({ items: items.slice(offset, offset + limit), total: items.length });
@@ -939,7 +1160,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   const accountPath = (list: MockAccount[], id: number) => {
     const names: string[] = [];
-    for (let a: MockAccount | undefined = byId(list, id); a; a = a.parentId ? byId(list, a.parentId) : undefined) names.unshift(a.name);
+    for (let a: MockAccount | undefined = byId(list, id); a; a = a.parentId ? byId(list, a.parentId) : undefined)
+      names.unshift(a.name);
     return names.join(":");
   };
 
@@ -965,7 +1187,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
       seen.add(s.id);
     }
     given.forEach((s, i) => {
-      const account = list.find((a) => a.id === s.accountId) ?? fail("account_not_found", { split: i, account_id: s.accountId });
+      const account =
+        list.find((a) => a.id === s.accountId) ?? fail("account_not_found", { split: i, account_id: s.accountId });
       if (account.placeholder) fail("placeholder_account", { account_id: account.id });
       const previous = existing.find((e) => e.id === s.id);
       if (account.closed && previous?.accountId !== account.id) fail("account_closed", { account_id: account.id });
@@ -974,12 +1197,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
     const out = given.map((s) => {
       const account = byId(list, s.accountId);
       const wantsTags = (s.tagIds?.length ?? 0) > 0;
-      if (wantsTags && !["income", "expense"].includes(account.type)) fail("split_tags_not_allowed", { account_id: account.id });
+      if (wantsTags && !["income", "expense"].includes(account.type))
+        fail("split_tags_not_allowed", { account_id: account.id });
       const tagIds = wantsTags ? tags.checkSet(s.tagIds!) : [];
       const previous = existing.find((e) => e.id === s.id);
       const changed = !previous || previous.accountId !== s.accountId || previous.raw !== s.amount;
       return {
-        id: previous?.id ?? 0, accountId: s.accountId, raw: s.amount, tagIds, memo: s.memo.trim(),
+        id: previous?.id ?? 0,
+        accountId: s.accountId,
+        raw: s.amount,
+        tagIds,
+        memo: s.memo.trim(),
         reconcile: previous && !changed ? previous.reconcile : "none",
         reconcileDate: previous && !changed ? previous.reconcileDate : "",
       };
@@ -1000,15 +1228,29 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const tx = findTx(id);
       const list = store();
       return ok({
-        id: tx.id, date: tx.date, time: tx.time, description: tx.description, notes: tx.notes, status: "posted", payeeId: tx.payeeId, payeeName: payees.ref(tx.payeeId)?.name ?? "",
+        id: tx.id,
+        date: tx.date,
+        time: tx.time,
+        description: tx.description,
+        notes: tx.notes,
+        status: "posted",
+        payeeId: tx.payeeId,
+        payeeName: payees.ref(tx.payeeId)?.name ?? "",
         ...schedules.scheduleRef(tx),
         splitCount: tx.splits.length,
         splits: tx.splits.map((s) => {
           const account = byId(list, s.accountId);
           return {
-            id: s.id, accountId: s.accountId, accountPath: accountPath(list, s.accountId), accountType: account.type,
-            amount: s.raw, side: s.raw > 0 ? "debit" : "credit", estimated: false, memo: s.memo,
-            reconcileState: s.reconcile, reconcileDate: s.reconcile === "reconciled" ? (s.reconcileDate ?? "") : "",
+            id: s.id,
+            accountId: s.accountId,
+            accountPath: accountPath(list, s.accountId),
+            accountType: account.type,
+            amount: s.raw,
+            side: s.raw > 0 ? "debit" : "credit",
+            estimated: false,
+            memo: s.memo,
+            reconcileState: s.reconcile,
+            reconcileDate: s.reconcile === "reconciled" ? (s.reconcileDate ?? "") : "",
             tags: tags.refs(s.tagIds),
           };
         }),
@@ -1021,8 +1263,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const payeeId = payees.resolve(input);
       apply(tx, -1);
       Object.assign(tx, {
-        date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(),
-        payeeId: payeeId ?? tx.payeeId, splits,
+        date: input.date,
+        time: input.time,
+        description: input.description.trim(),
+        notes: input.notes.trim(),
+        payeeId: payeeId ?? tx.payeeId,
+        splits,
       });
       apply(tx, 1);
       return ok(undefined);
@@ -1031,8 +1277,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
     Create: (input: TransactionInput) => {
       const splits = resolveSplits(input, []);
       const tx: MockTx = {
-        id: entrySeq++, date: input.date, time: input.time, description: input.description.trim(), notes: input.notes.trim(),
-        payeeId: payees.resolve(input) ?? 0, splits,
+        id: entrySeq++,
+        date: input.date,
+        time: input.time,
+        description: input.description.trim(),
+        notes: input.notes.trim(),
+        payeeId: payees.resolve(input) ?? 0,
+        splits,
       };
       apply(tx, 1);
       txs().push(tx);
@@ -1045,7 +1296,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   function reconcilable(accountId: number, date: string) {
     const account = byId(store(), accountId);
-    if (account.type !== "asset" && account.type !== "liability") fail("reconcile_account_type", { account_id: accountId, type: account.type });
+    if (account.type !== "asset" && account.type !== "liability")
+      fail("reconcile_account_type", { account_id: accountId, type: account.type });
     if (!DATE.test(date)) fail("invalid_date", { date });
     return account;
   }
@@ -1054,13 +1306,18 @@ export function createAccountBackend(ledgerId: () => string | null) {
     return txs()
       .filter((t) => t.date <= date)
       .sort(byTime)
-      .flatMap((t) => t.splits.filter((s) => s.accountId === account.id && s.reconcile !== "reconciled").map((s) => ({ t, s })));
+      .flatMap((t) =>
+        t.splits.filter((s) => s.accountId === account.id && s.reconcile !== "reconciled").map((s) => ({ t, s })),
+      );
   }
 
   function reconciledBalance(account: MockAccount) {
     return naturalSign(
       account.type,
-      txs().flatMap((t) => t.splits).filter((s) => s.accountId === account.id && s.reconcile === "reconciled").reduce((sum, s) => sum + s.raw, 0),
+      txs()
+        .flatMap((t) => t.splits)
+        .filter((s) => s.accountId === account.id && s.reconcile === "reconciled")
+        .reduce((sum, s) => sum + s.raw, 0),
     );
   }
 
@@ -1068,15 +1325,30 @@ export function createAccountBackend(ledgerId: () => string | null) {
     Start: (accountId: number, statementDate: string, statementBalance: number) => {
       const account = reconcilable(accountId, statementDate);
       const reconciled = reconciledBalance(account);
-      const dates = txs().flatMap((t) => t.splits).filter((s) => s.accountId === accountId && s.reconcile === "reconciled").map((s) => s.reconcileDate ?? "");
+      const dates = txs()
+        .flatMap((t) => t.splits)
+        .filter((s) => s.accountId === accountId && s.reconcile === "reconciled")
+        .map((s) => s.reconcileDate ?? "");
       const candidates = candidatesOf(account, statementDate).map(({ t, s }) => ({
-        splitId: s.id, transactionId: t.id, date: t.date, time: t.time, description: t.description,
-        payeeName: payees.ref(t.payeeId)?.name ?? "", amount: naturalSign(account.type, s.raw), cleared: s.reconcile === "cleared",
+        splitId: s.id,
+        transactionId: t.id,
+        date: t.date,
+        time: t.time,
+        description: t.description,
+        payeeName: payees.ref(t.payeeId)?.name ?? "",
+        amount: naturalSign(account.type, s.raw),
+        cleared: s.reconcile === "cleared",
       }));
       const clearedTotal = candidates.filter((c) => c.cleared).reduce((sum, c) => sum + c.amount, 0);
       return ok({
-        accountId, statementDate, statementBalance, reconciledBalance: reconciled, lastReconcileDate: dates.sort().pop() ?? "",
-        candidates, clearedTotal, difference: statementBalance - (reconciled + clearedTotal),
+        accountId,
+        statementDate,
+        statementBalance,
+        reconciledBalance: reconciled,
+        lastReconcileDate: dates.sort().pop() ?? "",
+        candidates,
+        clearedTotal,
+        difference: statementBalance - (reconciled + clearedTotal),
       });
     },
 
@@ -1093,7 +1365,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const reconciled = reconciledBalance(account);
       const difference = statementBalance - (reconciled + marked);
       if (difference !== 0) {
-        fail("reconcile_difference", { difference, statement_balance: statementBalance, reconciled_balance: reconciled, marked_total: marked });
+        fail("reconcile_difference", {
+          difference,
+          statement_balance: statementBalance,
+          reconciled_balance: reconciled,
+          marked_total: marked,
+        });
       }
       for (const id of ids) {
         const split = byIdMap.get(id)!;
@@ -1107,10 +1384,15 @@ export function createAccountBackend(ledgerId: () => string | null) {
       byId(store(), accountId);
       const state = cleared ? "cleared" : "none";
       const wanted = new Set(transactionIds ?? []);
-      const own = txs().filter((t) => wanted.has(t.id)).flatMap((t) => t.splits.filter((s) => s.accountId === accountId).map((s) => ({ t, s })));
+      const own = txs()
+        .filter((t) => wanted.has(t.id))
+        .flatMap((t) => t.splits.filter((s) => s.accountId === accountId).map((s) => ({ t, s })));
       const reconciled = own.filter(({ s }) => s.reconcile === "reconciled");
       if (reconciled.length > 0 && !confirmReconciled) {
-        fail("reconciled_split", { split_ids: reconciled.map(({ s }) => s.id), transaction_ids: [...new Set(reconciled.map(({ t }) => t.id))] });
+        fail("reconciled_split", {
+          split_ids: reconciled.map(({ s }) => s.id),
+          transaction_ids: [...new Set(reconciled.map(({ t }) => t.id))],
+        });
       }
       const todo = own.filter(({ s }) => s.reconcile !== state);
       for (const { s } of todo) {
@@ -1130,7 +1412,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
   }
 
   const homeDashboard = createHomeDashboardBackend({
-    ledgerId, accounts: () => store(), today: () => todayIso(),
+    ledgerId,
+    accounts: () => store(),
+    today: () => todayIso(),
     due: (days) => ScheduleService.Due(days) as never,
     statement: (cardId, month, today) => statementView(cardId, month, today),
   });
@@ -1150,8 +1434,13 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .map((a) => {
           const parent = list.find((p) => p.id === a.parentId);
           return {
-            id: a.id, name: a.name, group: parent && parent.parentId !== 0 ? parent.name : "", subtype: a.subtype,
-            balance: naturalSign(a.type, a.raw), type: a.type, statement: homeStatement(a),
+            id: a.id,
+            name: a.name,
+            group: parent && parent.parentId !== 0 ? parent.name : "",
+            subtype: a.subtype,
+            balance: naturalSign(a.type, a.raw),
+            type: a.type,
+            statement: homeStatement(a),
           };
         })
         .sort((x, y) => x.group.localeCompare(y.group) || x.name.localeCompare(y.name) || x.id - y.id);
@@ -1177,7 +1466,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
             if (!counted) untaggedCount++;
             counted = true;
             for (const o of t.splits) {
-              if (o !== s && real(byId(list, o.accountId).type)) perAccount.set(o.accountId, (perAccount.get(o.accountId) ?? 0) + 1);
+              if (o !== s && real(byId(list, o.accountId).type))
+                perAccount.set(o.accountId, (perAccount.get(o.accountId) ?? 0) + 1);
             }
           }
         }
@@ -1187,9 +1477,19 @@ export function createAccountBackend(ledgerId: () => string | null) {
       for (const [id, n] of perAccount) if (n > topCount || (n === topCount && id < top)) [top, topCount] = [id, n];
 
       return ok({
-        assets, liabilities, assetsTotal, liabilitiesTotal, netWorth: assetsTotal - liabilitiesTotal,
-        monthStart, today, income, expenses, result: income - expenses,
-        untaggedCount, untaggedAccountId: top, untaggedInAccount: topCount,
+        assets,
+        liabilities,
+        assetsTotal,
+        liabilitiesTotal,
+        netWorth: assetsTotal - liabilitiesTotal,
+        monthStart,
+        today,
+        income,
+        expenses,
+        result: income - expenses,
+        untaggedCount,
+        untaggedAccountId: top,
+        untaggedInAccount: topCount,
       });
     },
   };
@@ -1225,8 +1525,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
           const real = t.splits.filter((_, i) => isReal(types[i]));
           if (taggable.length !== 1) return null;
           return {
-            txId: t.id, date: t.date, time: t.time, description: t.description, payeeId: t.payeeId,
-            amount: -taggable[0].raw, accountId: real.length === 1 ? real[0].accountId : 0, split: taggable[0],
+            txId: t.id,
+            date: t.date,
+            time: t.time,
+            description: t.description,
+            payeeId: t.payeeId,
+            amount: -taggable[0].raw,
+            accountId: real.length === 1 ? real[0].accountId : 0,
+            split: taggable[0],
           };
         })
         .filter((c): c is NonNullable<typeof c> => c !== null)
@@ -1244,12 +1550,20 @@ export function createAccountBackend(ledgerId: () => string | null) {
     rules,
     account: (id) => store().find((a) => a.id === id),
     balanceOn: (accountId, date) =>
-      txs().reduce((sum, t) => (t.date <= date ? sum + t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) : sum), 0),
+      txs().reduce(
+        (sum, t) =>
+          t.date <= date ? sum + t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) : sum,
+        0,
+      ),
     // Opening balances are excluded from duplicate candidates.
     entriesOf: (accountId) =>
       txs()
         .filter((t) => t.splits.some((s) => s.accountId === accountId) && !isOpening(t))
-        .map((t) => ({ id: t.id, date: t.date, amount: t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0) })),
+        .map((t) => ({
+          id: t.id,
+          date: t.date,
+          amount: t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0),
+        })),
     linkable: (txId, accountId, amount) => {
       const t = txs().find((x) => x.id === txId);
       if (!t || t.splits.length !== 2) return false;
@@ -1258,17 +1572,30 @@ export function createAccountBackend(ledgerId: () => string | null) {
         const other = t.splits[1 - i];
         const own = byId(list, s.accountId);
         const real = byId(list, other.accountId);
-        return s.raw === amount && other.raw === -amount && (own.type === "income" || own.type === "expense") &&
-          (real.type === "asset" || real.type === "liability") && real.id !== accountId;
+        return (
+          s.raw === amount &&
+          other.raw === -amount &&
+          (own.type === "income" || own.type === "expense") &&
+          (real.type === "asset" || real.type === "liability") &&
+          real.id !== accountId
+        );
       });
     },
     post: (batchId, accountId, line) => {
       const list = store();
       const type = line.amount >= 0 ? "income" : "expense";
-      const counterpart = line.counterpartId ? byId(list, line.counterpartId) : list.find((a) => a.parentId === 0 && a.type === type)!;
+      const counterpart = line.counterpartId
+        ? byId(list, line.counterpartId)
+        : list.find((a) => a.parentId === 0 && a.type === type)!;
       const tx: MockTx = {
-        id: entrySeq++, date: line.date, time: "", description: line.description, notes: "", payeeId: line.payeeId,
-        splits: [mkSplit(accountId, line.amount), mkSplit(counterpart.id, -line.amount, [...line.tagIds])], importBatchId: batchId,
+        id: entrySeq++,
+        date: line.date,
+        time: "",
+        description: line.description,
+        notes: "",
+        payeeId: line.payeeId,
+        splits: [mkSplit(accountId, line.amount), mkSplit(counterpart.id, -line.amount, [...line.tagIds])],
+        importBatchId: batchId,
       };
       apply(tx, 1);
       txs().push(tx);
@@ -1276,8 +1603,12 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
     link: (txId, accountId, amount) => {
       const list = store();
-      const t = txs().find((x) => x.id === txId) ?? fail("import_transfer_not_eligible", { transaction_id: txId, account_id: accountId });
-      const split = t.splits.find((s) => s.raw === amount && ["income", "expense"].includes(byId(list, s.accountId).type));
+      const t =
+        txs().find((x) => x.id === txId) ??
+        fail("import_transfer_not_eligible", { transaction_id: txId, account_id: accountId });
+      const split = t.splits.find(
+        (s) => s.raw === amount && ["income", "expense"].includes(byId(list, s.accountId).type),
+      );
       if (!split) fail("import_transfer_not_eligible", { transaction_id: txId, account_id: accountId });
       const before = { splitId: split!.id, previousAccountId: split!.accountId, previousTagIds: [...split!.tagIds] };
       apply(t, -1);
@@ -1292,11 +1623,21 @@ export function createAccountBackend(ledgerId: () => string | null) {
       if (!t) return undefined;
       const list = store();
       return {
-        date: t.date, time: t.time, description: t.description, notes: t.notes, payeeId: t.payeeId,
-        importBatchId: t.importBatchId ?? 0, planId: t.planId ?? 0, planNo: t.planNo ?? 0,
+        date: t.date,
+        time: t.time,
+        description: t.description,
+        notes: t.notes,
+        payeeId: t.payeeId,
+        importBatchId: t.importBatchId ?? 0,
+        planId: t.planId ?? 0,
+        planNo: t.planNo ?? 0,
         splits: t.splits.map((s) => ({
-          id: s.id, accountId: s.accountId, accountType: byId(list, s.accountId).type, raw: s.raw,
-          reconciled: s.reconcile === "reconciled", tagIds: [...s.tagIds],
+          id: s.id,
+          accountId: s.accountId,
+          accountType: byId(list, s.accountId).type,
+          raw: s.raw,
+          reconciled: s.reconcile === "reconciled",
+          tagIds: [...s.tagIds],
         })),
       };
     },
@@ -1319,15 +1660,22 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .map((t) => {
           const idx = t.splits.findIndex((s) => s.accountId === accountId);
           return {
-            id: t.id, date: t.date, description: t.description, payeeId: t.payeeId, payeeName: payees.ref(t.payeeId)?.name ?? "",
-            amount: t.unknownAmount ? null : t.splits[idx].raw, expectedSign: idx === 0 ? 1 : -1, estimated: !!t.estimated,
+            id: t.id,
+            date: t.date,
+            description: t.description,
+            payeeId: t.payeeId,
+            payeeName: payees.ref(t.payeeId)?.name ?? "",
+            amount: t.unknownAmount ? null : t.splits[idx].raw,
+            expectedSign: idx === 0 ? 1 : -1,
+            estimated: !!t.estimated,
             scheduleId: t.scheduleId!,
           };
         }),
     promote: (batchId, accountId, txId, line) => {
       const t = forecasts().find((x) => x.id === txId);
       const mine = t ? t.splits.findIndex((s) => s.accountId === accountId) : -1;
-      if (!t || mine < 0 || t.splits.length !== 2 || (mine === 0) !== (line.amount > 0)) fail("import_forecast_mismatch", { transaction_id: txId, account_id: accountId });
+      if (!t || mine < 0 || t.splits.length !== 2 || (mine === 0) !== line.amount > 0)
+        fail("import_forecast_mismatch", { transaction_id: txId, account_id: accountId });
       const original = structuredClone(t);
       const other = 1 - mine;
       t.splits[mine].raw = line.amount;
@@ -1358,7 +1706,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const split = t?.splits.find((s) => s.id === splitId);
       if (!t || !split) return;
       const account = store().find((a) => a.id === accountId);
-      const back = account && !account.placeholder ? account.id : store().find((a) => a.parentId === 0 && a.type === (split.raw < 0 ? "income" : "expense"))!.id;
+      const back =
+        account && !account.placeholder
+          ? account.id
+          : store().find((a) => a.parentId === 0 && a.type === (split.raw < 0 ? "income" : "expense"))!.id;
       apply(t, -1);
       split.accountId = back;
       split.tagIds = tagIds.filter((id) => {
@@ -1399,8 +1750,20 @@ export function createAccountBackend(ledgerId: () => string | null) {
   const { ReviewService } = createReviewBackend({
     transactions: () =>
       txs().map((t) => ({
-        id: t.id, date: t.date, time: t.time, description: t.description, notes: t.notes, payeeId: t.payeeId, importBatchId: t.importBatchId,
-        splits: t.splits.map((s) => ({ id: s.id, accountId: s.accountId, accountType: byId(store(), s.accountId).type, raw: s.raw, tagIds: s.tagIds })),
+        id: t.id,
+        date: t.date,
+        time: t.time,
+        description: t.description,
+        notes: t.notes,
+        payeeId: t.payeeId,
+        importBatchId: t.importBatchId,
+        splits: t.splits.map((s) => ({
+          id: s.id,
+          accountId: s.accountId,
+          accountType: byId(store(), s.accountId).type,
+          raw: s.raw,
+          tagIds: s.tagIds,
+        })),
       })),
     accountPath: (id) => {
       const list = store();
@@ -1409,7 +1772,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         if (a.parentId === 0 && a.placeholder && names.length > 0) break;
         names.unshift(a.name);
       }
-      return names.join(' > ');
+      return names.join(" > ");
     },
     payee: (id) => payees.ref(id),
     tagRef: (id) => {
@@ -1423,7 +1786,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
     recorded,
     suggest: suggestFor,
     setSplitTags: (txId, splitId, tagIds) => {
-      const split = txs().find((t) => t.id === txId)?.splits.find((s) => s.id === splitId);
+      const split = txs()
+        .find((t) => t.id === txId)
+        ?.splits.find((s) => s.id === splitId);
       if (split) split.tagIds = tagIds;
     },
   });
@@ -1452,7 +1817,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
       .map((t) => {
         const split = t.splits.find((sp) => sp.accountId === accountId);
         if (!split) return null;
-        const spending = t.splits.some((sp) => sp !== split && (type(sp.accountId) === "income" || type(sp.accountId) === "expense"));
+        const spending = t.splits.some(
+          (sp) => sp !== split && (type(sp.accountId) === "income" || type(sp.accountId) === "expense"),
+        );
         return { tx: t, raw: split.raw, spending, forecast: !!t.forecast };
       })
       .filter((x): x is { tx: MockTx; raw: number; spending: boolean; forecast: boolean } => x !== null);
@@ -1467,9 +1834,15 @@ export function createAccountBackend(ledgerId: () => string | null) {
     const computed = `${month}-${String(Math.min(cal.closingDay, new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate())).padStart(2, "0")}`;
     const statedClosing = cal.actual[month]?.closing ?? "";
     return {
-      month, start, end, due: cardDue(cal, month), state: end >= today ? "open" : "closed",
-      total: -inside.reduce((sum, x) => sum + x.raw, 0), forecast: -planned.filter((x) => !x.tx.unknownAmount).reduce((sum, x) => sum + x.raw, 0),
-      forecastCount: planned.length, forecastUnknown: planned.filter((x) => x.tx.unknownAmount).length,
+      month,
+      start,
+      end,
+      due: cardDue(cal, month),
+      state: end >= today ? "open" : "closed",
+      total: -inside.reduce((sum, x) => sum + x.raw, 0),
+      forecast: -planned.filter((x) => !x.tx.unknownAmount).reduce((sum, x) => sum + x.raw, 0),
+      forecastCount: planned.length,
+      forecastUnknown: planned.filter((x) => x.tx.unknownAmount).length,
       postedCount: inside.length,
       ...paymentFields(accountId, month, -inside.reduce((sum, x) => sum + x.raw, 0)),
       bankClosing: statedClosing && statedClosing !== computed ? statedClosing : "",
@@ -1486,13 +1859,18 @@ export function createAccountBackend(ledgerId: () => string | null) {
     payLinks.set(id, live);
     return live;
   }
-  const cardSplit = (accountId: number, txId: number) => txs().find((t) => t.id === txId)?.splits.find((s) => s.accountId === accountId);
+  const cardSplit = (accountId: number, txId: number) =>
+    txs()
+      .find((t) => t.id === txId)
+      ?.splits.find((s) => s.accountId === accountId);
 
   function paymentFields(accountId: number, month: string, total: number) {
     const mine = links().filter((l) => l.cardId === accountId && l.month === month);
     const paid = mine.reduce((sum, l) => sum + (cardSplit(accountId, l.txId)?.raw ?? 0), 0);
     return {
-      paid, paidCount: mine.length, remaining: total - paid,
+      paid,
+      paidCount: mine.length,
+      remaining: total - paid,
       paymentState: mine.length === 0 ? "" : paid >= total ? "paid" : "partial",
     };
   }
@@ -1513,15 +1891,29 @@ export function createAccountBackend(ledgerId: () => string | null) {
   }
 
   const CardService = {
-    Pay: (input: { cardId: number; month: string; fromId: number; date: string; amount: number; description: string }) => {
+    Pay: (input: {
+      cardId: number;
+      month: string;
+      fromId: number;
+      date: string;
+      amount: number;
+      description: string;
+    }) => {
       if (input.amount <= 0) fail("amount_not_positive", { amount: input.amount });
       checkMonth(input.month);
       requireCard(input.cardId);
-      const from = store().find((x) => x.id === input.fromId) ?? fail("account_not_found", { account_id: input.fromId });
+      const from =
+        store().find((x) => x.id === input.fromId) ?? fail("account_not_found", { account_id: input.fromId });
       if (from.type !== "asset") fail("statement_payment_account_invalid", { account_id: input.fromId });
       return EntryService.Create({
-        kind: "transfer", amount: input.amount, fromId: input.fromId, toId: input.cardId, date: input.date, time: "",
-        description: input.description, notes: "",
+        kind: "transfer",
+        amount: input.amount,
+        fromId: input.fromId,
+        toId: input.cardId,
+        date: input.date,
+        time: "",
+        description: input.description,
+        notes: "",
       } as unknown as EntryInput).then((txId) => {
         links().push({ cardId: input.cardId, month: input.month, txId });
         return txId;
@@ -1586,7 +1978,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
           const view = statementView(accountId, m, today);
           if (view.postedCount + view.forecastCount > 0) closed.push(view);
         }
-        const last = all.map((x) => x.tx.date).sort().pop()!;
+        const last = all
+          .map((x) => x.tx.date)
+          .sort()
+          .pop()!;
         for (let i = 1; i <= 12; i++) {
           const m = addMonths(openMonth, i);
           if (cardPeriod(cal, m).start > last) break;
@@ -1604,8 +1999,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .filter((x) => x.tx.date >= start && x.tx.date <= end)
         .sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.tx.time.localeCompare(b.tx.time) || a.tx.id - b.tx.id)
         .map((x) => ({
-          transactionId: x.tx.id, date: x.tx.date, time: x.tx.time, description: x.tx.description,
-          payee: payees.ref(x.tx.payeeId)?.name ?? "", amount: x.tx.unknownAmount ? null : -x.raw, forecast: x.forecast, payment: !x.spending,
+          transactionId: x.tx.id,
+          date: x.tx.date,
+          time: x.tx.time,
+          description: x.tx.description,
+          payee: payees.ref(x.tx.payeeId)?.name ?? "",
+          amount: x.tx.unknownAmount ? null : -x.raw,
+          forecast: x.forecast,
+          payment: !x.spending,
           ...schedules.scheduleRef(x.tx),
           ...installments.refOf(x.tx),
         }));
@@ -1614,13 +2015,36 @@ export function createAccountBackend(ledgerId: () => string | null) {
   };
 
   const cashFlow = createCashFlowBackend({
-    accounts: () => store(), posted: () => txs(), forecasts: () => forecasts(), today: () => todayIso(),
+    accounts: () => store(),
+    posted: () => txs(),
+    forecasts: () => forecasts(),
+    today: () => todayIso(),
     calendar: (cardId) => {
       const a = store().find((x) => x.id === cardId);
-      return a && a.closingDay && a.dueDay ? { closingDay: a.closingDay, dueDay: a.dueDay, actual: a.stated ?? {} } : null;
+      return a && a.closingDay && a.dueDay
+        ? { closingDay: a.closingDay, dueDay: a.dueDay, actual: a.stated ?? {} }
+        : null;
     },
     statement: (cardId, month, today) => statementView(cardId, month, today),
   });
   const budgetFeed = { forecasts: () => forecasts(), accounts: () => store(), tags: () => tags.all() };
-  return { budgetFeed, AccountService, BatchService, ReportService: { ...reports.service, ...cashFlow }, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, RegisterService, ReconcileService, ReviewService, RuleService, TagService, TransactionService };
+  return {
+    budgetFeed,
+    AccountService,
+    BatchService,
+    ReportService: { ...reports.service, ...cashFlow },
+    CardService,
+    EntryService,
+    HomeService,
+    ImportService,
+    InstallmentService,
+    ScheduleService,
+    PayeeService,
+    RegisterService,
+    ReconcileService,
+    ReviewService,
+    RuleService,
+    TagService,
+    TransactionService,
+  };
 }

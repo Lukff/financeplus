@@ -10,7 +10,13 @@ const NAMES = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"];
 async function setup(page: Page, extraTags = false) {
   await openLedger(page, {
     accounts: [{ name: "Nubank", opening: 100000 }],
-    tags: [{ name: "Casa" }, { name: "Mercado", parent: "Casa" }, { name: "Lazer" }, { name: "Viagem" }, ...(extraTags ? NAMES.map((name) => ({ name })) : [])],
+    tags: [
+      { name: "Casa" },
+      { name: "Mercado", parent: "Casa" },
+      { name: "Lazer" },
+      { name: "Viagem" },
+      ...(extraTags ? NAMES.map((name) => ({ name })) : []),
+    ],
     entries: [
       { amount: 10000, description: "Feira", tags: ["Mercado"] },
       { amount: 5000, description: "Condomínio", tags: ["Casa"] },
@@ -36,7 +42,9 @@ async function openCompare(page: Page) {
   await expect(page.getByTestId("compare")).toBeVisible();
 }
 
-test("asks for at least two tags, compares them with the overlap and the distinct total, updates on removal, reads the selection back from the address and links to the register", async ({ page }) => {
+test("asks for at least two tags, compares them with the overlap and the distinct total, updates on removal, reads the selection back from the address and links to the register", async ({
+  page,
+}) => {
   await setup(page);
   await openCompare(page);
   await expect(page.getByText("Escolha as tags para comparar")).toBeVisible();
@@ -88,7 +96,9 @@ test("asks for at least two tags, compares them with the overlap and the distinc
   await expect(page).toHaveURL(/#\/lancamentos\?tag=\d+&de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}$/);
 });
 
-test("a tag and its subtag are flagged as nested; disjoint tags have nothing in common; at most 8 tags can be compared", async ({ page }) => {
+test("a tag and its subtag are flagged as nested; disjoint tags have nothing in common; at most 8 tags can be compared", async ({
+  page,
+}) => {
   await setup(page, true);
   await openCompare(page);
   await pick(page, ["Casa", "Mercado"]);

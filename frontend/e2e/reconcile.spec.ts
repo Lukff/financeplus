@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow, openFilters, registerMenu } from "./helpers";
+import {
+  openLedger,
+  openRegister,
+  pickFromRowMenu,
+  reconcileAll,
+  registerRow,
+  openFilters,
+  registerMenu,
+} from "./helpers";
 
 /** Nubank with R$ 1.000,00, then Almoço (R$ 50,00) and Café (R$ 12,50): R$ 937,50 in all. */
 async function setup(page: Page) {
@@ -93,9 +101,7 @@ test("a full reconciliation: the difference is live and Concluir needs zero", as
 test("the statement balance can be negative, and a wrong one cannot be finished", async ({ page }) => {
   await openLedger(page, {
     accounts: [{ name: "Nubank" }],
-    entries: [
-      { amount: 5000, description: "Almoço" },
-    ],
+    entries: [{ amount: 5000, description: "Almoço" }],
   });
   await openRegister(page, "Nubank");
 
@@ -143,7 +149,10 @@ test("editing or deleting a reconciled entry asks for confirmation", async ({ pa
 
   await pickFromRowMenu(page, page, "Café", "Excluir o lançamento Café");
   await page.getByRole("dialog").getByRole("button", { name: "Excluir", exact: true }).click();
-  await page.getByRole("dialog", { name: "Excluir um lançamento já conciliado?" }).getByRole("button", { name: "Excluir mesmo assim" }).click();
+  await page
+    .getByRole("dialog", { name: "Excluir um lançamento já conciliado?" })
+    .getByRole("button", { name: "Excluir mesmo assim" })
+    .click();
   await expect(registerRow(page, "Café")).toHaveCount(0);
 });
 

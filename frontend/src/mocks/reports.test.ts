@@ -4,18 +4,58 @@ import { createReportBackend } from "./reports";
 import type { MockTag } from "./tags";
 
 const acc = (id: number, parentId: number, type: MockAccount["type"]): MockAccount => ({
-  id, parentId, name: `a${id}`, type, subtype: "", placeholder: false, hidden: false, closed: false, raw: 0, entries: 0,
+  id,
+  parentId,
+  name: `a${id}`,
+  type,
+  subtype: "",
+  placeholder: false,
+  hidden: false,
+  closed: false,
+  raw: 0,
+  entries: 0,
 });
-const tag = (id: number, parentId: number, name: string): MockTag => ({ id, parentId, name, colorSlot: 0, hidden: false });
+const tag = (id: number, parentId: number, name: string): MockTag => ({
+  id,
+  parentId,
+  name,
+  colorSlot: 0,
+  hidden: false,
+});
 
 // Real accounts: 10 bank, 11 card, 12 card sub-account; counterparts: 20 Expenses, 30 Income.
-const accounts = [acc(1, 0, "asset"), acc(10, 1, "asset"), acc(11, 1, "liability"), acc(12, 11, "liability"), acc(2, 0, "expense"), acc(20, 2, "expense"), acc(3, 0, "income"), acc(30, 3, "income")];
+const accounts = [
+  acc(1, 0, "asset"),
+  acc(10, 1, "asset"),
+  acc(11, 1, "liability"),
+  acc(12, 11, "liability"),
+  acc(2, 0, "expense"),
+  acc(20, 2, "expense"),
+  acc(3, 0, "income"),
+  acc(30, 3, "income"),
+];
 // Tag trees: Casa(1) > Mercado(2) > Feira(3); Lazer(4); Trabalho(5).
 const tags = [tag(1, 0, "Casa"), tag(2, 1, "Mercado"), tag(3, 2, "Feira"), tag(4, 0, "Lazer"), tag(5, 0, "Trabalho")];
 
 let n = 0;
-const split = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({ id: ++n, accountId, raw, tagIds, memo: "", reconcile: "none" });
-const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({ id: ++n, date, time: "", description: "", notes: "", payeeId: 0, splits, ...over });
+const split = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({
+  id: ++n,
+  accountId,
+  raw,
+  tagIds,
+  memo: "",
+  reconcile: "none",
+});
+const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({
+  id: ++n,
+  date,
+  time: "",
+  description: "",
+  notes: "",
+  payeeId: 0,
+  splits,
+  ...over,
+});
 
 const posted: MockTx[] = [
   tx("2026-01-10", [split(20, 10000, [2, 5]), split(10, -10000)]), // Mercado + Trabalho, bank
@@ -63,7 +103,9 @@ describe("mock ReportService", () => {
 
   it("includeUntagged adds the untagged splits to the tag filter", async () => {
     expect((await reports.SpendingByMonth({ ...range, includeUntagged: true }, "expense")).total).toBe(700);
-    expect((await reports.SpendingByMonth({ ...range, tagIds: [4], includeUntagged: true }, "expense")).total).toBe(3700);
+    expect((await reports.SpendingByMonth({ ...range, tagIds: [4], includeUntagged: true }, "expense")).total).toBe(
+      3700,
+    );
   });
 
   it("the account filter looks at the real-account split, descendants included", async () => {
@@ -92,10 +134,18 @@ describe("mock ReportService", () => {
   });
 
   it("fails with the Go error codes", async () => {
-    expect(await code(() => reports.SpendingByMonth({ from: "2026-03-01", to: "2026-01-01" }, "expense"))).toBe("report_range_invalid");
-    expect(await code(() => reports.SpendingByMonth({ from: "2026-02-30", to: "2026-03-01" }, "expense"))).toBe("report_range_invalid");
-    expect(await code(() => reports.SpendingByMonth({ ...range, tagIds: [99] }, "expense"))).toBe("report_filter_unknown_tag");
-    expect(await code(() => reports.SpendingByMonth({ ...range, accountIds: [20] }, "expense"))).toBe("report_filter_unknown_account");
+    expect(await code(() => reports.SpendingByMonth({ from: "2026-03-01", to: "2026-01-01" }, "expense"))).toBe(
+      "report_range_invalid",
+    );
+    expect(await code(() => reports.SpendingByMonth({ from: "2026-02-30", to: "2026-03-01" }, "expense"))).toBe(
+      "report_range_invalid",
+    );
+    expect(await code(() => reports.SpendingByMonth({ ...range, tagIds: [99] }, "expense"))).toBe(
+      "report_filter_unknown_tag",
+    );
+    expect(await code(() => reports.SpendingByMonth({ ...range, accountIds: [20] }, "expense"))).toBe(
+      "report_filter_unknown_account",
+    );
     expect(await code(() => reports.SpendingByMonth(range, "nope"))).toBe("report_kind_unknown");
     expect(await code(() => reports.SpendingByTag(range, "expense", 99))).toBe("report_filter_unknown_tag");
     expect(await code(() => reports.TagOverlap(range, "expense", 1, 99))).toBe("report_filter_unknown_tag");

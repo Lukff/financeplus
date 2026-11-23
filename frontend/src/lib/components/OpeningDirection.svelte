@@ -26,7 +26,9 @@
       {liability ? m.opening_direction_liability_minus() : m.opening_direction_asset_minus()}
     </button>
   </div>
-  <span class="fp-hint" id="{id}-hint">{liability ? m.opening_direction_hint_liability() : m.opening_direction_hint_asset()}</span>
+  <span class="fp-hint" id="{id}-hint"
+    >{liability ? m.opening_direction_hint_liability() : m.opening_direction_hint_asset()}</span
+  >
 </div>
 
 <style>

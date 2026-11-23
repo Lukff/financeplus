@@ -74,7 +74,11 @@ export function categoryTooltip(
     color: s.color,
   }));
   if (options.totalLabel && series.length > 1) {
-    rows.push({ key: "__total", label: options.totalLabel, value: format(sumValues(series.map((s) => category.values[s.key] ?? 0))) });
+    rows.push({
+      key: "__total",
+      label: options.totalLabel,
+      value: format(sumValues(series.map((s) => category.values[s.key] ?? 0))),
+    });
   }
   return { title: category.label, rows };
 }

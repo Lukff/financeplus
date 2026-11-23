@@ -20,7 +20,12 @@
   let { options, value = $bindable(), labelledby, label, onchange, size = "md" }: Props = $props();
 </script>
 
-<div class={["fp-segment segment", size === "sm" && "fp-segment--sm"]} role="group" aria-labelledby={labelledby} aria-label={labelledby ? undefined : label}>
+<div
+  class={["fp-segment segment", size === "sm" && "fp-segment--sm"]}
+  role="group"
+  aria-labelledby={labelledby}
+  aria-label={labelledby ? undefined : label}
+>
   {#each options as o (o.value)}
     <button
       type="button"

@@ -3,7 +3,7 @@
   import { BatchService } from "$bindings";
   import { NAMED_OFFENDERS, offendersOf, RECONCILED_CODE } from "$lib/batch";
   import { errorMessage, payloadOf } from "$lib/errors";
-  import { formatBRL, formatCount } from "$lib/format";
+  import { formatCount } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
@@ -36,7 +36,10 @@
     if (ids.length === 0) return false;
     try {
       const result = await BatchService.Delete([...ids], confirmReconciled);
-      toasts.push({ title: result.count === 1 ? m.batch_deleted_one() : m.batch_deleted({ count: formatCount(result.count) }), tone: "success" });
+      toasts.push({
+        title: result.count === 1 ? m.batch_deleted_one() : m.batch_deleted({ count: formatCount(result.count) }),
+        tone: "success",
+      });
     } catch (error) {
       const payload = payloadOf(error);
       const named = offendersOf(payload?.params);
@@ -78,11 +81,15 @@
       {#if refusal.names.length}
         <ul>
           {#each refusal.names as name, i (i)}<li>{name}</li>{/each}
-          {#if refusal.more > 0}<li class="fp-muted">{m.batch_refused_more({ count: formatCount(refusal.more) })}</li>{/if}
+          {#if refusal.more > 0}<li class="fp-muted">
+              {m.batch_refused_more({ count: formatCount(refusal.more) })}
+            </li>{/if}
         </ul>
       {/if}
       {#if refusal.code === RECONCILED_CODE}
-        <label class="fp-check"><input type="checkbox" bind:checked={confirmReconciled} />{m.batch_confirm_reconciled()}</label>
+        <label class="fp-check"
+          ><input type="checkbox" bind:checked={confirmReconciled} />{m.batch_confirm_reconciled()}</label
+        >
       {/if}
     </div>
   {/if}

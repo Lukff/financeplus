@@ -42,7 +42,10 @@ for (const { width, height, scale } of SIZES) {
 
     test("no screen scrolls the page; the import review keeps its action inside the window", async ({ page }) => {
       await openLedger(page, {
-        accounts: [{ name: "Nubank", opening: 123456789 }, { name: "Mercado Pago cartão", kind: "credit_card" }],
+        accounts: [
+          { name: "Nubank", opening: 123456789 },
+          { name: "Mercado Pago cartão", kind: "credit_card" },
+        ],
         entries: Array.from({ length: 25 }, (_, i) => ({ amount: 1000 + i * 100, description: `Lançamento ${i + 1}` })),
       });
 
@@ -55,7 +58,10 @@ for (const { width, height, scale } of SIZES) {
           await expect(empty).toBeVisible();
           const eBox = (await empty.boundingBox())!;
           const cBox = (await card.boundingBox())!;
-          expect(Math.abs((eBox.x + eBox.width / 2) - (cBox.x + cBox.width / 2)), "empty centered in card").toBeLessThanOrEqual(2);
+          expect(
+            Math.abs(eBox.x + eBox.width / 2 - (cBox.x + cBox.width / 2)),
+            "empty centered in card",
+          ).toBeLessThanOrEqual(2);
         }
       }
 

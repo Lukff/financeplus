@@ -5,7 +5,7 @@
 > Stories are **small vertical slices**: each one delivers something usable end to end
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M5 and UX1 to UX4 are archived in [`backlog/`](backlog/) (one file each).
-> Last updated: 14/11/2026
+> Last updated: 16/11/2026
 
 ---
 
@@ -143,40 +143,6 @@ keys my hands already know. Requested 12/11/2026; detailed with the user on 14/1
 ## Technical tasks (not tied to a milestone)
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
-
-- **T1: Strengthen the validation pipeline** (requested 24/10/2026; to be detailed with acceptance
-  criteria before it starts). Today the checks are `go vet`, `go test`, the Vitest suite, the
-  frontend type check and Playwright (`task test`, `task check`, `task e2e`). To add, all runnable
-  locally with one task and repeatable in CI later:
-  - **Static analysis (Go):** `staticcheck` or `golangci-lint` with a pinned, small rule set
-    (errcheck, ineffassign, unused, gosimple, `sqlclosecheck`/`rowserrcheck` for the hand-written
-    SQL), `gofmt`/`goimports` check, and `go mod tidy`/`verify` drift check.
-  - **Static analysis (frontend):** ESLint with the Svelte 5 plugin (the runes-only rule of
-    `AGENTS.md` enforced, no legacy `export let`, `$:` or stores for local state) and Prettier check;
-    flag hardcoded UI strings outside Paraglide and unused i18n keys.
-  - **Complexity and size:** cyclomatic and cognitive complexity limits (`gocyclo`/`gocognit` or
-    the linter's equivalents; thresholds set from today's code so the gate starts green and only
-    ratchets down), duplicate-code detection (`dupl`/`jscpd`) and a file-length warning.
-  - **Security:** `govulncheck` (Go dependencies), `pnpm audit` for the frontend (production deps),
-    `gosec` for the Go code (SQL built by string concatenation, weak crypto, file permissions),
-    secret scanning (`gitleaks`) and a guard that no real statement, ledger database, snapshot or
-    backup is staged (the privacy rule in `AGENTS.md`: `*.db`, `*.age`, `local/`, real `*.ofx`).
-  - **Project invariants as checks:** a test or script that fails when a migration already applied
-    is edited (hash of the shipped migration files), when a `ledger_id` column or a global
-    `*sql.DB` appears, when a service returns user-facing text instead of `{code, params}`, or when
-    a `Co-Authored-By`/attribution line is in a commit message.
-  - **Tests as a gate:** race detector (`go test -race`) on the packages that use goroutines,
-    coverage report per package with a floor that only goes up, and Playwright on the bundled
-    Chromium only (never a branded browser, see `AGENTS.md`).
-  - **Wiring:** one `task verify` that runs everything in a sensible order and stops at the first
-    failure, a pre-commit hook for the fast subset (format, vet, lint, unit tests) and, once the
-    repository has a remote runner, the same task in CI. Decide which checks block a commit and
-    which only report. Record the chosen tools and versions in `technical-decisions.md` (new
-    dependencies need justification there).
-  - **Out of scope:** changing application behavior; fixing every finding at once (findings are
-    triaged: fix, suppress with a written reason, or lower the rule).
-  - **Already delivered by T14:** the Wails-import check and the attribution-line check in
-    commit messages (`tools/docscheck`, run by the git hooks).
 
 - **T2: Code quality debt (reviews of 26/10 and 14/11/2026; consolidated 14/11/2026).** The hard
   rules of `AGENTS.md` hold: no Wails imports in the core, int64 money, no ledger mixing, runes

@@ -14,7 +14,12 @@ async function spend(page: import("@playwright/test").Page, digits: string, desc
 }
 
 test("a card register shows a purchase as money out and the balance as what is owed", async ({ page }) => {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card" }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Nubank", opening: 500000 },
+      { name: "Visa", kind: "credit_card" },
+    ],
+  });
 
   await page.getByRole("link", { name: "Início" }).click();
   await spend(page, "52000", "Geladeira", "Visa");
@@ -32,12 +37,16 @@ test("a card register shows a purchase as money out and the balance as what is o
   await expect(page.getByText("Saldo", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Saldo" })).toHaveCount(0);
 
-  const purchase = registerRow(page, "Geladeira").getByRole("cell", { name: /520,00/ }).first();
+  const purchase = registerRow(page, "Geladeira")
+    .getByRole("cell", { name: /520,00/ })
+    .first();
   await expect(purchase).toHaveText("−520,00");
   await expect(purchase).not.toHaveClass(/fp-amount--income/);
   await expect(purchase).not.toHaveClass(/fp-amount--transfer/);
 
-  const payment = registerRow(page, "Nubank").getByRole("cell", { name: /200,00/ }).first();
+  const payment = registerRow(page, "Nubank")
+    .getByRole("cell", { name: /200,00/ })
+    .first();
   await expect(payment).toHaveText("+200,00");
   await expect(payment).toHaveClass(/fp-amount--transfer/);
   await expect(payment).not.toHaveClass(/fp-amount--income/);
@@ -48,5 +57,9 @@ test("a bank register keeps its Saldo and the income colour", async ({ page }) =
   await openRegister(page, "Nubank");
   await expect(page.getByText("Saldo", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Devo agora")).toHaveCount(0);
-  await expect(registerRow(page, "Saldo inicial").getByRole("cell", { name: /1\.000,00/ }).first()).toHaveClass(/fp-amount--income/);
+  await expect(
+    registerRow(page, "Saldo inicial")
+      .getByRole("cell", { name: /1\.000,00/ })
+      .first(),
+  ).toHaveClass(/fp-amount--income/);
 });

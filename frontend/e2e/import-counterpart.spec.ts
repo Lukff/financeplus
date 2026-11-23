@@ -12,7 +12,9 @@ const OTHER = "other-bank-account.ofx";
 const rows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
 const pixRow = (page: Page) => rows(page).filter({ hasText: "MARIA TESTE DA SILVA" }).filter({ hasText: "3.200,00" });
 
-test("a Pix between the user's own banks becomes a transfer, and the other bank's file does not repeat it", async ({ page }) => {
+test("a Pix between the user's own banks becomes a transfer, and the other bank's file does not repeat it", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Banco Exemplo" }] });
 
   await review(page, ACCOUNT, "Nubank");

@@ -54,7 +54,14 @@
   }
 </script>
 
-<Dialog bind:open title={m.inst_ant_title()} description={m.inst_ant_note()} confirmLabel={m.inst_ant_confirm()} confirmDisabled={picked.length === 0 || !date} onconfirm={confirm}>
+<Dialog
+  bind:open
+  title={m.inst_ant_title()}
+  description={m.inst_ant_note()}
+  confirmLabel={m.inst_ant_confirm()}
+  confirmDisabled={picked.length === 0 || !date}
+  onconfirm={confirm}
+>
   {#if pending.length === 0}
     <p class="fp-muted">{m.inst_ant_none()}</p>
   {:else}

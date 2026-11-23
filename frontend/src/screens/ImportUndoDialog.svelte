@@ -23,7 +23,8 @@
   let failure = $state("");
   let acknowledged = $state(false);
 
-  const plural = (n: number, one: () => string, many: (p: { count: string }) => string) => (n === 1 ? one() : many({ count: formatCount(n) }));
+  const plural = (n: number, one: () => string, many: (p: { count: string }) => string) =>
+    n === 1 ? one() : many({ count: formatCount(n) });
   const gate = $derived(preview ? undoState(preview, acknowledged) : { allowed: false, confirm: false });
   const changes = $derived(
     preview
@@ -123,7 +124,9 @@
               {#each changes as text (text)}<li>{text}</li>{/each}
             </ul>
             <p>{m.imp_undo_changed_text()}</p>
-            <label class="fp-check"><input type="checkbox" bind:checked={acknowledged} />{m.imp_undo_acknowledge()}</label>
+            <label class="fp-check"
+              ><input type="checkbox" bind:checked={acknowledged} />{m.imp_undo_acknowledge()}</label
+            >
           </div>
         {/if}
       {/if}

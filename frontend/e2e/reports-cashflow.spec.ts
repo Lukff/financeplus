@@ -26,17 +26,6 @@ async function newSchedule(page: Page, name: string, digits: string, opts: { unk
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-async function createCard(page: Page, name: string) {
-  await goTo(page, "Contas");
-  await page.getByRole("button", { name: "Nova conta" }).first().click();
-  await page.getByRole("button", { name: "Cartão de crédito" }).click();
-  await page.getByLabel("Nome", { exact: true }).fill(name);
-  await page.getByLabel("Fecha dia").selectOption("10");
-  await page.getByLabel("Vence dia").selectOption("17");
-  await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
-
 async function spendOnCard(page: Page, digits: string, from: string, date: string) {
   await goTo(page, "Início");
   await openQuickEntry(page, "Gastei");
@@ -80,7 +69,10 @@ test("with nothing planned the projection says so and is labeled as a projection
   await expect(page.getByTestId("cashflow-strip")).toContainText("Projeção");
   await expect(page.getByTestId("cashflow-strip")).toContainText("Não é o saldo real");
   await expect(panel(page).getByText(/Projeção/)).toHaveCount(1);
-  await expect(page.getByTestId("cashflow-horizon").getByRole("button", { name: "6 meses" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("cashflow-horizon").getByRole("button", { name: "6 meses" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(page.getByRole("heading", { name: "Nada previsto neste horizonte" })).toBeVisible();
   await expect(page.getByTestId("cashflow-warning")).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -143,7 +135,12 @@ test("a forecast without an amount is listed apart and links to the schedule", a
 });
 
 test("a card that was never paid asks which account pays it, once, and then counts the fatura", async ({ page }) => {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Nubank", opening: 100000 },
+      { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 },
+    ],
+  });
   await spendOnCard(page, "7000", "Visa", "2026-04-02");
   await openCash(page);
 

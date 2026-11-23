@@ -27,23 +27,27 @@
 {#if compact}
   <div class="fp-empty fp-empty--compact">
     <span class={["fp-empty-ico", tone === "neutral" && "neutral"]}><Icon class="fp-ico" aria-hidden="true" /></span>
-    <p><strong>{title}</strong>{#if text}<br /><span class="fp-muted">{text}</span>{/if}</p>
+    <p>
+      <strong>{title}</strong>{#if text}<br /><span class="fp-muted">{text}</span>{/if}
+    </p>
   </div>
 {:else}
-<div class="fp-empty">
-  <span class={["fp-empty-ico", tone === "neutral" && "neutral"]}><Icon class="fp-ico fp-ico--lg" aria-hidden="true" /></span>
-  <h3>{title}</h3>
-  {#if text}<p>{text}</p>{/if}
-  {#if actions.length}
-    <div class="fp-row actions">
-      {#each actions as action (action.label)}
-        <Button variant={action.variant ?? "secondary"} shortcut={action.shortcut} onclick={action.onclick}>
-          {action.label}
-        </Button>
-      {/each}
-    </div>
-  {/if}
-</div>
+  <div class="fp-empty">
+    <span class={["fp-empty-ico", tone === "neutral" && "neutral"]}
+      ><Icon class="fp-ico fp-ico--lg" aria-hidden="true" /></span
+    >
+    <h3>{title}</h3>
+    {#if text}<p>{text}</p>{/if}
+    {#if actions.length}
+      <div class="fp-row actions">
+        {#each actions as action (action.label)}
+          <Button variant={action.variant ?? "secondary"} shortcut={action.shortcut} onclick={action.onclick}>
+            {action.label}
+          </Button>
+        {/each}
+      </div>
+    {/if}
+  </div>
 {/if}
 
 <style>

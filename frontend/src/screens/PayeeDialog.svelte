@@ -48,7 +48,8 @@
       return true;
     } catch (error) {
       const code = payloadOf(error)?.code ?? "";
-      if (code === "payee_name_empty" || code === "payee_name_taken" || code === "payee_name_too_long") nameError = errorMessage(error);
+      if (code === "payee_name_empty" || code === "payee_name_taken" || code === "payee_name_too_long")
+        nameError = errorMessage(error);
       else formError = errorMessage(error);
       return false;
     }
@@ -62,8 +63,14 @@
   onconfirm={save}
 >
   <div class="fp-stack">
-    <TextField label={m.payees_name()} bind:value={name} error={nameError} autocomplete="off" data-autofocus maxlength={MAX_PAYEE_NAME} />
+    <TextField
+      label={m.payees_name()}
+      bind:value={name}
+      error={nameError}
+      autocomplete="off"
+      data-autofocus
+      maxlength={MAX_PAYEE_NAME}
+    />
     {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
   </div>
 </Dialog>
-

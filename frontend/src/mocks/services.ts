@@ -27,7 +27,9 @@ let ledgers: LedgerSummary[] = [
   { id: "mock-2", name: "Família", lastOpened: "2026-10-12T09:30:00Z", locked: false },
 ];
 // Extra ledgers a test can ask for before the page loads (globalThis.__mockExtraLedgers = names).
-for (const [i, name] of (((globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers ?? []) as string[]).entries()) {
+for (const [i, name] of (
+  ((globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers ?? []) as string[]
+).entries()) {
   ledgers.push({ id: `mock-x${i}`, name, lastOpened: "2026-09-01T10:00:00Z", locked: false });
 }
 let current: LedgerSummary | null = null;
@@ -161,7 +163,8 @@ export const { service: ReportFilterService } = createReportSetBackend({
   ledgerId: () => current?.id ?? null,
   tagIds: async () => {
     const ids: number[] = [];
-    const walk = (nodes: { id: number; children?: unknown[] }[]) => nodes.forEach((n) => (ids.push(n.id), walk((n.children ?? []) as typeof nodes)));
+    const walk = (nodes: { id: number; children?: unknown[] }[]) =>
+      nodes.forEach((n) => (ids.push(n.id), walk((n.children ?? []) as typeof nodes)));
     walk((await backend.TagService.List()) as { id: number; children?: unknown[] }[]);
     return ids;
   },
@@ -173,10 +176,12 @@ export const { service: ReportFilterService } = createReportSetBackend({
 export const { service: BudgetService } = createBudgetBackend({
   ledgerId: () => current?.id ?? null,
   ...backend.budgetFeed,
-  spendingByMonth: (f) => backend.ReportService.SpendingByMonth(f, "expense") as Promise<{ months: { month: string; amount: number }[] }>,
+  spendingByMonth: (f) =>
+    backend.ReportService.SpendingByMonth(f, "expense") as Promise<{ months: { month: string; amount: number }[] }>,
   tagIds: async () => {
     const ids: number[] = [];
-    const walk = (nodes: { id: number; children?: unknown[] }[]) => nodes.forEach((n) => (ids.push(n.id), walk((n.children ?? []) as typeof nodes)));
+    const walk = (nodes: { id: number; children?: unknown[] }[]) =>
+      nodes.forEach((n) => (ids.push(n.id), walk((n.children ?? []) as typeof nodes)));
     walk((await backend.TagService.List()) as { id: number; children?: unknown[] }[]);
     return ids;
   },
@@ -187,18 +192,53 @@ export const { service: BudgetService } = createBudgetBackend({
 });
 // Tests add a forecast expense (a "previsto") of a tag with this hook: the UI has no short way to
 // make one dated inside the current month.
-(globalThis as { __mockAddForecast?: unknown }).__mockAddForecast = (date: string, amount: number, tagName: string, fromAccountName: string) => {
+(globalThis as { __mockAddForecast?: unknown }).__mockAddForecast = (
+  date: string,
+  amount: number,
+  tagName: string,
+  fromAccountName: string,
+) => {
   const expenses = backend.budgetFeed.accounts().find((a) => a.type === "expense" && a.parentId === 0);
   const tagId = backend.budgetFeed.tags().find((t) => t.name === tagName)?.id;
   const fromAccountId = backend.budgetFeed.accounts().find((a) => a.name === fromAccountName)?.id;
   if (!expenses || !tagId || !fromAccountId) return;
-  const split = (accountId: number, raw: number, tagIds: number[]) => ({ id: 900000 + Math.floor(Math.random() * 1e6), accountId, raw, tagIds, memo: "", reconcile: "none" });
+  const split = (accountId: number, raw: number, tagIds: number[]) => ({
+    id: 900000 + Math.floor(Math.random() * 1e6),
+    accountId,
+    raw,
+    tagIds,
+    memo: "",
+    reconcile: "none",
+  });
   backend.budgetFeed.forecasts().push({
-    id: 900000 + Math.floor(Math.random() * 1e6), date, time: "", description: "Previsto", notes: "", payeeId: 0, forecast: true,
+    id: 900000 + Math.floor(Math.random() * 1e6),
+    date,
+    time: "",
+    description: "Previsto",
+    notes: "",
+    payeeId: 0,
+    forecast: true,
     splits: [split(expenses.id, amount, [tagId]), split(fromAccountId, -amount, [])],
   });
 };
-export const { AccountService, BatchService, CardService, EntryService, HomeService, ImportService, InstallmentService, ScheduleService, PayeeService, ReconcileService, RegisterService, ReportService, ReviewService, RuleService, TagService, TransactionService } = backend;
+export const {
+  AccountService,
+  BatchService,
+  CardService,
+  EntryService,
+  HomeService,
+  ImportService,
+  InstallmentService,
+  ScheduleService,
+  PayeeService,
+  ReconcileService,
+  RegisterService,
+  ReportService,
+  ReviewService,
+  RuleService,
+  TagService,
+  TransactionService,
+} = backend;
 
 // Hook for E2E specs (the built mock app has no /src/ modules to import): same instances the app uses.
 (globalThis as { __mocks?: unknown }).__mocks = { AccountService, EntryService };
@@ -256,9 +296,23 @@ function announceWrites(service: object, writes: RegExp) {
 }
 
 for (const service of [
-  AccountService, BatchService, BudgetService, CardService, EntryService, HomeService, ImportService,
-  InstallmentService, PayeeService, ReconcileService, RegisterService,
-  ReportFilterService, ReviewService, RuleService, ScheduleService, TagService, TransactionService,
+  AccountService,
+  BatchService,
+  BudgetService,
+  CardService,
+  EntryService,
+  HomeService,
+  ImportService,
+  InstallmentService,
+  PayeeService,
+  ReconcileService,
+  RegisterService,
+  ReportFilterService,
+  ReviewService,
+  RuleService,
+  ScheduleService,
+  TagService,
+  TransactionService,
 ]) {
   announceWrites(service, LEDGER_WRITE);
 }

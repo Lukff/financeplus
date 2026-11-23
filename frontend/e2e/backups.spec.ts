@@ -33,7 +33,9 @@ test("the backups are listed newest first with their labels, size and details", 
   await expect(unreadable.getByRole("button", { name: "Restaurar" })).toHaveCount(0);
 });
 
-test("restoring asks for confirmation naming the date, keeps the current state as a copy and changes the data", async ({ page }) => {
+test("restoring asks for confirmation naming the date, keeps the current state as a copy and changes the data", async ({
+  page,
+}) => {
   await openBackups(page);
   await item(page, "Antes de desfazer uma importação").getByRole("button", { name: "Restaurar" }).click();
   const dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
@@ -41,9 +43,17 @@ test("restoring asks for confirmation naming the date, keeps the current state a
   await expect(dialog).toContainText("o estado atual deste livro é guardado como cópia de segurança");
   await dialog.getByRole("button", { name: "Restaurar" }).click();
 
-  await expect(page.getByRole("status").filter({ hasText: "Livro restaurado. O estado anterior ficou guardado como cópia de segurança." })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "vale a partir da próxima vez que o livro for aberto" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText("Pessoal (cópia de 2026-10-20)");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Livro restaurado. O estado anterior ficou guardado como cópia de segurança." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "vale a partir da próxima vez que o livro for aberto" }),
+  ).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText(
+    "Pessoal (cópia de 2026-10-20)",
+  );
   // The state that was replaced is now listed.
   await expect(page.getByTestId("backup-item").first()).toContainText("Antes de restaurar");
 });

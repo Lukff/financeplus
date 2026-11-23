@@ -43,10 +43,14 @@ async function importStatement(page: Page) {
 }
 
 async function setup(page: Page) {
-  await openLedger(page, { accounts: [{ name: "Mercado Pago" }, { name: "Mercado Pago cartão", kind: "credit_card" }] });
+  await openLedger(page, {
+    accounts: [{ name: "Mercado Pago" }, { name: "Mercado Pago cartão", kind: "credit_card" }],
+  });
 }
 
-test("imports the card invoice: summary, payment paired with the bank side, payees, commit and no repeat", async ({ page }) => {
+test("imports the card invoice: summary, payment paired with the bank side, payees, commit and no repeat", async ({
+  page,
+}) => {
   await setup(page);
   await importStatement(page);
   await reviewInvoice(page);

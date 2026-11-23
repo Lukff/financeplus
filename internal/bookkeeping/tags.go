@@ -11,15 +11,15 @@ import (
 )
 
 var (
-	ErrTagNotFound     = errs.New("tag_not_found")
-	ErrTagNameEmpty    = errs.New("tag_name_empty")
-	ErrTagNameTaken    = errs.New("tag_name_taken")
-	ErrTagCycle        = errs.New("tag_cycle")
-	ErrTagInUse        = errs.New("tag_in_use")
+	ErrTagNotFound  = errs.New("tag_not_found")
+	ErrTagNameEmpty = errs.New("tag_name_empty")
+	ErrTagNameTaken = errs.New("tag_name_taken")
+	ErrTagCycle     = errs.New("tag_cycle")
+	ErrTagInUse     = errs.New("tag_in_use")
 	// ErrTagInFilterSet: a saved report filter uses the tag. Params: tag_id, count (sets).
 	ErrTagInFilterSet = errs.New("tag_in_filter_set")
 	// ErrTagInBudget: a monthly budget (default or exception) uses the tag. Params: tag_id, count.
-	ErrTagInBudget = errs.New("tag_in_budget")
+	ErrTagInBudget     = errs.New("tag_in_budget")
 	ErrTagHasChildren  = errs.New("tag_has_children")
 	ErrTagInvalidColor = errs.New("tag_invalid_color_slot")
 	ErrTagColorOnChild = errs.New("tag_color_on_child")

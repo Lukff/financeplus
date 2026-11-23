@@ -15,7 +15,6 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { importPath } from "$lib/importing";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { createRequest } from "$lib/createRequest.svelte";
   import { reviewState } from "$lib/review.svelte";
   import { router } from "$lib/router.svelte";
@@ -47,7 +46,9 @@
     accountState.refresh().catch((error) => (loadError = errorMessage(error)));
   });
 
-  const types = $derived<AccountType[]>(advanced ? ["asset", "liability", "income", "expense", "equity"] : ["asset", "liability"]);
+  const types = $derived<AccountType[]>(
+    advanced ? ["asset", "liability", "income", "expense", "equity"] : ["asset", "liability"],
+  );
 
   const visibleIds = $derived.by(() => {
     const out = new Set<number>();
@@ -100,7 +101,9 @@
 
   $effect(() => {
     void ledgerActivity.changes;
-    const ids = accountState.list.filter((a) => !a.root && !a.placeholder && (a.type === "asset" || a.type === "liability")).map((a) => a.id);
+    const ids = accountState.list
+      .filter((a) => !a.root && !a.placeholder && (a.type === "asset" || a.type === "liability"))
+      .map((a) => a.id);
     reviewState.refreshAccounts(ids).catch(logFailure);
   });
 
@@ -134,7 +137,12 @@
       {#if hasAccounts}
         <Button variant="secondary" icon={List} onclick={() => router.go(allEntriesPath())}>{m.entries_open()}</Button>
       {/if}
-      <Button variant="secondary" icon={Download} shortcut={shortcuts.hint("import")} onclick={() => router.go(importPath())}>{m.imp_action()}</Button>
+      <Button
+        variant="secondary"
+        icon={Download}
+        shortcut={shortcuts.hint("import")}
+        onclick={() => router.go(importPath())}>{m.imp_action()}</Button
+      >
     {/snippet}
     {#snippet primary()}
       {#if !accountState.loaded || hasAccounts}

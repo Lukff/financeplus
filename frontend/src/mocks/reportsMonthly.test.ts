@@ -4,18 +4,58 @@ import { createReportBackend } from "./reports";
 import type { MockTag } from "./tags";
 
 const acc = (id: number, parentId: number, type: MockAccount["type"]): MockAccount => ({
-  id, parentId, name: `a${id}`, type, subtype: "", placeholder: false, hidden: false, closed: false, raw: 0, entries: 0,
+  id,
+  parentId,
+  name: `a${id}`,
+  type,
+  subtype: "",
+  placeholder: false,
+  hidden: false,
+  closed: false,
+  raw: 0,
+  entries: 0,
 });
-const tag = (id: number, parentId: number, name: string): MockTag => ({ id, parentId, name, colorSlot: 0, hidden: false });
+const tag = (id: number, parentId: number, name: string): MockTag => ({
+  id,
+  parentId,
+  name,
+  colorSlot: 0,
+  hidden: false,
+});
 
 // Real accounts: 10 bank, 11 card, 12 card sub-account; counterparts: 20 Expenses, 30 Income.
-const accounts = [acc(1, 0, "asset"), acc(10, 1, "asset"), acc(11, 1, "liability"), acc(12, 11, "liability"), acc(2, 0, "expense"), acc(20, 2, "expense"), acc(3, 0, "income"), acc(30, 3, "income")];
+const accounts = [
+  acc(1, 0, "asset"),
+  acc(10, 1, "asset"),
+  acc(11, 1, "liability"),
+  acc(12, 11, "liability"),
+  acc(2, 0, "expense"),
+  acc(20, 2, "expense"),
+  acc(3, 0, "income"),
+  acc(30, 3, "income"),
+];
 // Tag trees: Casa(1) > Mercado(2) > Feira(3); Lazer(4); Trabalho(5).
 const tags = [tag(1, 0, "Casa"), tag(2, 1, "Mercado"), tag(3, 2, "Feira"), tag(4, 0, "Lazer"), tag(5, 0, "Trabalho")];
 
 let n = 0;
-const split = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({ id: ++n, accountId, raw, tagIds, memo: "", reconcile: "none" });
-const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({ id: ++n, date, time: "", description: "", notes: "", payeeId: 0, splits, ...over });
+const split = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({
+  id: ++n,
+  accountId,
+  raw,
+  tagIds,
+  memo: "",
+  reconcile: "none",
+});
+const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({
+  id: ++n,
+  date,
+  time: "",
+  description: "",
+  notes: "",
+  payeeId: 0,
+  splits,
+  ...over,
+});
 
 const posted: MockTx[] = [
   tx("2026-01-10", [split(20, 10000, [2, 5]), split(10, -10000)]), // Mercado + Trabalho, bank
@@ -61,7 +101,9 @@ describe("mock ReportService.SpendingByTagMonthly", () => {
     const flat = await reports.SpendingByTag(range, "expense", 2);
     expect(node.series.map((s) => s.tagId)).toEqual([3]);
     expect(node.direct.tagId).toBe(2);
-    node.months.forEach((_, i) => expect(node.series.reduce((a, s) => a + s.amounts[i], 0) + node.direct.amounts[i]).toBe(node.totals[i]));
+    node.months.forEach((_, i) =>
+      expect(node.series.reduce((a, s) => a + s.amounts[i], 0) + node.direct.amounts[i]).toBe(node.totals[i]),
+    );
     expect(node.total).toBe(flat.total);
     expect(node.direct.total).toBe(flat.direct.amount);
   });

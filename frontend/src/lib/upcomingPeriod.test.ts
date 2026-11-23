@@ -21,10 +21,20 @@ describe("upcomingCutoff", () => {
 });
 
 describe("upcomingInPeriod", () => {
-  const rows = [{ date: "2026-10-05" }, { date: "2026-11-20" }, { date: "2026-12-14" }, { date: "2026-12-15" }, { date: "2027-06-01" }];
+  const rows = [
+    { date: "2026-10-05" },
+    { date: "2026-11-20" },
+    { date: "2026-12-14" },
+    { date: "2026-12-15" },
+    { date: "2027-06-01" },
+  ];
 
   it("keeps overdue rows and stops at the cutoff", () => {
-    expect(upcomingInPeriod(rows, "2026-11-14", "1").map((r) => r.date)).toEqual(["2026-10-05", "2026-11-20", "2026-12-14"]);
+    expect(upcomingInPeriod(rows, "2026-11-14", "1").map((r) => r.date)).toEqual([
+      "2026-10-05",
+      "2026-11-20",
+      "2026-12-14",
+    ]);
   });
 
   it("widens with the period", () => {

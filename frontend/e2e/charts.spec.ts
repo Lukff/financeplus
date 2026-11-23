@@ -33,7 +33,9 @@ test("every chart renders in the current theme and in dark", async ({ page }) =>
   }
 
   // The dark panel really uses the dark tokens (--bg of the dark theme).
-  const bg = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="charts-dark"]')!).backgroundColor);
+  const bg = await page.evaluate(
+    () => getComputedStyle(document.querySelector('[data-testid="charts-dark"]')!).backgroundColor,
+  );
   expect(bg).toBe("rgb(22, 19, 30)");
   expect(errors).toEqual([]);
 });
@@ -60,11 +62,15 @@ test("a chart card toggles to the same data as a table and back", async ({ page 
 test("the stacked chart table adds a total and the ranked list a share", async ({ page }) => {
   const panel = await openCharts(page);
 
-  const stacked = panel.locator("section.card").filter({ has: page.getByRole("heading", { name: "Gastos por tag, mês a mês" }) });
+  const stacked = panel
+    .locator("section.card")
+    .filter({ has: page.getByRole("heading", { name: "Gastos por tag, mês a mês" }) });
   await stacked.getByRole("button", { name: "Ver como tabela" }).click();
   await expect(stacked.getByRole("columnheader").last()).toHaveText("Total");
 
-  const ranked = panel.locator("section.card").filter({ has: page.getByRole("heading", { name: "Gastos por tag", exact: true }) });
+  const ranked = panel
+    .locator("section.card")
+    .filter({ has: page.getByRole("heading", { name: "Gastos por tag", exact: true }) });
   await ranked.getByRole("button", { name: "Ver como tabela" }).click();
   await expect(ranked.getByRole("columnheader")).toHaveText(["Item", "Valor", "Parte do total"]);
   await expect(ranked.getByRole("row", { name: /^Mercado/ })).toContainText("45,4%");

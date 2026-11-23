@@ -113,7 +113,9 @@
           <li data-shortcut={item.id}>
             <span class="label">{item.label}</span>
             {#if recording === item.id}
-              <span class="fp-kbd recorder" tabindex="-1" data-recorder={item.id} role="status">{m.shortcuts_recording()}</span>
+              <span class="fp-kbd recorder" tabindex="-1" data-recorder={item.id} role="status"
+                >{m.shortcuts_recording()}</span
+              >
             {:else if item.keys}
               <kbd class="fp-kbd">{keyLabel(item.keys)}</kbd>
             {:else}
@@ -124,9 +126,23 @@
                 <span class="fp-muted text-caption">{m.shortcuts_fixed()}</span>
               {:else}
                 {#if item.keys !== item.defaultKeys}
-                  <Button size="sm" variant="quiet" aria-label={m.shortcuts_default_aria({ name: item.label, key: item.defaultKeys ? keyLabel(item.defaultKeys) : m.shortcuts_none() })} onclick={() => onreset(item.id)}>{m.shortcuts_default()}</Button>
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    aria-label={m.shortcuts_default_aria({
+                      name: item.label,
+                      key: item.defaultKeys ? keyLabel(item.defaultKeys) : m.shortcuts_none(),
+                    })}
+                    onclick={() => onreset(item.id)}>{m.shortcuts_default()}</Button
+                  >
                 {/if}
-                <Button size="sm" data-change={item.id} aria-label={m.shortcuts_change_aria({ name: item.label })} disabled={recording !== null} onclick={() => start(item.id)}>{m.shortcuts_change()}</Button>
+                <Button
+                  size="sm"
+                  data-change={item.id}
+                  aria-label={m.shortcuts_change_aria({ name: item.label })}
+                  disabled={recording !== null}
+                  onclick={() => start(item.id)}>{m.shortcuts_change()}</Button
+                >
               {/if}
             </span>
           </li>
@@ -134,11 +150,24 @@
             <li class="conflict" role="alert">
               {#if pending.owner.fixed}
                 <span>{m.shortcuts_reserved({ key: keyLabel(pending.spec) })}</span>
-                <Button size="sm" onclick={() => { pending = null; focusChange(item.id); }}>{m.action_close()}</Button>
+                <Button
+                  size="sm"
+                  onclick={() => {
+                    pending = null;
+                    focusChange(item.id);
+                  }}>{m.action_close()}</Button
+                >
               {:else}
                 <span>{m.shortcuts_conflict({ key: keyLabel(pending.spec), name: pending.owner.label })}</span>
                 <span class="fp-row-actions">
-                  <Button size="sm" variant="quiet" onclick={() => { pending = null; focusChange(item.id); }}>{m.action_cancel()}</Button>
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    onclick={() => {
+                      pending = null;
+                      focusChange(item.id);
+                    }}>{m.action_cancel()}</Button
+                  >
                   <Button size="sm" variant="primary" onclick={swap}>{m.shortcuts_swap()}</Button>
                 </span>
               {/if}

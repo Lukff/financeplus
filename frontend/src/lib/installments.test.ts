@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { discountMerchant, installmentDates, installmentLabel, parseInstallmentMarker, refreshedDescription, sameMerchant, splitTotal, totalFor } from "./installments";
+import {
+  discountMerchant,
+  installmentDates,
+  installmentLabel,
+  parseInstallmentMarker,
+  refreshedDescription,
+  sameMerchant,
+  splitTotal,
+  totalFor,
+} from "./installments";
 
 const cal = (closingDay: number, dueDay: number) => ({ closingDay, dueDay });
 
@@ -16,8 +25,18 @@ describe("installments", () => {
   });
 
   it("puts one installment in each fatura", () => {
-    expect(installmentDates(cal(10, 17), "2026-03-05", 4)).toEqual(["2026-03-05", "2026-04-05", "2026-05-05", "2026-06-05"]);
-    expect(installmentDates(cal(31, 10), "2026-01-31", 4)).toEqual(["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"]);
+    expect(installmentDates(cal(10, 17), "2026-03-05", 4)).toEqual([
+      "2026-03-05",
+      "2026-04-05",
+      "2026-05-05",
+      "2026-06-05",
+    ]);
+    expect(installmentDates(cal(31, 10), "2026-01-31", 4)).toEqual([
+      "2026-01-31",
+      "2026-02-28",
+      "2026-03-31",
+      "2026-04-30",
+    ]);
     expect(installmentDates(cal(30, 10), "2026-03-31", 3)).toEqual(["2026-03-31", "2026-05-01", "2026-05-31"]);
   });
 

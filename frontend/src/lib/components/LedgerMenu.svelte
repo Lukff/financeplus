@@ -34,7 +34,9 @@
   const canSend = $derived(canSendFrom(syncState));
   const Icon = $derived(chip ? syncIcons[canSend ? "upload" : chip.icon] : undefined);
   const stateText = $derived(dot ? dot.label.charAt(0).toLowerCase() + dot.label.slice(1) : "");
-  const label = $derived(dot ? m.ledger_menu_aria_state({ name: ledger.name, state: stateText }) : m.ledger_menu_aria({ name: ledger.name }));
+  const label = $derived(
+    dot ? m.ledger_menu_aria_state({ name: ledger.name, state: stateText }) : m.ledger_menu_aria({ name: ledger.name }),
+  );
 
   function entries(): HTMLElement[] {
     return popup ? Array.from(popup.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
@@ -181,7 +183,14 @@
               <span class="note-hint">{canSend ? m.ledger_menu_unsent_text() : chip.hint()}</span>
             </div>
             {#if canSend}
-              <button type="button" role="menuitem" tabindex="-1" class="fp-btn fp-btn--primary fp-btn--sm send" data-testid="ledger-send-now" onclick={sendNow}>
+              <button
+                type="button"
+                role="menuitem"
+                tabindex="-1"
+                class="fp-btn fp-btn--primary fp-btn--sm send"
+                data-testid="ledger-send-now"
+                onclick={sendNow}
+              >
                 {m.ledger_menu_send_now()}
               </button>
             {/if}

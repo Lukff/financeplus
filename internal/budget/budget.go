@@ -41,8 +41,8 @@ var (
 	// ErrMonthInvalid: the month is not "YYYY-MM". Params: month.
 	ErrMonthInvalid = errs.New("budget_month_invalid")
 	// ErrNotFound: no budget with the id. Params: budget_id.
-	ErrNotFound        = errs.New("budget_not_found")
-	ErrNotDefault      = errs.New("budget_not_default")
+	ErrNotFound   = errs.New("budget_not_found")
+	ErrNotDefault = errs.New("budget_not_default")
 	// ErrExceptionExists: the tag already has an exception in that month. Params: tag_id, month.
 	ErrExceptionExists = errs.New("budget_exception_exists")
 )

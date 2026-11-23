@@ -44,7 +44,8 @@ export function registerPath(accountId: number, link: RegisterLink = {}): string
 export function registerLinkFromPath(path: string): RegisterLink {
   const params = new URLSearchParams(path.split("?")[1] ?? "");
   const link: RegisterLink = {};
-  const id = (value: string | null) => (value !== null && /^[0-9]+$/.test(value) && Number(value) > 0 ? Number(value) : undefined);
+  const id = (value: string | null) =>
+    value !== null && /^[0-9]+$/.test(value) && Number(value) > 0 ? Number(value) : undefined;
   if (params.get("sem-tags") === "1") link.untagged = true;
   else {
     const tagId = id(params.get("tag"));
@@ -119,7 +120,11 @@ const isReal = (a: AccountRef) => a.type === "asset" || a.type === "liability";
  * not fit Gastei/Recebi/Transferi (for example an opening balance against Equity).
  * The Expenses and Income roots stand in as account 0, like the form's defaults.
  */
-export function entryToForm(line: EntryLine, account: AccountRef, counterpart: AccountRef | undefined): EntryForm | null {
+export function entryToForm(
+  line: EntryLine,
+  account: AccountRef,
+  counterpart: AccountRef | undefined,
+): EntryForm | null {
   if (line.splitCount !== 2 || line.multiple || !counterpart || line.rawAmount === 0) return null;
   const debited = line.rawAmount > 0;
   const from = debited ? counterpart : account;
@@ -165,7 +170,10 @@ export async function fetchPages<T>(
   fetch: (page: number) => Promise<{ entries: T[] | null; total: number }>,
 ): Promise<{ pages: Map<number, T[]>; total: number }> {
   const results = await Promise.all(pages.map(fetch));
-  return { pages: new Map(pages.map((page, i) => [page, results[i].entries ?? []])), total: results.at(-1)?.total ?? 0 };
+  return {
+    pages: new Map(pages.map((page, i) => [page, results[i].entries ?? []])),
+    total: results.at(-1)?.total ?? 0,
+  };
 }
 
 /**

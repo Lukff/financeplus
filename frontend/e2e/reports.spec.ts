@@ -2,7 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger, openFilters } from "./helpers";
 
 async function openReports(page: Page) {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: [{ name: "Casa" }, { name: "Lazer" }] });
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    tags: [{ name: "Casa" }, { name: "Lazer" }],
+  });
   await goTo(page, "Relatórios");
   await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible();
 }
@@ -22,14 +25,23 @@ test("the shell has the four tabs; Caixa has its own controls instead of the sha
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
 
   // Filter labels share one line and controls share another.
-  const tops = await filters(page).locator(".fp-label").evaluateAll((els) =>
-    els.filter((el) => (el as HTMLElement).offsetParent && !el.closest(".fp-popover") && el.getAttribute("aria-hidden") !== "true").map((el) => Math.round(el.getBoundingClientRect().top)),
-  );
+  const tops = await filters(page)
+    .locator(".fp-label")
+    .evaluateAll((els) =>
+      els
+        .filter(
+          (el) =>
+            (el as HTMLElement).offsetParent && !el.closest(".fp-popover") && el.getAttribute("aria-hidden") !== "true",
+        )
+        .map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
   expect(tops.length).toBeGreaterThan(2);
   expect(new Set(tops).size).toBe(1);
-  const controls = await filters(page).locator(".fp-control, summary").evaluateAll((els) =>
-    els.filter((el) => !el.closest(".fp-popover")).map((el) => Math.round(el.getBoundingClientRect().top)),
-  );
+  const controls = await filters(page)
+    .locator(".fp-control, summary")
+    .evaluateAll((els) =>
+      els.filter((el) => !el.closest(".fp-popover")).map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
   expect(new Set(controls).size).toBe(1);
 
   await tab(page, "Caixa").click();
@@ -139,7 +151,9 @@ test("everything works from the keyboard", async ({ page }) => {
 
 // Clicking label text briefly moves focus outside before click completes; closing mid-press
 // triggers a renderer crash (STATUS_BREAKPOINT in Edge WebView2 / Target crashed in Chromium).
-test("pressing on the text of an account picks it, keeps the picker open and does not crash the page", async ({ page }) => {
+test("pressing on the text of an account picks it, keeps the picker open and does not crash the page", async ({
+  page,
+}) => {
   let crashed = false;
   page.on("crash", () => (crashed = true));
   await openReports(page);

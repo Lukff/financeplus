@@ -11,17 +11,28 @@ let lastTitle = "";
 
 async function titleBox(page: Page) {
   const read = () =>
-    page.locator("main h1").first().evaluate((el) => {
-      // Inner screens place a back link in the page head above the title, not inside h1.
-      const r = (el.closest("header") ?? el).getBoundingClientRect();
-      return { x: r.left, y: r.top };
-    }).catch(() => ({ x: 0, y: 0 }));
+    page
+      .locator("main h1")
+      .first()
+      .evaluate((el) => {
+        // Inner screens place a back link in the page head above the title, not inside h1.
+        const r = (el.closest("header") ?? el).getBoundingClientRect();
+        return { x: r.left, y: r.top };
+      })
+      .catch(() => ({ x: 0, y: 0 }));
   // The screen swaps on navigation: wait for a title that is attached and laid out.
   let box = { x: 0, y: 0 };
   await expect
     .poll(async () => {
       // Still the previous screen's title: the navigation has not swapped the screen yet.
-      if ((await page.locator("main h1").first().textContent().catch(() => "")) === lastTitle) return false;
+      if (
+        (await page
+          .locator("main h1")
+          .first()
+          .textContent()
+          .catch(() => "")) === lastTitle
+      )
+        return false;
       const a = await read();
       const b = await read();
       box = b;

@@ -1,10 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { defaultFilter, withCustomRange, withPeriod } from "./reportFilter";
-import { applySet, defaultSet, matchesSet, periodWillNotBeSaved, toSetInput, urlHasFilters, type SavedReportSet } from "./reportSets";
+import {
+  applySet,
+  defaultSet,
+  matchesSet,
+  periodWillNotBeSaved,
+  toSetInput,
+  urlHasFilters,
+  type SavedReportSet,
+} from "./reportSets";
 
 const today = "2026-10-28";
 const set = (over: Partial<SavedReportSet> = {}): SavedReportSet => ({
-  id: 1, tab: "gastos", name: "Mercado", period: "3-meses", tagIds: [2, 3], accountIds: [10], isDefault: false, ...over,
+  id: 1,
+  tab: "gastos",
+  name: "Mercado",
+  period: "3-meses",
+  tagIds: [2, 3],
+  accountIds: [10],
+  isDefault: false,
+  ...over,
 });
 
 describe("toSetInput", () => {
@@ -26,7 +41,12 @@ describe("applySet", () => {
   it("puts the set on the bar: period shortcut, tags, accounts, no 'Sem tags'", () => {
     const filter = { ...defaultFilter(today), tagIds: [9], includeUntagged: true };
     const next = applySet(filter, set(), today);
-    expect(next).toEqual({ ...withPeriod(defaultFilter(today), "3-meses", today), tagIds: [2, 3], accountIds: [10], includeUntagged: false });
+    expect(next).toEqual({
+      ...withPeriod(defaultFilter(today), "3-meses", today),
+      tagIds: [2, 3],
+      accountIds: [10],
+      includeUntagged: false,
+    });
   });
 
   it("leaves the period alone when the set stores none", () => {

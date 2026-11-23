@@ -14,7 +14,10 @@
   const TEXTS: Record<string, { name: () => string; tip: () => string }> = {
     ofx: { name: () => m.imp_source_ofx_name(), tip: () => m.imp_source_ofx_tip() },
     mercadopago: { name: () => m.imp_source_mercadopago_name(), tip: () => m.imp_source_mercadopago_tip() },
-    "mercadopago-card": { name: () => m.imp_source_mercadopago_card_name(), tip: () => m.imp_source_mercadopago_card_tip() },
+    "mercadopago-card": {
+      name: () => m.imp_source_mercadopago_card_name(),
+      tip: () => m.imp_source_mercadopago_card_tip(),
+    },
   };
 
   const kindText = (kind: string) => (kind === "credit_card" ? m.imp_kind_card() : m.imp_kind_bank());
@@ -33,7 +36,9 @@
             {/each}
           </span>
         </div>
-        <p class="kinds fp-muted">{m.imp_formats_kinds({ kinds: (source.accountKinds ?? []).map(kindText).join(", ") })}</p>
+        <p class="kinds fp-muted">
+          {m.imp_formats_kinds({ kinds: (source.accountKinds ?? []).map(kindText).join(", ") })}
+        </p>
         {#if text}<p class="tip">{text.tip()}</p>{/if}
       </li>
     {/each}

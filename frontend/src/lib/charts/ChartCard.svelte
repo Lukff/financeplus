@@ -27,7 +27,18 @@
     children: Snippet;
   }
 
-  let { title, period, table, legend = [], loading = false, empty = false, emptyTitle, emptyText, onselect, children }: Props = $props();
+  let {
+    title,
+    period,
+    table,
+    legend = [],
+    loading = false,
+    empty = false,
+    emptyTitle,
+    emptyText,
+    onselect,
+    children,
+  }: Props = $props();
 
   let showTable = $state(false);
   let expanded = $state(false);
@@ -39,10 +50,22 @@
   <CardHeader level={3} {title} {titleId} subtitle={period}>
     {#snippet aside()}
       {#if canToggle}
-        <Button variant="quiet" size="sm" icon={showTable ? ChartColumn : Table} aria-pressed={showTable} onclick={() => (showTable = !showTable)}>
+        <Button
+          variant="quiet"
+          size="sm"
+          icon={showTable ? ChartColumn : Table}
+          aria-pressed={showTable}
+          onclick={() => (showTable = !showTable)}
+        >
           {showTable ? m.chart_view_chart() : m.chart_view_table()}
         </Button>
-        <IconButton icon={Maximize2} size="sm" label={m.chart_expand()} data-testid="chart-expand" onclick={() => (expanded = true)} />
+        <IconButton
+          icon={Maximize2}
+          size="sm"
+          label={m.chart_expand()}
+          data-testid="chart-expand"
+          onclick={() => (expanded = true)}
+        />
       {/if}
     {/snippet}
   </CardHeader>
@@ -53,7 +76,12 @@
       <div class="skeleton" aria-hidden="true"></div>
     </div>
   {:else if empty}
-    <EmptyState icon={ChartColumn} tone="neutral" title={emptyTitle ?? m.chart_empty_title()} text={emptyText ?? m.chart_empty_text()} />
+    <EmptyState
+      icon={ChartColumn}
+      tone="neutral"
+      title={emptyTitle ?? m.chart_empty_title()}
+      text={emptyText ?? m.chart_empty_text()}
+    />
   {:else}
     {#if showTable}
       <ChartTable {table} label={title} {onselect} />
@@ -70,7 +98,7 @@
   {/if}
 </section>
 
-<Dialog bind:open={expanded} title={title} full>
+<Dialog bind:open={expanded} {title} full>
   <div class="expanded" data-testid="chart-expanded">
     {#if period}<span class="fp-card-label">{period}</span>{/if}
     {@render children()}

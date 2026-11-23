@@ -2,7 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./helpers";
 
 /** Casa > Mercado, Casa > Aluguel and the unrelated Lazer. */
-const TAGS = [{ name: "Casa" }, { name: "Mercado", parent: "Casa" }, { name: "Aluguel", parent: "Casa" }, { name: "Lazer" }];
+const TAGS = [
+  { name: "Casa" },
+  { name: "Mercado", parent: "Casa" },
+  { name: "Aluguel", parent: "Casa" },
+  { name: "Lazer" },
+];
 
 const search = (page: Page) => page.getByPlaceholder("Procurar…");
 const importRows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
@@ -34,7 +39,9 @@ test("import review: a subtag is created inside a tree from a line and selected 
   await expect(page.getByRole("region", { name: "Tags", exact: true }).getByText("Padaria")).toBeVisible();
 });
 
-test("a transaction in an account: the new subtag replaces the chosen tag of the tree after confirmation", async ({ page }) => {
+test("a transaction in an account: the new subtag replaces the chosen tag of the tree after confirmation", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: TAGS });
 
   await page.keyboard.press("g");
@@ -59,7 +66,9 @@ test("a transaction in an account: the new subtag replaces the chosen tag of the
   // Aluguel is in the same tree: nothing happens until the swap is confirmed, and the text says so.
   const confirm = page.getByTestId("tag-picker-confirm");
   await expect(confirm).toContainText("Criar “Casa > Mercado > Padaria”");
-  await expect(page.getByTestId("tag-picker-swap")).toContainText("Só cabe uma tag por árvore e você já escolheu “Casa > Aluguel”");
+  await expect(page.getByTestId("tag-picker-swap")).toContainText(
+    "Só cabe uma tag por árvore e você já escolheu “Casa > Aluguel”",
+  );
   await expect(dialog.locator(".fp-chip", { hasText: "Aluguel" })).toBeVisible();
   await expect(dialog.locator(".fp-chip", { hasText: "Padaria" })).toHaveCount(0);
 
@@ -93,7 +102,9 @@ test("a typed path creates the missing names, a parent that exists is reused", a
   await expect(one).toContainText("dentro de Casa");
   await expect(page.getByRole("option", { name: /^Criar dentro de uma tag/ })).toHaveCount(0);
   await one.click();
-  await expect(page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Pets" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Pets" }),
+  ).toBeVisible();
 
   // Missing segments are created too, and the line says how many.
   await search(page).fill("Estudos > Cursos");
@@ -115,7 +126,9 @@ test("a top-level tag is still created from the same field", async ({ page }) =>
   await page.getByRole("button", { name: "Tags", exact: true }).click();
   await search(page).fill("Passeios");
   await page.getByRole("option", { name: "Criar “Passeios”" }).click();
-  await expect(page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Passeios" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Passeios" }),
+  ).toBeVisible();
 
   // The name of an existing top-level tag is not offered again, but it can still be a subtag elsewhere.
   await search(page).fill("lazer");
@@ -134,7 +147,9 @@ test("keyboard only: type, choose the parent, confirm the swap and go back with 
   await page.keyboard.press("Enter");
   await search(page).fill("Aluguel");
   await page.keyboard.press("Enter"); // picks the existing tag
-  await expect(page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Aluguel" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Aluguel" }),
+  ).toBeVisible();
 
   await search(page).fill("Hortifruti");
   await page.keyboard.press("ArrowDown"); // from the top-level line to the "inside" line

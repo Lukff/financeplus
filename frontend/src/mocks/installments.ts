@@ -1,5 +1,12 @@
 import { closing as cardClosing, period as cardPeriod, statementOf } from "../lib/cards";
-import { installmentDates, installmentDescription, MAX_INSTALLMENTS, MIN_INSTALLMENTS, refreshedDescription, splitTotal } from "../lib/installments";
+import {
+  installmentDates,
+  installmentDescription,
+  MAX_INSTALLMENTS,
+  MIN_INSTALLMENTS,
+  refreshedDescription,
+  splitTotal,
+} from "../lib/installments";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
 
 interface Plan {
@@ -55,7 +62,8 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     if (!list) plans.set(id, (list = []));
     return list;
   }
-  const findPlan = (id: number) => planList().find((p) => p.id === id) ?? fail("installment_plan_not_found", { plan_id: id });
+  const findPlan = (id: number) =>
+    planList().find((p) => p.id === id) ?? fail("installment_plan_not_found", { plan_id: id });
 
   const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 
@@ -88,8 +96,7 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     return acc.id;
   }
 
-  const planTxs = (planId: number): MockTx[] =>
-    [...d.posted(), ...d.forecasts()].filter((t) => t.planId === planId);
+  const planTxs = (planId: number): MockTx[] => [...d.posted(), ...d.forecasts()].filter((t) => t.planId === planId);
   const installments = (planId: number) => planTxs(planId).filter((t) => (t.planNo ?? 0) > 0);
 
   function cardSplit(t: MockTx, cardId: number): MockSplit {
@@ -99,13 +106,20 @@ export function createInstallmentBackend(d: InstallmentDeps) {
 
   /** After a renumbering or a resize: generated descriptions follow the plan's numbers (Go: refreshInstallmentDescriptions). */
   function refreshDescriptions(plan: Plan) {
-    for (const t of installments(plan.id)) t.description = refreshedDescription(t.description, plan.description, t.planNo!, plan.count);
+    for (const t of installments(plan.id))
+      t.description = refreshedDescription(t.description, plan.description, t.planNo!, plan.count);
   }
 
   function build(plan: Plan, no: number, date: string, amount: number, expense: number, forecast: boolean): MockTx {
     const tx: MockTx = {
-      id: d.newTxId(), date, time: "", description: installmentDescription(plan.description, no, plan.count), notes: "",
-      payeeId: plan.payeeId, planId: plan.id, planNo: no,
+      id: d.newTxId(),
+      date,
+      time: "",
+      description: installmentDescription(plan.description, no, plan.count),
+      notes: "",
+      payeeId: plan.payeeId,
+      planId: plan.id,
+      planNo: no,
       splits: [d.mkSplit(expense, amount, plan.tagIds), d.mkSplit(plan.cardId, -amount)],
     };
     if (forecast) {
@@ -138,8 +152,13 @@ export function createInstallmentBackend(d: InstallmentDeps) {
   function itemView(t: MockTx, plan: Plan, cal: ReturnType<typeof calendar> | null) {
     const cardRaw = cardSplit(t, plan.cardId).raw;
     return {
-      transactionId: t.id, no: t.planNo ?? 0, date: t.date, month: cal ? statementOf(cal, t.date) : "",
-      description: t.description, forecast: !!t.forecast, amount: (t.planNo ?? 0) > 0 ? -cardRaw : cardRaw,
+      transactionId: t.id,
+      no: t.planNo ?? 0,
+      date: t.date,
+      month: cal ? statementOf(cal, t.date) : "",
+      description: t.description,
+      forecast: !!t.forecast,
+      amount: (t.planNo ?? 0) > 0 ? -cardRaw : cardRaw,
     };
   }
 
@@ -161,13 +180,22 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
       .map((t) => itemView(t, plan, cal));
     return {
-      id: plan.id, cardId: plan.cardId, cardName: cardAcc?.name ?? "", purchaseDate: plan.purchaseDate, count: plan.count,
-      total: plan.total, description: plan.description, ended: plan.ended, tagIds: [...plan.tagIds], payeeId: plan.payeeId,
+      id: plan.id,
+      cardId: plan.cardId,
+      cardName: cardAcc?.name ?? "",
+      purchaseDate: plan.purchaseDate,
+      count: plan.count,
+      total: plan.total,
+      description: plan.description,
+      ended: plan.ended,
+      tagIds: [...plan.tagIds],
+      payeeId: plan.payeeId,
       payeeName: plan.payeeId ? d.payeeName(plan.payeeId) : "",
       paid: items.filter((i) => !i.forecast).reduce((s, i) => s + i.amount, 0),
       left: items.filter((i) => i.forecast).reduce((s, i) => s + i.amount, 0),
       discountTotal: discounts.reduce((s, i) => s + i.amount, 0),
-      installments: items, discounts,
+      installments: items,
+      discounts,
     };
   }
 
@@ -185,12 +213,19 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     const amounts = splitTotal(input.total, input.count);
     const today = d.today();
     return dates.map((date, i) => ({
-      no: i + 1, date, month: statementOf(cal, date), amount: amounts[i], forecast: date > today,
+      no: i + 1,
+      date,
+      month: statementOf(cal, date),
+      amount: amounts[i],
+      forecast: date > today,
     }));
   }
 
   /** Groups posted card purchases into a plan; onlyAfter makes the remaining ones start after the last given. */
-  function group(input: { transactionIds: number[]; count: number; total: number; createRemaining: boolean }, onlyAfter: boolean): number {
+  function group(
+    input: { transactionIds: number[]; count: number; total: number; createRemaining: boolean },
+    onlyAfter: boolean,
+  ): number {
     const list = d.accounts();
     const type = (id: number) => list.find((a) => a.id === id);
     let cardId = 0;
@@ -204,11 +239,14 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       if (cardId && cardId !== c.accountId) fail("installment_plan_invalid_selection", { transaction_id: id });
       cardId = c.accountId;
       expense = e.accountId;
-      const m = /^(.*?)(?:\s*-\s*|\s+)(?:parcela|parc\.?)\s*(\d{1,2})\s*(?:\/|\s+de\s+)\s*(\d{1,2})\s*$/i.exec(t.description);
+      const m = /^(.*?)(?:\s*-\s*|\s+)(?:parcela|parc\.?)\s*(\d{1,2})\s*(?:\/|\s+de\s+)\s*(\d{1,2})\s*$/i.exec(
+        t.description,
+      );
       return { t, amount: -c.raw, marker: m ? { base: m[1].trim(), no: Number(m[2]), count: Number(m[3]) } : null };
     });
     picked.sort((a, b) => a.t.date.localeCompare(b.t.date) || a.t.id - b.t.id);
-    const marked = picked.every((p) => p.marker && p.marker.count === picked[0].marker?.count) &&
+    const marked =
+      picked.every((p) => p.marker && p.marker.count === picked[0].marker?.count) &&
       new Set(picked.map((p) => p.marker?.no)).size === picked.length;
     const numbers = marked ? picked.map((p) => p.marker!.no) : picked.map((_, i) => i + 1);
     const count = input.count || (marked ? picked[0].marker!.count : picked.length);
@@ -220,9 +258,15 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     if (total < sum) fail("installment_amount_invalid", { total });
     const first = picked[0];
     const plan: Plan = {
-      id: planSeq++, cardId, purchaseDate: first.t.date, count, total,
+      id: planSeq++,
+      cardId,
+      purchaseDate: first.t.date,
+      count,
+      total,
       description: first.marker ? first.marker.base || first.t.description : first.t.description,
-      payeeId: first.t.payeeId, ended: false, tagIds: [...(first.t.splits.find((s) => s.accountId === expense)?.tagIds ?? [])],
+      payeeId: first.t.payeeId,
+      ended: false,
+      tagIds: [...(first.t.splits.find((s) => s.accountId === expense)?.tagIds ?? [])],
     };
     planList().push(plan);
     picked.forEach((p, i) => {
@@ -242,7 +286,9 @@ export function createInstallmentBackend(d: InstallmentDeps) {
         const lastDay = new Date(Date.UTC(shift.getUTCFullYear(), shift.getUTCMonth() + 1, 0)).getUTCDate();
         const base = `${shift.getUTCFullYear()}-${String(shift.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
         const dates = installmentDates(calendar(cardId), base, count);
-        splitTotal(remaining, open.length).forEach((amount, i) => build(plan, open[i], dates[open[i] - 1], amount, expense, true));
+        splitTotal(remaining, open.length).forEach((amount, i) =>
+          build(plan, open[i], dates[open[i] - 1], amount, expense, true),
+        );
       }
     }
     refreshDescriptions(plan);
@@ -260,8 +306,15 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       const tagIds = d.checkTags(input.tagIds ?? []);
       const payeeId = d.resolvePayee(input) ?? 0;
       const plan: Plan = {
-        id: planSeq++, cardId: input.cardId, purchaseDate: input.purchaseDate, count: input.count, total: input.total,
-        description, payeeId, ended: false, tagIds,
+        id: planSeq++,
+        cardId: input.cardId,
+        purchaseDate: input.purchaseDate,
+        count: input.count,
+        total: input.total,
+        description,
+        payeeId,
+        ended: false,
+        tagIds,
       };
       planList().push(plan);
       for (const r of planned) build(plan, r.no, r.date, r.amount, expense, r.forecast);
@@ -271,7 +324,9 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     Plan: (planId: number) => ok(planView(findPlan(planId))),
 
     PlanOf: (txId: number) => {
-      const t = [...d.posted(), ...d.forecasts()].find((x) => x.id === txId) ?? fail("transaction_not_found", { transaction_id: txId });
+      const t =
+        [...d.posted(), ...d.forecasts()].find((x) => x.id === txId) ??
+        fail("transaction_not_found", { transaction_id: txId });
       const ref = refOf(t);
       return ok({ planId: ref.installmentPlanId, no: ref.installmentNo, count: ref.installmentCount });
     },
@@ -285,11 +340,13 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       const seen = new Set<number>();
       for (const n of input.numbers) {
         const t = byNo.get(n);
-        if (!t || !t.forecast || seen.has(n)) fail("installment_plan_invalid_selection", { plan_id: plan.id, number: n });
+        if (!t || !t.forecast || seen.has(n))
+          fail("installment_plan_invalid_selection", { plan_id: plan.id, number: n });
         seen.add(n);
         sum += amountOf(t, plan.cardId);
       }
-      if (input.discount < 0 || input.discount > sum) fail("installment_discount_invalid", { discount: input.discount, anticipated: sum });
+      if (input.discount < 0 || input.discount > sum)
+        fail("installment_discount_invalid", { discount: input.discount, anticipated: sum });
       for (const n of input.numbers) {
         const t = byNo.get(n)!;
         remove(t);
@@ -301,8 +358,14 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       if (input.discount === 0) return ok(0);
       const expense = expenseOf(plan.id, plan.cardId);
       const tx: MockTx = {
-        id: d.newTxId(), date: input.date, time: "", description: `Desconto Antecipação ${plan.description}`, notes: "",
-        payeeId: plan.payeeId, planId: plan.id, planNo: 0,
+        id: d.newTxId(),
+        date: input.date,
+        time: "",
+        description: `Desconto Antecipação ${plan.description}`,
+        notes: "",
+        payeeId: plan.payeeId,
+        planId: plan.id,
+        planNo: 0,
         splits: [d.mkSplit(plan.cardId, input.discount), d.mkSplit(expense, -input.discount, plan.tagIds)],
       };
       d.apply(tx, 1);
@@ -341,15 +404,28 @@ export function createInstallmentBackend(d: InstallmentDeps) {
       plan.total = total;
       plan.ended = false;
       const dates = installmentDates(calendar(plan.cardId), plan.purchaseDate, count);
-      if (open.length) splitTotal(remaining, open.length).forEach((amount, i) => build(plan, open[i], dates[open[i] - 1], amount, expense, true));
+      if (open.length)
+        splitTotal(remaining, open.length).forEach((amount, i) =>
+          build(plan, open[i], dates[open[i] - 1], amount, expense, true),
+        );
       refreshDescriptions(plan);
       return ok(undefined);
     },
 
-    Edit: (input: { planId: number; number: number; scope: string; amount: number | null; tagIds: number[] | null; payeeId?: number | null; payeeName?: string }) => {
+    Edit: (input: {
+      planId: number;
+      number: number;
+      scope: string;
+      amount: number | null;
+      tagIds: number[] | null;
+      payeeId?: number | null;
+      payeeName?: string;
+    }) => {
       const plan = findPlan(input.planId);
       const items = installments(plan.id);
-      const chosen = items.filter((t) => t.planNo === input.number || (input.scope === "following" && t.planNo! >= input.number && t.forecast));
+      const chosen = items.filter(
+        (t) => t.planNo === input.number || (input.scope === "following" && t.planNo! >= input.number && t.forecast),
+      );
       if (input.amount !== null && input.amount <= 0) fail("installment_amount_invalid", { amount: input.amount });
       const tagIds = input.tagIds === null ? null : d.checkTags(input.tagIds);
       const payeeId = d.resolvePayee(input);
@@ -374,12 +450,15 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     },
 
     Group: (input: { transactionIds: number[]; count: number; total: number; createRemaining: boolean }) => {
-      if (input.transactionIds.length < 2) fail("installment_plan_invalid_selection", { selected: input.transactionIds.length });
+      if (input.transactionIds.length < 2)
+        fail("installment_plan_invalid_selection", { selected: input.transactionIds.length });
       return ok(group(input, false));
     },
 
     Detach: (txId: number) => {
-      const t = [...d.posted(), ...d.forecasts()].find((x) => x.id === txId) ?? fail("transaction_not_found", { transaction_id: txId });
+      const t =
+        [...d.posted(), ...d.forecasts()].find((x) => x.id === txId) ??
+        fail("transaction_not_found", { transaction_id: txId });
       if (!t.planId) fail("installment_plan_invalid_selection", { transaction_id: txId });
       const plan = findPlan(t.planId);
       t.planId = undefined;
@@ -411,19 +490,38 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     return planList()
       .filter((p) => p.cardId === cardId && !p.ended)
       .map((p) => ({
-        id: p.id, description: p.description, payeeName: p.payeeId ? d.payeeName(p.payeeId) : "", count: p.count,
-        billedOn: installments(p.id).filter((t) => !t.forecast).map((t) => t.date),
+        id: p.id,
+        description: p.description,
+        payeeName: p.payeeId ? d.payeeName(p.payeeId) : "",
+        count: p.count,
+        billedOn: installments(p.id)
+          .filter((t) => !t.forecast)
+          .map((t) => t.date),
       }));
   }
 
   /** A discount an import recorded: a credit on the card against the plan's Expenses account. */
-  function postDiscount(batchId: number, planId: number, line: { date: string; time: string; amount: number; description: string }) {
+  function postDiscount(
+    batchId: number,
+    planId: number,
+    line: { date: string; time: string; amount: number; description: string },
+  ) {
     const plan = findPlan(planId);
     if (line.amount <= 0) fail("installment_plan_invalid_selection", { plan_id: planId });
     const tx: MockTx = {
-      id: d.newTxId(), date: line.date, time: line.time, description: line.description, notes: "",
-      payeeId: plan.payeeId, planId: plan.id, planNo: 0, importBatchId: batchId,
-      splits: [d.mkSplit(plan.cardId, line.amount), d.mkSplit(expenseOf(plan.id, plan.cardId), -line.amount, plan.tagIds)],
+      id: d.newTxId(),
+      date: line.date,
+      time: line.time,
+      description: line.description,
+      notes: "",
+      payeeId: plan.payeeId,
+      planId: plan.id,
+      planNo: 0,
+      importBatchId: batchId,
+      splits: [
+        d.mkSplit(plan.cardId, line.amount),
+        d.mkSplit(expenseOf(plan.id, plan.cardId), -line.amount, plan.tagIds),
+      ],
     };
     d.apply(tx, 1);
     d.posted().push(tx);
@@ -441,9 +539,22 @@ export function createInstallmentBackend(d: InstallmentDeps) {
     if (!removable(planId, new Set())) return false;
     planTxs(planId).forEach(remove);
     const list = planList();
-    list.splice(list.findIndex((p) => p.id === planId), 1);
+    list.splice(
+      list.findIndex((p) => p.id === planId),
+      1,
+    );
     return true;
   }
 
-  return { InstallmentService, refOf, cardClosing, cardPeriod, startFromLine, cardPlans, postDiscount, removable, dropIfOnlyForecasts };
+  return {
+    InstallmentService,
+    refOf,
+    cardClosing,
+    cardPeriod,
+    startFromLine,
+    cardPlans,
+    postDiscount,
+    removable,
+    dropIfOnlyForecasts,
+  };
 }

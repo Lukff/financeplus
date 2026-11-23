@@ -24,7 +24,8 @@ function legacyEntries(ledgerId: string): { key: string; storageKey: string; val
     add(PREF_LAST_ACCOUNTS, legacyLastAccountsKey(ledgerId));
     for (let i = 0; i < localStorage.length; i++) {
       const storageKey = localStorage.key(i);
-      if (storageKey?.startsWith(LEGACY_PAY_FROM)) add(PREF_PAY_FROM + storageKey.slice(LEGACY_PAY_FROM.length), storageKey);
+      if (storageKey?.startsWith(LEGACY_PAY_FROM))
+        add(PREF_PAY_FROM + storageKey.slice(LEGACY_PAY_FROM.length), storageKey);
     }
   } catch {
     // No storage: nothing to migrate.
@@ -50,7 +51,7 @@ class PreferencesState {
   /** Reads the open ledger's preferences, then copies this machine's older values it lacks. */
   async load(ledgerId: string) {
     const generation = ++this.#generation;
-    let stored: Record<string, string> = {};
+    let stored: Record<string, string>;
     try {
       stored = ((await PreferenceService.All()) ?? {}) as Record<string, string>;
     } catch {

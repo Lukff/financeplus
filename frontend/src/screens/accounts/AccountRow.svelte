@@ -32,9 +32,7 @@
 
   const Icon = $derived(accountIcon(account));
   const items = $derived<MenuItem[]>(
-    canAdjustOpening(account)
-      ? [{ label: m.opening_adjust(), icon: Scale, onselect: () => onadjust(account) }]
-      : [],
+    canAdjustOpening(account) ? [{ label: m.opening_adjust(), icon: Scale, onselect: () => onadjust(account) }] : [],
   );
 </script>
 
@@ -47,7 +45,9 @@
           type="button"
           class="name group toggle"
           aria-expanded={!collapsed}
-          aria-label={collapsed ? m.accounts_group_open({ name: displayName(account) }) : m.accounts_group_close({ name: displayName(account) })}
+          aria-label={collapsed
+            ? m.accounts_group_open({ name: displayName(account) })
+            : m.accounts_group_close({ name: displayName(account) })}
           onclick={() => ontoggle(account)}
         >
           <ChevronRight class={["fp-ico", "fp-ico--sm", "chev", !collapsed && "chev--open"]} aria-hidden="true" />
@@ -56,7 +56,13 @@
       {:else if account.placeholder}
         <span class="name group">{displayName(account)}</span>
       {:else}
-        <TextLink tone="name" truncate class="name" href={`#${registerPath(account.id)}`} aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</TextLink>
+        <TextLink
+          tone="name"
+          truncate
+          class="name"
+          href={`#${registerPath(account.id)}`}
+          aria-label={m.accounts_open_register({ name: account.name })}>{displayName(account)}</TextLink
+        >
       {/if}
     </span>
   {/snippet}
@@ -69,8 +75,8 @@
         class="queue"
         href={`#${reviewPath({ accountId: account.id })}`}
         aria-label={m.accounts_to_review_aria({ count: String(queue), name: account.name })}
-        data-testid="account-queue-{account.id}"
-      >{m.accounts_to_review({ count: String(queue) })}</Badge>
+        data-testid="account-queue-{account.id}">{m.accounts_to_review({ count: String(queue) })}</Badge
+      >
     {/if}
   {/snippet}
   {#snippet end()}
@@ -78,7 +84,12 @@
     <Amount class="amount" value={account.placeholder ? account.total : account.balance} muted={account.placeholder} />
     <RowActions label={m.row_menu_aria({ name: account.name })} {items}>
       {#snippet primary()}
-        <IconButton icon={Pencil} size="sm" label={m.accounts_edit_aria({ name: account.name })} onclick={() => onedit(account)} />
+        <IconButton
+          icon={Pencil}
+          size="sm"
+          label={m.accounts_edit_aria({ name: account.name })}
+          onclick={() => onedit(account)}
+        />
       {/snippet}
     </RowActions>
   {/snippet}

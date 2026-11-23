@@ -61,7 +61,8 @@
 
   let dialog = $state<HTMLElement>();
 
-  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+  const FOCUSABLE =
+    'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
   // Focus moves into the dialog on open and returns to whoever opened it on close.
   $effect(() => {
@@ -81,7 +82,12 @@
   $effect(() => {
     if (!open) return;
     const onWindowKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && dismissible && !event.defaultPrevented && document.activeElement === document.body) {
+      if (
+        event.key === "Escape" &&
+        dismissible &&
+        !event.defaultPrevented &&
+        document.activeElement === document.body
+      ) {
         event.preventDefault();
         cancel();
       }
@@ -161,21 +167,21 @@
       {@render children?.()}
       <!-- A dialog that only shows something has no footer: × and Esc close it, and "Cancelar" would cancel nothing. -->
       {#if !hideActions && (confirmLabel || footerNote)}
-      <div class="fp-dialog-actions">
-        {#if footerNote}<div class="footer-note">{@render footerNote()}</div>{/if}
-        {#if dismissible}
-          <Button variant="quiet" onclick={cancel}>
-            {cancelLabel ?? m.action_cancel()}
-          </Button>
-        {/if}
-        {#if confirmLabel}
-          <Button
-            variant={tone === "danger" ? "danger" : "primary"}
-            disabled={confirmDisabled || busy}
-            onclick={confirm}>{confirmLabel}</Button
-          >
-        {/if}
-      </div>
+        <div class="fp-dialog-actions">
+          {#if footerNote}<div class="footer-note">{@render footerNote()}</div>{/if}
+          {#if dismissible}
+            <Button variant="quiet" onclick={cancel}>
+              {cancelLabel ?? m.action_cancel()}
+            </Button>
+          {/if}
+          {#if confirmLabel}
+            <Button
+              variant={tone === "danger" ? "danger" : "primary"}
+              disabled={confirmDisabled || busy}
+              onclick={confirm}>{confirmLabel}</Button
+            >
+          {/if}
+        </div>
       {/if}
     </div>
   </div>

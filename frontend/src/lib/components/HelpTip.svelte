@@ -12,7 +12,14 @@
   let { title, text }: Props = $props();
 </script>
 
-<Popover label={m.help_tip_label({ title })} triggerLabel={m.help_tip_label({ title })} triggerClass="fp-iconbtn fp-iconbtn--sm" role="note" width="320px" testid="help-tip">
+<Popover
+  label={m.help_tip_label({ title })}
+  triggerLabel={m.help_tip_label({ title })}
+  triggerClass="fp-iconbtn fp-iconbtn--sm"
+  role="note"
+  width="320px"
+  testid="help-tip"
+>
   {#snippet trigger()}<CircleHelp class="fp-ico" aria-hidden="true" />{/snippet}
   <p class="text">{text}</p>
 </Popover>

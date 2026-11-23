@@ -32,8 +32,8 @@ var (
 	ErrNameTooLong          = errs.New("ledger_name_too_long")
 	ErrNameTaken            = errs.New("ledger_name_taken")
 	ErrConfirmationMismatch = errs.New("confirmation_mismatch")
-	ErrInUse        = errs.New("ledger_in_use")
-	ErrNoLedgerOpen = errs.New("no_ledger_open")
+	ErrInUse                = errs.New("ledger_in_use")
+	ErrNoLedgerOpen         = errs.New("no_ledger_open")
 	// ErrFileMissing: the ledger's database file is missing.
 	ErrFileMissing = errs.New("ledger_file_missing")
 )

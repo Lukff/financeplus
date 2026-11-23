@@ -8,7 +8,6 @@
   import Switch from "$lib/components/Switch.svelte";
   import DateInput from "$lib/components/DateInput.svelte";
   import { tick, untrack } from "svelte";
-  import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import Download from "@lucide/svelte/icons/download";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -23,7 +22,15 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Search from "@lucide/svelte/icons/search";
   import Trash2 from "@lucide/svelte/icons/trash-2";
-  import { AccountService, BatchService, InstallmentService, PayeeService, ReconcileService, RegisterService, ScheduleService, TransactionService } from "$bindings";
+  import {
+    AccountService,
+    BatchService,
+    PayeeService,
+    ReconcileService,
+    RegisterService,
+    ScheduleService,
+    TransactionService,
+  } from "$bindings";
   import type { RegisterEntry, RegisterQuery, TagNode, UpcomingEntry } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { statementsPath } from "$lib/cards";
@@ -40,7 +47,17 @@
   import { importPath } from "$lib/importing";
   import { entryToForm, fetchPages, mergeReload, pagesFor, visibleRange, type AccountRef } from "$lib/register";
   import { amountToneClass, amountView, balanceKind } from "$lib/liability";
-  import { allSelected, clampIndex, clickSelection, emptySelection, modsOf, selectAll, sumKnown, toggled, type SelectionState } from "$lib/selection";
+  import {
+    allSelected,
+    clampIndex,
+    clickSelection,
+    emptySelection,
+    modsOf,
+    selectAll,
+    sumKnown,
+    toggled,
+    type SelectionState,
+  } from "$lib/selection";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -86,7 +103,18 @@
     initialTransactionId?: number;
   }
 
-  let { accountId, initialTagId, initialUntagged = false, initialPayeeId, initialBatchId, initialPlanId, initialScheduleId, initialFrom, initialTo, initialTransactionId }: Props = $props();
+  let {
+    accountId,
+    initialTagId,
+    initialUntagged = false,
+    initialPayeeId,
+    initialBatchId,
+    initialPlanId,
+    initialScheduleId,
+    initialFrom,
+    initialTo,
+    initialTransactionId,
+  }: Props = $props();
   let pendingFocus = untrack(() => initialTransactionId ?? 0);
 
   const ROW = 32; // px; every row has the same height, which is what makes windowing cheap
@@ -103,7 +131,9 @@
   /** "" for all, or none | cleared | reconciled. */
   let reconcileFilter = $state<string | number>("");
   /** Only an existing payee filters; a link carries just the id, so the name is looked up below. */
-  let payeeFilter = $state.raw<PayeeSelection>(untrack(() => (initialPayeeId ? { id: initialPayeeId, name: "" } : null)));
+  let payeeFilter = $state.raw<PayeeSelection>(
+    untrack(() => (initialPayeeId ? { id: initialPayeeId, name: "" } : null)),
+  );
 
   let batchFilter = $state<number | null>(untrack(() => initialBatchId ?? null));
   let planFilter = $state<number | null>(untrack(() => initialPlanId ?? null));
@@ -113,7 +143,10 @@
     const id = scheduleFilter;
     if (id === null) return;
     let live = true;
-    ScheduleService.List().then((l) => live && (scheduleFilterName = (l ?? []).find((s) => s.id === id)?.name ?? ""), logFailure);
+    ScheduleService.List().then(
+      (l) => live && (scheduleFilterName = (l ?? []).find((s) => s.id === id)?.name ?? ""),
+      logFailure,
+    );
     return () => void (live = false);
   });
   let upcoming = $state<UpcomingEntry[]>([]);
@@ -151,10 +184,35 @@
   });
 
   const filtered = $derived(
-    !!dateFrom || !!dateTo || !!debouncedText || amountMin !== null || amountMax !== null || tagIds.length > 0 || onlyUntagged || !!payeeFilter || reconcileFilter !== "" || batchFilter !== null || planFilter !== null || scheduleFilter !== null,
+    !!dateFrom ||
+      !!dateTo ||
+      !!debouncedText ||
+      amountMin !== null ||
+      amountMax !== null ||
+      tagIds.length > 0 ||
+      onlyUntagged ||
+      !!payeeFilter ||
+      reconcileFilter !== "" ||
+      batchFilter !== null ||
+      planFilter !== null ||
+      scheduleFilter !== null,
   );
   const filterKey = $derived(
-    JSON.stringify([accountId, dateFrom, dateTo, debouncedText, amountMin, amountMax, tagIds, onlyUntagged, payeeFilter?.id ?? 0, reconcileFilter, batchFilter, planFilter, scheduleFilter]),
+    JSON.stringify([
+      accountId,
+      dateFrom,
+      dateTo,
+      debouncedText,
+      amountMin,
+      amountMax,
+      tagIds,
+      onlyUntagged,
+      payeeFilter?.id ?? 0,
+      reconcileFilter,
+      batchFilter,
+      planFilter,
+      scheduleFilter,
+    ]),
   );
 
   let pages = $state.raw(new Map<number, RegisterEntry[]>());
@@ -229,7 +287,9 @@
     } else {
       const wanted = pagesFor(range.start, range.end, PAGE);
       try {
-        const fresh = await fetchPages(wanted.length ? wanted : [0], (p) => RegisterService.List(queryFor(PAGE, p * PAGE)));
+        const fresh = await fetchPages(wanted.length ? wanted : [0], (p) =>
+          RegisterService.List(queryFor(PAGE, p * PAGE)),
+        );
         if (gen !== generation) return false;
         const merged = mergeReload(pages, fresh.pages, loadedSince, pagesFor(range.start, range.end, PAGE));
         [pages, total, loadError] = [merged.pages, fresh.total, ""];
@@ -242,7 +302,8 @@
     return gen === generation;
   }
 
-  let lastKey = "", lastSaved = -1;
+  let lastKey = "",
+    lastSaved = -1;
 
   // Reload on any filter change (back to the top) and after an entry was saved (keep the place).
   $effect(() => {
@@ -256,7 +317,10 @@
       accountState.refresh().catch(logFailure);
       const forAccount = accountId;
       RegisterService.Upcoming(forAccount)
-        .then((rows) => rows ?? [], () => [])
+        .then(
+          (rows) => rows ?? [],
+          () => [],
+        )
         .then((rows) => forAccount === accountId && (upcoming = rows));
       if (keyChanged) selection = emptySelection;
       reload(keyChanged).then((current) => {
@@ -349,7 +413,11 @@
     }
   }
 
-  async function pick(index: number, entry: RegisterEntry, event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">) {
+  async function pick(
+    index: number,
+    entry: RegisterEntry,
+    event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">,
+  ) {
     const mods = modsOf(event);
     let ordered: number[] | null = null;
     if (mods.shift && selection.anchor !== null) {
@@ -401,7 +469,14 @@
     const target = event.target instanceof HTMLElement ? event.target : null;
     const row = target?.closest<HTMLElement>("[data-index]") ?? null;
     // Inside a field or button of a row only Esc applies; the rest keeps its own meaning.
-    if (target && target !== row && target !== scroller && ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) && event.key !== "Escape") return;
+    if (
+      target &&
+      target !== row &&
+      target !== scroller &&
+      ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) &&
+      event.key !== "Escape"
+    )
+      return;
     const mod = event.ctrlKey || event.metaKey;
     if (event.key === "Escape" && selectedCount > 0) {
       event.preventDefault();
@@ -436,7 +511,10 @@
       if (event.shiftKey && entry) {
         try {
           const all = (await loadEverything()).ids;
-          const base = selection.anchor === null ? clickSelection(selection, index, entry.transactionId, { shift: false, toggle: false }, null) : selection;
+          const base =
+            selection.anchor === null
+              ? clickSelection(selection, index, entry.transactionId, { shift: false, toggle: false }, null)
+              : selection;
           selection = clickSelection(base, next, all[next], { shift: true, toggle: false }, all);
         } catch (error) {
           toasts.push({ title: errorMessage(error), tone: "error" });
@@ -485,7 +563,8 @@
   }
 
   /** What the reader sees for a line: a liability (card, loan) is shown from the debt's side. */
-  const viewOf = (entry: RegisterEntry) => amountView(entry.amount, account, entry.multiple ? undefined : refOf(entry.counterpartId));
+  const viewOf = (entry: RegisterEntry) =>
+    amountView(entry.amount, account, entry.multiple ? undefined : refOf(entry.counterpartId));
   const owes = $derived(balanceKind(account) === "owe");
 
   const label = (entry: RegisterEntry) => entry.description || m.register_untitled();
@@ -582,7 +661,8 @@
     const next = new Map(pages);
     for (const [key, rows] of next) {
       const at = rows.findIndex((e) => e.transactionId === entry.transactionId);
-      if (at >= 0) next.set(key, rows.with(at, { ...rows[at], reconcileState: cleared ? "cleared" : "none", reconcileDate: "" }));
+      if (at >= 0)
+        next.set(key, rows.with(at, { ...rows[at], reconcileState: cleared ? "cleared" : "none", reconcileDate: "" }));
     }
     pages = next;
     return true;
@@ -604,14 +684,39 @@
 
   const pills = $derived.by(() => {
     const out: FilterPill[] = [];
-    if (amountMin !== null) out.push({ key: "min", label: `${m.register_filter_min()}: ${formatBRL(amountMin)}`, onremove: () => (amountMin = null) });
-    if (amountMax !== null) out.push({ key: "max", label: `${m.register_filter_max()}: ${formatBRL(amountMax)}`, onremove: () => (amountMax = null) });
-    if (tagIds.length) out.push({ key: "tags", label: `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`, onremove: () => (tagIds = []) });
-    if (onlyUntagged) out.push({ key: "untagged", label: m.register_filter_untagged(), onremove: () => (onlyUntagged = false) });
-    if (payeeFilter) out.push({ key: "payee", label: `${m.register_filter_payee()}: ${payeeFilter.name}`, onremove: () => (payeeFilter = null) });
+    if (amountMin !== null)
+      out.push({
+        key: "min",
+        label: `${m.register_filter_min()}: ${formatBRL(amountMin)}`,
+        onremove: () => (amountMin = null),
+      });
+    if (amountMax !== null)
+      out.push({
+        key: "max",
+        label: `${m.register_filter_max()}: ${formatBRL(amountMax)}`,
+        onremove: () => (amountMax = null),
+      });
+    if (tagIds.length)
+      out.push({
+        key: "tags",
+        label: `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`,
+        onremove: () => (tagIds = []),
+      });
+    if (onlyUntagged)
+      out.push({ key: "untagged", label: m.register_filter_untagged(), onremove: () => (onlyUntagged = false) });
+    if (payeeFilter)
+      out.push({
+        key: "payee",
+        label: `${m.register_filter_payee()}: ${payeeFilter.name}`,
+        onremove: () => (payeeFilter = null),
+      });
     if (reconcileFilter !== "") {
       const option = reconcileOptions.find((o) => o.value === reconcileFilter);
-      out.push({ key: "state", label: `${m.register_filter_reconcile()}: ${option?.label ?? ""}`, onremove: () => (reconcileFilter = "") });
+      out.push({
+        key: "state",
+        label: `${m.register_filter_reconcile()}: ${option?.label ?? ""}`,
+        onremove: () => (reconcileFilter = ""),
+      });
     }
     return out;
   });
@@ -620,7 +725,8 @@
 
   function stateLabel(entry: RegisterEntry): string {
     const state = asState(entry.reconcileState);
-    if (state === "reconciled") return m.reconcile_state_reconciled_aria({ date: formatDate(entry.reconcileDate), description: label(entry) });
+    if (state === "reconciled")
+      return m.reconcile_state_reconciled_aria({ date: formatDate(entry.reconcileDate), description: label(entry) });
     if (state === "cleared") return m.reconcile_state_cleared_aria({ description: label(entry) });
     return m.reconcile_state_none_aria({ description: label(entry) });
   }
@@ -667,11 +773,18 @@
 </script>
 
 <section class="screen">
-  <PageHead title={account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()} back={{ to: m.nav_accounts(), label: m.register_back(), onclick: () => router.go("/contas") }}>
+  <PageHead
+    title={account ? m.register_title({ name: displayName(account) }) : m.nav_accounts()}
+    back={{ to: m.nav_accounts(), label: m.register_back(), onclick: () => router.go("/contas") }}
+  >
     {#snippet sub()}
       {#if account}
         <span class="fp-muted">{owes ? m.register_owe_now() : m.register_balance()}</span>
-        <Amount class="text-title-3" value={account.balance} data-testid={owes ? "register-owe-now" : "register-balance"} />
+        <Amount
+          class="text-title-3"
+          value={account.balance}
+          data-testid={owes ? "register-owe-now" : "register-balance"}
+        />
         {#if adjustable && hasOpening === false}
           <span class="fp-muted" data-testid="opening-hint">
             · {m.opening_register_hint()}
@@ -683,9 +796,16 @@
     {#snippet secondary()}
       {#if account}
         {#if account.subtype === "credit_card"}
-          <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}>{m.cards_open_faturas()}</Button>
+          <Button variant="secondary" icon={CreditCard} onclick={() => router.go(statementsPath(accountId))}
+            >{m.cards_open_faturas()}</Button
+          >
         {/if}
-        <Button variant="secondary" icon={Download} shortcut={shortcuts.hint("import")} onclick={() => router.go(importPath(accountId))}>{m.imp_action()}</Button>
+        <Button
+          variant="secondary"
+          icon={Download}
+          shortcut={shortcuts.hint("import")}
+          onclick={() => router.go(importPath(accountId))}>{m.imp_action()}</Button
+        >
       {/if}
     {/snippet}
     {#snippet primary()}
@@ -696,7 +816,9 @@
             label={m.register_more_actions()}
             items={[
               ...(adjustable ? [{ label: m.opening_adjust(), icon: Scale, onselect: () => (openingOpen = true) }] : []),
-              ...(canReconcile ? [{ label: m.reconcile_open(), icon: CircleCheck, onselect: () => (reconcileOpen = true) }] : []),
+              ...(canReconcile
+                ? [{ label: m.reconcile_open(), icon: CircleCheck, onselect: () => (reconcileOpen = true) }]
+                : []),
             ]}
           />
         {/if}
@@ -716,13 +838,17 @@
     {#if scheduleFilter !== null}
       <p class="fp-muted importnote" data-testid="schedule-filter">
         {m.register_filter_schedule({ name: scheduleFilterName })}
-        <Button variant="quiet" size="sm" onclick={() => (scheduleFilter = null)}>{m.register_filter_schedule_clear()}</Button>
+        <Button variant="quiet" size="sm" onclick={() => (scheduleFilter = null)}
+          >{m.register_filter_schedule_clear()}</Button
+        >
       </p>
     {/if}
     {#if batchFilter !== null}
       <p class="fp-muted importnote" data-testid="import-filter">
         {m.register_filter_import()}
-        <Button variant="quiet" size="sm" onclick={() => (batchFilter = null)}>{m.register_filter_import_clear()}</Button>
+        <Button variant="quiet" size="sm" onclick={() => (batchFilter = null)}
+          >{m.register_filter_import_clear()}</Button
+        >
       </p>
     {/if}
     <FilterBar label={m.register_filters_label()} {pills} {filtered} onclear={clearFilters} testid="register-filters">
@@ -746,9 +872,18 @@
           <MoneyInput label={m.register_filter_min()} bind:value={amountMin} />
           <MoneyInput label={m.register_filter_max()} bind:value={amountMax} />
         </div>
-        <TagPicker label={m.register_filter_tag()} bind:selected={tagIds} placeholder={m.register_filter_tag_placeholder()} disabled={onlyUntagged} />
+        <TagPicker
+          label={m.register_filter_tag()}
+          bind:selected={tagIds}
+          placeholder={m.register_filter_tag_placeholder()}
+          disabled={onlyUntagged}
+        />
         <Switch label={m.register_filter_untagged()} bind:checked={onlyUntagged} onchange={() => (tagIds = [])} />
-        <PayeeField label={m.register_filter_payee()} bind:value={payeeFilter} placeholder={m.register_filter_payee_placeholder()} />
+        <PayeeField
+          label={m.register_filter_payee()}
+          bind:value={payeeFilter}
+          placeholder={m.register_filter_payee_placeholder()}
+        />
         <Select label={m.register_filter_reconcile()} options={reconcileOptions} bind:value={reconcileFilter} />
       {/snippet}
     </FilterBar>
@@ -779,14 +914,20 @@
     {:else}
       {#if selectedCount > 0}
         <div class="fp-batchbar bar" role="region" aria-label={m.batch_bar_label()}>
-          <strong data-testid="batch-count">{selectedCount === 1 ? m.batch_selected_one() : m.batch_selected({ count: formatCount(selectedCount) })}</strong>
+          <strong data-testid="batch-count"
+            >{selectedCount === 1
+              ? m.batch_selected_one()
+              : m.batch_selected({ count: formatCount(selectedCount) })}</strong
+          >
           <span
             class="fp-batchbar-total"
             data-testid="batch-total"
             aria-label={selTotal === null ? undefined : m.batch_total_aria({ total: formatBRL(selTotal) })}
-          >{selTotal === null ? m.batch_total_calculating() : formatBRL(selTotal)}</span>
+            >{selTotal === null ? m.batch_total_calculating() : formatBRL(selTotal)}</span
+          >
           {#if !everythingSelected}
-            <button type="button" onclick={selectEverything}>{m.batch_select_all({ count: formatCount(total) })}</button>
+            <button type="button" onclick={selectEverything}>{m.batch_select_all({ count: formatCount(total) })}</button
+            >
           {/if}
           {#if account?.subtype === "credit_card" && selectedCount >= 2}
             <button type="button" onclick={() => (groupOpen = true)}>{m.inst_group_button()}</button>
@@ -808,45 +949,73 @@
       <div class={["regcard fp-card fp-table-card", hasTime && "has-time"]}>
         <div class="fp-table" role="table" aria-rowcount={total + 1}>
           <div class="fp-table-head" role="rowgroup">
-          <div class="fp-tr fp-tr--head head" role="row">
-            <span role="columnheader" class="check">
-              <input
-                type="checkbox"
-                aria-label={m.register_select_all_aria()}
-                checked={everythingSelected}
-                indeterminate={selectedCount > 0 && !everythingSelected}
-                onclick={(event) => {
-                  if (everythingSelected) clearSelection();
-                  else selectEverything();
-                }}
-              />
-            </span>
-            <span role="columnheader">{m.register_col_date()}</span>
-            {#if hasTime}
-              <span role="columnheader" class="c-time">{m.register_col_time()}</span>
-            {/if}
-            <span role="columnheader">{m.register_col_description()}</span>
-            <span role="columnheader">{m.register_col_tags()}</span>
-            <span role="columnheader" class="c-counter">{m.register_col_counterpart()}</span>
-            <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
-            <span role="columnheader" class="fp-num c-balance">{owes ? m.register_col_owe_after() : m.register_col_balance()}</span>
-            <span role="columnheader" class="fp-sr">{m.register_col_state()}</span>
-            <span role="columnheader"></span>
-          </div>
+            <div class="fp-tr fp-tr--head head" role="row">
+              <span role="columnheader" class="check">
+                <input
+                  type="checkbox"
+                  aria-label={m.register_select_all_aria()}
+                  checked={everythingSelected}
+                  indeterminate={selectedCount > 0 && !everythingSelected}
+                  onclick={() => {
+                    if (everythingSelected) clearSelection();
+                    else selectEverything();
+                  }}
+                />
+              </span>
+              <span role="columnheader">{m.register_col_date()}</span>
+              {#if hasTime}
+                <span role="columnheader" class="c-time">{m.register_col_time()}</span>
+              {/if}
+              <span role="columnheader">{m.register_col_description()}</span>
+              <span role="columnheader">{m.register_col_tags()}</span>
+              <span role="columnheader" class="c-counter">{m.register_col_counterpart()}</span>
+              <span role="columnheader" class="fp-num">{m.register_col_amount()}</span>
+              <span role="columnheader" class="fp-num c-balance"
+                >{owes ? m.register_col_owe_after() : m.register_col_balance()}</span
+              >
+              <span role="columnheader" class="fp-sr">{m.register_col_state()}</span>
+              <span role="columnheader"></span>
+            </div>
           </div>
           {#if upcoming.length > 0 && !filtered}
-            <div class="fp-table-scroll upgroup" role="rowgroup" aria-label={m.register_upcoming_title()} data-testid="upcoming">
+            <div
+              class="fp-table-scroll upgroup"
+              role="rowgroup"
+              aria-label={m.register_upcoming_title()}
+              data-testid="upcoming"
+            >
               <div class="fp-group" role="row">
                 <span role="cell" class="fp-row">
-                  <button type="button" class="utoggle" aria-expanded={upcomingOpen} onclick={() => (upcomingChoice = !upcomingOpen)}>
-                    {#if upcomingOpen}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight class="fp-ico" aria-hidden="true" />{/if}
+                  <button
+                    type="button"
+                    class="utoggle"
+                    aria-expanded={upcomingOpen}
+                    onclick={() => (upcomingChoice = !upcomingOpen)}
+                  >
+                    {#if upcomingOpen}<ChevronDown class="fp-ico" aria-hidden="true" />{:else}<ChevronRight
+                        class="fp-ico"
+                        aria-hidden="true"
+                      />{/if}
                     {m.register_upcoming_title()}
                   </button>
                   {#if upcomingOpen}
-                    <Segment size="sm" options={periodOptions} bind:value={upcomingView.period} onchange={() => (upcomingChoice = true)} label={m.register_upcoming_period_label()} />
+                    <Segment
+                      size="sm"
+                      options={periodOptions}
+                      bind:value={upcomingView.period}
+                      onchange={() => (upcomingChoice = true)}
+                      label={m.register_upcoming_period_label()}
+                    />
                   {/if}
                 </span>
-                <span role="cell">{upcomingShown.length < upcoming.length ? m.register_upcoming_window({ shown: formatCount(upcomingShown.length), total: formatCount(upcoming.length) }) : m.register_upcoming_count({ count: formatCount(upcoming.length) })} · {m.register_upcoming_note()}</span>
+                <span role="cell"
+                  >{upcomingShown.length < upcoming.length
+                    ? m.register_upcoming_window({
+                        shown: formatCount(upcomingShown.length),
+                        total: formatCount(upcoming.length),
+                      })
+                    : m.register_upcoming_count({ count: formatCount(upcoming.length) })} · {m.register_upcoming_note()}</span
+                >
               </div>
               {#if upcomingOpen}
                 {#each upcomingShown as u (u.transactionId)}
@@ -857,24 +1026,49 @@
                       <span class="dtext" title={u.payee || u.description}>{u.payee || u.description}</span>
                       <span class="fp-sr">{m.cards_row_forecast()}</span>
                       {#if u.installmentPlanId}
-                        <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
-                          aria-label={m.inst_badge_aria({ no: String(u.installmentNo), count: String(u.installmentCount) })}
-                          onclick={() => planDialog.show(u.installmentPlanId)}>{installmentLabel(u.installmentNo, u.installmentCount)}</Badge>
+                        <Badge
+                          tone="accent"
+                          class="plan-badge"
+                          data-testid="plan-badge"
+                          aria-label={m.inst_badge_aria({
+                            no: String(u.installmentNo),
+                            count: String(u.installmentCount),
+                          })}
+                          onclick={() => planDialog.show(u.installmentPlanId)}
+                          >{installmentLabel(u.installmentNo, u.installmentCount)}</Badge
+                        >
                       {/if}
                     </span>
                     <span role="cell" class="fp-num uamount">
-                      {#if u.amount === null}<TextLink onclick={() => forecastActions[u.transactionId]?.openChange()}>{m.sched_set_value()}</TextLink>{:else}{u.estimated ? "~" : ""}{formatBRL(owes ? -u.amount : u.amount, { symbol: false, sign: true })}{/if}
+                      {#if u.amount === null}<TextLink onclick={() => forecastActions[u.transactionId]?.openChange()}
+                          >{m.sched_set_value()}</TextLink
+                        >{:else}{u.estimated ? "~" : ""}{formatBRL(owes ? -u.amount : u.amount, {
+                          symbol: false,
+                          sign: true,
+                        })}{/if}
                     </span>
                     <span role="cell" class="state">
                       {#if u.scheduleId}
-                        <IconButton icon={ClockFading} size="sm" label="{m.sched_realize()}: {u.payee || u.description}" onclick={() => forecastActions[u.transactionId]?.openRealize()} />
+                        <IconButton
+                          icon={ClockFading}
+                          size="sm"
+                          label="{m.sched_realize()}: {u.payee || u.description}"
+                          onclick={() => forecastActions[u.transactionId]?.openRealize()}
+                        />
                       {:else}
                         <ClockFading class="fp-ico" aria-hidden="true" />
                       {/if}
                     </span>
                     <span role="cell" class="rowact">
                       {#if u.scheduleId}
-                        <ForecastActions compact bind:this={forecastActions[u.transactionId]} transactionId={u.transactionId} name={u.payee || u.description} date={u.date} amount={u.amount === null ? null : Math.abs(u.amount)} />
+                        <ForecastActions
+                          compact
+                          bind:this={forecastActions[u.transactionId]}
+                          transactionId={u.transactionId}
+                          name={u.payee || u.description}
+                          date={u.date}
+                          amount={u.amount === null ? null : Math.abs(u.amount)}
+                        />
                       {/if}
                     </span>
                   </div>
@@ -893,98 +1087,176 @@
             onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
             onkeydown={onlistkeydown}
           >
-          <div class="body" style:height="{total * ROW}px">
-            {#each indexes as i (i)}
-              {@const entry = pages.get(Math.floor(i / PAGE))?.[i % PAGE]}
-              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-              <!-- svelte-ignore a11y_click_events_have_key_events -->
-              <div
-                class={["fp-tr fp-tr--body row", entry && "clickable", entry && selection.ids.has(entry.transactionId) && "fp-tr--selected"]}
-                role="row"
-                tabindex={entry ? 0 : undefined}
-                data-index={i}
-                aria-rowindex={i + 2}
-                aria-selected={entry ? selection.ids.has(entry.transactionId) : undefined}
-                style:top="{i * ROW}px"
-                style:height="{ROW}px"
-                onclick={entry ? (event) => onrowclick(event, i, entry) : undefined}
-              >
-                {#if entry}
-                  {@const form = formFor(entry)}
-                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
-                  <span role="cell" class="check" onclick={(event) => event.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      aria-label={m.register_select_row_aria({ description: label(entry) })}
-                      checked={selection.ids.has(entry.transactionId)}
-                      onclick={(event) => {
-                        pick(i, entry, event);
-                      }}
-                    />
-                  </span>
-                  <span role="cell" class="fp-tnum" title={entry.time ? `${formatDate(entry.date)} ${entry.time}` : undefined}>{formatDate(entry.date)}</span>
-                  {#if hasTime}
-                    <span role="cell" class="fp-muted fp-tnum c-time">{entry.time}</span>
-                  {/if}
-                  <span role="cell" class="desc" title={entry.notes || undefined}>
-                    <span class="dtext" title={label(entry)}>{label(entry)}</span>
-                    {#if entry.installmentPlanId}
-                      <Badge tone="accent" class="plan-badge" data-testid="plan-badge"
-                        aria-label={entry.installmentNo > 0 ? m.inst_badge_aria({ no: String(entry.installmentNo), count: String(entry.installmentCount) }) : m.inst_discount_badge_aria()}
-                        onclick={(event) => { event.stopPropagation(); planDialog.show(entry.installmentPlanId); }}
-                      >{entry.installmentNo > 0 ? installmentLabel(entry.installmentNo, entry.installmentCount) : m.inst_discount_badge()}</Badge>
-                    {/if}
-                    {#if entry.scheduleId}<ScheduleBadge compact scheduleId={entry.scheduleId} name={entry.scheduleName} />{/if}
-                    {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span>{/if}
-                  </span>
-                  <span role="cell" class="cats">
-                    {#each (entry.tags ?? []).slice(0, 1) as tag (tag.id)}
-                      <TagChip {tag} />
-                    {/each}
-                    {#if (entry.tags ?? []).length > 1}
-                      <span class="fp-chip fp-chip--more" data-testid="tags-more" aria-label={(entry.tags ?? []).slice(1).map((t) => t.path).join(", ")} title={(entry.tags ?? []).slice(1).map((t) => t.path).join(", ")}>+{(entry.tags ?? []).length - 1}</span>
-                    {/if}
-                    {#if entry.untagged}<span class="fp-chip fp-chip--empty">{m.register_untagged()}</span>{/if}
-                  </span>
-                  <span role="cell" class={[entry.multiple && "fp-muted", "c-counter"]} title={counterpartLabel(entry)}>{counterpartLabel(entry)}</span>
-                  <span role="cell" class={["fp-num fp-amount", amountToneClass(viewOf(entry).tone)]} title="{owes ? m.register_col_owe_after() : m.register_col_balance()}: {formatBRL(entry.balance)}">{formatBRL(viewOf(entry).value, { symbol: false, sign: true })}</span>
-                  <span role="cell" class={["fp-num c-balance", entry.balance < 0 && "neg"]}>{formatBRL(entry.balance, { symbol: false })}</span>
-                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
-                  <span role="cell" class="state" onclick={(event) => event.stopPropagation()}>
-                    {#if entry.reconcileState === "reconciled"}
-                      <IconButton icon={Lock} size="sm" label={stateLabel(entry)} onclick={() => toggleCleared(entry)} />
-                    {:else if entry.reconcileState === "cleared"}
-                      <IconButton icon={CircleCheck} size="sm" label={stateLabel(entry)} onclick={() => toggleCleared(entry)} />
-                    {:else}
-                      <IconButton icon={Circle} size="sm" label={stateLabel(entry)} onclick={() => toggleCleared(entry)} />
-                    {/if}
-                  </span>
-                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
-                  <span role="cell" class="rowact" onclick={(event) => event.stopPropagation()}>
-                    <RowActions
-                      reveal
-                      label={m.row_menu_aria({ name: label(entry) })}
-                      items={[
-                        { label: m.register_details_item(), ariaLabel: m.register_details_aria({ description: label(entry) }), icon: Info, onselect: () => openDetails(entry) },
-                        { label: m.register_delete_item(), ariaLabel: m.register_delete_aria({ description: label(entry) }), icon: Trash2, tone: "negative", onselect: () => startDelete(entry) },
-                      ]}
+            <div class="body" style:height="{total * ROW}px">
+              {#each indexes as i (i)}
+                {@const entry = pages.get(Math.floor(i / PAGE))?.[i % PAGE]}
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <div
+                  class={[
+                    "fp-tr fp-tr--body row",
+                    entry && "clickable",
+                    entry && selection.ids.has(entry.transactionId) && "fp-tr--selected",
+                  ]}
+                  role="row"
+                  tabindex={entry ? 0 : undefined}
+                  data-index={i}
+                  aria-rowindex={i + 2}
+                  aria-selected={entry ? selection.ids.has(entry.transactionId) : undefined}
+                  style:top="{i * ROW}px"
+                  style:height="{ROW}px"
+                  onclick={entry ? (event) => onrowclick(event, i, entry) : undefined}
+                >
+                  {#if entry}
+                    {@const form = formFor(entry)}
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
+                    <span role="cell" class="check" onclick={(event) => event.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={m.register_select_row_aria({ description: label(entry) })}
+                        checked={selection.ids.has(entry.transactionId)}
+                        onclick={(event) => {
+                          pick(i, entry, event);
+                        }}
+                      />
+                    </span>
+                    <span
+                      role="cell"
+                      class="fp-tnum"
+                      title={entry.time ? `${formatDate(entry.date)} ${entry.time}` : undefined}
+                      >{formatDate(entry.date)}</span
                     >
-                      {#snippet primary()}
+                    {#if hasTime}
+                      <span role="cell" class="fp-muted fp-tnum c-time">{entry.time}</span>
+                    {/if}
+                    <span role="cell" class="desc" title={entry.notes || undefined}>
+                      <span class="dtext" title={label(entry)}>{label(entry)}</span>
+                      {#if entry.installmentPlanId}
+                        <Badge
+                          tone="accent"
+                          class="plan-badge"
+                          data-testid="plan-badge"
+                          aria-label={entry.installmentNo > 0
+                            ? m.inst_badge_aria({
+                                no: String(entry.installmentNo),
+                                count: String(entry.installmentCount),
+                              })
+                            : m.inst_discount_badge_aria()}
+                          onclick={(event) => {
+                            event.stopPropagation();
+                            planDialog.show(entry.installmentPlanId);
+                          }}
+                          >{entry.installmentNo > 0
+                            ? installmentLabel(entry.installmentNo, entry.installmentCount)
+                            : m.inst_discount_badge()}</Badge
+                        >
+                      {/if}
+                      {#if entry.scheduleId}<ScheduleBadge
+                          compact
+                          scheduleId={entry.scheduleId}
+                          name={entry.scheduleName}
+                        />{/if}
+                      {#if entry.payee}<span class="fp-muted payee" title={entry.payee.name}>{entry.payee.name}</span
+                        >{/if}
+                    </span>
+                    <span role="cell" class="cats">
+                      {#each (entry.tags ?? []).slice(0, 1) as tag (tag.id)}
+                        <TagChip {tag} />
+                      {/each}
+                      {#if (entry.tags ?? []).length > 1}
+                        <span
+                          class="fp-chip fp-chip--more"
+                          data-testid="tags-more"
+                          aria-label={(entry.tags ?? [])
+                            .slice(1)
+                            .map((t) => t.path)
+                            .join(", ")}
+                          title={(entry.tags ?? [])
+                            .slice(1)
+                            .map((t) => t.path)
+                            .join(", ")}>+{(entry.tags ?? []).length - 1}</span
+                        >
+                      {/if}
+                      {#if entry.untagged}<span class="fp-chip fp-chip--empty">{m.register_untagged()}</span>{/if}
+                    </span>
+                    <span
+                      role="cell"
+                      class={[entry.multiple && "fp-muted", "c-counter"]}
+                      title={counterpartLabel(entry)}>{counterpartLabel(entry)}</span
+                    >
+                    <span
+                      role="cell"
+                      class={["fp-num fp-amount", amountToneClass(viewOf(entry).tone)]}
+                      title="{owes ? m.register_col_owe_after() : m.register_col_balance()}: {formatBRL(entry.balance)}"
+                      >{formatBRL(viewOf(entry).value, { symbol: false, sign: true })}</span
+                    >
+                    <span role="cell" class={["fp-num c-balance", entry.balance < 0 && "neg"]}
+                      >{formatBRL(entry.balance, { symbol: false })}</span
+                    >
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
+                    <span role="cell" class="state" onclick={(event) => event.stopPropagation()}>
+                      {#if entry.reconcileState === "reconciled"}
                         <IconButton
-                          icon={Pencil}
+                          icon={Lock}
                           size="sm"
-                          label={form ? m.register_edit_aria({ description: label(entry) }) : m.register_edit_parts_aria({ description: label(entry) })}
-                          onclick={() => startEdit(entry)}
+                          label={stateLabel(entry)}
+                          onclick={() => toggleCleared(entry)}
                         />
-                      {/snippet}
-                    </RowActions>
-                  </span>
-                {:else}
-                  <span role="cell" class="skeleton" style:grid-column="1 / -1"></span>
-                {/if}
-              </div>
-            {/each}
-          </div>
+                      {:else if entry.reconcileState === "cleared"}
+                        <IconButton
+                          icon={CircleCheck}
+                          size="sm"
+                          label={stateLabel(entry)}
+                          onclick={() => toggleCleared(entry)}
+                        />
+                      {:else}
+                        <IconButton
+                          icon={Circle}
+                          size="sm"
+                          label={stateLabel(entry)}
+                          onclick={() => toggleCleared(entry)}
+                        />
+                      {/if}
+                    </span>
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
+                    <span role="cell" class="rowact" onclick={(event) => event.stopPropagation()}>
+                      <RowActions
+                        reveal
+                        label={m.row_menu_aria({ name: label(entry) })}
+                        items={[
+                          {
+                            label: m.register_details_item(),
+                            ariaLabel: m.register_details_aria({ description: label(entry) }),
+                            icon: Info,
+                            onselect: () => openDetails(entry),
+                          },
+                          {
+                            label: m.register_delete_item(),
+                            ariaLabel: m.register_delete_aria({ description: label(entry) }),
+                            icon: Trash2,
+                            tone: "negative",
+                            onselect: () => startDelete(entry),
+                          },
+                        ]}
+                      >
+                        {#snippet primary()}
+                          <IconButton
+                            icon={Pencil}
+                            size="sm"
+                            label={form
+                              ? m.register_edit_aria({ description: label(entry) })
+                              : m.register_edit_parts_aria({ description: label(entry) })}
+                            onclick={() => startEdit(entry)}
+                          />
+                        {/snippet}
+                      </RowActions>
+                    </span>
+                  {:else}
+                    <span role="cell" class="skeleton" style:grid-column="1 / -1"></span>
+                  {/if}
+                </div>
+              {/each}
+            </div>
           </div>
         </div>
       </div>
@@ -1003,7 +1275,13 @@
 
 <GroupInstallmentsDialog bind:open={groupOpen} ids={[...selection.ids]} onapplied={batchApplied} />
 
-<BatchDeleteDialog bind:open={batchDeleteOpen} ids={[...selection.ids]} total={selTotal} describe={describeTx} onapplied={batchApplied} />
+<BatchDeleteDialog
+  bind:open={batchDeleteOpen}
+  ids={[...selection.ids]}
+  total={selTotal}
+  describe={describeTx}
+  onapplied={batchApplied}
+/>
 
 <Dialog
   bind:open={deleteOpen}

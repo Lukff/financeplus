@@ -43,7 +43,11 @@ export function hasBatchChanges(form: BatchForm): boolean {
 
 /** The BatchService.Update input for the form, as seen from the register of `registerAccountId`. */
 export function batchInput(form: BatchForm, registerAccountId: number, confirmReconciled = false): BatchChangesInput {
-  const payee = form.clearPayee ? { payeeId: 0, payeeName: "" } : form.payee ? payeeFields(form.payee, false) : { payeeId: null, payeeName: "" };
+  const payee = form.clearPayee
+    ? { payeeId: 0, payeeName: "" }
+    : form.payee
+      ? payeeFields(form.payee, false)
+      : { payeeId: null, payeeName: "" };
   return {
     addTagIds: form.addTagIds,
     removeTagIds: form.removeTagIds,

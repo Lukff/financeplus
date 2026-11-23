@@ -3,7 +3,8 @@ import { ACCOUNT, goTo, openLedger, openRegister, registerRow, review } from "./
 
 const rows = (page: Page) => page.getByRole("row").filter({ has: page.getByRole("checkbox") });
 const rowOf = (page: Page, text: string | RegExp) => rows(page).filter({ hasText: text });
-const importButton = (page: Page) => page.getByRole("button", { name: /^Importar \d+ lançamentos?$|^Importar 1 lançamento$/ });
+const importButton = (page: Page) =>
+  page.getByRole("button", { name: /^Importar \d+ lançamentos?$|^Importar 1 lançamento$/ });
 const TOLL = "EXEMPLO PEDAGIO";
 const ANA = "ANA EXEMPLO COSTA";
 const JOAO = "JOAO EXEMPLO PEREIRA";
@@ -45,7 +46,10 @@ test("the history suggests tags, a low one is accepted and a rule is created fro
   for (const row of await rowOf(page, TOLL).all()) {
     await expect(row.getByTestId("tags")).toContainText("Transporte");
     await expect(row.getByTestId("tags-suggested")).toHaveText("Sugerida");
-    await expect(row.getByTestId("tags-suggested")).toHaveAttribute("title", "3 de 3 lançamentos deste favorecido tiveram esta tag");
+    await expect(row.getByTestId("tags-suggested")).toHaveAttribute(
+      "title",
+      "3 de 3 lançamentos deste favorecido tiveram esta tag",
+    );
   }
   const ana = rowOf(page, ANA);
   await expect(ana.getByTestId("tags-none")).toBeVisible();
@@ -54,7 +58,11 @@ test("the history suggests tags, a low one is accepted and a rule is created fro
   await expect(suggestion).toContainText("O único lançamento deste favorecido teve esta tag");
   await expect(page.getByTestId("suggestion")).toHaveCount(1);
 
-  await suggestion.getByRole("button", { name: /^Usar a tag sugerida Presentes em Transferência enviada pelo Pix - ANA EXEMPLO COSTA/ }).click();
+  await suggestion
+    .getByRole("button", {
+      name: /^Usar a tag sugerida Presentes em Transferência enviada pelo Pix - ANA EXEMPLO COSTA/,
+    })
+    .click();
   await expect(ana.getByTestId("suggestion")).toHaveCount(0);
   await expect(ana.getByTestId("tags")).toContainText("Presentes");
   await ana.getByTestId("rule-offer").getByRole("button", { name: "Criar regra" }).click();

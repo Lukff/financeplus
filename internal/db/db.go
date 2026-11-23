@@ -32,7 +32,7 @@ var (
 	// ErrLedgerExists: param path.
 	ErrLedgerExists = errs.New("ledger_file_exists")
 	// ErrNotALedger: param path.
-	ErrNotALedger   = errs.New("not_a_ledger")
+	ErrNotALedger = errs.New("not_a_ledger")
 )
 
 // Execer runs statements. Satisfied by *sql.DB and *sql.Tx, so repository functions compose

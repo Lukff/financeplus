@@ -1,0 +1,12 @@
+dist/
+.e2e-dist/
+.vitest/
+bindings/
+src/lib/paraglide/
+src/lib/design/
+test-results/
+playwright-report/
+messages/
+project.inlang/
+package.json
+pnpm-lock.yaml

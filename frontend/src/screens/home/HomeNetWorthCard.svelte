@@ -12,7 +12,6 @@
   import { isEmptySeries, type NetWorthPoint } from "$lib/netWorth";
   import { todayISO } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import HomeCard from "./HomeCard.svelte";
 
   const today = todayISO();
@@ -26,9 +25,14 @@
   const series: ChartSeries[] = [{ key: "net", label: m.reports_networth_series_net(), color: tagColor(1) }];
   const points = $derived(loader.data ?? []);
   const label = (p: NetWorthPoint, withYear: boolean) =>
-    p.date === today ? m.reports_networth_today() : withYear ? formatMonthShort(`${p.month}-01`) : formatMonthShort(`${p.month}-01`).split("/")[0];
+    p.date === today
+      ? m.reports_networth_today()
+      : withYear
+        ? formatMonthShort(`${p.month}-01`)
+        : formatMonthShort(`${p.month}-01`).split("/")[0];
   // The compact chart labels only the month so six labels fit; the table keeps the year.
-  const toCategories = (withYear: boolean): ChartCategory[] => points.map((p) => ({ key: p.month, label: label(p, withYear), values: { net: p.net } }));
+  const toCategories = (withYear: boolean): ChartCategory[] =>
+    points.map((p) => ({ key: p.month, label: label(p, withYear), values: { net: p.net } }));
   const categories = $derived(toCategories(false));
   const tableCategories = $derived(toCategories(true));
   const empty = $derived(isEmptySeries(points));

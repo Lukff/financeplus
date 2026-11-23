@@ -57,7 +57,24 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 // Keys that never become a shortcut: modifiers alone, keys the app and the browser need (focus,
 // dialogs, forms) and keys that are not a key yet (a dead key of an accent).
-const NOT_A_SHORTCUT = new Set(["control", "shift", "alt", "meta", "os", "escape", "tab", "enter", " ", "backspace", "dead", "process", "unidentified", "capslock", "numlock", "contextmenu"]);
+const NOT_A_SHORTCUT = new Set([
+  "control",
+  "shift",
+  "alt",
+  "meta",
+  "os",
+  "escape",
+  "tab",
+  "enter",
+  " ",
+  "backspace",
+  "dead",
+  "process",
+  "unidentified",
+  "capslock",
+  "numlock",
+  "contextmenu",
+]);
 
 /**
  * The key spec of a keydown, for recording a shortcut, or null when it cannot be one. Shift is kept

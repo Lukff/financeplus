@@ -6,8 +6,19 @@ export type ReportTab = "gastos" | "comparar" | "patrimonio" | "caixa";
 export const reportTabs: readonly ReportTab[] = ["gastos", "comparar", "patrimonio", "caixa"];
 export const defaultReportTab: ReportTab = "gastos";
 
-export type ReportPeriod = "este-mes" | "mes-passado" | "3-meses" | "6-meses" | "12-meses" | "24-meses" | "tudo" | "este-ano" | "personalizado";
-export const reportPeriods: readonly ReportPeriod[] = ["este-mes", "mes-passado", "3-meses", "6-meses", "12-meses", "24-meses", "tudo", "este-ano", "personalizado"];
+export type ReportPeriod =
+  "este-mes" | "mes-passado" | "3-meses" | "6-meses" | "12-meses" | "24-meses" | "tudo" | "este-ano" | "personalizado";
+export const reportPeriods: readonly ReportPeriod[] = [
+  "este-mes",
+  "mes-passado",
+  "3-meses",
+  "6-meses",
+  "12-meses",
+  "24-meses",
+  "tudo",
+  "este-ano",
+  "personalizado",
+];
 
 /**
  * Periods only the net worth tab offers: 24 months and "tudo" (from the first movement, an empty
@@ -185,13 +196,26 @@ export function parseReportPath(path: string, today: string): { tab: ReportTab; 
     // A bare range (a link written by hand) is a custom period.
     filter = withCustomRange(filter, params.get("de") ?? "", params.get("ate") ?? "") ?? filter;
   }
-  filter = { ...filter, tagIds: parseIds(params.get("tags")), accountIds: parseIds(params.get("contas")), includeUntagged: params.get("sem-tags") === "1" };
+  filter = {
+    ...filter,
+    tagIds: parseIds(params.get("tags")),
+    accountIds: parseIds(params.get("contas")),
+    includeUntagged: params.get("sem-tags") === "1",
+  };
   return { tab, filter };
 }
 
 /** Maps legacy net worth `meses` value (6, 12, 24, todos) to a period, or null. */
 export function periodOfMeses(value: string | null): ReportPeriod | null {
-  return value === "6" ? "6-meses" : value === "12" ? "12-meses" : value === "24" ? "24-meses" : value === "todos" ? "tudo" : null;
+  return value === "6"
+    ? "6-meses"
+    : value === "12"
+      ? "12-meses"
+      : value === "24"
+        ? "24-meses"
+        : value === "todos"
+          ? "tudo"
+          : null;
 }
 
 export function tabUsesTags(tab: ReportTab): boolean {

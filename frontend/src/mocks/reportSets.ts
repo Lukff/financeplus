@@ -53,7 +53,6 @@ export function filterSetsUsingTag(ledger: string | null, tagId: number): number
   return ledger ? setsOf(ledger).filter((s) => s.tagIds.includes(tagId)).length : 0;
 }
 
-
 export function filterSetsUsingAccount(ledger: string | null, accountId: number): number {
   return ledger ? setsOf(ledger).filter((s) => s.accountIds.includes(accountId)).length : 0;
 }
@@ -78,12 +77,14 @@ export function createReportSetBackend(deps: Deps) {
   }
 
   function checkName(list: StoredSet[], tab: string, name: string, exceptId = 0) {
-    if (list.some((s) => s.tab === tab && s.id !== exceptId && fold(s.name) === fold(name))) fail("filter_set_name_duplicate");
+    if (list.some((s) => s.tab === tab && s.id !== exceptId && fold(s.name) === fold(name)))
+      fail("filter_set_name_duplicate");
   }
 
   async function normalize(tab: string, f: FilterInput) {
     const period = f.period ?? "";
-    if (period && period !== "personalizado" && !PERIODS.includes(period)) fail("filter_set_period_unknown", { period });
+    if (period && period !== "personalizado" && !PERIODS.includes(period))
+      fail("filter_set_period_unknown", { period });
     const stored = PERIODS.includes(period) ? period : "";
     const tagIds = tab === "patrimonio" ? [] : uniqueSorted(f.tagIds);
     const accountIds = uniqueSorted(f.accountIds);
@@ -146,7 +147,10 @@ export function createReportSetBackend(deps: Deps) {
     Delete: (id: number) => {
       const list = store();
       find(list, id);
-      byLedger.set(deps.ledgerId()!, list.filter((s) => s.id !== id));
+      byLedger.set(
+        deps.ledgerId()!,
+        list.filter((s) => s.id !== id),
+      );
       return ok(undefined);
     },
 

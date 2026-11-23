@@ -20,7 +20,10 @@
   let total = $state<number | null>(null);
   let error = $state("");
 
-  const counts = Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => ({ value: i + MIN_INSTALLMENTS, label: `${i + MIN_INSTALLMENTS}x` }));
+  const counts = Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => ({
+    value: i + MIN_INSTALLMENTS,
+    label: `${i + MIN_INSTALLMENTS}x`,
+  }));
 
   $effect(() => {
     if (!open) return;
@@ -42,7 +45,14 @@
   }
 </script>
 
-<Dialog bind:open title={m.inst_resize_title()} description={m.inst_resize_hint()} confirmLabel={m.inst_resize_confirm()} confirmDisabled={!total} onconfirm={confirm}>
+<Dialog
+  bind:open
+  title={m.inst_resize_title()}
+  description={m.inst_resize_hint()}
+  confirmLabel={m.inst_resize_confirm()}
+  confirmDisabled={!total}
+  onconfirm={confirm}
+>
   <Select label={m.inst_resize_count()} options={counts} bind:value={count} id="resize-count" />
   <MoneyInput label={m.inst_resize_total()} bind:value={total} />
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}

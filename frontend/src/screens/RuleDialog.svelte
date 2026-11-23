@@ -68,7 +68,10 @@
   const accountOptions = $derived([
     { value: 0, label: m.rules_account_any() },
     ...accountState.list
-      .filter((a) => (a.type === "asset" || a.type === "liability") && !a.placeholder && (!a.closed || a.id === form.accountId))
+      .filter(
+        (a) =>
+          (a.type === "asset" || a.type === "liability") && !a.placeholder && (!a.closed || a.id === form.accountId),
+      )
       .map((a) => ({ value: a.id, label: displayName(a) })),
   ]);
   const current = $derived<RuleForm>({
@@ -139,7 +142,14 @@
   onconfirm={save}
 >
   <div class="fp-stack">
-    <TextField label={m.rules_name()} bind:value={form.name} hint={m.rules_name_hint()} error={nameError} autocomplete="off" data-autofocus />
+    <TextField
+      label={m.rules_name()}
+      bind:value={form.name}
+      hint={m.rules_name_hint()}
+      error={nameError}
+      autocomplete="off"
+      data-autofocus
+    />
 
     <fieldset>
       <legend class="fp-card-label">{m.rules_conditions()}</legend>
@@ -147,11 +157,21 @@
       <div class="grid">
         <Select label={m.rules_text_op()} options={opOptions} bind:value={op} />
         {#if current.descriptionOp}
-          <TextField label={m.rules_text()} bind:value={form.description} hint={m.rules_text_hint()} error={textError} autocomplete="off" />
+          <TextField
+            label={m.rules_text()}
+            bind:value={form.description}
+            hint={m.rules_text_hint()}
+            error={textError}
+            autocomplete="off"
+          />
         {/if}
       </div>
       <div class="grid">
-        <PayeeField label={m.rules_payee_cond()} bind:value={form.payee} placeholder={m.rules_payee_cond_placeholder()} />
+        <PayeeField
+          label={m.rules_payee_cond()}
+          bind:value={form.payee}
+          placeholder={m.rules_payee_cond_placeholder()}
+        />
         <Select label={m.rules_account()} options={accountOptions} bind:value={account} />
       </div>
       <div class="grid three">
@@ -172,7 +192,11 @@
           emptyText={m.imp_tags_empty()}
           allowCreate
         />
-        <PayeeField label={m.rules_set_payee()} bind:value={form.setPayee} placeholder={m.rules_set_payee_placeholder()} />
+        <PayeeField
+          label={m.rules_set_payee()}
+          bind:value={form.setPayee}
+          placeholder={m.rules_set_payee_placeholder()}
+        />
       </div>
       <label class="fp-check">
         <input type="checkbox" bind:checked={form.continue} disabled={!continueAllowed} />{m.rules_continue()}
@@ -206,7 +230,9 @@
                 <span class="fp-tnum fp-muted">{formatDate(hit.date)}</span>
                 <span class="mdesc" title={hit.description}>{hit.description}</span>
                 {#if hit.accountId}<span class="fp-muted macc">{accountName(hit.accountId)}</span>{/if}
-                <span class={["fp-num fp-amount", hit.amount > 0 && "fp-amount--income"]}>{formatBRL(hit.amount, { symbol: false, sign: true })}</span>
+                <span class={["fp-num fp-amount", hit.amount > 0 && "fp-amount--income"]}
+                  >{formatBRL(hit.amount, { symbol: false, sign: true })}</span
+                >
               </li>
             {/each}
           </ul>

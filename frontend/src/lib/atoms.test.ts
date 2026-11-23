@@ -9,7 +9,11 @@ describe("amountParts", () => {
 
   it("adds the size and muted classes only when asked", () => {
     expect(amountParts({ value: 1 }).classes).toEqual(["fp-amount"]);
-    expect(amountParts({ value: 1, size: "lg", muted: true }).classes).toEqual(["fp-amount", "fp-amount--lg", "fp-muted"]);
+    expect(amountParts({ value: 1, size: "lg", muted: true }).classes).toEqual([
+      "fp-amount",
+      "fp-amount--lg",
+      "fp-muted",
+    ]);
   });
 
   it("takes a fixed tone without an account", () => {

@@ -3,17 +3,22 @@ import { accountRow, goTo, openLedger, openRegister, clickRowAction } from "./he
 
 // Início metrics layout, Contas row density, and ledger picker spacing.
 
-test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, never one left alone at 960 px; Personalizar is secondary", async ({ page }) => {
+test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, never one left alone at 960 px; Personalizar is secondary", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await goTo(page, "Início");
   await expect(page.getByTestId("month-stats").locator(".fp-metric")).toHaveCount(3);
 
-  const boxes = await page.getByTestId("month-stats").locator(".fp-metric").evaluateAll((els) =>
-    els.map((el) => {
-      const value = el.querySelector("dd") as HTMLElement;
-      return { size: getComputedStyle(value).fontSize, width: Math.round(el.getBoundingClientRect().width) };
-    }),
-  );
+  const boxes = await page
+    .getByTestId("month-stats")
+    .locator(".fp-metric")
+    .evaluateAll((els) =>
+      els.map((el) => {
+        const value = el.querySelector("dd") as HTMLElement;
+        return { size: getComputedStyle(value).fontSize, width: Math.round(el.getBoundingClientRect().width) };
+      }),
+    );
   expect(boxes).toHaveLength(3);
   expect(new Set(boxes.map((b) => b.size)).size).toBe(1);
   expect(new Set(boxes.map((b) => b.width)).size).toBe(1);
@@ -22,15 +27,25 @@ test("Neste mês shows Recebi, Gastei and Sobrou as three equal metrics, never o
 
   // At the narrowest window (960 px, the floor) the three metrics never leave one alone.
   await page.setViewportSize({ width: 960, height: 800 });
-  const tops = await page.getByTestId("month-stats").locator(".fp-metric").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  const tops = await page
+    .getByTestId("month-stats")
+    .locator(".fp-metric")
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   // Either all on one row or all on their own row: never two on a row and one alone.
   const rows = new Set(tops).size;
   expect([1, 3]).toContain(rows);
 });
 
-test("Ajustar saldo inicial has a visible label in the Contas list and in the register; advanced Contas keeps every row on one line", async ({ page }) => {
+test("Ajustar saldo inicial has a visible label in the Contas list and in the register; advanced Contas keeps every row on one line", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Cartão X", kind: "credit_card" }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Nubank", opening: 100000 },
+      { name: "Cartão X", kind: "credit_card" },
+    ],
+  });
   await goTo(page, "Contas");
   await clickRowAction(accountRow(page, "Nubank").getByRole("button", { name: "Mais ações: Nubank", exact: true }));
   const adjust = page.getByRole("menuitem", { name: "Ajustar saldo inicial" });
@@ -40,7 +55,9 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
 
   await openRegister(page, "Nubank");
   await page.getByRole("button", { name: "Mais ações do extrato" }).click();
-  await expect(page.getByRole("menuitem", { name: "Ajustar saldo inicial" }).locator("svg.lucide-scale")).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "Ajustar saldo inicial" }).locator("svg.lucide-scale")).toHaveCount(
+    1,
+  );
   await page.keyboard.press("Escape");
 
   await goTo(page, "Contas");
@@ -52,7 +69,11 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
     els.map((el) => {
       const row = el.getBoundingClientRect();
       const edit = el.querySelector("button[aria-label^='Editar']")?.getBoundingClientRect();
-      return { height: row.height, editMidY: edit ? edit.top + edit.height / 2 - row.top : 0, overflow: el.scrollWidth > el.clientWidth + 1 };
+      return {
+        height: row.height,
+        editMidY: edit ? edit.top + edit.height / 2 - row.top : 0,
+        overflow: el.scrollWidth > el.clientWidth + 1,
+      };
     }),
   );
   expect(rows.length).toBeGreaterThan(1);

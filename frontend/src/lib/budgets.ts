@@ -69,7 +69,8 @@ export function alsoCountsIn(row: BudgetRow, rows: readonly BudgetRow[], tree: r
 export function sortRows(rows: readonly BudgetRow[], tree: readonly TagNode[]): BudgetRow[] {
   const path = new Map(flattenTags(tree).map((f) => [f.tag.id, f.tag.path.toLocaleLowerCase("pt-BR")]));
   return [...rows].sort(
-    (a, b) => (path.get(a.tagId) ?? "").localeCompare(path.get(b.tagId) ?? "", "pt-BR") || b.amount - a.amount || a.id - b.id,
+    (a, b) =>
+      (path.get(a.tagId) ?? "").localeCompare(path.get(b.tagId) ?? "", "pt-BR") || b.amount - a.amount || a.id - b.id,
   );
 }
 
@@ -77,13 +78,18 @@ export function sortRows(rows: readonly BudgetRow[], tree: readonly TagNode[]): 
 export const isDefault = (row: Pick<BudgetRow, "month">) => row.month === "";
 
 /** The ids of accounts that can be picked: real ones (asset or liability), not roots or groups. */
-export function budgetAccountOptions<A extends { type: string; root: boolean; placeholder: boolean }>(accounts: readonly A[]): A[] {
+export function budgetAccountOptions<A extends { type: string; root: boolean; placeholder: boolean }>(
+  accounts: readonly A[],
+): A[] {
   return accounts.filter((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder);
 }
 
 /** "Itaú, Nubank" for the narrowed accounts of a row; "" when the budget counts every account. */
 export function accountNames(ids: readonly number[], accounts: readonly { id: number; name: string }[]): string {
-  return ids.map((id) => accounts.find((a) => a.id === id)?.name ?? "").filter(Boolean).join(", ");
+  return ids
+    .map((id) => accounts.find((a) => a.id === id)?.name ?? "")
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** The state of a budget in the month: within < 80%, near 80% to 100% inclusive, over > 100%. */
@@ -141,7 +147,8 @@ export function sortItems(items: readonly BudgetItem[], tree: readonly TagNode[]
 }
 
 /** How many items are over their ceiling. */
-export const overCount = (items: readonly Pick<BudgetItem, "state">[]) => items.filter((i) => i.state === "over").length;
+export const overCount = (items: readonly Pick<BudgetItem, "state">[]) =>
+  items.filter((i) => i.state === "over").length;
 
 /** The account whose register a budget row opens: the first narrowed one, else the first open real one. */
 export function registerAccountFor(
@@ -149,7 +156,10 @@ export function registerAccountFor(
   accounts: readonly { id: number; type: string; root: boolean; placeholder: boolean; closed: boolean }[],
 ): number | null {
   if (row.accountIds.length) return row.accountIds[0];
-  return accounts.find((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder && !a.closed)?.id ?? null;
+  return (
+    accounts.find((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder && !a.closed)
+      ?.id ?? null
+  );
 }
 
 /** First and last day of a month, for the `de` and `ate` of the register link. */
@@ -159,7 +169,8 @@ export function monthRange(month: string): { from: string; to: string } {
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
 }
 
-const sameAccounts = (a: readonly number[], b: readonly number[]) => a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i]);
+const sameAccounts = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i]);
 
 export interface ConfigRow {
   row: BudgetRow;

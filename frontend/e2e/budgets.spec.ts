@@ -10,17 +10,26 @@ async function openBudgets(page: Page, month = "2026-05") {
 }
 
 async function pickTag(page: Page, name: string | RegExp) {
-  await dialog(page).getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await dialog(page)
+    .getByRole("button", { name: /Escolher a tag|Tag/ })
+    .first()
+    .click();
   await page.getByRole("option", { name }).first().click();
 }
 
 /** Fills and saves the dialog of a new budget. */
-async function createBudget(page: Page, o: { tag: string | RegExp; digits: string; accounts?: string[]; everyMonth?: boolean }) {
+async function createBudget(
+  page: Page,
+  o: { tag: string | RegExp; digits: string; accounts?: string[]; everyMonth?: boolean },
+) {
   await page.getByRole("button", { name: "Novo limite" }).first().click();
   await pickTag(page, o.tag);
   await dialog(page).getByLabel("Limite do mês").fill(o.digits);
   for (const a of o.accounts ?? []) await dialog(page).getByLabel(a).check();
-  if (o.everyMonth === false) await dialog(page).getByRole("switch", { name: /Todo mês/ }).uncheck();
+  if (o.everyMonth === false)
+    await dialog(page)
+      .getByRole("switch", { name: /Todo mês/ })
+      .uncheck();
   await dialog(page).getByRole("button", { name: "Criar limite" }).click();
 }
 
@@ -28,7 +37,11 @@ const row = (page: Page, tag: string) => page.getByRole("row").filter({ hasText:
 
 test.beforeEach(async ({ page }) => {
   await openLedger(page, {
-    accounts: [{ name: "Nubank", opening: 100000 }, { name: "Cartão A", kind: "credit_card" }, { name: "Cartão B", kind: "credit_card" }],
+    accounts: [
+      { name: "Nubank", opening: 100000 },
+      { name: "Cartão A", kind: "credit_card" },
+      { name: "Cartão B", kind: "credit_card" },
+    ],
     tags: [{ name: "Casa" }, { name: "Lazer" }, { name: "Mercado", parent: "Casa" }],
   });
   await goTo(page, "Orçamentos");
@@ -49,7 +62,9 @@ test("empty state, then a default budget shows in every month with the mark", as
   await expect(row(page, "Lazer")).not.toContainText("só em");
 });
 
-test("'Mudar só neste mês' makes an exception that leaves other months alone; deleting it falls back", async ({ page }) => {
+test("'Mudar só neste mês' makes an exception that leaves other months alone; deleting it falls back", async ({
+  page,
+}) => {
   await openBudgets(page);
   await createBudget(page, { tag: "Lazer", digits: "50000" });
   await pickFromRowMenu(page, row(page, "Lazer"), "Lazer", "Mudar só neste mês");
@@ -121,7 +136,9 @@ test("a tag with a budget cannot be deleted until the budget goes", async ({ pag
   await expect(page.getByText(/Essa tag tem 1 orçamentos/)).toBeVisible();
 });
 
-test("the screen works from the keyboard: Ctrl+3 opens Planejar and the dialog takes the amount first", async ({ page }) => {
+test("the screen works from the keyboard: Ctrl+3 opens Planejar and the dialog takes the amount first", async ({
+  page,
+}) => {
   await page.keyboard.press("Control+3");
   await page.getByRole("tab", { name: "Orçamento" }).click();
   await expect(page.getByRole("tab", { name: "Orçamento", selected: true })).toBeVisible();
@@ -133,7 +150,9 @@ test("the screen works from the keyboard: Ctrl+3 opens Planejar and the dialog t
   await expect(dialog(page)).toBeHidden();
 });
 
-test("one month control: arrows around the text, the text opens the calendar, the URL parameter works", async ({ page }) => {
+test("one month control: arrows around the text, the text opens the calendar, the URL parameter works", async ({
+  page,
+}) => {
   await openBudgets(page, "2026-05");
   const bar = page.getByRole("group", { name: "Mês dos limites" });
   await expect(bar.getByTestId("budget-month")).toHaveText("maio de 2026");
@@ -166,7 +185,9 @@ test("one month control: arrows around the text, the text opens the calendar, th
   await expect(bar.getByTestId("budget-month")).toHaveText("janeiro de 2027");
 });
 
-test("the row menu holds 'Mudar só neste mês' and, last, 'Excluir limite'; an exception has no 'Mudar só neste mês'", async ({ page }) => {
+test("the row menu holds 'Mudar só neste mês' and, last, 'Excluir limite'; an exception has no 'Mudar só neste mês'", async ({
+  page,
+}) => {
   await openBudgets(page);
   await createBudget(page, { tag: "Lazer", digits: "50000" });
   await expect(dialog(page)).toBeHidden();
@@ -192,6 +213,8 @@ test("rows are not clipped in a 960 px window", async ({ page }) => {
   const box = await r.boundingBox();
   const last = await r.getByRole("button", { name: "Mais ações: Lazer", exact: true }).boundingBox();
   expect(last!.x + last!.width).toBeLessThanOrEqual(box!.x + box!.width);
-  const clipped = await r.evaluate((el) => Array.from(el.querySelectorAll("[role=cell]")).some((c) => c.scrollWidth > c.clientWidth + 1));
+  const clipped = await r.evaluate((el) =>
+    Array.from(el.querySelectorAll("[role=cell]")).some((c) => c.scrollWidth > c.clientWidth + 1),
+  );
   expect(clipped).toBe(false);
 });

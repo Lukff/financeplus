@@ -26,12 +26,19 @@ export function reviewPath(filters: Partial<ReviewFilters> = {}): string {
 
 export function filtersFromPath(path: string): ReviewFilters {
   const params = new URLSearchParams(path.split("?")[1] ?? "");
-  const id = (value: string | null) => (value !== null && /^[0-9]+$/.test(value) && Number(value) > 0 ? Number(value) : 0);
+  const id = (value: string | null) =>
+    value !== null && /^[0-9]+$/.test(value) && Number(value) > 0 ? Number(value) : 0;
   const date = (value: string | null) => (value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "");
-  return { accountId: id(params.get("conta")), batchId: id(params.get("importacao")), from: date(params.get("de")), to: date(params.get("ate")) };
+  return {
+    accountId: id(params.get("conta")),
+    batchId: id(params.get("importacao")),
+    from: date(params.get("de")),
+    to: date(params.get("ate")),
+  };
 }
 
-export const isFiltered = (f: ReviewFilters): boolean => f.accountId > 0 || f.batchId > 0 || f.from !== "" || f.to !== "";
+export const isFiltered = (f: ReviewFilters): boolean =>
+  f.accountId > 0 || f.batchId > 0 || f.from !== "" || f.to !== "";
 
 export function queryFor(f: ReviewFilters, limit: number, offset: number): ReviewQuery {
   return {
@@ -48,12 +55,16 @@ export function queryFor(f: ReviewFilters, limit: number, offset: number): Revie
 export function assignmentsFor(entries: readonly ReviewEntry[], selected: ReadonlySet<number>): ReviewAssignment[] {
   const out: ReviewAssignment[] = [];
   for (const e of entries) {
-    if (selected.has(e.transactionId) && e.suggestion) out.push({ transactionId: e.transactionId, tagIds: [e.suggestion.tag.id] });
+    if (selected.has(e.transactionId) && e.suggestion)
+      out.push({ transactionId: e.transactionId, tagIds: [e.suggestion.tag.id] });
   }
   return out;
 }
 
 /** The sum of the selected rows' amounts (money out is negative). */
-export function selectedTotal(entries: readonly Pick<ReviewEntry, "transactionId" | "amount">[], selected: ReadonlySet<number>): number {
+export function selectedTotal(
+  entries: readonly Pick<ReviewEntry, "transactionId" | "amount">[],
+  selected: ReadonlySet<number>,
+): number {
   return entries.reduce((sum, e) => (selected.has(e.transactionId) ? sum + e.amount : sum), 0);
 }

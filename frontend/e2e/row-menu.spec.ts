@@ -21,7 +21,8 @@ async function withRent(page: Page) {
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-const trigger = (page: Page) => page.getByTestId("due-row").first().getByRole("button", { name: "Mais ações: Aluguel" });
+const trigger = (page: Page) =>
+  page.getByTestId("due-row").first().getByRole("button", { name: "Mais ações: Aluguel" });
 
 test("a row shows its main action and keeps the rest in a menu", async ({ page }) => {
   await withRent(page);
@@ -41,7 +42,9 @@ test("a row shows its main action and keeps the rest in a menu", async ({ page }
 });
 
 // Moving between items and Esc are tested in Menu.browser.test.ts; here the item opens a real dialog.
-test("Enter on a menu item runs it, and the dialog gives the focus back to the button when it closes", async ({ page }) => {
+test("Enter on a menu item runs it, and the dialog gives the focus back to the button when it closes", async ({
+  page,
+}) => {
   await withRent(page);
   await trigger(page).focus();
   await page.keyboard.press("Space");

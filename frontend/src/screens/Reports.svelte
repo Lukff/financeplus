@@ -128,7 +128,13 @@
        would be a second control for the same decision. -->
   {#if tab !== "caixa"}
     <div class="fp-card filters">
-      <ReportFilterBar {filter} {tab} {today} showTags={tabUsesTags(tab) && tab !== "comparar"} onchange={changeFilter} />
+      <ReportFilterBar
+        {filter}
+        {tab}
+        {today}
+        showTags={tabUsesTags(tab) && tab !== "comparar"}
+        onchange={changeFilter}
+      />
     </div>
   {/if}
 
@@ -141,7 +147,13 @@
       <ReportsNetWorth {filter} {today} />
     </div>
   {:else}
-    <div id="reports-panel" class={["body", tab !== "gastos" && tab !== "comparar" && "fp-card"]} role="tabpanel" aria-labelledby="reports-tab-{tab}" data-testid="report-panel">
+    <div
+      id="reports-panel"
+      class={["body", tab !== "gastos" && tab !== "comparar" && "fp-card"]}
+      role="tabpanel"
+      aria-labelledby="reports-tab-{tab}"
+      data-testid="report-panel"
+    >
       {#if tab === "gastos"}
         <ReportsSpending {filter} />
       {:else if tab === "comparar"}

@@ -2,7 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
 async function openReports(page: Page) {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }], tags: [{ name: "Casa" }, { name: "Lazer" }] });
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 100000 }],
+    tags: [{ name: "Casa" }, { name: "Lazer" }],
+  });
   await goTo(page, "Relatórios");
   await expect(page.getByRole("heading", { name: "Relatórios", level: 1 })).toBeVisible();
 }

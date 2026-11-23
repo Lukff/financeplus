@@ -10,17 +10,6 @@ test.beforeEach(async ({ page }) => {
   }, TODAY);
 });
 
-async function createCard(page: Page, name: string) {
-  await goTo(page, "Contas");
-  await page.getByRole("button", { name: "Nova conta" }).first().click();
-  await page.getByRole("button", { name: "Cartão de crédito" }).click();
-  await page.getByLabel("Nome", { exact: true }).fill(name);
-  await page.getByLabel("Fecha dia").selectOption("10");
-  await page.getByLabel("Vence dia").selectOption("17");
-  await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
-
 async function openEntry(page: Page, digits: string, description: string, from: string, date: string) {
   await goTo(page, "Início");
   await openQuickEntry(page, "Gastei");
@@ -53,7 +42,12 @@ async function openRegister(page: Page, name: string) {
 }
 
 async function setup(page: Page) {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Nubank", opening: 500000 },
+      { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 },
+    ],
+  });
 }
 
 test("a purchase on the card can be split into installments, shown before saving", async ({ page }) => {
@@ -178,7 +172,10 @@ test("the installments still to come can be changed, resized or cancelled", asyn
 
   await plan.getByRole("button", { name: /^Mais ações: compra/ }).click();
   await page.getByRole("menuitem", { name: "Cancelar parcelas restantes" }).click();
-  await page.getByRole("dialog", { name: "Cancelar as parcelas restantes?" }).getByRole("button", { name: "Cancelar parcelas" }).click();
+  await page
+    .getByRole("dialog", { name: "Cancelar as parcelas restantes?" })
+    .getByRole("button", { name: "Cancelar parcelas" })
+    .click();
   await expect(plan.getByText("As parcelas restantes foram canceladas.")).toBeVisible();
   await expect(plan.getByTestId("plan-left")).toContainText("R$ 0,00");
 
@@ -195,7 +192,10 @@ test("installments imported one by one are grouped into a plan, and one can be t
   await page.getByRole("checkbox", { name: /Loja Exemplo - Parcela 2\/5/ }).check();
   await page.getByRole("checkbox", { name: /Loja Exemplo - Parcela 3\/5/ }).check();
   await page.getByRole("button", { name: "Agrupar como parcelas" }).click();
-  await page.getByRole("dialog", { name: "Agrupar como parcelas de uma compra" }).getByRole("button", { name: "Agrupar" }).click();
+  await page
+    .getByRole("dialog", { name: "Agrupar como parcelas de uma compra" })
+    .getByRole("button", { name: "Agrupar" })
+    .click();
 
   // The markers give the numbers and the count; the missing ones are created as forecast.
   const plan = page.getByRole("dialog", { name: /^Compra parcelada: Loja Exemplo/ });
@@ -206,7 +206,10 @@ test("installments imported one by one are grouped into a plan, and one can be t
 
   // Taking one out renumbers what is left.
   await plan.getByRole("button", { name: "Tirar a parcela 5 da compra parcelada" }).click();
-  await page.getByRole("dialog", { name: "Tirar da compra parcelada?" }).getByRole("button", { name: "Tirar da compra" }).click();
+  await page
+    .getByRole("dialog", { name: "Tirar da compra parcelada?" })
+    .getByRole("button", { name: "Tirar da compra" })
+    .click();
   await expect(plan.getByTestId("plan-row-5")).toHaveCount(0);
   await expect(plan.getByText("4 parcelas")).toBeVisible();
   // The generated descriptions follow the new count, posted ones included.

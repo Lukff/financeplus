@@ -16,21 +16,46 @@ describe("mock history suggestions", () => {
 
   it("puts rules first, then the payee, then the description", () => {
     const s = createSuggester([...many("MERCADO BOM", 7, 1, 4), ...many("POSTO SHELL", 0, 2, 4)]);
-    expect(s.suggest({ tagIds: [3, 9], tagRuleIds: [42, 43] }, { description: "POSTO SHELL", payeeId: 7 })).toMatchObject({ tagId: 3, source: "rule", confidence: "high", ruleId: 42 });
-    expect(s.suggest(noRule, { description: "POSTO SHELL", payeeId: 7 })).toMatchObject({ tagId: 1, source: "payee", confidence: "high", support: 4, total: 4 });
-    expect(s.suggest(noRule, { description: "Posto Shell", payeeId: 0 })).toMatchObject({ tagId: 2, source: "history", confidence: "high" });
+    expect(
+      s.suggest({ tagIds: [3, 9], tagRuleIds: [42, 43] }, { description: "POSTO SHELL", payeeId: 7 }),
+    ).toMatchObject({ tagId: 3, source: "rule", confidence: "high", ruleId: 42 });
+    expect(s.suggest(noRule, { description: "POSTO SHELL", payeeId: 7 })).toMatchObject({
+      tagId: 1,
+      source: "payee",
+      confidence: "high",
+      support: 4,
+      total: 4,
+    });
+    expect(s.suggest(noRule, { description: "Posto Shell", payeeId: 0 })).toMatchObject({
+      tagId: 2,
+      source: "history",
+      confidence: "high",
+    });
     expect(s.suggest(noRule, { description: "FARMACIA", payeeId: 0 }).tagId).toBe(0);
   });
 
   it("keeps the thresholds: one example and conflicts are low", () => {
     const one = createSuggester(many("X", 7, 1, 1));
-    expect(one.suggest(noRule, { description: "", payeeId: 7 })).toMatchObject({ confidence: "low", support: 1, total: 1 });
+    expect(one.suggest(noRule, { description: "", payeeId: 7 })).toMatchObject({
+      confidence: "low",
+      support: 1,
+      total: 1,
+    });
     const conflict = createSuggester([...many("X", 7, 1, 3), ...many("X", 7, 4, 2)]);
-    expect(conflict.suggest(noRule, { description: "", payeeId: 7 })).toMatchObject({ tagId: 1, confidence: "low", support: 3, total: 5 });
+    expect(conflict.suggest(noRule, { description: "", payeeId: 7 })).toMatchObject({
+      tagId: 1,
+      confidence: "low",
+      support: 3,
+      total: 5,
+    });
     const eighty = createSuggester([...many("X", 7, 1, 4), ...many("X", 7, 4, 1)]);
     expect(eighty.suggest(noRule, { description: "", payeeId: 7 }).confidence).toBe("high");
     const lookalike = createSuggester(many("PADARIA PAO QUENTE LTDA", 0, 1, 5));
-    expect(lookalike.suggest(noRule, { description: "Padaria Pao Quente", payeeId: 0 })).toMatchObject({ tagId: 1, confidence: "low", support: 5 });
+    expect(lookalike.suggest(noRule, { description: "Padaria Pao Quente", payeeId: 0 })).toMatchObject({
+      tagId: 1,
+      confidence: "low",
+      support: 5,
+    });
     expect(lookalike.suggest(noRule, { description: "padaria pão quente ltda", payeeId: 0 }).confidence).toBe("high");
   });
 
@@ -39,15 +64,35 @@ describe("mock history suggestions", () => {
       { description: "LOJA CENTRO", payeeId: 0, tagIds: [3] },
       { description: "LOJA CENTRO", payeeId: 0, tagIds: [1] },
     ]);
-    expect(s.suggest(noRule, { description: "loja centro", payeeId: 0 })).toMatchObject({ tagId: 1, confidence: "low", support: 1, total: 2 });
+    expect(s.suggest(noRule, { description: "loja centro", payeeId: 0 })).toMatchObject({
+      tagId: 1,
+      confidence: "low",
+      support: 1,
+      total: 2,
+    });
   });
 
   it("counts a multi-tag transaction once in the totals and once for each tag", () => {
-    const history: HistoryEntry[] = Array.from({ length: 4 }, () => ({ description: "MERCADO BOM", payeeId: 7, tagIds: [1, 5] }));
+    const history: HistoryEntry[] = Array.from({ length: 4 }, () => ({
+      description: "MERCADO BOM",
+      payeeId: 7,
+      tagIds: [1, 5],
+    }));
     const s = createSuggester(history);
     // Tag 1 is carried by every transaction of the payee: a 100% share, not 50% of 8 tag uses.
-    expect(s.suggest(noRule, { description: "x", payeeId: 7 })).toMatchObject({ tagId: 1, confidence: "high", support: 4, total: 4 });
-    expect(s.suggest(noRule, { description: "mercado bom", payeeId: 0 })).toMatchObject({ tagId: 1, source: "history", confidence: "high", support: 4, total: 4 });
+    expect(s.suggest(noRule, { description: "x", payeeId: 7 })).toMatchObject({
+      tagId: 1,
+      confidence: "high",
+      support: 4,
+      total: 4,
+    });
+    expect(s.suggest(noRule, { description: "mercado bom", payeeId: 0 })).toMatchObject({
+      tagId: 1,
+      source: "history",
+      confidence: "high",
+      support: 4,
+      total: 4,
+    });
   });
 
   it("ignores history entries without tags", () => {

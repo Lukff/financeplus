@@ -22,7 +22,9 @@ async function createRuleFrom(page: Page, row: Locator) {
   await expect(dialog).toBeHidden();
 }
 
-test("a rule made from a corrected line tags the other matching lines, not the ones the user edited", async ({ page }) => {
+test("a rule made from a corrected line tags the other matching lines, not the ones the user edited", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await review(page, ACCOUNT, "Nubank");
   const tolls = rowOf(page, TOLL);

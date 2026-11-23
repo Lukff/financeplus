@@ -3,7 +3,6 @@
   import { ScheduleService } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import CalendarCheck from "@lucide/svelte/icons/calendar-check";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -78,17 +77,32 @@
   }
 
   const realize = () =>
-    realAmount ? run(() => ScheduleService.Realize({ transactionId, date: realDate, amount: realAmount! }), m.sched_toast_realized()) : false;
+    realAmount
+      ? run(
+          () => ScheduleService.Realize({ transactionId, date: realDate, amount: realAmount! }),
+          m.sched_toast_realized(),
+        )
+      : false;
   const change = () =>
     run(
-      () => ScheduleService.UpdateOccurrence({ transactionId, date: newDate === date ? "" : newDate, amount: newAmount, tagIds: null }),
+      () =>
+        ScheduleService.UpdateOccurrence({
+          transactionId,
+          date: newDate === date ? "" : newDate,
+          amount: newAmount,
+          tagIds: null,
+        }),
       m.sched_toast_changed(),
     );
   // The one action the row shows depends on whether the amount is known; the rest live in the menu.
   // "Definir valor" and "Mudar só esta" open the same dialog, so only one of them is listed.
   const unknown = $derived(amount === null);
   const items = $derived<MenuItem[]>([
-    ...(compact ? [] : unknown ? [{ label: m.sched_realize(), icon: CalendarCheck, onselect: openRealize }] : [{ label: m.sched_change_one(), icon: Pencil, onselect: openChange }]),
+    ...(compact
+      ? []
+      : unknown
+        ? [{ label: m.sched_realize(), icon: CalendarCheck, onselect: openRealize }]
+        : [{ label: m.sched_change_one(), icon: Pencil, onselect: openChange }]),
     { label: m.sched_skip(), icon: SkipForward, onselect: () => (skipOpen = true) },
     { label: m.sched_delete_one(), icon: Trash2, tone: "negative", onselect: () => (deleteOpen = true) },
   ]);
@@ -101,14 +115,24 @@
     {#if compact}
       <IconButton icon={Pencil} size="sm" label="{m.sched_change_one()}: {name}" onclick={openChange} />
     {:else if unknown}
-      <Button variant="secondary" size="sm" onclick={openChange} aria-label="{m.sched_set_value()}: {name}">{m.sched_set_value()}</Button>
+      <Button variant="secondary" size="sm" onclick={openChange} aria-label="{m.sched_set_value()}: {name}"
+        >{m.sched_set_value()}</Button
+      >
     {:else}
-      <Button variant="secondary" size="sm" onclick={openRealize} aria-label="{m.sched_realize()}: {name}">{m.sched_realize()}</Button>
+      <Button variant="secondary" size="sm" onclick={openRealize} aria-label="{m.sched_realize()}: {name}"
+        >{m.sched_realize()}</Button
+      >
     {/if}
   {/snippet}
 </RowActions>
 
-<Dialog bind:open={realizeOpen} title={m.sched_realize_title({ name })} confirmLabel={m.sched_realize_confirm()} confirmDisabled={!realAmount || !realDate} onconfirm={realize}>
+<Dialog
+  bind:open={realizeOpen}
+  title={m.sched_realize_title({ name })}
+  confirmLabel={m.sched_realize_confirm()}
+  confirmDisabled={!realAmount || !realDate}
+  onconfirm={realize}
+>
   <div class="fp-field">
     <label class="fp-label" for="realize-date">{m.sched_realize_date()}</label>
     <DateInput id="realize-date" bind:value={realDate} />
@@ -117,7 +141,12 @@
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>
 
-<Dialog bind:open={changeOpen} title={m.sched_change_title({ name })} confirmLabel={m.sched_change_confirm()} onconfirm={change}>
+<Dialog
+  bind:open={changeOpen}
+  title={m.sched_change_title({ name })}
+  confirmLabel={m.sched_change_confirm()}
+  onconfirm={change}
+>
   <div class="fp-field">
     <label class="fp-label" for="change-date">{m.sched_change_date()}</label>
     <DateInput id="change-date" bind:value={newDate} />
@@ -126,10 +155,24 @@
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>
 
-<Dialog bind:open={skipOpen} tone="danger" title={m.sched_skip_title()} description={m.sched_skip_text()} confirmLabel={m.sched_skip_confirm()} onconfirm={skip}>
+<Dialog
+  bind:open={skipOpen}
+  tone="danger"
+  title={m.sched_skip_title()}
+  description={m.sched_skip_text()}
+  confirmLabel={m.sched_skip_confirm()}
+  onconfirm={skip}
+>
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>
 
-<Dialog bind:open={deleteOpen} tone="danger" title={m.sched_delete_one_title()} description={m.sched_delete_one_text()} confirmLabel={m.sched_delete_one_confirm()} onconfirm={remove}>
+<Dialog
+  bind:open={deleteOpen}
+  tone="danger"
+  title={m.sched_delete_one_title()}
+  description={m.sched_delete_one_text()}
+  confirmLabel={m.sched_delete_one_confirm()}
+  onconfirm={remove}
+>
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>

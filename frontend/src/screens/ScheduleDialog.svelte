@@ -7,11 +7,11 @@
   import { logFailure } from "$lib/logFailure";
   import DateInput from "$lib/components/DateInput.svelte";
   import { untrack } from "svelte";
-  import { AccountService, ScheduleService } from "$bindings";
+  import { ScheduleService } from "$bindings";
   import type { DateView, ScheduleSuggestionView, ScheduleView } from "$bindings";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
-  import { pathLabel, rootLabel } from "$lib/accounts";
+  import { rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL } from "$lib/format";
@@ -19,8 +19,19 @@
   import { payeeFields, selectionFromDetail, type PayeeSelection } from "$lib/payees";
   import type { Rule } from "$lib/recurrence";
   import {
-    describeRule, emptyForm, formFromRule, joinNames, monthName, ruleFromForm, weekdayDate, weekdayName, RECURRENCE_MODES,
-    type AmountState, type Adjust, type Pattern, type RuleForm,
+    describeRule,
+    emptyForm,
+    formFromRule,
+    joinNames,
+    monthName,
+    ruleFromForm,
+    weekdayDate,
+    weekdayName,
+    RECURRENCE_MODES,
+    type AmountState,
+    type Adjust,
+    type Pattern,
+    type RuleForm,
   } from "$lib/schedule";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -70,9 +81,17 @@
   }
 
   const usable = $derived(accountState.list.filter((a) => !a.root && !a.placeholder && !a.closed && !a.hidden));
-  const real = $derived(usable.filter((a) => a.type === "asset" || a.type === "liability").map((a) => ({ value: a.id, label: a.name })));
-  const expenseTargets = $derived([{ value: 0, label: rootLabel("expense") }, ...usable.filter((a) => a.type === "expense").map((a) => ({ value: a.id, label: a.name }))]);
-  const incomeSources = $derived([{ value: 0, label: rootLabel("income") }, ...usable.filter((a) => a.type === "income").map((a) => ({ value: a.id, label: a.name }))]);
+  const real = $derived(
+    usable.filter((a) => a.type === "asset" || a.type === "liability").map((a) => ({ value: a.id, label: a.name })),
+  );
+  const expenseTargets = $derived([
+    { value: 0, label: rootLabel("expense") },
+    ...usable.filter((a) => a.type === "expense").map((a) => ({ value: a.id, label: a.name })),
+  ]);
+  const incomeSources = $derived([
+    { value: 0, label: rootLabel("income") },
+    ...usable.filter((a) => a.type === "income").map((a) => ({ value: a.id, label: a.name })),
+  ]);
   const fromOptions = $derived(kind === "income" ? incomeSources : real);
   const toOptions = $derived(kind === "expense" ? expenseTargets : real);
 
@@ -105,7 +124,13 @@
       adjust = schedule.adjust as Adjust;
       form = formFromRule(schedule.rule as unknown as Rule, isoToday());
       monthsOpen = form.months.length > 0;
-      moreOpen = moreRemembered || tagIds.length > 0 || !!payee || adjust !== "none" || form.months.length > 0 || form.end !== "never";
+      moreOpen =
+        moreRemembered ||
+        tagIds.length > 0 ||
+        !!payee ||
+        adjust !== "none" ||
+        form.months.length > 0 ||
+        form.end !== "never";
     } else if (from) {
       name = from.payeeName || from.description;
       kind = from.kind as Kind;
@@ -139,7 +164,8 @@
     untrack(() => {
       const known = (id: number) => real.some((o) => o.value === id);
       if (kind !== "income" && !known(fromId)) fromId = first;
-      if (kind !== "expense" && !known(toId)) toId = kind === "income" ? first : (real.find((o) => o.value !== fromId)?.value ?? 0);
+      if (kind !== "expense" && !known(toId))
+        toId = kind === "income" ? first : (real.find((o) => o.value !== fromId)?.value ?? 0);
     });
   });
 
@@ -177,7 +203,12 @@
   const monthsText = $derived(
     form.months.length === 0
       ? m.sched_form_months_all()
-      : m.sched_form_months_some({ months: [...form.months].sort((a, b) => a - b).map((n) => monthName(n).slice(0, 3).toLowerCase()).join(", ") }),
+      : m.sched_form_months_some({
+          months: [...form.months]
+            .sort((a, b) => a - b)
+            .map((n) => monthName(n).slice(0, 3).toLowerCase())
+            .join(", "),
+        }),
   );
 
   $effect(() => {
@@ -206,8 +237,17 @@
 
   function payload() {
     return {
-      name, description: "", kind, fromId, toId, amountState, amount: amountState === "unknown" ? 0 : (amount ?? 0),
-      tagIds: kind === "transfer" ? [] : tagIds, rule: rule as never, adjust, ...payeeFields(payee, false),
+      name,
+      description: "",
+      kind,
+      fromId,
+      toId,
+      amountState,
+      amount: amountState === "unknown" ? 0 : (amount ?? 0),
+      tagIds: kind === "transfer" ? [] : tagIds,
+      rule: rule as never,
+      adjust,
+      ...payeeFields(payee, false),
     };
   }
 
@@ -250,7 +290,13 @@
     if (!rule) out.push(m.sched_form_repeat());
     return out.map((s) => s.toLowerCase());
   });
-  const canSave = $derived(!!name.trim() && !!rule && (amountState === "unknown" || !!amount) && !!(kind === "income" || fromId) && !!(kind === "expense" || toId));
+  const canSave = $derived(
+    !!name.trim() &&
+      !!rule &&
+      (amountState === "unknown" || !!amount) &&
+      !!(kind === "income" || fromId) &&
+      !!(kind === "expense" || toId),
+  );
 
   const modeLabels: Record<Pattern, () => string> = {
     monthday: () => m.sched_form_pattern_monthday(),
@@ -296,24 +342,55 @@
     <div class="fp-field" data-testid="sched-scope">
       <span class="fp-label" id="scope-label">{m.sched_form_scope_title()}</span>
       <div class="fp-segment" role="group" aria-labelledby="scope-label">
-        <button type="button" aria-pressed={scopeChoice === "next"} onclick={() => (scopeChoice = "next")}>{m.sched_form_scope_next()}</button>
-        <button type="button" aria-pressed={scopeChoice === "all"} onclick={() => (scopeChoice = "all")}>{m.sched_form_scope_all()}</button>
+        <button type="button" aria-pressed={scopeChoice === "next"} onclick={() => (scopeChoice = "next")}
+          >{m.sched_form_scope_next()}</button
+        >
+        <button type="button" aria-pressed={scopeChoice === "all"} onclick={() => (scopeChoice = "all")}
+          >{m.sched_form_scope_all()}</button
+        >
       </div>
     </div>
   {:else}
     <div class="fp-segment" role="group" aria-label={m.sched_form_kind()}>
-      <button type="button" aria-pressed={kind === "expense"} onclick={() => pickKind("expense")}>{m.entry_expense()}</button>
-      <button type="button" aria-pressed={kind === "income"} onclick={() => pickKind("income")}>{m.entry_income()}</button>
-      <button type="button" aria-pressed={kind === "transfer"} onclick={() => pickKind("transfer")}>{m.entry_transfer()}</button>
+      <button type="button" aria-pressed={kind === "expense"} onclick={() => pickKind("expense")}
+        >{m.entry_expense()}</button
+      >
+      <button type="button" aria-pressed={kind === "income"} onclick={() => pickKind("income")}
+        >{m.entry_income()}</button
+      >
+      <button type="button" aria-pressed={kind === "transfer"} onclick={() => pickKind("transfer")}
+        >{m.entry_transfer()}</button
+      >
     </div>
 
-    <TextField label={m.sched_form_name()} placeholder={m.sched_form_name_placeholder()} bind:value={name} autocomplete="off" data-autofocus />
+    <TextField
+      label={m.sched_form_name()}
+      placeholder={m.sched_form_name_placeholder()}
+      bind:value={name}
+      autocomplete="off"
+      data-autofocus
+    />
 
     <div class="value">
       <div class="kind fp-segment" role="group" aria-label={m.sched_form_amount_state()}>
-        <button type="button" aria-label={m.sched_form_state_fixed()} aria-pressed={amountState === "fixed"} onclick={() => (amountState = "fixed")}>{m.sched_form_state_fixed_short()}</button>
-        <button type="button" aria-label={m.sched_form_state_estimated()} aria-pressed={amountState === "estimated"} onclick={() => (amountState = "estimated")}>{m.sched_form_state_estimated_short()}</button>
-        <button type="button" aria-label={m.sched_form_state_unknown()} aria-pressed={amountState === "unknown"} onclick={() => (amountState = "unknown")}>{m.sched_form_state_unknown_short()}</button>
+        <button
+          type="button"
+          aria-label={m.sched_form_state_fixed()}
+          aria-pressed={amountState === "fixed"}
+          onclick={() => (amountState = "fixed")}>{m.sched_form_state_fixed_short()}</button
+        >
+        <button
+          type="button"
+          aria-label={m.sched_form_state_estimated()}
+          aria-pressed={amountState === "estimated"}
+          onclick={() => (amountState = "estimated")}>{m.sched_form_state_estimated_short()}</button
+        >
+        <button
+          type="button"
+          aria-label={m.sched_form_state_unknown()}
+          aria-pressed={amountState === "unknown"}
+          onclick={() => (amountState = "unknown")}>{m.sched_form_state_unknown_short()}</button
+        >
       </div>
       {#if amountState !== "unknown"}
         <MoneyInput size="lg" label={m.sched_form_amount()} bind:value={amount} />
@@ -324,7 +401,12 @@
     </div>
 
     <div class="flow">
-      <Select label={kind === "income" ? m.entry_from_income() : m.entry_from_expense()} options={fromOptions} bind:value={fromId} id="sched-from" />
+      <Select
+        label={kind === "income" ? m.entry_from_income() : m.entry_from_expense()}
+        options={fromOptions}
+        bind:value={fromId}
+        id="sched-from"
+      />
       <Select label={m.entry_to()} options={toOptions} bind:value={toId} id="sched-to" />
     </div>
 
@@ -341,11 +423,25 @@
         {#if form.pattern === "monthday"}
           <span>{m.sched_form_day_prefix()}</span>
           <div class="fp-control fp-control--sm days">
-            <input class="fp-input" aria-label={m.sched_form_days()} title={m.sched_form_days_hint()} placeholder="5, 20" autocomplete="off" bind:value={form.days} />
+            <input
+              class="fp-input"
+              aria-label={m.sched_form_days()}
+              title={m.sched_form_days_hint()}
+              placeholder="5, 20"
+              autocomplete="off"
+              bind:value={form.days}
+            />
           </div>
         {:else if form.pattern === "interval"}
           <div class="fp-control fp-control--sm count">
-            <input class="fp-input fp-input--num" type="number" min="1" max="999" aria-label={m.sched_form_every()} bind:value={form.every} />
+            <input
+              class="fp-input fp-input--num"
+              type="number"
+              min="1"
+              max="999"
+              aria-label={m.sched_form_every()}
+              bind:value={form.every}
+            />
           </div>
           <div class="fp-control fp-control--sm">
             <select class="fp-input" aria-label={m.sched_form_unit()} bind:value={form.unit}>
@@ -387,7 +483,10 @@
           <span>{m.sched_form_next_dates()}</span>
           <ul>
             {#each preview as p (p.nominal)}
-              <li>{weekdayDate(p.date)}{#if p.adjusted} <span class="fp-muted">({m.sched_form_preview_adjusted({ date: weekdayDate(p.nominal) })})</span>{/if}</li>
+              <li>
+                {weekdayDate(p.date)}{#if p.adjusted}
+                  <span class="fp-muted">({m.sched_form_preview_adjusted({ date: weekdayDate(p.nominal) })})</span>{/if}
+              </li>
             {/each}
           </ul>
         {/if}
@@ -406,7 +505,10 @@
         }}
       >
         {m.sched_form_more()}
-        {#if moreOpen}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
+        {#if moreOpen}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight
+            size={14}
+            aria-hidden="true"
+          />{/if}
       </button>
       {#if !moreOpen && summary}<span class="fp-hint" data-testid="sched-summary">{summary}</span>{/if}
     </div>
@@ -414,9 +516,20 @@
     {#if moreOpen}
       <div class="options" id="sched-more">
         {#if kind !== "transfer"}
-          <TagPicker label={m.entry_tags()} bind:selected={tagIds} multiple placeholder={m.entry_tags_placeholder()} emptyText={m.entry_tags_empty()} />
+          <TagPicker
+            label={m.entry_tags()}
+            bind:selected={tagIds}
+            multiple
+            placeholder={m.entry_tags_placeholder()}
+            emptyText={m.entry_tags_empty()}
+          />
         {/if}
-        <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
+        <PayeeField
+          label={m.payee_field_label()}
+          bind:value={payee}
+          allowCreate
+          placeholder={m.payee_field_placeholder()}
+        />
 
         <div class="row">
           <div class="fp-field">
@@ -433,7 +546,16 @@
         {:else if form.end === "count"}
           <label class="fp-field">
             <span class="fp-label">{m.sched_form_count()}</span>
-            <span class="fp-control"><input class="fp-input" type="number" min="1" max="999" bind:value={form.count} aria-label={m.sched_form_count()} /></span>
+            <span class="fp-control"
+              ><input
+                class="fp-input"
+                type="number"
+                min="1"
+                max="999"
+                bind:value={form.count}
+                aria-label={m.sched_form_count()}
+              /></span
+            >
           </label>
         {/if}
 

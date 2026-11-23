@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { accountIdFromPath, entryToForm, fetchPages, mergeReload, pagesFor, registerLinkFromPath, registerPath, visibleRange, type AccountRef, type EntryLine } from "./register";
+import {
+  accountIdFromPath,
+  entryToForm,
+  fetchPages,
+  mergeReload,
+  pagesFor,
+  registerLinkFromPath,
+  registerPath,
+  visibleRange,
+  type AccountRef,
+  type EntryLine,
+} from "./register";
 
 const bank: AccountRef = { id: 10, type: "asset", root: false };
 const other: AccountRef = { id: 11, type: "asset", root: false };
@@ -10,16 +21,26 @@ const income: AccountRef = { id: 3, type: "income", root: true };
 const equity: AccountRef = { id: 5, type: "equity", root: false };
 
 const line = (over: Partial<EntryLine> = {}): EntryLine => ({
-  splitCount: 2, multiple: false, rawAmount: -5000, date: "2026-10-20", time: "12:30", description: "Almoço", notes: "n", ...over,
+  splitCount: 2,
+  multiple: false,
+  rawAmount: -5000,
+  date: "2026-10-20",
+  time: "12:30",
+  description: "Almoço",
+  notes: "n",
+  ...over,
 });
 
 describe("paths", () => {
   it("round-trips an account id", () => {
     expect(accountIdFromPath(registerPath(42))).toBe(42);
   });
-  it.each(["/contas", "/contas/", "/contas/abc", "/contas/0", "/contas/1/2", "/tags/3", "/contas/?tag=2"])("rejects %s", (p) => {
-    expect(accountIdFromPath(p)).toBeNull();
-  });
+  it.each(["/contas", "/contas/", "/contas/abc", "/contas/0", "/contas/1/2", "/tags/3", "/contas/?tag=2"])(
+    "rejects %s",
+    (p) => {
+      expect(accountIdFromPath(p)).toBeNull();
+    },
+  );
   it("ignores the query string when reading the account", () => {
     expect(accountIdFromPath("/contas/42?tag=7")).toBe(42);
   });
@@ -33,7 +54,9 @@ describe("paths", () => {
     expect(registerLinkFromPath("/contas/5?tag=abc")).toEqual({});
   });
   it("carries the entry to select", () => {
-    expect(registerPath(5, { from: "2026-11-02", to: "2026-11-02", transactionId: 8 })).toBe("/contas/5?de=2026-11-02&ate=2026-11-02&lancamento=8");
+    expect(registerPath(5, { from: "2026-11-02", to: "2026-11-02", transactionId: 8 })).toBe(
+      "/contas/5?de=2026-11-02&ate=2026-11-02&lancamento=8",
+    );
     expect(registerLinkFromPath("/contas/5?lancamento=8")).toEqual({ transactionId: 8 });
     expect(registerLinkFromPath("/contas/5?lancamento=0")).toEqual({});
   });
@@ -54,28 +77,54 @@ describe("paths", () => {
 describe("entryToForm", () => {
   it("reads an outgoing line to Expenses as an expense with the root as account 0", () => {
     expect(entryToForm(line(), bank, expenses)).toEqual({
-      kind: "expense", amount: 5000, fromId: 10, toId: 0, date: "2026-10-20", time: "12:30", description: "Almoço", notes: "n",
-      tagIds: [], payee: null,
+      kind: "expense",
+      amount: 5000,
+      fromId: 10,
+      toId: 0,
+      date: "2026-10-20",
+      time: "12:30",
+      description: "Almoço",
+      notes: "n",
+      tagIds: [],
+      payee: null,
     });
   });
   it("carries all the tags of the line, and none for a transfer", () => {
     const tagged = { tags: [{ id: 7 }, { id: 9 }, { id: 11 }] };
     expect(entryToForm(line(tagged), bank, expenses)).toMatchObject({ tagIds: [7, 9, 11] });
-    expect(entryToForm(line({ ...tagged, rawAmount: 1000 }), bank, other)).toMatchObject({ kind: "transfer", tagIds: [] });
+    expect(entryToForm(line({ ...tagged, rawAmount: 1000 }), bank, other)).toMatchObject({
+      kind: "transfer",
+      tagIds: [],
+    });
   });
   it("carries the payee of the line", () => {
-    expect(entryToForm(line({ payee: { id: 4, name: "Feira" } }), bank, expenses)).toMatchObject({ payee: { id: 4, name: "Feira" } });
+    expect(entryToForm(line({ payee: { id: 4, name: "Feira" } }), bank, expenses)).toMatchObject({
+      payee: { id: 4, name: "Feira" },
+    });
     expect(entryToForm(line({ payee: null }), bank, expenses)).toMatchObject({ payee: null });
   });
   it("keeps an expense subaccount", () => {
     expect(entryToForm(line(), card, groceries)).toMatchObject({ kind: "expense", fromId: 12, toId: 40 });
   });
   it("reads an incoming line from Income as income", () => {
-    expect(entryToForm(line({ rawAmount: 250000 }), bank, income)).toMatchObject({ kind: "income", amount: 250000, fromId: 0, toId: 10 });
+    expect(entryToForm(line({ rawAmount: 250000 }), bank, income)).toMatchObject({
+      kind: "income",
+      amount: 250000,
+      fromId: 0,
+      toId: 10,
+    });
   });
   it("reads lines between own accounts as transfers in the right direction", () => {
-    expect(entryToForm(line({ rawAmount: 1000 }), bank, other)).toMatchObject({ kind: "transfer", fromId: 11, toId: 10 });
-    expect(entryToForm(line({ rawAmount: -1000 }), bank, other)).toMatchObject({ kind: "transfer", fromId: 10, toId: 11 });
+    expect(entryToForm(line({ rawAmount: 1000 }), bank, other)).toMatchObject({
+      kind: "transfer",
+      fromId: 11,
+      toId: 10,
+    });
+    expect(entryToForm(line({ rawAmount: -1000 }), bank, other)).toMatchObject({
+      kind: "transfer",
+      fromId: 10,
+      toId: 11,
+    });
   });
   it("refuses lines with more than two splits, multiple counterparts or no counterpart", () => {
     expect(entryToForm(line({ splitCount: 3 }), bank, expenses)).toBeNull();
@@ -104,18 +153,33 @@ describe("windowing", () => {
   });
 
   it("carries a period as de and ate", () => {
-    expect(registerPath(5, { tagId: 12, from: "2026-01-01", to: "2026-03-31" })).toBe("/contas/5?tag=12&de=2026-01-01&ate=2026-03-31");
-    expect(registerLinkFromPath("/contas/5?tag=12&de=2026-01-01&ate=2026-03-31")).toEqual({ tagId: 12, from: "2026-01-01", to: "2026-03-31" });
+    expect(registerPath(5, { tagId: 12, from: "2026-01-01", to: "2026-03-31" })).toBe(
+      "/contas/5?tag=12&de=2026-01-01&ate=2026-03-31",
+    );
+    expect(registerLinkFromPath("/contas/5?tag=12&de=2026-01-01&ate=2026-03-31")).toEqual({
+      tagId: 12,
+      from: "2026-01-01",
+      to: "2026-03-31",
+    });
     expect(registerLinkFromPath("/contas/5?de=ontem")).toEqual({});
   });
 });
 
 describe("mergeReload", () => {
-  const old = new Map([[0, ["a0"]], [1, ["a1"]], [2, ["a2"]], [5, ["a5"]]]);
+  const old = new Map([
+    [0, ["a0"]],
+    [1, ["a1"]],
+    [2, ["a2"]],
+    [5, ["a5"]],
+  ]);
   it("keeps fresh pages, pages loaded meanwhile and stale pages in view, and lists those to refetch", () => {
     const fresh = new Map([[0, ["f0"]]]);
     const { pages, refetch } = mergeReload(old, fresh, new Set([1]), [0, 1, 2]);
-    expect([...pages.entries()].sort()).toEqual([[0, ["f0"]], [1, ["a1"]], [2, ["a2"]]]);
+    expect([...pages.entries()].sort()).toEqual([
+      [0, ["f0"]],
+      [1, ["a1"]],
+      [2, ["a2"]],
+    ]);
     expect(refetch).toEqual([2]);
   });
   it("drops stale pages out of view", () => {
@@ -127,7 +191,10 @@ describe("mergeReload", () => {
 describe("fetchPages", () => {
   it("returns the pages by number with the last total", async () => {
     const out = await fetchPages([2, 3], async (p) => ({ entries: p === 2 ? ["x"] : null, total: 10 + p }));
-    expect([...out.pages.entries()]).toEqual([[2, ["x"]], [3, []]]);
+    expect([...out.pages.entries()]).toEqual([
+      [2, ["x"]],
+      [3, []],
+    ]);
     expect(out.total).toBe(13);
   });
 });

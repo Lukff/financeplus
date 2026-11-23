@@ -1,5 +1,12 @@
 import { m } from "$lib/paraglide/messages";
-import { barListTable, categoryTable, type BarListItem, type ChartCategory, type ChartSeries, type ChartTable } from "./chartData";
+import {
+  barListTable,
+  categoryTable,
+  type BarListItem,
+  type ChartCategory,
+  type ChartSeries,
+  type ChartTable,
+} from "./chartData";
 
 export function columnsTable(
   categories: ChartCategory[],
@@ -12,7 +19,10 @@ export function columnsTable(
   });
 }
 
-export function rankedTable(items: BarListItem[], options: { total?: number; format?: (centavos: number) => string } = {}): ChartTable {
+export function rankedTable(
+  items: BarListItem[],
+  options: { total?: number; format?: (centavos: number) => string } = {},
+): ChartTable {
   const ranked = [...items].sort((a, b) => b.value - a.value);
   return barListTable(
     ranked,

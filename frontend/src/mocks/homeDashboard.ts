@@ -150,12 +150,27 @@ export function createHomeDashboardBackend(deps: HomeDashboardDeps) {
       for (const f of await deps.due(WINDOW_DAYS)) {
         if (f.unknown || f.date < today || f.date > until) continue;
         out.push({
-          kind: "forecast", date: f.date, description: f.payee || f.description, amount: f.amount, estimated: f.estimated,
-          flow: f.kind, transactionId: f.transactionId, scheduleId: f.scheduleId, accountId: 0, month: "",
+          kind: "forecast",
+          date: f.date,
+          description: f.payee || f.description,
+          amount: f.amount,
+          estimated: f.estimated,
+          flow: f.kind,
+          transactionId: f.transactionId,
+          scheduleId: f.scheduleId,
+          accountId: 0,
+          month: "",
         });
       }
       for (const card of deps.accounts()) {
-        if (card.type !== "liability" || card.subtype !== "credit_card" || card.placeholder || !card.closingDay || !card.dueDay) continue;
+        if (
+          card.type !== "liability" ||
+          card.subtype !== "credit_card" ||
+          card.placeholder ||
+          !card.closingDay ||
+          !card.dueDay
+        )
+          continue;
         const from = addMonths(today.slice(0, 7), -1);
         const to = addMonths(until.slice(0, 7), 1);
         for (let month = from; month <= to; month = addMonths(month, 1)) {
@@ -163,12 +178,25 @@ export function createHomeDashboardBackend(deps: HomeDashboardDeps) {
           const amount = st.remaining + st.forecast;
           if (st.due < today || st.due > until || amount <= 0) continue;
           out.push({
-            kind: "statement", date: st.due, description: card.name, amount, estimated: st.state === "open" || st.forecast > 0,
-            flow: "", transactionId: 0, scheduleId: 0, accountId: card.id, month,
+            kind: "statement",
+            date: st.due,
+            description: card.name,
+            amount,
+            estimated: st.state === "open" || st.forecast > 0,
+            flow: "",
+            transactionId: 0,
+            scheduleId: 0,
+            accountId: card.id,
+            month,
           });
         }
       }
-      out.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.transactionId + a.accountId - (b.transactionId + b.accountId));
+      out.sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          a.kind.localeCompare(b.kind) ||
+          a.transactionId + a.accountId - (b.transactionId + b.accountId),
+      );
       return out.slice(0, cap);
     },
   };

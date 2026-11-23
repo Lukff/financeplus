@@ -30,12 +30,25 @@
     error = "";
   });
 
-  const options = $derived(pending.map((i) => ({ value: i.no, label: `${i.no}/${plan.count} · ${formatDate(i.date)} · ${formatBRL(i.amount)}` })));
+  const options = $derived(
+    pending.map((i) => ({
+      value: i.no,
+      label: `${i.no}/${plan.count} · ${formatDate(i.date)} · ${formatBRL(i.amount)}`,
+    })),
+  );
 
   async function confirm() {
     error = "";
     try {
-      await InstallmentService.Edit({ planId: plan.id, number, scope, amount, tagIds: null, payeeId: null, payeeName: "" });
+      await InstallmentService.Edit({
+        planId: plan.id,
+        number,
+        scope,
+        amount,
+        tagIds: null,
+        payeeId: null,
+        payeeName: "",
+      });
       onchanged?.();
     } catch (e) {
       error = errorMessage(e);
@@ -44,13 +57,23 @@
   }
 </script>
 
-<Dialog bind:open title={m.inst_edit_title()} confirmLabel={m.inst_edit_confirm()} confirmDisabled={!amount || !number} onconfirm={confirm}>
+<Dialog
+  bind:open
+  title={m.inst_edit_title()}
+  confirmLabel={m.inst_edit_confirm()}
+  confirmDisabled={!amount || !number}
+  onconfirm={confirm}
+>
   <Select label={m.inst_edit_from()} {options} bind:value={number} id="edit-from" />
   <div class="fp-field">
     <span class="fp-label" id="edit-scope-label">{m.inst_edit_scope_following()}</span>
     <div class="fp-segment" role="group" aria-labelledby="edit-scope-label">
-      <button type="button" aria-pressed={scope === "one"} onclick={() => (scope = "one")}>{m.inst_edit_scope_one()}</button>
-      <button type="button" aria-pressed={scope === "following"} onclick={() => (scope = "following")}>{m.inst_edit_scope_following()}</button>
+      <button type="button" aria-pressed={scope === "one"} onclick={() => (scope = "one")}
+        >{m.inst_edit_scope_one()}</button
+      >
+      <button type="button" aria-pressed={scope === "following"} onclick={() => (scope = "following")}
+        >{m.inst_edit_scope_following()}</button
+      >
     </div>
   </div>
   <MoneyInput label={m.inst_edit_amount()} bind:value={amount} autofocus />

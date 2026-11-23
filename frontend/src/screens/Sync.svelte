@@ -34,8 +34,12 @@
   const on = $derived(!!status && status.state !== "off");
   const chip = $derived(chipFor(status?.state));
   const Icon = $derived(chip ? syncIcons[chip.icon] : undefined);
-  const canSend = $derived(!!status && !["in_sync", "folder_unavailable", "folder_other_ledger"].includes(status.state));
-  const canReceive = $derived(!!status && ["remote_changed", "both_changed", "local_changes", "remote_missing"].includes(status.state));
+  const canSend = $derived(
+    !!status && !["in_sync", "folder_unavailable", "folder_other_ledger"].includes(status.state),
+  );
+  const canReceive = $derived(
+    !!status && ["remote_changed", "both_changed", "local_changes", "remote_missing"].includes(status.state),
+  );
   // Confirm passphrase twice when no sync file exists yet in the folder.
   const creating = $derived(status?.state === "not_sent" || status?.state === "remote_missing");
 
@@ -164,7 +168,9 @@
         <h2 class="text-title-3">{m.sync_state_title()}</h2>
         {#if chip && Icon}
           <p>
-            <span class={chip.badge} data-testid="sync-state"><Icon class="fp-ico" aria-hidden="true" />{chip.label()}</span>
+            <span class={chip.badge} data-testid="sync-state"
+              ><Icon class="fp-ico" aria-hidden="true" />{chip.label()}</span
+            >
           </p>
           <p class="hint">{chip.hint()}</p>
         {/if}
@@ -174,7 +180,9 @@
         <dt>{m.sync_folder_label()}</dt>
         <dd class="path" data-testid="sync-folder">{status.folder}</dd>
         <dt>{m.sync_last_sync_label()}</dt>
-        <dd data-testid="sync-last">{status.lastSyncAt ? formatTimestampDateTime(status.lastSyncAt) : m.sync_never()}</dd>
+        <dd data-testid="sync-last">
+          {status.lastSyncAt ? formatTimestampDateTime(status.lastSyncAt) : m.sync_never()}
+        </dd>
         {#if status.localChanges > 0}
           <dt>{m.sync_local_changes_label()}</dt>
           <dd class="fp-tnum" data-testid="sync-local-changes">{status.localChanges}</dd>
@@ -190,7 +198,9 @@
 
       <div class="fp-row">
         <Button variant="primary" disabled={busy || !canSend} onclick={() => act("send")}>{m.sync_send()}</Button>
-        <Button variant="primary" disabled={busy || !canReceive} onclick={() => act("receive")}>{m.sync_receive()}</Button>
+        <Button variant="primary" disabled={busy || !canReceive} onclick={() => act("receive")}
+          >{m.sync_receive()}</Button
+        >
         <Button variant="secondary" disabled={busy} onclick={chooseFolder}>{m.sync_change_folder()}</Button>
       </div>
     </div>
@@ -202,7 +212,9 @@
         <p class="hint">{m.sync_passphrase_loss()}</p>
       </div>
       <div class="fp-row">
-        <Button variant="secondary" disabled={busy || !canChange} onclick={() => (changeOpen = true)}>{m.sync_change()}</Button>
+        <Button variant="secondary" disabled={busy || !canChange} onclick={() => (changeOpen = true)}
+          >{m.sync_change()}</Button
+        >
         {#if remembered}
           <Button variant="quiet" disabled={busy} onclick={forget}>{m.sync_forget()}</Button>
         {/if}
@@ -210,7 +222,12 @@
     </div>
 
     <div class="fp-card fp-stack">
-      <Switch label={m.sync_ask_on_close()} description={m.sync_ask_on_close_hint()} checked={status.askOnClose} onchange={setAskOnClose} />
+      <Switch
+        label={m.sync_ask_on_close()}
+        description={m.sync_ask_on_close_hint()}
+        checked={status.askOnClose}
+        onchange={setAskOnClose}
+      />
     </div>
 
     <div class="fp-row">
@@ -224,7 +241,8 @@
 <SyncChangeDialog bind:open={changeOpen} />
 <AddFromFolderFlow
   bind:this={addFlow}
-  onadded={(ledger) => toasts.push({ title: m.sync_offer_added({ name: ledger.name }), tone: "success", timeout: 10000 })}
+  onadded={(ledger) =>
+    toasts.push({ title: m.sync_offer_added({ name: ledger.name }), tone: "success", timeout: 10000 })}
   onopen={() => {}}
 />
 <Dialog

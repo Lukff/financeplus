@@ -21,7 +21,13 @@ describe("mock ReportFilterService", () => {
   it("saves, applies and lists per tab, never storing a custom range", async () => {
     const saved = await svc.Save("gastos", " Mercado ", { period: "3-meses", tagIds: [3, 1, 1], accountIds: [10] });
     expect(saved.periodSaved).toBe(true);
-    expect(await svc.Apply(saved.id)).toMatchObject({ name: "Mercado", period: "3-meses", tagIds: [1, 3], accountIds: [10], isDefault: false });
+    expect(await svc.Apply(saved.id)).toMatchObject({
+      name: "Mercado",
+      period: "3-meses",
+      tagIds: [1, 3],
+      accountIds: [10],
+      isDefault: false,
+    });
     const custom = await svc.Save("gastos", "Sem periodo", { period: "personalizado", tagIds: [2] });
     expect(custom.periodSaved).toBe(false);
     expect((await svc.Apply(custom.id)).period).toBe("");
@@ -31,7 +37,9 @@ describe("mock ReportFilterService", () => {
 
   it("refuses like Go does", async () => {
     expect(await code(() => svc.Save("gastos", "  ", { period: "este-mes" }))).toBe("filter_set_name_invalid");
-    expect(await code(() => svc.Save("gastos", "x".repeat(61), { period: "este-mes" }))).toBe("filter_set_name_invalid");
+    expect(await code(() => svc.Save("gastos", "x".repeat(61), { period: "este-mes" }))).toBe(
+      "filter_set_name_invalid",
+    );
     expect(await code(() => svc.Save("gastos", "Vazio", {}))).toBe("filter_set_empty");
     expect(await code(() => svc.Save("patrimonio", "Vazio", { tagIds: [1] }))).toBe("filter_set_empty");
     expect(await code(() => svc.Save("gastos", "X", { tagIds: [99] }))).toBe("report_filter_unknown_tag");
@@ -49,7 +57,10 @@ describe("mock ReportFilterService", () => {
     await svc.Rename(a.id, "Alfa");
     await svc.SetDefault(a.id);
     await svc.SetDefault(b.id);
-    expect((await svc.List("comparar")).map((s) => [s.name, s.isDefault])).toEqual([["B", true], ["Alfa", false]]);
+    expect((await svc.List("comparar")).map((s) => [s.name, s.isDefault])).toEqual([
+      ["B", true],
+      ["Alfa", false],
+    ]);
     await svc.ClearDefault(b.id);
     expect((await svc.List("comparar")).some((s) => s.isDefault)).toBe(false);
     const up = await svc.Update(b.id, { period: "personalizado", accountIds: [11] });

@@ -8,7 +8,6 @@
   import { TagService } from "$bindings";
   import type { TagNode } from "$bindings";
   import { errorMessage } from "$lib/errors";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { createRequest } from "$lib/createRequest.svelte";
   import { m } from "$lib/paraglide/messages";
   import { tagState } from "$lib/tags.svelte";
@@ -73,7 +72,10 @@
 
   const hasChildren = (tag: TagNode | null) => (tag?.children?.length ?? 0) > 0;
 
-  usePageSlot(() => ({ primary: tagState.loaded && tagState.tree.length > 0 ? newTagButton : null, help: m.tags_intro() }));
+  usePageSlot(() => ({
+    primary: tagState.loaded && tagState.tree.length > 0 ? newTagButton : null,
+    help: m.tags_intro(),
+  }));
 </script>
 
 {#snippet node(tag: TagNode, depth: number)}
@@ -84,12 +86,26 @@
         {#if tag.hidden}<Badge>{m.tags_hidden_badge()}</Badge>{/if}
       {/snippet}
       {#snippet end()}
-        <span class="fp-muted usage" title={m.tags_usage_title()}>{tag.totalUsage > 0 ? usageText(tag.totalUsage) : m.tags_usage_none()}</span>
+        <span class="fp-muted usage" title={m.tags_usage_title()}
+          >{tag.totalUsage > 0 ? usageText(tag.totalUsage) : m.tags_usage_none()}</span
+        >
         <RowActions
           label={m.row_menu_aria({ name: tag.name })}
-          items={[{ label: m.tags_new_subtag_item(), ariaLabel: m.tags_new_subtag_aria({ name: tag.name }), icon: Plus, onselect: () => newTag(tag.id) }]}
+          items={[
+            {
+              label: m.tags_new_subtag_item(),
+              ariaLabel: m.tags_new_subtag_aria({ name: tag.name }),
+              icon: Plus,
+              onselect: () => newTag(tag.id),
+            },
+          ]}
         >
-          {#snippet primary()}<IconButton icon={Pencil} size="sm" label={m.tags_edit_tag_aria({ name: tag.name })} onclick={() => editTag(tag)} />{/snippet}
+          {#snippet primary()}<IconButton
+              icon={Pencil}
+              size="sm"
+              label={m.tags_edit_tag_aria({ name: tag.name })}
+              onclick={() => editTag(tag)}
+            />{/snippet}
         </RowActions>
       {/snippet}
     </ListRow>
@@ -103,10 +119,10 @@
   </li>
 {/snippet}
 
-{#snippet newTagButton()}<Button variant="primary" icon={Plus} onclick={() => newTag()}>{m.tags_new_tag()}</Button>{/snippet}
+{#snippet newTagButton()}<Button variant="primary" icon={Plus} onclick={() => newTag()}>{m.tags_new_tag()}</Button
+  >{/snippet}
 
 <section class="fp-screen">
-
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if tagState.loaded}
@@ -120,7 +136,12 @@
       </section>
     {:else}
       <div class="fp-card fp-card--center">
-        <EmptyState icon={Tag} title={m.tags_empty_title()} text={m.tags_empty_text()} actions={[{ label: m.tags_new_tag(), variant: "primary", onclick: () => newTag() }]} />
+        <EmptyState
+          icon={Tag}
+          title={m.tags_empty_title()}
+          text={m.tags_empty_text()}
+          actions={[{ label: m.tags_new_tag(), variant: "primary", onclick: () => newTag() }]}
+        />
       </div>
     {/if}
   {/if}
@@ -138,7 +159,11 @@
 
 {#if hasChildren(deleteTagTarget)}
   <!-- A tag with subtags cannot be deleted: an informational dialog explains the way out. -->
-  <Dialog bind:open={deleteTagOpen} title={m.tags_delete_title({ name: deleteTagTarget?.name ?? "" })} description={m.tags_delete_children()} />
+  <Dialog
+    bind:open={deleteTagOpen}
+    title={m.tags_delete_title({ name: deleteTagTarget?.name ?? "" })}
+    description={m.tags_delete_children()}
+  />
 {:else}
   <Dialog
     bind:open={deleteTagOpen}

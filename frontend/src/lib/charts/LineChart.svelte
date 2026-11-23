@@ -5,7 +5,15 @@
   import ChartFrame from "./ChartFrame.svelte";
   import ChartTooltip from "./ChartTooltip.svelte";
   import { stepAfter } from "./stepCurve";
-  import { categoryTooltip, formatAxisReaisValue, nextIndex, plotRows, type ChartCategory, type ChartSelection, type ChartSeries } from "./chartData";
+  import {
+    categoryTooltip,
+    formatAxisReaisValue,
+    nextIndex,
+    plotRows,
+    type ChartCategory,
+    type ChartSelection,
+    type ChartSeries,
+  } from "./chartData";
 
   interface Props {
     /** The points on the x axis (months, dates) with the value of each series, in centavos. */
@@ -26,7 +34,19 @@
     zeroBased?: boolean;
   }
 
-  let { categories, series, area = false, step = false, threshold, mark, onselect, format = (c) => formatBRL(c), ariaLabel, height = 260, zeroBased = true }: Props = $props();
+  let {
+    categories,
+    series,
+    area = false,
+    step = false,
+    threshold,
+    mark,
+    onselect,
+    format = (c) => formatBRL(c),
+    ariaLabel,
+    height = 260,
+    zeroBased = true,
+  }: Props = $props();
 
   const rows = $derived(plotRows(categories, series));
   const lcSeries = $derived(series.map((s) => ({ key: s.key, label: s.label, color: s.color })));

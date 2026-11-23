@@ -13,7 +13,12 @@ async function pickTag(page: Page, n: number, name: string) {
 async function setup(page: Page) {
   await openLedger(page, {
     accounts: [{ name: "Nubank", opening: 100000 }],
-    tags: [{ name: "Comida" }, { name: "Mercado", parent: "Comida" }, { name: "Casa" }, { name: "Limpeza", parent: "Casa" }],
+    tags: [
+      { name: "Comida" },
+      { name: "Mercado", parent: "Comida" },
+      { name: "Casa" },
+      { name: "Limpeza", parent: "Casa" },
+    ],
     entries: [{ amount: 30000, description: "Compras do mês" }],
   });
   await openRegister(page, "Nubank");
@@ -23,7 +28,9 @@ async function openDetails(page: Page, description: string) {
   await pickFromRowMenu(page, page, description, /^Ver os detalhes/);
 }
 
-test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a live remaining indicator", async ({ page }) => {
+test("divides a R$ 300 expense into R$ 250 groceries and R$ 50 cleaning with a live remaining indicator", async ({
+  page,
+}) => {
   await setup(page);
   await openDetails(page, "Compras do mês");
 
@@ -157,7 +164,10 @@ test("changing reconciled parts asks for confirmation first", async ({ page }) =
   await expect(editor).toBeVisible(); // nothing was saved
 
   await editor.getByRole("button", { name: "Salvar alterações" }).click();
-  await page.getByRole("dialog", { name: "Alterar partes já conciliadas?" }).getByRole("button", { name: "Alterar mesmo assim" }).click();
+  await page
+    .getByRole("dialog", { name: "Alterar partes já conciliadas?" })
+    .getByRole("button", { name: "Alterar mesmo assim" })
+    .click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(registerRow(page, "Compras do mês")).toContainText("−200,00");
   await expect(page.getByRole("button", { name: "Marcar como compensado: Compras do mês" })).toBeVisible();
@@ -174,6 +184,11 @@ test("leaving the editor with changes asks before discarding", async ({ page }) 
   await ask.getByRole("button", { name: "Continuar editando" }).click();
   await expect(panel(page, "Editar as partes")).toBeVisible();
   await panel(page, "Editar as partes").getByRole("button", { name: "Voltar" }).click();
-  await page.getByRole("dialog", { name: "Descartar as alterações?" }).getByRole("button", { name: "Descartar" }).click();
-  await expect(panel(page, "Compras do mês").getByTestId("split-view").filter({ hasText: "Foi para" })).toContainText("300,00");
+  await page
+    .getByRole("dialog", { name: "Descartar as alterações?" })
+    .getByRole("button", { name: "Descartar" })
+    .click();
+  await expect(panel(page, "Compras do mês").getByTestId("split-view").filter({ hasText: "Foi para" })).toContainText(
+    "300,00",
+  );
 });

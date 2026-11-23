@@ -196,20 +196,35 @@
 {/snippet}
 
 <div class="rules">
-
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
   {:else if loaded && rules.length === 0}
     <div class="fp-card fp-card--center">
-      <EmptyState icon={ListChecks} title={m.rules_empty_title()} text={m.rules_empty_text()} actions={[{ label: m.rules_new(), variant: "primary", onclick: newRule }]} />
+      <EmptyState
+        icon={ListChecks}
+        title={m.rules_empty_title()}
+        text={m.rules_empty_text()}
+        actions={[{ label: m.rules_new(), variant: "primary", onclick: newRule }]}
+      />
     </div>
   {:else if rules.length > 0}
     <p class="fp-hint hint">{m.rules_reorder_hint()}</p>
-    <ol class="fp-card fp-card--work fp-plain list" aria-label={m.rules_list_label()} bind:this={listEl} data-testid="rules">
+    <ol
+      class="fp-card fp-card--work fp-plain list"
+      aria-label={m.rules_list_label()}
+      bind:this={listEl}
+      data-testid="rules"
+    >
       {#each rules as r, i (r.id)}
         {@const broken = isBroken(r)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-        <li class={["rule", !r.enabled && "off"]} tabindex="0" data-rule={r.id} aria-label={r.name} onkeydown={(event) => onrowkeydown(event, r)}>
+        <li
+          class={["rule", !r.enabled && "off"]}
+          tabindex="0"
+          data-rule={r.id}
+          aria-label={r.name}
+          onkeydown={(event) => onrowkeydown(event, r)}
+        >
           <span class="pos fp-tnum" aria-hidden="true">{i + 1}</span>
           <div class="main">
             <div class="title">
@@ -223,26 +238,71 @@
               <span class="fp-muted">{m.rules_then()}</span>
               {#each actionTags(r) as id (id)}
                 {@const tag = tagOf(id)}
-                {#if tag}<TagChip {tag} />{:else}<span class="fp-chip fp-chip--empty">{m.rules_act_tag_missing()}</span>{/if}
+                {#if tag}<TagChip {tag} />{:else}<span class="fp-chip fp-chip--empty">{m.rules_act_tag_missing()}</span
+                  >{/if}
               {/each}
-              {#if r.actions.payeeId}<span>{m.rules_act_payee({ name: r.setPayeeName || m.rules_missing() })}</span>{/if}
+              {#if r.actions.payeeId}<span>{m.rules_act_payee({ name: r.setPayeeName || m.rules_missing() })}</span
+                >{/if}
             </p>
             {#if broken}
-              <p class="fp-hint broken"><TriangleAlert class="fp-ico fp-ico--sm" aria-hidden="true" />{m.rules_broken_hint({ what: problemsText(r) })}</p>
+              <p class="fp-hint broken">
+                <TriangleAlert class="fp-ico fp-ico--sm" aria-hidden="true" />{m.rules_broken_hint({
+                  what: problemsText(r),
+                })}
+              </p>
             {/if}
           </div>
           <div class="controls">
-            <Switch label={m.rules_enabled_aria({ name: r.name })} hideLabel checked={r.enabled} onchange={(on) => setEnabled(r, on)} />
+            <Switch
+              label={m.rules_enabled_aria({ name: r.name })}
+              hideLabel
+              checked={r.enabled}
+              onchange={(on) => setEnabled(r, on)}
+            />
             <RowActions
               label={m.row_menu_aria({ name: r.name })}
               items={[
-                ...(i > 0 ? [{ label: m.rules_up_item(), ariaLabel: m.rules_up_aria({ name: r.name }), icon: ArrowUp, onselect: () => move(r, -1, "row") }] : []),
-                ...(i < rules.length - 1 ? [{ label: m.rules_down_item(), ariaLabel: m.rules_down_aria({ name: r.name }), icon: ArrowDown, onselect: () => move(r, 1, "row") }] : []),
-                { label: m.rules_duplicate_item(), ariaLabel: m.rules_duplicate_aria({ name: r.name }), icon: Copy, onselect: () => duplicate(r) },
-                { label: m.rules_delete_item(), ariaLabel: m.rules_delete_aria({ name: r.name }), icon: Trash2, tone: "negative", onselect: () => removeRule(r) },
+                ...(i > 0
+                  ? [
+                      {
+                        label: m.rules_up_item(),
+                        ariaLabel: m.rules_up_aria({ name: r.name }),
+                        icon: ArrowUp,
+                        onselect: () => move(r, -1, "row"),
+                      },
+                    ]
+                  : []),
+                ...(i < rules.length - 1
+                  ? [
+                      {
+                        label: m.rules_down_item(),
+                        ariaLabel: m.rules_down_aria({ name: r.name }),
+                        icon: ArrowDown,
+                        onselect: () => move(r, 1, "row"),
+                      },
+                    ]
+                  : []),
+                {
+                  label: m.rules_duplicate_item(),
+                  ariaLabel: m.rules_duplicate_aria({ name: r.name }),
+                  icon: Copy,
+                  onselect: () => duplicate(r),
+                },
+                {
+                  label: m.rules_delete_item(),
+                  ariaLabel: m.rules_delete_aria({ name: r.name }),
+                  icon: Trash2,
+                  tone: "negative",
+                  onselect: () => removeRule(r),
+                },
               ]}
             >
-              {#snippet primary()}<IconButton icon={Pencil} size="sm" label={m.rules_edit_aria({ name: r.name })} onclick={() => editRule(r)} />{/snippet}
+              {#snippet primary()}<IconButton
+                  icon={Pencil}
+                  size="sm"
+                  label={m.rules_edit_aria({ name: r.name })}
+                  onclick={() => editRule(r)}
+                />{/snippet}
             </RowActions>
           </div>
         </li>

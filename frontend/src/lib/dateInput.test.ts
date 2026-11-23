@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { clampISO, displayDate, isCompleteDateText, monthGrid, parseDateText, shiftDays, shiftMonths } from "./dateInput";
+import {
+  clampISO,
+  displayDate,
+  isCompleteDateText,
+  monthGrid,
+  parseDateText,
+  shiftDays,
+  shiftMonths,
+} from "./dateInput";
 
 const today = "2026-11-13";
 
@@ -19,9 +27,12 @@ describe("parseDateText", () => {
     expect(parseDateText(text, today)).toBe(want);
   });
 
-  it.each(["31/11", "29/02/2027", "0/10", "10/13", "abc", "10/10/202", "1/2/3/4", "19/10/2026x", "2026-02-30"])("%j is not a date", (text) => {
-    expect(parseDateText(text, today)).toBeNull();
-  });
+  it.each(["31/11", "29/02/2027", "0/10", "10/13", "abc", "10/10/202", "1/2/3/4", "19/10/2026x", "2026-02-30"])(
+    "%j is not a date",
+    (text) => {
+      expect(parseDateText(text, today)).toBeNull();
+    },
+  );
 });
 
 describe("steps and display", () => {

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { mergeLastAccounts, normalizePreference, parseLastAccounts, parseRecent, payFromKey, planMigration, pushRecent } from "./preferences";
+import {
+  mergeLastAccounts,
+  normalizePreference,
+  parseLastAccounts,
+  parseRecent,
+  payFromKey,
+  planMigration,
+  pushRecent,
+} from "./preferences";
 
 describe("normalizePreference", () => {
   it.each([

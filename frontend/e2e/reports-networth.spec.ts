@@ -37,7 +37,9 @@ test("shows the net worth with the variations, a chart and no tag filter", async
   // Data-driven y-axis must not let the area fill spill below the plot when zero is outside the domain.
   const svg = panel(page).locator(".lc-root-container svg").first();
   const plot = await svg.boundingBox();
-  for (const path of await panel(page).locator(".lc-root-container path.lc-area-path, .lc-root-container path[class*='area']").all()) {
+  for (const path of await panel(page)
+    .locator(".lc-root-container path.lc-area-path, .lc-root-container path[class*='area']")
+    .all()) {
     const box = await path.boundingBox();
     if (box && plot) expect(box.y + box.height).toBeLessThanOrEqual(plot.y + plot.height + 1);
   }
@@ -64,11 +66,21 @@ test("the table has the three columns and the last row is today", async ({ page 
 
 const period = (page: Page) => page.getByTestId("report-filters").getByLabel("Período");
 
-test("the period is the shared control only: no second range buttons, 24 months and tudo in the select", async ({ page }) => {
+test("the period is the shared control only: no second range buttons, 24 months and tudo in the select", async ({
+  page,
+}) => {
   await openNetWorth(page, "100000");
   await expect(page.getByTestId("networth-months")).toHaveCount(0);
   await expect(period(page).locator("option")).toHaveText([
-    "Este mês", "Mês passado", "Últimos 3 meses", "Últimos 6 meses", "Últimos 12 meses", "Últimos 24 meses", "Tudo", "Este ano", "Personalizado",
+    "Este mês",
+    "Mês passado",
+    "Últimos 3 meses",
+    "Últimos 6 meses",
+    "Últimos 12 meses",
+    "Últimos 24 meses",
+    "Tudo",
+    "Este ano",
+    "Personalizado",
   ]);
 
   await period(page).selectOption("6-meses");

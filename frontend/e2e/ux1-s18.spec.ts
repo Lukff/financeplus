@@ -47,12 +47,17 @@ test("Próximas contas shows overdue, scheduled, and unknown amounts in one card
   await expect(rows.first().getByTestId("home-overdue-badge")).toHaveText("Atrasada");
   expect(await rows.count()).toBeLessThanOrEqual(5);
   // The overdue block has its own "Resolver" link, and the label "A seguir" only shows when it has company.
-  await expect(card.getByTestId("home-overdue-block").getByRole("link", { name: "Resolver" })).toHaveAttribute("href", "#/agendados");
+  await expect(card.getByTestId("home-overdue-block").getByRole("link", { name: "Resolver" })).toHaveAttribute(
+    "href",
+    "#/agendados",
+  );
   await expect(card.getByTestId("home-overdue-block").getByTestId("home-upcoming-row")).not.toHaveCount(0);
   await expect(card.getByRole("link", { name: "Ver todos" })).toHaveAttribute("href", "#/agendados");
 });
 
-test("the sync state is a dot on the ledger avatar, the foot has only Organizar and Configurações, and the toggle sits in the top row", async ({ page }) => {
+test("the sync state is a dot on the ledger avatar, the foot has only Organizar and Configurações, and the toggle sits in the top row", async ({
+  page,
+}) => {
   await openLedger(page);
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await page.evaluate((f) => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = f), "/sync/pessoal");
@@ -70,7 +75,11 @@ test("the sync state is a dot on the ledger avatar, the foot has only Organizar 
   const box = async (el: ReturnType<Page["locator"]>) => (await el.boundingBox())!;
   const toggle = nav.getByRole("button", { name: "Recolher barra lateral" });
   // Full form: the toggle is at the right of the ledger row, not at the bottom.
-  expect(Math.abs((await box(toggle)).y + (await box(toggle)).height / 2 - ((await box(livro)).y + (await box(livro)).height / 2))).toBeLessThan(12);
+  expect(
+    Math.abs(
+      (await box(toggle)).y + (await box(toggle)).height / 2 - ((await box(livro)).y + (await box(livro)).height / 2),
+    ),
+  ).toBeLessThan(12);
   expect((await box(toggle)).x).toBeGreaterThan((await box(livro)).x + (await box(livro)).width - 4);
   expect((await box(toggle)).y).toBeLessThan((await box(nav.getByRole("link", { name: "Início" }))).y);
 
@@ -107,7 +116,9 @@ test("a chart expands into a large dialog with its table, Esc closes and focus r
   await expect(expand).toBeFocused();
 });
 
-test("the content width toggles from Configurações and from Ctrl+Shift+L, and is kept in the ledger", async ({ page }) => {
+test("the content width toggles from Configurações and from Ctrl+Shift+L, and is kept in the ledger", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 2200, height: 900 });
   await openLedger(page);
   await page.getByRole("link", { name: "Configurações" }).click();

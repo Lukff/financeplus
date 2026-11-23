@@ -5,7 +5,15 @@
   import ChartFrame from "./ChartFrame.svelte";
   import ChartTooltip from "./ChartTooltip.svelte";
   import { stepPath } from "$lib/limitLine";
-  import { categoryTooltip, formatAxisReaisValue, nextIndex, plotRows, type ChartCategory, type ChartSelection, type ChartSeries } from "./chartData";
+  import {
+    categoryTooltip,
+    formatAxisReaisValue,
+    nextIndex,
+    plotRows,
+    type ChartCategory,
+    type ChartSelection,
+    type ChartSeries,
+  } from "./chartData";
 
   interface Props {
     categories: ChartCategory[];
@@ -23,7 +31,17 @@
     over?: boolean[];
   }
 
-  let { categories, series, layout = "grouped", onselect, format = (c) => formatBRL(c), ariaLabel, height = 260, limits, over }: Props = $props();
+  let {
+    categories,
+    series,
+    layout = "grouped",
+    onselect,
+    format = (c) => formatBRL(c),
+    ariaLabel,
+    height = 260,
+    limits,
+    over,
+  }: Props = $props();
 
   const rows = $derived(plotRows(categories, series));
   const stacked = $derived(layout === "stacked");
@@ -58,7 +76,9 @@
 
   function describe(datum: any) {
     const category = categories.find((c) => c.key === datum?.key);
-    return category ? categoryTooltip(category, series, { format, totalLabel: stacked ? m.chart_total() : undefined }) : null;
+    return category
+      ? categoryTooltip(category, series, { format, totalLabel: stacked ? m.chart_total() : undefined })
+      : null;
   }
 
   const readout = $derived.by(() => {
@@ -107,7 +127,8 @@
       xAxis: { tickOcclusion: { padding: 16, priority: "start-end" } },
       bars: { radius: 4 },
     }}
-    onBarClick={(_e: MouseEvent, detail: any) => onselect?.({ key: String(detail.data.key), seriesKey: detail.series?.key })}
+    onBarClick={(_e: MouseEvent, detail: any) =>
+      onselect?.({ key: String(detail.data.key), seriesKey: detail.series?.key })}
   >
     {#snippet tooltip({ context: tooltipContext })}
       <ChartTooltip context={tooltipContext} {describe} />
@@ -117,7 +138,11 @@
     <svg class="limit-line" aria-hidden="true" data-testid="limit-line">
       <path d={stepPath(limitPoints)} />
       {#each limitPoints as p, i (i)}
-        {#if p?.over}<path class="over" data-testid="limit-over" d="M{(p.x0 + p.x1) / 2 - 5},{p.y - 4} l5,-8 l5,8 z" />{/if}
+        {#if p?.over}<path
+            class="over"
+            data-testid="limit-over"
+            d="M{(p.x0 + p.x1) / 2 - 5},{p.y - 4} l5,-8 l5,8 z"
+          />{/if}
       {/each}
     </svg>
   {/if}

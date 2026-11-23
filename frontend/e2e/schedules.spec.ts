@@ -15,7 +15,12 @@ async function setup(page: Page) {
   await goTo(page, "Agendados");
 }
 
-async function newSchedule(page: Page, name: string, digits: string, opts: { adjust?: string; unknown?: boolean; days?: string } = {}) {
+async function newSchedule(
+  page: Page,
+  name: string,
+  digits: string,
+  opts: { adjust?: string; unknown?: boolean; days?: string } = {},
+) {
   await page.getByRole("button", { name: "Novo agendamento" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
   await dialog.getByLabel("Nome", { exact: true }).fill(name);
@@ -33,7 +38,9 @@ async function newSchedule(page: Page, name: string, digits: string, opts: { adj
 
 const rentAdjust = "ir para o próximo dia útil";
 
-test("with nothing scheduled the screen invites the user to create one; a monthly rent is built with a form that names what is missing, previewed with the business-day adjustment and listed in words", async ({ page }) => {
+test("with nothing scheduled the screen invites the user to create one; a monthly rent is built with a form that names what is missing, previewed with the business-day adjustment and listed in words", async ({
+  page,
+}) => {
   await setup(page);
   await expect(page.getByRole("heading", { name: "Nenhum agendamento ainda" })).toBeVisible();
   await expect(page.getByTestId("sched-list")).toHaveCount(0);
@@ -83,7 +90,9 @@ test("the guided patterns say what they mean in the list", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "terça-feira" })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "segunda-feira" }).click(); // the default selection, turned off
   await dialog.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByTestId("schedule-row").filter({ hasText: "Faxina" })).toContainText("toda terça-feira e quinta-feira");
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Faxina" })).toContainText(
+    "toda terça-feira e quinta-feira",
+  );
 
   await page.getByRole("button", { name: "Novo agendamento" }).first().click();
   const second = page.getByRole("dialog", { name: "Novo agendamento" });
@@ -92,7 +101,9 @@ test("the guided patterns say what they mean in the list", async ({ page }) => {
   await second.getByLabel("Valor", { exact: true }).fill("45000");
   await second.getByRole("combobox", { name: "Repete" }).selectOption({ label: "no último dia do mês" });
   await second.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByTestId("schedule-row").filter({ hasText: "Condomínio" })).toContainText("todo último dia do mês");
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Condomínio" })).toContainText(
+    "todo último dia do mês",
+  );
 });
 
 test("realizing a forecast posts it with the real amount and removes it from the coming list", async ({ page }) => {
@@ -110,7 +121,13 @@ test("realizing a forecast posts it with the real amount and removes it from the
 
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Aluguel" }).filter({ hasNot: page.getByTestId("upcoming-row") }).last()).toContainText("1.525,00");
+  await expect(
+    page
+      .getByRole("row")
+      .filter({ hasText: "Aluguel" })
+      .filter({ hasNot: page.getByTestId("upcoming-row") })
+      .last(),
+  ).toContainText("1.525,00");
   // Forecasts are a group of the register table: the next month first, wider periods on request.
   const upcoming = page.getByTestId("upcoming");
   const toggle = upcoming.getByRole("button", { name: "Previstos" });
@@ -148,7 +165,10 @@ test("skip, change one and delete one act on a single occurrence", async ({ page
   await expect(page.getByTestId("due-row")).toHaveCount(1);
 
   await pickFromRowMenu(page, page.getByTestId("due-row").first(), "Aluguel", "Excluir esta");
-  await page.getByRole("dialog", { name: "Excluir esta ocorrência?" }).getByRole("button", { name: "Excluir ocorrência" }).click();
+  await page
+    .getByRole("dialog", { name: "Excluir esta ocorrência?" })
+    .getByRole("button", { name: "Excluir ocorrência" })
+    .click();
   await expect(page.getByText("Nada previsto para os próximos 30 dias.")).toBeVisible();
 });
 
@@ -167,18 +187,33 @@ test("an amount not defined yet shows as such and asks for the real one when rea
   await dialog.getByRole("button", { name: "Realizar" }).click();
   await expect(page.getByText("Lançamento realizado.")).toBeVisible();
 
-  await expect(page.getByTestId("schedule-row").filter({ hasText: "Luz" })).toContainText("valor a definir (~R$ 98,70 pela média)");
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Luz" })).toContainText(
+    "valor a definir (~R$ 98,70 pela média)",
+  );
 });
 
 test("pausing removes the coming forecasts after a confirmation, resuming brings them back", async ({ page }) => {
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
-  await pickFromRowMenu(page, page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }), "Aluguel", "Pausar o agendamento Aluguel");
-  await page.getByRole("dialog", { name: /^Pausar o agendamento/ }).getByRole("button", { name: "Pausar" }).click();
+  await pickFromRowMenu(
+    page,
+    page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }),
+    "Aluguel",
+    "Pausar o agendamento Aluguel",
+  );
+  await page
+    .getByRole("dialog", { name: /^Pausar o agendamento/ })
+    .getByRole("button", { name: "Pausar" })
+    .click();
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("Pausado");
   await expect(page.getByText("Nada previsto para os próximos 30 dias.")).toBeVisible();
 
-  await pickFromRowMenu(page, page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }), "Aluguel", "Retomar o agendamento Aluguel");
+  await pickFromRowMenu(
+    page,
+    page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }),
+    "Aluguel",
+    "Retomar o agendamento Aluguel",
+  );
   await expect(page.getByTestId("due-row")).toHaveCount(2);
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).not.toContainText("Pausado");
 });
@@ -188,7 +223,10 @@ test("editing asks which dates change, and deleting keeps what was realized", as
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
   await page.getByTestId("due-row").first().hover();
   await page.getByTestId("due-row").first().getByRole("button", { name: "Marcar como realizado: Aluguel" }).click();
-  await page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" }).getByRole("button", { name: "Realizar" }).click();
+  await page
+    .getByRole("dialog", { name: "Marcar como realizado: Aluguel" })
+    .getByRole("button", { name: "Realizar" })
+    .click();
   await expect(page.getByText("Lançamento realizado.")).toBeVisible();
 
   await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Aluguel" }));
@@ -200,8 +238,16 @@ test("editing asks which dates change, and deleting keeps what was realized", as
   await expect(page.getByText("Agendamento atualizado.")).toBeVisible();
   await expect(page.getByTestId("due-row").first()).toContainText("R$ 1.700,00");
 
-  await pickFromRowMenu(page, page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }), "Aluguel", "Excluir o agendamento Aluguel");
-  await page.getByRole("dialog", { name: /^Excluir o agendamento/ }).getByRole("button", { name: "Excluir agendamento" }).click();
+  await pickFromRowMenu(
+    page,
+    page.getByTestId("schedule-row").filter({ hasText: "Aluguel" }),
+    "Aluguel",
+    "Excluir o agendamento Aluguel",
+  );
+  await page
+    .getByRole("dialog", { name: /^Excluir o agendamento/ })
+    .getByRole("button", { name: "Excluir agendamento" })
+    .click();
   await expect(page.getByRole("heading", { name: "Nenhum agendamento ainda" })).toBeVisible();
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Nubank", exact: true }).click();
@@ -209,7 +255,9 @@ test("editing asks which dates change, and deleting keeps what was realized", as
   await expect(page.getByTestId("upcoming")).toHaveCount(0);
 });
 
-test("what was not realized turns overdue, and the Home shows the next ones and the overdue count", async ({ page }) => {
+test("what was not realized turns overdue, and the Home shows the next ones and the overdue count", async ({
+  page,
+}) => {
   await setup(page);
   await newSchedule(page, "Aluguel", "150000", { adjust: rentAdjust });
   await page.evaluate(() => {
@@ -227,12 +275,20 @@ test("what was not realized turns overdue, and the Home shows the next ones and 
   await expect(page.getByTestId("schedule-row").filter({ hasText: "Aluguel" })).toContainText("2 atrasados");
 });
 
-test("Repete is a sentence: the dialog lists the five modes, saves one and reads it back (dates and sentences are in schedule.test.ts)", async ({ page }) => {
+test("Repete is a sentence: the dialog lists the five modes, saves one and reads it back (dates and sentences are in schedule.test.ts)", async ({
+  page,
+}) => {
   await setup(page);
   await page.getByRole("button", { name: "Novo agendamento" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Novo agendamento" });
   const mode = dialog.getByRole("combobox", { name: "Repete" });
-  await expect(mode.locator("option")).toHaveText(["todo mês", "no último dia do mês", "a cada", "nos dias da semana", "num dia da semana do mês"]);
+  await expect(mode.locator("option")).toHaveText([
+    "todo mês",
+    "no último dia do mês",
+    "a cada",
+    "nos dias da semana",
+    "num dia da semana do mês",
+  ]);
   await expect(mode).toHaveValue("monthday");
   await expect(dialog.getByLabel("Dia do mês")).toHaveValue("5");
   await expect(dialog.getByTestId("sched-preview").getByRole("listitem")).toHaveCount(5);
@@ -249,7 +305,9 @@ test("Repete is a sentence: the dialog lists the five modes, saves one and reads
   await dialog.getByLabel("Saiu de").selectOption({ label: "Nubank" });
   await dialog.getByLabel("Valor", { exact: true }).fill("1000");
   await dialog.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByTestId("schedule-row").filter({ hasText: "Reunião" })).toContainText("toda 2ª terça-feira do mês");
+  await expect(page.getByTestId("schedule-row").filter({ hasText: "Reunião" })).toContainText(
+    "toda 2ª terça-feira do mês",
+  );
   await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Reunião" }));
   const edit = page.getByRole("dialog", { name: "Editar agendamento" });
   await expect(edit.getByRole("combobox", { name: "Repete" })).toHaveValue("nth");
@@ -331,7 +389,9 @@ test("Mais opções: every option round-trips through create and edit, and the t
 
   // An edited schedule that uses an option opens the panel even when the session left it closed.
   await clickRowAction(page.getByRole("button", { name: "Editar o agendamento Internet" }));
-  await expect(page.getByRole("dialog", { name: "Editar agendamento" }).getByRole("button", { name: "Mais opções" })).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("dialog", { name: "Editar agendamento" }).getByRole("button", { name: "Mais opções" }),
+  ).toHaveAttribute("aria-expanded", "true");
 });
 
 test("an entry shows its schedule, opens it, and the schedule lists its entries", async ({ page }) => {
@@ -340,7 +400,10 @@ test("an entry shows its schedule, opens it, and the schedule lists its entries"
   const first = page.getByTestId("due-row").first();
   await first.hover();
   await first.getByRole("button", { name: "Marcar como realizado: Aluguel" }).click();
-  await page.getByRole("dialog", { name: "Marcar como realizado: Aluguel" }).getByRole("button", { name: "Realizar" }).click();
+  await page
+    .getByRole("dialog", { name: "Marcar como realizado: Aluguel" })
+    .getByRole("button", { name: "Realizar" })
+    .click();
   await expect(page.getByText("Lançamento realizado.")).toBeVisible();
 
   await goTo(page, "Contas");

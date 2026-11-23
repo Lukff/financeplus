@@ -34,7 +34,12 @@
   <div class="row">
     {@render main()}
     {#if more}
-      <Popover label={m.filter_bar_panel()} triggerClass="fp-btn fp-btn--secondary" width="max-content" testid="filter-more">
+      <Popover
+        label={m.filter_bar_panel()}
+        triggerClass="fp-btn fp-btn--secondary"
+        width="max-content"
+        testid="filter-more"
+      >
         {#snippet trigger()}
           <ListFilter class="fp-ico" aria-hidden="true" />
           {pills.length ? m.filter_bar_more_n({ count: String(pills.length) }) : m.filter_bar_more()}
@@ -49,7 +54,12 @@
       {#each pills as p (p.key)}
         <span class="pill">
           <span class="pill-text">{p.label}</span>
-          <button type="button" class="pill-x" aria-label={m.filter_bar_remove({ label: p.label })} onclick={p.onremove}>
+          <button
+            type="button"
+            class="pill-x"
+            aria-label={m.filter_bar_remove({ label: p.label })}
+            onclick={p.onremove}
+          >
             <X class="fp-ico fp-ico--sm" aria-hidden="true" />
           </button>
         </span>

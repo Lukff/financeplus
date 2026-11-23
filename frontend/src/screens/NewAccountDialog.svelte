@@ -128,7 +128,11 @@
   confirmDisabled={!name.trim()}
   onconfirm={create}
 >
-  <OptionGrid label={m.account_new_kinds_label()} options={kinds.map((k) => ({ value: k.id, label: k.label(), short: k.short() }))} bind:value={kind} />
+  <OptionGrid
+    label={m.account_new_kinds_label()}
+    options={kinds.map((k) => ({ value: k.id, label: k.label(), short: k.short() }))}
+    bind:value={kind}
+  />
 
   <TextField
     label={m.account_new_name_label()}
@@ -162,7 +166,11 @@
         {/if}
       </div>
       {#if opening}
-        <OpeningDirectionField liability={kindInfo.type === "liability"} bind:value={openingDirection} id="opening-direction" />
+        <OpeningDirectionField
+          liability={kindInfo.type === "liability"}
+          bind:value={openingDirection}
+          id="opening-direction"
+        />
       {/if}
     </div>
   {/if}
@@ -177,7 +185,9 @@
     <p class="fp-hint enters">
       {m.account_new_enters({ path: enterPath })}
       ·
-      <button type="button" class="fp-btn fp-btn--ghost fp-btn--sm change" onclick={() => (changingPlace = true)}>{m.account_new_change()}</button>
+      <button type="button" class="fp-btn fp-btn--ghost fp-btn--sm change" onclick={() => (changingPlace = true)}
+        >{m.account_new_change()}</button
+      >
     </p>
   {/if}
 

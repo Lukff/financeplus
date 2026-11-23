@@ -144,16 +144,13 @@ docs/                 # design-system/: the Pomar (design system source)
   the integrity check.
 - Importers tested against anonymized fixtures in `testdata/importers/<source>/`.
 - Recurrence rules: port the `finances-core` scheduler test catalog before implementing.
-- **Where a frontend test belongs** (details in `docs/decisions/testing.md`): pure logic goes in
-  **Vitest Node** (`*.test.ts`); one design-system component that needs a real browser (focus, top layer,
-  computed CSS) goes in **Vitest browser mode** (`*.browser.test.ts`, kept lean, each test must fail when the
-  behavior it guards is broken); mock services, routes or several screens go in **E2E**. Browser mode runs on
-  the same bundled Chromium: never set a `channel` there either.
-- Frontend E2E with Playwright on a **mock build** (`task e2e`; details in `docs/decisions/testing.md`).
-- E2E runs on Playwright's **bundled Chromium** (`pnpm exec playwright install chromium` once). Never
-  switch it to the installed Edge or Chrome (`channel: "msedge"`/`"chrome"`): on Windows each launch
-  of a branded browser with a fresh profile counts as a failed logon, and a parallel run locks the
-  Windows account.
+- **Where a frontend test belongs** (`docs/decisions/testing.md`): pure logic in **Vitest Node**
+  (`*.test.ts`); one design-system component needing a real browser (focus, top layer, computed CSS) in
+  **Vitest browser mode** (`*.browser.test.ts`, lean, must fail when broken); mock services, routes or
+  multi-screen flows in **E2E**.
+- Frontend E2E with Playwright on a **mock build** (`task e2e`), using **bundled Chromium** (`pnpm exec
+  playwright install chromium`). Never set `channel: "msedge"`/`"chrome"` (here or in Vitest browser mode):
+  on Windows each launch with a fresh profile counts as a failed logon and locks the account.
 
 ## Commands
 
@@ -162,10 +159,13 @@ wails3 dev          # app in dev mode (frontend hot reload)
 wails3 build        # build the app
 go test ./...       # Go tests
 go vet ./...        # before committing
-task test           # Go tests + frontend Vitest (unit in Node + component tests in browser mode)
-task test:components  # only the Vitest browser-mode component tests (bundled Chromium, headless)
+task test           # Go tests + frontend Vitest (unit in Node + components in browser mode)
+task test:components  # Vitest browser-mode component tests (bundled Chromium, headless)
 task check          # frontend type check (compiles i18n messages first)
-task e2e            # Playwright tests on a mock build served by vite preview (E2E_DEV=1: dev server)
+task lint           # go vet, go mod tidy -diff, staticcheck, check, ESLint, Prettier
+task audit          # govulncheck and pnpm audit --prod
+task verify         # full pipeline: lint, test, coverage floor, audit, e2e
+task e2e            # Playwright on mock build via vite preview (E2E_DEV=1: dev server)
 task design:tokens  # regenerate tokens.css from the design system tokens.json
 task hooks          # once per clone: enable the git hooks (commit message, docs consistency)
 ```

@@ -7,6 +7,14 @@
 
 ## Technical tasks
 
+- **T1: Strengthen the validation pipeline** (requested 24/10/2026; detailed and done 16/11/2026).
+  Completed as one item on top of T14 (`tools/docscheck`) and UX2-S5 (`design-guard.test.ts`).
+  **Shipped 16/11/2026:**
+  - `tools/docscheck/rules_code.go`: `gofmt` (LF-normalized), `no-float-money` (AST structs/signatures under `internal/` and `services/`, 2 non-monetary allowlist entries), `no-ledger-mixing` (no package-level `*sql.DB`/`*sql.Tx` or `ledger_id` schema columns), `service-errors` (no `errors.New`/`fmt.Errorf` in exported `services/` methods), `sql-rows` (`Close()` + `Err()` in `internal/db/`), `complexity` (cyclomatic cap 20 + ratchet map), `svelte-runes`, `i18n-unused` (55 dead keys removed from `pt-br.json`), `playwright-channel`, and `privacy-staged` in `pre-commit`, each with unit tests in `rules_code_test.go`.
+  - `tools/docscheck/coverage.go`: per-package statement coverage floor for `internal/` against `coverage-baseline.json` (19 packages).
+  - Frontend ESLint 10 (`eslint-plugin-svelte`, `typescript-eslint`) and Prettier 3 (`prettier-plugin-svelte`) configured and passing across the frontend (`lint` and `format:check`).
+  - `Taskfile.yml`: `task lint` (`go vet`, `go mod tidy -diff`, `go mod verify`, `staticcheck@v0.8.2`, `task check`, ESLint, Prettier), `task audit` (`govulncheck@v1.1.4`, `pnpm audit --prod`) and `task verify`. `go test -race` dropped (no goroutines in production code, pure-Go SQLite).
+
 - **T3: Review the layout abstractions (noted 27/10/2026; folded into UX4 on 13/11/2026; done with UX4, approved 14/11/2026).**
   Layout mistakes of one kind keep reaching the user's screen. Seen so far: the empty state of
   Agendados, Sugestões and Faturas not centered in its white card (found while validating M4 in

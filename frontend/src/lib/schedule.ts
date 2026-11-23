@@ -52,14 +52,18 @@ export function describeRule(rule: Rule, adjust: Adjust): string {
     }
     case "interval": {
       const n = d.every ?? 1;
-      text = n % 7 === 0 ? m.sched_rule_every_n_weeks({ n: String(n / 7) }) : m.sched_rule_every_n_days({ n: String(n) });
+      text =
+        n % 7 === 0 ? m.sched_rule_every_n_weeks({ n: String(n / 7) }) : m.sched_rule_every_n_days({ n: String(n) });
       break;
     }
     case "weekdays":
       text = m.sched_rule_weekdays({ days: list((d.weekdays ?? []).map(weekdayName)) });
       break;
     case "nth_weekdays":
-      text = m.sched_rule_nth_weekday({ nth: list((d.nth ?? []).map(nthLabel)), weekday: list((d.weekdays ?? []).map(weekdayName)) });
+      text = m.sched_rule_nth_weekday({
+        nth: list((d.nth ?? []).map(nthLabel)),
+        weekday: list((d.weekdays ?? []).map(weekdayName)),
+      });
       break;
     default:
       text = "";
@@ -95,8 +99,17 @@ export interface RuleForm {
 
 export function emptyForm(start: string): RuleForm {
   return {
-    pattern: "monthday", days: String(Number(start.slice(8, 10))), every: 1, unit: "months", weekdays: [2], nth: 1, months: [],
-    start, end: "never", until: "", count: 12,
+    pattern: "monthday",
+    days: String(Number(start.slice(8, 10))),
+    every: 1,
+    unit: "months",
+    weekdays: [2],
+    nth: 1,
+    months: [],
+    start,
+    end: "never",
+    until: "",
+    count: 12,
   };
 }
 
@@ -140,7 +153,10 @@ export function ruleFromForm(f: RuleForm): Rule | null {
       rule.day = { kind: "nth_weekdays", weekdays: [...f.weekdays].sort(), nth: [f.nth] };
       break;
   }
-  if (f.months.length > 0 && f.pattern !== "interval" && f.pattern !== "weekdays" || f.months.length > 0 && f.pattern === "weekdays") {
+  if (
+    (f.months.length > 0 && f.pattern !== "interval" && f.pattern !== "weekdays") ||
+    (f.months.length > 0 && f.pattern === "weekdays")
+  ) {
     rule.month = { kind: "list", months: [...f.months].sort((a, b) => a - b) };
   }
   if (f.end === "date" && f.until) rule.until = f.until;

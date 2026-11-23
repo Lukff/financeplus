@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cleanPayeeName, exactPayee, filterPayees, foldName, matchesPayee, offersCreate, payeeFields, selectionFromDetail, selectionFromLine } from "./payees";
+import {
+  cleanPayeeName,
+  exactPayee,
+  filterPayees,
+  foldName,
+  matchesPayee,
+  offersCreate,
+  payeeFields,
+  selectionFromDetail,
+  selectionFromLine,
+} from "./payees";
 
 const list = [
   { id: 1, name: "Açaí da Praça" },
@@ -42,7 +52,10 @@ describe("service fields", () => {
   });
 
   it("sends a new payee by cleaned name", () => {
-    expect(payeeFields({ id: 0, name: "  Padaria   Nova " }, false)).toEqual({ payeeId: null, payeeName: "Padaria Nova" });
+    expect(payeeFields({ id: 0, name: "  Padaria   Nova " }, false)).toEqual({
+      payeeId: null,
+      payeeName: "Padaria Nova",
+    });
     expect(cleanPayeeName(" a   b ")).toBe("a b");
   });
 

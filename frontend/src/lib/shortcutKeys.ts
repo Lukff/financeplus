@@ -32,7 +32,12 @@ export interface KeyedShortcut {
 }
 
 /** The other shortcut that already answers to `spec`, if any. */
-export function conflictOf(list: readonly KeyedShortcut[], overrides: KeyOverrides, id: string, spec: string): string | null {
+export function conflictOf(
+  list: readonly KeyedShortcut[],
+  overrides: KeyOverrides,
+  id: string,
+  spec: string,
+): string | null {
   if (!spec) return null;
   return list.find((s) => s.id !== id && keysFor(s.id, s.keys, overrides) === spec)?.id ?? null;
 }
@@ -41,7 +46,13 @@ export function conflictOf(list: readonly KeyedShortcut[], overrides: KeyOverrid
  * The text to store after giving `spec` to `id` (taking it from `takeFrom`, which is left without a
  * key). A key equal to the default is not stored.
  */
-export function withKey(list: readonly KeyedShortcut[], overrides: KeyOverrides, id: string, spec: string, takeFrom?: string | null): string {
+export function withKey(
+  list: readonly KeyedShortcut[],
+  overrides: KeyOverrides,
+  id: string,
+  spec: string,
+  takeFrom?: string | null,
+): string {
   const next: Record<string, string> = { ...overrides };
   const set = (sid: string, value: string) => {
     const def = list.find((s) => s.id === sid)?.keys ?? "";

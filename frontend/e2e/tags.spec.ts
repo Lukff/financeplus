@@ -135,10 +135,18 @@ test("tags and subtags are created, applied to entries, shown and filtered with 
   await expect(edited.getByTestId("tags-more")).toHaveAttribute("title", /Viagem/);
 });
 
-test("a second tag of a tree already chosen is blocked in the picker, tags of other trees combine", async ({ page }) => {
+test("a second tag of a tree already chosen is blocked in the picker, tags of other trees combine", async ({
+  page,
+}) => {
   await openLedger(page, {
     accounts: [{ name: "Nubank", opening: 100000 }],
-    tags: [{ name: "Casa" }, { name: "Mercado", parent: "Casa" }, { name: "Aluguel", parent: "Casa" }, { name: "Viagem" }, { name: "Trabalho" }],
+    tags: [
+      { name: "Casa" },
+      { name: "Mercado", parent: "Casa" },
+      { name: "Aluguel", parent: "Casa" },
+      { name: "Viagem" },
+      { name: "Trabalho" },
+    ],
   });
 
   await startExpense(page, "5000", "Pousada");
@@ -155,13 +163,16 @@ test("a second tag of a tree already chosen is blocked in the picker, tags of ot
 
   await aluguel.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
   await expect(page.getByTestId("tag-picker-notice")).toContainText("Só uma tag por árvore: já tem “Casa > Mercado”");
-  await expect(page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Aluguel" })).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog", { name: "Novo lançamento" }).locator(".fp-chip", { hasText: "Aluguel" }),
+  ).toHaveCount(0);
 
   // Tags of different trees combine.
   await pickTags(page, "Viagem", "Trabalho");
   await page.keyboard.press("Escape");
   const dialog = page.getByRole("dialog", { name: "Novo lançamento" });
-  for (const name of ["Mercado", "Viagem", "Trabalho"]) await expect(dialog.locator(".fp-chip", { hasText: name })).toBeVisible();
+  for (const name of ["Mercado", "Viagem", "Trabalho"])
+    await expect(dialog.locator(".fp-chip", { hasText: name })).toBeVisible();
   await save(page);
 
   // A transaction with several tags shows the first one and "+N"; the full list is in the tooltip.

@@ -80,7 +80,8 @@ function parseDate(tag: string, line: number, value: string): string {
   const match = /^(\d{4})(\d{2})(\d{2})/.exec(value);
   const iso = match ? `${match[1]}-${match[2]}-${match[3]}` : "";
   const d = new Date(`${iso}T00:00:00Z`);
-  if (!match || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) fail("ofx_invalid_date", { tag, line, value });
+  if (!match || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso)
+    fail("ofx_invalid_date", { tag, line, value });
   return iso;
 }
 
@@ -107,12 +108,17 @@ function mpIntegrity(check: string, line: number, expected: number, found: numbe
 }
 
 function parseMercadoPago(text: string): Statement {
-  const rows = text.replace(/^\uFEFF/, "").split("\n").map((r) => r.replace(/\r+$/, ""));
+  const rows = text
+    .replace(/^\uFEFF/, "")
+    .split("\n")
+    .map((r) => r.replace(/\r+$/, ""));
   const row = (i: number) => rows[i] ?? "";
   if (row(0).trim() !== MP_SUMMARY) fail("mercadopago_invalid_header", { line: 1 });
   const summary = row(1).split(";");
   if (summary.length !== 4) fail("mercadopago_invalid_line", { line: 2 });
-  const [initial, credits, debits, final] = ["INITIAL_BALANCE", "CREDITS", "DEBITS", "FINAL_BALANCE"].map((f, i) => mpAmount(2, f, summary[i]));
+  const [initial, credits, debits, final] = ["INITIAL_BALANCE", "CREDITS", "DEBITS", "FINAL_BALANCE"].map((f, i) =>
+    mpAmount(2, f, summary[i]),
+  );
   if (row(2).trim() !== "") fail("mercadopago_invalid_line", { line: 3 });
   if (row(3).trim() !== MP_MOVEMENTS) fail("mercadopago_invalid_header", { line: 4 });
 
@@ -128,7 +134,8 @@ function parseMercadoPago(text: string): Statement {
     const dm = /^(\d{2})-(\d{2})-(\d{4})$/.exec(f[0].trim());
     const iso = dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : "";
     const d = new Date(`${iso}T00:00:00Z`);
-    if (!dm || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) fail("mercadopago_invalid_date", { line: lineNo, value: f[0] });
+    if (!dm || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso)
+      fail("mercadopago_invalid_date", { line: lineNo, value: f[0] });
     const amount = mpAmount(lineNo, "TRANSACTION_NET_AMOUNT", f[n - 2]);
     const partial = mpAmount(lineNo, "PARTIAL_BALANCE", f[n - 1]);
     if (partial !== balance + amount) mpIntegrity("balance_chain", lineNo, balance + amount, partial);
@@ -141,8 +148,15 @@ function parseMercadoPago(text: string): Statement {
   if (lines.length === 0) fail("import_no_lines");
   const dates = lines.map((l) => l.date).sort();
   return {
-    ...MERCADO_PAGO, kind: "bank", currency: "BRL", periodStart: dates[0], periodEnd: dates[dates.length - 1],
-    balance: final, balanceDate: lines[lines.length - 1].date, externalAccountId: "", lines,
+    ...MERCADO_PAGO,
+    kind: "bank",
+    currency: "BRL",
+    periodStart: dates[0],
+    periodEnd: dates[dates.length - 1],
+    balance: final,
+    balanceDate: lines[lines.length - 1].date,
+    externalAccountId: "",
+    lines,
   };
 }
 
@@ -154,20 +168,35 @@ const CARD_FIXTURE_TOTAL = 182750;
 
 function parseMercadoPagoCard(bytes: Uint8Array): Statement {
   // Octal escapes of PDF strings (a backslash and 347 is "ç") are decoded; the fixture is written in WinAnsi.
-  const text = new TextDecoder("windows-1252").decode(bytes).replace(/\\([0-7]{3})/g, (_, o: string) => String.fromCharCode(parseInt(o, 8)));
+  const text = new TextDecoder("windows-1252")
+    .decode(bytes)
+    .replace(/\\([0-7]{3})/g, (_, o: string) => String.fromCharCode(parseInt(o, 8)));
   if (text.includes("/Encrypt")) fail("mercadopago_card_unreadable", { reason: "encrypted" });
   if (!text.includes("%%EOF")) fail("mercadopago_card_unreadable", { reason: "corrupt" });
   if (!text.includes("BT")) fail("mercadopago_card_no_text");
-  if (!text.includes("Resumo da fatura") || !text.includes("Movimentações na fatura")) fail("mercadopago_card_layout", { missing: "markers" });
+  if (!text.includes("Resumo da fatura") || !text.includes("Movimentações na fatura"))
+    fail("mercadopago_card_layout", { missing: "markers" });
   const printed = /Total R\$ (\d{1,3}(?:\.\d{3})*,\d{2})/.exec(text.slice(text.indexOf("Resumo da fatura")));
   if (!printed) fail("mercadopago_card_layout", { missing: "total" });
   const total = Number(printed![1].replace(/\./g, "").replace(",", ""));
-  if (total !== CARD_FIXTURE_TOTAL) fail("mercadopago_card_integrity", { check: "summary", expected: total, found: CARD_FIXTURE_TOTAL });
+  if (total !== CARD_FIXTURE_TOTAL)
+    fail("mercadopago_card_integrity", { check: "summary", expected: total, found: CARD_FIXTURE_TOTAL });
 
-  const move = (date: string, amount: number, description: string): StatementLine => ({ date, amount, description, externalId: "" });
+  const move = (date: string, amount: number, description: string): StatementLine => ({
+    date,
+    amount,
+    description,
+    externalId: "",
+  });
   return {
-    ...MERCADO_PAGO_CARD, kind: "credit_card", currency: "BRL", periodStart: "2026-02-28", periodEnd: "2026-03-27",
-    balance: -CARD_FIXTURE_TOTAL, balanceDate: "2026-03-27", externalAccountId: "4821",
+    ...MERCADO_PAGO_CARD,
+    kind: "credit_card",
+    currency: "BRL",
+    periodStart: "2026-02-28",
+    periodEnd: "2026-03-27",
+    balance: -CARD_FIXTURE_TOTAL,
+    balanceDate: "2026-03-27",
+    externalAccountId: "4821",
     lines: [
       move("2026-03-15", 65000, "Pagamento da fatura de fevereiro/2026"),
       move("2026-02-28", -15230, "Mercado Exemplo Ltda"),
@@ -184,10 +213,19 @@ function parseMercadoPagoCard(bytes: Uint8Array): Statement {
       move("2026-03-22", 1000, "Devolução Farmácia Exemplo"),
     ],
     cardInvoice: {
-      closingDate: "2026-03-27", nextClosingDate: "2026-04-27", dueDate: "2026-04-06",
-      total: CARD_FIXTURE_TOTAL, previousTotal: 65000, paymentsAndCredits: 73400, purchases: 190685,
-      fees: 140, interest: 325, lateFees: 0,
-      limitTotal: 500000, limitUsed: 182750, limitAvailable: 317250,
+      closingDate: "2026-03-27",
+      nextClosingDate: "2026-04-27",
+      dueDate: "2026-04-06",
+      total: CARD_FIXTURE_TOTAL,
+      previousTotal: 65000,
+      paymentsAndCredits: 73400,
+      purchases: 190685,
+      fees: 140,
+      interest: 325,
+      lateFees: 0,
+      limitTotal: 500000,
+      limitUsed: 182750,
+      limitAvailable: 317250,
       cards: [
         { last4: "4821", total: 52050, lineCount: 9 },
         { last4: "7305", total: 130375, lineCount: 3 },
@@ -202,12 +240,25 @@ function parseStatement(data: string | null): Statement {
   const bytes = toBytes(data);
   if (String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") return parseMercadoPagoCard(bytes);
   const text = decode(bytes);
-  if (text.replace(/^\uFEFF/, "").trimStart().startsWith(MP_SUMMARY)) return parseMercadoPago(text);
+  if (
+    text
+      .replace(/^\uFEFF/, "")
+      .trimStart()
+      .startsWith(MP_SUMMARY)
+  )
+    return parseMercadoPago(text);
   if (!/^\s*(OFXHEADER:|<\?xml|<\?OFX|<OFX>)/i.test(text) || !/<OFX>/i.test(text)) fail("import_unknown_format");
 
   const st: Statement = {
-    ...OFX, kind: "bank", currency: "", periodStart: "", periodEnd: "", balance: null, balanceDate: "",
-    externalAccountId: "", lines: [],
+    ...OFX,
+    kind: "bank",
+    currency: "",
+    periodStart: "",
+    periodEnd: "",
+    balance: null,
+    balanceDate: "",
+    externalAccountId: "",
+    lines: [],
   };
   let statements = 0;
   let current: (Partial<StatementLine> & { open: boolean }) | null = null;
@@ -226,8 +277,10 @@ function parseStatement(data: string | null): Statement {
         if (closing) {
           if (current) {
             st.lines.push({
-              date: current.date ?? "", amount: current.amount ?? 0,
-              description: current.description ?? "", externalId: current.externalId ?? "",
+              date: current.date ?? "",
+              amount: current.amount ?? 0,
+              description: current.description ?? "",
+              externalId: current.externalId ?? "",
             });
           }
           current = null;
@@ -426,7 +479,14 @@ export interface ImportHost {
   post(
     batchId: number,
     accountId: number,
-    line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[]; counterpartId?: number },
+    line: {
+      date: string;
+      amount: number;
+      description: string;
+      payeeId: number;
+      tagIds: number[];
+      counterpartId?: number;
+    },
   ): number;
   /** Moves the Income/Expenses split to `accountId` (transfer); returns original split state. */
   link(txId: number, accountId: number, amount: number): LinkRecord;
@@ -441,13 +501,24 @@ export interface ImportHost {
   /** Tagged Income/Expenses splits, oldest first. */
   history(): HistoryEntry[];
   forecasts(accountId: number): HostForecast[];
-  cardPlans(cardId: number): { id: number; description: string; payeeName: string; count: number; billedOn: string[] }[];
+  cardPlans(
+    cardId: number,
+  ): { id: number; description: string; payeeName: string; count: number; billedOn: string[] }[];
   startPlan(txId: number): number;
-  postDiscount(batchId: number, planId: number, line: { date: string; time: string; amount: number; description: string }): { id: number; payeeId: number; tagIds: number[] };
+  postDiscount(
+    batchId: number,
+    planId: number,
+    line: { date: string; time: string; amount: number; description: string },
+  ): { id: number; payeeId: number; tagIds: number[] };
   planRemovable(planId: number, deleted: Set<number>): boolean;
   dropPlan(planId: number): boolean;
   /** Promotes a forecast into a real tx for an imported line; returns an undo callback. */
-  promote(batchId: number, accountId: number, txId: number, line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[] }): () => void;
+  promote(
+    batchId: number,
+    accountId: number,
+    txId: number,
+    line: { date: string; amount: number; description: string; payeeId: number; tagIds: number[] },
+  ): () => void;
 }
 
 const hash = async (bytes: Uint8Array): Promise<string> => {
@@ -496,7 +567,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
   function checkTarget(st: Statement, req: ReqBase): boolean {
     const a = host.account(req.accountId);
     if (!a) fail("import_account_not_found", { account_id: req.accountId });
-    if (a!.type !== "asset" && a!.type !== "liability") fail("import_account_not_real", { account_id: a!.id, type: a!.type });
+    if (a!.type !== "asset" && a!.type !== "liability")
+      fail("import_account_not_real", { account_id: a!.id, type: a!.type });
     if (a!.placeholder) fail("import_account_placeholder", { account_id: a!.id });
     if (a!.closed) fail("import_account_closed", { account_id: a!.id });
     const matches =
@@ -505,14 +577,23 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         : a!.type === "liability" && a!.subtype === "credit_card";
     if (matches) return false;
     if (!req.confirmKind) {
-      fail("import_account_kind_mismatch", { account_id: a!.id, statement_kind: st.kind, account_type: a!.type, account_subtype: a!.subtype });
+      fail("import_account_kind_mismatch", {
+        account_id: a!.id,
+        statement_kind: st.kind,
+        account_type: a!.type,
+        account_subtype: a!.subtype,
+      });
     }
     return true;
   }
 
   function classify(accountId: number, st: Statement): PlannedLine[] {
     const { lines: stored } = store();
-    const active = new Set(store().batches.filter((b) => !b.undoneAt).map((b) => b.id));
+    const active = new Set(
+      store()
+        .batches.filter((b) => !b.undoneAt)
+        .map((b) => b.id),
+    );
     const created = stored.filter((l) => l.accountId === accountId && l.outcome === "created" && active.has(l.batchId));
     const seenFp = new Map<string, number>();
     const out: PlannedLine[] = st.lines.map((l, index) => {
@@ -520,14 +601,35 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       const occ = seenFp.get(key) ?? 0;
       seenFp.set(key, occ + 1);
       return {
-        index, date: l.date, time: "", amount: l.amount, description: l.description, externalId: l.externalId,
-        status: "new", defaultAction: "", allowedActions: [], matchTransactionId: 0, matchAccountId: 0,
+        index,
+        date: l.date,
+        time: "",
+        amount: l.amount,
+        description: l.description,
+        externalId: l.externalId,
+        status: "new",
+        defaultAction: "",
+        allowedActions: [],
+        matchTransactionId: 0,
+        matchAccountId: 0,
         fingerprint: `${accountId}|${key}|${occ}`,
-        payee: { source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: "", maskedDocument: "", bank: "" },
+        payee: {
+          source: "",
+          payeeId: 0,
+          name: "",
+          aliasId: 0,
+          ruleId: 0,
+          ruleName: "",
+          aliasPattern: "",
+          maskedDocument: "",
+          bank: "",
+        },
         rules: { tagIds: [], tagRuleIds: [], rules: [] },
         suggestion: { tagId: 0, source: "", confidence: "", ruleId: 0, ruleName: "", support: 0, total: 0 },
         cleanedName: "",
-        forecast: null, installmentOffer: null, discount: null,
+        forecast: null,
+        installmentOffer: null,
+        discount: null,
       };
     });
 
@@ -552,8 +654,12 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       if (l.status !== "new" || !l.externalId || l.amount === 0) continue;
       const others = stored.filter(
         (c) =>
-          c.accountId !== accountId && c.outcome === "created" && active.has(c.batchId) && c.transactionId !== 0 &&
-          c.externalId === l.externalId && c.amount === -l.amount,
+          c.accountId !== accountId &&
+          c.outcome === "created" &&
+          active.has(c.batchId) &&
+          c.transactionId !== 0 &&
+          c.externalId === l.externalId &&
+          c.amount === -l.amount,
       );
       for (const c of others.sort((x, y) => x.transactionId - y.transactionId)) {
         if (claimed.has(c.transactionId) || !host.linkable(c.transactionId, accountId, l.amount)) continue;
@@ -566,12 +672,17 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     // The card invoice's payment has no FITID in common with the bank side: an own-money ("internal")
     // line pairs with the opposite-amount internal line imported elsewhere within three days.
     for (const l of out) {
-      if (l.status !== "new" || l.externalId || l.amount === 0 || cleanDescription(l.description).kind !== "internal") continue;
+      if (l.status !== "new" || l.externalId || l.amount === 0 || cleanDescription(l.description).kind !== "internal")
+        continue;
       const others = stored
         .filter(
           (c) =>
-            c.accountId !== accountId && c.outcome === "created" && active.has(c.batchId) && c.transactionId !== 0 &&
-            c.amount === -l.amount && cleanDescription(c.description).kind === "internal" &&
+            c.accountId !== accountId &&
+            c.outcome === "created" &&
+            active.has(c.batchId) &&
+            c.transactionId !== 0 &&
+            c.amount === -l.amount &&
+            cleanDescription(c.description).kind === "internal" &&
             daysBetween(c.date, l.date) <= POSSIBLE_DUPLICATE_DAYS,
         )
         .sort((x, y) => daysBetween(x.date, l.date) - daysBetween(y.date, l.date) || x.transactionId - y.transactionId);
@@ -593,7 +704,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       for (const e of manual) {
         if (e.amount !== l.amount || claimed.has(e.id)) continue;
         const diff = daysBetween(l.date, e.date);
-        if (diff <= POSSIBLE_DUPLICATE_DAYS && (diff < bestDiff || (diff === bestDiff && e.id < best))) [best, bestDiff] = [e.id, diff];
+        if (diff <= POSSIBLE_DUPLICATE_DAYS && (diff < bestDiff || (diff === bestDiff && e.id < best)))
+          [best, bestDiff] = [e.id, diff];
       }
       if (best) {
         claimed.add(best);
@@ -612,7 +724,15 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       l.rules = ruleProposal(res);
       const rulePayee = res.payeeId ? book.payees.find((p) => p.id === res.payeeId) : undefined;
       if (rulePayee) {
-        l.payee = { ...l.payee, source: "rule", payeeId: rulePayee.id, name: rulePayee.name, aliasId: 0, ruleId: res.payeeRuleId, ruleName: host.rules.ruleName(res.payeeRuleId) };
+        l.payee = {
+          ...l.payee,
+          source: "rule",
+          payeeId: rulePayee.id,
+          name: rulePayee.name,
+          aliasId: 0,
+          ruleId: res.payeeRuleId,
+          ruleName: host.rules.ruleName(res.payeeRuleId),
+        };
       }
       l.suggestion = cat.suggest(res, l.description, l.payee.payeeId);
     }
@@ -649,12 +769,20 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     const cleaned = cleanDescription(description);
     const nameKey = cleaned.name ? matchKey(cleaned.name) : "";
     const out: PayeeProposal = {
-      source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: nameKey,
-      maskedDocument: cleaned.maskedDocument, bank: cleaned.bank,
+      source: "",
+      payeeId: 0,
+      name: "",
+      aliasId: 0,
+      ruleId: 0,
+      ruleName: "",
+      aliasPattern: nameKey,
+      maskedDocument: cleaned.maskedDocument,
+      bank: cleaned.bank,
     };
     const alias = resolveAlias(book.aliases, matchKey(description), nameKey);
     const aliased = alias && book.payees.find((p) => p.id === alias.payeeId);
-    if (alias && aliased) return { ...out, source: "alias", payeeId: aliased.id, name: aliased.name, aliasId: alias.id };
+    if (alias && aliased)
+      return { ...out, source: "alias", payeeId: aliased.id, name: aliased.name, aliasId: alias.id };
     if (!cleaned.name) return out;
     const same = book.payees.find((p) => foldName(p.name) === foldName(cleaned.name));
     if (same) return { ...out, source: "existing", payeeId: same.id, name: same.name };
@@ -663,14 +791,27 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
 
   function counts(lines: PlannedLine[]) {
     const n = (s: Status) => lines.filter((l) => l.status === s).length;
-    return { new: n("new"), duplicate: n("duplicate"), possibleDuplicate: n("possible_duplicate"), transferPair: n("transfer_pair") };
+    return {
+      new: n("new"),
+      duplicate: n("duplicate"),
+      possibleDuplicate: n("possible_duplicate"),
+      transferPair: n("transfer_pair"),
+    };
   }
 
   function statementInfo(st: Statement) {
     return {
-      source: st.source, sourceName: st.sourceName, accountKind: st.kind, currency: st.currency,
-      periodStart: st.periodStart, periodEnd: st.periodEnd, balance: st.balance, balanceDate: st.balanceDate,
-      externalAccountId: st.externalAccountId, lineCount: st.lines.length, cardInvoice: st.cardInvoice ?? null,
+      source: st.source,
+      sourceName: st.sourceName,
+      accountKind: st.kind,
+      currency: st.currency,
+      periodStart: st.periodStart,
+      periodEnd: st.periodEnd,
+      balance: st.balance,
+      balanceDate: st.balanceDate,
+      externalAccountId: st.externalAccountId,
+      lineCount: st.lines.length,
+      cardInvoice: st.cardInvoice ?? null,
     };
   }
 
@@ -679,11 +820,17 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     return { start: st.periodStart || dates[0] || "", end: st.periodEnd || dates[dates.length - 1] || "" };
   };
 
-  function balanceOf(st: Statement, accountId: number, date: string, projected: PlannedLine[] | null): BalanceCheck | null {
+  function balanceOf(
+    st: Statement,
+    accountId: number,
+    date: string,
+    projected: PlannedLine[] | null,
+  ): BalanceCheck | null {
     if (st.balance === null) return null;
     let ledger = host.balanceOn(accountId, date);
     if (projected) {
-      for (const l of projected) if ((l.defaultAction === "create" || l.defaultAction === "link") && l.date <= date) ledger += l.amount;
+      for (const l of projected)
+        if ((l.defaultAction === "create" || l.defaultAction === "link") && l.date <= date) ledger += l.amount;
     }
     return { date, statementBalance: st.balance, ledgerBalance: ledger, difference: st.balance - ledger };
   }
@@ -694,9 +841,15 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
   const shiftIso = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
 
   const candidateDto = (c: HostForecast): ForecastCandidate => ({
-    transactionId: c.id, date: c.date, description: c.description, payee: c.payeeName,
-    amount: c.amount === null ? null : Math.abs(c.amount), estimated: c.estimated, scheduleId: c.scheduleId,
-    installmentNo: 0, installmentCount: 0,
+    transactionId: c.id,
+    date: c.date,
+    description: c.description,
+    payee: c.payeeName,
+    amount: c.amount === null ? null : Math.abs(c.amount),
+    estimated: c.estimated,
+    scheduleId: c.scheduleId,
+    installmentNo: 0,
+    installmentCount: 0,
   });
 
   /** Port of importers.matchForecasts for the schedule forecasts: nothing is merged, only proposed. */
@@ -717,7 +870,11 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         if (c.amount === null) {
           // not defined yet: any amount fits
         } else if (Math.abs(c.amount) === Math.abs(l.amount)) score += 2;
-        else if (c.estimated && Math.abs(Math.abs(c.amount) - Math.abs(l.amount)) * 100 <= Math.abs(c.amount) * FORECAST_TOLERANCE_PCT) score += 1;
+        else if (
+          c.estimated &&
+          Math.abs(Math.abs(c.amount) - Math.abs(l.amount)) * 100 <= Math.abs(c.amount) * FORECAST_TOLERANCE_PCT
+        )
+          score += 1;
         else continue;
         const payeeOk = l.payee.payeeId !== 0 && l.payee.payeeId === c.payeeId;
         if (payeeOk) score += 2;
@@ -730,8 +887,10 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       claimed.add(best.c.id);
       const alternatives = fits.filter((f) => f !== best && !claimed.has(f.c.id) && f.score === best.score).slice(0, 4);
       l.forecast = {
-        best: candidateDto(best.c), alternatives: alternatives.map((f) => candidateDto(f.c)),
-        confidence: best.high && alternatives.length === 0 ? "high" : "low", anticipated: false,
+        best: candidateDto(best.c),
+        alternatives: alternatives.map((f) => candidateDto(f.c)),
+        confidence: best.high && alternatives.length === 0 ? "high" : "low",
+        anticipated: false,
       };
     }
     return cands;
@@ -753,18 +912,24 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       const merchant = discountMerchant(l.description);
       if (merchant === null || l.amount <= 0) continue;
       const fit = plans.filter((p) => sameMerchant(merchant, p.description) && p.billedOn.includes(l.date));
-      if (fit.length) l.discount = { plans: fit.map((p) => ({ planId: p.id, description: p.description, payee: p.payeeName, count: p.count })) };
+      if (fit.length)
+        l.discount = {
+          plans: fit.map((p) => ({ planId: p.id, description: p.description, payee: p.payeeName, count: p.count })),
+        };
     }
   }
 
   /** The proposed forecasts of a plan (best and alternatives), by transaction id. */
-  const proposedIds = (l: { forecast?: { best: { transactionId: number }; alternatives: { transactionId: number }[] } | null }) =>
+  const proposedIds = (l: {
+    forecast?: { best: { transactionId: number }; alternatives: { transactionId: number }[] } | null;
+  }) =>
     new Set(l.forecast ? [l.forecast.best.transactionId, ...l.forecast.alternatives.map((a) => a.transactionId)] : []);
 
   function plan(req: ReqBase, st: Statement, sha: string) {
     const mismatch = checkTarget(st, req);
     if (st.lines.length === 0) fail("import_no_lines");
-    if (st.currency && st.currency !== "BRL") fail("import_unsupported_currency", { currency: st.currency, expected: "BRL" });
+    if (st.currency && st.currency !== "BRL")
+      fail("import_unsupported_currency", { currency: st.currency, expected: "BRL" });
     const lines = classify(req.accountId, st);
     const cands = matchForecasts(req.accountId, lines);
     offerInstallments(req.accountId, lines);
@@ -772,12 +937,23 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     const proposed = new Set(lines.flatMap((l) => [...proposedIds(l as never)]));
     const overdueLimit = shiftIso(end, -FORECAST_WINDOW_DAYS);
     const overdueForecasts = cands.filter((c) => c.date < overdueLimit && !proposed.has(c.id)).map(candidateDto);
-    const sameFile = store().batches.filter((b) => b.accountId === req.accountId && b.fileSha256 === sha && !b.undoneAt).pop();
+    const sameFile = store()
+      .batches.filter((b) => b.accountId === req.accountId && b.fileSha256 === sha && !b.undoneAt)
+      .pop();
     return {
-      fileName: req.fileName, fileSha256: sha, accountId: req.accountId, statement: statementInfo(st),
-      kindMismatch: mismatch, periodStart: start, periodEnd: end,
-      lines: lines.map(({ fingerprint: _fp, ...l }) => l), _lines: lines, counts: counts(lines), overdueForecasts,
-      balance: balanceOf(st, req.accountId, st.balanceDate || end, lines), sameFileBatchId: sameFile?.id ?? 0,
+      fileName: req.fileName,
+      fileSha256: sha,
+      accountId: req.accountId,
+      statement: statementInfo(st),
+      kindMismatch: mismatch,
+      periodStart: start,
+      periodEnd: end,
+      lines: lines.map(({ fingerprint: _fp, ...l }) => l),
+      _lines: lines,
+      counts: counts(lines),
+      overdueForecasts,
+      balance: balanceOf(st, req.accountId, st.balanceDate || end, lines),
+      sameFileBatchId: sameFile?.id ?? 0,
     };
   }
 
@@ -793,10 +969,14 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     Read: async (data: string | null, fileName: string) => {
       const st = parseStatement(data);
       const sha = await hash(toBytes(data));
-      const remembered = st.externalAccountId ? (store().remembered.get(`${st.source}|${st.externalAccountId}`) ?? 0) : 0;
+      const remembered = st.externalAccountId
+        ? (store().remembered.get(`${st.source}|${st.externalAccountId}`) ?? 0)
+        : 0;
       const a = remembered ? host.account(remembered) : undefined;
       return structuredClone({
-        fileName, fileSha256: sha, statement: statementInfo(st),
+        fileName,
+        fileSha256: sha,
+        statement: statementInfo(st),
         suggestedAccountId: a && !a.closed && !a.placeholder ? remembered : 0,
       });
     },
@@ -833,27 +1013,32 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       }
       const choices = new Map<number, PayeeDecision>();
       for (const c of req.payees ?? []) {
-        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "payee" });
+        if (c.index < 0 || c.index >= planned.length)
+          fail("import_invalid_decision", { line: c.index + 1, status: "", action: "payee" });
         choices.set(c.index, c);
       }
       const cat = categorizer();
       const tagChoices = new Map<number, number[]>();
       for (const c of req.tags ?? []) {
-        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "tags" });
+        if (c.index < 0 || c.index >= planned.length)
+          fail("import_invalid_decision", { line: c.index + 1, status: "", action: "tags" });
         const ids = [...new Set(c.tagIds ?? [])];
         host.checkTags(ids);
         tagChoices.set(c.index, ids);
       }
       const counterparts = new Map<number, number>();
       for (const c of req.counterparts ?? []) {
-        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "counterpart" });
+        if (c.index < 0 || c.index >= planned.length)
+          fail("import_invalid_decision", { line: c.index + 1, status: "", action: "counterpart" });
         if (c.accountId) counterparts.set(c.index, c.accountId);
       }
       const forecastChoices = new Map<number, number>();
       const usedForecasts = new Set<number>();
       for (const c of req.forecasts ?? []) {
-        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "forecast" });
-        if (usedForecasts.has(c.transactionId)) fail("import_forecast_not_a_match", { line: c.index + 1, transaction_id: c.transactionId });
+        if (c.index < 0 || c.index >= planned.length)
+          fail("import_invalid_decision", { line: c.index + 1, status: "", action: "forecast" });
+        if (usedForecasts.has(c.transactionId))
+          fail("import_forecast_not_a_match", { line: c.index + 1, transaction_id: c.transactionId });
         usedForecasts.add(c.transactionId);
         forecastChoices.set(c.index, c.transactionId);
       }
@@ -864,16 +1049,19 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       }
       const discountChoices = new Map<number, number>();
       for (const c of req.discounts ?? []) {
-        if (c.index < 0 || c.index >= planned.length) fail("import_invalid_decision", { line: c.index + 1, status: "", action: "discount" });
+        if (c.index < 0 || c.index >= planned.length)
+          fail("import_invalid_decision", { line: c.index + 1, status: "", action: "discount" });
         discountChoices.set(c.index, c.planId);
       }
       // Chosen plans and discounts must be offered for the line (checked for the lines that are created, before writing).
       type Offered = { installmentOffer?: unknown; discount?: { plans: { planId: number }[] } | null };
       planned.forEach((l, i) => {
         if (l.status === "duplicate" || actions[i] !== "create") return;
-        if (newPlans.has(i) && !(l as unknown as Offered).installmentOffer) fail("import_plan_not_offered", { line: i + 1 });
+        if (newPlans.has(i) && !(l as unknown as Offered).installmentOffer)
+          fail("import_plan_not_offered", { line: i + 1 });
         const pid = discountChoices.get(i);
-        if (pid && !((l as unknown as Offered).discount?.plans ?? []).some((p) => p.planId === pid)) fail("import_discount_not_a_match", { line: i + 1, plan_id: pid });
+        if (pid && !((l as unknown as Offered).discount?.plans ?? []).some((p) => p.planId === pid))
+          fail("import_discount_not_a_match", { line: i + 1, plan_id: pid });
       });
       // Like bookkeeping.CheckCounterpart and the pipeline: only lines that are created are checked, all before writing.
       planned.forEach((l, i) => {
@@ -887,7 +1075,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         if (cp === req.accountId) fail("import_counterpart_same_account", { line, account_id: cp });
         const a = host.account(cp);
         if (!a) fail("import_counterpart_not_found", { line, account_id: cp });
-        if (a!.type !== "asset" && a!.type !== "liability") fail("import_counterpart_not_real", { line, account_id: cp, type: a!.type });
+        if (a!.type !== "asset" && a!.type !== "liability")
+          fail("import_counterpart_not_real", { line, account_id: cp, type: a!.type });
         if (a!.placeholder) fail("import_counterpart_placeholder", { line, account_id: cp });
         if (a!.closed) fail("import_counterpart_closed", { line, account_id: cp });
       });
@@ -895,17 +1084,44 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       const s = store();
       const { start, end } = period(st);
       const batch: StoredBatch = {
-        id: batchSeq++, source: st.source, sourceName: st.sourceName, accountId: req.accountId, fileSha256: sha, fileName: req.fileName,
-        createdAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), periodStart: start, periodEnd: end,
-        created: 0, duplicate: 0, skipped: 0, undoneAt: "",
+        id: batchSeq++,
+        source: st.source,
+        sourceName: st.sourceName,
+        accountId: req.accountId,
+        fileSha256: sha,
+        fileName: req.fileName,
+        createdAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+        periodStart: start,
+        periodEnd: end,
+        created: 0,
+        duplicate: 0,
+        skipped: 0,
+        undoneAt: "",
       };
       s.batches.push(batch);
-      const result = { batchId: batch.id, created: 0, linked: 0, duplicate: 0, skipped: 0, transactionIds: [] as number[] };
+      const result = {
+        batchId: batch.id,
+        created: 0,
+        linked: 0,
+        duplicate: 0,
+        skipped: 0,
+        transactionIds: [] as number[],
+      };
       planned.forEach((l, i) => {
         const row: StoredLine = {
-          batchId: batch.id, accountId: req.accountId, lineNo: i + 1, date: l.date, amount: l.amount,
-          description: l.description, externalId: l.externalId, fingerprint: l.fingerprint, outcome: "skipped", transactionId: 0,
-          assignedPayeeId: 0, assignedTagIds: [], assignedCounterpartId: 0,
+          batchId: batch.id,
+          accountId: req.accountId,
+          lineNo: i + 1,
+          date: l.date,
+          amount: l.amount,
+          description: l.description,
+          externalId: l.externalId,
+          fingerprint: l.fingerprint,
+          outcome: "skipped",
+          transactionId: 0,
+          assignedPayeeId: 0,
+          assignedTagIds: [],
+          assignedCounterpartId: 0,
         };
         if (l.status === "duplicate") {
           result.duplicate++;
@@ -921,7 +1137,12 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         } else if (discountChoices.has(i)) {
           // A credit that is the discount of an installment plan, one of those proposed for the line.
           const pid = discountChoices.get(i)!;
-          const d = host.postDiscount(batch.id, pid, { date: l.date, time: "", amount: l.amount, description: l.description });
+          const d = host.postDiscount(batch.id, pid, {
+            date: l.date,
+            time: "",
+            amount: l.amount,
+            description: l.description,
+          });
           row.assignedPayeeId = d.payeeId;
           row.assignedTagIds = d.tagIds;
           result.created++;
@@ -930,14 +1151,22 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         } else if (forecastChoices.has(i)) {
           // The line replaces a forecast: the forecast becomes the real transaction.
           const fid = forecastChoices.get(i)!;
-          if (!proposedIds(l as never).has(fid)) fail("import_forecast_not_a_match", { line: i + 1, transaction_id: fid });
+          if (!proposedIds(l as never).has(fid))
+            fail("import_forecast_not_a_match", { line: i + 1, transaction_id: fid });
           const choice = choices.get(i);
-          const payeeId = choice ? (host.payees.resolve({ payeeId: choice.payeeId || null, payeeName: choice.payeeName }) ?? 0) : 0;
-          if (payeeId && choice!.remember && l.payee.aliasPattern) host.payees.remember(batch.id, l.payee.aliasPattern, payeeId);
+          const payeeId = choice
+            ? (host.payees.resolve({ payeeId: choice.payeeId || null, payeeName: choice.payeeName }) ?? 0)
+            : 0;
+          if (payeeId && choice!.remember && l.payee.aliasPattern)
+            host.payees.remember(batch.id, l.payee.aliasPattern, payeeId);
           row.assignedPayeeId = payeeId;
           row.assignedTagIds = tagChoices.get(i) ?? [];
           const undo = host.promote(batch.id, req.accountId, fid, {
-            date: l.date, amount: l.amount, description: l.description, payeeId, tagIds: row.assignedTagIds,
+            date: l.date,
+            amount: l.amount,
+            description: l.description,
+            payeeId,
+            tagIds: row.assignedTagIds,
           });
           (batch.promotions ??= new Map()).set(fid, undo);
           result.created++;
@@ -947,21 +1176,35 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           // A transfer between the user's own accounts: no payee, no tags, no suggestion.
           row.assignedCounterpartId = counterparts.get(i)!;
           const id = host.post(batch.id, req.accountId, {
-            date: l.date, amount: l.amount, description: l.description, payeeId: 0, tagIds: [], counterpartId: row.assignedCounterpartId,
+            date: l.date,
+            amount: l.amount,
+            description: l.description,
+            payeeId: 0,
+            tagIds: [],
+            counterpartId: row.assignedCounterpartId,
           });
           result.created++;
           result.transactionIds.push(id);
           [row.outcome, row.transactionId] = ["created", id];
         } else {
           const choice = choices.get(i);
-          const payeeId = choice ? (host.payees.resolve({ payeeId: choice.payeeId || null, payeeName: choice.payeeName }) ?? 0) : 0;
-          if (payeeId && choice!.remember && l.payee.aliasPattern) host.payees.remember(batch.id, l.payee.aliasPattern, payeeId);
+          const payeeId = choice
+            ? (host.payees.resolve({ payeeId: choice.payeeId || null, payeeName: choice.payeeName }) ?? 0)
+            : 0;
+          if (payeeId && choice!.remember && l.payee.aliasPattern)
+            host.payees.remember(batch.id, l.payee.aliasPattern, payeeId);
           row.assignedPayeeId = payeeId;
           row.assignedTagIds = tagChoices.get(i) ?? [];
           // Recorded for the payee the line really gets (the review may have changed it).
           const s = cat.suggest(cat.evaluate(req.accountId, l.description, l.amount, payeeId), l.description, payeeId);
           row.suggestion = { tagId: s.tagId, source: s.source, confidence: s.confidence };
-          const id = host.post(batch.id, req.accountId, { date: l.date, amount: l.amount, description: l.description, payeeId, tagIds: row.assignedTagIds });
+          const id = host.post(batch.id, req.accountId, {
+            date: l.date,
+            amount: l.amount,
+            description: l.description,
+            payeeId,
+            tagIds: row.assignedTagIds,
+          });
           if (newPlans.has(i)) {
             (batch.createdPlans ??= []).push(host.startPlan(id));
           }
@@ -984,7 +1227,10 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       return ok({ rules: ruleProposal(res), suggestion: cat.suggest(res, req.description, req.payeeId) });
     },
 
-    SuggestLines: (req: { accountId: number; lines: { index: number; description: string; amount: number; payeeId: number }[] }) => {
+    SuggestLines: (req: {
+      accountId: number;
+      lines: { index: number; description: string; amount: number; payeeId: number }[];
+    }) => {
       store();
       const cat = categorizer();
       const book = host.payees.book();
@@ -993,9 +1239,34 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           const res = cat.evaluate(req.accountId, l.description, l.amount, l.payeeId);
           const rulePayee = res.payeeId ? book.payees.find((p) => p.id === res.payeeId) : undefined;
           const payee = rulePayee
-            ? { source: "rule", payeeId: rulePayee.id, name: rulePayee.name, aliasId: 0, ruleId: res.payeeRuleId, ruleName: host.rules.ruleName(res.payeeRuleId), aliasPattern: "", maskedDocument: "", bank: "" }
-            : { source: "", payeeId: 0, name: "", aliasId: 0, ruleId: 0, ruleName: "", aliasPattern: "", maskedDocument: "", bank: "" };
-          return { index: l.index, rules: ruleProposal(res), suggestion: cat.suggest(res, l.description, l.payeeId), payee };
+            ? {
+                source: "rule",
+                payeeId: rulePayee.id,
+                name: rulePayee.name,
+                aliasId: 0,
+                ruleId: res.payeeRuleId,
+                ruleName: host.rules.ruleName(res.payeeRuleId),
+                aliasPattern: "",
+                maskedDocument: "",
+                bank: "",
+              }
+            : {
+                source: "",
+                payeeId: 0,
+                name: "",
+                aliasId: 0,
+                ruleId: 0,
+                ruleName: "",
+                aliasPattern: "",
+                maskedDocument: "",
+                bank: "",
+              };
+          return {
+            index: l.index,
+            rules: ruleProposal(res),
+            suggestion: cat.suggest(res, l.description, l.payeeId),
+            payee,
+          };
         }),
       );
     },
@@ -1007,9 +1278,18 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       const lines = store()
         .lines.filter((l) => l.batchId === id)
         .map((l) => ({
-          lineNo: l.lineNo, date: l.date, time: "", amount: l.amount, description: l.description, outcome: l.outcome,
+          lineNo: l.lineNo,
+          date: l.date,
+          time: "",
+          amount: l.amount,
+          description: l.description,
+          outcome: l.outcome,
           transactionId: l.transactionId,
-          linked: !!l.link || (l.outcome === "created" && l.transactionId !== 0 && host.transaction(l.transactionId)?.importBatchId !== id),
+          linked:
+            !!l.link ||
+            (l.outcome === "created" &&
+              l.transactionId !== 0 &&
+              host.transaction(l.transactionId)?.importBatchId !== id),
         }));
       return ok({ batch: summary(b), lines });
     },
@@ -1020,9 +1300,19 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       const deleted = new Set(p.created);
       const plansRemoved = (p.batch.createdPlans ?? []).filter((pid) => host.planRemovable(pid, deleted)).length;
       return ok({
-        batchId: id, delete: p.created.length - demote, demote, plansRemoved, unlink: p.revert.length, reconciled: p.reconciled, edited: p.edited,
-        retagged: p.retagged, transferred: p.transferred, linkChanged: p.linkChanged, laterBatchIds: p.later,
-        blocked: p.reconciled > 0 || p.later.length > 0, needsConfirmation: needsConfirmation(p),
+        batchId: id,
+        delete: p.created.length - demote,
+        demote,
+        plansRemoved,
+        unlink: p.revert.length,
+        reconciled: p.reconciled,
+        edited: p.edited,
+        retagged: p.retagged,
+        transferred: p.transferred,
+        linkChanged: p.linkChanged,
+        laterBatchIds: p.later,
+        blocked: p.reconciled > 0 || p.later.length > 0,
+        needsConfirmation: needsConfirmation(p),
       });
     },
 
@@ -1032,7 +1322,10 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       if (p.reconciled) fail("import_undo_reconciled", { count: p.reconciled });
       if (needsConfirmation(p) && !req.confirm) {
         fail("import_undo_needs_confirmation", {
-          edited: p.edited, retagged: p.retagged, transferred: p.transferred, link_changed: p.linkChanged,
+          edited: p.edited,
+          retagged: p.retagged,
+          transferred: p.transferred,
+          link_changed: p.linkChanged,
         });
       }
       // Real backend snapshots to disk via VACUUM INTO; the mock has no files.
@@ -1053,7 +1346,13 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         if (l.batchId === req.batchId || (l.transactionId && !host.transaction(l.transactionId))) l.transactionId = 0;
       }
       p.batch.undoneAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-      return ok({ deleted: p.created.length - demoted, demoted, plansRemoved, unlinked: p.revert.length, leftAsIs: p.linkChanged });
+      return ok({
+        deleted: p.created.length - demoted,
+        demoted,
+        plansRemoved,
+        unlinked: p.revert.length,
+        leftAsIs: p.linkChanged,
+      });
     },
   };
 
@@ -1063,9 +1362,20 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
 
   function summary(b: StoredBatch) {
     return {
-      id: b.id, createdAt: b.createdAt, source: b.source, sourceName: b.sourceName, fileName: b.fileName, accountId: b.accountId,
-      accountName: host.accountName(b.accountId), periodStart: b.periodStart, periodEnd: b.periodEnd,
-      created: b.created, duplicate: b.duplicate, skipped: b.skipped, undone: !!b.undoneAt, undoneAt: b.undoneAt,
+      id: b.id,
+      createdAt: b.createdAt,
+      source: b.source,
+      sourceName: b.sourceName,
+      fileName: b.fileName,
+      accountId: b.accountId,
+      accountName: host.accountName(b.accountId),
+      periodStart: b.periodStart,
+      periodEnd: b.periodEnd,
+      created: b.created,
+      duplicate: b.duplicate,
+      skipped: b.skipped,
+      undone: !!b.undoneAt,
+      undoneAt: b.undoneAt,
     };
   }
 
@@ -1079,17 +1389,29 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     const active = new Set(s.batches.filter((x) => !x.undoneAt).map((x) => x.id));
     const lines = s.lines.filter((l) => l.batchId === id);
     const created = lines
-      .filter((l) => l.outcome === "created" && l.transactionId && host.transaction(l.transactionId)?.importBatchId === id)
+      .filter(
+        (l) => l.outcome === "created" && l.transactionId && host.transaction(l.transactionId)?.importBatchId === id,
+      )
       .map((l) => l.transactionId);
     const later = [
       ...new Set(
         s.lines
-          .filter((l) => l.batchId !== id && active.has(l.batchId) && l.outcome === "created" && created.includes(l.transactionId))
+          .filter(
+            (l) =>
+              l.batchId !== id && active.has(l.batchId) && l.outcome === "created" && created.includes(l.transactionId),
+          )
           .map((l) => l.batchId),
       ),
     ].sort((x, y) => x - y);
     const p = {
-      batch: b, created, later, reconciled: 0, edited: 0, retagged: 0, transferred: 0, linkChanged: 0,
+      batch: b,
+      created,
+      later,
+      reconciled: 0,
+      edited: 0,
+      retagged: 0,
+      transferred: 0,
+      linkChanged: 0,
       revert: [] as { txId: number; splitId: number; accountId: number; tagIds: number[] }[],
     };
     for (const l of lines) {
@@ -1109,7 +1431,11 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         // A discount recorded for a plan has the plan's own Expenses account, not the root.
         const own = t.planId !== 0 && t.planNo === 0;
         const edited =
-          t.date !== l.date || t.time !== "" || t.description !== l.description || t.payeeId !== l.assignedPayeeId || t.notes !== "" ||
+          t.date !== l.date ||
+          t.time !== "" ||
+          t.description !== l.description ||
+          t.payeeId !== l.assignedPayeeId ||
+          t.notes !== "" ||
           t.splits.length !== 2 ||
           t.splits.some((x) =>
             x.accountId === b.accountId
@@ -1134,7 +1460,12 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         continue;
       }
       const back = l.link?.previousAccountId || host.rootId(l.amount < 0 ? "income" : "expense");
-      p.revert.push({ txId: l.transactionId, splitId: moved.id, accountId: back, tagIds: l.link?.previousTagIds ?? [] });
+      p.revert.push({
+        txId: l.transactionId,
+        splitId: moved.id,
+        accountId: back,
+        tagIds: l.link?.previousTagIds ?? [],
+      });
     }
     return p;
   }
@@ -1142,13 +1473,19 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
   /** The suggestion the import recorded for the line that created the transaction (import_lines.suggested_tag_id), if any. */
   function recorded(txId: number): Pick<Suggestion, "tagId" | "source" | "confidence"> | undefined {
     if (!ledgerId()) return undefined;
-    return store().lines.find((l) => l.outcome === "created" && l.transactionId === txId && l.suggestion && l.suggestion.tagId > 0)?.suggestion;
+    return store().lines.find(
+      (l) => l.outcome === "created" && l.transactionId === txId && l.suggestion && l.suggestion.tagId > 0,
+    )?.suggestion;
   }
 
   /** The rules and the history run over an existing transaction, as the to-review list does for the ones without a recorded suggestion. */
   function suggestFor(line: { accountId: number; description: string; amount: number; payeeId: number }): Suggestion {
     const cat = categorizer();
-    return cat.suggest(cat.evaluate(line.accountId, line.description, line.amount, line.payeeId), line.description, line.payeeId);
+    return cat.suggest(
+      cat.evaluate(line.accountId, line.description, line.amount, line.payeeId),
+      line.description,
+      line.payeeId,
+    );
   }
 
   return { ImportService, recorded, suggestFor };

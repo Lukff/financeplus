@@ -72,7 +72,16 @@ class CommandBar {
       }));
     return [...fromKeys, ...this.#extra]
       .filter((c) => c.available?.() ?? true)
-      .map((c) => ({ id: c.id, group: c.group, label: c.label(), keywords: c.keywords?.(), shortcut: c.shortcut, checked: c.checked?.(), current: c.current?.(), run: c.run }));
+      .map((c) => ({
+        id: c.id,
+        group: c.group,
+        label: c.label(),
+        keywords: c.keywords?.(),
+        shortcut: c.shortcut,
+        checked: c.checked?.(),
+        current: c.current?.(),
+        run: c.run,
+      }));
   }
 
   recent(mode: CommandBarMode): string[] {
@@ -86,7 +95,8 @@ class CommandBar {
   run(item: { id: string; run: () => void }, remember = true) {
     const mode = this.mode;
     this.open = false;
-    if (remember) void preferences.set(PREF_COMMAND_RECENT, pushRecent(preferences.get(PREF_COMMAND_RECENT), mode, item.id));
+    if (remember)
+      void preferences.set(PREF_COMMAND_RECENT, pushRecent(preferences.get(PREF_COMMAND_RECENT), mode, item.id));
     item.run();
   }
 }

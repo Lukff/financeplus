@@ -12,7 +12,11 @@ function mount(onselect = vi.fn(), negativeFirst = false) {
     label: "Mais ações: Aluguel",
     items: negativeFirst ? [del, change, skip] : [change, skip, del],
   });
-  return { onselect, trigger: page.getByRole("button", { name: "Mais ações: Aluguel" }), items: page.getByRole("menuitem") };
+  return {
+    onselect,
+    trigger: page.getByRole("button", { name: "Mais ações: Aluguel" }),
+    items: page.getByRole("menuitem"),
+  };
 }
 
 describe("Menu", () => {

@@ -91,7 +91,13 @@
   confirmDisabled={passphrase === ""}
   onconfirm={add}
 >
-  <PasswordField label={m.sync_passphrase_label()} {error} bind:value={passphrase} oninput={() => (error = "")} data-autofocus />
+  <PasswordField
+    label={m.sync_passphrase_label()}
+    {error}
+    bind:value={passphrase}
+    oninput={() => (error = "")}
+    data-autofocus
+  />
   <label class="fp-check">
     <input type="checkbox" bind:checked={remember} disabled={!available} />
     {m.sync_remember()}

@@ -32,7 +32,9 @@ async function newPayee(page: Page, name: string) {
 
 const payeeRow = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
 
-test("a payee is created on the fly, reused by a differently written name, and shown in the register", async ({ page }) => {
+test("a payee is created on the fly, reused by a differently written name, and shown in the register", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
 
   await startExpense(page, "4200", "Almoço");
@@ -64,7 +66,9 @@ test("a payee is created on the fly, reused by a differently written name, and s
   await expect(page.getByRole("row")).toHaveCount(3); // header + 2 payees
 });
 
-test("the payee shows in the details panel and can be changed or cleared there and in the edit form", async ({ page }) => {
+test("the payee shows in the details panel and can be changed or cleared there and in the edit form", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await spendTo(page, "4200", "Almoço", "Restaurante Sabor");
   await openRegister(page, "Nubank");

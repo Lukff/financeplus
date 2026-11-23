@@ -9,7 +9,9 @@ const fontSize = (el: Locator) => el.evaluate((n) => getComputedStyle(n).fontSiz
 async function expectSingleRing(input: Locator) {
   await input.focus();
   expect(await outlineStyle(input)).toBe("none");
-  const wrapper = input.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' fp-control ')][1]");
+  const wrapper = input.locator(
+    "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' fp-control ')][1]",
+  );
   expect(await shadow(wrapper)).not.toBe("none");
 }
 

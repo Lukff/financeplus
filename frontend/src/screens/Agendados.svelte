@@ -15,7 +15,6 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
   import { router } from "$lib/router.svelte";
   import { scheduleAccountId, scheduleIdFromPath } from "$lib/scheduleLinks";
@@ -46,9 +45,15 @@
   async function load() {
     try {
       await ScheduleService.TopUp();
-      [schedules, due] = await Promise.all([ScheduleService.List().then((l) => l ?? []), ScheduleService.Due(30).then((d) => d ?? [])]);
+      [schedules, due] = await Promise.all([
+        ScheduleService.List().then((l) => l ?? []),
+        ScheduleService.Due(30).then((d) => d ?? []),
+      ]);
       error = "";
-      ScheduleService.Suggestions().then((r) => suggestionState.set((r ?? []).length), () => {});
+      ScheduleService.Suggestions().then(
+        (r) => suggestionState.set((r ?? []).length),
+        () => {},
+      );
     } catch (e) {
       error = errorMessage(e);
     } finally {
@@ -118,13 +123,20 @@
 
   function amountText(s: ScheduleView): string {
     if (s.amountState === "unknown") {
-      return s.estimate > 0 ? m.sched_amount_unknown_estimate({ amount: formatBRL(s.estimate) }) : m.sched_amount_unknown();
+      return s.estimate > 0
+        ? m.sched_amount_unknown_estimate({ amount: formatBRL(s.estimate) })
+        : m.sched_amount_unknown();
     }
-    return s.amountState === "estimated" ? m.sched_amount_estimated({ amount: formatBRL(s.amount) }) : formatBRL(s.amount);
+    return s.amountState === "estimated"
+      ? m.sched_amount_estimated({ amount: formatBRL(s.amount) })
+      : formatBRL(s.amount);
   }
 
   function dueAmount(d: DueView): string {
-    if (d.unknown) return d.estimate > 0 ? m.sched_amount_unknown_estimate({ amount: formatBRL(d.estimate) }) : m.sched_amount_unknown();
+    if (d.unknown)
+      return d.estimate > 0
+        ? m.sched_amount_unknown_estimate({ amount: formatBRL(d.estimate) })
+        : m.sched_amount_unknown();
     return d.estimated ? m.sched_amount_estimated({ amount: formatBRL(d.amount) }) : formatBRL(d.amount);
   }
   const forecastActions: Record<number, ForecastActions> = {};
@@ -143,10 +155,17 @@
       {#if d.overdue}<span class="fp-sr" data-testid="overdue-badge">{m.sched_overdue()}</span>{/if}
     </span>
     <span role="cell" class="fp-num fp-muted">
-      {#if d.unknown}<TextLink onclick={() => forecastActions[d.transactionId]?.openChange()}>{m.sched_set_value()}</TextLink>{:else}{dueAmount(d)}{/if}
+      {#if d.unknown}<TextLink onclick={() => forecastActions[d.transactionId]?.openChange()}
+          >{m.sched_set_value()}</TextLink
+        >{:else}{dueAmount(d)}{/if}
     </span>
     <span role="cell">
-      <IconButton icon={ClockFading} size="sm" label="{m.sched_realize()}: {name}" onclick={() => forecastActions[d.transactionId]?.openRealize()} />
+      <IconButton
+        icon={ClockFading}
+        size="sm"
+        label="{m.sched_realize()}: {name}"
+        onclick={() => forecastActions[d.transactionId]?.openRealize()}
+      />
     </span>
     <span role="cell">
       <ForecastActions
@@ -166,7 +185,6 @@
 {#snippet newSchedule()}<Button variant="primary" icon={Plus} onclick={startNew}>{m.sched_new()}</Button>{/snippet}
 
 <section class="fp-screen">
-
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 
   {#if loaded && schedules.length === 0}
@@ -197,14 +215,21 @@
         {#if overdueDue.length > 0}
           <div role="rowgroup" data-testid="sched-overdue-block">
             <div class="fp-group late" role="row">
-              <span role="cell"><TriangleAlert size={14} aria-hidden="true" /> {overdueDue.length === 1 ? m.home_dash_upcoming_overdue_one() : m.home_dash_upcoming_overdue_many({ count: String(overdueDue.length) })}</span>
+              <span role="cell"
+                ><TriangleAlert size={14} aria-hidden="true" />
+                {overdueDue.length === 1
+                  ? m.home_dash_upcoming_overdue_one()
+                  : m.home_dash_upcoming_overdue_many({ count: String(overdueDue.length) })}</span
+              >
             </div>
             {#each overdueDue as d (d.transactionId)}{@render dueRow(d)}{/each}
           </div>
         {/if}
         {#if nextDue.length > 0}
           <div role="rowgroup">
-            {#if overdueDue.length > 0}<div class="fp-group" role="row"><span role="cell">{m.home_dash_upcoming_next()}</span></div>{/if}
+            {#if overdueDue.length > 0}<div class="fp-group" role="row">
+                <span role="cell">{m.home_dash_upcoming_next()}</span>
+              </div>{/if}
             {#each nextDue as d (d.transactionId)}{@render dueRow(d)}{/each}
           </div>
         {/if}
@@ -212,7 +237,11 @@
     </div>
 
     <h2 class="text-title-3">{m.sched_list_title()}</h2>
-    <div class="fp-card fp-table-card" style="--cols: minmax(160px, 1fr) minmax(160px, 1.2fr) 110px 160px 64px" data-testid="sched-list">
+    <div
+      class="fp-card fp-table-card"
+      style="--cols: minmax(160px, 1fr) minmax(160px, 1.2fr) 110px 160px 64px"
+      data-testid="sched-list"
+    >
       <div class="fp-table" role="table" aria-label={m.sched_list_title()}>
         <div role="rowgroup">
           <div class="fp-tr fp-tr--head" role="row">
@@ -230,7 +259,11 @@
               <span role="cell" class="name">
                 <span class="label" title={s.name}>{s.name}</span>
                 {#if s.paused}<Badge>{m.sched_paused()}</Badge>{/if}
-                {#if s.overdue > 0}<Badge tone="negative">{s.overdue === 1 ? m.sched_overdue_count_one() : m.sched_overdue_count({ count: String(s.overdue) })}</Badge>{/if}
+                {#if s.overdue > 0}<Badge tone="negative"
+                    >{s.overdue === 1
+                      ? m.sched_overdue_count_one()
+                      : m.sched_overdue_count({ count: String(s.overdue) })}</Badge
+                  >{/if}
               </span>
               <span role="cell" class="fp-muted" title={rule}>{rule}</span>
               <span role="cell" class="fp-tnum">{s.nextDate ? formatDate(s.nextDate) : m.sched_no_next()}</span>
@@ -240,8 +273,18 @@
                   label={m.row_menu_aria({ name: s.name })}
                   items={[
                     s.paused
-                      ? { label: m.sched_resume(), ariaLabel: m.sched_resume_aria({ name: s.name }), icon: Play, onselect: () => togglePause(s) }
-                      : { label: m.sched_pause(), ariaLabel: m.sched_pause_aria({ name: s.name }), icon: Pause, onselect: () => togglePause(s) },
+                      ? {
+                          label: m.sched_resume(),
+                          ariaLabel: m.sched_resume_aria({ name: s.name }),
+                          icon: Play,
+                          onselect: () => togglePause(s),
+                        }
+                      : {
+                          label: m.sched_pause(),
+                          ariaLabel: m.sched_pause_aria({ name: s.name }),
+                          icon: Pause,
+                          onselect: () => togglePause(s),
+                        },
                     {
                       label: m.sched_view_entries(),
                       ariaLabel: m.sched_view_entries_aria({ name: s.name }),
@@ -258,7 +301,12 @@
                   ]}
                 >
                   {#snippet primary()}
-                    <IconButton icon={Pencil} size="sm" label={m.sched_edit_aria({ name: s.name })} onclick={() => startEdit(s)} />
+                    <IconButton
+                      icon={Pencil}
+                      size="sm"
+                      label={m.sched_edit_aria({ name: s.name })}
+                      onclick={() => startEdit(s)}
+                    />
                   {/snippet}
                 </RowActions>
               </span>

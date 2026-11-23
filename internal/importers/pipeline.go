@@ -570,4 +570,3 @@ func daysBetween(a, b string) int {
 	}
 	return d
 }
-

@@ -12,10 +12,12 @@
   type Tab = "tags" | "payees" | "rules";
 
   // The tab lives in the URL (`#/organizar?aba=regras`): deep links and the browser back work.
-  const tab = $derived<Tab>(((): Tab => {
-    const aba = tabParam(router.path);
-    return aba === "favorecidos" ? "payees" : aba === "regras" ? "rules" : "tags";
-  })());
+  const tab = $derived<Tab>(
+    ((): Tab => {
+      const aba = tabParam(router.path);
+      return aba === "favorecidos" ? "payees" : aba === "regras" ? "rules" : "tags";
+    })(),
+  );
 
   const tabs = $derived([
     { id: "tags", label: m.org_tab_tags(), path: "/organizar" },
@@ -38,4 +40,3 @@
     {/if}
   </div>
 </section>
-

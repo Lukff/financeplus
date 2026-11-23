@@ -50,7 +50,13 @@ func main() {
 		for _, w := range res.Warnings {
 			fmt.Fprintln(os.Stderr, "docscheck warning: "+w.Message)
 		}
-		os.Exit(report(r, res.Errors))
+		privacyIssues := checkPrivacyStaged(staged, func(f string) (string, error) {
+			b, err := exec.Command("git", "show", ":"+f).Output()
+			return string(b), err
+		})
+		os.Exit(report(r, append(res.Errors, privacyIssues...)))
+	case "coverage":
+		os.Exit(runCoverage(root, os.Getenv("COVERAGE_WRITE") == "1"))
 	default:
 		fail("unknown command " + os.Args[1])
 	}

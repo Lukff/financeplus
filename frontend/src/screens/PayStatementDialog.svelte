@@ -31,7 +31,9 @@
   let amount = $state<number | null>(null);
   let error = $state("");
 
-  const sources = $derived(accountState.list.filter((a) => a.type === "asset" && !a.placeholder && !a.closed && !a.hidden));
+  const sources = $derived(
+    accountState.list.filter((a) => a.type === "asset" && !a.placeholder && !a.closed && !a.hidden),
+  );
   const options = $derived(sources.map((a) => ({ value: a.id, label: pathLabel(accountState.list, a.id) })));
   const remaining = $derived(statement ? Math.max(statement.remaining, 0) : 0);
   const over = $derived(amount !== null && statement !== null && amount > Math.max(statement.remaining, 0));
@@ -78,7 +80,7 @@
   {#if options.length === 0}
     <p class="fp-hint">{m.cards_pay_no_account()}</p>
   {:else}
-    <Select label={m.cards_pay_from()} options={options} bind:value={fromId} />
+    <Select label={m.cards_pay_from()} {options} bind:value={fromId} />
     <div class="row">
       <MoneyInput label={m.cards_pay_amount()} bind:value={amount} autofocus />
       <div class="fp-field">

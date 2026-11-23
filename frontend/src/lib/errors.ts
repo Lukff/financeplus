@@ -163,7 +163,8 @@ const translators: Record<string, Translator> = {
   import_account_placeholder: () => m.error_import_account_placeholder(),
   import_account_closed: () => m.error_import_account_closed(),
   import_account_kind_mismatch: () => m.error_import_account_kind_mismatch(),
-  import_unsupported_currency: (p) => m.error_import_unsupported_currency({ currency: String(p.currency), expected: String(p.expected) }),
+  import_unsupported_currency: (p) =>
+    m.error_import_unsupported_currency({ currency: String(p.currency), expected: String(p.expected) }),
   import_no_lines: () => m.error_import_no_lines(),
   import_invalid_line: (p) => m.error_import_invalid_line({ line: String(p.line), field: importField(p.field) }),
   import_invalid_decision: (p) => m.error_import_invalid_decision({ line: String(p.line) }),
@@ -185,15 +186,19 @@ const translators: Record<string, Translator> = {
   importer_invalid: () => m.error_internal_error(),
   importer_duplicate_id: () => m.error_internal_error(),
   ofx_not_ofx: () => m.error_ofx_not_ofx(),
-  ofx_unsupported_encoding: (p) => m.error_ofx_unsupported_encoding({ encoding: String(p.charset ?? p.encoding ?? "") }),
+  ofx_unsupported_encoding: (p) =>
+    m.error_ofx_unsupported_encoding({ encoding: String(p.charset ?? p.encoding ?? "") }),
   ofx_no_statement: () => m.error_ofx_no_statement(),
   ofx_multiple_statements: (p) => m.error_ofx_multiple_statements({ line: String(p.line) }),
-  ofx_invalid_date: (p) => m.error_ofx_invalid_date({ tag: String(p.tag), line: String(p.line), value: String(p.value) }),
-  ofx_invalid_amount: (p) => m.error_ofx_invalid_amount({ tag: String(p.tag), line: String(p.line), value: String(p.value) }),
+  ofx_invalid_date: (p) =>
+    m.error_ofx_invalid_date({ tag: String(p.tag), line: String(p.line), value: String(p.value) }),
+  ofx_invalid_amount: (p) =>
+    m.error_ofx_invalid_amount({ tag: String(p.tag), line: String(p.line), value: String(p.value) }),
   mercadopago_invalid_header: (p) => m.error_mercadopago_invalid_header({ line: String(p.line) }),
   mercadopago_invalid_line: (p) => m.error_mercadopago_invalid_line({ line: String(p.line) }),
   mercadopago_invalid_date: (p) => m.error_mercadopago_invalid_date({ line: String(p.line), value: String(p.value) }),
-  mercadopago_invalid_amount: (p) => m.error_mercadopago_invalid_amount({ line: String(p.line), field: String(p.field), value: String(p.value) }),
+  mercadopago_invalid_amount: (p) =>
+    m.error_mercadopago_invalid_amount({ line: String(p.line), field: String(p.field), value: String(p.value) }),
   mercadopago_integrity: (p) => {
     const args = { line: String(p.line), expected: formatBRL(Number(p.expected)), found: formatBRL(Number(p.found)) };
     if (p.check === "initial_final") return m.error_mercadopago_integrity_initial_final(args);
@@ -215,9 +220,14 @@ const translators: Record<string, Translator> = {
     p.field !== undefined
       ? m.error_mercadopago_card_invalid_date_field({ value: String(p.value) })
       : m.error_mercadopago_card_invalid_date_row({ page: String(p.page), row: String(p.row), value: String(p.value) }),
-  mercadopago_card_invalid_amount: (p) => m.error_mercadopago_card_invalid_amount({ page: String(p.page), row: String(p.row), value: String(p.value) }),
+  mercadopago_card_invalid_amount: (p) =>
+    m.error_mercadopago_card_invalid_amount({ page: String(p.page), row: String(p.row), value: String(p.value) }),
   mercadopago_card_integrity: (p) => {
-    const args = { card: String(p.card ?? ""), expected: formatBRL(Number(p.expected)), found: formatBRL(Number(p.found)) };
+    const args = {
+      card: String(p.card ?? ""),
+      expected: formatBRL(Number(p.expected)),
+      found: formatBRL(Number(p.found)),
+    };
     if (p.check === "card_total") return m.error_mercadopago_card_integrity_card_total(args);
     if (p.check === "credits") return m.error_mercadopago_card_integrity_credits(args);
     if (p.check === "debits") return m.error_mercadopago_card_integrity_debits(args);

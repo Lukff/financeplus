@@ -22,15 +22,6 @@ func mustRule(t *testing.T, text, anchor string) schedule.Rule {
 	return r
 }
 
-func addDays(t *testing.T, date string, n int) string {
-	t.Helper()
-	d, err := time.Parse("2006-01-02", date)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return d.AddDate(0, 0, n).Format("2006-01-02")
-}
-
 // Scheduler test catalog. Dates are strictly after `after` and up to `through` (inclusive).
 func TestBetweenCatalog(t *testing.T) {
 	tests := []struct {

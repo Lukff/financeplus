@@ -5,7 +5,11 @@ import { ACCOUNT, CARD, goTo, openLedger, openRegister, reconcileAll, registerRo
 
 async function importFile(page: Page, file: string, account: string, link = false) {
   await review(page, file, account);
-  if (link) await page.locator('[data-status="transfer_pair"]').getByRole("button", { name: "Vincular como transferência" }).click();
+  if (link)
+    await page
+      .locator('[data-status="transfer_pair"]')
+      .getByRole("button", { name: "Vincular como transferência" })
+      .click();
   await page.getByRole("button", { name: /^Importar \d+ lançamentos$/ }).click();
   await expect(page.getByRole("heading", { name: `Extrato de ${account}` })).toBeVisible();
 }
@@ -25,7 +29,11 @@ async function openBatch(page: Page, file: string) {
 const BOLETO = /ASSOCIACAO EXEMPLO DE ENSINO/;
 
 const undoDialog = (page: Page) => page.getByRole("dialog", { name: /^Desfazer a importação de / });
-const lineRows = (page: Page) => page.getByRole("region", { name: "Linhas do arquivo" }).getByRole("row").filter({ hasNot: page.getByRole("columnheader") });
+const lineRows = (page: Page) =>
+  page
+    .getByRole("region", { name: "Linhas do arquivo" })
+    .getByRole("row")
+    .filter({ hasNot: page.getByRole("columnheader") });
 
 test("the history lists imports newest first and opens one with its lines", async ({ page }) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
@@ -64,7 +72,9 @@ test("the history lists imports newest first and opens one with its lines", asyn
   await expect(list).toBeVisible();
 });
 
-test("undoing a whole import deletes what it created, keeps the record and lets the file in again", async ({ page }) => {
+test("undoing a whole import deletes what it created, keeps the record and lets the file in again", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await importFile(page, ACCOUNT, "Nubank");
   await page.getByRole("button", { name: "Ver histórico" }).click();
@@ -146,7 +156,9 @@ test("an import with reconciled entries cannot be undone", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Desfazer importação" })).toBeDisabled();
 });
 
-test("a payment linked as a transfer goes back to how it was, and the earlier import waits for it", async ({ page }) => {
+test("a payment linked as a transfer goes back to how it was, and the earlier import waits for it", async ({
+  page,
+}) => {
   // The register windows its rows, so a taller window keeps the action header and rows in view.
   await page.setViewportSize({ width: 1280, height: 900 });
   await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Nubank cartão", kind: "credit_card" }] });
@@ -167,7 +179,9 @@ test("a payment linked as a transfer goes back to how it was, and the earlier im
   await page.getByRole("button", { name: "Desfazer importação" }).click();
   dialog = undoDialog(page);
   await expect(dialog.getByTestId("undo-delete")).toHaveText("42 lançamentos criados por ela serão excluídos.");
-  await expect(dialog.getByTestId("undo-unlink")).toHaveText("1 pagamento ligado como transferência volta a ser como era antes.");
+  await expect(dialog.getByTestId("undo-unlink")).toHaveText(
+    "1 pagamento ligado como transferência volta a ser como era antes.",
+  );
   await dialog.getByRole("button", { name: "Desfazer importação" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("1 pagamento voltou a ser como era.")).toBeVisible();

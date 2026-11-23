@@ -4,7 +4,6 @@
   import { MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "$lib/installments";
   import { m } from "$lib/paraglide/messages";
   import { planDialog } from "$lib/planDialog.svelte";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
@@ -25,7 +24,10 @@
 
   const counts = [
     { value: 0, label: "—" },
-    ...Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => ({ value: i + MIN_INSTALLMENTS, label: `${i + MIN_INSTALLMENTS}x` })),
+    ...Array.from({ length: MAX_INSTALLMENTS - MIN_INSTALLMENTS + 1 }, (_, i) => ({
+      value: i + MIN_INSTALLMENTS,
+      label: `${i + MIN_INSTALLMENTS}x`,
+    })),
   ];
 
   $effect(() => {
@@ -50,7 +52,13 @@
   }
 </script>
 
-<Dialog bind:open title={m.inst_group_title()} description={m.inst_group_text()} confirmLabel={m.inst_group_confirm()} onconfirm={confirm}>
+<Dialog
+  bind:open
+  title={m.inst_group_title()}
+  description={m.inst_group_text()}
+  confirmLabel={m.inst_group_confirm()}
+  onconfirm={confirm}
+>
   <Select label={m.inst_group_count()} options={counts} bind:value={count} id="group-count" />
   <p class="fp-hint">{m.inst_group_count_hint()}</p>
   <MoneyInput label={m.inst_group_total()} bind:value={total} />

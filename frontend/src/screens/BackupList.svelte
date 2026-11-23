@@ -56,7 +56,8 @@
       const result = await BackupService.Restore(target!.name, passphrase);
       passphrase = "";
       toasts.push({ title: m.backup_restored_toast(), tone: "success", timeout: 10000 });
-      if (result?.passwordChanged) toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
+      if (result?.passwordChanged)
+        toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
       await ledgerState.reload();
       return true;
     } catch (cause) {
@@ -91,7 +92,12 @@
             {:else if backup.encrypted}
               <span class="hint">{m.backup_encrypted()}</span>
             {:else if backup.transactions > 0}
-              <span class="hint">{m.backup_details({ count: String(backup.transactions), date: formatDate(backup.latestTransaction) })}</span>
+              <span class="hint"
+                >{m.backup_details({
+                  count: String(backup.transactions),
+                  date: formatDate(backup.latestTransaction),
+                })}</span
+              >
             {:else}
               <span class="hint">{m.backup_details_none()}</span>
             {/if}
@@ -108,13 +114,22 @@
 <Dialog
   bind:open
   title={m.backup_restore_title()}
-  description={target ? m.backup_restore_text({ kind: kindLabel(target.kind), when: formatTimestampDateTime(target.at) }) : ""}
+  description={target
+    ? m.backup_restore_text({ kind: kindLabel(target.kind), when: formatTimestampDateTime(target.at) })
+    : ""}
   confirmLabel={m.backup_restore()}
   confirmDisabled={!!target?.encrypted && passphrase === "" && !syncStatus.vault?.remembered}
   onconfirm={restore}
 >
   {#if target?.encrypted}
-    <PasswordField label={m.sync_passphrase_label()} hint={m.backup_encrypted_hint()} {error} bind:value={passphrase} oninput={() => (error = "")} data-autofocus />
+    <PasswordField
+      label={m.sync_passphrase_label()}
+      hint={m.backup_encrypted_hint()}
+      {error}
+      bind:value={passphrase}
+      oninput={() => (error = "")}
+      data-autofocus
+    />
   {:else if error}
     <p class="fp-hint fp-hint--error" role="alert">{error}</p>
   {/if}

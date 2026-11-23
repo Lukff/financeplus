@@ -3,20 +3,66 @@ import { tagToneColor } from "../lib/charts/chartColors";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
 import { createReportBackend } from "./reports";
 import type { MockTag } from "./tags";
-import { canCompare, carryCompare, compareChart, isAncestor, pairRows, parseCompare, withCompare, type TagComparisonData } from "../lib/reportCompare";
+import {
+  canCompare,
+  carryCompare,
+  compareChart,
+  isAncestor,
+  pairRows,
+  parseCompare,
+  withCompare,
+  type TagComparisonData,
+} from "../lib/reportCompare";
 
 const acc = (id: number, parentId: number, type: MockAccount["type"]): MockAccount => ({
-  id, parentId, name: `a${id}`, type, subtype: "", placeholder: false, hidden: false, closed: false, raw: 0, entries: 0,
+  id,
+  parentId,
+  name: `a${id}`,
+  type,
+  subtype: "",
+  placeholder: false,
+  hidden: false,
+  closed: false,
+  raw: 0,
+  entries: 0,
 });
-const tag = (id: number, parentId: number, name: string, hidden = false): MockTag => ({ id, parentId, name, colorSlot: 0, hidden });
+const tag = (id: number, parentId: number, name: string, hidden = false): MockTag => ({
+  id,
+  parentId,
+  name,
+  colorSlot: 0,
+  hidden,
+});
 
 const accounts = [acc(1, 0, "asset"), acc(10, 1, "asset"), acc(2, 0, "expense"), acc(20, 2, "expense")];
 // Casa(1) > Mercado(2); Lazer(3); Viagem(4); Secreta(5, hidden)
-const tags = [tag(1, 0, "Casa"), tag(2, 1, "Mercado"), tag(3, 0, "Lazer"), tag(4, 0, "Viagem"), tag(5, 0, "Secreta", true)];
+const tags = [
+  tag(1, 0, "Casa"),
+  tag(2, 1, "Mercado"),
+  tag(3, 0, "Lazer"),
+  tag(4, 0, "Viagem"),
+  tag(5, 0, "Secreta", true),
+];
 
 let n = 0;
-const split = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({ id: ++n, accountId, raw, tagIds, memo: "", reconcile: "none" });
-const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({ id: ++n, date, time: "", description: "", notes: "", payeeId: 0, splits, ...over });
+const split = (accountId: number, raw: number, tagIds: number[] = []): MockSplit => ({
+  id: ++n,
+  accountId,
+  raw,
+  tagIds,
+  memo: "",
+  reconcile: "none",
+});
+const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({
+  id: ++n,
+  date,
+  time: "",
+  description: "",
+  notes: "",
+  payeeId: 0,
+  splits,
+  ...over,
+});
 
 const posted: MockTx[] = [
   tx("2026-01-10", [split(20, 1000, [2]), split(10, -1000)]), // Mercado (inside Casa)
@@ -63,11 +109,17 @@ describe("mock ReportService.SpendingByTags", () => {
   });
 
   it("ignores the filter's own tags and validates", async () => {
-    const c = (await reports.SpendingByTags({ ...range, tagIds: [5], includeUntagged: true }, "expense", [3, 4])) as unknown as TagComparisonData;
+    const c = (await reports.SpendingByTags(
+      { ...range, tagIds: [5], includeUntagged: true },
+      "expense",
+      [3, 4],
+    )) as unknown as TagComparisonData;
     expect(c.total).toBe(450);
     expect(await code(() => reports.SpendingByTags(range, "expense", [1]))).toBe("report_compare_tags_count");
     expect(await code(() => reports.SpendingByTags(range, "expense", [1, 1]))).toBe("report_compare_tags_count");
-    expect(await code(() => reports.SpendingByTags(range, "expense", [1, 2, 3, 4, 5, 6, 7, 8, 9]))).toBe("report_compare_tags_count");
+    expect(await code(() => reports.SpendingByTags(range, "expense", [1, 2, 3, 4, 5, 6, 7, 8, 9]))).toBe(
+      "report_compare_tags_count",
+    );
     expect(await code(() => reports.SpendingByTags(range, "expense", [1, 99]))).toBe("report_filter_unknown_tag");
     expect(await code(() => reports.SpendingByTags(range, "x", [1, 2]))).toBe("report_kind_unknown");
     expect(await code(() => reports.SpendingByTags(range, "expense", [1, 2]))).toBe("ok");
@@ -80,11 +132,19 @@ describe("reportCompare helpers", () => {
     expect(parseCompare("/relatorios?comparar=1,2,3,4,5,6,7,8,9,10")).toHaveLength(8);
     expect(withCompare("/relatorios?aba=comparar", [2, 4])).toBe("/relatorios?aba=comparar&comparar=2%2C4");
     expect(withCompare("/relatorios?aba=comparar&comparar=2", [])).toBe("/relatorios?aba=comparar");
-    expect(carryCompare("/relatorios?comparar=7,8", "/relatorios?aba=comparar&periodo=6-meses")).toBe("/relatorios?aba=comparar&periodo=6-meses&comparar=7%2C8");
+    expect(carryCompare("/relatorios?comparar=7,8", "/relatorios?aba=comparar&periodo=6-meses")).toBe(
+      "/relatorios?aba=comparar&periodo=6-meses&comparar=7%2C8",
+    );
   });
 
   it("checks the 2 to 8 range", () => {
-    expect([0, 1, 2, 8, 9].map((n) => canCompare(Array.from({ length: n }, (_, i) => i + 1)))).toEqual([false, false, true, true, false]);
+    expect([0, 1, 2, 8, 9].map((n) => canCompare(Array.from({ length: n }, (_, i) => i + 1)))).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 
   it("finds ancestors", () => {
@@ -98,7 +158,12 @@ describe("reportCompare helpers", () => {
     const labels = { hidden: (name: string) => `${name} (oculta)` };
     const chart = compareChart(c, labels, (id) => ({ rootId: id <= 2 ? 1 : id, slot: id <= 2 ? 2 : id }));
     expect(chart.series.map((s) => s.key)).toEqual(["tag:1", "tag:2", "tag:3", "tag:4"]);
-    expect(chart.series.map((s) => s.color)).toEqual([tagToneColor(2, 0, 2), tagToneColor(2, 1, 2), "var(--tag-3)", "var(--tag-4)"]);
+    expect(chart.series.map((s) => s.color)).toEqual([
+      tagToneColor(2, 0, 2),
+      tagToneColor(2, 1, 2),
+      "var(--tag-3)",
+      "var(--tag-4)",
+    ]);
     expect(chart.categories[0].values["tag:1"]).toBe(1400);
     const rows = pairRows(c, labels, (a, b) => isAncestor(tags, a, b));
     expect(rows.map((r) => r.key)).toEqual(["1-2", "3-4"]); // biggest shared figure first; empty non-nested pairs left out

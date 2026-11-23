@@ -1,15 +1,41 @@
 import { describe, expect, it } from "vitest";
 import type { Rule, TagNode } from "$bindings";
-import { emptyForm, formFromRule, hasCondition, inputFromForm, isBroken, mayContinue, moveTarget, reorder, ruleTreeClash } from "./rules";
+import {
+  emptyForm,
+  formFromRule,
+  hasCondition,
+  inputFromForm,
+  isBroken,
+  mayContinue,
+  moveTarget,
+  reorder,
+  ruleTreeClash,
+} from "./rules";
 
 const tag = (id: number, rootId: number, name: string, children: TagNode[] = []): TagNode => ({
-  id, parentId: id === rootId ? 0 : rootId, rootId, name, path: name, colorSlot: 0, ownColorSlot: 0, hidden: false, usage: 0, totalUsage: 0, children,
+  id,
+  parentId: id === rootId ? 0 : rootId,
+  rootId,
+  name,
+  path: name,
+  colorSlot: 0,
+  ownColorSlot: 0,
+  hidden: false,
+  usage: 0,
+  totalUsage: 0,
+  children,
 });
 const tree = [tag(1, 1, "Mercado", [tag(3, 1, "Feira")]), tag(2, 2, "Transporte"), tag(10, 10, "Recorrente")];
 
 describe("rule form", () => {
   it("sends the single tags field as tagIds", () => {
-    const f = { ...emptyForm(), name: "Mercado", description: "  super  ", tagIds: [10, 1], setPayee: { id: 4, name: "X" } };
+    const f = {
+      ...emptyForm(),
+      name: "Mercado",
+      description: "  super  ",
+      tagIds: [10, 1],
+      setPayee: { id: 4, name: "X" },
+    };
     const input = inputFromForm(f);
     expect(input.conditions.descriptionOp).toBe("contains");
     expect(input.conditions.description).toBe("super");
@@ -39,10 +65,24 @@ describe("rule form", () => {
 
   it("round-trips a rule", () => {
     const rule: Rule = {
-      id: 3, position: 0, name: "Pedágio", enabled: true, continue: false,
-      conditions: { descriptionOp: "starts_with", description: "pedagio", payeeId: 5, amountMin: 100, amountMax: null, direction: "out", accountId: 7 },
+      id: 3,
+      position: 0,
+      name: "Pedágio",
+      enabled: true,
+      continue: false,
+      conditions: {
+        descriptionOp: "starts_with",
+        description: "pedagio",
+        payeeId: 5,
+        amountMin: 100,
+        amountMax: null,
+        direction: "out",
+        accountId: 7,
+      },
       actions: { tagIds: [2, 10], payeeId: 0 },
-      payeeName: "Via", setPayeeName: "", problems: [],
+      payeeName: "Via",
+      setPayeeName: "",
+      problems: [],
     };
     const f = formFromRule(rule);
     expect(f.tagIds).toEqual([2, 10]);

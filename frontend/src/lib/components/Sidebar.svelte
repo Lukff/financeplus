@@ -51,9 +51,17 @@
   </div>
 
   {#if collapsed}
-    <IconButton icon={Plus} variant="soft" label={m.action_new_entry()} shortcut={shortcuts.hint("entry.new")} onclick={onnew} />
+    <IconButton
+      icon={Plus}
+      variant="soft"
+      label={m.action_new_entry()}
+      shortcut={shortcuts.hint("entry.new")}
+      onclick={onnew}
+    />
   {:else}
-    <Button class="new" variant="primary" icon={Plus} shortcut={shortcuts.hint("entry.new")} onclick={onnew}>{m.action_new_entry()}</Button>
+    <Button class="new" variant="primary" icon={Plus} shortcut={shortcuts.hint("entry.new")} onclick={onnew}
+      >{m.action_new_entry()}</Button
+    >
   {/if}
 
   <div class="items">

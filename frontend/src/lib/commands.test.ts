@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { inputFor, parseInput, rankCommands, type Command } from "./commands";
 
-const cmd = (id: string, group: Command["group"], label: string, keywords?: string): Command => ({ id, group, label, keywords });
+const cmd = (id: string, group: Command["group"], label: string, keywords?: string): Command => ({
+  id,
+  group,
+  label,
+  keywords,
+});
 
 const all: Command[] = [
   cmd("new:expense", "actions", "Gastei", "novo lançamento despesa"),

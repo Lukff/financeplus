@@ -98,7 +98,6 @@ describe("diverging scale", () => {
   });
 });
 
-
 // Slot values of both themes (tokens.css), to check lightness gaps of the tones.
 const LIGHT = ["#2a78d6", "#e8612c", "#1b9a6c", "#d4558c", "#b07d00", "#0089a3", "#8a5a2b", "#a23c9b"];
 const DARK = ["#2a78d6", "#e8612c", "#1b9a6c", "#d4558c", "#b07d00", "#0089a3", "#906031", "#a741a0"];
@@ -134,7 +133,8 @@ describe("tagSlotColor", () => {
 
 describe("tagToneColor", () => {
   it("makes the first tone the slot color", () => {
-    for (let slot = 1; slot <= 8; slot++) for (const count of [1, 2, 3, 4, 6]) expect(tagToneColor(slot, 0, count)).toBe(tagSlotColor(slot));
+    for (let slot = 1; slot <= 8; slot++)
+      for (const count of [1, 2, 3, 4, 6]) expect(tagToneColor(slot, 0, count)).toBe(tagSlotColor(slot));
   });
 
   it.each([2, 3, 4])("gives %i children distinct tones with a lightness gap, in both themes", (count) => {

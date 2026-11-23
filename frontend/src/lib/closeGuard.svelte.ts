@@ -10,7 +10,7 @@ class CloseGuard {
   proceed: (() => void | Promise<void>) | null = null;
 
   async request(proceed: () => void | Promise<void>): Promise<void> {
-    let ask = false;
+    let ask: boolean;
     try {
       ask = await SyncService.ShouldAskOnClose();
     } catch {

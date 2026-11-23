@@ -41,7 +41,10 @@ export function inputFor(mode: CommandBarMode, term: string): string {
   return mode === "search" ? `${SEARCH_PREFIX}${term}` : term;
 }
 
-const words = (text: string) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const words = (text: string) =>
+  fold(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
 
 /** 0 when it does not match; higher is better. Every typed word must start a word of the label or keywords. */
 export function scoreText(text: string, keywords: string, term: string): number {
@@ -59,7 +62,12 @@ export function scoreText(text: string, keywords: string, term: string): number 
  * when there are none. After typing: the matches grouped in COMMAND_GROUPS order, best first and
  * otherwise in registry order.
  */
-export function rankCommands<C extends Command>(commands: readonly C[], term: string, recent: readonly string[], suggested: readonly string[]): CommandSection<C>[] {
+export function rankCommands<C extends Command>(
+  commands: readonly C[],
+  term: string,
+  recent: readonly string[],
+  suggested: readonly string[],
+): CommandSection<C>[] {
   const byId = new Map(commands.map((c) => [c.id, c]));
   if (!term.trim()) {
     const pick = (ids: readonly string[]) => ids.map((id) => byId.get(id)).filter((c): c is C => !!c);
@@ -68,7 +76,9 @@ export function rankCommands<C extends Command>(commands: readonly C[], term: st
     const suggestedItems = pick(suggested);
     return suggestedItems.length ? [{ group: "suggested", items: suggestedItems }] : [];
   }
-  const scored = commands.map((c, i) => ({ c, i, s: scoreText(c.label, c.keywords ?? "", term) })).filter((x) => x.s > 0);
+  const scored = commands
+    .map((c, i) => ({ c, i, s: scoreText(c.label, c.keywords ?? "", term) }))
+    .filter((x) => x.s > 0);
   return COMMAND_GROUPS.flatMap((group) => {
     const items = scored
       .filter((x) => x.c.group === group)

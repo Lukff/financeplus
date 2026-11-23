@@ -8,7 +8,10 @@ const setMock = (page: Page, hook: Record<string, unknown>) =>
   page.evaluate((h) => (globalThis as unknown as { __mockSync: Mock }).__mockSync.set(h), hook);
 
 /** Turns sync on for "Pessoal" through the real screen and, if asked, makes it synced with changes. */
-async function synced(page: Page, hook: Record<string, unknown> = { syncedHere: true, remote: "same", localChanges: 2, passphrase: PASS }) {
+async function synced(
+  page: Page,
+  hook: Record<string, unknown> = { syncedHere: true, remote: "same", localChanges: 2, passphrase: PASS },
+) {
   await openLedger(page);
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/pessoal"));
@@ -20,9 +23,12 @@ async function synced(page: Page, hook: Record<string, unknown> = { syncedHere: 
 const switchLedger = (page: Page) => openPicker(page);
 const quit = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("mock:app-closing")));
 const quits = (page: Page) => page.evaluate(() => (globalThis as { __mockQuits?: number }).__mockQuits ?? 0);
-const dialog = (page: Page) => page.getByRole("dialog", { name: "Enviar as alterações deste livro para a pasta antes de fechar?" });
+const dialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Enviar as alterações deste livro para a pasta antes de fechar?" });
 
-test("nothing is asked (and quitting is immediate) when there is nothing to send, sync is off, or the setting is off", async ({ page }) => {
+test("nothing is asked (and quitting is immediate) when there is nothing to send, sync is off, or the setting is off", async ({
+  page,
+}) => {
   await openLedger(page);
   await quit(page);
   await expect.poll(() => quits(page)).toBe(1);

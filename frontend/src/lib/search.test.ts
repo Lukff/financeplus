@@ -21,11 +21,20 @@ describe("amountQuery", () => {
 });
 
 describe("searchGroups", () => {
-  const names = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ id: i + 1, label: `${prefix} ${i + 1}` }));
+  const names = (n: number, prefix: string) =>
+    Array.from({ length: n }, (_, i) => ({ id: i + 1, label: `${prefix} ${i + 1}` }));
 
   it("matches names by word start, accent-insensitive, at most five per group with the count of the rest", () => {
     const groups = searchGroups(
-      { accounts: [{ id: 1, label: "Nubank" }, { id: 2, label: "Cartão Nubank" }, { id: 3, label: "Carteira" }], tags: names(7, "Casa"), payees: [{ id: 9, label: "Padaria São João" }] },
+      {
+        accounts: [
+          { id: 1, label: "Nubank" },
+          { id: 2, label: "Cartão Nubank" },
+          { id: 3, label: "Carteira" },
+        ],
+        tags: names(7, "Casa"),
+        payees: [{ id: 9, label: "Padaria São João" }],
+      },
       "nu",
     );
     expect(groups.accounts.items.map((i) => i.id)).toEqual([1, 2]);
@@ -33,11 +42,26 @@ describe("searchGroups", () => {
     const casa = searchGroups({ accounts: [], tags: names(7, "Casa"), payees: [] }, "casa");
     expect(casa.tags.items).toHaveLength(SEARCH_LIMIT);
     expect(casa.tags.more).toBe(2);
-    expect(searchGroups({ accounts: [], tags: [], payees: [{ id: 9, label: "Padaria São João" }] }, "sao jo").payees.items.map((i) => i.id)).toEqual([9]);
+    expect(
+      searchGroups(
+        { accounts: [], tags: [], payees: [{ id: 9, label: "Padaria São João" }] },
+        "sao jo",
+      ).payees.items.map((i) => i.id),
+    ).toEqual([9]);
   });
 
   it("puts a name that starts with the text first", () => {
-    const groups = searchGroups({ accounts: [{ id: 2, label: "Cartão Nubank" }, { id: 1, label: "Nubank" }], tags: [], payees: [] }, "nubank");
+    const groups = searchGroups(
+      {
+        accounts: [
+          { id: 2, label: "Cartão Nubank" },
+          { id: 1, label: "Nubank" },
+        ],
+        tags: [],
+        payees: [],
+      },
+      "nubank",
+    );
     expect(groups.accounts.items.map((i) => i.id)).toEqual([1, 2]);
   });
 });

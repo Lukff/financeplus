@@ -33,7 +33,10 @@ export function allEntriesLinkFromPath(path: string): AllEntriesLink {
   const link: AllEntriesLink = {};
   if (params.get("sem-tags") === "1") link.untagged = true;
   else if (id(params.get("tag"))) link.tagId = id(params.get("tag"));
-  for (const [key, field] of [["favorecido", "payeeId"], ["conta", "accountId"]] as const) {
+  for (const [key, field] of [
+    ["favorecido", "payeeId"],
+    ["conta", "accountId"],
+  ] as const) {
     const v = id(params.get(key));
     if (v) link[field] = v;
   }

@@ -28,7 +28,10 @@ test("the preselected row has focus but no ring until the keyboard moves", async
 
 test("many ledgers: the list scrolls and the add buttons stay reachable", async ({ page }) => {
   await page.addInitScript(() => {
-    (globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers = Array.from({ length: 18 }, (_, i) => `Livro de teste ${i + 1}`);
+    (globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers = Array.from(
+      { length: 18 },
+      (_, i) => `Livro de teste ${i + 1}`,
+    );
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
@@ -39,7 +42,9 @@ test("many ledgers: the list scrolls and the add buttons stay reachable", async 
   await page.getByRole("button", { name: "Abrir o livro Livro de teste 18" }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Abrir o livro Livro de teste 18" })).toBeInViewport();
   await expect(page.getByRole("button", { name: "Novo livro" })).toBeInViewport();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow).toBeLessThanOrEqual(0);
   await page.screenshot({ path: "test-results/ledger-picker-many.png" });
 });

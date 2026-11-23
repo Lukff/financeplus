@@ -69,9 +69,17 @@ export interface FlatTag {
   hidden: boolean;
 }
 
-export function flattenTags(tree: readonly { id: number; parentId: number; name: string; hidden: boolean; children?: readonly any[] | null }[]): FlatTag[] {
+type TagTreeNode = {
+  id: number;
+  parentId: number;
+  name: string;
+  hidden: boolean;
+  children?: readonly TagTreeNode[] | null;
+};
+
+export function flattenTags(tree: readonly TagTreeNode[]): FlatTag[] {
   const out: FlatTag[] = [];
-  const visit = (nodes: readonly any[]) => {
+  const visit = (nodes: readonly TagTreeNode[]) => {
     for (const n of nodes) {
       out.push({ id: n.id, parentId: n.parentId, name: n.name, hidden: n.hidden });
       visit(n.children ?? []);
@@ -108,7 +116,9 @@ function monthStartBack(date: string, back: number): string {
 }
 
 export function monthSpan(from: string, to: string): number {
-  return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+  return (
+    (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1
+  );
 }
 
 /** The longest window the chart draws when it follows a long filter period. */
@@ -119,7 +129,10 @@ export const MAX_CHART_MONTHS = 36;
  * month of the filter's end; 0 follows the filter's period when it spans more than one month and is
  * the last 12 months otherwise (capped at 36 months, keeping the most recent).
  */
-export function chartRange(filter: { from: string; to: string }, months: SpendingMonths): { from: string; to: string; months: number } {
+export function chartRange(
+  filter: { from: string; to: string },
+  months: SpendingMonths,
+): { from: string; to: string; months: number } {
   const span = monthSpan(filter.from, filter.to);
   if (months === 0 && span > 1 && span <= MAX_CHART_MONTHS) return { from: filter.from, to: filter.to, months: span };
   const count = months !== 0 ? months : span > MAX_CHART_MONTHS ? MAX_CHART_MONTHS : 12;
@@ -130,7 +143,9 @@ const monthNames = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: 
 
 /** "2026-10" -> "out" (or "out/26" when the chart spans years). */
 export function monthLabel(key: string, withYear: boolean): string {
-  const name = monthNames.format(new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1))).replace(".", "");
+  const name = monthNames
+    .format(new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1)))
+    .replace(".", "");
   return withYear ? `${name}/${key.slice(2, 4)}` : name;
 }
 
@@ -217,13 +232,36 @@ const nameOf = (name: string, hidden: boolean, labels: Labels) => (hidden ? labe
  * The bars of one level: the children ranked, then "Direto em <tag>" (inside a node) or "Sem tags"
  * (at the top) when they have spending. Colors follow the rank, the same as the stacked chart.
  */
-export function barItems(data: TagBreakdownData, labels: Labels, onlyRoots?: readonly number[], info?: TreeInfo): BarListItem[] {
-  const rows = onlyRoots && onlyRoots.length && data.parentId === 0 ? data.rows.filter((r) => onlyRoots.includes(r.tagId)) : data.rows;
+export function barItems(
+  data: TagBreakdownData,
+  labels: Labels,
+  onlyRoots?: readonly number[],
+  info?: TreeInfo,
+): BarListItem[] {
+  const rows =
+    onlyRoots && onlyRoots.length && data.parentId === 0
+      ? data.rows.filter((r) => onlyRoots.includes(r.tagId))
+      : data.rows;
   const hasDirect = data.parentId !== 0 && data.direct.count > 0;
-  const colors = levelColors(data.parentId, rows.map((r) => r.tagId), hasDirect ? 1 : 0, info);
-  const items: BarListItem[] = rows.map((r, i) => ({ key: tagKey(r.tagId), label: nameOf(r.name, r.hidden, labels), value: r.amount, color: colors[i] }));
+  const colors = levelColors(
+    data.parentId,
+    rows.map((r) => r.tagId),
+    hasDirect ? 1 : 0,
+    info,
+  );
+  const items: BarListItem[] = rows.map((r, i) => ({
+    key: tagKey(r.tagId),
+    label: nameOf(r.name, r.hidden, labels),
+    value: r.amount,
+    color: colors[i],
+  }));
   if (hasDirect) {
-    items.push({ key: DIRECT_KEY, label: labels.direct(data.direct.name), value: data.direct.amount, color: tagToneColor(info?.(data.parentId)?.slot, rows.length, rows.length + 1) });
+    items.push({
+      key: DIRECT_KEY,
+      label: labels.direct(data.direct.name),
+      value: data.direct.amount,
+      color: tagToneColor(info?.(data.parentId)?.slot, rows.length, rows.length + 1),
+    });
   }
   if (data.parentId === 0 && data.untagged.count > 0) {
     items.push({ key: UNTAGGED_KEY, label: labels.untagged, value: data.untagged.amount, color: NEUTRAL_COLOR });
@@ -258,12 +296,30 @@ export function stackedData(
   };
   const shown = kids.slice(0, MAX_SERIES);
   const hasDirect = data.parentId !== 0 && data.direct.count > 0;
-  const colors = levelColors(data.parentId, shown.map((s) => s.tagId), hasDirect ? 1 : 0, options.info);
+  const colors = levelColors(
+    data.parentId,
+    shown.map((s) => s.tagId),
+    hasDirect ? 1 : 0,
+    options.info,
+  );
   shown.forEach((s, i) => add(tagKey(s.tagId), nameOf(s.name, s.hidden, labels), colors[i], s.amounts));
   const rest = kids.slice(MAX_SERIES);
-  if (rest.length) add(OTHERS_KEY, labels.others, NEUTRAL_COLOR, data.months.map((_, i) => rest.reduce((acc, s) => acc + s.amounts[i], 0)));
-  if (hasDirect) add(DIRECT_KEY, labels.direct(data.direct.name), tagToneColor(options.info?.(data.parentId)?.slot, shown.length, shown.length + 1), data.direct.amounts);
-  if (data.parentId === 0 && data.untagged.count > 0) add(UNTAGGED_KEY, labels.untagged, NEUTRAL_COLOR, data.untagged.amounts);
+  if (rest.length)
+    add(
+      OTHERS_KEY,
+      labels.others,
+      NEUTRAL_COLOR,
+      data.months.map((_, i) => rest.reduce((acc, s) => acc + s.amounts[i], 0)),
+    );
+  if (hasDirect)
+    add(
+      DIRECT_KEY,
+      labels.direct(data.direct.name),
+      tagToneColor(options.info?.(data.parentId)?.slot, shown.length, shown.length + 1),
+      data.direct.amounts,
+    );
+  if (data.parentId === 0 && data.untagged.count > 0)
+    add(UNTAGGED_KEY, labels.untagged, NEUTRAL_COLOR, data.untagged.amounts);
   const years = new Set(data.months.map((m) => m.slice(0, 4))).size > 1;
   const categories: ChartCategory[] = data.months.map((key, i) => ({
     key,

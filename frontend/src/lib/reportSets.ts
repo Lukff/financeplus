@@ -61,7 +61,7 @@ const sameIds = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && [...a].sort((x, y) => x - y).every((id, i) => id === [...b].sort((x, y) => x - y)[i]);
 
 /** Whether the bar still shows exactly what applying the set produces (so the set is "active"). */
-export function matchesSet(filter: ReportFilterState, set: SavedReportSet, today: string): boolean {
+export function matchesSet(filter: ReportFilterState, set: SavedReportSet, _today: string): boolean {
   const period = shortcut(set.period);
   if (period && filter.period !== period) return false;
   return !filter.includeUntagged && sameIds(filter.tagIds, set.tagIds) && sameIds(filter.accountIds, set.accountIds);

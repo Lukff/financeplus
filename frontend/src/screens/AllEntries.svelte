@@ -17,7 +17,6 @@
   import { formatBRL, formatDate, formatCount } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import type { PayeeSelection } from "$lib/payees";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
@@ -72,7 +71,10 @@
   const realAccounts = $derived(
     accountState.list.filter((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder),
   );
-  const accountOptions = $derived([{ value: 0, label: m.entries_filter_account_all() }, ...realAccounts.map((a) => ({ value: a.id, label: displayName(a) }))]);
+  const accountOptions = $derived([
+    { value: 0, label: m.entries_filter_account_all() },
+    ...realAccounts.map((a) => ({ value: a.id, label: displayName(a) })),
+  ]);
 
   const tagNames = $derived.by(() => {
     const names = new Map<number, string>();
@@ -124,16 +126,40 @@
     tagState.refresh().catch(logFailure);
   });
 
-  const filtered = $derived(!!dateFrom || !!dateTo || !!debouncedText || tagIds.length > 0 || onlyUntagged || !!payeeFilter || !!initialPayee || accountFilter !== 0);
+  const filtered = $derived(
+    !!dateFrom ||
+      !!dateTo ||
+      !!debouncedText ||
+      tagIds.length > 0 ||
+      onlyUntagged ||
+      !!payeeFilter ||
+      !!initialPayee ||
+      accountFilter !== 0,
+  );
 
   const pills = $derived.by(() => {
     const out: FilterPill[] = [];
-    if (tagIds.length) out.push({ key: "tags", label: `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`, onremove: () => (tagIds = []) });
-    if (onlyUntagged) out.push({ key: "untagged", label: m.register_filter_untagged(), onremove: () => (onlyUntagged = false) });
-    if (payeeFilter) out.push({ key: "payee", label: `${m.register_filter_payee()}: ${payeeFilter.name}`, onremove: () => (payeeFilter = null) });
+    if (tagIds.length)
+      out.push({
+        key: "tags",
+        label: `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`,
+        onremove: () => (tagIds = []),
+      });
+    if (onlyUntagged)
+      out.push({ key: "untagged", label: m.register_filter_untagged(), onremove: () => (onlyUntagged = false) });
+    if (payeeFilter)
+      out.push({
+        key: "payee",
+        label: `${m.register_filter_payee()}: ${payeeFilter.name}`,
+        onremove: () => (payeeFilter = null),
+      });
     if (accountFilter) {
       const name = accountOptions.find((o) => o.value === accountFilter)?.label ?? "";
-      out.push({ key: "account", label: `${m.entries_filter_account()}: ${name}`, onremove: () => (accountFilter = 0) });
+      out.push({
+        key: "account",
+        label: `${m.entries_filter_account()}: ${name}`,
+        onremove: () => (accountFilter = 0),
+      });
     }
     return out;
   });
@@ -172,7 +198,10 @@
 </script>
 
 <section class="fp-screen">
-  <PageHead title={m.entries_title()} back={{ to: m.nav_accounts(), label: m.register_back(), onclick: () => router.go("/contas") }}>
+  <PageHead
+    title={m.entries_title()}
+    back={{ to: m.nav_accounts(), label: m.register_back(), onclick: () => router.go("/contas") }}
+  >
     {#snippet sub()}
       {#if loaded}
         <span class="fp-muted" data-testid="entries-summary">
@@ -186,15 +215,32 @@
   <FilterBar label={m.register_filters_label()} {pills} {filtered} onclear={clearFilters} testid="entries-filters">
     {#snippet main()}
       <div class="fp-field grow">
-        <TextField label={m.register_filter_text()} bind:value={text} icon={Search} placeholder={m.register_filter_text_placeholder()} data-filter-text shortcut={shortcuts.hint("filter.focus")} autocomplete="off" />
+        <TextField
+          label={m.register_filter_text()}
+          bind:value={text}
+          icon={Search}
+          placeholder={m.register_filter_text_placeholder()}
+          data-filter-text
+          shortcut={shortcuts.hint("filter.focus")}
+          autocomplete="off"
+        />
       </div>
       <DateInput label={m.register_filter_from()} id="all-from" bind:value={dateFrom} clearable />
       <DateInput label={m.register_filter_to()} id="all-to" bind:value={dateTo} clearable />
     {/snippet}
     {#snippet more()}
-      <TagPicker label={m.register_filter_tag()} bind:selected={tagIds} placeholder={m.register_filter_tag_placeholder()} disabled={onlyUntagged} />
+      <TagPicker
+        label={m.register_filter_tag()}
+        bind:selected={tagIds}
+        placeholder={m.register_filter_tag_placeholder()}
+        disabled={onlyUntagged}
+      />
       <Switch label={m.register_filter_untagged()} bind:checked={onlyUntagged} onchange={() => (tagIds = [])} />
-      <PayeeField label={m.register_filter_payee()} bind:value={payeeFilter} placeholder={m.register_filter_payee_placeholder()} />
+      <PayeeField
+        label={m.register_filter_payee()}
+        bind:value={payeeFilter}
+        placeholder={m.register_filter_payee_placeholder()}
+      />
       <Select label={m.entries_filter_account()} options={accountOptions} bind:value={accountFilter} />
     {/snippet}
   </FilterBar>
@@ -214,7 +260,10 @@
       />
     </div>
   {:else if loaded}
-    <div class="fp-card fp-table-card" style="--cols: 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(100px, 200px) 112px 64px">
+    <div
+      class="fp-card fp-table-card"
+      style="--cols: 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(100px, 200px) 112px 64px"
+    >
       <div class="fp-table" role="table" aria-label={m.entries_title()}>
         <div role="rowgroup">
           <div class="fp-tr fp-tr--head" role="row">
@@ -234,7 +283,13 @@
               <span role="cell" class="fp-row-actions">
                 {#each (e.tags ?? []).slice(0, 1) as tag (tag.id)}<TagChip {tag} />{/each}
                 {#if (e.tags ?? []).length > 1}
-                  <span class="fp-chip fp-chip--more" title={(e.tags ?? []).slice(1).map((t) => t.path).join(", ")}>+{(e.tags ?? []).length - 1}</span>
+                  <span
+                    class="fp-chip fp-chip--more"
+                    title={(e.tags ?? [])
+                      .slice(1)
+                      .map((t) => t.path)
+                      .join(", ")}>+{(e.tags ?? []).length - 1}</span
+                  >
                 {/if}
               </span>
               <span role="cell" class="fp-muted" title={accountsText(e)}>
@@ -249,8 +304,19 @@
                 <RowActions
                   label={m.row_menu_aria({ name: label(e) })}
                   items={[
-                    { label: m.register_details_item(), ariaLabel: m.register_details_aria({ description: label(e) }), icon: Info, onselect: () => txDetails.show({ transactionId: e.transactionId }) },
-                    { label: m.register_delete_item(), ariaLabel: m.register_delete_aria({ description: label(e) }), icon: Trash2, tone: "negative", onselect: () => ((deleteTarget = e), (deleteOpen = true)) },
+                    {
+                      label: m.register_details_item(),
+                      ariaLabel: m.register_details_aria({ description: label(e) }),
+                      icon: Info,
+                      onselect: () => txDetails.show({ transactionId: e.transactionId }),
+                    },
+                    {
+                      label: m.register_delete_item(),
+                      ariaLabel: m.register_delete_aria({ description: label(e) }),
+                      icon: Trash2,
+                      tone: "negative",
+                      onselect: () => ((deleteTarget = e), (deleteOpen = true)),
+                    },
                   ]}
                 />
               </span>
@@ -260,7 +326,9 @@
       </div>
     </div>
     {#if entries.length < total}
-      <p><TextLink onclick={() => load(true)}>{m.entries_more({ count: formatCount(total - entries.length) })}</TextLink></p>
+      <p>
+        <TextLink onclick={() => load(true)}>{m.entries_more({ count: formatCount(total - entries.length) })}</TextLink>
+      </p>
     {/if}
   {/if}
 </section>

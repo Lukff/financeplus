@@ -3,7 +3,12 @@ import { accountRow, goTo, openLedger, pickFromRowMenu } from "./helpers";
 
 test('"a pagar" sits right next to the amount on a card row, all on the name line at 1440x900', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openLedger(page, { accounts: [{ name: "Itaú", opening: 10000 }, { name: "Visa", kind: "credit_card" }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Itaú", opening: 10000 },
+      { name: "Visa", kind: "credit_card" },
+    ],
+  });
   await goTo(page, "Contas");
   await pickFromRowMenu(page, accountRow(page, "Visa"), "Visa", "Ajustar saldo inicial");
   const dialog = page.getByRole("dialog", { name: "Saldo inicial de “Visa”" });
@@ -35,11 +40,14 @@ test("native select options are readable in both themes", async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await openLedger(page);
     await goTo(page, "Relatórios");
-    const colors = await page.locator("select").first().evaluate((select) => {
-      const option = select.querySelector("option")!;
-      const cs = getComputedStyle(option);
-      return { bg: cs.backgroundColor, fg: cs.color, scheme: getComputedStyle(document.documentElement).colorScheme };
-    });
+    const colors = await page
+      .locator("select")
+      .first()
+      .evaluate((select) => {
+        const option = select.querySelector("option")!;
+        const cs = getComputedStyle(option);
+        return { bg: cs.backgroundColor, fg: cs.color, scheme: getComputedStyle(document.documentElement).colorScheme };
+      });
     expect(colors.bg, scheme).not.toBe("rgba(0, 0, 0, 0)");
     expect(colors.bg, scheme).not.toBe(colors.fg);
     expect(colors.scheme).toBe(scheme);

@@ -26,7 +26,8 @@ export async function runReceive(passphrase: string, remember: boolean): Promise
     const result = await SyncService.Receive(passphrase, remember);
     if (result.outcome === "received") {
       toasts.push({ title: m.sync_received_toast(), tone: "success", timeout: 10000 });
-      if (result.passwordChanged) toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
+      if (result.passwordChanged)
+        toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
       await ledgerState.reload();
     }
   } finally {

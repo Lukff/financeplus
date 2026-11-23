@@ -12,7 +12,6 @@
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { totalFor, type AmountMode } from "$lib/installments";
-  import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
   import { payeeFields, type PayeeSelection } from "$lib/payees";
@@ -65,7 +64,13 @@
   }
 
   const date = $derived(
-    dateChoice === "today" ? isoDate(0) : dateChoice === "yesterday" ? isoDate(1) : dateChoice === "before" ? isoDate(2) : otherDate,
+    dateChoice === "today"
+      ? isoDate(0)
+      : dateChoice === "yesterday"
+        ? isoDate(1)
+        : dateChoice === "before"
+          ? isoDate(2)
+          : otherDate,
   );
 
   // Expense/income counterpart selectors only show when subaccounts exist beyond the root.
@@ -97,7 +102,11 @@
   const canInstall = $derived(!editing && kind === "expense" && fromAccount?.subtype === "credit_card");
   const installing = $derived(canInstall && installOn);
   const dirty = $derived(
-    (!editing && amount !== null) || description.trim() !== "" || notes.trim() !== "" || tagIds.length > 0 || payee !== null,
+    (!editing && amount !== null) ||
+      description.trim() !== "" ||
+      notes.trim() !== "" ||
+      tagIds.length > 0 ||
+      payee !== null,
   );
 
   function setKind(next: EntryKind) {
@@ -231,7 +240,14 @@
     try {
       // An edit always sends the tags (omitting them would keep the old ones; an empty list clears them). Transfers take none.
       const input = {
-        kind, amount, fromId, toId, date, time, description, notes,
+        kind,
+        amount,
+        fromId,
+        toId,
+        date,
+        time,
+        description,
+        notes,
         tagIds: taggable ? tagIds : null,
         ...payeeFields(payee, !!editing),
         confirmReconciled,
@@ -239,23 +255,36 @@
       if (editing) await RegisterService.Update(editing.transactionId, input);
       else if (installing) {
         await InstallmentService.Create({
-          cardId: fromId, purchaseDate: date, count: installCount, total: totalFor(installMode, amount, installCount),
-          description: description.trim(), tagIds, expenseId: toId, ...payeeFields(payee, false),
+          cardId: fromId,
+          purchaseDate: date,
+          count: installCount,
+          total: totalFor(installMode, amount, installCount),
+          description: description.trim(),
+          tagIds,
+          expenseId: toId,
+          ...payeeFields(payee, false),
         });
       } else await EntryService.Create(input);
-      if (!editing) saveLastAccounts(kind, { from: kind === "income" ? undefined : fromId, to: kind === "expense" ? undefined : toId });
+      if (!editing)
+        saveLastAccounts(kind, {
+          from: kind === "income" ? undefined : fromId,
+          to: kind === "expense" ? undefined : toId,
+        });
       const from = accountState.list.find((a) => a.id === fromId)?.name ?? rootLabel("income");
       const to = accountState.list.find((a) => a.id === toId)?.name ?? rootLabel("expense");
       toasts.push({
         title: installing
-          ? m.toast_inst_created({ count: String(installCount), total: formatBRL(totalFor(installMode, amount, installCount)) })
+          ? m.toast_inst_created({
+              count: String(installCount),
+              total: formatBRL(totalFor(installMode, amount, installCount)),
+            })
           : editing
-          ? m.toast_entry_updated()
-          : kind === "expense"
-            ? m.toast_entry_expense({ amount: formatBRL(amount) })
-            : kind === "income"
-              ? m.toast_entry_income({ amount: formatBRL(amount) })
-              : m.toast_entry_transfer({ amount: formatBRL(amount) }),
+            ? m.toast_entry_updated()
+            : kind === "expense"
+              ? m.toast_entry_expense({ amount: formatBRL(amount) })
+              : kind === "income"
+                ? m.toast_entry_income({ amount: formatBRL(amount) })
+                : m.toast_entry_transfer({ amount: formatBRL(amount) }),
         detail: m.toast_entry_detail({ from, to }),
         tone: "success",
       });
@@ -309,7 +338,13 @@
   ];
 </script>
 
-<Dialog bind:open={quickEntry.open} wide title={editing ? m.entry_edit_title() : m.entry_title()} hideActions {beforeCancel}>
+<Dialog
+  bind:open={quickEntry.open}
+  wide
+  title={editing ? m.entry_edit_title() : m.entry_title()}
+  hideActions
+  {beforeCancel}
+>
   <!-- Ctrl+Enter bubbles up from any field of the form: saves and starts a new entry. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <form
@@ -329,16 +364,16 @@
       </div>
     {:else}
       {#if !editing}
-      <div class="fp-segment" role="group" aria-label={m.entry_type_label()}>
-        {#each kindButtons as k (k.id)}
-          <button type="button" aria-pressed={kind === k.id} onclick={() => setKind(k.id)}>
-            {#if k.id === "expense"}<Minus class="fp-ico" aria-hidden="true" />
-            {:else if k.id === "income"}<Plus class="fp-ico" aria-hidden="true" />
-            {:else}<ArrowLeftRight class="fp-ico" aria-hidden="true" />{/if}
-            {k.label()}<kbd class="fp-kbd">{k.key}</kbd>
-          </button>
-        {/each}
-      </div>
+        <div class="fp-segment" role="group" aria-label={m.entry_type_label()}>
+          {#each kindButtons as k (k.id)}
+            <button type="button" aria-pressed={kind === k.id} onclick={() => setKind(k.id)}>
+              {#if k.id === "expense"}<Minus class="fp-ico" aria-hidden="true" />
+              {:else if k.id === "income"}<Plus class="fp-ico" aria-hidden="true" />
+              {:else}<ArrowLeftRight class="fp-ico" aria-hidden="true" />{/if}
+              {k.label()}<kbd class="fp-kbd">{k.key}</kbd>
+            </button>
+          {/each}
+        </div>
       {/if}
 
       <MoneyInput size="lg" label={m.entry_amount()} bind:value={amount} error={amountError} autofocus />
@@ -356,7 +391,14 @@
       </div>
 
       {#if canInstall}
-        <InstallmentFields cardId={fromId} {date} {amount} bind:on={installOn} bind:count={installCount} bind:mode={installMode} />
+        <InstallmentFields
+          cardId={fromId}
+          {date}
+          {amount}
+          bind:on={installOn}
+          bind:count={installCount}
+          bind:mode={installMode}
+        />
       {/if}
 
       {#if taggable}
@@ -374,15 +416,27 @@
         <span class="fp-label" id="entry-when">{m.entry_when()}</span>
         <div class="fp-row" role="group" aria-labelledby="entry-when">
           {#each quickDates as q (q.id)}
-            <button type="button" class="fp-quick" aria-pressed={dateChoice === q.id} onclick={() => (dateChoice = q.id)}>
+            <button
+              type="button"
+              class="fp-quick"
+              aria-pressed={dateChoice === q.id}
+              onclick={() => (dateChoice = q.id)}
+            >
               {q.label()} · {formatDate(isoDate(q.days)).slice(0, 5)}
             </button>
           {/each}
-          <button type="button" class="fp-quick" aria-pressed={dateChoice === "other"} onclick={() => (dateChoice = "other")}>
+          <button
+            type="button"
+            class="fp-quick"
+            aria-pressed={dateChoice === "other"}
+            onclick={() => (dateChoice = "other")}
+          >
             {m.entry_other_date()}
           </button>
           {#if dateChoice === "other"}
-            <span class="other"><DateInput ariaLabel={m.entry_other_date_label()} bind:value={otherDate} size="sm" /></span>
+            <span class="other"
+              ><DateInput ariaLabel={m.entry_other_date_label()} bind:value={otherDate} size="sm" /></span
+            >
           {/if}
         </div>
       </div>
@@ -390,7 +444,12 @@
       <details class="more" bind:open={moreOpen}>
         <summary class="text-label">{m.entry_more()}</summary>
         <div class="payee">
-          <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
+          <PayeeField
+            label={m.payee_field_label()}
+            bind:value={payee}
+            allowCreate
+            placeholder={m.payee_field_placeholder()}
+          />
         </div>
         <div class="more-body">
           <div class="fp-field time">

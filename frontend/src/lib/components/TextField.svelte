@@ -26,14 +26,20 @@
     id: idProp,
     ...rest
   }: Props = $props();
-
 </script>
 
 <Field {label} {hint} {error} id={idProp ?? undefined}>
   {#snippet children(c)}
     <div class={["fp-control", size === "sm" && "fp-control--sm", error && "fp-control--error"]}>
       {#if Icon}<Icon class="fp-ico" aria-hidden="true" />{/if}
-      <input id={c.id} class="fp-input" bind:value aria-invalid={c.invalid} aria-describedby={c.describedBy} {...rest} />
+      <input
+        id={c.id}
+        class="fp-input"
+        bind:value
+        aria-invalid={c.invalid}
+        aria-describedby={c.describedBy}
+        {...rest}
+      />
       {#if shortcut}<kbd class="fp-kbd">{shortcut}</kbd>{/if}
     </div>
   {/snippet}

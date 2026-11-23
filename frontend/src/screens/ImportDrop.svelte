@@ -20,7 +20,10 @@
     const cards = targetAccounts(accountState.list, "credit_card").matching;
     return [
       { value: 0, label: m.drop_account_later() },
-      ...[...matching, ...cards, ...other.filter((a) => !cards.includes(a))].map((a) => ({ value: a.id, label: displayName(a) })),
+      ...[...matching, ...cards, ...other.filter((a) => !cards.includes(a))].map((a) => ({
+        value: a.id,
+        label: displayName(a),
+      })),
     ];
   });
 
@@ -78,7 +81,12 @@
 
 {#if phase !== "idle"}
   <div class="scrim" data-testid="drop-overlay">
-    <div class="fp-card box" role={phase === "dropped" ? "dialog" : "presentation"} aria-modal={phase === "dropped" ? "true" : undefined} aria-label={m.drop_title()}>
+    <div
+      class="fp-card box"
+      role={phase === "dropped" ? "dialog" : "presentation"}
+      aria-modal={phase === "dropped" ? "true" : undefined}
+      aria-label={m.drop_title()}
+    >
       <Download class="fp-ico fp-ico--lg" aria-hidden="true" />
       <strong class="text-title-3">{m.drop_title()}</strong>
       {#if phase === "over"}

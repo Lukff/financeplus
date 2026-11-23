@@ -2,32 +2,87 @@ import { describe, expect, it } from "vitest";
 import type { MockAccount, MockSplit, MockTx } from "./accounts";
 import { addMonthsClamped, createCashFlowBackend } from "./reportsCashFlow";
 
-const acc = (id: number, parentId: number, type: MockAccount["type"], over: Partial<MockAccount> = {}): MockAccount => ({
-  id, parentId, name: `a${id}`, type, subtype: "", placeholder: false, hidden: false, closed: false, raw: 0, entries: 0, ...over,
+const acc = (
+  id: number,
+  parentId: number,
+  type: MockAccount["type"],
+  over: Partial<MockAccount> = {},
+): MockAccount => ({
+  id,
+  parentId,
+  name: `a${id}`,
+  type,
+  subtype: "",
+  placeholder: false,
+  hidden: false,
+  closed: false,
+  raw: 0,
+  entries: 0,
+  ...over,
 });
 // 10 bank, 13 wallet, 11 card (closes 10, due 20); counterparts 20 Expenses, 30 Income.
 const accounts = [
-  acc(1, 0, "asset", { placeholder: true }), acc(10, 1, "asset"), acc(13, 1, "asset"),
-  acc(5, 0, "liability", { placeholder: true }), acc(11, 5, "liability", { subtype: "credit_card", closingDay: 10, dueDay: 20 }),
-  acc(2, 0, "expense"), acc(20, 2, "expense"), acc(3, 0, "income"), acc(30, 3, "income"),
+  acc(1, 0, "asset", { placeholder: true }),
+  acc(10, 1, "asset"),
+  acc(13, 1, "asset"),
+  acc(5, 0, "liability", { placeholder: true }),
+  acc(11, 5, "liability", { subtype: "credit_card", closingDay: 10, dueDay: 20 }),
+  acc(2, 0, "expense"),
+  acc(20, 2, "expense"),
+  acc(3, 0, "income"),
+  acc(30, 3, "income"),
 ];
 
 let n = 0;
-const split = (accountId: number, raw: number): MockSplit => ({ id: ++n, accountId, raw, tagIds: [], memo: "", reconcile: "none" });
-const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({ id: ++n, date, time: "", description: `t${n}`, notes: "", payeeId: 0, splits, ...over });
+const split = (accountId: number, raw: number): MockSplit => ({
+  id: ++n,
+  accountId,
+  raw,
+  tagIds: [],
+  memo: "",
+  reconcile: "none",
+});
+const tx = (date: string, splits: MockSplit[], over: Partial<MockTx> = {}): MockTx => ({
+  id: ++n,
+  date,
+  time: "",
+  description: `t${n}`,
+  notes: "",
+  payeeId: 0,
+  splits,
+  ...over,
+});
 const TODAY = "2026-10-15";
 
-function backend(posted: MockTx[], forecasts: MockTx[], statement?: (card: number, month: string) => Record<string, unknown>) {
+function backend(
+  posted: MockTx[],
+  forecasts: MockTx[],
+  statement?: (card: number, month: string) => Record<string, unknown>,
+) {
   return createCashFlowBackend({
-    accounts: () => accounts, posted: () => posted, forecasts: () => forecasts, today: () => TODAY,
+    accounts: () => accounts,
+    posted: () => posted,
+    forecasts: () => forecasts,
+    today: () => TODAY,
     calendar: () => ({ closingDay: 10, dueDay: 20 }),
     statement: (card, month) =>
-      ({ total: 0, forecast: 0, paid: 0, due: `${month}-20`, end: `${month}-10`, state: month > "2026-10" ? "open" : "closed", ...statement?.(card, month) }) as never,
+      ({
+        total: 0,
+        forecast: 0,
+        paid: 0,
+        due: `${month}-20`,
+        end: `${month}-10`,
+        state: month > "2026-10" ? "open" : "closed",
+        ...statement?.(card, month),
+      }) as never,
   });
 }
 
 describe("mock ReportService.CashFlow", () => {
-  const posted = [tx("2026-09-01", [split(10, 100000), split(30, -100000)]), tx("2026-09-02", [split(13, 5000), split(30, -5000)])];
+  const posted = [
+    tx("2026-09-01", [split(10, 100000), split(30, -100000)]),
+    tx("2026-09-02", [split(13, 5000), split(30, -5000)]),
+  ];
 
   it("starts at today's posted balance, never counting forecasts, and lists the pending ones", async () => {
     const forecasts = [
@@ -64,8 +119,12 @@ describe("mock ReportService.CashFlow", () => {
   });
 
   it("rejects a bad horizon and a card as a cash account", async () => {
-    await expect(backend(posted, []).CashFlow({}, 5, [])).rejects.toMatchObject({ cause: { code: "report_horizon_invalid" } });
-    await expect(backend(posted, []).CashFlow({ accountIds: [11] }, 3, [])).rejects.toMatchObject({ cause: { code: "report_filter_unknown_account" } });
+    await expect(backend(posted, []).CashFlow({}, 5, [])).rejects.toMatchObject({
+      cause: { code: "report_horizon_invalid" },
+    });
+    await expect(backend(posted, []).CashFlow({ accountIds: [11] }, 3, [])).rejects.toMatchObject({
+      cause: { code: "report_filter_unknown_account" },
+    });
   });
 
   it("counts a statement at its due date out of the payer, and asks for a payer when there is none", async () => {
@@ -76,7 +135,14 @@ describe("mock ReportService.CashFlow", () => {
     expect(asked.events).toHaveLength(0);
     const r = await b.CashFlow({}, 3, [{ cardAccountId: 11, accountId: 10 }]);
     expect(r.events).toHaveLength(1);
-    expect(r.events[0]).toMatchObject({ date: "2026-10-20", kind: "statement", amount: -3000, accountId: 10, cardAccountId: 11, month: "2026-10" });
+    expect(r.events[0]).toMatchObject({
+      date: "2026-10-20",
+      kind: "statement",
+      amount: -3000,
+      accountId: 10,
+      cardAccountId: 11,
+      month: "2026-10",
+    });
     expect(r.cards[0]).toMatchObject({ needsPayerAccount: false, payerSource: "chosen" });
   });
 
@@ -89,14 +155,20 @@ describe("mock ReportService.CashFlow", () => {
 
   it("a scheduled transfer into the card replaces the statement estimate", async () => {
     const transfer = tx("2026-10-18", [split(11, 4000), split(10, -4000)]);
-    const r = await backend(posted, [transfer], (_c, month) => (month === "2026-10" ? { total: 5000 } : {})).CashFlow({}, 3, []);
+    const r = await backend(posted, [transfer], (_c, month) => (month === "2026-10" ? { total: 5000 } : {})).CashFlow(
+      {},
+      3,
+      [],
+    );
     expect(r.events.map((e) => e.kind)).toEqual(["forecast"]);
     expect(r.events[0]).toMatchObject({ amount: -4000, paysCardId: 11 });
     expect(r.statements[0]).toMatchObject({ replacedByScheduled: true, counted: false });
   });
 
   it("lists an unpaid statement past its due date without counting it", async () => {
-    const r = await backend(posted, [], (_c, month) => (month === "2026-09" ? { total: 7000 } : {})).CashFlow({}, 3, [{ cardAccountId: 11, accountId: 10 }]);
+    const r = await backend(posted, [], (_c, month) => (month === "2026-09" ? { total: 7000 } : {})).CashFlow({}, 3, [
+      { cardAccountId: 11, accountId: 10 },
+    ]);
     expect(r.events).toHaveLength(0);
     expect(r.pending).toMatchObject([{ kind: "statement_overdue", month: "2026-09", amount: 7000 }]);
   });

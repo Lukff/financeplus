@@ -20,7 +20,9 @@
 {#if href}
   <a class={classes} {href} {onclick} {...rest}>{@render children()}</a>
 {:else}
-  <button type="button" class={classes} {onclick} aria-label={rest["aria-label"]} title={rest.title}>{@render children()}</button>
+  <button type="button" class={classes} {onclick} aria-label={rest["aria-label"]} title={rest.title}
+    >{@render children()}</button
+  >
 {/if}
 
 <style>

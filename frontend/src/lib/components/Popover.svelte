@@ -16,7 +16,17 @@
     children: Snippet;
   }
 
-  let { trigger, triggerClass = "", triggerLabel, label, role = "group", width = "max-content", open = $bindable(false), testid, children }: Props = $props();
+  let {
+    trigger,
+    triggerClass = "",
+    triggerLabel,
+    label,
+    role = "group",
+    width = "max-content",
+    open = $bindable(false),
+    testid,
+    children,
+  }: Props = $props();
 
   let root = $state<HTMLDetailsElement>();
   let alignEnd = $state(false);
@@ -54,7 +64,9 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <details bind:this={root} bind:open class="popover" onfocusout={onLeave} onkeydown={onEscape}>
-  <summary class={["summary", triggerClass]} aria-label={triggerLabel} data-testid={testid} onclick={place}>{@render trigger()}</summary>
+  <summary class={["summary", triggerClass]} aria-label={triggerLabel} data-testid={testid} onclick={place}
+    >{@render trigger()}</summary
+  >
   <div class={["fp-popover", "panel", alignEnd && "end-aligned"]} {role} aria-label={label} style:width>
     {@render children()}
   </div>

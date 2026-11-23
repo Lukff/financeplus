@@ -51,7 +51,10 @@ export function cleanPayeeName(text: string): string {
  * by name. With nothing selected an edit sends id 0, which clears the payee, while a new entry
  * omits both (no payee).
  */
-export function payeeFields(selection: PayeeSelection, editing: boolean): { payeeId: number | null; payeeName: string } {
+export function payeeFields(
+  selection: PayeeSelection,
+  editing: boolean,
+): { payeeId: number | null; payeeName: string } {
   if (!selection) return { payeeId: editing ? 0 : null, payeeName: "" };
   if (selection.id > 0) return { payeeId: selection.id, payeeName: "" };
   return { payeeId: null, payeeName: cleanPayeeName(selection.name) };

@@ -28,7 +28,7 @@ class SyncStatusStore {
   /** Reads the status again. A failure (no ledger open, a closing race) just clears it. */
   async refresh() {
     const seq = ++this.#seq;
-    let next: SyncStatus | null = null;
+    let next: SyncStatus | null;
     let vault: SyncPassphrase | null = null;
     try {
       next = await SyncService.Status();

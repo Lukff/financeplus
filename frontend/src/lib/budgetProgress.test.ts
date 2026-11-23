@@ -4,12 +4,32 @@ import { barWidth, exceededBy, monthRange, overCount, registerAccountFor, sortIt
 import { registerPath } from "./register";
 
 const node = (id: number, name: string) =>
-  ({ id, parentId: 0, name, path: name, colorSlot: 1, ownColorSlot: 1, hidden: false, rootId: id, children: [] }) as unknown as TagNode;
+  ({
+    id,
+    parentId: 0,
+    name,
+    path: name,
+    colorSlot: 1,
+    ownColorSlot: 1,
+    hidden: false,
+    rootId: id,
+    children: [],
+  }) as unknown as TagNode;
 const tree = [node(1, "Casa"), node(2, "Lazer"), node(3, "Viagem")];
 
 const item = (id: number, tagId: number, state: BudgetItem["state"], realized = 0, planned = 100): BudgetItem => ({
-  id, month: "", tagId, amount: planned, accountIds: [], fromDefault: true,
-  planned, realized, remaining: planned - realized, percent: Math.floor((realized * 100) / planned), state, forecastAhead: null,
+  id,
+  month: "",
+  tagId,
+  amount: planned,
+  accountIds: [],
+  fromDefault: true,
+  planned,
+  realized,
+  remaining: planned - realized,
+  percent: Math.floor((realized * 100) / planned),
+  state,
+  forecastAhead: null,
 });
 
 describe("bar and amounts", () => {

@@ -54,7 +54,8 @@ export function tagToneColor(slot: number | null | undefined, index: number, cou
 }
 
 export function tagSoftColors(slot: number | null | undefined): { bg: string; ink: string } {
-  if (slot == null || !Number.isFinite(slot) || slot < 1) return { bg: "var(--surface-sunken)", ink: "var(--ink-muted)" };
+  if (slot == null || !Number.isFinite(slot) || slot < 1)
+    return { bg: "var(--surface-sunken)", ink: "var(--ink-muted)" };
   const s = slotFor(slot);
   return { bg: `var(--tag-${s}-bg)`, ink: `var(--tag-${s}-ink)` };
 }

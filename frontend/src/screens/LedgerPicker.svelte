@@ -19,7 +19,6 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
-  import IconButton from "$lib/components/IconButton.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
   import TextField from "$lib/components/TextField.svelte";
@@ -115,7 +114,11 @@
     const { id, name } = deleteTarget;
     try {
       await ledgerState.remove(id, deleteTyped);
-      toasts.push({ title: m.toast_ledger_deleted({ name }), detail: m.toast_ledger_deleted_detail(), tone: "success" });
+      toasts.push({
+        title: m.toast_ledger_deleted({ name }),
+        detail: m.toast_ledger_deleted_detail(),
+        tone: "success",
+      });
     } catch (error) {
       deleteError = errorMessage(error);
       return false;
@@ -196,7 +199,10 @@
 
   function removePassword() {
     const name = passwordTarget?.name ?? "";
-    return runPassword((id) => ledgerState.removePassword(id, currentPassword), m.toast_ledger_password_removed({ name }));
+    return runPassword(
+      (id) => ledgerState.removePassword(id, currentPassword),
+      m.toast_ledger_password_removed({ name }),
+    );
   }
 
   async function unlock() {
@@ -240,7 +246,10 @@
       <div class="actions">
         <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
         <!-- Adding a ledger from a sync folder is a once-per-machine step: it stays in this menu. -->
-        <RowActions label={m.ledger_more_add()} items={[{ label: m.sync_add_button(), icon: FolderSync, onselect: () => addFlow?.start() }]} />
+        <RowActions
+          label={m.ledger_more_add()}
+          items={[{ label: m.sync_add_button(), icon: FolderSync, onselect: () => addFlow?.start() }]}
+        />
       </div>
     {/if}
   </header>
@@ -273,29 +282,45 @@
             onblur={index === 0 ? () => document.hasFocus() && (quietFocus = false) : undefined}
             onclick={() => open(ledger)}
           >
-          <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
-          <div class="info">
-            <strong class="text-body-strong name">
-              {ledger.name}
-              {#if ledger.locked}
-                <Lock class="fp-ico fp-ico--sm lock" aria-label={m.ledger_locked()} role="img" />
-              {/if}
-            </strong>
-            <span class="text-caption fp-muted">
-              {ledger.lastOpened
-                ? m.ledger_last_opened({ date: formatTimestampDate(ledger.lastOpened) })
-                : m.ledger_never_opened()}
-            </span>
-          </div>
-          <ChevronRight class="fp-ico go" aria-hidden="true" />
+            <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
+            <div class="info">
+              <strong class="text-body-strong name">
+                {ledger.name}
+                {#if ledger.locked}
+                  <Lock class="fp-ico fp-ico--sm lock" aria-label={m.ledger_locked()} role="img" />
+                {/if}
+              </strong>
+              <span class="text-caption fp-muted">
+                {ledger.lastOpened
+                  ? m.ledger_last_opened({ date: formatTimestampDate(ledger.lastOpened) })
+                  : m.ledger_never_opened()}
+              </span>
+            </div>
+            <ChevronRight class="fp-ico go" aria-hidden="true" />
           </button>
           <RowActions
             reveal
             label={m.row_menu_aria({ name: ledger.name })}
             items={[
-              { label: m.ledger_rename(), ariaLabel: m.ledger_rename_named({ name: ledger.name }), icon: Pencil, onselect: () => startRename(ledger) },
-              { label: m.ledger_password_label(), ariaLabel: m.ledger_password_named({ name: ledger.name }), icon: KeyRound, onselect: () => startPassword(ledger) },
-              { label: m.ledger_delete(), ariaLabel: m.ledger_delete_named({ name: ledger.name }), icon: Trash2, tone: "negative", onselect: () => startDelete(ledger) },
+              {
+                label: m.ledger_rename(),
+                ariaLabel: m.ledger_rename_named({ name: ledger.name }),
+                icon: Pencil,
+                onselect: () => startRename(ledger),
+              },
+              {
+                label: m.ledger_password_label(),
+                ariaLabel: m.ledger_password_named({ name: ledger.name }),
+                icon: KeyRound,
+                onselect: () => startPassword(ledger),
+              },
+              {
+                label: m.ledger_delete(),
+                ariaLabel: m.ledger_delete_named({ name: ledger.name }),
+                icon: Trash2,
+                tone: "negative",
+                onselect: () => startDelete(ledger),
+              },
             ]}
           />
         </li>

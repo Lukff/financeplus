@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { balanceAfter, canAdjustOpening, dayBefore, defaultOpeningDate, fromNatural, openingChange, previewParts, toNatural, todayISO, type OpeningState } from "./opening";
+import {
+  balanceAfter,
+  canAdjustOpening,
+  dayBefore,
+  defaultOpeningDate,
+  fromNatural,
+  openingChange,
+  previewParts,
+  toNatural,
+  todayISO,
+  type OpeningState,
+} from "./opening";
 
 const none: OpeningState = { exists: false, amount: 0, date: "", earliestDate: "" };
 const some: OpeningState = { exists: true, amount: 100000, date: "2026-03-04", earliestDate: "2026-03-05" };
@@ -68,7 +79,8 @@ describe("opening helpers with negative amounts", () => {
     expect(openingChange(overdrawn, -20000, "2026-03-04")).toBe("none");
     expect(openingChange(overdrawn, -20000, "2026-03-05")).toBe("update");
   });
-  it("zero still removes an overdrawn opening balance", () => expect(openingChange(overdrawn, 0, "2026-03-04")).toBe("remove"));
+  it("zero still removes an overdrawn opening balance", () =>
+    expect(openingChange(overdrawn, 0, "2026-03-04")).toBe("remove"));
 });
 
 describe("toNatural / fromNatural", () => {
@@ -99,7 +111,13 @@ describe("toNatural / fromNatural", () => {
 
 describe("previewParts", () => {
   it("splits a message around its amount markers", () => {
-    expect(previewParts("passa de @a para @b.", { "@a": -100, "@b": 250 })).toEqual(["passa de ", -100, " para ", 250, "."]);
+    expect(previewParts("passa de @a para @b.", { "@a": -100, "@b": 250 })).toEqual([
+      "passa de ",
+      -100,
+      " para ",
+      250,
+      ".",
+    ]);
   });
   it("handles markers with regex characters and a message without markers", () => {
     expect(previewParts("x a y", { "a": 5 })).toEqual(["x ", 5, " y"]);

@@ -26,7 +26,14 @@
     (["general", "navigation"] as const).flatMap((group) =>
       shortcuts.list
         .filter((s) => s.group === group)
-        .map((s) => ({ id: s.id, label: s.label(), group, keys: s.keys, defaultKeys: s.defaultKeys, fixed: !!s.fixed })),
+        .map((s) => ({
+          id: s.id,
+          label: s.label(),
+          group,
+          keys: s.keys,
+          defaultKeys: s.defaultKeys,
+          fixed: !!s.fixed,
+        })),
     ),
   );
   const overrides = $derived(parseOverrides(preferences.get(PREF_SHORTCUTS)));
@@ -73,7 +80,9 @@
       <p class="hint">{m.settings_sync_hint()}</p>
     </div>
     <div>
-      <a class="fp-btn fp-btn--secondary" href="#/sincronizacao" data-testid="settings-sync-link">{m.settings_sync_open()}</a>
+      <a class="fp-btn fp-btn--secondary" href="#/sincronizacao" data-testid="settings-sync-link"
+        >{m.settings_sync_open()}</a
+      >
     </div>
   </div>
 
@@ -85,7 +94,8 @@
     <ShortcutEditor
       items={shortcutItems}
       groupTitle={(g) => groupTitles[g as ShortcutGroup]()}
-      onchange={(id, spec, takeFrom) => void preferences.set(PREF_SHORTCUTS, withKey(defaults, overrides, id, spec, takeFrom))}
+      onchange={(id, spec, takeFrom) =>
+        void preferences.set(PREF_SHORTCUTS, withKey(defaults, overrides, id, spec, takeFrom))}
       onreset={(id) => void preferences.set(PREF_SHORTCUTS, withoutOverride(overrides, id))}
       onresetall={() => void preferences.set(PREF_SHORTCUTS, "{}")}
       onrecording={(on) => (shortcuts.paused = on)}

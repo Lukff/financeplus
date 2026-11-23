@@ -8,10 +8,28 @@
 import type * as Real from "../../bindings/financeplus/services/index";
 import type * as Mock from "./services";
 
-type Values<T> = T extends string ? (string extends T ? T : Exclude<`${T}`, "">) : T extends (infer E)[] ? Values<E>[] : T extends object ? { [K in keyof T]: Values<T[K]> } : T;
-type Sent<T> = T extends null ? never : T extends string ? Values<T> : T extends (infer E)[] ? Sent<E>[] : T extends object ? { [K in keyof T]: Sent<T[K]> } : T;
+type Values<T> = T extends string
+  ? string extends T
+    ? T
+    : Exclude<`${T}`, "">
+  : T extends (infer E)[]
+    ? Values<E>[]
+    : T extends object
+      ? { [K in keyof T]: Values<T[K]> }
+      : T;
+type Sent<T> = T extends null
+  ? never
+  : T extends string
+    ? Values<T>
+    : T extends (infer E)[]
+      ? Sent<E>[]
+      : T extends object
+        ? { [K in keyof T]: Sent<T[K]> }
+        : T;
 type SentArgs<A extends unknown[]> = { [K in keyof A]: Sent<A[K]> };
-type Like<F> = F extends (...args: infer A) => PromiseLike<infer R> ? (...args: SentArgs<A>) => Promise<Values<R>> : never;
+type Like<F> = F extends (...args: infer A) => PromiseLike<infer R>
+  ? (...args: SentArgs<A>) => Promise<Values<R>>
+  : never;
 type Service<S> = { [F in keyof S as S[F] extends (...args: never[]) => unknown ? F : never]: Like<S[F]> };
 type Services = { [K in keyof typeof Real as (typeof Real)[K] extends object ? K : never]: Service<(typeof Real)[K]> };
 

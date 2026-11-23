@@ -52,7 +52,11 @@ export function otherLimit<B extends { tagId: number; accountIds: number[]; amou
 }
 
 /** The tags under `parentId` (any depth) that have their own limit, in tree order. */
-export function subLimits(parentId: number, tree: readonly TagNode[], limits: ReadonlyMap<number, TagLimit>): { tag: TagNode; limit: TagLimit }[] {
+export function subLimits(
+  parentId: number,
+  tree: readonly TagNode[],
+  limits: ReadonlyMap<number, TagLimit>,
+): { tag: TagNode; limit: TagLimit }[] {
   const out: { tag: TagNode; limit: TagLimit }[] = [];
   const walk = (nodes: readonly TagNode[] | null | undefined) => {
     for (const n of nodes ?? []) {
@@ -92,10 +96,24 @@ export function homeSpending(
     return s === "over" ? 0 : s === "near" ? 1 : 2;
   };
   const limited = [...limits.values()]
-    .map((l) => ({ key: `tag:${l.tagId}`, label: nameOf(l.tagId), value: l.realized, limit: l.planned, color: colorOf(l.tagId) }))
-    .sort((a, b) => rank(a) - rank(b) || b.value / b.limit - a.value / a.limit || a.label.localeCompare(b.label, "pt-BR"));
+    .map((l) => ({
+      key: `tag:${l.tagId}`,
+      label: nameOf(l.tagId),
+      value: l.realized,
+      limit: l.planned,
+      color: colorOf(l.tagId),
+    }))
+    .sort(
+      (a, b) => rank(a) - rank(b) || b.value / b.limit - a.value / a.limit || a.label.localeCompare(b.label, "pt-BR"),
+    );
   const plain = bars
-    .filter((b) => b.key.startsWith("tag:") && !limits.has(Number(b.key.slice(4))) && !hidden.has(Number(b.key.slice(4))) && b.value > 0)
+    .filter(
+      (b) =>
+        b.key.startsWith("tag:") &&
+        !limits.has(Number(b.key.slice(4))) &&
+        !hidden.has(Number(b.key.slice(4))) &&
+        b.value > 0,
+    )
     .sort((a, b) => b.value - a.value)
     .slice(0, top)
     .map((b) => ({ key: b.key, label: b.label, value: b.value, limit: null, color: b.color }));
@@ -103,7 +121,10 @@ export function homeSpending(
 }
 
 /** The tree roots without a limit of their own, in tree order: the ones the user may hide on the Início card. */
-export function treesWithoutBudget(tree: readonly TagNode[], limits: ReadonlyMap<number, TagLimit>): { id: number; name: string }[] {
+export function treesWithoutBudget(
+  tree: readonly TagNode[],
+  limits: ReadonlyMap<number, TagLimit>,
+): { id: number; name: string }[] {
   return tree.filter((root) => !limits.has(root.id)).map((root) => ({ id: root.id, name: root.name }));
 }
 

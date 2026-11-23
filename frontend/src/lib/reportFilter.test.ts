@@ -60,8 +60,16 @@ describe("withPeriod and withCustomRange", () => {
   const today = "2026-10-28";
   it("a shortcut replaces the range, a custom one keeps it", () => {
     const base = defaultFilter(today);
-    expect(withPeriod(base, "este-mes", today)).toMatchObject({ period: "este-mes", from: "2026-10-01", to: "2026-10-31" });
-    expect(withPeriod(base, "personalizado", today)).toMatchObject({ period: "personalizado", from: base.from, to: base.to });
+    expect(withPeriod(base, "este-mes", today)).toMatchObject({
+      period: "este-mes",
+      from: "2026-10-01",
+      to: "2026-10-31",
+    });
+    expect(withPeriod(base, "personalizado", today)).toMatchObject({
+      period: "personalizado",
+      from: base.from,
+      to: base.to,
+    });
   });
 
   it("rejects an invalid or reversed custom range", () => {
@@ -69,7 +77,11 @@ describe("withPeriod and withCustomRange", () => {
     expect(withCustomRange(base, "2026-03-01", "2026-02-01")).toBeNull();
     expect(withCustomRange(base, "2026-02-30", "2026-03-01")).toBeNull();
     expect(withCustomRange(base, "", "2026-03-01")).toBeNull();
-    expect(withCustomRange(base, "2026-03-01", "2026-03-01")).toMatchObject({ period: "personalizado", from: "2026-03-01", to: "2026-03-01" });
+    expect(withCustomRange(base, "2026-03-01", "2026-03-01")).toMatchObject({
+      period: "personalizado",
+      from: "2026-03-01",
+      to: "2026-03-01",
+    });
   });
 });
 
@@ -85,7 +97,15 @@ describe("URL query", () => {
     const filters: ReportFilterState[] = [
       { ...defaultFilter(today), tagIds: [3, 7], accountIds: [12], includeUntagged: true },
       withPeriod(defaultFilter(today), "mes-passado", today),
-      { ...defaultFilter(today), period: "personalizado", from: "2028-02-01", to: "2028-02-29", tagIds: [1], accountIds: [], includeUntagged: false },
+      {
+        ...defaultFilter(today),
+        period: "personalizado",
+        from: "2028-02-01",
+        to: "2028-02-29",
+        tagIds: [1],
+        accountIds: [],
+        includeUntagged: false,
+      },
     ];
     for (const filter of filters) {
       for (const tab of ["gastos", "comparar", "patrimonio", "caixa"] as const) {
@@ -95,8 +115,18 @@ describe("URL query", () => {
   });
 
   it("writes the expected query parameter names", () => {
-    const custom = { ...defaultFilter(today), period: "personalizado" as const, from: "2026-01-05", to: "2026-02-10", tagIds: [4, 9], accountIds: [2], includeUntagged: true };
-    expect(toQuery("comparar", custom)).toBe("aba=comparar&periodo=personalizado&de=2026-01-05&ate=2026-02-10&tags=4%2C9&contas=2&sem-tags=1");
+    const custom = {
+      ...defaultFilter(today),
+      period: "personalizado" as const,
+      from: "2026-01-05",
+      to: "2026-02-10",
+      tagIds: [4, 9],
+      accountIds: [2],
+      includeUntagged: true,
+    };
+    expect(toQuery("comparar", custom)).toBe(
+      "aba=comparar&periodo=personalizado&de=2026-01-05&ate=2026-02-10&tags=4%2C9&contas=2&sem-tags=1",
+    );
   });
 
   it("a shortcut follows today, so the same link on another day moves", () => {
@@ -107,17 +137,27 @@ describe("URL query", () => {
   it("falls back to the default on invalid input", () => {
     const base = defaultFilter(today);
     expect(parseReportPath("/relatorios?aba=nada&periodo=ontem", today)).toEqual({ tab: "gastos", filter: base });
-    expect(parseReportPath("/relatorios?periodo=personalizado&de=2026-05-01&ate=2026-04-01", today).filter).toEqual({ ...base, period: base.period });
+    expect(parseReportPath("/relatorios?periodo=personalizado&de=2026-05-01&ate=2026-04-01", today).filter).toEqual({
+      ...base,
+      period: base.period,
+    });
     expect(parseReportPath("/relatorios?periodo=personalizado&de=abc&ate=2026-04-01", today).filter).toEqual(base);
     expect(parseReportPath("/relatorios?periodo=personalizado", today).filter).toEqual(base);
-    expect(parseReportPath("/relatorios?tags=a,1,-2,0,3,1,,1.5&contas=x", today).filter).toMatchObject({ tagIds: [1, 3], accountIds: [] });
+    expect(parseReportPath("/relatorios?tags=a,1,-2,0,3,1,,1.5&contas=x", today).filter).toMatchObject({
+      tagIds: [1, 3],
+      accountIds: [],
+    });
     expect(parseReportPath("/relatorios?sem-tags=2", today).filter.includeUntagged).toBe(false);
     expect(parseReportPath("/relatorios", today)).toEqual({ tab: "gastos", filter: base });
     expect(parseReportPath("", today)).toEqual({ tab: "gastos", filter: base });
   });
 
   it("a bare range counts as a custom period", () => {
-    expect(parseReportPath("/relatorios?de=2026-03-01&ate=2026-03-31", today).filter).toMatchObject({ period: "personalizado", from: "2026-03-01", to: "2026-03-31" });
+    expect(parseReportPath("/relatorios?de=2026-03-01&ate=2026-03-31", today).filter).toMatchObject({
+      period: "personalizado",
+      from: "2026-03-01",
+      to: "2026-03-31",
+    });
   });
 });
 
@@ -134,8 +174,20 @@ describe("isFiltered and toServiceFilter", () => {
 
   it("maps to the service filter and drops tags on tabs that ignore them", () => {
     const filter = { ...defaultFilter(today), tagIds: [2, 5], accountIds: [8], includeUntagged: true };
-    expect(toServiceFilter(filter)).toEqual({ from: "2025-11-01", to: "2026-10-31", tagIds: [2, 5], accountIds: [8], includeUntagged: true });
-    expect(toServiceFilter(filter, { tags: false })).toEqual({ from: "2025-11-01", to: "2026-10-31", tagIds: [], accountIds: [8], includeUntagged: false });
+    expect(toServiceFilter(filter)).toEqual({
+      from: "2025-11-01",
+      to: "2026-10-31",
+      tagIds: [2, 5],
+      accountIds: [8],
+      includeUntagged: true,
+    });
+    expect(toServiceFilter(filter, { tags: false })).toEqual({
+      from: "2025-11-01",
+      to: "2026-10-31",
+      tagIds: [],
+      accountIds: [8],
+      includeUntagged: false,
+    });
     expect(tabUsesTags("gastos")).toBe(true);
     expect(tabUsesTags("patrimonio")).toBe(false);
   });

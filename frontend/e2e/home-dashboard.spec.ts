@@ -6,12 +6,18 @@ import { goTo, openLedger, spend } from "./helpers";
 const dialog = (page: Page) => page.getByRole("dialog");
 const card = (page: Page, name: string) => page.getByTestId(`home-card-${name}`);
 const cardOrder = (page: Page) =>
-  page.getByTestId("home-dashboard").locator('[data-testid^="home-card-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.replace("home-card-", "")));
+  page
+    .getByTestId("home-dashboard")
+    .locator('[data-testid^="home-card-"]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.replace("home-card-", "")));
 
 async function createBudget(page: Page, tag: string, digits: string) {
   await goTo(page, "Orçamentos");
   await page.getByRole("button", { name: "Novo limite" }).first().click();
-  await dialog(page).getByRole("button", { name: /Escolher a tag|Tag/ }).first().click();
+  await dialog(page)
+    .getByRole("button", { name: /Escolher a tag|Tag/ })
+    .first()
+    .click();
   await page.getByRole("option", { name: tag }).first().click();
   await dialog(page).getByLabel("Limite do mês").fill(digits);
   await dialog(page).getByRole("button", { name: "Criar limite" }).click();
@@ -64,14 +70,21 @@ async function seed(page: Page) {
   await goTo(page, "Início");
 }
 
-test("the dashboard fits the window at the common widths (the app's minimum is 960px), in light and dark", async ({ page }) => {
+test("the dashboard fits the window at the common widths (the app's minimum is 960px), in light and dark", async ({
+  page,
+}) => {
   await seed(page);
   // The minimum window in light and a large one in dark bracket the sizes and themes in between.
-  for (const [scheme, width] of [["light", 960], ["dark", 1440]] as const) {
+  for (const [scheme, width] of [
+    ["light", 960],
+    ["dark", 1440],
+  ] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width, height: 900 });
     await expect(page.getByTestId("home-card-cashflow")).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
     expect(overflow, `${scheme} at ${width}px`).toBeLessThanOrEqual(0);
     for (const name of ["spending", "networth", "upcoming", "cashflow"]) {
       const box = await card(page, name).boundingBox();
@@ -94,24 +107,35 @@ test("budget, spending, next bills and the cash warning follow the data", async 
   await expect(rows.first()).toContainText("R$ 20,00 acima");
   await expect(rows.nth(1)).toHaveAttribute("data-state", "within");
   await expect(rows.nth(1)).toContainText("de R$ 100,00");
-  await expect(spending.getByRole("link", { name: "Ver gastos" })).toHaveAttribute("href", /#\/relatorios\?.*periodo=este-mes/);
+  await expect(spending.getByRole("link", { name: "Ver gastos" })).toHaveAttribute(
+    "href",
+    /#\/relatorios\?.*periodo=este-mes/,
+  );
 
   await expect(card(page, "networth")).toBeVisible();
-  await expect(card(page, "networth").getByRole("link", { name: "Ver patrimônio" })).toHaveAttribute("href", /aba=patrimonio/);
+  await expect(card(page, "networth").getByRole("link", { name: "Ver patrimônio" })).toHaveAttribute(
+    "href",
+    /aba=patrimonio/,
+  );
 
   const upcoming = card(page, "upcoming");
   await expect(upcoming.getByTestId("home-upcoming-row").first()).toContainText("Aluguel");
   await expect(upcoming.getByTestId("home-upcoming-row").first()).toContainText("5.000,00");
 
   await expect(card(page, "cashflow").getByTestId("home-cash-warning")).toContainText("fica abaixo de zero");
-  await expect(card(page, "cashflow").getByRole("link", { name: "Ver a projeção de caixa" })).toHaveAttribute("href", /aba=caixa/);
+  await expect(card(page, "cashflow").getByRole("link", { name: "Ver a projeção de caixa" })).toHaveAttribute(
+    "href",
+    /aba=caixa/,
+  );
 
   await spend(page, "4000", "Feira 2", "Mercado"); // 90,00 total: near
   await expect(spending.getByTestId("home-spending-summary")).toContainText("1 perto");
   await expect(rows.nth(1)).toHaveAttribute("data-state", "near");
 });
 
-test("Personalizar hides a tree without a budget from the spending card and keeps it after a reload", async ({ page }) => {
+test("Personalizar hides a tree without a budget from the spending card and keeps it after a reload", async ({
+  page,
+}) => {
   await openLedger(page, {
     accounts: ACCOUNTS,
     tags: [{ name: "Mercado" }, { name: "Quem" }],
@@ -144,7 +168,9 @@ test("Personalizar hides a tree without a budget from the spending card and keep
   await expect(page.getByRole("switch", { name: "Mostrar Quem" })).not.toBeChecked();
 });
 
-test("Personalizar toggles and reorders the cards, with the keyboard, and keeps the choice after a reload", async ({ page }) => {
+test("Personalizar toggles and reorders the cards, with the keyboard, and keeps the choice after a reload", async ({
+  page,
+}) => {
   await open(page);
   await goTo(page, "Início");
   await expect.poll(() => cardOrder(page)).toEqual(["spending", "networth", "upcoming"]);

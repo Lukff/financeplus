@@ -21,7 +21,20 @@
     caption?: Snippet;
   }
 
-  let { label, value, size = "kpi", tone, as = "div", valueTestid, labelTestid, labelExtra, children, caption, class: className, ...rest }: Props = $props();
+  let {
+    label,
+    value,
+    size = "kpi",
+    tone,
+    as = "div",
+    valueTestid,
+    labelTestid,
+    labelExtra,
+    children,
+    caption,
+    class: className,
+    ...rest
+  }: Props = $props();
 
   const amountSize = $derived(size === "kpi" ? undefined : size);
 </script>

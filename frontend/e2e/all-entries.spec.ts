@@ -13,7 +13,14 @@ const seed = {
     { amount: 8500, description: "Restaurante", account: "Visa", tags: ["Alimentação"], date: "2026-11-03" },
     { amount: 4800, description: "Cinema", account: "Visa", tags: ["Lazer"], date: "2026-11-04" },
     { amount: 2000, description: "Padaria em outubro", account: "Nubank", tags: ["Alimentação"], date: "2026-10-20" },
-    { kind: "transfer" as const, amount: 10000, description: "Guardar", account: "Nubank", to: "Poupança", date: "2026-11-05" },
+    {
+      kind: "transfer" as const,
+      amount: 10000,
+      description: "Guardar",
+      account: "Nubank",
+      to: "Poupança",
+      date: "2026-11-05",
+    },
   ],
 };
 
@@ -41,6 +48,9 @@ test("a report link lists the tag's spending of every account in its period", as
   await expect(rows.filter({ hasText: "Restaurante" })).toContainText("Visa");
   await expect(page.getByTestId("entries-sum")).toContainText("465,00");
   await expect(page.getByTestId("entries-filters")).toContainText("Alimentação");
-  await page.getByTestId("entries-filters").getByRole("button", { name: /Limpar filtros/ }).click();
+  await page
+    .getByTestId("entries-filters")
+    .getByRole("button", { name: /Limpar filtros/ })
+    .click();
   await expect(rows).toHaveCount(7);
 });

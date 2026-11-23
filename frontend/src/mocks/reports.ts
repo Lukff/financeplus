@@ -41,9 +41,11 @@ export function createReportBackend(deps: Deps) {
   /** Kind check runs before filter validation. */
   function check(f: ReportFilter, kind: string) {
     if (kind !== "expense" && kind !== "income") fail("report_kind_unknown", { kind });
-    if (!validDate(f.from) || !validDate(f.to) || f.from > f.to) fail("report_range_invalid", { from: f.from, to: f.to });
+    if (!validDate(f.from) || !validDate(f.to) || f.from > f.to)
+      fail("report_range_invalid", { from: f.from, to: f.to });
     const tags = deps.tags();
-    for (const id of f.tagIds ?? []) if (!tags.some((t) => t.id === id)) fail("report_filter_unknown_tag", { tag_id: id });
+    for (const id of f.tagIds ?? [])
+      if (!tags.some((t) => t.id === id)) fail("report_filter_unknown_tag", { tag_id: id });
     const accounts = deps.accounts();
     for (const id of f.accountIds ?? []) {
       const type = accounts.find((a) => a.id === id)?.type;
@@ -55,7 +57,7 @@ export function createReportBackend(deps: Deps) {
   function subtree(id: number): Set<number> {
     const out = new Set([id]);
     // tags may come in any order: repeat until nothing new joins
-    for (let grown = true; grown; ) {
+    for (let grown = true; grown;) {
       grown = false;
       for (const t of deps.tags()) if (out.has(t.parentId) && !out.has(t.id)) (out.add(t.id), (grown = true));
     }
@@ -67,7 +69,7 @@ export function createReportBackend(deps: Deps) {
   function accountSubtree(ids: readonly number[]): Set<number> {
     const list = deps.accounts();
     const out = new Set(ids);
-    for (let grown = true; grown; ) {
+    for (let grown = true; grown;) {
       grown = false;
       for (const a of list) if (out.has(a.parentId) && !out.has(a.id)) (out.add(a.id), (grown = true));
     }
@@ -107,7 +109,7 @@ export function createReportBackend(deps: Deps) {
     const endM = Number(to.slice(5, 7));
     while (y < endY || (y === endY && m <= endM)) {
       out.push(`${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}`);
-      if (++m > 12) (m = 1, y++);
+      if (++m > 12) ((m = 1), y++);
     }
     return out;
   }
@@ -123,7 +125,11 @@ export function createReportBackend(deps: Deps) {
         row.count++;
         byMonth.set(date.slice(0, 7), row);
       }
-      const months = monthsBetween(f.from, f.to).map((month) => ({ month, amount: byMonth.get(month)?.amount ?? 0, count: byMonth.get(month)?.count ?? 0 }));
+      const months = monthsBetween(f.from, f.to).map((month) => ({
+        month,
+        amount: byMonth.get(month)?.amount ?? 0,
+        count: byMonth.get(month)?.count ?? 0,
+      }));
       return ok({
         months,
         total: months.reduce((sum, r) => sum + r.amount, 0),
@@ -134,7 +140,8 @@ export function createReportBackend(deps: Deps) {
     SpendingByTag: (f: ReportFilter, kind: string, parentId: number) => {
       check(f, kind);
       const tags = deps.tags();
-      if (parentId !== 0 && !tags.some((t) => t.id === parentId)) fail("report_filter_unknown_tag", { tag_id: parentId });
+      if (parentId !== 0 && !tags.some((t) => t.id === parentId))
+        fail("report_filter_unknown_tag", { tag_id: parentId });
       const sign = signOf(kind);
       const splits = scoped(f, kind);
       // The splits carrying exactly this tag (one entry per split and tag).
@@ -161,8 +168,18 @@ export function createReportBackend(deps: Deps) {
       const rows = children(parentId)
         .map((t) => ({ t, ...rolled(t.id) }))
         .filter((r) => r.count > 0)
-        .map((r) => ({ tagId: r.t.id, name: r.t.name, hidden: r.t.hidden, hasChildren: children(r.t.id).length > 0, amount: r.amount, count: r.count }))
-        .sort((a, b) => b.amount - a.amount || a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.tagId - b.tagId);
+        .map((r) => ({
+          tagId: r.t.id,
+          name: r.t.name,
+          hidden: r.t.hidden,
+          hasChildren: children(r.t.id).length > 0,
+          amount: r.amount,
+          count: r.count,
+        }))
+        .sort(
+          (a, b) =>
+            b.amount - a.amount || a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.tagId - b.tagId,
+        );
 
       if (parentId === 0) {
         const untagged = splits.filter((x) => x.split.tagIds.length === 0);
@@ -170,7 +187,11 @@ export function createReportBackend(deps: Deps) {
           parentId,
           rows,
           direct: zeroRow,
-          untagged: { ...zeroRow, amount: untagged.reduce((s, x) => s + sign * x.split.raw, 0), count: untagged.length },
+          untagged: {
+            ...zeroRow,
+            amount: untagged.reduce((s, x) => s + sign * x.split.raw, 0),
+            count: untagged.length,
+          },
           total: splits.reduce((s, x) => s + sign * x.split.raw, 0),
           count: splits.length,
         });
@@ -181,7 +202,14 @@ export function createReportBackend(deps: Deps) {
       return ok({
         parentId,
         rows,
-        direct: { tagId: p.id, name: p.name, hidden: p.hidden, hasChildren: children(p.id).length > 0, amount: d.amount, count: d.count },
+        direct: {
+          tagId: p.id,
+          name: p.name,
+          hidden: p.hidden,
+          hasChildren: children(p.id).length > 0,
+          amount: d.amount,
+          count: d.count,
+        },
         untagged: zeroRow,
         total: total.amount,
         count: total.count,
@@ -194,7 +222,9 @@ export function createReportBackend(deps: Deps) {
       const open = !f.from;
       check({ ...f, from: open ? f.to : f.from, tagIds: [] }, "expense");
       const now = new Date();
-      const today = deps.today?.() ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const today =
+        deps.today?.() ??
+        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
       const end = f.to < today ? f.to : today;
       if (!open && f.from > end) return ok({ points: [] });
       const accounts = deps.accounts();
@@ -235,7 +265,8 @@ export function createReportBackend(deps: Deps) {
     SpendingByTagMonthly: (f: ReportFilter, kind: string, parentId: number) => {
       check(f, kind);
       const tags = deps.tags();
-      if (parentId !== 0 && !tags.some((t) => t.id === parentId)) fail("report_filter_unknown_tag", { tag_id: parentId });
+      if (parentId !== 0 && !tags.some((t) => t.id === parentId))
+        fail("report_filter_unknown_tag", { tag_id: parentId });
       const sign = signOf(kind);
       const months = monthsBetween(f.from, f.to);
       const pos = new Map(months.map((m, i) => [m, i]));
@@ -283,7 +314,9 @@ export function createReportBackend(deps: Deps) {
       const list = children(parentId)
         .map((t) => series(t.id, rolled(t.id)))
         .filter((s) => s.count > 0)
-        .sort((a, b) => b.total - a.total || a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.tagId - b.tagId);
+        .sort(
+          (a, b) => b.total - a.total || a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.tagId - b.tagId,
+        );
       if (parentId === 0) {
         const totals = months.map(() => 0);
         for (const { date, split } of splits) totals[pos.get(date.slice(0, 7))!] += sign * split.raw;
@@ -373,7 +406,8 @@ export function createReportBackend(deps: Deps) {
 
     TagOverlap: (f: ReportFilter, kind: string, tagA: number, tagB: number) => {
       check(f, kind);
-      for (const id of [tagA, tagB]) if (!deps.tags().some((t) => t.id === id)) fail("report_filter_unknown_tag", { tag_id: id });
+      for (const id of [tagA, tagB])
+        if (!deps.tags().some((t) => t.id === id)) fail("report_filter_unknown_tag", { tag_id: id });
       const sign = signOf(kind);
       const a = subtree(tagA);
       const b = subtree(tagB);
@@ -382,9 +416,9 @@ export function createReportBackend(deps: Deps) {
         const inA = split.tagIds.some((id) => a.has(id));
         const inB = split.tagIds.some((id) => b.has(id));
         const amount = sign * split.raw;
-        if (inA) (out.a += amount, out.aCount++);
-        if (inB) (out.b += amount, out.bCount++);
-        if (inA && inB) (out.both += amount, out.bothCount++);
+        if (inA) ((out.a += amount), out.aCount++);
+        if (inB) ((out.b += amount), out.bCount++);
+        if (inA && inB) ((out.both += amount), out.bothCount++);
       }
       return ok(out);
     },

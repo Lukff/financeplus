@@ -11,7 +11,6 @@
   import { todayISO } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { homeSpendingTrees } from "$lib/homeSpendingTrees.svelte";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { barItems, type Labels, type TagBreakdownData } from "$lib/reportSpending";
   import { hiddenRoots, homeSpending, limitsByTag } from "$lib/spendLimits";
   import { attentionCounts, spendStatus } from "$lib/spendRow";
@@ -74,18 +73,38 @@
   linkLabel={m.home_dash_spending_link()}
 >
   {#if empty}
-    <EmptyState icon={ChartColumn} tone="neutral" title={m.home_dash_spending_empty_title()} text={m.home_dash_spending_empty_text()} />
+    <EmptyState
+      icon={ChartColumn}
+      tone="neutral"
+      title={m.home_dash_spending_empty_title()}
+      text={m.home_dash_spending_empty_text()}
+    />
   {:else}
     <span class="fp-card-label">{m.home_dash_spending_month({ month: formatMonthLong(`${month}-01`) })}</span>
     <p class="summary" data-testid="home-spending-summary">
       <Amount value={total} class="total" aria-label={m.home_dash_spending_total()} />
-      {#if counts.over}<span class="over">{counts.over === 1 ? m.home_dash_spending_over_one() : m.home_dash_spending_over_many({ count: String(counts.over) })}</span>{/if}
-      {#if counts.near}<span class="near">{counts.over ? "· " : ""}{m.home_dash_spending_near({ count: String(counts.near) })}</span>{/if}
+      {#if counts.over}<span class="over"
+          >{counts.over === 1
+            ? m.home_dash_spending_over_one()
+            : m.home_dash_spending_over_many({ count: String(counts.over) })}</span
+        >{/if}
+      {#if counts.near}<span class="near"
+          >{counts.over ? "· " : ""}{m.home_dash_spending_near({ count: String(counts.near) })}</span
+        >{/if}
     </p>
     {#if rows.limited.length}
       <ul class="rows" aria-label={m.home_dash_spending_limited()}>
         {#each rows.limited as r (r.key)}
-          <li><SpendRow label={r.label} value={r.value} limit={r.limit} {largest} color={r.color} testid="home-spend-row" /></li>
+          <li>
+            <SpendRow
+              label={r.label}
+              value={r.value}
+              limit={r.limit}
+              {largest}
+              color={r.color}
+              testid="home-spend-row"
+            />
+          </li>
         {/each}
       </ul>
     {/if}

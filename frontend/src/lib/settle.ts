@@ -2,7 +2,12 @@
  * Calls `fire` once a burst of `bump` calls settles: `settleMs` after the last one, but never more
  * than `maxWaitMs` after the first, so a steady stream cannot defer it for ever.
  */
-export function settler(fire: () => void, settleMs: number, maxWaitMs: number, now: () => number = Date.now): () => void {
+export function settler(
+  fire: () => void,
+  settleMs: number,
+  maxWaitMs: number,
+  now: () => number = Date.now,
+): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let firstAt = 0;
   const run = () => {

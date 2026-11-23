@@ -6,7 +6,6 @@
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { planDialog } from "$lib/planDialog.svelte";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import { registerPath } from "$lib/register";
   import { router } from "$lib/router.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -90,14 +89,20 @@
   }
 </script>
 
-<Dialog bind:open={planDialog.open} xwide title={plan ? m.inst_plan_title({ name: plan.description }) : m.inst_details_title()}>
+<Dialog
+  bind:open={planDialog.open}
+  xwide
+  title={plan ? m.inst_plan_title({ name: plan.description }) : m.inst_details_title()}
+>
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
   {#if plan}
     <div class="summary" data-testid="plan-summary">
       <span>{m.inst_plan_summary({ count: String(plan.count), total: formatBRL(plan.total) })}</span>
       <span data-testid="plan-paid">{m.inst_paid({ amount: formatBRL(plan.paid) })}</span>
       <span data-testid="plan-left">{m.inst_left({ amount: formatBRL(plan.left) })}</span>
-      {#if plan.discountTotal > 0}<span data-testid="plan-discount">{m.inst_discount_total({ amount: formatBRL(plan.discountTotal) })}</span>{/if}
+      {#if plan.discountTotal > 0}<span data-testid="plan-discount"
+          >{m.inst_discount_total({ amount: formatBRL(plan.discountTotal) })}</span
+        >{/if}
     </div>
     {#if plan.ended}<p class="fp-hint">{m.inst_ended()}</p>{/if}
 
@@ -120,9 +125,18 @@
             <td>{it.month ? monthLabel(it.month) : ""}</td>
             <td class="fp-num"><Amount value={it.amount} /></td>
             <td>
-              {#if it.forecast}<Badge tone="forecast">{m.inst_state_forecast()}</Badge>{:else}<Badge>{m.inst_state_posted()}</Badge>{/if}
+              {#if it.forecast}<Badge tone="forecast">{m.inst_state_forecast()}</Badge>{:else}<Badge
+                  >{m.inst_state_posted()}</Badge
+                >{/if}
             </td>
-            <td class="act"><Button variant="ghost" size="sm" onclick={() => askDetach(it)} aria-label={m.inst_detach_aria({ no: String(it.no) })}>{m.inst_detach()}</Button></td>
+            <td class="act"
+              ><Button
+                variant="ghost"
+                size="sm"
+                onclick={() => askDetach(it)}
+                aria-label={m.inst_detach_aria({ no: String(it.no) })}>{m.inst_detach()}</Button
+              ></td
+            >
           </tr>
         {/each}
       </tbody>
@@ -137,7 +151,9 @@
               <td class="fp-tnum">{formatDate(it.date)}</td>
               <td>{it.description}</td>
               <td class="fp-num"><Amount value={it.amount} /></td>
-              <td class="act"><Button variant="ghost" size="sm" onclick={() => askDetach(it)}>{m.inst_detach()}</Button></td>
+              <td class="act"
+                ><Button variant="ghost" size="sm" onclick={() => askDetach(it)}>{m.inst_detach()}</Button></td
+              >
             </tr>
           {/each}
         </tbody>
@@ -150,11 +166,17 @@
         label={m.inst_more_aria({ name: plan.description })}
         items={[
           { label: m.inst_resize(), icon: Ruler, onselect: () => (resizeOpen = true) },
-          ...(canChangeFuture ? [{ label: m.inst_cancel(), icon: Ban, tone: "negative" as const, onselect: () => (cancelOpen = true) }] : []),
+          ...(canChangeFuture
+            ? [{ label: m.inst_cancel(), icon: Ban, tone: "negative" as const, onselect: () => (cancelOpen = true) }]
+            : []),
         ]}
       />
-      <Button variant="secondary" disabled={!canChangeFuture} onclick={() => (editOpen = true)}>{m.inst_edit_next()}</Button>
-      <Button variant="primary" disabled={!canChangeFuture} onclick={() => (anticipateOpen = true)}>{m.inst_anticipate()}</Button>
+      <Button variant="secondary" disabled={!canChangeFuture} onclick={() => (editOpen = true)}
+        >{m.inst_edit_next()}</Button
+      >
+      <Button variant="primary" disabled={!canChangeFuture} onclick={() => (anticipateOpen = true)}
+        >{m.inst_anticipate()}</Button
+      >
     </div>
   {/if}
 </Dialog>

@@ -104,7 +104,6 @@
 
   let { preferredAccountId = 0 }: Props = $props();
 
-
   let sources = $state.raw<ImportSource[]>([]);
   let sourcesOpen = $state(false);
   const formats = $derived(extensionsLabel(acceptedExtensions(sources)));
@@ -148,7 +147,6 @@
   let filter = $state<StatusFilter>("all");
   let selection = $state.raw<SelectionState>(emptySelection);
   let committing = $state(false);
-  let pickingDialog = $state(false);
 
   $effect(() => {
     accountState.refresh().catch(logFailure);
@@ -198,14 +196,11 @@
   }
 
   async function chooseWithDialog() {
-    pickingDialog = true;
     try {
       const picked = await FileService.PickStatement(m.imp_dialog_title(), m.imp_dialog_filter({ formats }), pattern);
       if (picked.chosen) await load(picked.name, picked.data ?? "");
     } catch (error) {
       readError = { file: "", message: errorMessage(error) };
-    } finally {
-      pickingDialog = false;
     }
   }
 
@@ -261,11 +256,18 @@
     ...targets.matching.map((a) => ({ value: a.id, label: displayName(a) })),
     ...targets.other.map((a) => ({ value: a.id, label: displayName(a), group: m.imp_account_other_group() })),
   ]);
-  const suggested = $derived(!!file && file.info.suggestedAccountId > 0 && file.info.suggestedAccountId === Number(accountId));
+  const suggested = $derived(
+    !!file && file.info.suggestedAccountId > 0 && file.info.suggestedAccountId === Number(accountId),
+  );
   const noAccount = $derived(accountState.loaded && targets.matching.length === 0 && targets.other.length === 0);
 
   function request(): { data: string; fileName: string; accountId: number; confirmKind: boolean } {
-    return { data: file!.data, fileName: file!.name, accountId: Number(accountId), confirmKind: mismatch && confirmKind };
+    return {
+      data: file!.data,
+      fileName: file!.name,
+      accountId: Number(accountId),
+      confirmKind: mismatch && confirmKind,
+    };
   }
 
   async function startReview() {
@@ -312,7 +314,9 @@
   function forecastLabel(c: ImportForecastCandidate): string {
     const amount = c.amount === null ? m.imp_forecast_unknown_amount() : (c.estimated ? "~" : "") + formatBRL(c.amount);
     const base = m.imp_forecast_label({ name: forecastName(c), date: formatDate(c.date), amount });
-    return c.installmentNo > 0 ? `${base} · ${m.imp_forecast_installment({ no: String(c.installmentNo), count: String(c.installmentCount) })}` : base;
+    return c.installmentNo > 0
+      ? `${base} · ${m.imp_forecast_installment({ no: String(c.installmentNo), count: String(c.installmentCount) })}`
+      : base;
   }
 
   const newPlans = $derived(newPlansFor(lines, actions, planChoices, forecastChoices, counterparts).length);
@@ -401,7 +405,8 @@
     })),
   ]);
 
-  const counterpartLabel = (line: ImportPlanLine) => (counterpartDirection(line.amount) === "from" ? m.entry_from_income() : m.entry_to());
+  const counterpartLabel = (line: ImportPlanLine) =>
+    counterpartDirection(line.amount) === "from" ? m.entry_from_income() : m.entry_to();
 
   /**
    * Makes the line a transfer with the account (0 restores an ordinary line). Existing payee and
@@ -425,7 +430,12 @@
   async function recategorize(line: ImportPlanLine, payeeId: number) {
     categorizedPayee = { ...categorizedPayee, [line.index]: payeeId };
     try {
-      const next = await ImportService.SuggestLine({ accountId: Number(accountId), description: line.description, amount: line.amount, payeeId });
+      const next = await ImportService.SuggestLine({
+        accountId: Number(accountId),
+        description: line.description,
+        amount: line.amount,
+        payeeId,
+      });
       if (categorizedPayee[line.index] !== payeeId) return; // the payee changed again meanwhile
       const untouched = sameSet(tagChoices[line.index] ?? [], proposedTags(catOf(line)));
       categories = { ...categories, [line.index]: next };
@@ -531,7 +541,12 @@
     try {
       const answers = await ImportService.SuggestLines({
         accountId: Number(accountId),
-        lines: targets.map(({ line, payeeId }) => ({ index: line.index, description: line.description, amount: line.amount, payeeId })),
+        lines: targets.map(({ line, payeeId }) => ({
+          index: line.index,
+          description: line.description,
+          amount: line.amount,
+          payeeId,
+        })),
       });
       if (!plan) return; // the review was left meanwhile
       const result = applyReevaluation(reviewState(), answers ?? [], source);
@@ -540,9 +555,15 @@
       payeeChoices = result.payeeChoices;
       if (result.updated.length > 0) {
         const payees = result.payees;
-        plan = { ...plan, lines: (plan.lines ?? []).map((l) => (payees[l.index] ? { ...l, payee: payees[l.index] } : l)) };
+        plan = {
+          ...plan,
+          lines: (plan.lines ?? []).map((l) => (payees[l.index] ? { ...l, payee: payees[l.index] } : l)),
+        };
         const n = result.updated.length;
-        toasts.push({ title: n === 1 ? m.imp_rule_applied_one() : m.imp_rule_applied({ count: formatCount(n) }), tone: "success" });
+        toasts.push({
+          title: n === 1 ? m.imp_rule_applied_one() : m.imp_rule_applied({ count: formatCount(n) }),
+          tone: "success",
+        });
       }
     } catch {
       // The review keeps what it had; the rule is saved and applies from the next plan.
@@ -552,7 +573,12 @@
   const reviewState = (): ReviewState => ({ lines, actions, counterparts, tagChoices, payeeChoices, categories });
 
   function selectNew(included: boolean) {
-    actions = withIncluded(actions, lines, lines.filter((l) => l.status === "new").map((l) => l.index), included);
+    actions = withIncluded(
+      actions,
+      lines,
+      lines.filter((l) => l.status === "new").map((l) => l.index),
+      included,
+    );
   }
 
   const selectedCount = $derived(selection.ids.size);
@@ -578,7 +604,13 @@
     if (event.defaultPrevented) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     const row = target?.closest<HTMLElement>("[data-position]") ?? null;
-    if (target && target !== row && ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) && event.key !== "Escape") return;
+    if (
+      target &&
+      target !== row &&
+      ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) &&
+      event.key !== "Escape"
+    )
+      return;
     const mod = event.ctrlKey || event.metaKey;
     if (event.key === "Escape" && selectedCount > 0) {
       event.preventDefault();
@@ -599,7 +631,10 @@
       event.preventDefault();
       const next = clampIndex(position, event.key === "ArrowDown" ? 1 : -1, visible.length);
       if (event.shiftKey) {
-        const base = selection.anchor === null ? clickSelection(selection, position, visible[position], { shift: false, toggle: false }, null) : selection;
+        const base =
+          selection.anchor === null
+            ? clickSelection(selection, position, visible[position], { shift: false, toggle: false }, null)
+            : selection;
         selection = clickSelection(base, next, visible[next], { shift: true, toggle: false }, visible);
       }
       focusRow(next);
@@ -658,7 +693,8 @@
     untrack(() => (selection = emptySelection));
   });
 
-  const periodText = (from: string, to: string) => (from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "");
+  const periodText = (from: string, to: string) =>
+    from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "";
 
   usePageSlot(() => ({ help: step === "pick" ? m.imp_intro() : null }));
 </script>
@@ -667,7 +703,12 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="flow" {ondragover} {ondragleave} {ondrop}>
   {#if step === "pick"}
-    <div class={["fp-card drop", dragging && "dragging"]} role="region" aria-label={m.imp_drop_zone_label()} data-testid="dropzone">
+    <div
+      class={["fp-card drop", dragging && "dragging"]}
+      role="region"
+      aria-label={m.imp_drop_zone_label()}
+      data-testid="dropzone"
+    >
       {#if reading}
         <p class="fp-muted" role="status">{m.imp_reading()}</p>
       {:else}
@@ -697,11 +738,26 @@
     <div class={["fp-card file", dragging && "dragging"]}>
       <h2 class="fp-card-title">{m.imp_file_title()}</h2>
       <dl class="facts">
-        <div><dt class="fp-card-label">{m.imp_file_name()}</dt><dd data-testid="file-name">{file.name}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_file_source()}</dt><dd data-testid="file-source">{info.sourceName}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_file_kind()}</dt><dd>{kindLabel}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_file_period()}</dt><dd>{periodText(info.periodStart, info.periodEnd)}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_file_lines()}</dt><dd>{formatCount(info.lineCount)}</dd></div>
+        <div>
+          <dt class="fp-card-label">{m.imp_file_name()}</dt>
+          <dd data-testid="file-name">{file.name}</dd>
+        </div>
+        <div>
+          <dt class="fp-card-label">{m.imp_file_source()}</dt>
+          <dd data-testid="file-source">{info.sourceName}</dd>
+        </div>
+        <div>
+          <dt class="fp-card-label">{m.imp_file_kind()}</dt>
+          <dd>{kindLabel}</dd>
+        </div>
+        <div>
+          <dt class="fp-card-label">{m.imp_file_period()}</dt>
+          <dd>{periodText(info.periodStart, info.periodEnd)}</dd>
+        </div>
+        <div>
+          <dt class="fp-card-label">{m.imp_file_lines()}</dt>
+          <dd>{formatCount(info.lineCount)}</dd>
+        </div>
       </dl>
     </div>
 
@@ -713,7 +769,12 @@
           actions={[{ label: m.imp_create_account(), variant: "primary", onclick: () => router.go("/contas") }]}
         />
       {:else}
-        <Select label={m.imp_account_label()} options={accountOptions} bind:value={accountId} hint={suggested ? m.imp_account_suggested() : m.imp_account_hint()} />
+        <Select
+          label={m.imp_account_label()}
+          options={accountOptions}
+          bind:value={accountId}
+          hint={suggested ? m.imp_account_suggested() : m.imp_account_hint()}
+        />
         {#if mismatch}
           <div class="note note--warning" role="alert">
             <TriangleAlert class="fp-ico" aria-hidden="true" />
@@ -733,7 +794,11 @@
     {/if}
     <div class="fp-actions">
       <Button variant="ghost" onclick={reset}>{m.imp_cancel()}</Button>
-      <Button variant="primary" disabled={!Number(accountId) || (mismatch && !confirmKind) || planning} onclick={startReview}>
+      <Button
+        variant="primary"
+        disabled={!Number(accountId) || (mismatch && !confirmKind) || planning}
+        onclick={startReview}
+      >
         {planning ? m.imp_checking() : m.imp_review()}
       </Button>
     </div>
@@ -745,38 +810,64 @@
       </div>
       <span class="fp-actions">
         <Button variant="ghost" onclick={reset}>{m.imp_cancel()}</Button>
-        <Button variant="primary" disabled={nothing || committing} onclick={confirm}>{committing ? m.imp_importing() : confirmLabel}</Button>
+        <Button variant="primary" disabled={nothing || committing} onclick={confirm}
+          >{committing ? m.imp_importing() : confirmLabel}</Button
+        >
       </span>
     </div>
 
     <div class="fp-card summary" aria-label={m.imp_review_title()}>
       <dl class="facts">
-        <div><dt class="fp-card-label">{m.imp_sum_create()}</dt><dd data-testid="sum-create">{formatCount(summary.create)}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_sum_in()}</dt><dd class="fp-amount fp-amount--income" data-testid="sum-in">{formatBRL(summary.inflow, { sign: true })}</dd></div>
-        <div><dt class="fp-card-label">{m.imp_sum_out()}</dt><dd><Amount value={summary.outflow} data-testid="sum-out" /></dd></div>
-        <div><dt class="fp-card-label">{m.imp_sum_period()}</dt><dd>{periodText(plan.periodStart, plan.periodEnd)}</dd></div>
+        <div>
+          <dt class="fp-card-label">{m.imp_sum_create()}</dt>
+          <dd data-testid="sum-create">{formatCount(summary.create)}</dd>
+        </div>
+        <div>
+          <dt class="fp-card-label">{m.imp_sum_in()}</dt>
+          <dd class="fp-amount fp-amount--income" data-testid="sum-in">{formatBRL(summary.inflow, { sign: true })}</dd>
+        </div>
+        <div>
+          <dt class="fp-card-label">{m.imp_sum_out()}</dt>
+          <dd><Amount value={summary.outflow} data-testid="sum-out" /></dd>
+        </div>
+        <div>
+          <dt class="fp-card-label">{m.imp_sum_period()}</dt>
+          <dd>{periodText(plan.periodStart, plan.periodEnd)}</dd>
+        </div>
       </dl>
       {#if summary.transfer > 0}
         <p class="fp-muted line" data-testid="sum-transfer">
-          {summary.transfer === 1 ? m.imp_sum_transfer_one() : m.imp_sum_transfer({ count: formatCount(summary.transfer) })}
+          {summary.transfer === 1
+            ? m.imp_sum_transfer_one()
+            : m.imp_sum_transfer({ count: formatCount(summary.transfer) })}
         </p>
       {/if}
       {#if replacing > 0}
-        <p class="fp-muted line" data-testid="sum-forecast">{replacing === 1 ? m.imp_sum_forecast_one() : m.imp_sum_forecast({ count: String(replacing) })}</p>
+        <p class="fp-muted line" data-testid="sum-forecast">
+          {replacing === 1 ? m.imp_sum_forecast_one() : m.imp_sum_forecast({ count: String(replacing) })}
+        </p>
       {/if}
       {#if newPlans > 0}
-        <p class="fp-muted line" data-testid="sum-plans">{newPlans === 1 ? m.imp_sum_plans_one() : m.imp_sum_plans({ count: String(newPlans) })}</p>
+        <p class="fp-muted line" data-testid="sum-plans">
+          {newPlans === 1 ? m.imp_sum_plans_one() : m.imp_sum_plans({ count: String(newPlans) })}
+        </p>
       {/if}
       {#if discounting > 0}
-        <p class="fp-muted line" data-testid="sum-discounts">{discounting === 1 ? m.imp_sum_discount_one() : m.imp_sum_discounts({ count: String(discounting) })}</p>
+        <p class="fp-muted line" data-testid="sum-discounts">
+          {discounting === 1 ? m.imp_sum_discount_one() : m.imp_sum_discounts({ count: String(discounting) })}
+        </p>
       {/if}
       {#if summary.link > 0}
-        <p class="fp-muted line" data-testid="sum-linked">{summary.link === 1 ? m.imp_sum_linked_one() : m.imp_sum_linked({ count: String(summary.link) })}</p>
+        <p class="fp-muted line" data-testid="sum-linked">
+          {summary.link === 1 ? m.imp_sum_linked_one() : m.imp_sum_linked({ count: String(summary.link) })}
+        </p>
       {/if}
       {#if plan.balance}
         {@const b = plan.balance}
         {#if b.difference === 0}
-          <p class="fp-muted line" data-testid="balance-check">{m.imp_balance_ok({ statement: formatBRL(b.statementBalance), date: formatDate(b.date) })}</p>
+          <p class="fp-muted line" data-testid="balance-check">
+            {m.imp_balance_ok({ statement: formatBRL(b.statementBalance), date: formatDate(b.date) })}
+          </p>
         {:else}
           <p class="fp-muted line" data-testid="balance-check">
             {m.imp_balance_diff({
@@ -796,7 +887,10 @@
             <p>{m.imp_overdue_text()}</p>
             <ul>
               {#each plan.overdueForecasts ?? [] as c (c.transactionId)}
-                <li data-testid="overdue-forecast">{forecastLabel(c)} <Badge tone="negative">{m.sched_overdue()}</Badge></li>
+                <li data-testid="overdue-forecast">
+                  {forecastLabel(c)}
+                  <Badge tone="negative">{m.sched_overdue()}</Badge>
+                </li>
               {/each}
             </ul>
           </div>
@@ -815,16 +909,32 @@
       <div class="fp-card summary invoice" data-testid="invoice-summary">
         <h2 class="fp-card-title">{m.imp_invoice_title()}</h2>
         <dl class="facts">
-          {#if inv.closingDate}<div><dt class="fp-card-label">{m.imp_invoice_closing()}</dt><dd data-testid="invoice-closing">{formatDate(inv.closingDate)}</dd></div>{/if}
-          {#if inv.dueDate}<div><dt class="fp-card-label">{m.imp_invoice_due()}</dt><dd data-testid="invoice-due">{formatDate(inv.dueDate)}</dd></div>{/if}
-          <div><dt class="fp-card-label">{m.imp_invoice_total()}</dt><dd><Amount value={inv.total} data-testid="invoice-total" /></dd></div>
-          <div><dt class="fp-card-label">{m.imp_invoice_previous()}</dt><dd><Amount value={inv.previousTotal} data-testid="invoice-previous" /></dd></div>
+          {#if inv.closingDate}<div>
+              <dt class="fp-card-label">{m.imp_invoice_closing()}</dt>
+              <dd data-testid="invoice-closing">{formatDate(inv.closingDate)}</dd>
+            </div>{/if}
+          {#if inv.dueDate}<div>
+              <dt class="fp-card-label">{m.imp_invoice_due()}</dt>
+              <dd data-testid="invoice-due">{formatDate(inv.dueDate)}</dd>
+            </div>{/if}
+          <div>
+            <dt class="fp-card-label">{m.imp_invoice_total()}</dt>
+            <dd><Amount value={inv.total} data-testid="invoice-total" /></dd>
+          </div>
+          <div>
+            <dt class="fp-card-label">{m.imp_invoice_previous()}</dt>
+            <dd><Amount value={inv.previousTotal} data-testid="invoice-previous" /></dd>
+          </div>
         </dl>
         {#if inv.cards?.length}
           <ul class="invoice-cards" aria-label={m.imp_invoice_cards()} data-testid="invoice-cards">
             {#each inv.cards as card (card.last4)}
               <li class="fp-muted">
-                {m.imp_invoice_card({ last4: card.last4 })}: {card.lineCount === 1 ? m.imp_invoice_card_lines_one() : m.imp_invoice_card_lines({ count: formatCount(card.lineCount) })}{#if card.total !== null}, {formatBRL(card.total)}{/if}
+                {m.imp_invoice_card({ last4: card.last4 })}: {card.lineCount === 1
+                  ? m.imp_invoice_card_lines_one()
+                  : m.imp_invoice_card_lines({ count: formatCount(card.lineCount) })}{#if card.total !== null}, {formatBRL(
+                    card.total,
+                  )}{/if}
               </li>
             {/each}
           </ul>
@@ -837,7 +947,9 @@
               <p>{m.imp_invoice_only_text()}</p>
               <ul class="invoice-charges">
                 {#each inv.summaryOnlyCharges as charge (charge.kind)}
-                  <li data-testid="invoice-charge-{charge.kind}">{chargeLabel(charge.kind)}: {formatBRL(charge.amount)}</li>
+                  <li data-testid="invoice-charge-{charge.kind}">
+                    {chargeLabel(charge.kind)}: {formatBRL(charge.amount)}
+                  </li>
                 {/each}
               </ul>
             </div>
@@ -849,7 +961,13 @@
     <div class="toolbar">
       <div class="fp-tabs" role="tablist" aria-label={m.imp_filter_label()}>
         {#each filters as f (f.id)}
-          <button type="button" class="fp-ftab" role="tab" aria-selected={filter === f.id} onclick={() => setFilter(f.id)}>
+          <button
+            type="button"
+            class="fp-ftab"
+            role="tab"
+            aria-selected={filter === f.id}
+            onclick={() => setFilter(f.id)}
+          >
             {f.label}<span class="fp-ftab-n">{formatCount(f.n)}</span>
           </button>
         {/each}
@@ -862,7 +980,9 @@
 
     {#if selectedCount > 0}
       <div class="fp-batchbar bar" role="region" aria-label={m.imp_batch_label()}>
-        <strong data-testid="batch-count">{selectedCount === 1 ? m.imp_selected_one() : m.imp_selected({ count: formatCount(selectedCount) })}</strong>
+        <strong data-testid="batch-count"
+          >{selectedCount === 1 ? m.imp_selected_one() : m.imp_selected({ count: formatCount(selectedCount) })}</strong
+        >
         <span class="fp-batchbar-total" data-testid="batch-total">{formatBRL(selTotal)}</span>
         <button type="button" onclick={() => includeSelected(true)}>{m.imp_batch_include()}</button>
         <button type="button" onclick={() => includeSelected(false)}>{m.imp_batch_exclude()}</button>
@@ -872,12 +992,25 @@
 
     {#if visible.length === 0}
       <div class="fp-card fp-card--center">
-        <EmptyState icon={Search} tone="neutral" title={m.imp_empty_filtered_title()} text={m.imp_empty_filtered_text()} actions={[{ label: m.imp_filter_all(), onclick: () => setFilter("all") }]} />
+        <EmptyState
+          icon={Search}
+          tone="neutral"
+          title={m.imp_empty_filtered_title()}
+          text={m.imp_empty_filtered_text()}
+          actions={[{ label: m.imp_filter_all(), onclick: () => setFilter("all") }]}
+        />
       </div>
     {:else}
       <!-- A scrollable region must be reachable by keyboard; the rows inside are the focus stops. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div class="fp-card fp-table-card list" role="region" tabindex="0" aria-label={m.imp_list_label()} bind:this={listEl} onkeydown={onlistkeydown}>
+      <div
+        class="fp-card fp-table-card list"
+        role="region"
+        tabindex="0"
+        aria-label={m.imp_list_label()}
+        bind:this={listEl}
+        onkeydown={onlistkeydown}
+      >
         <div class="fp-table" role="table" aria-rowcount={visible.length + 1}>
           <div class="fp-tr fp-tr--head head" role="row">
             <span role="columnheader"><span class="fp-sr">{m.imp_col_include()}</span></span>
@@ -913,7 +1046,9 @@
               </span>
               <span role="cell" class="fp-tnum">{formatDate(line.date)}</span>
               <span role="cell" class="desc">
-                <span class={["dtext", !isIncluded(action) && "fp-muted"]} title={line.description}>{line.description}</span>
+                <span class={["dtext", !isIncluded(action) && "fp-muted"]} title={line.description}
+                  >{line.description}</span
+                >
                 {#if action === "create" && (isTransfer(counterparts, line.index) || editingCounterpart === line.index)}
                   <span class="counterpart" data-testid="counterpart">
                     {#if editingCounterpart === line.index}
@@ -921,13 +1056,19 @@
                         <Select
                           label={counterpartLabel(line)}
                           options={counterpartOptions}
-                          bind:value={() => counterparts[line.index] ?? 0, (value) => setCounterpart(line, Number(value))}
+                          bind:value={
+                            () => counterparts[line.index] ?? 0, (value) => setCounterpart(line, Number(value))
+                          }
                         />
                       </span>
-                      <Button variant="quiet" size="sm" onclick={() => (editingCounterpart = null)}>{m.imp_counterpart_cancel()}</Button>
+                      <Button variant="quiet" size="sm" onclick={() => (editingCounterpart = null)}
+                        >{m.imp_counterpart_cancel()}</Button
+                      >
                     {:else}
                       <span class="fp-muted">{counterpartLabel(line)}:</span>
-                      <strong class="pname" data-testid="counterpart-name">{accountName(counterparts[line.index])}</strong>
+                      <strong class="pname" data-testid="counterpart-name"
+                        >{accountName(counterparts[line.index])}</strong
+                      >
                       <Badge tone="info">{m.imp_counterpart_badge()}</Badge>
                       <Button
                         variant="quiet"
@@ -947,20 +1088,36 @@
                       </Button>
                     {/if}
                   </span>
-                  {#if isTransfer(counterparts, line.index)}<span class="fp-muted hint">{m.imp_counterpart_hint()}</span>{/if}
+                  {#if isTransfer(counterparts, line.index)}<span class="fp-muted hint">{m.imp_counterpart_hint()}</span
+                    >{/if}
                 {:else if action === "create"}
                   {#if line.forecast}
                     {@const f = line.forecast}
-                    <span class="forecast" role="group" aria-label={m.imp_forecast_group()} data-testid="forecast-offer">
+                    <span
+                      class="forecast"
+                      role="group"
+                      aria-label={m.imp_forecast_group()}
+                      data-testid="forecast-offer"
+                    >
                       <span class="fp-muted">{m.imp_forecast_looks_like()}</span>
                       {#each [f.best, ...(f.alternatives ?? [])] as c (c.transactionId)}
                         <label class="fp-check">
-                          <input type="radio" name="forecast-{line.index}" checked={forecastChoices[line.index] === c.transactionId} onchange={() => chooseForecast(line.index, c.transactionId)} />
+                          <input
+                            type="radio"
+                            name="forecast-{line.index}"
+                            checked={forecastChoices[line.index] === c.transactionId}
+                            onchange={() => chooseForecast(line.index, c.transactionId)}
+                          />
                           {m.imp_forecast_use()}: {forecastLabel(c)}
                         </label>
                       {/each}
                       <label class="fp-check">
-                        <input type="radio" name="forecast-{line.index}" checked={!forecastChoices[line.index]} onchange={() => chooseForecast(line.index, 0)} />
+                        <input
+                          type="radio"
+                          name="forecast-{line.index}"
+                          checked={!forecastChoices[line.index]}
+                          onchange={() => chooseForecast(line.index, 0)}
+                        />
                         {m.imp_forecast_create_new()}
                       </label>
                       {#if f.anticipated}<Badge tone="info">{m.imp_forecast_anticipated()}</Badge>{/if}
@@ -970,21 +1127,40 @@
                   {#if line.installmentOffer && !forecastChoices[line.index]}
                     {@const o = line.installmentOffer}
                     <label class="fp-check forecast" data-testid="plan-offer">
-                      <input type="checkbox" checked={!!planChoices[line.index]} onchange={(e) => choosePlan(line.index, e.currentTarget.checked)} />
+                      <input
+                        type="checkbox"
+                        checked={!!planChoices[line.index]}
+                        onchange={(e) => choosePlan(line.index, e.currentTarget.checked)}
+                      />
                       {m.imp_plan_create({ no: String(o.no), count: String(o.count) })}
                     </label>
                   {/if}
                   {#if line.discount}
-                    <span class="forecast" role="group" aria-label={m.imp_discount_group()} data-testid="discount-offer">
+                    <span
+                      class="forecast"
+                      role="group"
+                      aria-label={m.imp_discount_group()}
+                      data-testid="discount-offer"
+                    >
                       <span class="fp-muted">{m.imp_discount_looks_like()}</span>
                       {#each line.discount.plans ?? [] as p (p.planId)}
                         <label class="fp-check">
-                          <input type="radio" name="discount-{line.index}" checked={discountChoices[line.index] === p.planId} onchange={() => chooseDiscount(line.index, p.planId)} />
+                          <input
+                            type="radio"
+                            name="discount-{line.index}"
+                            checked={discountChoices[line.index] === p.planId}
+                            onchange={() => chooseDiscount(line.index, p.planId)}
+                          />
                           {m.imp_discount_use({ name: p.description, count: String(p.count) })}
                         </label>
                       {/each}
                       <label class="fp-check">
-                        <input type="radio" name="discount-{line.index}" checked={!discountChoices[line.index]} onchange={() => chooseDiscount(line.index, 0)} />
+                        <input
+                          type="radio"
+                          name="discount-{line.index}"
+                          checked={!discountChoices[line.index]}
+                          onchange={() => chooseDiscount(line.index, 0)}
+                        />
                         {m.imp_discount_ordinary()}
                       </label>
                     </span>
@@ -1006,12 +1182,21 @@
                           onchange={(value) => setPayee(line, value)}
                         />
                       </span>
-                      <Button variant="quiet" size="sm" onclick={() => (editingPayee = null)}>{m.imp_payee_done()}</Button>
+                      <Button variant="quiet" size="sm" onclick={() => (editingPayee = null)}
+                        >{m.imp_payee_done()}</Button
+                      >
                     {:else}
                       <span class="fp-muted">{m.imp_payee_label()}:</span>
-                      <strong class="pname" data-testid="payee-name">{choice?.selection ? choice.selection.name : m.imp_payee_none()}</strong>
+                      <strong class="pname" data-testid="payee-name"
+                        >{choice?.selection ? choice.selection.name : m.imp_payee_none()}</strong
+                      >
                       {#if kind}<Badge data-kind={kind}>{payeeKindLabel(kind)}</Badge>{/if}
-                      <Button variant="quiet" size="sm" aria-label={m.imp_payee_change_aria({ description: line.description })} onclick={() => (editingPayee = line.index)}>
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        aria-label={m.imp_payee_change_aria({ description: line.description })}
+                        onclick={() => (editingPayee = line.index)}
+                      >
                         {m.imp_payee_change()}
                       </Button>
                     {/if}
@@ -1023,7 +1208,8 @@
                         type="checkbox"
                         aria-label={m.imp_payee_remember_aria({ description: line.description })}
                         checked={choice?.remember ?? false}
-                        onchange={(event) => (payeeChoices = withRemember(payeeChoices, line.index, event.currentTarget.checked))}
+                        onchange={(event) =>
+                          (payeeChoices = withRemember(payeeChoices, line.index, event.currentTarget.checked))}
                       />{m.imp_payee_remember()}
                     </label>
                   {/if}
@@ -1040,7 +1226,8 @@
                           allowCreate
                         />
                       </span>
-                      <Button variant="quiet" size="sm" onclick={() => (editingTags = null)}>{m.imp_tags_done()}</Button>
+                      <Button variant="quiet" size="sm" onclick={() => (editingTags = null)}>{m.imp_tags_done()}</Button
+                      >
                     {:else}
                       <span class="fp-muted">{m.imp_tags_label()}:</span>
                       {#if chosenTags.length === 0}
@@ -1052,8 +1239,15 @@
                         {/each}
                       {/if}
                       {#if badge}<Badge data-testid="tags-origin">{badge}</Badge>{/if}
-                      {#if suggestedBadge(line)}<Badge data-testid="tags-suggested" title={suggestionWhy(line)}>{m.imp_tags_suggested()}</Badge>{/if}
-                      <Button variant="quiet" size="sm" aria-label={m.imp_tags_change_aria({ description: line.description })} onclick={() => (editingTags = line.index)}>
+                      {#if suggestedBadge(line)}<Badge data-testid="tags-suggested" title={suggestionWhy(line)}
+                          >{m.imp_tags_suggested()}</Badge
+                        >{/if}
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        aria-label={m.imp_tags_change_aria({ description: line.description })}
+                        onclick={() => (editingTags = line.index)}
+                      >
                         {m.imp_tags_change()}
                       </Button>
                     {/if}
@@ -1065,7 +1259,10 @@
                       <Button
                         variant="secondary"
                         size="sm"
-                        aria-label={m.imp_suggestion_accept_aria({ tag: offeredTag.name, description: line.description })}
+                        aria-label={m.imp_suggestion_accept_aria({
+                          tag: offeredTag.name,
+                          description: line.description,
+                        })}
                         onclick={() => acceptSuggestion(line, offered)}
                       >
                         {m.imp_suggestion_accept()}
@@ -1075,7 +1272,15 @@
                   {/if}
                   {#if offer && offer.index === line.index}
                     {@const offerIds = offer.tagIds}
-                    <RuleOffer tag={offerIds.map((id) => tagOf(id)?.name ?? "").filter(Boolean).join(", ")} text={ruleText(line)} oncreate={() => createRule(line, offerIds)} ondismiss={() => dismissOffer(line)} />
+                    <RuleOffer
+                      tag={offerIds
+                        .map((id) => tagOf(id)?.name ?? "")
+                        .filter(Boolean)
+                        .join(", ")}
+                      text={ruleText(line)}
+                      oncreate={() => createRule(line, offerIds)}
+                      ondismiss={() => dismissOffer(line)}
+                    />
                   {/if}
                   {#if counterpartOptions.length > 1}
                     <span class="linkrow">
@@ -1086,7 +1291,9 @@
                         aria-label={m.imp_counterpart_open_aria({ description: line.description })}
                         onclick={() => (editingCounterpart = line.index)}
                       >
-                        {counterpartDirection(line.amount) === "from" ? m.imp_counterpart_open_from() : m.imp_counterpart_open_to()}
+                        {counterpartDirection(line.amount) === "from"
+                          ? m.imp_counterpart_open_from()
+                          : m.imp_counterpart_open_to()}
                       </Button>
                     </span>
                   {/if}
@@ -1097,19 +1304,29 @@
                   <span class="fp-muted hint">{m.imp_locked()}</span>
                 {:else if line.status === "transfer_pair"}
                   <span class="fp-muted hint">
-                    {line.matchAccountId ? m.imp_pair_hint({ account: accountName(line.matchAccountId) }) : m.imp_pair_hint_unknown()}
+                    {line.matchAccountId
+                      ? m.imp_pair_hint({ account: accountName(line.matchAccountId) })
+                      : m.imp_pair_hint_unknown()}
                     {#if action === "link"}{m.imp_link_hint({ account: accountName(line.matchAccountId) })}{/if}
                   </span>
                   {#if canLink(line) && isIncluded(action)}
                     <span class="linkrow">
-                      <Button variant={action === "link" ? "soft" : "secondary"} size="sm" icon={Link2} aria-pressed={action === "link"} onclick={() => toggleLink(line)}>
+                      <Button
+                        variant={action === "link" ? "soft" : "secondary"}
+                        size="sm"
+                        icon={Link2}
+                        aria-pressed={action === "link"}
+                        onclick={() => toggleLink(line)}
+                      >
                         {action === "link" ? m.imp_unlink() : m.imp_link()}
                       </Button>
                     </span>
                   {/if}
                 {/if}
               </span>
-              <span role="cell" class={["fp-num fp-amount", amountClass(line)]}>{formatBRL(line.amount, { symbol: false, sign: true })}</span>
+              <span role="cell" class={["fp-num fp-amount", amountClass(line)]}
+                >{formatBRL(line.amount, { symbol: false, sign: true })}</span
+              >
               <span role="cell" class="status">
                 {#if action === "link"}
                   <Badge tone="info">{m.imp_status_linked()}</Badge>

@@ -154,16 +154,22 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
     if ([...name].length > MAX_NAME) fail("rule_name_too_long", { max: MAX_NAME });
     const c = { ...input.conditions };
     if (c.descriptionOp) {
-      if (!["contains", "starts_with", "equals"].includes(c.descriptionOp)) fail("rule_description_op_invalid", { op: c.descriptionOp });
+      if (!["contains", "starts_with", "equals"].includes(c.descriptionOp))
+        fail("rule_description_op_invalid", { op: c.descriptionOp });
       c.description = c.description.trim().replace(/\s+/g, " ");
       if (!c.description) fail("rule_description_empty");
       if ([...c.description].length > MAX_TEXT) fail("rule_description_too_long", { max: MAX_TEXT });
     } else c.description = "";
     const bad = (v: number | null) => v !== null && v < 0;
-    if (bad(c.amountMin) || bad(c.amountMax) || (c.amountMin !== null && c.amountMax !== null && c.amountMin > c.amountMax)) {
+    if (
+      bad(c.amountMin) ||
+      bad(c.amountMax) ||
+      (c.amountMin !== null && c.amountMax !== null && c.amountMin > c.amountMax)
+    ) {
       fail("rule_amount_range_invalid", { min: c.amountMin, max: c.amountMax });
     }
-    if (c.direction && c.direction !== "in" && c.direction !== "out") fail("rule_direction_invalid", { direction: c.direction });
+    if (c.direction && c.direction !== "in" && c.direction !== "out")
+      fail("rule_direction_invalid", { direction: c.direction });
     if (condEmpty(c)) fail("rule_no_conditions");
     const a = { ...input.actions, tagIds: [...new Set(input.actions.tagIds ?? [])] };
     if (a.tagIds.length === 0 && !a.payeeId) fail("rule_no_actions");
@@ -171,7 +177,8 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
       const type = host.accountType(c.accountId);
       if (type !== "asset" && type !== "liability") fail("rule_account_invalid", { account_id: c.accountId });
     }
-    for (const p of [c.payeeId, a.payeeId]) if (p && host.payeeName(p) === undefined) fail("rule_payee_invalid", { payee_id: p });
+    for (const p of [c.payeeId, a.payeeId])
+      if (p && host.payeeName(p) === undefined) fail("rule_payee_invalid", { payee_id: p });
     const byRoot = new Map<number, number>();
     for (const id of a.tagIds) {
       const f = host.tag(id);
@@ -185,7 +192,11 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
   }
 
   const dto = (r: StoredRule, position: number) => ({
-    id: r.id, position, name: r.name, enabled: r.enabled, continue: r.continue,
+    id: r.id,
+    position,
+    name: r.name,
+    enabled: r.enabled,
+    continue: r.continue,
     conditions: { ...r.conditions },
     actions: { ...r.actions, tagIds: [...(r.actions.tagIds ?? [])] },
     payeeName: host.payeeName(r.conditions.payeeId) ?? "",
@@ -215,7 +226,11 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
   }
 
   const candidateLine = (c: RuleCandidate): RuleLine => ({
-    description: c.description, texts: textsOf(c.description), payeeId: c.payeeId, amount: c.amount, accountId: c.accountId,
+    description: c.description,
+    texts: textsOf(c.description),
+    payeeId: c.payeeId,
+    amount: c.amount,
+    accountId: c.accountId,
   });
 
   function planApply(ids: number[] | null) {
@@ -279,7 +294,11 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
       return ok({
         count: hits.length,
         recent: hits.slice(0, PREVIEW_SIZE).map((x) => ({
-          transactionId: x.txId, date: x.date, description: x.description, amount: x.amount, accountId: x.accountId,
+          transactionId: x.txId,
+          date: x.date,
+          description: x.description,
+          amount: x.amount,
+          accountId: x.accountId,
         })),
       });
     },
@@ -290,8 +309,14 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
         untagged: looked,
         transactionIds: apps.map((a) => a.c.txId),
         items: apps.slice(0, APPLY_PREVIEW_SIZE).map((a) => ({
-          transactionId: a.c.txId, date: a.c.date, description: a.c.description, amount: a.c.amount, accountId: a.c.accountId,
-          tagIds: a.tagIds, payeeId: a.payeeId, payeeName: host.payeeName(a.payeeId) ?? "",
+          transactionId: a.c.txId,
+          date: a.c.date,
+          description: a.c.description,
+          amount: a.c.amount,
+          accountId: a.c.accountId,
+          tagIds: a.tagIds,
+          payeeId: a.payeeId,
+          payeeName: host.payeeName(a.payeeId) ?? "",
           ruleNames: a.ruleIds.map(ruleName),
         })),
       });

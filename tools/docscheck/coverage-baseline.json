@@ -1,0 +1,21 @@
+{
+  "financeplus/internal/bookkeeping": 61.0,
+  "financeplus/internal/budget": 90.0,
+  "financeplus/internal/cards": 74.0,
+  "financeplus/internal/categorize": 97.0,
+  "financeplus/internal/config": 76.0,
+  "financeplus/internal/dates": 100.0,
+  "financeplus/internal/db": 15.0,
+  "financeplus/internal/errs": 96.0,
+  "financeplus/internal/importers": 88.0,
+  "financeplus/internal/importers/mercadopago": 96.0,
+  "financeplus/internal/importers/ofx": 92.0,
+  "financeplus/internal/installment": 100.0,
+  "financeplus/internal/ledgers": 57.0,
+  "financeplus/internal/reports": 92.0,
+  "financeplus/internal/reportsets": 94.0,
+  "financeplus/internal/schedule": 90.0,
+  "financeplus/internal/schedule/businessday": 100.0,
+  "financeplus/internal/sync": 82.0,
+  "financeplus/internal/textfold": 100.0
+}

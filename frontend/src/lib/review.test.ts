@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewEntry } from "$bindings";
-import { assignmentsFor, emptyFilters, filtersFromPath, isFiltered, queryFor, reviewPath, selectedTotal } from "./review";
+import {
+  assignmentsFor,
+  emptyFilters,
+  filtersFromPath,
+  isFiltered,
+  queryFor,
+  reviewPath,
+  selectedTotal,
+} from "./review";
 
 const entry = (id: number, amount: number, tagId = 0) =>
   ({ transactionId: id, amount, suggestion: tagId ? { tag: { id: tagId } } : null }) as unknown as ReviewEntry;
@@ -35,7 +43,14 @@ describe("review filters", () => {
   });
 
   it("builds the request with null for unset ids", () => {
-    expect(queryFor(emptyFilters, 100, 0)).toEqual({ accountId: null, importBatchId: null, dateFrom: "", dateTo: "", limit: 100, offset: 0 });
+    expect(queryFor(emptyFilters, 100, 0)).toEqual({
+      accountId: null,
+      importBatchId: null,
+      dateFrom: "",
+      dateTo: "",
+      limit: 100,
+      offset: 0,
+    });
     expect(queryFor({ accountId: 3, batchId: 2, from: "a", to: "b" }, 50, 100)).toEqual({
       accountId: 3,
       importBatchId: 2,

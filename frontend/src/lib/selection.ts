@@ -65,7 +65,10 @@ export function clampIndex(index: number, delta: number, total: number): number 
  * Sums the amounts of the selected ids that are known (loaded rows). `unknown` lists the ids whose
  * amount is not known, so the caller can ask the backend instead of showing a partial total.
  */
-export function sumKnown(ids: Iterable<number>, amounts: ReadonlyMap<number, number>): { total: number; unknown: number[] } {
+export function sumKnown(
+  ids: Iterable<number>,
+  amounts: ReadonlyMap<number, number>,
+): { total: number; unknown: number[] } {
   let total = 0;
   const unknown: number[] = [];
   for (const id of ids) {

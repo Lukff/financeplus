@@ -17,7 +17,8 @@ export const MAX_LAYOUT_IDS = 32;
 
 export const defaultLayout = (): HomeCardId[] => [...HOME_CARDS];
 
-const isCard = (id: unknown): id is HomeCardId => typeof id === "string" && (HOME_CARDS as readonly string[]).includes(id);
+const isCard = (id: unknown): id is HomeCardId =>
+  typeof id === "string" && (HOME_CARDS as readonly string[]).includes(id);
 
 /** Keeps the known ids (a retired id becomes its replacement), drops unknown and repeated ones, keeps the order. */
 export function cleanLayout(ids: readonly unknown[]): HomeCardId[] {
@@ -41,11 +42,15 @@ export interface CustomizeRow {
 /** Every card as a row: the visible ones first in layout order, then the hidden ones in default order. */
 export function rowsFromLayout(layout: readonly string[]): CustomizeRow[] {
   const shown = cleanLayout(layout);
-  return [...shown.map((id) => ({ id, visible: true })), ...HOME_CARDS.filter((id) => !shown.includes(id)).map((id) => ({ id, visible: false }))];
+  return [
+    ...shown.map((id) => ({ id, visible: true })),
+    ...HOME_CARDS.filter((id) => !shown.includes(id)).map((id) => ({ id, visible: false })),
+  ];
 }
 
 /** The layout a list of rows stands for: the visible rows, in order. */
-export const layoutFromRows = (rows: readonly CustomizeRow[]): HomeCardId[] => rows.filter((r) => r.visible).map((r) => r.id);
+export const layoutFromRows = (rows: readonly CustomizeRow[]): HomeCardId[] =>
+  rows.filter((r) => r.visible).map((r) => r.id);
 
 export function toggleRow(rows: readonly CustomizeRow[], id: HomeCardId): CustomizeRow[] {
   return rows.map((r) => (r.id === id ? { ...r, visible: !r.visible } : r));
@@ -59,7 +64,8 @@ function moveTarget(rows: readonly CustomizeRow[], id: HomeCardId, delta: -1 | 1
   return -1;
 }
 
-export const canMoveRow = (rows: readonly CustomizeRow[], id: HomeCardId, delta: -1 | 1): boolean => moveTarget(rows, id, delta) >= 0;
+export const canMoveRow = (rows: readonly CustomizeRow[], id: HomeCardId, delta: -1 | 1): boolean =>
+  moveTarget(rows, id, delta) >= 0;
 
 /** Moves a visible row past the next visible one, up (-1) or down (+1); hidden rows stay where they are. */
 export function moveRow(rows: readonly CustomizeRow[], id: HomeCardId, delta: -1 | 1): CustomizeRow[] {
@@ -81,15 +87,28 @@ export function monthStartBack(today: string, back: number): string {
 
 /** The last `months` calendar months up to today, as the net worth filter wants them. */
 export function netWorthWindow(today: string, months = 6) {
-  return { from: monthStartBack(today, months - 1), to: today, tagIds: [] as number[], accountIds: [] as number[], includeUntagged: false };
+  return {
+    from: monthStartBack(today, months - 1),
+    to: today,
+    tagIds: [] as number[],
+    accountIds: [] as number[],
+    includeUntagged: false,
+  };
 }
 
 /** The spending of the month so far, the way the reports tab takes it. */
 export function spendingWindow(today: string) {
-  return { from: monthStartOf(today), to: today, tagIds: [] as number[], accountIds: [] as number[], includeUntagged: false };
+  return {
+    from: monthStartOf(today),
+    to: today,
+    tagIds: [] as number[],
+    accountIds: [] as number[],
+    includeUntagged: false,
+  };
 }
 
-export const spendingLink = (today: string): string => reportsPath("gastos", withPeriod(defaultFilter(today), "este-mes", today));
+export const spendingLink = (today: string): string =>
+  reportsPath("gastos", withPeriod(defaultFilter(today), "este-mes", today));
 export const netWorthLink = (today: string): string => netWorthPath(withPeriod(defaultFilter(today), "6-meses", today));
 export const cashLink = (): string => cashFlowPath([], 3);
 
@@ -108,9 +127,11 @@ export interface UpcomingRow {
 }
 
 /** Where a bill leads: the card's statements, or the scheduled list. */
-export const upcomingLink = (row: Pick<UpcomingRow, "kind" | "accountId">): string => (row.kind === "statement" ? statementsPath(row.accountId) : "/planejar");
+export const upcomingLink = (row: Pick<UpcomingRow, "kind" | "accountId">): string =>
+  row.kind === "statement" ? statementsPath(row.accountId) : "/planejar";
 
-export const upcomingKey = (row: UpcomingRow): string => (row.kind === "statement" ? `s${row.accountId}-${row.month}` : `f${row.transactionId}`);
+export const upcomingKey = (row: UpcomingRow): string =>
+  row.kind === "statement" ? `s${row.accountId}-${row.month}` : `f${row.transactionId}`;
 
 /** The part of ScheduleService.Due the merged card reads. */
 export interface DueRow {
@@ -129,7 +150,8 @@ export interface DueRow {
 /** The direction of a bill: money out, money in or between the user's own accounts. */
 export type BillFlow = "expense" | "income" | "transfer";
 
-const billFlow = (value: string | undefined): BillFlow => (value === "income" || value === "transfer" ? value : "expense");
+const billFlow = (value: string | undefined): BillFlow =>
+  value === "income" || value === "transfer" ? value : "expense";
 
 /** One row of the "Próximas contas" card: an overdue or scheduled entry, or a card statement. */
 export interface UpcomingBill {
@@ -181,12 +203,23 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
     if (seen.has(key)) continue;
     seen.add(key);
     bills.push({
-      key, kind: row.kind, date: row.date, description: row.description, amount: row.amount, estimated: row.estimated,
-      unknown: false, overdue: false, flow: row.kind === "statement" ? "expense" : billFlow(row.flow), link: upcomingLink(row),
+      key,
+      kind: row.kind,
+      date: row.date,
+      description: row.description,
+      amount: row.amount,
+      estimated: row.estimated,
+      unknown: false,
+      overdue: false,
+      flow: row.kind === "statement" ? "expense" : billFlow(row.flow),
+      link: upcomingLink(row),
     });
   }
   const order = (a: UpcomingBill, b: UpcomingBill) =>
-    Number(b.overdue) - Number(a.overdue) || a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.key.localeCompare(b.key);
+    Number(b.overdue) - Number(a.overdue) ||
+    a.date.localeCompare(b.date) ||
+    a.kind.localeCompare(b.kind) ||
+    a.key.localeCompare(b.key);
   bills.sort(order);
   return { rows: bills.slice(0, Math.max(0, limit)), overdueCount: bills.filter((b) => b.overdue).length };
 }
@@ -206,5 +239,9 @@ export interface CashWarning {
 /** The warning to show, or null when the projected balance never goes below zero. */
 export function cashWarning(result: CashWarningSource | null | undefined): CashWarning | null {
   if (!result || !result.firstNegativeDate) return null;
-  return { firstNegativeDate: result.firstNegativeDate, lowestDate: result.lowest.date, lowestBalance: result.lowest.balance };
+  return {
+    firstNegativeDate: result.firstNegativeDate,
+    lowestDate: result.lowest.date,
+    lowestBalance: result.lowest.balance,
+  };
 }

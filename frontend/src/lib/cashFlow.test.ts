@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cardsNeedingPayer, cashFlowCategories, cashFlowPath, groupPending, parseHorizon, payersList, pendingLink, toggleAccount, type CashFlowCard, type CashFlowPending } from "./cashFlow";
+import {
+  cardsNeedingPayer,
+  cashFlowCategories,
+  cashFlowPath,
+  groupPending,
+  parseHorizon,
+  payersList,
+  pendingLink,
+  toggleAccount,
+  type CashFlowCard,
+  type CashFlowPending,
+} from "./cashFlow";
 
 describe("horizon and accounts in the URL", () => {
   it("reads horizonte, only 3, 6 or 12", () => {
@@ -38,7 +49,19 @@ describe("chart and links", () => {
     expect(cats[1].values.balance).toBe(5);
   });
 
-  const base: CashFlowPending = { kind: "no_amount", date: "", description: "", accountId: 7, accountName: "", transactionId: 1, scheduleId: 0, installmentPlanId: 0, cardAccountId: 0, month: "", amount: null };
+  const base: CashFlowPending = {
+    kind: "no_amount",
+    date: "",
+    description: "",
+    accountId: 7,
+    accountName: "",
+    transactionId: 1,
+    scheduleId: 0,
+    installmentPlanId: 0,
+    cardAccountId: 0,
+    month: "",
+    amount: null,
+  };
   it("sends a pending item to the schedule, the statements or the register", () => {
     expect(pendingLink({ ...base, scheduleId: 4 })).toBe("/planejar");
     expect(pendingLink({ ...base, kind: "statement_overdue", cardAccountId: 9 })).toBe("/contas/9?aba=faturas");
@@ -46,7 +69,13 @@ describe("chart and links", () => {
   });
 
   it("groups the occurrences of one schedule into one row with the count and the date range", () => {
-    const luz = (date: string, transactionId: number): CashFlowPending => ({ ...base, scheduleId: 4, description: "Conta de luz", date, transactionId });
+    const luz = (date: string, transactionId: number): CashFlowPending => ({
+      ...base,
+      scheduleId: 4,
+      description: "Conta de luz",
+      date,
+      transactionId,
+    });
     const groups = groupPending([
       luz("2026-12-20", 12),
       luz("2026-11-20", 11),
@@ -64,7 +93,14 @@ describe("chart and links", () => {
 
   it("keeps entries without a schedule apart", () => {
     const a = { ...base, description: "A", transactionId: 1 };
-    const stmt = (month: string): CashFlowPending => ({ ...base, kind: "statement_overdue", accountName: "Visa", cardAccountId: 9, month, transactionId: 0 });
+    const stmt = (month: string): CashFlowPending => ({
+      ...base,
+      kind: "statement_overdue",
+      accountName: "Visa",
+      cardAccountId: 9,
+      month,
+      transactionId: 0,
+    });
     const groups = groupPending([a, { ...a, transactionId: 2 }, stmt("2026-09"), stmt("2026-10")]);
     expect(groups.map((g) => g.count)).toEqual([1, 1, 1, 1]);
     expect(groups[2].name).toBe("Visa");
@@ -72,7 +108,9 @@ describe("chart and links", () => {
 
   it("asks only for cards without a payer that were not answered", () => {
     const card = (accountId: number, needsPayerAccount: boolean) => ({ accountId, needsPayerAccount }) as CashFlowCard;
-    expect(cardsNeedingPayer([card(1, true), card(2, true), card(3, false)], { 2: 10 }).map((c) => c.accountId)).toEqual([1]);
+    expect(
+      cardsNeedingPayer([card(1, true), card(2, true), card(3, false)], { 2: 10 }).map((c) => c.accountId),
+    ).toEqual([1]);
     expect(payersList({ 2: 10 })).toEqual([{ cardAccountId: 2, accountId: 10 }]);
   });
 });

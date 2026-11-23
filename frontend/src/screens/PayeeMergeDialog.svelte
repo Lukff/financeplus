@@ -21,10 +21,14 @@
   let intoId = $state(0);
   let formError = $state("");
 
-  const uses = (n: number) => (n === 1 ? m.payees_uses_one() : n === 0 ? m.payees_uses_none() : m.payees_uses({ count: String(n) }));
+  const uses = (n: number) =>
+    n === 1 ? m.payees_uses_one() : n === 0 ? m.payees_uses_none() : m.payees_uses({ count: String(n) });
   const others = $derived(payees.filter((p) => p.id !== from?.id));
   const into = $derived(others.find((p) => p.id === intoId));
-  const options = $derived([{ value: 0, label: m.payees_merge_pick() }, ...others.map((p) => ({ value: p.id, label: p.name }))]);
+  const options = $derived([
+    { value: 0, label: m.payees_merge_pick() },
+    ...others.map((p) => ({ value: p.id, label: p.name })),
+  ]);
 
   $effect(() => {
     if (!open) return;

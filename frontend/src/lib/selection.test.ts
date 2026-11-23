@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { allSelected, clampIndex, clickSelection, emptySelection, modsOf, rangeIds, selectAll, sumKnown, toggled } from "./selection";
+import {
+  allSelected,
+  clampIndex,
+  clickSelection,
+  emptySelection,
+  modsOf,
+  rangeIds,
+  selectAll,
+  sumKnown,
+  toggled,
+} from "./selection";
 
 const ordered = [50, 40, 30, 20, 10];
 const plain = { shift: false, toggle: false };
@@ -67,7 +77,11 @@ describe("helpers", () => {
 });
 
 describe("sumKnown", () => {
-  const amounts = new Map([[1, -1000], [2, 250], [3, -50]]);
+  const amounts = new Map([
+    [1, -1000],
+    [2, 250],
+    [3, -50],
+  ]);
   it("adds known amounts with their sign", () => {
     expect(sumKnown([1, 2, 3], amounts)).toEqual({ total: -800, unknown: [] });
   });

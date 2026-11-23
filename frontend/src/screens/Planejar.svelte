@@ -15,14 +15,19 @@
 
   // The tab lives in the URL (`#/planejar?aba=orcamento`) so links and toasts reach it directly;
   // the budget month and the other filters stay in the same query.
-  const tab = $derived<Tab>(((): Tab => {
-    const aba = tabParam(router.path);
-    return aba === "orcamento" ? "budget" : aba === "sugestoes" ? "suggestions" : "fixed";
-  })());
+  const tab = $derived<Tab>(
+    ((): Tab => {
+      const aba = tabParam(router.path);
+      return aba === "orcamento" ? "budget" : aba === "sugestoes" ? "suggestions" : "fixed";
+    })(),
+  );
 
   // The count on the tab follows the ledger, whichever tab is open.
   $effect(() => {
-    ScheduleService.Suggestions().then((r) => suggestionState.set((r ?? []).length), () => {});
+    ScheduleService.Suggestions().then(
+      (r) => suggestionState.set((r ?? []).length),
+      () => {},
+    );
   });
 
   const tabs = $derived([
@@ -30,7 +35,10 @@
     { id: "budget", label: m.plan_tab_budget(), path: "/planejar?aba=orcamento" },
     {
       id: "suggestions",
-      label: suggestionState.count > 0 ? m.plan_tab_suggestions_n({ count: String(suggestionState.count) }) : m.plan_tab_suggestions(),
+      label:
+        suggestionState.count > 0
+          ? m.plan_tab_suggestions_n({ count: String(suggestionState.count) })
+          : m.plan_tab_suggestions(),
       path: "/planejar?aba=sugestoes",
     },
   ]);
@@ -50,4 +58,3 @@
     {/if}
   </div>
 </section>
-

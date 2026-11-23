@@ -1,9 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountRow, createCard, createChecking, goTo, openLedger, openRegister, pickFromRowMenu, reconcileAll, registerRow, registerMenu } from "./helpers";
+import {
+  accountRow,
+  createCard,
+  createChecking,
+  goTo,
+  openLedger,
+  openRegister,
+  pickFromRowMenu,
+  reconcileAll,
+  registerRow,
+  registerMenu,
+} from "./helpers";
 
 // Opening balance can be set or adjusted at any time; DateInput uses dd/mm/aaaa.
 const shown = (d: Date) => iso(d).split("-").reverse().join("/");
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const br = (s: string) => s.split("-").reverse().join("/");
 
 function openingDialog(page: Page, name: string) {
@@ -47,7 +59,9 @@ test("from the Contas screen: set, change, move and remove the opening balance",
 
   // Change the amount: the current one is shown and prefilled.
   await adjustFromAccounts(page, "Nubank");
-  await expect(dialog.getByTestId("opening-current")).toHaveText(`Saldo inicial atual: R$ 1.000,00 em ${br(iso(yesterday))}.`);
+  await expect(dialog.getByTestId("opening-current")).toHaveText(
+    `Saldo inicial atual: R$ 1.000,00 em ${br(iso(yesterday))}.`,
+  );
   await expect(dialog.getByLabel("Quanto você tinha nela?")).toHaveValue("1.000,00");
   await expect(dialog.getByRole("button", { name: "Salvar saldo inicial" })).toBeDisabled(); // nothing changed yet
   await dialog.getByLabel("Quanto você tinha nela?").fill("120000");
@@ -72,13 +86,17 @@ test("from the Contas screen: set, change, move and remove the opening balance",
   await expect(dialog.getByText("Deixe em zero para remover o saldo inicial.")).toBeVisible();
   await dialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
   const confirm = page.getByRole("dialog", { name: "Remover o saldo inicial de “Nubank”?" });
-  await expect(confirm).toContainText("O saldo inicial de R$ 1.200,00 sai do extrato e o saldo atual passa de R$ 1.150,00 para −R$ 50,00.");
+  await expect(confirm).toContainText(
+    "O saldo inicial de R$ 1.200,00 sai do extrato e o saldo atual passa de R$ 1.150,00 para −R$ 50,00.",
+  );
   await confirm.getByRole("button", { name: "Remover saldo inicial" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saldo inicial removido" })).toBeVisible();
   await expect(accountRow(page, "Nubank")).toContainText("−R$ 50,00");
 });
 
-test("from the register, keyboard only: the hint appears without an opening balance and goes away", async ({ page }) => {
+test("from the register, keyboard only: the hint appears without an opening balance and goes away", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Inter" }] });
   await openRegister(page, "Inter");
   const hint = page.getByTestId("opening-hint");

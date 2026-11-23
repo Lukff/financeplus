@@ -6,7 +6,9 @@ import { openLedger, switchLedger as openPicker } from "./helpers";
 const PW = "senha-forte";
 
 async function switchLedger(page: Page, name = "Pessoal") {
-  await expect(page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: `Livro ${name}` })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: `Livro ${name}` }),
+  ).toBeVisible();
   await openPicker(page);
   await expect(page.getByRole("heading", { name: "Qual livro vamos abrir?" })).toBeVisible();
 }
@@ -126,7 +128,10 @@ test("removing the password needs the current one and unlocks the ledger", async
 
   await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
   await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
-  await page.getByRole("dialog", { name: "Senha do livro “Pessoal”" }).getByRole("button", { name: "Remover senha" }).click();
+  await page
+    .getByRole("dialog", { name: "Senha do livro “Pessoal”" })
+    .getByRole("button", { name: "Remover senha" })
+    .click();
 
   const dialog = page.getByRole("dialog", { name: /Remover a senha do livro/ });
   await dialog.getByLabel("Senha atual").fill("senha-errada");

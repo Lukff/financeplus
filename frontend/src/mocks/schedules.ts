@@ -116,8 +116,17 @@ export function createScheduleBackend(d: ScheduleDeps) {
     const tagIds = d.entryTagIds(input.kind, input.tagIds ?? []);
     const payeeId = d.resolvePayee(input) ?? 0;
     return {
-      name, description, kind: input.kind, fromId, toId, amountState: input.amountState as AmountState,
-      amount: input.amount, payeeId, tagIds, rule, adjust,
+      name,
+      description,
+      kind: input.kind,
+      fromId,
+      toId,
+      amountState: input.amountState as AmountState,
+      amount: input.amount,
+      payeeId,
+      tagIds,
+      rule,
+      adjust,
     };
   }
 
@@ -128,8 +137,18 @@ export function createScheduleBackend(d: ScheduleDeps) {
     const splits = [d.mkSplit(s.toId, amt), d.mkSplit(s.fromId, -amt)];
     if (tagged >= 0) splits[tagged].tagIds = [...s.tagIds];
     const tx: MockTx = {
-      id: d.newTxId(), date, time: "", description: s.description, notes: "", payeeId: s.payeeId, splits,
-      forecast: true, scheduleId: s.id, scheduleNominal: nominal, unknownAmount: unknown, estimated: s.amountState === "estimated",
+      id: d.newTxId(),
+      date,
+      time: "",
+      description: s.description,
+      notes: "",
+      payeeId: s.payeeId,
+      splits,
+      forecast: true,
+      scheduleId: s.id,
+      scheduleNominal: nominal,
+      unknownAmount: unknown,
+      estimated: s.amountState === "estimated",
     };
     d.forecasts().push(tx);
     return tx;
@@ -177,17 +196,38 @@ export function createScheduleBackend(d: ScheduleDeps) {
   function view(s: Schedule) {
     const today = d.today();
     const fc = occurrences(s.id).filter((t) => t.forecast);
-    const upcoming = fc.filter((t) => t.date >= today).map((t) => t.date).sort();
+    const upcoming = fc
+      .filter((t) => t.date >= today)
+      .map((t) => t.date)
+      .sort();
     return {
-      id: s.id, name: s.name, description: s.description, kind: s.kind, fromId: s.fromId, toId: s.toId,
-      amountState: s.amountState, amount: s.amount, payeeId: s.payeeId, payeeName: s.payeeId ? d.payeeName(s.payeeId) : "",
-      tagIds: [...s.tagIds], rule: structuredClone(s.rule), adjust: s.adjust, paused: s.paused,
-      nextDate: upcoming[0] ?? "", overdue: fc.filter((t) => t.date < today).length, estimate: estimate(s.id),
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      kind: s.kind,
+      fromId: s.fromId,
+      toId: s.toId,
+      amountState: s.amountState,
+      amount: s.amount,
+      payeeId: s.payeeId,
+      payeeName: s.payeeId ? d.payeeName(s.payeeId) : "",
+      tagIds: [...s.tagIds],
+      rule: structuredClone(s.rule),
+      adjust: s.adjust,
+      paused: s.paused,
+      nextDate: upcoming[0] ?? "",
+      overdue: fc.filter((t) => t.date < today).length,
+      estimate: estimate(s.id),
     };
   }
 
   const ScheduleService = {
-    List: () => ok(list().map(view).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id - b.id)),
+    List: () =>
+      ok(
+        list()
+          .map(view)
+          .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id - b.id),
+      ),
 
     Get: (id: number) => ok(view(find(id))),
 
@@ -223,7 +263,9 @@ export function createScheduleBackend(d: ScheduleDeps) {
       const today = d.today();
       s.paused = paused;
       if (paused) {
-        occurrences(id).filter((t) => t.forecast && (t.scheduleNominal ?? "") >= today).forEach(removeForecast);
+        occurrences(id)
+          .filter((t) => t.forecast && (t.scheduleNominal ?? "") >= today)
+          .forEach(removeForecast);
       } else {
         s.generatedThrough = addDaysIso(today, -1);
         generate(s, today);
@@ -233,7 +275,9 @@ export function createScheduleBackend(d: ScheduleDeps) {
 
     Delete: (id: number) => {
       const s = find(id);
-      occurrences(id).filter((t) => t.forecast).forEach(removeForecast);
+      occurrences(id)
+        .filter((t) => t.forecast)
+        .forEach(removeForecast);
       for (const t of d.posted().filter((x) => x.scheduleId === id)) {
         t.scheduleId = undefined;
         t.scheduleNominal = undefined;
@@ -283,9 +327,17 @@ export function createScheduleBackend(d: ScheduleDeps) {
             const s = find(t.scheduleId!);
             if (t.unknownAmount && !estimates.has(s.id)) estimates.set(s.id, estimate(s.id));
             return {
-              transactionId: t.id, scheduleId: s.id, nominal: t.scheduleNominal ?? "", date: t.date, description: t.description,
-              payee: t.payeeId ? d.payeeName(t.payeeId) : "", kind: s.kind, amount: t.unknownAmount ? 0 : absAmount(t),
-              unknown: !!t.unknownAmount, estimated: !!t.estimated, estimate: t.unknownAmount ? (estimates.get(s.id) ?? 0) : 0,
+              transactionId: t.id,
+              scheduleId: s.id,
+              nominal: t.scheduleNominal ?? "",
+              date: t.date,
+              description: t.description,
+              payee: t.payeeId ? d.payeeName(t.payeeId) : "",
+              kind: s.kind,
+              amount: t.unknownAmount ? 0 : absAmount(t),
+              unknown: !!t.unknownAmount,
+              estimated: !!t.estimated,
+              estimate: t.unknownAmount ? (estimates.get(s.id) ?? 0) : 0,
               overdue: t.date < today,
             };
           }),
@@ -332,13 +384,25 @@ export function createScheduleBackend(d: ScheduleDeps) {
         if (!x || !r || x.raw === 0) continue;
         const kind = type(x.accountId) as "expense" | "income";
         txns.push({
-          id: t.id, date: t.date, amount: Math.abs(x.raw), payeeId: t.payeeId, description: t.description, kind,
-          fromId: kind === "expense" ? r.accountId : x.accountId, toId: kind === "expense" ? x.accountId : r.accountId,
+          id: t.id,
+          date: t.date,
+          amount: Math.abs(x.raw),
+          payeeId: t.payeeId,
+          description: t.description,
+          kind,
+          fromId: kind === "expense" ? r.accountId : x.accountId,
+          toId: kind === "expense" ? x.accountId : r.accountId,
         });
       }
       const covered = list().map((s) => ({ payeeId: s.payeeId, description: s.description, kind: s.kind }));
       const found = detect(txns, d.today(), covered, new Set(dismissedMap().keys()));
-      return ok(found.map((f) => ({ ...f, payeeName: f.payeeId ? d.payeeName(f.payeeId) : "", count: f.transactionIds.length })));
+      return ok(
+        found.map((f) => ({
+          ...f,
+          payeeName: f.payeeId ? d.payeeName(f.payeeId) : "",
+          count: f.transactionIds.length,
+        })),
+      );
     },
 
     Dismiss: (key: string, label: string) => {
@@ -373,7 +437,12 @@ export function createScheduleBackend(d: ScheduleDeps) {
       return { scheduleId, linked };
     },
 
-    UpdateOccurrence: (input: { transactionId: number; date: string; amount: number | null; tagIds: number[] | null }) => {
+    UpdateOccurrence: (input: {
+      transactionId: number;
+      date: string;
+      amount: number | null;
+      tagIds: number[] | null;
+    }) => {
       if (input.amount !== null && !(input.amount > 0)) fail("amount_not_positive", { amount: input.amount });
       if (input.date && !isDate(input.date)) fail("invalid_date", { date: input.date });
       const t = forecastOf(input.transactionId);

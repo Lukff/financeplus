@@ -31,7 +31,13 @@ const fillOf = (page: Page, scope: string, name: string) =>
 test.beforeEach(async ({ page }) => {
   await openLedger(page, {
     accounts: [{ name: "Nubank", opening: 100000 }],
-    tags: [{ name: "Casa" }, { name: "Lazer" }, { name: "Viagem" }, { name: "Mercado", parent: "Casa" }, { name: "Contas", parent: "Casa" }],
+    tags: [
+      { name: "Casa" },
+      { name: "Lazer" },
+      { name: "Viagem" },
+      { name: "Mercado", parent: "Casa" },
+      { name: "Contas", parent: "Casa" },
+    ],
     entries: [
       { amount: 9000, description: "Hotel", tags: ["Viagem"] },
       { amount: 5000, description: "Cinema", tags: ["Lazer"] },
@@ -41,15 +47,22 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("a tag has one color on its chip, its bar in Relatórios and its Início card, whatever its rank; children are tones of the slot", async ({ page }) => {
+test("a tag has one color on its chip, its bar in Relatórios and its Início card, whatever its rank; children are tones of the slot", async ({
+  page,
+}) => {
   await goTo(page, "Tags");
-  const slots = { Viagem: await chipSlot(page, "Viagem"), Lazer: await chipSlot(page, "Lazer"), Casa: await chipSlot(page, "Casa") };
+  const slots = {
+    Viagem: await chipSlot(page, "Viagem"),
+    Lazer: await chipSlot(page, "Lazer"),
+    Casa: await chipSlot(page, "Casa"),
+  };
 
   await goTo(page, "Relatórios");
   await expect(page.getByTestId("spending")).toBeVisible();
   const list = 'ul[aria-label^="Para onde"]';
   await expect(page.locator(list).getByRole("button").first()).toContainText("Viagem"); // ranked first, created last
-  for (const [name, slot] of Object.entries(slots)) expect(await fillOf(page, list, name)).toBe(await tokenColor(page, slot));
+  for (const [name, slot] of Object.entries(slots))
+    expect(await fillOf(page, list, name)).toBe(await tokenColor(page, slot));
 
   // Inside a tree the children are tones of its slot, the first being the slot color.
   await page.getByRole("button", { name: /^Casa:/ }).click();
@@ -63,5 +76,6 @@ test("a tag has one color on its chip, its bar in Relatórios and its Início ca
   await goTo(page, "Início");
   const card = '[data-testid="home-card-spending"]';
   await expect(page.locator(card).locator('[aria-label^="Viagem:"]')).toBeVisible();
-  for (const name of ["Viagem", "Casa"] as const) expect(await fillOf(page, card, name)).toBe(await tokenColor(page, slots[name]));
+  for (const name of ["Viagem", "Casa"] as const)
+    expect(await fillOf(page, card, name)).toBe(await tokenColor(page, slots[name]));
 });

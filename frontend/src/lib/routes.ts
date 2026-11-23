@@ -12,7 +12,8 @@ import { accountIdFromPath } from "./register";
 
 export { redirectPath, tabParam } from "./routePaths";
 
-export type RouteId = "home" | "accounts" | "entries" | "import" | "plan" | "reports" | "organize" | "settings" | "sync";
+export type RouteId =
+  "home" | "accounts" | "entries" | "import" | "plan" | "reports" | "organize" | "settings" | "sync";
 
 export interface Route {
   id: RouteId;
@@ -34,7 +35,14 @@ export const routes: readonly Route[] = [
   { id: "plan", path: "/planejar", icon: CalendarClock, label: () => m.nav_plan(), layout: "work" },
   { id: "reports", path: "/relatorios", icon: ChartColumn, label: () => m.nav_reports(), layout: "wide" },
   { id: "organize", path: "/organizar", icon: Tags, label: () => m.nav_organize(), layout: "work", foot: true },
-  { id: "settings", path: "/configuracoes", icon: SlidersHorizontal, label: () => m.nav_settings(), layout: "wide", foot: true },
+  {
+    id: "settings",
+    path: "/configuracoes",
+    icon: SlidersHorizontal,
+    label: () => m.nav_settings(),
+    layout: "wide",
+    foot: true,
+  },
 ];
 
 /** Screens outside the sidebar (and its Ctrl+N shortcuts): reached from a chip or a link. */
@@ -42,7 +50,14 @@ const hiddenRoutes: readonly Route[] = [
   // Reached from Contas, an account's register, Início or a dropped file; Contas stays marked.
   { id: "import", path: "/importar", icon: Download, label: () => m.imp_title(), layout: "work", sidebar: "accounts" },
   // Every account's entries at once, reached from Contas and from report links; Contas stays marked.
-  { id: "entries", path: "/lancamentos", icon: Wallet, label: () => m.entries_title(), layout: "work", sidebar: "accounts" },
+  {
+    id: "entries",
+    path: "/lancamentos",
+    icon: Wallet,
+    label: () => m.entries_title(),
+    layout: "work",
+    sidebar: "accounts",
+  },
   { id: "sync", path: "/sincronizacao", icon: RefreshCw, label: () => m.sync_title(), layout: "wide" },
   { id: "sync", path: "/sincronizacao/escolher", icon: RefreshCw, label: () => m.sync_choice_title(), layout: "wide" },
 ];

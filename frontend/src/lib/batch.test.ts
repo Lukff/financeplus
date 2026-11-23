@@ -22,13 +22,26 @@ describe("hasBatchChanges", () => {
 describe("batchInput", () => {
   it("sends nothing for an untouched form", () => {
     expect(batchInput(emptyBatchForm(), 7)).toEqual({
-      addTagIds: [], removeTagIds: [], counterpart: null, date: "", description: "",
-      payeeId: null, payeeName: "", confirmReconciled: false,
+      addTagIds: [],
+      removeTagIds: [],
+      counterpart: null,
+      date: "",
+      description: "",
+      payeeId: null,
+      payeeName: "",
+      confirmReconciled: false,
     });
   });
   it("sets tags, counterpart (relative to the register), trimmed text and an existing payee", () => {
     const input = batchInput(
-      { ...emptyBatchForm(), counterpartId: 12, date: "2026-10-02", description: "  Feira ", payee: { id: 4, name: "X" }, addTagIds: [8] },
+      {
+        ...emptyBatchForm(),
+        counterpartId: 12,
+        date: "2026-10-02",
+        description: "  Feira ",
+        payee: { id: 4, name: "X" },
+        addTagIds: [8],
+      },
       7,
       true,
     );
@@ -37,8 +50,14 @@ describe("batchInput", () => {
     expect(input).toMatchObject({ payeeId: 4, payeeName: "", addTagIds: [8], confirmReconciled: true });
   });
   it("creates a payee by name and clears with id 0; clearing wins", () => {
-    expect(batchInput({ ...emptyBatchForm(), payee: { id: 0, name: "  Casa  da Maria " } }, 1)).toMatchObject({ payeeId: null, payeeName: "Casa da Maria" });
-    expect(batchInput({ ...emptyBatchForm(), clearPayee: true, payee: { id: 4, name: "X" } }, 1)).toMatchObject({ payeeId: 0, payeeName: "" });
+    expect(batchInput({ ...emptyBatchForm(), payee: { id: 0, name: "  Casa  da Maria " } }, 1)).toMatchObject({
+      payeeId: null,
+      payeeName: "Casa da Maria",
+    });
+    expect(batchInput({ ...emptyBatchForm(), clearPayee: true, payee: { id: 4, name: "X" } }, 1)).toMatchObject({
+      payeeId: 0,
+      payeeName: "",
+    });
   });
 });
 

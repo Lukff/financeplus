@@ -35,7 +35,10 @@
   let popup = $state<HTMLElement>();
   let pos = $state<{ top: number; left: number } | null>(null);
 
-  const ordered = $derived([...items.filter((i) => i.tone !== "negative"), ...items.filter((i) => i.tone === "negative")]);
+  const ordered = $derived([
+    ...items.filter((i) => i.tone !== "negative"),
+    ...items.filter((i) => i.tone === "negative"),
+  ]);
   const firstNegative = $derived(ordered.findIndex((i) => i.tone === "negative"));
 
   function entries(): HTMLElement[] {
@@ -54,7 +57,11 @@
     if (!popup || !button) return;
     popup.showPopover();
     const box = popup.getBoundingClientRect();
-    pos = menuPlacement(button.getBoundingClientRect(), { width: box.width, height: box.height }, { width: window.innerWidth, height: window.innerHeight });
+    pos = menuPlacement(
+      button.getBoundingClientRect(),
+      { width: box.width, height: box.height },
+      { width: window.innerWidth, height: window.innerHeight },
+    );
     // Hidden elements cannot take focus: wait for the placement to show the popup.
     await tick();
     focusAt(at === "first" ? 0 : entries().length - 1);

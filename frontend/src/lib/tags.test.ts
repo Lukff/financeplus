@@ -1,18 +1,52 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
 import {
-  addToSelection, childNamed, chipClass, creationSwap, findTag, newPath, parseTypedPath, planPath, searchText, firstTreeClash, flattenTags, fold, hasTopLevelNamed, highlight, pickerRows, splitPath,
-  subtreeIds, swapInSelection, treeConflict,
+  addToSelection,
+  childNamed,
+  chipClass,
+  creationSwap,
+  findTag,
+  newPath,
+  parseTypedPath,
+  planPath,
+  searchText,
+  firstTreeClash,
+  flattenTags,
+  fold,
+  hasTopLevelNamed,
+  highlight,
+  pickerRows,
+  splitPath,
+  subtreeIds,
+  swapInSelection,
+  treeConflict,
 } from "./tags";
 
 const tag = (id: number, name: string, over: Partial<TagNode> = {}): TagNode => ({
-  id, parentId: 0, rootId: id, name, path: name, colorSlot: 1, ownColorSlot: 1, hidden: false, usage: 0, totalUsage: 0, children: [], ...over,
+  id,
+  parentId: 0,
+  rootId: id,
+  name,
+  path: name,
+  colorSlot: 1,
+  ownColorSlot: 1,
+  hidden: false,
+  usage: 0,
+  totalUsage: 0,
+  children: [],
+  ...over,
 });
 
 // Three trees: Casa (2) > Mercado (3) > Feira (6), and Casa > Aluguel (7); Lazer (4); Viagem (10).
 // Secreta (5) is hidden.
 const feira = tag(6, "Feira", { parentId: 3, rootId: 2, path: "Casa > Mercado > Feira" });
-const mercado = tag(3, "Mercado", { parentId: 2, rootId: 2, path: "Casa > Mercado", ownColorSlot: 0, children: [feira] });
+const mercado = tag(3, "Mercado", {
+  parentId: 2,
+  rootId: 2,
+  path: "Casa > Mercado",
+  ownColorSlot: 0,
+  children: [feira],
+});
 const aluguel = tag(7, "Aluguel", { parentId: 2, rootId: 2, path: "Casa > Aluguel", ownColorSlot: 0 });
 const casa = tag(2, "Casa", { children: [aluguel, mercado] });
 const lazer = tag(4, "Lazer", { colorSlot: 3, ownColorSlot: 3 });
@@ -37,7 +71,13 @@ describe("colors and names", () => {
 describe("tree helpers", () => {
   it("flattens depth-first with depths", () => {
     expect(flattenTags(tree).map((f) => [f.tag.name, f.depth])).toEqual([
-      ["Casa", 0], ["Aluguel", 1], ["Mercado", 1], ["Feira", 2], ["Lazer", 0], ["Secreta", 0], ["Viagem", 0],
+      ["Casa", 0],
+      ["Aluguel", 1],
+      ["Mercado", 1],
+      ["Feira", 2],
+      ["Lazer", 0],
+      ["Secreta", 0],
+      ["Viagem", 0],
     ]);
   });
   it("finds a tag at any depth, and a subtree", () => {
@@ -60,11 +100,21 @@ describe("search", () => {
   });
   it("lists the trees without a query, skipping hidden tags", () => {
     expect(pickerRows(tree, "").map((r) => [r.tag.name, r.depth])).toEqual([
-      ["Casa", 0], ["Aluguel", 1], ["Mercado", 1], ["Feira", 2], ["Lazer", 0], ["Viagem", 0],
+      ["Casa", 0],
+      ["Aluguel", 1],
+      ["Mercado", 1],
+      ["Feira", 2],
+      ["Lazer", 0],
+      ["Viagem", 0],
     ]);
   });
   it("matches by name or path when searching, flat", () => {
-    expect(pickerRows(tree, "casa").map((r) => [r.tag.name, r.depth])).toEqual([["Casa", 0], ["Aluguel", 0], ["Mercado", 0], ["Feira", 0]]);
+    expect(pickerRows(tree, "casa").map((r) => [r.tag.name, r.depth])).toEqual([
+      ["Casa", 0],
+      ["Aluguel", 0],
+      ["Mercado", 0],
+      ["Feira", 0],
+    ]);
     expect(pickerRows(tree, "VIAGEM").map((r) => r.tag.name)).toEqual(["Viagem"]);
     expect(pickerRows(tree, "secreta")).toEqual([]);
   });
@@ -107,7 +157,10 @@ describe("typing a path to create a tag", () => {
   it("splits the text on > or ›, trimming and collapsing spaces", () => {
     expect(parseTypedPath("Casa")).toEqual({ names: ["Casa"], complete: false });
     expect(parseTypedPath(" Casa >  Mercado  ")).toEqual({ names: ["Casa", "Mercado"], complete: true });
-    expect(parseTypedPath("Casa›Mercado>Feira  nova")).toEqual({ names: ["Casa", "Mercado", "Feira nova"], complete: true });
+    expect(parseTypedPath("Casa›Mercado>Feira  nova")).toEqual({
+      names: ["Casa", "Mercado", "Feira nova"],
+      complete: true,
+    });
   });
   it("is not complete while a name is still missing", () => {
     expect(parseTypedPath("Casa > ").complete).toBe(false);
@@ -129,7 +182,10 @@ describe("typing a path to create a tag", () => {
   });
   it("plans the names that are missing below the deepest existing tag", () => {
     expect(planPath(tree, ["casa", "Mercado", "Padaria"])).toMatchObject({ parent: { id: 3 }, create: ["Padaria"] });
-    expect(planPath(tree, ["Casa", "Reforma", "Pintura"])).toMatchObject({ parent: { id: 2 }, create: ["Reforma", "Pintura"] });
+    expect(planPath(tree, ["Casa", "Reforma", "Pintura"])).toMatchObject({
+      parent: { id: 2 },
+      create: ["Reforma", "Pintura"],
+    });
     expect(planPath(tree, ["Estudos", "Cursos"])).toMatchObject({ parent: undefined, create: ["Estudos", "Cursos"] });
   });
   it("plans nothing when the whole path exists, naming the tag", () => {

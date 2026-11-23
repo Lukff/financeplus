@@ -17,7 +17,7 @@ class BudgetAlertState {
 
   async refresh() {
     const seq = ++this.#seq;
-    let next = 0;
+    let next: number;
     try {
       next = (await BudgetService.OverCount()) ?? 0;
     } catch {

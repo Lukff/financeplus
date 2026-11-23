@@ -20,7 +20,12 @@ test("a ledger without accounts invites the user to create one", async ({ page }
 });
 
 test("balances, net worth and the month so far follow the entries", async ({ page }) => {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }, { name: "Visa", kind: "credit_card", opening: 30000 }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Nubank", opening: 100000 },
+      { name: "Visa", kind: "credit_card", opening: 30000 },
+    ],
+  });
   await goTo(page, "Início");
 
   await expect(page.getByRole("link", { name: "Abrir o extrato de Nubank" })).toBeVisible();

@@ -1,4 +1,13 @@
-import type { AccountView, ImportLineCounterpart, ImportLineDecision, ImportLinePayee, ImportLineTags, ImportPlanLine, ImportSource, TagNode } from "$bindings";
+import type {
+  AccountView,
+  ImportLineCounterpart,
+  ImportLineDecision,
+  ImportLinePayee,
+  ImportLineTags,
+  ImportPlanLine,
+  ImportSource,
+  TagNode,
+} from "$bindings";
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
 import { addToSelection, findTag, treeConflict } from "./tags";
@@ -28,7 +37,9 @@ export function statementPattern(sources: readonly Pick<ImportSource, "extension
 
 /** The accepted types as one phrase in pt-BR: `OFX, QFX, CSV e PDF`. */
 export function extensionsLabel(extensions: readonly string[]): string {
-  return new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(extensions.map((e) => e.toUpperCase()));
+  return new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(
+    extensions.map((e) => e.toUpperCase()),
+  );
 }
 
 /** Wails sends a Go []byte as base64 text. */
@@ -54,8 +65,13 @@ export function kindMatches(kind: string, account: Pick<AccountView, "type" | "s
  * The accounts a statement can go into: open, non-placeholder accounts of the user's (assets and
  * liabilities). `matching` have the right kind; `other` are listed apart and need a confirmation.
  */
-export function targetAccounts(accounts: readonly AccountView[], kind: string): { matching: AccountView[]; other: AccountView[] } {
-  const real = accounts.filter((a) => !a.root && !a.placeholder && !a.closed && (a.type === "asset" || a.type === "liability"));
+export function targetAccounts(
+  accounts: readonly AccountView[],
+  kind: string,
+): { matching: AccountView[]; other: AccountView[] } {
+  const real = accounts.filter(
+    (a) => !a.root && !a.placeholder && !a.closed && (a.type === "asset" || a.type === "liability"),
+  );
   return { matching: real.filter((a) => kindMatches(kind, a)), other: real.filter((a) => !kindMatches(kind, a)) };
 }
 
@@ -98,7 +114,10 @@ export function matchesFilter(line: Pick<ImportPlanLine, "status">, filter: Stat
 }
 
 /** The decisions to send: only the lines whose action differs from the plan's default. */
-export function decisionsFor(lines: readonly ImportPlanLine[], actions: Record<number, LineAction>): ImportLineDecision[] {
+export function decisionsFor(
+  lines: readonly ImportPlanLine[],
+  actions: Record<number, LineAction>,
+): ImportLineDecision[] {
   const out: ImportLineDecision[] = [];
   for (const l of lines) {
     const action = actions[l.index];
@@ -159,10 +178,13 @@ type ProposedPayee = Pick<ImportPlanLine["payee"], "source" | "payeeId" | "name"
  * name, or a new payee (remembered by default, as the next import should know it). Lines with
  * nothing to propose start empty.
  */
-export function initialPayeeChoices(lines: readonly Pick<ImportPlanLine, "index" | "payee">[]): Record<number, PayeeChoice> {
+export function initialPayeeChoices(
+  lines: readonly Pick<ImportPlanLine, "index" | "payee">[],
+): Record<number, PayeeChoice> {
   const out: Record<number, PayeeChoice> = {};
   for (const { index, payee } of lines) {
-    if (payee.source === "rule" || payee.source === "alias" || payee.source === "existing") out[index] = { selection: { id: payee.payeeId, name: payee.name }, remember: false };
+    if (payee.source === "rule" || payee.source === "alias" || payee.source === "existing")
+      out[index] = { selection: { id: payee.payeeId, name: payee.name }, remember: false };
     else if (payee.source === "new") out[index] = { selection: { id: 0, name: payee.name }, remember: true };
     else out[index] = { selection: null, remember: false };
   }
@@ -174,14 +196,22 @@ export function initialPayeeChoices(lines: readonly Pick<ImportPlanLine, "index"
  * exist yet (it keeps the user's own toggle while the name is being typed), off for an existing
  * payee and when there is none.
  */
-export function withPayee(choices: Record<number, PayeeChoice>, index: number, selection: PayeeSelection): Record<number, PayeeChoice> {
+export function withPayee(
+  choices: Record<number, PayeeChoice>,
+  index: number,
+  selection: PayeeSelection,
+): Record<number, PayeeChoice> {
   const prev = choices[index];
   const isNew = selection !== null && selection.id === 0;
   const wasNew = prev?.selection != null && prev.selection.id === 0;
   return { ...choices, [index]: { selection, remember: isNew ? (wasNew ? prev.remember : true) : false } };
 }
 
-export function withRemember(choices: Record<number, PayeeChoice>, index: number, remember: boolean): Record<number, PayeeChoice> {
+export function withRemember(
+  choices: Record<number, PayeeChoice>,
+  index: number,
+  remember: boolean,
+): Record<number, PayeeChoice> {
   const prev = choices[index];
   return prev ? { ...choices, [index]: { ...prev, remember } } : choices;
 }
@@ -202,7 +232,8 @@ export function payeeKind(proposed: ProposedPayee, choice: PayeeChoice | undefin
   const sel = choice?.selection;
   if (!sel) return null;
   if (sel.id === 0) return "new";
-  if (sel.id === proposed.payeeId) return proposed.source === "rule" ? "rule" : proposed.source === "alias" ? "alias" : "existing";
+  if (sel.id === proposed.payeeId)
+    return proposed.source === "rule" ? "rule" : proposed.source === "alias" ? "alias" : "existing";
   return "changed";
 }
 
@@ -251,20 +282,26 @@ export function proposedTags(c: Partial<Categorization> | undefined): number[] {
 }
 
 /** The tags each line starts with: what the rules and a high suggestion propose, or none. */
-export function initialTagChoices(lines: readonly (Pick<ImportPlanLine, "index"> & Partial<Categorization>)[]): Record<number, number[]> {
+export function initialTagChoices(
+  lines: readonly (Pick<ImportPlanLine, "index"> & Partial<Categorization>)[],
+): Record<number, number[]> {
   const out: Record<number, number[]> = {};
   for (const l of lines) out[l.index] = proposedTags(l);
   return out;
 }
 
-export const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((x) => b.includes(x));
+export const sameSet = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
 
 /**
  * Where the tags of a line come from, for the marks next to them: "rule" while they are exactly the
  * proposal and a rule gave some of them, "suggested" when only the history did, "changed" once the
  * user edited them, null when there are none.
  */
-export function tagsKind(c: Partial<Categorization> | undefined, chosen: readonly number[] | undefined): "rule" | "suggested" | "changed" | null {
+export function tagsKind(
+  c: Partial<Categorization> | undefined,
+  chosen: readonly number[] | undefined,
+): "rule" | "suggested" | "changed" | null {
   const tags = chosen ?? [];
   const proposed = proposedTags(c);
   if (tags.length === 0) return proposed.length > 0 ? "changed" : null;
@@ -281,7 +318,11 @@ export function ruleNames(proposed: ProposedRules | undefined): string[] {
  * The low suggestion offered next to a line's tags, or 0: while the suggested tag still exists, is
  * not chosen yet and no chosen tag is in its tree (accepting never makes a second tag of a tree).
  */
-export function offeredSuggestion(c: Partial<Categorization> | undefined, chosen: readonly number[] | undefined, tree: readonly TagNode[]): number {
+export function offeredSuggestion(
+  c: Partial<Categorization> | undefined,
+  chosen: readonly number[] | undefined,
+  tree: readonly TagNode[],
+): number {
   const s = c?.suggestion;
   if (!s || s.confidence !== "low" || !findTag(tree, s.tagId)) return 0;
   const picked = chosen ?? [];
@@ -289,7 +330,11 @@ export function offeredSuggestion(c: Partial<Categorization> | undefined, chosen
 }
 
 /** The tags after accepting a suggested tag: it joins the chosen ones (never two of a tree). */
-export function withSuggested(chosen: readonly number[] | undefined, tagId: number, tree: readonly TagNode[]): number[] {
+export function withSuggested(
+  chosen: readonly number[] | undefined,
+  tagId: number,
+  tree: readonly TagNode[],
+): number[] {
   return addToSelection(tree, chosen ?? [], tagId);
 }
 
@@ -297,13 +342,18 @@ export function withSuggested(chosen: readonly number[] | undefined, tagId: numb
  * Whether an edit of a line's tags corrects what was proposed, which offers a rule: the line ends
  * up with a tag that it did not have before the edit and that was not proposed for it.
  */
-export function correctsTags(c: Partial<Categorization> | undefined, before: readonly number[] | undefined, after: readonly number[]): boolean {
+export function correctsTags(
+  c: Partial<Categorization> | undefined,
+  before: readonly number[] | undefined,
+  after: readonly number[],
+): boolean {
   const proposed = proposedTags(c);
   return after.some((id) => !(before ?? []).includes(id) && !proposed.includes(id));
 }
 
 /** The text a rule made from a line matches: the cleaned name, or the raw description when there is none. */
-export const ruleText = (line: Pick<ImportPlanLine, "cleanedName" | "description">) => (line.cleanedName || line.description).trim().replace(/\s+/g, " ");
+export const ruleText = (line: Pick<ImportPlanLine, "cleanedName" | "description">) =>
+  (line.cleanedName || line.description).trim().replace(/\s+/g, " ");
 
 /** The key "do not ask again" remembers in one review: the same description, ignoring case and accents. */
 export const offerKey = (line: Pick<ImportPlanLine, "cleanedName" | "description">) => foldName(ruleText(line));
@@ -338,7 +388,8 @@ export function tagsFor(
   const out: ImportLineTags[] = [];
   for (const { index } of lines) {
     const tags = choices[index] ?? [];
-    if (actions[index] === "create" && tags.length > 0 && !isTransfer(counterparts, index)) out.push({ index, tagIds: [...tags] });
+    if (actions[index] === "create" && tags.length > 0 && !isTransfer(counterparts, index))
+      out.push({ index, tagIds: [...tags] });
   }
   return out;
 }
@@ -364,11 +415,17 @@ const proposalOf = (state: ReviewState, line: ImportPlanLine): Categorization =>
 
 /** Whether the line is one the new rule may reach at all: it will be created, as an ordinary (non-transfer) entry. */
 function reachable(state: ReviewState, line: ImportPlanLine, exceptIndex: number): boolean {
-  return line.index !== exceptIndex && line.status !== "duplicate" && state.actions[line.index] === "create" && !isTransfer(state.counterparts, line.index);
+  return (
+    line.index !== exceptIndex &&
+    line.status !== "duplicate" &&
+    state.actions[line.index] === "create" &&
+    !isTransfer(state.counterparts, line.index)
+  );
 }
 
 /** The tags are still exactly the automatic proposal (rules, or a high suggestion): the user has not edited them. */
-const tagsAreAutomatic = (state: ReviewState, line: ImportPlanLine) => sameSet(state.tagChoices[line.index] ?? [], proposedTags(proposalOf(state, line)));
+const tagsAreAutomatic = (state: ReviewState, line: ImportPlanLine) =>
+  sameSet(state.tagChoices[line.index] ?? [], proposedTags(proposalOf(state, line)));
 
 /** The payee is still the one the plan proposed (or a rule gave): the user has not changed it. */
 function payeeIsAutomatic(state: ReviewState, line: ImportPlanLine): boolean {
@@ -383,7 +440,10 @@ function payeeIsAutomatic(state: ReviewState, line: ImportPlanLine): boolean {
  * rule came from, and still carry an automatic tag proposal or an automatic payee. A line the user
  * edited in both is left out, since nothing could change in it.
  */
-export function linesToReevaluate(state: ReviewState, exceptIndex: number): { line: ImportPlanLine; payeeId: number }[] {
+export function linesToReevaluate(
+  state: ReviewState,
+  exceptIndex: number,
+): { line: ImportPlanLine; payeeId: number }[] {
   const out: { line: ImportPlanLine; payeeId: number }[] = [];
   for (const line of state.lines) {
     if (!reachable(state, line, exceptIndex)) continue;
@@ -410,8 +470,18 @@ export interface Reevaluation {
  * history suggestion or an older rule's tag, so there is still at most one tag per tree), tags the
  * user chose stay; an unchanged payee takes the payee a rule sets, a payee the user chose stays.
  */
-export function applyReevaluation(state: ReviewState, answers: readonly LineAnswer[], exceptIndex: number): Reevaluation {
-  const out: Reevaluation = { categories: { ...state.categories }, tagChoices: { ...state.tagChoices }, payeeChoices: { ...state.payeeChoices }, payees: {}, updated: [] };
+export function applyReevaluation(
+  state: ReviewState,
+  answers: readonly LineAnswer[],
+  exceptIndex: number,
+): Reevaluation {
+  const out: Reevaluation = {
+    categories: { ...state.categories },
+    tagChoices: { ...state.tagChoices },
+    payeeChoices: { ...state.payeeChoices },
+    payees: {},
+    updated: [],
+  };
   const byIndex = new Map(state.lines.map((l) => [l.index, l]));
   for (const a of answers) {
     const line = byIndex.get(a.index);
@@ -420,8 +490,11 @@ export function applyReevaluation(state: ReviewState, answers: readonly LineAnsw
     if (tagsAreAutomatic(state, line)) {
       const before = state.tagChoices[line.index] ?? [];
       const next = proposedTags(a);
-      const rulesChanged = (a.rules.rules ?? []).map((r) => r.id).join() !== (proposalOf(state, line).rules.rules ?? []).map((r) => r.id).join();
-      if (!sameSet(before, next) || rulesChanged) out.categories[line.index] = { rules: a.rules, suggestion: a.suggestion };
+      const rulesChanged =
+        (a.rules.rules ?? []).map((r) => r.id).join() !==
+        (proposalOf(state, line).rules.rules ?? []).map((r) => r.id).join();
+      if (!sameSet(before, next) || rulesChanged)
+        out.categories[line.index] = { rules: a.rules, suggestion: a.suggestion };
       if (!sameSet(before, next)) {
         out.tagChoices[line.index] = next;
         changed = true;
@@ -432,7 +505,15 @@ export function applyReevaluation(state: ReviewState, answers: readonly LineAnsw
       const current = state.payeeChoices[line.index]?.selection;
       if (current?.id !== rulePayee.payeeId) {
         out.payeeChoices[line.index] = { selection: { id: rulePayee.payeeId, name: rulePayee.name }, remember: false };
-        out.payees[line.index] = { ...line.payee, source: "rule", payeeId: rulePayee.payeeId, name: rulePayee.name, aliasId: 0, ruleId: rulePayee.ruleId, ruleName: rulePayee.ruleName };
+        out.payees[line.index] = {
+          ...line.payee,
+          source: "rule",
+          payeeId: rulePayee.payeeId,
+          name: rulePayee.name,
+          aliasId: 0,
+          ruleId: rulePayee.ruleId,
+          ruleName: rulePayee.ruleName,
+        };
         changed = true;
       }
     }
@@ -447,7 +528,13 @@ export function applyReevaluation(state: ReviewState, answers: readonly LineAnsw
  */
 export function counterpartAccounts(accounts: readonly AccountView[], targetId: number): AccountView[] {
   return accounts.filter(
-    (a) => !a.root && !a.placeholder && !a.closed && !a.hidden && (a.type === "asset" || a.type === "liability") && a.id !== targetId,
+    (a) =>
+      !a.root &&
+      !a.placeholder &&
+      !a.closed &&
+      !a.hidden &&
+      (a.type === "asset" || a.type === "liability") &&
+      a.id !== targetId,
   );
 }
 
@@ -460,7 +547,11 @@ export const isTransfer = (counterparts: Record<number, number>, index: number) 
  * Sets the other account of a line (0 clears it). The line's payee and tags choices are left as
  * they were: they are hidden and not sent while the line is a transfer, and come back when it is not.
  */
-export function withCounterpart(counterparts: Record<number, number>, index: number, accountId: number): Record<number, number> {
+export function withCounterpart(
+  counterparts: Record<number, number>,
+  index: number,
+  accountId: number,
+): Record<number, number> {
   const next = { ...counterparts };
   if (accountId > 0) next[index] = accountId;
   else delete next[index];
@@ -475,7 +566,8 @@ export function counterpartsFor(
 ): ImportLineCounterpart[] {
   const out: ImportLineCounterpart[] = [];
   for (const { index } of lines) {
-    if (actions[index] === "create" && isTransfer(counterparts, index)) out.push({ index, accountId: counterparts[index] });
+    if (actions[index] === "create" && isTransfer(counterparts, index))
+      out.push({ index, accountId: counterparts[index] });
   }
   return out;
 }
@@ -517,7 +609,10 @@ export function lineRegisterPath(
 }
 
 /** Whether an undo preview lets the user go ahead, and whether the extra confirmation is required. */
-export function undoState(p: { blocked: boolean; needsConfirmation: boolean }, acknowledged: boolean): { allowed: boolean; confirm: boolean } {
+export function undoState(
+  p: { blocked: boolean; needsConfirmation: boolean },
+  acknowledged: boolean,
+): { allowed: boolean; confirm: boolean } {
   if (p.blocked) return { allowed: false, confirm: false };
   return { allowed: !p.needsConfirmation || acknowledged, confirm: p.needsConfirmation && acknowledged };
 }
@@ -528,7 +623,10 @@ export function undoState(p: { blocked: boolean; needsConfirmation: boolean }, a
  * which the user can change. Nothing merges unless it is sent.
  */
 export function initialForecastChoices(
-  lines: readonly { index: number; forecast?: { best: { transactionId: number }; alternatives?: unknown[] | null; confidence: string } | null }[],
+  lines: readonly {
+    index: number;
+    forecast?: { best: { transactionId: number }; alternatives?: unknown[] | null; confidence: string } | null;
+  }[],
 ): Record<number, number> {
   const out: Record<number, number> = {};
   for (const l of lines) {
@@ -575,7 +673,8 @@ export function discountsFor(
 ): { index: number; planId: number }[] {
   const out: { index: number; planId: number }[] = [];
   for (const { index } of lines) {
-    if (actions[index] === "create" && !isTransfer(counterparts, index) && choices[index]) out.push({ index, planId: choices[index] });
+    if (actions[index] === "create" && !isTransfer(counterparts, index) && choices[index])
+      out.push({ index, planId: choices[index] });
   }
   return out;
 }
@@ -589,7 +688,10 @@ export function newPlansFor(
   counterparts: Record<number, number>,
 ): number[] {
   return lines
-    .filter(({ index }) => actions[index] === "create" && !isTransfer(counterparts, index) && !forecasts[index] && choices[index])
+    .filter(
+      ({ index }) =>
+        actions[index] === "create" && !isTransfer(counterparts, index) && !forecasts[index] && choices[index],
+    )
     .map(({ index }) => index);
 }
 

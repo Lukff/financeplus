@@ -80,14 +80,21 @@
     );
   });
 
-  const horizonLabel = (h: Horizon) => (h === 3 ? m.reports_cashflow_horizon_3() : h === 6 ? m.reports_cashflow_horizon_6() : m.reports_cashflow_horizon_12());
+  const horizonLabel = (h: Horizon) =>
+    h === 3
+      ? m.reports_cashflow_horizon_3()
+      : h === 6
+        ? m.reports_cashflow_horizon_6()
+        : m.reports_cashflow_horizon_12();
 
   const allIds = $derived((result?.accounts ?? []).map((a) => a.id));
   const selectedCount = $derived((result?.accounts ?? []).filter((a) => a.selected).length);
   const chooseHorizon = (h: Horizon) => router.replace(cashFlowPath(accountIds, h));
   const toggle = (id: number) => router.replace(cashFlowPath(toggleAccount(accountIds, allIds, id), horizon));
   const accountsSummary = $derived(
-    accountIds.length === 0 ? m.reports_cashflow_accounts_all() : m.reports_cashflow_accounts_some({ count: selectedCount, total: allIds.length }),
+    accountIds.length === 0
+      ? m.reports_cashflow_accounts_all()
+      : m.reports_cashflow_accounts_some({ count: selectedCount, total: allIds.length }),
   );
 
   function choosePayer(cardId: number, accountId: number) {
@@ -97,7 +104,9 @@
   }
 
   const series: ChartSeries[] = [{ key: "balance", label: m.reports_cashflow_series(), color: tagColor(1) }];
-  const categories = $derived(result ? cashFlowCategories(result.points, result.today, m.reports_cashflow_today()) : []);
+  const categories = $derived(
+    result ? cashFlowCategories(result.points, result.today, m.reports_cashflow_today()) : [],
+  );
   const lowestMark = $derived.by(() => {
     if (!result) return undefined;
     const { date, balance } = result.lowest;
@@ -109,16 +118,21 @@
   const needPayer = $derived(result ? cardsNeedingPayer(result.cards, payers) : []);
   const endBalance = $derived(result && result.points.length ? result.points[result.points.length - 1].balance : 0);
   const replaced = $derived((result?.statements ?? []).filter((s) => s.replacedByScheduled));
-  const otherPayer = $derived((result?.cards ?? []).filter((c) => c.payerAccountId && !c.payerSelected && !c.cycleMissing));
+  const otherPayer = $derived(
+    (result?.cards ?? []).filter((c) => c.payerAccountId && !c.payerSelected && !c.cycleMissing),
+  );
   const noCycle = $derived((result?.cards ?? []).filter((c) => c.cycleMissing));
 
   const groups = $derived(groupPending(result?.pending ?? []));
-  const groupName = (g: PendingGroup) => (g.kind === "statement_overdue" ? m.reports_cashflow_statement({ card: g.name }) : g.name);
+  const groupName = (g: PendingGroup) =>
+    g.kind === "statement_overdue" ? m.reports_cashflow_statement({ card: g.name }) : g.name;
   function groupText(g: PendingGroup): string {
     const p = g.first;
     if (g.count > 1) {
       const range = { count: g.count, from: formatDate(g.from), to: formatDate(g.to) };
-      return g.kind === "overdue" ? m.reports_cashflow_pending_overdue_many(range) : m.reports_cashflow_pending_no_amount_many(range);
+      return g.kind === "overdue"
+        ? m.reports_cashflow_pending_overdue_many(range)
+        : m.reports_cashflow_pending_no_amount_many(range);
     }
     if (g.kind === "no_amount") return m.reports_cashflow_pending_no_amount();
     if (g.kind === "overdue") return m.reports_cashflow_pending_overdue({ date: formatDate(p.date) });
@@ -130,7 +144,9 @@
   <div class="bar">
     <div class="fp-segment" role="group" aria-label={m.reports_cashflow_horizon_label()} data-testid="cashflow-horizon">
       {#each horizonOptions as option (option)}
-        <button type="button" aria-pressed={horizon === option} onclick={() => chooseHorizon(option)}>{horizonLabel(option)}</button>
+        <button type="button" aria-pressed={horizon === option} onclick={() => chooseHorizon(option)}
+          >{horizonLabel(option)}</button
+        >
       {/each}
     </div>
     {#if result && result.accounts.length}
@@ -159,7 +175,11 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.reports_cashflow_load_failed()} {loadError}</p>
   {:else if result && result.accounts.length === 0 && !loading}
-    <EmptyState icon={Banknote} title={m.reports_cashflow_no_accounts_title()} text={m.reports_cashflow_no_accounts_text()} />
+    <EmptyState
+      icon={Banknote}
+      title={m.reports_cashflow_no_accounts_title()}
+      text={m.reports_cashflow_no_accounts_text()}
+    />
   {:else}
     {#if result && !loading && result.firstNegativeDate}
       <div class="warning" role="alert" data-testid="cashflow-warning">
@@ -176,7 +196,12 @@
 
     {#if result && !loading}
       <div class="summary" data-testid="cashflow-summary">
-        <Metric label={m.reports_cashflow_balance_today()} value={result.startBalance} size="lg" valueTestid="cashflow-start" />
+        <Metric
+          label={m.reports_cashflow_balance_today()}
+          value={result.startBalance}
+          size="lg"
+          valueTestid="cashflow-start"
+        />
         <Metric
           label={`${m.reports_cashflow_lowest()} · ${m.reports_cashflow_lowest_on({ date: formatDate(result.lowest.date) })}`}
           value={result.lowest.balance}
@@ -196,20 +221,28 @@
 
     {#if result && !loading && (groups.length || needPayer.length)}
       <section class="fp-card pending" aria-labelledby="cashflow-pending-title" data-testid="cashflow-pending">
-        <CardHeader level={3} titleId="cashflow-pending-title" title={m.reports_cashflow_pending_title({ count: groups.length + needPayer.length })} />
+        <CardHeader
+          level={3}
+          titleId="cashflow-pending-title"
+          title={m.reports_cashflow_pending_title({ count: groups.length + needPayer.length })}
+        />
         <p class="fp-muted">{m.reports_cashflow_pending_text()}</p>
         <ul>
           {#each groups as g (g.key)}
             <li data-testid="cashflow-pending-item">
               <Badge tone="warning" class={g.kind === "no_amount" ? "fp-badge--dashed" : undefined}>
-                {g.kind === "no_amount" ? m.reports_cashflow_pending_badge_no_amount() : m.reports_cashflow_pending_badge_late()}
+                {g.kind === "no_amount"
+                  ? m.reports_cashflow_pending_badge_no_amount()
+                  : m.reports_cashflow_pending_badge_late()}
               </Badge>
               <span class="what">{groupName(g)}</span>
               <span class="fp-muted grow">{groupText(g)}</span>
               <a
                 class="fp-btn fp-btn--secondary fp-btn--sm"
                 href={`#${pendingLink(g.first)}`}
-                aria-label={g.kind === "no_amount" ? m.reports_cashflow_pending_define_label({ name: groupName(g) }) : m.reports_cashflow_pending_fix_label({ name: groupName(g) })}
+                aria-label={g.kind === "no_amount"
+                  ? m.reports_cashflow_pending_define_label({ name: groupName(g) })
+                  : m.reports_cashflow_pending_fix_label({ name: groupName(g) })}
               >
                 {g.kind === "no_amount" ? m.reports_cashflow_pending_define() : m.reports_cashflow_pending_fix()}
               </a>
@@ -246,14 +279,20 @@
       emptyTitle={m.reports_cashflow_empty_title()}
       emptyText={m.reports_cashflow_empty_text()}
     >
-      <LineChart {categories} {series} step
+      <LineChart
+        {categories}
+        {series}
+        step
         threshold={{ value: 0, label: m.reports_cashflow_zero() }}
         mark={lowestMark}
-        ariaLabel={m.reports_cashflow_card_title()} />
+        ariaLabel={m.reports_cashflow_card_title()}
+      />
     </ChartCard>
 
     {#each replaced as s (`${s.cardAccountId}-${s.month}`)}
-      <p class="fp-muted note" data-testid="cashflow-replaced">{m.reports_cashflow_replaced({ card: s.cardName, month: s.month })}</p>
+      <p class="fp-muted note" data-testid="cashflow-replaced">
+        {m.reports_cashflow_replaced({ card: s.cardName, month: s.month })}
+      </p>
     {/each}
     {#each otherPayer as c (c.accountId)}
       <p class="fp-muted note">{m.reports_cashflow_other_payer({ card: c.name, account: c.payerAccountName })}</p>
@@ -281,15 +320,23 @@
                 <tr data-testid="cashflow-event">
                   <td>{formatDate(e.date)}</td>
                   <td>
-                    <TextLink href={`#${eventLink(e)}`}>{e.kind === "statement" ? m.reports_cashflow_statement({ card: e.description }) : e.description}</TextLink>
+                    <TextLink href={`#${eventLink(e)}`}
+                      >{e.kind === "statement"
+                        ? m.reports_cashflow_statement({ card: e.description })
+                        : e.description}</TextLink
+                    >
                     {#if e.date === result.lowest.date && e.balance === result.lowest.balance}
                       <Badge tone="warning">{m.reports_cashflow_lowest()}</Badge>
                     {/if}
                   </td>
                   <td>{e.accountName}</td>
                   <td class="num">
-                    {#if e.estimated}<span aria-hidden="true">~</span><span class="fp-sr">{m.reports_cashflow_estimated()}</span>{/if}
-                    <span class={["fp-amount", e.amount > 0 && "fp-amount--income"]}>{formatBRL(e.amount, { sign: true })}</span>
+                    {#if e.estimated}<span aria-hidden="true">~</span><span class="fp-sr"
+                        >{m.reports_cashflow_estimated()}</span
+                      >{/if}
+                    <span class={["fp-amount", e.amount > 0 && "fp-amount--income"]}
+                      >{formatBRL(e.amount, { sign: true })}</span
+                    >
                   </td>
                   <td class={["num", e.balance < 0 && "neg"]}>{formatBRL(e.balance)}</td>
                 </tr>

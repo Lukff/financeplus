@@ -100,17 +100,26 @@ test.describe("search mode", () => {
     // A fresh page: the outer beforeEach opened the ledger without these.
     await page.goto("about:blank");
     await openLedger(page, {
-      accounts: [{ name: "Nubank", opening: 100000 }, { name: "Carteira", opening: 5000 }],
+      accounts: [
+        { name: "Nubank", opening: 100000 },
+        { name: "Carteira", opening: 5000 },
+      ],
       tags: [{ name: "Casa" }, { name: "Mercado", parent: "Casa" }],
       entries: [
         { amount: 4590, description: "Padaria do bairro", date: "2026-11-02" },
         { amount: 12000, description: "Mercado semanal", date: "2026-11-03" },
-        ...Array.from({ length: 6 }, (_, i) => ({ amount: 1000 + i, description: `Café ${i + 1}`, date: "2026-11-04" })),
+        ...Array.from({ length: 6 }, (_, i) => ({
+          amount: 1000 + i,
+          description: `Café ${i + 1}`,
+          date: "2026-11-04",
+        })),
       ],
     });
   });
 
-  test("/ opens search mode with / typed; deleting it switches to commands and typing it comes back", async ({ page }) => {
+  test("/ opens search mode with / typed; deleting it switches to commands and typing it comes back", async ({
+    page,
+  }) => {
     await page.keyboard.press("/");
     await expect(bar(page)).toBeVisible();
     await expect(input(page)).toHaveValue("/");

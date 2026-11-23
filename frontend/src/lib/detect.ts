@@ -78,7 +78,10 @@ function monthlyRule(d: Date[], tol: number): { rule: Rule; adjust: "none" | "ne
   const wd = d[0].getUTCDay() + 1;
   const nth = Math.floor((d[0].getUTCDate() - 1) / 7) + 1;
   if (d.every((t) => t.getUTCDay() + 1 === wd && Math.floor((t.getUTCDate() - 1) / 7) + 1 === nth)) {
-    return { rule: { day: { kind: "nth_weekdays", weekdays: [wd], nth: [nth] }, month: { kind: "all" } }, adjust: "none" };
+    return {
+      rule: { day: { kind: "nth_weekdays", weekdays: [wd], nth: [nth] }, month: { kind: "all" } },
+      adjust: "none",
+    };
   }
   return null;
 }
@@ -91,7 +94,13 @@ function amountOf(list: Txn[]): { state: "fixed" | "estimated"; amount: number }
   return { state: "estimated", amount: Math.floor((sum + list.length / 2) / list.length) };
 }
 
-export function detect(txns: Txn[], today: string, covered: Covered[], dismissed: Set<string>, tolerance = 4): Suggestion[] {
+export function detect(
+  txns: Txn[],
+  today: string,
+  covered: Covered[],
+  dismissed: Set<string>,
+  tolerance = 4,
+): Suggestion[] {
   const todayDate = parse(today);
   const coveredKeys = new Set(covered.map(keyOf));
   const groups = new Map<string, Txn[]>();
@@ -131,7 +140,10 @@ export function detect(txns: Txn[], today: string, covered: Covered[], dismissed
       const months = new Map<number, number>();
       d.forEach((x) => months.set(x.getUTCMonth() + 1, (months.get(x.getUTCMonth() + 1) ?? 0) + 1));
       const month = [...months.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
-      rule = { day: { kind: "list", days: [lowerMedian(d.map((x) => x.getUTCDate()))] }, month: { kind: "list", months: [month] } };
+      rule = {
+        day: { kind: "list", days: [lowerMedian(d.map((x) => x.getUTCDate()))] },
+        month: { kind: "list", months: [month] },
+      };
     } else continue;
     const half = { weekly: 3, monthly: 15, yearly: 180 }[interval];
     const lastDate = list[list.length - 1].date;
@@ -144,10 +156,24 @@ export function detect(txns: Txn[], today: string, covered: Covered[], dismissed
     const key = `${k}|${interval}`;
     if (dismissed.has(key)) continue;
     out.push({
-      key, payeeId: last.payeeId, description: last.description.trim(), kind: last.kind, fromId: last.fromId, toId: last.toId,
-      interval, amountState: state, amount, rule, adjust, next, confidence, transactionIds: list.map((t) => t.id),
+      key,
+      payeeId: last.payeeId,
+      description: last.description.trim(),
+      kind: last.kind,
+      fromId: last.fromId,
+      toId: last.toId,
+      interval,
+      amountState: state,
+      amount,
+      rule,
+      adjust,
+      next,
+      confidence,
+      transactionIds: list.map((t) => t.id),
     });
   }
   const rank = { high: 0, medium: 1, low: 2 };
-  return out.sort((a, b) => rank[a.confidence] - rank[b.confidence] || a.next.localeCompare(b.next) || a.key.localeCompare(b.key));
+  return out.sort(
+    (a, b) => rank[a.confidence] - rank[b.confidence] || a.next.localeCompare(b.next) || a.key.localeCompare(b.key),
+  );
 }

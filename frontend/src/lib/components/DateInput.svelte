@@ -6,7 +6,16 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import { m } from "$lib/paraglide/messages";
   import { formatMonthLong } from "$lib/format";
-  import { clampISO, displayDate, isCompleteDateText, monthGrid, parseDateText, shiftDays, shiftMonths, todayISO } from "$lib/dateInput";
+  import {
+    clampISO,
+    displayDate,
+    isCompleteDateText,
+    monthGrid,
+    parseDateText,
+    shiftDays,
+    shiftMonths,
+    todayISO,
+  } from "$lib/dateInput";
   import Field from "./Field.svelte";
 
   interface Props {
@@ -220,10 +229,20 @@
       <div class="cal-head">
         <strong class="text-body-strong">{formatMonthLong(shown)}</strong>
         <span class="fp-row nav">
-          <button type="button" class="fp-iconbtn fp-iconbtn--sm" aria-label={m.date_input_prev()} onclick={() => (shown = shiftMonths(shown, -1))}>
+          <button
+            type="button"
+            class="fp-iconbtn fp-iconbtn--sm"
+            aria-label={m.date_input_prev()}
+            onclick={() => (shown = shiftMonths(shown, -1))}
+          >
             <ChevronLeft class="fp-ico" aria-hidden="true" />
           </button>
-          <button type="button" class="fp-iconbtn fp-iconbtn--sm" aria-label={m.date_input_next()} onclick={() => (shown = shiftMonths(shown, 1))}>
+          <button
+            type="button"
+            class="fp-iconbtn fp-iconbtn--sm"
+            aria-label={m.date_input_next()}
+            onclick={() => (shown = shiftMonths(shown, 1))}
+          >
             <ChevronRight class="fp-ico" aria-hidden="true" />
           </button>
         </span>
@@ -248,7 +267,13 @@
 {/snippet}
 
 {#if label}
-  <Field {label} hint={invalid ? undefined : hint} error={error ?? (invalid ? m.date_input_invalid() : undefined)} id={ownId} {hideLabel}>
+  <Field
+    {label}
+    hint={invalid ? undefined : hint}
+    error={error ?? (invalid ? m.date_input_invalid() : undefined)}
+    id={ownId}
+    {hideLabel}
+  >
     {#snippet children(c)}{@render control(c.id, c.describedBy)}{/snippet}
   </Field>
 {:else}

@@ -61,8 +61,10 @@ function validate(folder: string): { remote: Config["remote"] } {
   if (!f || f === "/sync/inexistente") fail("sync_folder_unavailable");
   if (f.startsWith("/dados")) fail("sync_folder_inside_data");
   if (f === "/sync/outro-livro") fail("sync_folder_used_by_ledger", { ledger_name: "Família" });
-  if (f === "/sync/arquivo-de-outro") fail("sync_folder_other_ledger", { ledger_id: "mock-other", registered_here: true });
-  if (f === "/sync/livro-excluido") fail("sync_folder_other_ledger", { ledger_id: "mock-gone", registered_here: false });
+  if (f === "/sync/arquivo-de-outro")
+    fail("sync_folder_other_ledger", { ledger_id: "mock-other", registered_here: true });
+  if (f === "/sync/livro-excluido")
+    fail("sync_folder_other_ledger", { ledger_id: "mock-gone", registered_here: false });
   if (f === "/sync/varios") fail("sync_folder_several_ledgers");
   if (f === "/sync/somente-leitura") fail("sync_folder_not_writable");
   return { remote: f === "/sync/meu" ? "different" : "none" };
@@ -84,7 +86,13 @@ function status(c: Config | undefined): SyncStatusView {
   else if (c.remote === "none") state = c.syncedHere ? "remote_missing" : "not_sent";
   else {
     const remoteChanged = !c.syncedHere || c.remote === "different";
-    state = remoteChanged ? (localChanged ? "both_changed" : "remote_changed") : localChanged ? "local_changes" : "in_sync";
+    state = remoteChanged
+      ? localChanged
+        ? "both_changed"
+        : "remote_changed"
+      : localChanged
+        ? "local_changes"
+        : "in_sync";
   }
   return { state, ...base };
 }
@@ -92,7 +100,12 @@ function status(c: Config | undefined): SyncStatusView {
 export function createSyncBackend(
   currentId: () => string | null,
   onReceived: (name: string) => void = () => {},
-  addLedger: (name: string) => { id: string; name: string; lastOpened: string; locked: boolean } = () => ({ id: "x", name: "x", lastOpened: "", locked: false }),
+  addLedger: (name: string) => { id: string; name: string; lastOpened: string; locked: boolean } = () => ({
+    id: "x",
+    name: "x",
+    lastOpened: "",
+    locked: false,
+  }),
 ) {
   const open = (): string => currentId() ?? fail("no_ledger_open");
 
@@ -203,7 +216,13 @@ export function createSyncBackend(
         if (length > 256) fail("sync_passphrase_too_long", { min: 8, max: 256 });
         const given = current || c.remembered || fail("sync_passphrase_required");
         if (c.passphrase && given !== c.passphrase) fail("sync_passphrase_wrong");
-        Object.assign(c, { passphrase: next, localChanges: 0, syncedHere: true, remote: "same", lastSyncAt: new Date().toISOString() });
+        Object.assign(c, {
+          passphrase: next,
+          localChanges: 0,
+          syncedHere: true,
+          remote: "same",
+          lastSyncAt: new Date().toISOString(),
+        });
         if (c.keyring && (remember || c.remembered)) c.remembered = next;
         return ok(status(c));
       },
@@ -244,14 +263,22 @@ export function createSyncBackend(
       },
       KeepMine: (passphrase: string, remoteHash: string) => {
         const c = configs.get(open()) ?? fail("sync_not_configured");
-        if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`) fail("sync_remote_changed_again");
+        if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`)
+          fail("sync_remote_changed_again");
         if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
-        Object.assign(c, { passphrase, remote: "same", syncedHere: true, localChanges: 0, lastSyncAt: new Date().toISOString() });
+        Object.assign(c, {
+          passphrase,
+          remote: "same",
+          syncedHere: true,
+          localChanges: 0,
+          lastSyncAt: new Date().toISOString(),
+        });
         return ok({ outcome: "sent", status: status(c) });
       },
       UseFolder: (passphrase: string, remoteHash: string) => {
         const c = configs.get(open()) ?? fail("sync_not_configured");
-        if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`) fail("sync_remote_changed_again");
+        if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`)
+          fail("sync_remote_changed_again");
         if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
         const passwordChanged = c.remotePasswordChanged;
         Object.assign(c, { syncedHere: true, localChanges: 0, remote: "same", lastSyncAt: new Date().toISOString() });

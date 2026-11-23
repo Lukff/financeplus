@@ -180,7 +180,11 @@ export interface CreationSwap {
  * A new tag inside `parent` joins the tree of `parent`, and a split holds one tag per tree, so a
  * chosen tag of that tree has to make room. No parent means a new tree: nothing to replace.
  */
-export function creationSwap(tree: readonly TagNode[], selected: readonly number[], parent: TagNode | undefined): CreationSwap | undefined {
+export function creationSwap(
+  tree: readonly TagNode[],
+  selected: readonly number[],
+  parent: TagNode | undefined,
+): CreationSwap | undefined {
   if (!parent) return undefined;
   const old = flattenTags(tree).find((f) => f.tag.rootId === parent.rootId && selected.includes(f.tag.id))?.tag;
   if (!old) return undefined;

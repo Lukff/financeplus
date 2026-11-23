@@ -145,7 +145,6 @@
 {#snippet newBudget()}<Button variant="primary" icon={Plus} onclick={create}>{m.budget_new()}</Button>{/snippet}
 
 <section class="fp-screen">
-
   <div class="monthbar" role="group" aria-label={m.budget_month_nav()}>
     <IconButton icon={ChevronLeft} label={m.budget_month_prev()} onclick={() => setMonth(shiftMonth(month, -1))} />
     <button
@@ -154,8 +153,8 @@
       aria-label={m.budget_month_pick({ month: monthLabel(month) })}
       aria-live="polite"
       data-testid="budget-month"
-      onclick={pickMonth}
-    >{monthLabel(month)}</button>
+      onclick={pickMonth}>{monthLabel(month)}</button
+    >
     <IconButton icon={ChevronRight} label={m.budget_month_next()} onclick={() => setMonth(shiftMonth(month, 1))} />
     <input
       bind:this={monthField}
@@ -199,15 +198,23 @@
             {@const tag = tagOf(row.tagId)}
             {@const parents = alsoCountsIn(row, rows, tagState.tree)}
             {@const accounts = accountNames(row.accountIds, accountState.list)}
-            <div class={["fp-tr", "fp-tr--body", parents.length && "child"]} role="row" data-budget={row.id} data-exception={exception !== null}>
+            <div
+              class={["fp-tr", "fp-tr--body", parents.length && "child"]}
+              role="row"
+              data-budget={row.id}
+              data-exception={exception !== null}
+            >
               <span role="cell" class="tagcell">
                 {#if tag}<TagChip {tag} showParent={false} />{/if}
                 {#if parents.length}
-                  <span class="fp-sr">{m.budget_also_counts_in({ parent: parents.map((p) => p.name).join(", ") })}</span>
+                  <span class="fp-sr">{m.budget_also_counts_in({ parent: parents.map((p) => p.name).join(", ") })}</span
+                  >
                 {/if}
               </span>
               <span role="cell" class="fp-muted" title={row.accountIds.length ? accounts : undefined}>
-                {#if row.accountIds.length}{row.accountIds.length === 1 ? accounts : m.budget_accounts_count({ count: String(row.accountIds.length) })}{/if}
+                {#if row.accountIds.length}{row.accountIds.length === 1
+                    ? accounts
+                    : m.budget_accounts_count({ count: String(row.accountIds.length) })}{/if}
               </span>
               <span role="cell" class="fp-num" title={exception !== null ? m.budget_mark_exception_title() : undefined}>
                 <span data-testid="budget-this-month" class={[exception !== null && "own"]}>
@@ -218,11 +225,17 @@
                   {/if}
                 </span>
                 {#if exception === null}
-                  {#if monthly !== null}{formatBRL(monthly)}{:else}<span class="fp-muted">{m.budget_monthly_none()}</span>{/if}
+                  {#if monthly !== null}{formatBRL(monthly)}{:else}<span class="fp-muted"
+                      >{m.budget_monthly_none()}</span
+                    >{/if}
                 {/if}
               </span>
               <span role="cell">
-                <TextLink href={"#" + spendingPathFor(month, row.tagId, row.accountIds)} aria-label={m.budget_see_spending_aria({ tag: tagName(row.tagId) })}>{m.budget_see_spending()}</TextLink>
+                <TextLink
+                  href={"#" + spendingPathFor(month, row.tagId, row.accountIds)}
+                  aria-label={m.budget_see_spending_aria({ tag: tagName(row.tagId) })}
+                  >{m.budget_see_spending()}</TextLink
+                >
               </span>
               <span role="cell">
                 <RowActions
@@ -230,13 +243,31 @@
                   label={m.row_menu_aria({ name: tagName(row.tagId) })}
                   items={[
                     ...(row.fromDefault
-                      ? [{ label: m.budget_only_month(), ariaLabel: m.budget_only_month_aria({ tag: tagName(row.tagId) }), icon: CalendarDays, onselect: () => onlyThisMonth(row) }]
+                      ? [
+                          {
+                            label: m.budget_only_month(),
+                            ariaLabel: m.budget_only_month_aria({ tag: tagName(row.tagId) }),
+                            icon: CalendarDays,
+                            onselect: () => onlyThisMonth(row),
+                          },
+                        ]
                       : []),
-                    { label: m.budget_row_menu_delete(), ariaLabel: m.budget_delete_aria({ tag: tagName(row.tagId) }), icon: Trash2, tone: "negative" as const, onselect: () => remove(row) },
+                    {
+                      label: m.budget_row_menu_delete(),
+                      ariaLabel: m.budget_delete_aria({ tag: tagName(row.tagId) }),
+                      icon: Trash2,
+                      tone: "negative" as const,
+                      onselect: () => remove(row),
+                    },
                   ]}
                 >
                   {#snippet primary()}
-                    <IconButton icon={Pencil} size="sm" label={m.budget_edit_aria({ tag: tagName(row.tagId) })} onclick={() => edit(row)} />
+                    <IconButton
+                      icon={Pencil}
+                      size="sm"
+                      label={m.budget_edit_aria({ tag: tagName(row.tagId) })}
+                      onclick={() => edit(row)}
+                    />
                   {/snippet}
                 </RowActions>
               </span>

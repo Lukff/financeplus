@@ -11,11 +11,18 @@ describe("limitTagOf", () => {
     [0, [1, 2], [], null],
     [0, [], [1, 2], null],
     [0, [], [], null],
-  ] as const)("node %s roots %j tags %j", (node, roots, tags, want) => expect(limitTagOf(node, roots, tags)).toBe(want));
+  ] as const)("node %s roots %j tags %j", (node, roots, tags, want) =>
+    expect(limitTagOf(node, roots, tags)).toBe(want),
+  );
 });
 
 describe("limits per month", () => {
-  const cats = [cat("2026-06", { a: 100, b: 50 }), cat("2026-07", { a: 300 }), cat("2026-08", { a: 10, untagged: 999 }), cat("2026-09", { a: 500 })];
+  const cats = [
+    cat("2026-06", { a: 100, b: 50 }),
+    cat("2026-07", { a: 300 }),
+    cat("2026-08", { a: 10, untagged: 999 }),
+    cat("2026-09", { a: 500 }),
+  ];
   const limits = limitsFor(cats, [
     { month: "2026-06", planned: 200, budgeted: true },
     { month: "2026-07", planned: 250, budgeted: true },
@@ -30,7 +37,11 @@ describe("limits per month", () => {
   });
 
   it("adds an empty Limite cell where there was none", () => {
-    const table = withLimitColumn({ columns: ["Mês", "A"], rows: cats.map((c) => ({ key: c.key, label: c.key, cells: ["x"] })) }, limits, "Limite");
+    const table = withLimitColumn(
+      { columns: ["Mês", "A"], rows: cats.map((c) => ({ key: c.key, label: c.key, cells: ["x"] })) },
+      limits,
+      "Limite",
+    );
     expect(table.columns).toEqual(["Mês", "A", "Limite"]);
     expect(table.rows[2].cells).toEqual(["x", ""]);
     expect(table.rows[0].cells[1]).toMatch(/R\$\s2,00/);
@@ -39,6 +50,8 @@ describe("limits per month", () => {
 
 describe("stepPath", () => {
   it("steps between neighbours and breaks where a month has no limit", () => {
-    expect(stepPath([{ x0: 0, x1: 10, y: 5 }, { x0: 10, x1: 20, y: 8 }, null, { x0: 30, x1: 40, y: 2 }])).toBe("M0,5 L10,5 L10,5 L10,8 L20,8 M30,2 L40,2");
+    expect(stepPath([{ x0: 0, x1: 10, y: 5 }, { x0: 10, x1: 20, y: 8 }, null, { x0: 30, x1: 40, y: 2 }])).toBe(
+      "M0,5 L10,5 L10,5 L10,8 L20,8 M30,2 L40,2",
+    );
   });
 });

@@ -36,6 +36,9 @@ function match<T extends Named>(list: readonly T[], term: string): SearchGroup<T
 }
 
 /** Accounts, tags and payees whose name matches the typed text (every word starts a word of it). */
-export function searchGroups<T extends Named>(lists: { accounts: readonly T[]; tags: readonly T[]; payees: readonly T[] }, term: string) {
+export function searchGroups<T extends Named>(
+  lists: { accounts: readonly T[]; tags: readonly T[]; payees: readonly T[] },
+  term: string,
+) {
   return { accounts: match(lists.accounts, term), tags: match(lists.tags, term), payees: match(lists.payees, term) };
 }

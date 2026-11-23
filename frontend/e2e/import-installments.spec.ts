@@ -78,7 +78,12 @@ async function openRegister(page: Page, name: string) {
 }
 
 test("an installment line offers the plan from its marker, and the undo takes it away", async ({ page }) => {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Nubank", opening: 500000 },
+      { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 },
+    ],
+  });
   await reviewFile(
     page,
     cardOfx([
@@ -120,7 +125,11 @@ test("an installment line offers the plan from its marker, and the undo takes it
 test("a card without closing and due day refuses the plan and imports nothing", async ({ page }) => {
   await openLedger(page);
   await createCard(page, "Visa", false);
-  await reviewFile(page, cardOfx([{ date: "20260405", amount: "-139.00", memo: "Casa Exemplo - Parcela 3/12", id: "a" }]), "Visa");
+  await reviewFile(
+    page,
+    cardOfx([{ date: "20260405", amount: "-139.00", memo: "Casa Exemplo - Parcela 3/12", id: "a" }]),
+    "Visa",
+  );
   await page.getByTestId("plan-offer").getByRole("checkbox").check();
   await page.getByRole("button", { name: /^Importar 1 lançamento$/ }).click();
   await expect(page.getByRole("alert")).toBeVisible();
@@ -144,7 +153,10 @@ async function buy(page: Page, description: string, digits: string, count: strin
 async function anticipate(page: Page, plan: string) {
   await openRegister(page, "Visa");
   await page.getByTestId("plan-badge").filter({ hasText: "1 de" }).first().click();
-  await page.getByRole("dialog", { name: new RegExp(`^Compra parcelada: ${plan}`) }).getByRole("button", { name: "Antecipar parcelas" }).click();
+  await page
+    .getByRole("dialog", { name: new RegExp(`^Compra parcelada: ${plan}`) })
+    .getByRole("button", { name: "Antecipar parcelas" })
+    .click();
   const ant = page.getByRole("dialog", { name: "Antecipar parcelas" });
   await ant.getByLabel(/2\/4 ·/).check();
   await ant.getByLabel("Dia da antecipação").fill("2026-04-05");
@@ -154,7 +166,12 @@ async function anticipate(page: Page, plan: string) {
 }
 
 test("a Desconto Antecipação credit joins the plan it belongs to, and the undo is clean", async ({ page }) => {
-  await openLedger(page, { accounts: [{ name: "Nubank", opening: 500000 }, { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Nubank", opening: 500000 },
+      { name: "Visa", kind: "credit_card", closingDay: 10, dueDay: 17 },
+    ],
+  });
   await buy(page, "Casa Exemplo", "10000", "4x");
   await anticipate(page, "Casa Exemplo");
 
@@ -192,7 +209,9 @@ test("a Desconto Antecipação credit joins the plan it belongs to, and the undo
   await expect(page.getByRole("dialog")).toBeHidden();
   await openRegister(page, "Visa");
   await page.getByTestId("plan-badge").filter({ hasText: "1 de" }).first().click();
-  await expect(page.getByRole("dialog", { name: /^Compra parcelada: Casa Exemplo/ }).getByTestId("plan-discount")).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog", { name: /^Compra parcelada: Casa Exemplo/ }).getByTestId("plan-discount"),
+  ).toHaveCount(0);
 });
 
 test("two plans of one merchant are left to the user, who is never guessed for", async ({ page }) => {
@@ -214,7 +233,11 @@ test("two plans of one merchant are left to the user, who is never guessed for",
     await page.keyboard.press("Escape");
   }
 
-  await reviewFile(page, cardOfx([{ date: "20260405", amount: "2.35", memo: "Desconto Antecipação Mercado Exemplo Sul", id: "d" }]), "Visa");
+  await reviewFile(
+    page,
+    cardOfx([{ date: "20260405", amount: "2.35", memo: "Desconto Antecipação Mercado Exemplo Sul", id: "d" }]),
+    "Visa",
+  );
   const offer = page.getByTestId("discount-offer");
   await expect(offer.getByRole("radio")).toHaveCount(3); // two plans + an ordinary credit
   await expect(offer.getByLabel("Crédito comum")).toBeChecked();

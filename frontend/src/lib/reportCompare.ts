@@ -88,7 +88,10 @@ export function compareIdOfKey(key: string): number | null {
  * color (the same as its chip); tags of one tree take tones of that color (the first keeps the slot
  * color). `info` says where a tag sits (root id and slot); an unknown tag is neutral.
  */
-export function compareColors(ids: readonly number[], info: (id: number) => { rootId: number; slot: number } | null): string[] {
+export function compareColors(
+  ids: readonly number[],
+  info: (id: number) => { rootId: number; slot: number } | null,
+): string[] {
   const perTree = new Map<number, number>();
   for (const id of ids) {
     const root = info(id)?.rootId;
@@ -108,15 +111,23 @@ export interface CompareLabels {
   hidden: (name: string) => string;
 }
 
-const nameOf = (s: { name: string; hidden: boolean }, labels: CompareLabels) => (s.hidden ? labels.hidden(s.name) : s.name);
+const nameOf = (s: { name: string; hidden: boolean }, labels: CompareLabels) =>
+  s.hidden ? labels.hidden(s.name) : s.name;
 
 export function compareChart(
   data: TagComparisonData,
   labels: CompareLabels,
   info: (id: number) => { rootId: number; slot: number } | null,
 ): { categories: ChartCategory[]; series: ChartSeries[] } {
-  const colors = compareColors(data.series.map((s) => s.tagId), info);
-  const series: ChartSeries[] = data.series.map((s, i) => ({ key: compareSeriesKey(s.tagId), label: nameOf(s, labels), color: colors[i] }));
+  const colors = compareColors(
+    data.series.map((s) => s.tagId),
+    info,
+  );
+  const series: ChartSeries[] = data.series.map((s, i) => ({
+    key: compareSeriesKey(s.tagId),
+    label: nameOf(s, labels),
+    color: colors[i],
+  }));
   const years = new Set(data.months.map((m) => m.slice(0, 4))).size > 1;
   const categories: ChartCategory[] = data.months.map((key, i) => ({
     key,
@@ -146,15 +157,28 @@ export interface PairRow {
  * other even when a period has nothing in it). Biggest shared figure first, ties in selection order.
  * `ancestorOf(a, b)` says whether tag a is an ancestor of tag b.
  */
-export function pairRows(data: TagComparisonData, labels: CompareLabels, ancestorOf: (a: number, b: number) => boolean): PairRow[] {
+export function pairRows(
+  data: TagComparisonData,
+  labels: CompareLabels,
+  ancestorOf: (a: number, b: number) => boolean,
+): PairRow[] {
   const byId = new Map(data.series.map((s) => [s.tagId, s]));
-  const rows: PairRow[] = [];
+  const rows: (PairRow & { order: number })[] = [];
   data.pairs.forEach((p, i) => {
     if (p.bothCount === 0 && !p.nested) return;
     const a = byId.get(p.tagA);
     const b = byId.get(p.tagB);
     if (!a || !b) return;
-    const row: PairRow = { key: `${p.tagA}-${p.tagB}`, a: nameOf(a, labels), b: nameOf(b, labels), tagA: p.tagA, tagB: p.tagB, both: p.both, bothCount: p.bothCount, nested: p.nested };
+    const row: PairRow = {
+      key: `${p.tagA}-${p.tagB}`,
+      a: nameOf(a, labels),
+      b: nameOf(b, labels),
+      tagA: p.tagA,
+      tagB: p.tagB,
+      both: p.both,
+      bothCount: p.bothCount,
+      nested: p.nested,
+    };
     if (p.nested) {
       const aContains = ancestorOf(p.tagA, p.tagB);
       row.container = aContains ? row.a : row.b;
@@ -162,7 +186,7 @@ export function pairRows(data: TagComparisonData, labels: CompareLabels, ancesto
     }
     rows.push(Object.assign(row, { order: i }));
   });
-  return rows.sort((x, y) => y.both - x.both || (x as any).order - (y as any).order);
+  return rows.sort((x, y) => y.both - x.both || x.order - y.order);
 }
 
 /** Whether the selection has any pair sharing splits (decides the plain "nothing in common" line). */

@@ -4,15 +4,25 @@ import { goTo, openLedger } from "./helpers";
 // Planejar and Organizar use flat tabs; route aliases redirect; Importar opens from Contas (see import-doors.spec.ts).
 
 const hash = (page: import("@playwright/test").Page) => page.evaluate(() => window.location.hash);
-const open = (page: import("@playwright/test").Page, to: string) => page.evaluate((h) => (window.location.hash = h), to);
+const open = (page: import("@playwright/test").Page, to: string) =>
+  page.evaluate((h) => (window.location.hash = h), to);
 
 test.beforeEach(async ({ page }) => {
   await openLedger(page);
 });
 
-test("the sidebar has six destinations, with Organizar and Configurações at the foot; it collapses to an icon-only rail that keeps them", async ({ page }) => {
+test("the sidebar has six destinations, with Organizar and Configurações at the foot; it collapses to an icon-only rail that keeps them", async ({
+  page,
+}) => {
   const names = await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link").allInnerTexts();
-  expect(names.map((n) => n.replace(/\s*\d+$/, "").trim())).toEqual(["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]);
+  expect(names.map((n) => n.replace(/\s*\d+$/, "").trim())).toEqual([
+    "Início",
+    "Contas",
+    "Planejar",
+    "Relatórios",
+    "Organizar",
+    "Configurações",
+  ]);
 
   // The collapse button is icon-only; its label and Ctrl+B live in the tooltip.
   const toggle = page.getByRole("button", { name: "Recolher barra lateral" });
@@ -102,7 +112,12 @@ test("the shortcuts dialog lists the six screens and the importer's I", async ({
 
   // The dialog lists the screens in the sidebar's order, keyed 1 to 6.
   const items = dialog.locator("li", { hasText: /^Ir para / });
-  const names = (await items.allInnerTexts()).map((t) => t.split("\n")[0].replace(/^Ir para /, "").trim());
+  const names = (await items.allInnerTexts()).map((t) =>
+    t
+      .split("\n")[0]
+      .replace(/^Ir para /, "")
+      .trim(),
+  );
   const keys = await items.locator("kbd").allInnerTexts();
   expect(names).toEqual(["Início", "Contas", "Planejar", "Relatórios", "Organizar", "Configurações"]);
   expect(keys.map((k) => k.replace(/\D/g, ""))).toEqual(["1", "2", "3", "4", "5", "6"]);

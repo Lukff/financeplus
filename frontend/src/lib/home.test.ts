@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { HomeAccountView } from "$bindings";
 import { hasNoAccounts, resultTone } from "./home";
 
-const acc = (id: number, name: string): HomeAccountView => ({ id, name, group: "", subtype: "", balance: 0, statement: null });
+const acc = (id: number, name: string): HomeAccountView => ({
+  id,
+  name,
+  group: "",
+  subtype: "",
+  balance: 0,
+  statement: null,
+});
 
 describe("hasNoAccounts", () => {
   it("is true only when both lists are empty", () => {

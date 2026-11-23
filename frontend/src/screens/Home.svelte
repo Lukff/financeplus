@@ -58,8 +58,12 @@
 
   const tone = $derived(summary ? resultTone(summary.result) : "flat");
   const emptyLedger = $derived(
-    !!summary && !hasNoAccounts(summary) && [...(summary.assets ?? []), ...(summary.liabilities ?? [])].every((a) => a.balance === 0) &&
-      summary.income === 0 && summary.expenses === 0 && summary.untaggedCount === 0,
+    !!summary &&
+      !hasNoAccounts(summary) &&
+      [...(summary.assets ?? []), ...(summary.liabilities ?? [])].every((a) => a.balance === 0) &&
+      summary.income === 0 &&
+      summary.expenses === 0 &&
+      summary.untaggedCount === 0,
   );
 </script>
 
@@ -67,7 +71,9 @@
   <PageHead title={m.nav_home()}>
     {#snippet secondary()}
       {#if summary && !hasNoAccounts(summary)}
-        <Button variant="secondary" icon={SlidersHorizontal} onclick={() => (customizeOpen = true)}>{m.home_dash_customize()}</Button>
+        <Button variant="secondary" icon={SlidersHorizontal} onclick={() => (customizeOpen = true)}
+          >{m.home_dash_customize()}</Button
+        >
       {/if}
     {/snippet}
   </PageHead>
@@ -89,7 +95,11 @@
     {#if reviewState.count > 0}
       <div class="fp-strip fp-strip--warning" role="note" data-testid="home-queue-strip">
         <Badge tone="warning">{m.home_queue_badge()}</Badge>
-        <span class="grow">{reviewState.count === 1 ? m.home_queue_one() : m.home_queue_many({ count: formatCount(reviewState.count) })}</span>
+        <span class="grow"
+          >{reviewState.count === 1
+            ? m.home_queue_one()
+            : m.home_queue_many({ count: formatCount(reviewState.count) })}</span
+        >
         <a class="fp-btn fp-btn--secondary fp-btn--sm" href={`#${reviewPath()}`}>{m.home_queue_action()}</a>
       </div>
     {/if}
@@ -98,7 +108,9 @@
         <CardHeader title={m.home_start_title()} />
         <p class="fp-muted">{m.home_start_text()}</p>
         <div class="fp-row">
-          <Button variant="primary" size="sm" icon={Download} onclick={() => router.go(importPath())}>{m.home_start_import()}</Button>
+          <Button variant="primary" size="sm" icon={Download} onclick={() => router.go(importPath())}
+            >{m.home_start_import()}</Button
+          >
           <Button variant="ghost" size="sm" onclick={() => quickEntry.show()}>{m.home_start_manual()}</Button>
         </div>
       </div>
@@ -115,10 +127,19 @@
               <li class="fp-acc">
                 <span class="fp-tile"><Icon class="fp-ico fp-ico--sm" aria-hidden="true" /></span>
                 <span class="fp-acc-name">
-                  <TextLink tone="name" href={`#${registerPath(account.id)}`} aria-label={m.home_open_register({ name: account.name })}>{account.name}</TextLink>
+                  <TextLink
+                    tone="name"
+                    href={`#${registerPath(account.id)}`}
+                    aria-label={m.home_open_register({ name: account.name })}>{account.name}</TextLink
+                  >
                   {#if account.group}<small>{account.group}</small>{/if}
                   {#if account.statement}
-                    <small data-testid="home-statement-{account.id}">{m.cards_home_open_statement({ amount: formatBRL(account.statement.total), date: formatDate(account.statement.due) })}</small>
+                    <small data-testid="home-statement-{account.id}"
+                      >{m.cards_home_open_statement({
+                        amount: formatBRL(account.statement.total),
+                        date: formatDate(account.statement.due),
+                      })}</small
+                    >
                   {/if}
                 </span>
                 <Amount value={account.balance} />
@@ -148,9 +169,18 @@
       </div>
 
       <div class="fp-card month" aria-label={m.home_month_title()}>
-        <CardHeader title={m.home_month_title()} subtitle={m.home_month_until({ month: formatMonthLong(summary.monthStart) })} />
+        <CardHeader
+          title={m.home_month_title()}
+          subtitle={m.home_month_until({ month: formatMonthLong(summary.monthStart) })}
+        />
         <dl class="stats" data-testid="month-stats">
-          <Metric as="dl" label={m.home_month_income()} value={summary.income} tone="positive" valueTestid="month-income" />
+          <Metric
+            as="dl"
+            label={m.home_month_income()}
+            value={summary.income}
+            tone="positive"
+            valueTestid="month-income"
+          />
           <Metric as="dl" label={m.home_month_expenses()} value={summary.expenses} valueTestid="month-expenses" />
           <Metric
             as="dl"
@@ -161,8 +191,17 @@
           >
             {#snippet labelExtra()}
               {#if tone !== "flat"}
-                <span class={["fp-delta", tone === "positive" && "fp-delta--up-good", tone === "negative" && "fp-delta--bad"]} aria-hidden="true">
-                  {#if tone === "positive"}<ArrowUp class="fp-ico fp-ico--sm" />{:else}<ArrowDown class="fp-ico fp-ico--sm" />{/if}
+                <span
+                  class={[
+                    "fp-delta",
+                    tone === "positive" && "fp-delta--up-good",
+                    tone === "negative" && "fp-delta--bad",
+                  ]}
+                  aria-hidden="true"
+                >
+                  {#if tone === "positive"}<ArrowUp class="fp-ico fp-ico--sm" />{:else}<ArrowDown
+                      class="fp-ico fp-ico--sm"
+                    />{/if}
                 </span>
               {/if}
             {/snippet}

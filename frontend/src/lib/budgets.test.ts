@@ -1,16 +1,46 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
-import { accountNames, alsoCountsIn, budgetAccountOptions, budgetsPath, isMonth, parseMonthParam, shiftMonth, sortRows, spendingPathFor, type BudgetRow } from "./budgets";
+import {
+  accountNames,
+  alsoCountsIn,
+  budgetAccountOptions,
+  budgetsPath,
+  isMonth,
+  parseMonthParam,
+  shiftMonth,
+  sortRows,
+  spendingPathFor,
+  type BudgetRow,
+} from "./budgets";
 
 const node = (id: number, name: string, parentId: number, path: string, children: TagNode[] = []) =>
-  ({ id, parentId, name, path, colorSlot: 1, ownColorSlot: 1, hidden: false, rootId: 1, children }) as unknown as TagNode;
+  ({
+    id,
+    parentId,
+    name,
+    path,
+    colorSlot: 1,
+    ownColorSlot: 1,
+    hidden: false,
+    rootId: 1,
+    children,
+  }) as unknown as TagNode;
 
 const tree: TagNode[] = [
-  node(1, "Casa", 0, "Casa", [node(2, "Mercado", 1, "Casa > Mercado", [node(3, "Feira", 2, "Casa > Mercado > Feira")])]),
+  node(1, "Casa", 0, "Casa", [
+    node(2, "Mercado", 1, "Casa > Mercado", [node(3, "Feira", 2, "Casa > Mercado > Feira")]),
+  ]),
   node(4, "Lazer", 0, "Lazer"),
 ];
 
-const row = (id: number, tagId: number, amount = 100): BudgetRow => ({ id, month: "", tagId, amount, accountIds: [], fromDefault: true });
+const row = (id: number, tagId: number, amount = 100): BudgetRow => ({
+  id,
+  month: "",
+  tagId,
+  amount,
+  accountIds: [],
+  fromDefault: true,
+});
 
 describe("month helpers", () => {
   it("validates and shifts months across years", () => {
@@ -67,15 +97,32 @@ describe("sortRows and account helpers", () => {
 });
 
 describe("configuration view", () => {
-  const b = (id: number, tagId: number, amount: number, month = "", accountIds: number[] = []) => ({ id, tagId, amount, month, accountIds, fromDefault: month === "" });
+  const b = (id: number, tagId: number, amount: number, month = "", accountIds: number[] = []) => ({
+    id,
+    tagId,
+    amount,
+    month,
+    accountIds,
+    fromDefault: month === "",
+  });
   it("pairs an exception with its default and leaves a lone exception without one", async () => {
     const { configRows } = await import("./budgets");
-    const got = configRows([b(1, 5, 300), b(9, 6, 500, "2026-12"), b(10, 7, 50, "2026-12", [2])], [b(1, 5, 300), b(2, 6, 300)]);
-    expect(got.map((r) => [r.monthly, r.exception])).toEqual([[300, null], [300, 500], [null, 50]]);
+    const got = configRows(
+      [b(1, 5, 300), b(9, 6, 500, "2026-12"), b(10, 7, 50, "2026-12", [2])],
+      [b(1, 5, 300), b(2, 6, 300)],
+    );
+    expect(got.map((r) => [r.monthly, r.exception])).toEqual([
+      [300, null],
+      [300, 500],
+      [null, 50],
+    ]);
   });
   it("totals the limits without counting a child inside its budgeted parent", async () => {
     const { limitsTotal } = await import("./budgets");
-    const tree = [{ id: 1, parentId: 0, name: "Casa", children: [{ id: 2, parentId: 1, name: "Mercado", children: [] }] }, { id: 3, parentId: 0, name: "Lazer", children: [] }] as never;
+    const tree = [
+      { id: 1, parentId: 0, name: "Casa", children: [{ id: 2, parentId: 1, name: "Mercado", children: [] }] },
+      { id: 3, parentId: 0, name: "Lazer", children: [] },
+    ] as never;
     expect(limitsTotal([b(1, 1, 1000), b(2, 2, 400), b(3, 3, 200)], tree)).toBe(1200);
   });
 });

@@ -31,11 +31,28 @@ const sample = (name: string, kind: string, at: string, extra: Partial<BackupVie
 
 const initial = (): BackupView[] => [
   sample("20261023T180000.000Z-before-pull.db", "before-pull", "2026-10-23T18:00:00Z"),
-  sample("20261022T120000.000Z-discarded-local.db", "discarded-local", "2026-10-22T12:00:00Z", { transactions: 40, latestTransaction: "2026-10-18" }),
-  sample("20261021T090000.000Z-discarded-remote.fpl.age", "discarded-remote", "2026-10-21T09:00:00Z", { encrypted: true, size: 2048, schemaVersion: 0, transactions: 0, latestTransaction: "" }),
+  sample("20261022T120000.000Z-discarded-local.db", "discarded-local", "2026-10-22T12:00:00Z", {
+    transactions: 40,
+    latestTransaction: "2026-10-18",
+  }),
+  sample("20261021T090000.000Z-discarded-remote.fpl.age", "discarded-remote", "2026-10-21T09:00:00Z", {
+    encrypted: true,
+    size: 2048,
+    schemaVersion: 0,
+    transactions: 0,
+    latestTransaction: "",
+  }),
   sample("20261020T101500.000Z-before-undo.db", "before-undo", "2026-10-20T10:15:00Z", { transactions: 30 }),
-  sample("20261019T080000.000Z-before-migration.db", "before-migration", "2026-10-19T08:00:00Z", { schemaVersion: 9, transactions: 25 }),
-  sample("20261018T070000.000Z-before-restore.db", "before-restore", "2026-10-18T07:00:00Z", { readable: false, schemaVersion: 0, transactions: 0, latestTransaction: "" }),
+  sample("20261019T080000.000Z-before-migration.db", "before-migration", "2026-10-19T08:00:00Z", {
+    schemaVersion: 9,
+    transactions: 25,
+  }),
+  sample("20261018T070000.000Z-before-restore.db", "before-restore", "2026-10-18T07:00:00Z", {
+    readable: false,
+    schemaVersion: 0,
+    transactions: 0,
+    latestTransaction: "",
+  }),
   sample("20261017T060000.000Z-before-pull-other.db", "before-pull", "2026-10-17T06:00:00Z"),
   sample("20261016T050000.000Z-before-pull-newer.db", "before-pull", "2026-10-16T05:00:00Z", { schemaVersion: 99 }),
 ];

@@ -12,11 +12,21 @@ interface Rule {
 }
 
 const DOC = "[\\d.\\-/•*]+";
-const rule = (kind: string, pattern: string, noPayee = false): Rule => ({ kind, pattern: new RegExp(`^${pattern}$`, "i"), noPayee });
+const rule = (kind: string, pattern: string, noPayee = false): Rule => ({
+  kind,
+  pattern: new RegExp(`^${pattern}$`, "i"),
+  noPayee,
+});
 
 const rules: Rule[] = [
-  rule("pix_out", `Transfer[êe]ncia enviada pelo Pix - (?<name>.+?) - (?<doc>${DOC}) - (?<bank>.+?)(?: Ag[êe]ncia:.*)?`),
-  rule("pix_in", `Transfer[êe]ncia recebida pelo Pix - (?<name>.+?) - (?<doc>${DOC}) - (?<bank>.+?)(?: Ag[êe]ncia:.*)?`),
+  rule(
+    "pix_out",
+    `Transfer[êe]ncia enviada pelo Pix - (?<name>.+?) - (?<doc>${DOC}) - (?<bank>.+?)(?: Ag[êe]ncia:.*)?`,
+  ),
+  rule(
+    "pix_in",
+    `Transfer[êe]ncia recebida pelo Pix - (?<name>.+?) - (?<doc>${DOC}) - (?<bank>.+?)(?: Ag[êe]ncia:.*)?`,
+  ),
   rule("pix_out", "Transfer[êe]ncia enviada pelo Pix - (?<name>.+)"),
   rule("pix_in", "Transfer[êe]ncia recebida pelo Pix - (?<name>.+)"),
   rule("refund", "(?:Estorno|Devolu[çc][ãa]o) (?:de )?Pix (?:enviado|recebido) (?<name>.+)"),
@@ -28,7 +38,11 @@ const rules: Rule[] = [
   rule("iof_refund", "IOF de volta de (?<name>.+)"),
   rule("iof", 'IOF de "(?<name>.+)"'),
   rule("refund", 'Estorno de "(?<name>.+?)"(?: \\(.*\\))?'),
-  rule("internal", "(?:Cr[ée]dito em conta|Resgate RDB|Aplica[çc][ãa]o RDB|Pagamento de fatura|Pagamento recebido)", true),
+  rule(
+    "internal",
+    "(?:Cr[ée]dito em conta|Resgate RDB|Aplica[çc][ãa]o RDB|Pagamento de fatura|Pagamento recebido)",
+    true,
+  ),
   rule("internal", "Pagamento d[ae] fatura.*", true),
   // Mercado Pago card invoice (PDF): refunds name the merchant after the word; a bare IOF line and the
   // card's own charges name no merchant.

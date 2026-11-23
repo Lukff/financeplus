@@ -42,7 +42,12 @@
     });
   });
 
-  const PATTERN_CODES = ["payee_alias_pattern_empty", "payee_alias_pattern_too_long", "payee_alias_exists", "payee_alias_match_invalid"];
+  const PATTERN_CODES = [
+    "payee_alias_pattern_empty",
+    "payee_alias_pattern_too_long",
+    "payee_alias_exists",
+    "payee_alias_match_invalid",
+  ];
 
   async function save(): Promise<boolean> {
     patternError = payeeError = formError = "";
@@ -74,7 +79,14 @@
   onconfirm={save}
 >
   <div class="fp-stack">
-    <TextField label={m.payees_alias_text()} bind:value={pattern} hint={m.payees_alias_text_hint()} error={patternError} autocomplete="off" data-autofocus />
+    <TextField
+      label={m.payees_alias_text()}
+      bind:value={pattern}
+      hint={m.payees_alias_text_hint()}
+      error={patternError}
+      autocomplete="off"
+      data-autofocus
+    />
     <Select label={m.payees_alias_match()} options={matchOptions} bind:value={matchType} />
     <div>
       <PayeeField label={m.payees_alias_payee()} bind:value={payee} placeholder={m.payees_alias_payee_placeholder()} />
@@ -83,4 +95,3 @@
     {#if formError}<p class="fp-hint fp-hint--error" role="alert">{formError}</p>{/if}
   </div>
 </Dialog>
-

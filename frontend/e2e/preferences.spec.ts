@@ -39,7 +39,12 @@ test("values this machine kept before are copied into the ledger once", async ({
   await expect(html(page)).toHaveAttribute("data-width", "full");
   // Width and card keys are removed; theme stays as the picker's copy.
   await expect
-    .poll(() => page.evaluate(() => [localStorage.getItem("financeplus.contentWidth"), localStorage.getItem("financeplus.payFrom.7")]))
+    .poll(() =>
+      page.evaluate(() => [
+        localStorage.getItem("financeplus.contentWidth"),
+        localStorage.getItem("financeplus.payFrom.7"),
+      ]),
+    )
     .toEqual([null, null]);
   expect(await page.evaluate(() => localStorage.getItem("financeplus.theme"))).toBe("dark");
 

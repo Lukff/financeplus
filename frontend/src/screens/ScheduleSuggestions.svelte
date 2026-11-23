@@ -11,7 +11,6 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import type { Rule } from "$lib/recurrence";
   import { describeRule, type Adjust } from "$lib/schedule";
   import { toasts } from "$lib/toasts.svelte";
@@ -40,7 +39,10 @@
     searching = true;
     error = "";
     try {
-      [found, dismissed] = await Promise.all([ScheduleService.Suggestions().then((r) => r ?? []), ScheduleService.Dismissed().then((r) => r ?? [])]);
+      [found, dismissed] = await Promise.all([
+        ScheduleService.Suggestions().then((r) => r ?? []),
+        ScheduleService.Dismissed().then((r) => r ?? []),
+      ]);
       searched = true;
       oncount?.(found.length);
     } catch (e) {
@@ -60,7 +62,9 @@
   }
 
   function amountText(s: ScheduleSuggestionView): string {
-    return s.amountState === "estimated" ? m.sugg_amount_estimated({ amount: formatBRL(s.amount) }) : formatBRL(s.amount);
+    return s.amountState === "estimated"
+      ? m.sugg_amount_estimated({ amount: formatBRL(s.amount) })
+      : formatBRL(s.amount);
   }
 
   const confidenceShort: Record<string, () => string> = {
@@ -97,7 +101,9 @@
   }
 </script>
 
-{#snippet findButton()}<Button variant="secondary" icon={Search} onclick={search} disabled={searching}>{m.sugg_find()}</Button>{/snippet}
+{#snippet findButton()}<Button variant="secondary" icon={Search} onclick={search} disabled={searching}
+    >{m.sugg_find()}</Button
+  >{/snippet}
 
 <section class="fp-screen" data-testid="suggestions">
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
@@ -105,7 +111,10 @@
   {#if searched && found.length === 0}
     <div class="fp-card fp-card--center"><EmptyState icon={Lightbulb} tone="neutral" title={m.sugg_empty()} /></div>
   {:else if found.length > 0}
-    <div class="fp-card fp-table-card" style="--cols: minmax(160px, 1.4fr) minmax(120px, 1fr) 64px 104px 130px 88px 72px">
+    <div
+      class="fp-card fp-table-card"
+      style="--cols: minmax(160px, 1.4fr) minmax(120px, 1fr) 64px 104px 130px 88px 72px"
+    >
       <div class="fp-table" role="table" aria-label={m.sugg_title()}>
         <div role="rowgroup">
           <div class="fp-tr fp-tr--head" role="row">
@@ -127,14 +136,30 @@
               <span role="cell" class="fp-num fp-tnum">{s.count}</span>
               <span role="cell" class="fp-tnum">{formatDate(s.next)}</span>
               <span role="cell" class="fp-num">{amountText(s)}</span>
-              <span role="cell"><Badge tone={s.confidence === "high" ? "positive" : s.confidence === "medium" ? "warning" : undefined}>{confidenceShort[s.confidence]?.() ?? s.confidence}</Badge></span>
+              <span role="cell"
+                ><Badge tone={s.confidence === "high" ? "positive" : s.confidence === "medium" ? "warning" : undefined}
+                  >{confidenceShort[s.confidence]?.() ?? s.confidence}</Badge
+                ></span
+              >
               <span role="cell">
                 <RowActions
                   label={m.row_menu_aria({ name: name(s) })}
-                  items={[{ label: m.sugg_ignore(), ariaLabel: m.sugg_ignore_aria({ name: name(s) }), icon: EyeOff, onselect: () => ignore(s) }]}
+                  items={[
+                    {
+                      label: m.sugg_ignore(),
+                      ariaLabel: m.sugg_ignore_aria({ name: name(s) }),
+                      icon: EyeOff,
+                      onselect: () => ignore(s),
+                    },
+                  ]}
                 >
                   {#snippet primary()}
-                    <IconButton icon={CalendarPlus} size="sm" label={m.sugg_create_aria({ name: name(s) })} onclick={() => create(s)} />
+                    <IconButton
+                      icon={CalendarPlus}
+                      size="sm"
+                      label={m.sugg_create_aria({ name: name(s) })}
+                      onclick={() => create(s)}
+                    />
                   {/snippet}
                 </RowActions>
               </span>
@@ -154,7 +179,12 @@
             <div class="fp-tr fp-tr--body" role="row">
               <span role="cell">{d.label}</span>
               <span role="cell" class="fp-num">
-                <IconButton icon={Undo2} size="sm" label={m.sugg_restore_aria({ name: d.label })} onclick={() => restore(d)} />
+                <IconButton
+                  icon={Undo2}
+                  size="sm"
+                  label={m.sugg_restore_aria({ name: d.label })}
+                  onclick={() => restore(d)}
+                />
               </span>
             </div>
           {/each}

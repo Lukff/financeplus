@@ -138,7 +138,9 @@ export async function review(page: Page, file: string, account: string) {
 /** Hovers the list row that holds `button`, so its icon-only actions (pencil, "⋯") show, then clicks it, as a user would. */
 export async function clickRowAction(button: Locator) {
   // Rows that are not ListRow (register, budgets) keep their buttons visible: nothing to reveal.
-  const row = button.locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' fp-list-row ')][1]");
+  const row = button.locator(
+    "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' fp-list-row ')][1]",
+  );
   await button.waitFor({ state: "attached" });
   if ((await row.count()) > 0) await row.hover();
   await button.click();
@@ -188,7 +190,10 @@ export async function openQuickEntry(page: Page, kind: "Gastei" | "Recebi" | "Tr
 
 /** Opens the ledger menu of the sidebar and picks "Trocar de livro" (back to the picker). */
 export async function switchLedger(page: Page) {
-  await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: /^Livro / }).click();
+  await page
+    .getByRole("navigation", { name: "Navegação principal" })
+    .getByRole("button", { name: /^Livro / })
+    .click();
   await page.getByRole("menuitem", { name: "Trocar de livro" }).click();
 }
 

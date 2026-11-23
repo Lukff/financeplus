@@ -85,12 +85,21 @@
   }
 
   const info = $derived(treeInfoLookup(tagState.tree));
-  const dotColors = $derived(data ? compareColors(data.series.map((s) => s.tagId), info) : []);
+  const dotColors = $derived(
+    data
+      ? compareColors(
+          data.series.map((s) => s.tagId),
+          info,
+        )
+      : [],
+  );
   const chart = $derived(data ? compareChart(data, labels, info) : { categories: [], series: [] });
   const pairs = $derived(data ? pairRows(data, labels, (a, b) => isAncestor(flat, a, b)) : []);
   const sum = $derived(data ? data.series.reduce((acc, s) => acc + s.total, 0) : 0);
   const isEmpty = $derived(!data || data.count === 0);
-  const periodText = $derived(m.reports_spending_period_range({ from: formatDate(filter.from), to: formatDate(filter.to) }));
+  const periodText = $derived(
+    m.reports_spending_period_range({ from: formatDate(filter.from), to: formatDate(filter.to) }),
+  );
 
   // The all-accounts list, so its total matches the report: the tag, the period and a single picked account travel.
   function registerHref(tagId: number): string {
@@ -101,7 +110,8 @@
     const href = id ? registerHref(id) : null;
     if (href) router.go(href.slice(1));
   }
-  const entries = (count: number) => (count === 1 ? m.reports_compare_common_entry_one() : m.reports_compare_common_entry_many({ count: String(count) }));
+  const entries = (count: number) =>
+    count === 1 ? m.reports_compare_common_entry_one() : m.reports_compare_common_entry_many({ count: String(count) });
   const nameOf = (s: { name: string; hidden: boolean }) => (s.hidden ? labels.hidden(s.name) : s.name);
 </script>
 
@@ -145,7 +155,13 @@
         emptyTitle={m.reports_compare_empty_title()}
         emptyText={m.reports_compare_empty_text()}
       >
-        <ColumnChart categories={chart.categories} series={chart.series} layout="grouped" ariaLabel={m.reports_compare_chart_title()} onselect={openTag} />
+        <ColumnChart
+          categories={chart.categories}
+          series={chart.series}
+          layout="grouped"
+          ariaLabel={m.reports_compare_chart_title()}
+          onselect={openTag}
+        />
       </ChartCard>
 
       <section class="fp-card side" aria-labelledby="compare-totals-title" aria-busy={loading}>
@@ -184,8 +200,12 @@
               <dd data-testid="compare-sum">{formatBRL(sum)}</dd>
             </div>
           </dl>
-          <p class="distinct" data-testid="compare-distinct">{m.reports_compare_distinct({ amount: formatBRL(data.total) })}</p>
-          <p class="fp-muted note" role="note" data-testid="compare-overlap-notice">{m.reports_compare_overlap_notice()}</p>
+          <p class="distinct" data-testid="compare-distinct">
+            {m.reports_compare_distinct({ amount: formatBRL(data.total) })}
+          </p>
+          <p class="fp-muted note" role="note" data-testid="compare-overlap-notice">
+            {m.reports_compare_overlap_notice()}
+          </p>
 
           <h4 class="fp-label common-title">{m.reports_compare_common_title()}</h4>
           {#if pairs.length === 0 && !hasOverlap(data)}
@@ -200,7 +220,9 @@
                     <span class="fp-muted">({entries(p.bothCount)})</span>
                   </span>
                   {#if p.nested}
-                    <span class="fp-muted nested" data-testid="compare-nested">{m.reports_compare_nested({ outer: p.container ?? "", inner: p.contained ?? "" })}</span>
+                    <span class="fp-muted nested" data-testid="compare-nested"
+                      >{m.reports_compare_nested({ outer: p.container ?? "", inner: p.contained ?? "" })}</span
+                    >
                   {/if}
                 </li>
               {/each}

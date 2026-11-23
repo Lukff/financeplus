@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { acceptedExtensions, extensionsLabel, statementPattern } from "./importing";
 
-const registered = [
-  { extensions: ["csv"] },
-  { extensions: ["pdf"] },
-  { extensions: ["ofx", "qfx"] },
-];
+const registered = [{ extensions: ["csv"] }, { extensions: ["pdf"] }, { extensions: ["ofx", "qfx"] }];
 
 describe("accepted statement formats", () => {
   it("lists every extension once, in a stable display order, whatever the order of the sources", () => {
@@ -14,12 +10,9 @@ describe("accepted statement formats", () => {
   });
 
   it("normalizes case and a leading dot, drops repeats and puts unknown types last, alphabetically", () => {
-    expect(acceptedExtensions([{ extensions: [".OFX", "ofx"] }, { extensions: ["xlsx", "cnab"] }, { extensions: ["csv"] }])).toEqual([
-      "ofx",
-      "csv",
-      "cnab",
-      "xlsx",
-    ]);
+    expect(
+      acceptedExtensions([{ extensions: [".OFX", "ofx"] }, { extensions: ["xlsx", "cnab"] }, { extensions: ["csv"] }]),
+    ).toEqual(["ofx", "csv", "cnab", "xlsx"]);
   });
 
   it("tolerates a source with no extensions and an empty list", () => {

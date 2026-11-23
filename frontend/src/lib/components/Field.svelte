@@ -36,7 +36,9 @@
   <label class={["fp-label", hideLabel && "fp-sr"]} for={id}>{label}</label>
   {@render children(control)}
   {#if error}
-    <span class="fp-hint fp-hint--error" id={messageId}><CircleAlert class="fp-ico fp-ico--sm" aria-hidden="true" />{error}</span>
+    <span class="fp-hint fp-hint--error" id={messageId}
+      ><CircleAlert class="fp-ico fp-ico--sm" aria-hidden="true" />{error}</span
+    >
   {:else if hint}
     <span class="fp-hint" id={messageId}>{hint}</span>
   {/if}

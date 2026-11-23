@@ -34,10 +34,16 @@ async function setUp(page: Page) {
   await expect(page.getByRole("heading", { name: "Extrato de Reserva" })).toBeVisible();
 }
 
-const rows = (page: Page) => page.getByRole("region", { name: "Lançamentos para revisar" }).getByRole("row").filter({ has: page.getByRole("checkbox") });
+const rows = (page: Page) =>
+  page
+    .getByRole("region", { name: "Lançamentos para revisar" })
+    .getByRole("row")
+    .filter({ has: page.getByRole("checkbox") });
 const headerCount = (page: Page) => page.getByTestId("review-count");
 
-test("Início links to the list, which shows what is left and accepts a suggestion with a rule offer", async ({ page }) => {
+test("Início links to the list, which shows what is left and accepts a suggestion with a rule offer", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank" }] });
   await goTo(page, "Início");
   await expect(page.getByTestId("net-worth")).toBeVisible();
@@ -59,7 +65,9 @@ test("Início links to the list, which shows what is left and accepts a suggesti
   await expect(headerCount(page)).toHaveText("37 lançamentos para revisar");
   await expect(rows(page)).toHaveCount(37);
 
-  const dates = (await rows(page).locator("span.fp-tnum").allTextContents()).map((d) => d.split("/").reverse().join("-"));
+  const dates = (await rows(page).locator("span.fp-tnum").allTextContents()).map((d) =>
+    d.split("/").reverse().join("-"),
+  );
   expect(dates).toEqual([...dates].sort().reverse());
 
   // Ana's single example creates a low-confidence suggestion; the rest have none.
@@ -89,13 +97,18 @@ test("Início links to the list, which shows what is left and accepts a suggesti
   await expect(page.getByTestId("home-queue-strip")).toContainText("36 lançamentos estão esperando tags");
 });
 
-test("tags are picked for one row and the offer can be dismissed; several tags are added to one row at once", async ({ page }) => {
+test("tags are picked for one row and the offer can be dismissed; several tags are added to one row at once", async ({
+  page,
+}) => {
   await setUp(page);
   await goTo(page, "Importar");
   await page.getByRole("tab", { name: /^A revisar/ }).click();
   await expect(rows(page)).toHaveCount(37);
 
-  const target = rows(page).filter({ hasText: "João Exemplo Pereira" }).or(rows(page).filter({ hasText: "JOAO EXEMPLO PEREIRA" })).first();
+  const target = rows(page)
+    .filter({ hasText: "João Exemplo Pereira" })
+    .or(rows(page).filter({ hasText: "JOAO EXEMPLO PEREIRA" }))
+    .first();
   const description = (await target.locator(".dtext").textContent()) ?? "";
   const similar = rows(page).filter({ hasText: description });
   const before = await similar.count();
@@ -145,9 +158,14 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
     await page.getByRole("link", { name: `Abrir o extrato de ${name}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: `Extrato de ${name}` })).toBeVisible();
     // The register shows the first tag and "+1"; both names are in the row text plus the "+1" title.
-    const registerRows = page.getByRole("row").filter({ hasText: description2 }).filter({ has: page.getByTestId("tags-more") });
+    const registerRows = page
+      .getByRole("row")
+      .filter({ hasText: description2 })
+      .filter({ has: page.getByTestId("tags-more") });
     const row = registerRows.filter({ hasText: /Transporte|Presentes/ }).filter({
-      has: page.locator('[data-testid="tags-more"][title*="Transporte"], [data-testid="tags-more"][title*="Presentes"]'),
+      has: page.locator(
+        '[data-testid="tags-more"][title*="Transporte"], [data-testid="tags-more"][title*="Presentes"]',
+      ),
     });
     found2 += await row.count();
   }
@@ -200,7 +218,10 @@ test("filters by account, import and period; batch actions use the suggestions a
   await rows(page).nth(0).getByRole("checkbox").check();
   await rows(page).nth(1).getByRole("checkbox").check();
   await expect(page.getByTestId("batch-count")).toHaveText("2 lançamentos selecionados");
-  await page.getByRole("region", { name: "Lançamentos selecionados" }).getByRole("button", { name: "Adicionar tags" }).click();
+  await page
+    .getByRole("region", { name: "Lançamentos selecionados" })
+    .getByRole("button", { name: "Adicionar tags" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Adicionar tags a 2 lançamentos" });
   await dialog.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill("Transporte");

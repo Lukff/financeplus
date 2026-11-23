@@ -23,8 +23,18 @@ export interface RuleForm {
 
 export function emptyForm(): RuleForm {
   return {
-    name: "", enabled: true, continue: false, descriptionOp: "contains", description: "", payee: null,
-    amountMin: null, amountMax: null, direction: "", accountId: 0, tagIds: [], setPayee: null,
+    name: "",
+    enabled: true,
+    continue: false,
+    descriptionOp: "contains",
+    description: "",
+    payee: null,
+    amountMin: null,
+    amountMax: null,
+    direction: "",
+    accountId: 0,
+    tagIds: [],
+    setPayee: null,
   };
 }
 
@@ -32,11 +42,16 @@ export function formFromRule(r: Rule): RuleForm {
   const c = r.conditions;
   const a = r.actions;
   return {
-    name: r.name, enabled: r.enabled, continue: r.continue,
-    descriptionOp: (c.descriptionOp || "") as DescriptionOp, description: c.description,
+    name: r.name,
+    enabled: r.enabled,
+    continue: r.continue,
+    descriptionOp: (c.descriptionOp || "") as DescriptionOp,
+    description: c.description,
     payee: c.payeeId ? { id: c.payeeId, name: r.payeeName } : null,
-    amountMin: c.amountMin ?? null, amountMax: c.amountMax ?? null,
-    direction: (c.direction || "") as Direction, accountId: c.accountId,
+    amountMin: c.amountMin ?? null,
+    amountMax: c.amountMax ?? null,
+    direction: (c.direction || "") as Direction,
+    accountId: c.accountId,
     tagIds: [...(a.tagIds ?? [])],
     setPayee: a.payeeId ? { id: a.payeeId, name: r.setPayeeName } : null,
   };
@@ -77,8 +92,12 @@ export function ruleTreeClash(f: Pick<RuleForm, "tagIds">, tree: readonly TagNod
 
 export function hasCondition(f: RuleForm): boolean {
   return (
-    (!!f.descriptionOp && f.description.trim() !== "") || !!f.payee || f.amountMin !== null || f.amountMax !== null ||
-    f.direction !== "" || f.accountId > 0
+    (!!f.descriptionOp && f.description.trim() !== "") ||
+    !!f.payee ||
+    f.amountMin !== null ||
+    f.amountMax !== null ||
+    f.direction !== "" ||
+    f.accountId > 0
   );
 }
 

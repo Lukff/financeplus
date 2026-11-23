@@ -36,7 +36,14 @@
         id: command.id,
         label: command.label,
         shortcut: command.shortcut,
-        end: command.checked !== undefined ? (command.checked ? m.cmdbar_on() : m.cmdbar_off()) : command.current ? m.cmdbar_current() : undefined,
+        end:
+          command.checked !== undefined
+            ? command.checked
+              ? m.cmdbar_on()
+              : m.cmdbar_off()
+            : command.current
+              ? m.cmdbar_current()
+              : undefined,
         run: command.run,
         remember: true,
       })),
@@ -50,15 +57,31 @@
   const accounts = $derived<Item[]>(
     accountState.list
       .filter((a) => (a.type === "asset" || a.type === "liability") && !a.root && !a.placeholder && !a.hidden)
-      .map((a) => ({ id: `account:${a.id}`, label: a.name, end: formatBRL(a.total), run: go(registerPath(a.id)), remember: true })),
+      .map((a) => ({
+        id: `account:${a.id}`,
+        label: a.name,
+        end: formatBRL(a.total),
+        run: go(registerPath(a.id)),
+        remember: true,
+      })),
   );
   const tags = $derived<Item[]>(
     flattenTags(tagState.tree)
       .filter((f) => !f.tag.hidden)
-      .map(({ tag }) => ({ id: `tag:${tag.id}`, label: tag.path, run: go(allEntriesPath({ tagId: tag.id })), remember: true })),
+      .map(({ tag }) => ({
+        id: `tag:${tag.id}`,
+        label: tag.path,
+        run: go(allEntriesPath({ tagId: tag.id })),
+        remember: true,
+      })),
   );
   const payees = $derived<Item[]>(
-    barSearch.payees.map((p) => ({ id: `payee:${p.id}`, label: p.name, run: go(allEntriesPath({ payeeId: p.id })), remember: true })),
+    barSearch.payees.map((p) => ({
+      id: `payee:${p.id}`,
+      label: p.name,
+      run: go(allEntriesPath({ payeeId: p.id })),
+      remember: true,
+    })),
   );
 
   $effect(() => {
@@ -77,7 +100,12 @@
     if (!found.items.length) return [];
     const items = [...found.items];
     if (found.more > 0) {
-      items.push({ id: `more:${id}`, label: m.cmdbar_see_all({ count: String(found.items.length + found.more) }), run: go(seeAll), remember: false });
+      items.push({
+        id: `more:${id}`,
+        label: m.cmdbar_see_all({ count: String(found.items.length + found.more) }),
+        run: go(seeAll),
+        remember: false,
+      });
     }
     return [{ id, title, items }];
   }
@@ -98,7 +126,11 @@
         id: `entry:${e.transactionId}`,
         label: e.description || e.payee?.name || formatDate(e.date),
         end: `${formatDate(e.date)} · ${formatBRL(e.amount)}`,
-        run: go(account ? registerPath(account, { from: e.date, to: e.date, transactionId: e.transactionId }) : allEntriesPath({ text: term })),
+        run: go(
+          account
+            ? registerPath(account, { from: e.date, to: e.date, transactionId: e.transactionId })
+            : allEntriesPath({ text: term }),
+        ),
         remember: false,
       };
     });
@@ -106,7 +138,12 @@
       ...group("accounts", m.cmdbar_group_accounts(), found.accounts, "/contas"),
       ...group("tags", m.cmdbar_group_tags(), found.tags, "/organizar"),
       ...group("payees", m.cmdbar_group_payees(), found.payees, "/organizar?aba=favorecidos"),
-      ...group("entries", m.cmdbar_group_entries(), { items: entries, more: Math.max(0, barSearch.entryTotal - entries.length) }, allEntriesPath({ text: term })),
+      ...group(
+        "entries",
+        m.cmdbar_group_entries(),
+        { items: entries, more: Math.max(0, barSearch.entryTotal - entries.length) },
+        allEntriesPath({ text: term }),
+      ),
     ];
   });
 

@@ -1,10 +1,29 @@
 import { describe, expect, it } from "vitest";
 import type { TagNode } from "$bindings";
 import type { BudgetItem } from "./budgets";
-import { hiddenRoots, homeSpending, limitsByTag, otherLimit, singleMonth, subLimits, treesWithoutBudget } from "./spendLimits";
+import {
+  hiddenRoots,
+  homeSpending,
+  limitsByTag,
+  otherLimit,
+  singleMonth,
+  subLimits,
+  treesWithoutBudget,
+} from "./spendLimits";
 
 const item = (id: number, tagId: number, planned: number, accountIds: number[] = []): BudgetItem => ({
-  id, tagId, planned, realized: planned / 2, amount: planned, accountIds, month: "", fromDefault: true, remaining: 0, percent: 0, state: "within", forecastAhead: null,
+  id,
+  tagId,
+  planned,
+  realized: planned / 2,
+  amount: planned,
+  accountIds,
+  month: "",
+  fromDefault: true,
+  remaining: 0,
+  percent: 0,
+  state: "within",
+  forecastAhead: null,
 });
 
 describe("singleMonth", () => {
@@ -27,7 +46,8 @@ describe("limitsByTag", () => {
 });
 
 describe("subLimits", () => {
-  const tag = (id: number, children: TagNode[] = []) => ({ id, parentId: 0, name: `t${id}`, children }) as unknown as TagNode;
+  const tag = (id: number, children: TagNode[] = []) =>
+    ({ id, parentId: 0, name: `t${id}`, children }) as unknown as TagNode;
   const tree = [tag(1, [tag(2, [tag(3)]), tag(4)]), tag(9)];
   it("lists descendants with a limit in tree order", () => {
     const limits = limitsByTag([item(1, 4, 10), item(2, 3, 20), item(3, 1, 99), item(4, 9, 5)]);
@@ -37,9 +57,16 @@ describe("subLimits", () => {
 });
 
 describe("homeSpending", () => {
-  const withRealized = (id: number, tagId: number, planned: number, realized: number) => ({ ...item(id, tagId, planned), realized });
+  const withRealized = (id: number, tagId: number, planned: number, realized: number) => ({
+    ...item(id, tagId, planned),
+    realized,
+  });
   it("lists limited tags by attention, then the largest top-level tags without a limit", () => {
-    const limits = limitsByTag([withRealized(1, 1, 1000, 500), withRealized(2, 2, 1000, 1200), withRealized(3, 3, 1000, 900)]);
+    const limits = limitsByTag([
+      withRealized(1, 1, 1000, 500),
+      withRealized(2, 2, 1000, 1200),
+      withRealized(3, 3, 1000, 900),
+    ]);
     const bars = [
       { key: "tag:1", label: "A", value: 500 },
       { key: "tag:4", label: "D", value: 100 },
@@ -47,7 +74,13 @@ describe("homeSpending", () => {
       { key: "untagged", label: "Sem tags", value: 999 },
       { key: "tag:6", label: "F", value: 0 },
     ];
-    const got = homeSpending(bars, limits, (id) => `t${id}`, () => undefined, 1);
+    const got = homeSpending(
+      bars,
+      limits,
+      (id) => `t${id}`,
+      () => undefined,
+      1,
+    );
     expect(got.limited.map((r) => r.label)).toEqual(["t2", "t3", "t1"]);
     expect(got.plain.map((r) => r.label)).toEqual(["E"]);
   });
@@ -62,7 +95,14 @@ describe("hidden trees", () => {
       { key: "tag:5", label: "E", value: 300 },
       { key: "tag:6", label: "F", value: 200 },
     ];
-    const got = homeSpending(bars, new Map(), () => "", () => undefined, 2, new Set([4]));
+    const got = homeSpending(
+      bars,
+      new Map(),
+      () => "",
+      () => undefined,
+      2,
+      new Set([4]),
+    );
     expect(got.plain.map((r) => r.label)).toEqual(["E", "F"]);
   });
   it("offers the roots without a budget of their own, in tree order", () => {

@@ -48,7 +48,11 @@ describe("mock BudgetService", () => {
     expect((await svc.ListMonth("2026-05")).map((r) => r.fromDefault)).toEqual([true, true, true]);
     const ex = await svc.CreateException(d1, "2026-05");
     expect(ex.ids).toHaveLength(2);
-    expect((await svc.ListMonth("2026-05")).filter((r) => r.tagId === 1).every((r) => !r.fromDefault && r.month === "2026-05")).toBe(true);
+    expect(
+      (await svc.ListMonth("2026-05"))
+        .filter((r) => r.tagId === 1)
+        .every((r) => !r.fromDefault && r.month === "2026-05"),
+    ).toBe(true);
     expect((await svc.ListMonth("2026-04")).every((r) => r.fromDefault)).toBe(true);
     expect(await code(() => svc.CreateException(d1, "2026-05"))).toBe("budget_exception_exists");
     expect(await code(() => svc.CreateException(ex.id, "2026-06"))).toBe("budget_not_default");

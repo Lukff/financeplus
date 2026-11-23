@@ -13,7 +13,9 @@ async function adjustFromAccounts(page: Page, name: string) {
   await expect(openingDialog(page, name)).toBeVisible();
 }
 
-test("creating an account 'no vermelho' through the direction choice, adjusting back to positive, then adjusting to negative by keyboard only", async ({ page }) => {
+test("creating an account 'no vermelho' through the direction choice, adjusting back to positive, then adjusting to negative by keyboard only", async ({
+  page,
+}) => {
   await openLedger(page);
   await goTo(page, "Contas");
   await page.getByRole("button", { name: "Nova conta" }).first().click();
@@ -92,7 +94,10 @@ test("creating an account 'no vermelho' through the direction choice, adjusting 
   await kdialog.getByLabel("Quanto você tinha nela?").fill("");
   await expect(kdirection).toHaveCount(0);
   await kdialog.getByRole("button", { name: "Salvar saldo inicial" }).click();
-  await page.getByRole("dialog", { name: "Remover o saldo inicial de “Santander”?" }).getByRole("button", { name: "Remover saldo inicial" }).click();
+  await page
+    .getByRole("dialog", { name: "Remover o saldo inicial de “Santander”?" })
+    .getByRole("button", { name: "Remover saldo inicial" })
+    .click();
   await expect(accountRow(page, "Santander")).toContainText("R$ 0,00");
 });
 
@@ -117,7 +122,10 @@ test("a card takes a credit in the user's favor through the direction choice", a
   await adjustFromAccounts(page, "Visa");
   await expect(dialog.getByTestId("opening-current")).toContainText("Saldo inicial atual: −R$ 300,00");
   await expect(amount).toHaveValue("300,00");
-  await expect(direction.getByRole("button", { name: "Com crédito a meu favor" })).toHaveAttribute("aria-pressed", "true");
+  await expect(direction.getByRole("button", { name: "Com crédito a meu favor" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await direction.getByRole("button", { name: "Devendo" }).click();
   await amount.fill("80000");
   await expect(dialog.getByTestId("opening-preview")).toContainText("passa de −R$ 300,00 para R$ 800,00");
@@ -141,12 +149,19 @@ test("money fields stay digits-only and reject a typed minus", async ({ page }) 
 
 // Presentation of the negative state: color is never the only signal (minus sign, option text and
 // a screen-reader description stay), and it is a stable hook (data-tone) rather than a pixel color.
-test("a negative opening balance shows the negative tone, in both themes, and clears with the direction", async ({ page }) => {
+test("a negative opening balance shows the negative tone, in both themes, and clears with the direction", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
   page.on("pageerror", (err) => errors.push(err.message));
 
-  await openLedger(page, { accounts: [{ name: "Itaú", opening: 10000 }, { name: "Elo", kind: "credit_card" }] });
+  await openLedger(page, {
+    accounts: [
+      { name: "Itaú", opening: 10000 },
+      { name: "Elo", kind: "credit_card" },
+    ],
+  });
 
   // The negative tone is a data-tone hook invariant across themes.
   for (const scheme of ["dark"] as const) {
@@ -190,7 +205,10 @@ test("a negative opening balance shows the negative tone, in both themes, and cl
   const owed = card.getByLabel("Quanto você devia nela?");
   await owed.fill("30000");
   await expect(owed).not.toHaveAccessibleDescription(/Valor negativo/);
-  await card.getByRole("group", { name: "A conta começou:" }).getByRole("button", { name: "Com crédito a meu favor" }).click();
+  await card
+    .getByRole("group", { name: "A conta começou:" })
+    .getByRole("button", { name: "Com crédito a meu favor" })
+    .click();
   await expect(owed.locator("..")).toHaveAttribute("data-tone", "negative");
   await expect(owed).toHaveAccessibleDescription(/Valor negativo: você começa com crédito a seu favor/);
   await page.keyboard.press("Escape");

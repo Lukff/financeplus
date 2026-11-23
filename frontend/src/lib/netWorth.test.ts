@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { currentValueLabel, isEmptySeries, netWorthPath, netWorthServiceFilter, netWorthVariations, variationOf, type NetWorthPoint } from "./netWorth";
+import {
+  currentValueLabel,
+  isEmptySeries,
+  netWorthPath,
+  netWorthServiceFilter,
+  netWorthVariations,
+  variationOf,
+  type NetWorthPoint,
+} from "./netWorth";
 import { defaultFilter, withPeriod } from "./reportFilter";
 
 const today = "2026-10-28";
-const point = (month: string, net: number, assets = net, liabilities = 0): NetWorthPoint => ({ month, date: `${month}-28`, assets, liabilities, net });
+const point = (month: string, net: number, assets = net, liabilities = 0): NetWorthPoint => ({
+  month,
+  date: `${month}-28`,
+  assets,
+  liabilities,
+  net,
+});
 
 describe("period of the tab", () => {
   const filter = defaultFilter(today); // 2025-11-01 .. 2026-10-31
@@ -14,7 +28,13 @@ describe("period of the tab", () => {
 
   it("the service filter takes the range of the period, drops tags and keeps accounts", () => {
     const f = { ...withPeriod(filter, "6-meses", today), tagIds: [1, 2], includeUntagged: true, accountIds: [7, 8] };
-    expect(netWorthServiceFilter(f)).toEqual({ from: "2026-05-01", to: "2026-10-31", tagIds: [], accountIds: [7, 8], includeUntagged: false });
+    expect(netWorthServiceFilter(f)).toEqual({
+      from: "2026-05-01",
+      to: "2026-10-31",
+      tagIds: [],
+      accountIds: [7, 8],
+      includeUntagged: false,
+    });
   });
 
   it("tudo has no start: since the first movement", () => {

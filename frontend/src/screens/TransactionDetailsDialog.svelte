@@ -18,7 +18,6 @@
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { payeeFields, selectionFromDetail, type PayeeSelection } from "$lib/payees";
-  import { quickEntry } from "$lib/quickEntry.svelte";
   import {
     amountToClose,
     blankDraft,
@@ -81,7 +80,13 @@
   const left = $derived(remaining(drafts));
   const block = $derived(saveBlock(drafts));
   const blockText = $derived(
-    block === "too_few" ? m.txd_too_few() : block === "no_account" ? m.txd_need_account() : block === "no_amount" ? m.txd_need_amount() : "",
+    block === "too_few"
+      ? m.txd_too_few()
+      : block === "no_account"
+        ? m.txd_need_account()
+        : block === "no_amount"
+          ? m.txd_need_amount()
+          : "",
   );
   const total = $derived(drafts.reduce((sum, d) => sum + (d.side === "debit" ? (d.amount ?? 0) : 0), 0));
   const viewDebits = $derived((detail?.splits ?? []).reduce((sum, s) => sum + Math.max(s.amount ?? 0, 0), 0));
@@ -89,7 +94,9 @@
 
   const dirty = $derived(
     mode === "edit" &&
-    (JSON.stringify(header) !== baseline.header || JSON.stringify(payeeFields(payee, true)) !== baseline.payee || !sameDrafts(drafts, baseline.drafts)),
+      (JSON.stringify(header) !== baseline.header ||
+        JSON.stringify(payeeFields(payee, true)) !== baseline.payee ||
+        !sameDrafts(drafts, baseline.drafts)),
   );
 
   const canEdit = $derived(detail?.status === "posted");
@@ -100,7 +107,11 @@
     header = { date: detail.date, time: detail.time, description: detail.description, notes: detail.notes };
     drafts = withDivide && isSplittableExpense(detail) ? draftsForDivide(detail) : draftsFromDetail(detail);
     payee = selectionFromDetail(detail);
-    baseline = { header: JSON.stringify(header), payee: JSON.stringify(payeeFields(payee, true)), drafts: draftsFromDetail(detail) };
+    baseline = {
+      header: JSON.stringify(header),
+      payee: JSON.stringify(payeeFields(payee, true)),
+      drafts: draftsFromDetail(detail),
+    };
     divide = withDivide && isSplittableExpense(detail);
     formError = "";
     mode = "edit";
@@ -191,7 +202,13 @@
   }
 
   const title = $derived(
-    mode === "edit" ? (divide ? m.txd_divide_title() : m.txd_edit_title()) : detail ? detail.description || m.txd_title_untitled() : m.txd_loading(),
+    mode === "edit"
+      ? divide
+        ? m.txd_divide_title()
+        : m.txd_edit_title()
+      : detail
+        ? detail.description || m.txd_title_untitled()
+        : m.txd_loading(),
   );
   const subtitle = $derived(
     detail && mode === "view"
@@ -215,10 +232,18 @@
       <p class="fp-muted">{m.txd_loading()}</p>
     {:else if mode === "view"}
       {#if detail.payeeId > 0}
-        <p class="notes"><span class="fp-label">{m.txd_payee()}</span><br /><span data-testid="txd-payee">{detail.payeeName}</span></p>
+        <p class="notes">
+          <span class="fp-label">{m.txd_payee()}</span><br /><span data-testid="txd-payee">{detail.payeeName}</span>
+        </p>
       {/if}
       {#if detail.scheduleId > 0}
-        <p class="notes" data-testid="txd-schedule"><span class="fp-label">{m.sched_details_label()}</span><br /><ScheduleBadge scheduleId={detail.scheduleId} name={detail.scheduleName} onnavigate={() => (txDetails.open = false)} /></p>
+        <p class="notes" data-testid="txd-schedule">
+          <span class="fp-label">{m.sched_details_label()}</span><br /><ScheduleBadge
+            scheduleId={detail.scheduleId}
+            name={detail.scheduleName}
+            onnavigate={() => (txDetails.open = false)}
+          />
+        </p>
       {/if}
       {#if detail.notes}
         <p class="notes"><span class="fp-label">{m.txd_notes()}</span><br />{detail.notes}</p>
@@ -232,16 +257,28 @@
           <ul class="plan-list">
             {#each plan.installments as it (it.transactionId)}
               <li>
-                <button type="button" class={["plan-item", it.transactionId === detail.id && "current"]} onclick={() => load(it.transactionId, false, false)}>
+                <button
+                  type="button"
+                  class={["plan-item", it.transactionId === detail.id && "current"]}
+                  onclick={() => load(it.transactionId, false, false)}
+                >
                   <span>{installmentLabel(it.no, plan.count)}</span>
                   <span class="fp-tnum">{formatDate(it.date)}</span>
                   <Amount class="fp-num" value={it.amount} />
-                  <Badge tone={it.forecast ? "forecast" : undefined}>{it.forecast ? m.inst_state_forecast() : m.inst_state_posted()}</Badge>
+                  <Badge tone={it.forecast ? "forecast" : undefined}
+                    >{it.forecast ? m.inst_state_forecast() : m.inst_state_posted()}</Badge
+                  >
                 </button>
               </li>
             {/each}
           </ul>
-          <Button variant="secondary" onclick={() => { txDetails.open = false; planDialog.show(plan!.id); }}>{m.inst_details_open()}</Button>
+          <Button
+            variant="secondary"
+            onclick={() => {
+              txDetails.open = false;
+              planDialog.show(plan!.id);
+            }}>{m.inst_details_open()}</Button
+          >
         </section>
       {/if}
 
@@ -313,7 +350,12 @@
           </div>
         </div>
         <div class="head2">
-          <PayeeField label={m.payee_field_label()} bind:value={payee} allowCreate placeholder={m.payee_field_placeholder()} />
+          <PayeeField
+            label={m.payee_field_label()}
+            bind:value={payee}
+            allowCreate
+            placeholder={m.payee_field_placeholder()}
+          />
           <TextField label={m.txd_field_notes()} bind:value={header.notes} autocomplete="off" />
         </div>
 
@@ -328,16 +370,30 @@
                 <Select label={m.txd_account()} options={accountOptions} bind:value={d.accountId} />
                 <div class="fp-field">
                   <span class="fp-label" id="side-{d.key}">{m.txd_side()}</span>
-                  <div class="fp-sign" role="group" aria-labelledby="side-{d.key}" aria-label={m.txd_side_aria({ n: i + 1 })}>
-                    <button type="button" aria-pressed={d.side === "debit"} onclick={() => (d.side = "debit")}>{m.txd_debit()}</button>
-                    <button type="button" aria-pressed={d.side === "credit"} onclick={() => (d.side = "credit")}>{m.txd_credit()}</button>
+                  <div
+                    class="fp-sign"
+                    role="group"
+                    aria-labelledby="side-{d.key}"
+                    aria-label={m.txd_side_aria({ n: i + 1 })}
+                  >
+                    <button type="button" aria-pressed={d.side === "debit"} onclick={() => (d.side = "debit")}
+                      >{m.txd_debit()}</button
+                    >
+                    <button type="button" aria-pressed={d.side === "credit"} onclick={() => (d.side = "credit")}
+                      >{m.txd_credit()}</button
+                    >
                   </div>
                 </div>
                 <div data-first-amount={i === 0 ? "" : undefined}>
                   <MoneyInput label={m.txd_amount()} bind:value={d.amount} />
                 </div>
                 <div class="remove">
-                  <IconButton icon={Trash2} size="sm" label={m.txd_remove_part({ n: i + 1 })} onclick={() => removePart(d.key)} />
+                  <IconButton
+                    icon={Trash2}
+                    size="sm"
+                    label={m.txd_remove_part({ n: i + 1 })}
+                    onclick={() => removePart(d.key)}
+                  />
                 </div>
               </div>
               <TextField label={m.txd_memo()} bind:value={d.memo} size="sm" autocomplete="off" />
@@ -355,7 +411,12 @@
               {/if}
               <!-- Always rendered (disabled when there is nothing to fill) so the layout does not jump while typing. -->
               <div class="partfoot">
-                <Button variant="quiet" size="sm" disabled={left.balanced || !amountToClose(drafts, d.key)} onclick={() => fillRest(d)}>
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  disabled={left.balanced || !amountToClose(drafts, d.key)}
+                  onclick={() => fillRest(d)}
+                >
                   {m.txd_fill_rest()}
                 </Button>
                 {#if d.reconcileState === "reconciled"}
@@ -368,7 +429,12 @@
           <Button variant="soft" icon={Plus} onclick={addPart}>{m.txd_add_part()}</Button>
         </div>
 
-        <p class={["remaining", left.balanced && "remaining--ok"]} role="status" aria-live="polite" data-testid="remaining">
+        <p
+          class={["remaining", left.balanced && "remaining--ok"]}
+          role="status"
+          aria-live="polite"
+          data-testid="remaining"
+        >
           {#if left.balanced}
             {m.txd_balanced({ amount: formatBRL(total) })}
           {:else if left.side === "debit"}

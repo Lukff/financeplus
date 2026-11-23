@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-const theme = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => document.documentElement.dataset.theme);
+const theme = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.dataset.theme);
 
 test("the theme setting overrides and then follows the system", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });

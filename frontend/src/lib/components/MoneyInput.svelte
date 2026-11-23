@@ -21,13 +21,25 @@
     size?: "md" | "lg";
   }
 
-  let { value = $bindable(null), label, hint, error, id: idProp, autofocus = false, tone, toneNote, size = "md" }: Props = $props();
+  let {
+    value = $bindable(null),
+    label,
+    hint,
+    error,
+    id: idProp,
+    autofocus = false,
+    tone,
+    toneNote,
+    size = "md",
+  }: Props = $props();
 
   const uid = $props.id();
   const id = $derived(idProp ?? `money-${uid}`);
   const messageId = $derived(`${id}-msg`);
   const toneId = $derived(`${id}-tone`);
-  const describedBy = $derived([error || hint ? messageId : "", tone && toneNote ? toneId : ""].filter(Boolean).join(" ") || undefined);
+  const describedBy = $derived(
+    [error || hint ? messageId : "", tone && toneNote ? toneId : ""].filter(Boolean).join(" ") || undefined,
+  );
   const shown = $derived(value === null ? "" : formatBRL(value, { symbol: false }));
 
   // The field fills from the right: the user types digits only and the separators appear by
@@ -40,7 +52,11 @@
 
 <div class="fp-field money">
   <label class="fp-label" for={id}>{label}</label>
-  <div class={["fp-control", error && "fp-control--error", size === "lg" && "fp-money"]} data-tone={tone} data-size={size}>
+  <div
+    class={["fp-control", error && "fp-control--error", size === "lg" && "fp-money"]}
+    data-tone={tone}
+    data-size={size}
+  >
     <span class="fp-affix" aria-hidden="true">{tone === "negative" ? "−R$" : "R$"}</span>
     <input
       {id}

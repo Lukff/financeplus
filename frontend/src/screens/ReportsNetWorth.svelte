@@ -1,7 +1,6 @@
 <script lang="ts">
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
-  import Landmark from "@lucide/svelte/icons/landmark";
   import Minus from "@lucide/svelte/icons/minus";
   import { ReportService } from "$bindings";
   import CardHeader from "$lib/components/CardHeader.svelte";
@@ -15,7 +14,14 @@
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatMonthShort } from "$lib/format";
   import { ledgerActivity } from "$lib/ledgerActivity.svelte";
-  import { currentValueLabel, isEmptySeries, netWorthServiceFilter, netWorthVariations, type NetWorthPoint, type Variation } from "$lib/netWorth";
+  import {
+    currentValueLabel,
+    isEmptySeries,
+    netWorthServiceFilter,
+    netWorthVariations,
+    type NetWorthPoint,
+    type Variation,
+  } from "$lib/netWorth";
   import { m } from "$lib/paraglide/messages";
   import type { ReportFilterState } from "$lib/reportFilter";
 
@@ -58,7 +64,8 @@
     );
   });
 
-  const label = (p: NetWorthPoint) => (p.date === today ? m.reports_networth_today() : formatMonthShort(`${p.month}-01`));
+  const label = (p: NetWorthPoint) =>
+    p.date === today ? m.reports_networth_today() : formatMonthShort(`${p.month}-01`);
 
   const netSeries: ChartSeries[] = [{ key: "net", label: m.reports_networth_series_net(), color: tagColor(1) }];
   const splitSeries: ChartSeries[] = [
@@ -72,25 +79,42 @@
   ];
 
   const categories = $derived<ChartCategory[]>(
-    points.map((p) => ({ key: p.month, label: label(p), values: { net: p.net, assets: p.assets, liabilities: p.liabilities } })),
+    points.map((p) => ({
+      key: p.month,
+      label: label(p),
+      values: { net: p.net, assets: p.assets, liabilities: p.liabilities },
+    })),
   );
   const empty = $derived(!loadError && isEmptySeries(points));
   const variations = $derived(netWorthVariations(points));
   const current = $derived(points.length ? points[points.length - 1] : null);
   const period = $derived(
-    points.length > 1 ? m.reports_networth_period({ from: formatMonthShort(`${points[0].month}-01`), to: formatMonthShort(`${points[points.length - 1].month}-01`) }) : undefined,
+    points.length > 1
+      ? m.reports_networth_period({
+          from: formatMonthShort(`${points[0].month}-01`),
+          to: formatMonthShort(`${points[points.length - 1].month}-01`),
+        })
+      : undefined,
   );
   const shownSeries = $derived(view === "net" ? netSeries : splitSeries);
 
   const directionText = (v: Variation) =>
-    v.direction === "up" ? m.reports_networth_up({ amount: formatBRL(Math.abs(v.amount)) }) : v.direction === "down" ? m.reports_networth_down({ amount: formatBRL(Math.abs(v.amount)) }) : m.reports_networth_flat();
+    v.direction === "up"
+      ? m.reports_networth_up({ amount: formatBRL(Math.abs(v.amount)) })
+      : v.direction === "down"
+        ? m.reports_networth_down({ amount: formatBRL(Math.abs(v.amount)) })
+        : m.reports_networth_flat();
 </script>
 
 <div class="wrap" data-testid="networth">
   <div class="bar">
     <div class="fp-segment" role="group" aria-label={m.reports_networth_view_label()} data-testid="networth-view">
-      <button type="button" aria-pressed={view === "net"} onclick={() => (view = "net")}>{m.reports_networth_view_net()}</button>
-      <button type="button" aria-pressed={view === "split"} onclick={() => (view = "split")}>{m.reports_networth_view_split()}</button>
+      <button type="button" aria-pressed={view === "net"} onclick={() => (view = "net")}
+        >{m.reports_networth_view_net()}</button
+      >
+      <button type="button" aria-pressed={view === "split"} onclick={() => (view = "split")}
+        >{m.reports_networth_view_split()}</button
+      >
     </div>
   </div>
 
@@ -137,7 +161,13 @@
 {#snippet change(title: string, v: Variation, testid: string)}
   <Metric label={title} data-testid={testid}>
     <span class={["fp-delta", v.direction === "up" && "fp-delta--up-good", v.direction === "down" && "fp-delta--bad"]}>
-      {#if v.direction === "up"}<ArrowUp class="fp-ico fp-ico--sm" aria-hidden="true" />{:else if v.direction === "down"}<ArrowDown class="fp-ico fp-ico--sm" aria-hidden="true" />{:else}<Minus class="fp-ico fp-ico--sm" aria-hidden="true" />{/if}
+      {#if v.direction === "up"}<ArrowUp
+          class="fp-ico fp-ico--sm"
+          aria-hidden="true"
+        />{:else if v.direction === "down"}<ArrowDown class="fp-ico fp-ico--sm" aria-hidden="true" />{:else}<Minus
+          class="fp-ico fp-ico--sm"
+          aria-hidden="true"
+        />{/if}
       <span aria-hidden="true">{formatBRL(v.amount, { sign: true })}</span>
       <span class="fp-sr">{directionText(v)}</span>
     </span>

@@ -12,7 +12,11 @@ test.beforeEach(async ({ page }) => {
   }, TODAY);
 });
 
-const ofx = (lines: { date: string; amount: string; memo: string; id: string }[], start = "20260401", end = "20260410") => `OFXHEADER:100
+const ofx = (
+  lines: { date: string; amount: string; memo: string; id: string }[],
+  start = "20260401",
+  end = "20260410",
+) => `OFXHEADER:100
 DATA:OFXSGML
 VERSION:102
 SECURITY:NONE
@@ -98,10 +102,15 @@ test("a line that seems to be a forecast is offered, and nothing merges unless t
   await expect(page.getByTestId("due-row").filter({ hasText: "Aluguel" }).first()).toContainText("05/04/2026");
 });
 
-test("choosing the forecast replaces it instead of creating a duplicate, and the undo brings it back", async ({ page }) => {
+test("choosing the forecast replaces it instead of creating a duplicate, and the undo brings it back", async ({
+  page,
+}) => {
   await setup(page);
   await reviewFile(page, rent);
-  await page.getByTestId("forecast-offer").getByLabel(/Usar a previsão:/).check();
+  await page
+    .getByTestId("forecast-offer")
+    .getByLabel(/Usar a previsão:/)
+    .check();
   await expect(page.getByTestId("sum-forecast")).toContainText("1 linha vai substituir uma previsão");
   await page.getByRole("button", { name: /^Importar 1 lançamento$/ }).click();
   await expect(page.getByRole("heading", { name: "Extrato de Nubank" })).toBeVisible();

@@ -28,7 +28,12 @@
   {type}
   aria-label={label}
   title={shortcut ? `${label} · ${shortcut}` : label}
-  class={["fp-iconbtn", variant !== "default" && `fp-iconbtn--${variant}`, size === "sm" && "fp-iconbtn--sm", className]}
+  class={[
+    "fp-iconbtn",
+    variant !== "default" && `fp-iconbtn--${variant}`,
+    size === "sm" && "fp-iconbtn--sm",
+    className,
+  ]}
   {...rest}
 >
   <Icon class={variant === "soft" ? "fp-ico fp-ico--lg" : "fp-ico"} aria-hidden="true" />

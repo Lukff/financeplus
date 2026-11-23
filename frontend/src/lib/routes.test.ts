@@ -15,9 +15,12 @@ describe("redirectPath", () => {
     expect(redirectPath(from)).toBe(to);
   });
 
-  it.each(["/inicio", "/importar", "/importar?aba=historico", "/planejar?aba=orcamento", "/contas/3"])("leaves %s alone", (path) => {
-    expect(redirectPath(path)).toBe(path);
-  });
+  it.each(["/inicio", "/importar", "/importar?aba=historico", "/planejar?aba=orcamento", "/contas/3"])(
+    "leaves %s alone",
+    (path) => {
+      expect(redirectPath(path)).toBe(path);
+    },
+  );
 });
 
 describe("routes", () => {

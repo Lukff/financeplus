@@ -15,14 +15,25 @@ async function setup(page: Page, wallet = false) {
       { amount: 20000, description: "Mercado" },
       { amount: 3000, description: "Uber" },
       { amount: 800, description: "Padaria" },
-      ...(wallet ? [{ kind: "transfer" as const, amount: 10000, description: "Dinheiro vivo", account: "Nubank", to: "Carteira" }] : []),
+      ...(wallet
+        ? [
+            {
+              kind: "transfer" as const,
+              amount: 10000,
+              description: "Dinheiro vivo",
+              account: "Nubank",
+              to: "Carteira",
+            },
+          ]
+        : []),
     ],
   });
   await openRegister(page, "Nubank");
   await expect(page.getByText(wallet ? "7 lançamentos" : "6 lançamentos")).toBeVisible();
 }
 
-const check = (page: Page, description: string) => page.getByRole("checkbox", { name: `Selecionar o lançamento ${description}` });
+const check = (page: Page, description: string) =>
+  page.getByRole("checkbox", { name: `Selecionar o lançamento ${description}` });
 
 test("click, shift-click range and ctrl-click select rows and keep a live total", async ({ page }) => {
   await setup(page);
@@ -213,22 +224,34 @@ test("a reconciled line asks for an explicit confirmation before a batch delete"
   await dialog(page).getByRole("button", { name: "Excluir 2" }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("conciliadas");
   await expect(dialog(page).getByRole("button", { name: "Excluir 2" })).toBeDisabled();
-  await dialog(page).getByLabel(/Sei que isso mexe/).check();
+  await dialog(page)
+    .getByLabel(/Sei que isso mexe/)
+    .check();
   await dialog(page).getByRole("button", { name: "Excluir 2" }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(registerRow(page, "Almoço")).toHaveCount(0);
 });
 
-test("with 10,000 entries, select all filtered totals every row and one batch edit applies to all", async ({ page }) => {
+test("with 10,000 entries, select all filtered totals every row and one batch edit applies to all", async ({
+  page,
+}) => {
   await openLedger(page, { accounts: [{ name: "Nubank", opening: 100000 }] });
   await page.evaluate(async () => {
-    const { AccountService, EntryService } = (window as unknown as { __mocks: typeof import("../src/mocks/services") }).__mocks;
+    const { AccountService, EntryService } = (window as unknown as { __mocks: typeof import("../src/mocks/services") })
+      .__mocks;
     const accounts = await AccountService.List();
     const bank = accounts.find((a: { name: string }) => a.name === "Nubank");
     for (let i = 0; i < 10_000; i++) {
       const day = String((i % 28) + 1).padStart(2, "0");
       await EntryService.Create({
-        kind: "expense", amount: 100, fromId: bank.id, toId: 0, date: `2025-01-${day}`, time: "", description: `Compra ${i}`, notes: "",
+        kind: "expense",
+        amount: 100,
+        fromId: bank.id,
+        toId: 0,
+        date: `2025-01-${day}`,
+        time: "",
+        description: `Compra ${i}`,
+        notes: "",
       });
     }
   });
@@ -236,8 +259,13 @@ test("with 10,000 entries, select all filtered totals every row and one batch ed
   await expect(page.getByText("10.001 lançamentos")).toBeVisible();
 
   // A range from the newest "Compra" to the oldest one spans pages that were never loaded.
-  await page.getByRole("checkbox", { name: /^Selecionar o lançamento Compra/ }).first().click();
-  await page.getByRole("rowgroup", { name: /Lançamentos de Nubank/ }).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page
+    .getByRole("checkbox", { name: /^Selecionar o lançamento Compra/ })
+    .first()
+    .click();
+  await page
+    .getByRole("rowgroup", { name: /Lançamentos de Nubank/ })
+    .evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(page.getByRole("cell", { name: "Compra 0", exact: true })).toBeVisible();
   await page.getByRole("checkbox", { name: "Selecionar o lançamento Compra 0" }).click({ modifiers: ["Shift"] });
   await expect(page.getByTestId("batch-count")).toHaveText("10.000 selecionados");
@@ -258,7 +286,9 @@ test("with 10,000 entries, select all filtered totals every row and one batch ed
   await expect(page.getByTestId("batch-total")).toContainText("−R$ 10.000,00");
 });
 
-test("a tag of a tree a row already has is refused as a whole; swapping it (remove plus add) works", async ({ page }) => {
+test("a tag of a tree a row already has is refused as a whole; swapping it (remove plus add) works", async ({
+  page,
+}) => {
   await setup(page);
   await goTo(page, "Tags");
   await pickFromRowMenu(page, page, "Casa", "Adicionar uma subtag em Casa");
@@ -272,7 +302,9 @@ test("a tag of a tree a row already has is refused as a whole; swapping it (remo
   await bar(page).getByRole("button", { name: "Editar" }).click();
   await dialog(page).getByRole("button", { name: "Adicionar tags", exact: true }).click();
   await page.getByRole("option", { name: "Casa", exact: true }).click();
-  await dialog(page).getByRole("button", { name: /^Aplicar a 1/ }).click();
+  await dialog(page)
+    .getByRole("button", { name: /^Aplicar a 1/ })
+    .click();
   await expect(dialog(page)).toBeHidden();
   await expect(registerRow(page, "Padaria")).toContainText("Casa");
 

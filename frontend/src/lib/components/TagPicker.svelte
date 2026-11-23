@@ -9,8 +9,21 @@
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import {
-    addToSelection, childNamed, creationSwap, findTag, flattenTags, hasTopLevelNamed, highlight, newPath, parseTypedPath, pickerRows,
-    planPath, searchText, slotColor, swapInSelection, treeConflict,
+    addToSelection,
+    childNamed,
+    creationSwap,
+    findTag,
+    flattenTags,
+    hasTopLevelNamed,
+    highlight,
+    newPath,
+    parseTypedPath,
+    pickerRows,
+    planPath,
+    searchText,
+    slotColor,
+    swapInSelection,
+    treeConflict,
   } from "$lib/tags";
   import type { PathPlan } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
@@ -102,14 +115,19 @@
     return hasTopLevelNamed(list, trimmed) ? undefined : { parent: undefined, create: [trimmed], existing: undefined };
   });
   const canCreateIn = $derived(
-    allowCreate && step === "list" && !!trimmed && typed.names.length === 1 && flattenTags(list).some((f) => !f.tag.hidden),
+    allowCreate &&
+      step === "list" &&
+      !!trimmed &&
+      typed.names.length === 1 &&
+      flattenTags(list).some((f) => !f.tag.hidden),
   );
   // The already picked tag that blocks a row (multiple pickers only), by tag id.
   const blockedBy = $derived(
     new Map(
       multiple
         ? rows.flatMap((r) => {
-            const other = selected.includes(r.tag.id) || allowSameTree ? undefined : treeConflict(list, selected, r.tag.id);
+            const other =
+              selected.includes(r.tag.id) || allowSameTree ? undefined : treeConflict(list, selected, r.tag.id);
             return other ? [[r.tag.id, other] as const] : [];
           })
         : [],
@@ -188,7 +206,13 @@
       }
       notice = "";
       // Same-tree pickers (filters) keep every tag; addToSelection would refuse the second of a tree.
-      setSelected(adding ? (allowSameTree ? [...selected, id] : addToSelection(list, selected, id)) : selected.filter((s) => s !== id));
+      setSelected(
+        adding
+          ? allowSameTree
+            ? [...selected, id]
+            : addToSelection(list, selected, id)
+          : selected.filter((s) => s !== id),
+      );
       query = "";
       input?.focus({ preventScroll: true });
     } else {
@@ -347,7 +371,9 @@
     const swap = creationSwap(list, selected, pending.parent);
     if (!swap) return "";
     const tag = newPath(pending.parent, pending.create);
-    return swap.moreSpecific ? m.tag_picker_swap_specific({ old: swap.old.path, tag }) : m.tag_picker_swap_other({ old: swap.old.path, tag });
+    return swap.moreSpecific
+      ? m.tag_picker_swap_specific({ old: swap.old.path, tag })
+      : m.tag_picker_swap_other({ old: swap.old.path, tag });
   });
 
   function onConfirmKeydown(event: KeyboardEvent) {
@@ -393,11 +419,23 @@
     >
       {#if step === "confirm" && pending}
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <div class="confirm" role="group" aria-label={m.tag_picker_confirm_title()} data-testid="tag-picker-confirm" onkeydown={onConfirmKeydown}>
+        <div
+          class="confirm"
+          role="group"
+          aria-label={m.tag_picker_confirm_title()}
+          data-testid="tag-picker-confirm"
+          onkeydown={onConfirmKeydown}
+        >
           <p class="line">{m.tag_picker_confirm_create({ tag: newPath(pending.parent, pending.create) })}</p>
           <p class="fp-hint swap" data-testid="tag-picker-swap">{swapText}</p>
           <div class="actions">
-            <Button variant="primary" size="sm" data-confirm-button disabled={busy} onclick={() => pending && runCreate(pending)}>
+            <Button
+              variant="primary"
+              size="sm"
+              data-confirm-button
+              disabled={busy}
+              onclick={() => pending && runCreate(pending)}
+            >
               {m.tag_picker_confirm_swap()}
             </Button>
             <Button variant="quiet" size="sm" onclick={() => backTo(confirmFrom)}>{m.tag_picker_confirm_back()}</Button>
@@ -405,7 +443,9 @@
         </div>
       {:else}
         {#if step === "parent"}
-          <p class="fp-hint head" data-testid="tag-picker-parent-title">{m.tag_picker_parent_title({ name: pendingName })}</p>
+          <p class="fp-hint head" data-testid="tag-picker-parent-title">
+            {m.tag_picker_parent_title({ name: pendingName })}
+          </p>
         {/if}
         <div class="fp-control fp-control--sm">
           <Search class="fp-ico" aria-hidden="true" />
@@ -459,13 +499,17 @@
                 onclick={() => choose(item)}
               >
                 <span class="dot" style:background={slotColor(row.tag.colorSlot)} aria-hidden="true"></span>
-                <span class="name">{parts.before}{#if parts.match}<mark>{parts.match}</mark>{/if}{parts.after}</span>
+                <span class="name"
+                  >{parts.before}{#if parts.match}<mark>{parts.match}</mark>{/if}{parts.after}</span
+                >
                 {#if blocker}
                   <span class="fp-option-end path">{m.tag_picker_same_tree_end({ tag: blocker.name })}</span>
                 {:else if taken}
                   <span class="fp-option-end path">{m.tag_picker_parent_taken({ name: pendingName })}</span>
                 {:else if trimmed && row.tag.path !== row.tag.name}
-                  <span class="fp-option-end path">{row.tag.path.slice(0, row.tag.path.length - row.tag.name.length - 3)}</span>
+                  <span class="fp-option-end path"
+                    >{row.tag.path.slice(0, row.tag.path.length - row.tag.name.length - 3)}</span
+                  >
                 {:else if isSelected}
                   <Check class="fp-ico fp-ico--sm fp-option-end" aria-hidden="true" />
                 {/if}
@@ -517,7 +561,15 @@
       {/if}
       {#if notice}<p class="fp-hint notice" role="status" data-testid="tag-picker-notice">{notice}</p>{/if}
       {#if createError}<p class="fp-hint fp-hint--error err" role="alert">{createError}</p>{/if}
-      <div class="fp-listfoot"><span>{step === "confirm" ? m.tag_picker_keys_confirm() : step === "parent" ? m.tag_picker_keys_parent() : m.tag_picker_keys()}</span></div>
+      <div class="fp-listfoot">
+        <span
+          >{step === "confirm"
+            ? m.tag_picker_keys_confirm()
+            : step === "parent"
+              ? m.tag_picker_keys_parent()
+              : m.tag_picker_keys()}</span
+        >
+      </div>
     </div>
   {/if}
 </div>

@@ -64,7 +64,7 @@
   const onlyRoots = $derived(treesApply ? view.trees.filter((id) => tagState.tree.some((t) => t.id === id)) : []);
   const range = $derived(chartRange(filter, view.months));
 
-  const isLeaf = $derived(node > 0 && !(findTag(tagState.tree, node)?.children?.length));
+  const isLeaf = $derived(node > 0 && !findTag(tagState.tree, node)?.children?.length);
   const labels: Labels = {
     direct: (name) => (isLeaf ? name : m.reports_spending_direct({ name })),
     untagged: m.reports_spending_untagged(),
@@ -87,7 +87,10 @@
     const call = ++latest;
     loading = true;
     failure = "";
-    Promise.all([ReportService.SpendingByTag(base, "expense", parent), ReportService.SpendingByTagMonthly(window, "expense", parent)]).then(
+    Promise.all([
+      ReportService.SpendingByTag(base, "expense", parent),
+      ReportService.SpendingByTagMonthly(window, "expense", parent),
+    ]).then(
       ([flat, byMonth]) => {
         if (call !== latest) return;
         breakdown = flat as unknown as TagBreakdownData;
@@ -152,7 +155,10 @@
     );
   });
   const elsewhere = (tagId: number) => (view.limits ? otherLimit(defaults, tagId, filter.accountIds) : null);
-  const elsewhereText = (b: BudgetRow) => ({ amount: formatBRL(b.amount), accounts: accountNames(b.accountIds, accountState.list) });
+  const elsewhereText = (b: BudgetRow) => ({
+    amount: formatBRL(b.amount),
+    accounts: accountNames(b.accountIds, accountState.list),
+  });
   function onlyAccounts(ids: readonly number[]) {
     router.go(withSpendingState(reportsPath("gastos", { ...filter, accountIds: [...ids] }), view));
   }
@@ -168,7 +174,9 @@
   const sum = $derived(barsSum(items));
   const ranked = $derived([...items].sort((a, b) => b.value - a.value));
   const largest = $derived(Math.max(0, ...ranked.map((i) => i.value)));
-  const listLabel = $derived(node > 0 ? m.reports_spending_bars_title_node({ name: nodeName }) : m.reports_spending_bars_title());
+  const listLabel = $derived(
+    node > 0 ? m.reports_spending_bars_title_node({ name: nodeName }) : m.reports_spending_bars_title(),
+  );
 
   function setLimits(on: boolean) {
     router.replace(pathFor({ limits: on }));
@@ -185,7 +193,9 @@
     rows[target]?.focus();
   }
   const showOverlap = $derived(!!breakdown && treesShown(breakdown, onlyRoots) > 1);
-  const filterOnly = $derived(node === 0 && onlyRoots.length === 0 && filter.tagIds.length === 1 ? filter.tagIds[0] : 0);
+  const filterOnly = $derived(
+    node === 0 && onlyRoots.length === 0 && filter.tagIds.length === 1 ? filter.tagIds[0] : 0,
+  );
   const stack = $derived.by(() => {
     if (!monthly) return { categories: [], series: [] };
     if (!filterOnly) return stackedData(monthly, labels, { onlyRoots, info });
@@ -204,7 +214,10 @@
         : m.reports_spending_limit_over({
             count: String(lineOver.count),
             months: String(lineOver.months),
-            list: stack.categories.filter((_, i) => lineOver.over[i]).map((c) => c.label).join(", "),
+            list: stack.categories
+              .filter((_, i) => lineOver.over[i])
+              .map((c) => c.label)
+              .join(", "),
           }),
   );
   const lineElsewhere = $derived(lineTag && !lineOver.months ? elsewhere(lineTag) : null);
@@ -215,10 +228,15 @@
   const isEmpty = $derived(!breakdown || (breakdown.count === 0 && items.length === 0));
   const monthlyEmpty = $derived(!monthly || monthly.count === 0);
 
-  const periodText = $derived(m.reports_spending_period_range({ from: formatDate(filter.from), to: formatDate(filter.to) }));
-  const chartPeriodText = $derived(m.reports_spending_period_range({ from: formatDate(range.from), to: formatDate(range.to) }));
+  const periodText = $derived(
+    m.reports_spending_period_range({ from: formatDate(filter.from), to: formatDate(filter.to) }),
+  );
+  const chartPeriodText = $derived(
+    m.reports_spending_period_range({ from: formatDate(range.from), to: formatDate(range.to) }),
+  );
 
-  const pathFor = (next: Partial<SpendingState>) => withSpendingState(reportsPath("gastos", filter), { ...view, ...next });
+  const pathFor = (next: Partial<SpendingState>) =>
+    withSpendingState(reportsPath("gastos", filter), { ...view, ...next });
   /** Opening a node is a place (back returns to the level above); the pickers just replace the entry. */
   const openNode = (id: number) => router.go(pathFor({ node: id }));
 
@@ -263,7 +281,11 @@
     {#if trail.length}
       <nav class="crumbs" aria-label={m.reports_spending_breadcrumb_label()}>
         <ol>
-          <li><button type="button" class="crumb" onclick={() => openNode(0)}>{m.reports_spending_breadcrumb_root()}</button></li>
+          <li>
+            <button type="button" class="crumb" onclick={() => openNode(0)}
+              >{m.reports_spending_breadcrumb_root()}</button
+            >
+          </li>
           {#each trail as t, i (t.id)}
             <li>
               <ChevronRight class="fp-ico fp-ico--sm sep" aria-hidden="true" />
@@ -282,7 +304,12 @@
       <div class="trees" role="group" aria-label={m.reports_spending_trees_label()}>
         <span class="fp-label" title={m.reports_spending_trees_hint()}>{m.reports_spending_trees_label()}</span>
         {#each tagState.tree as t (t.id)}
-          <button type="button" class="fp-chip tree" aria-pressed={view.trees.includes(t.id)} onclick={() => toggleTree(t.id)}>{t.name}</button>
+          <button
+            type="button"
+            class="fp-chip tree"
+            aria-pressed={view.trees.includes(t.id)}
+            onclick={() => toggleTree(t.id)}>{t.name}</button
+          >
         {/each}
       </div>
     {/if}
@@ -301,7 +328,9 @@
         <select id="spending-months-{uid}" class="fp-input" value={monthsValue} onchange={setMonths}>
           {#each spendingMonthOptions as option (option)}
             <option value={String(option)} selected={String(option) === monthsValue}>
-              {option === 0 ? m.reports_spending_months_period() : m.reports_spending_months_n({ count: String(option) })}
+              {option === 0
+                ? m.reports_spending_months_period()
+                : m.reports_spending_months_n({ count: String(option) })}
             </option>
           {/each}
         </select>
@@ -351,7 +380,12 @@
               </p>
             {/if}
             {#snippet setLimitAction()}
-              <Button variant="ghost" size="sm" aria-label={m.spend_row_set_limit_label({ tag: item.label })} onclick={() => defineLimit(tagId!)}>{m.spend_row_set_limit()}</Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={m.spend_row_set_limit_label({ tag: item.label })}
+                onclick={() => defineLimit(tagId!)}>{m.spend_row_set_limit()}</Button
+              >
             {/snippet}
             {#snippet subRows()}
               {#each subs as s (s.tag.id)}
@@ -378,17 +412,25 @@
         {#if showOverlap}
           <p class="fp-muted overlap" role="note" data-testid="spending-overlap">
             {m.reports_spending_overlap()}
-            <TextLink href={compareHref} data-testid="spending-compare-link">{m.reports_spending_compare_link()}</TextLink>
+            <TextLink href={compareHref} data-testid="spending-compare-link"
+              >{m.reports_spending_compare_link()}</TextLink
+            >
           </p>
         {/if}
         {#if nodeHref}
-          <a class="fp-btn fp-btn--quiet fp-btn--sm open" href={nodeHref}><ExternalLink class="fp-ico fp-ico--sm" aria-hidden="true" />{m.reports_spending_open_register({ name: nodeName })}</a>
+          <a class="fp-btn fp-btn--quiet fp-btn--sm open" href={nodeHref}
+            ><ExternalLink class="fp-ico fp-ico--sm" aria-hidden="true" />{m.reports_spending_open_register({
+              name: nodeName,
+            })}</a
+          >
         {/if}
       </footer>
     </ChartCard>
 
     <ChartCard
-      title={node > 0 ? m.reports_spending_over_time_title_node({ name: nodeName }) : m.reports_spending_over_time_title()}
+      title={node > 0
+        ? m.reports_spending_over_time_title_node({ name: nodeName })
+        : m.reports_spending_over_time_title()}
       period={chartPeriodText}
       table={overTimeTable}
       legend={stack.series}
@@ -408,7 +450,10 @@
       {#if overText}<p class="fp-muted limit-note" data-testid="spending-limit-note">{overText}</p>{/if}
       {#if lineElsewhere && lineTag}
         <p class="fp-muted limit-note" data-testid="spending-line-elsewhere">
-          {m.spend_limit_elsewhere_tag({ tag: findTag(tagState.tree, lineTag)?.name ?? "", ...elsewhereText(lineElsewhere) })}
+          {m.spend_limit_elsewhere_tag({
+            tag: findTag(tagState.tree, lineTag)?.name ?? "",
+            ...elsewhereText(lineElsewhere),
+          })}
           <TextLink onclick={() => onlyAccounts(lineElsewhere.accountIds)}>{m.spend_limit_elsewhere_action()}</TextLink>
         </p>
       {/if}

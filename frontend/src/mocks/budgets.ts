@@ -16,7 +16,12 @@ interface Deps {
   /** Real (asset or liability) accounts only. */
   accountIds: () => Promise<number[]>;
   /** Absent means zero spending. */
-  spendingByMonth?: (f: { from: string; to: string; tagIds: number[]; accountIds: number[] }) => Promise<{ months: { month: string; amount: number }[] }>;
+  spendingByMonth?: (f: {
+    from: string;
+    to: string;
+    tagIds: number[];
+    accountIds: number[];
+  }) => Promise<{ months: { month: string; amount: number }[] }>;
   forecasts?: () => MockTx[];
   accounts?: () => MockAccount[];
   tags?: () => MockTag[];
@@ -93,7 +98,8 @@ export function stateOf(realized: number, planned: number): "within" | "near" | 
   return realized * 100 >= planned * 80 ? "near" : "within";
 }
 
-export const percentOf = (realized: number, planned: number) => (planned <= 0 || realized <= 0 ? 0 : Math.floor((realized * 100) / planned));
+export const percentOf = (realized: number, planned: number) =>
+  planned <= 0 || realized <= 0 ? 0 : Math.floor((realized * 100) / planned);
 
 const sameSet = (a: readonly number[], b: readonly number[]) => {
   const x = uniqueSorted(a);
@@ -101,7 +107,8 @@ const sameSet = (a: readonly number[], b: readonly number[]) => {
   return x.length === y.length && x.every((id, i) => id === y[i]);
 };
 
-const lastDay = (month: string) => `${month}-${String(new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate()).padStart(2, "0")}`;
+const lastDay = (month: string) =>
+  `${month}-${String(new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate()).padStart(2, "0")}`;
 
 function addMonths(month: string, delta: number): string {
   const index = +month.slice(0, 4) * 12 + (+month.slice(5, 7) - 1) + delta;
@@ -120,7 +127,7 @@ export function forecastSum(
 ): number {
   const grow = <T extends { id: number; parentId: number }>(items: readonly T[], seeds: readonly number[]) => {
     const out = new Set(seeds);
-    for (let grown = true; grown; ) {
+    for (let grown = true; grown;) {
       grown = false;
       for (const i of items) if (out.has(i.parentId) && !out.has(i.id)) (out.add(i.id), (grown = true));
     }
@@ -133,7 +140,8 @@ export function forecastSum(
     if (!tx.forecast || tx.date < scope.from || tx.date > scope.to) continue;
     if (accountSet && !tx.splits.some((s) => accountSet.has(s.accountId))) continue;
     for (const s of tx.splits) {
-      if (accounts.find((a) => a.id === s.accountId)?.type === "expense" && s.tagIds.some((id) => tagSet.has(id))) total += s.raw;
+      if (accounts.find((a) => a.id === s.accountId)?.type === "expense" && s.tagIds.some((id) => tagSet.has(id)))
+        total += s.raw;
     }
   }
   return total;
@@ -149,7 +157,12 @@ export function createBudgetBackend(deps: Deps) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
 
-  async function spentByMonth(from: string, to: string, tagId: number, accountIds: number[]): Promise<Map<string, number>> {
+  async function spentByMonth(
+    from: string,
+    to: string,
+    tagId: number,
+    accountIds: number[],
+  ): Promise<Map<string, number>> {
     const out = new Map<string, number>();
     if (!deps.spendingByMonth) return out;
     const res = await deps.spendingByMonth({ from, to, tagIds: [tagId], accountIds });
@@ -170,7 +183,14 @@ export function createBudgetBackend(deps: Deps) {
   }
 
   /** Validates the fields and returns the cleaned account ids; exceptId is the budget being updated. */
-  async function validate(list: StoredBudget[], month: string, tagId: number, amount: number, accountIds: readonly number[] | null | undefined, exceptId: number) {
+  async function validate(
+    list: StoredBudget[],
+    month: string,
+    tagId: number,
+    amount: number,
+    accountIds: readonly number[] | null | undefined,
+    exceptId: number,
+  ) {
     if (month !== "" && !validMonth(month)) fail("budget_month_invalid", { month });
     if (!(amount > 0)) fail("budget_amount_invalid");
     if (!(await deps.tagIds()).includes(tagId)) fail("budget_tag_invalid", { tag_id: tagId });
@@ -179,7 +199,9 @@ export function createBudgetBackend(deps: Deps) {
       const known = await deps.accountIds();
       for (const id of accounts) if (!known.includes(id)) fail("budget_account_invalid", { account_id: id });
     }
-    const clash = list.find((o) => o.id !== exceptId && o.tagId === tagId && o.month === month && overlap(o.accountIds, accounts));
+    const clash = list.find(
+      (o) => o.id !== exceptId && o.tagId === tagId && o.month === month && overlap(o.accountIds, accounts),
+    );
     if (clash) fail("budget_duplicate", { budget_id: clash.id });
     return accounts;
   }
@@ -216,7 +238,10 @@ export function createBudgetBackend(deps: Deps) {
     Delete: (id: number) => {
       const list = store();
       find(list, id);
-      byLedger.set(deps.ledgerId()!, list.filter((b) => b.id !== id));
+      byLedger.set(
+        deps.ledgerId()!,
+        list.filter((b) => b.id !== id),
+      );
       return ok(undefined);
     },
 
@@ -225,11 +250,18 @@ export function createBudgetBackend(deps: Deps) {
       if (!validMonth(month)) fail("budget_month_invalid", { month });
       const d = find(list, defaultId);
       if (d.month !== "") fail("budget_not_default");
-      if (list.some((b) => b.tagId === d.tagId && b.month === month)) fail("budget_exception_exists", { tag_id: d.tagId, month });
+      if (list.some((b) => b.tagId === d.tagId && b.month === month))
+        fail("budget_exception_exists", { tag_id: d.tagId, month });
       const ids: number[] = [];
       let id = 0;
       for (const b of list.filter((x) => x.tagId === d.tagId && x.month === "")) {
-        const copy: StoredBudget = { id: nextId++, month, tagId: b.tagId, amount: b.amount, accountIds: [...b.accountIds] };
+        const copy: StoredBudget = {
+          id: nextId++,
+          month,
+          tagId: b.tagId,
+          amount: b.amount,
+          accountIds: [...b.accountIds],
+        };
         ids.push(copy.id);
         if (b.id === defaultId) id = copy.id;
         list.push(copy);
@@ -249,12 +281,20 @@ export function createBudgetBackend(deps: Deps) {
         if (current) {
           const after = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
           forecastAhead = forecastSum(deps.forecasts?.() ?? [], deps.accounts?.() ?? [], deps.tags?.() ?? [], {
-            from: after, to: lastDay(month), tagId: row.tagId, accountIds: row.accountIds,
+            from: after,
+            to: lastDay(month),
+            tagId: row.tagId,
+            accountIds: row.accountIds,
           });
         }
         items.push({
-          ...row, planned: row.amount, realized, remaining: row.amount - realized,
-          percent: percentOf(realized, row.amount), state: stateOf(realized, row.amount), forecastAhead,
+          ...row,
+          planned: row.amount,
+          realized,
+          remaining: row.amount - realized,
+          percent: percentOf(realized, row.amount),
+          state: stateOf(realized, row.amount),
+          forecastAhead,
         });
       }
       return ok({ month, current, items });

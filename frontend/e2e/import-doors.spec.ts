@@ -25,7 +25,9 @@ async function dropOnWindow(page: Page, name: string, content: Buffer) {
 
 /** Drops the sample on the importer's own zone. */
 async function dropOnFlow(page: Page) {
-  await page.locator(".flow").dispatchEvent("drop", { dataTransfer: await dataTransferOf(page, ACCOUNT, sample(ACCOUNT)) });
+  await page
+    .locator(".flow")
+    .dispatchEvent("drop", { dataTransfer: await dataTransferOf(page, ACCOUNT, sample(ACCOUNT)) });
   await expect(page.getByTestId("file-name")).toHaveText(ACCOUNT);
 }
 
@@ -43,7 +45,9 @@ test.beforeEach(async ({ page }) => {
   await openLedger(page);
 });
 
-test("door 1: Contas has the button with I; the importer's back arrow returns and Contas stays marked", async ({ page }) => {
+test("door 1: Contas has the button with I; the importer's back arrow returns and Contas stays marked", async ({
+  page,
+}) => {
   await createChecking(page, "Nubank");
   await goTo(page, "Contas");
   const button = page.getByRole("button", { name: "Importar extrato" });
@@ -76,7 +80,9 @@ test("door 2: the register's button opens the importer with that account chosen"
   await expect(page.getByRole("button", { name: "Revisar lançamentos" })).toBeEnabled();
 });
 
-test("door 3: Início invites an empty livro to import and shows the queue strip only with a queue", async ({ page }) => {
+test("door 3: Início invites an empty livro to import and shows the queue strip only with a queue", async ({
+  page,
+}) => {
   await createChecking(page, "Nubank");
   await goTo(page, "Início");
   await expect(page.getByTestId("home-start")).toContainText("Comece trazendo o extrato do seu banco");
@@ -99,16 +105,26 @@ test("door 3: Início invites an empty livro to import and shows the queue strip
   await expect(page).toHaveURL(/#\/importar\?aba=revisar$/);
 });
 
-test("the queue count agrees between the account row, the sidebar, the Início strip and the A revisar tab", async ({ page }) => {
+test("the queue count agrees between the account row, the sidebar, the Início strip and the A revisar tab", async ({
+  page,
+}) => {
   await createChecking(page, "Nubank");
   await createChecking(page, "Reserva");
   await importUntagged(page, "Nubank");
 
   await goTo(page, "Contas");
-  const row = page.locator("li.fp-acc").filter({ hasText: "Nubank" }).getByText(/\d+ a revisar/);
+  const row = page
+    .locator("li.fp-acc")
+    .filter({ hasText: "Nubank" })
+    .getByText(/\d+ a revisar/);
   const n = Number((await row.innerText()).match(/\d+/)![0]);
   expect(n).toBeGreaterThan(0);
-  await expect(page.locator("li.fp-acc").filter({ hasText: "Reserva" }).getByText(/a revisar/)).toHaveCount(0);
+  await expect(
+    page
+      .locator("li.fp-acc")
+      .filter({ hasText: "Reserva" })
+      .getByText(/a revisar/),
+  ).toHaveCount(0);
   await expect(nav(page).getByRole("link", { name: "Contas" }).locator(".fp-count")).toHaveText(String(n));
 
   await goTo(page, "Início");

@@ -126,7 +126,10 @@ test("the Home shows the open fatura of a card that has its days", async ({ page
   await createCard(page, "Visa", "10", "17");
   await spendOn(page, "5990", "Mercado", "Visa", "2026-04-02");
   await goTo(page, "Início");
-  const line = page.locator("li.fp-acc").filter({ hasText: "Visa" }).getByTestId(/home-statement-/);
+  const line = page
+    .locator("li.fp-acc")
+    .filter({ hasText: "Visa" })
+    .getByTestId(/home-statement-/);
   await expect(line).toContainText("Fatura aberta: R$ 59,90");
   await expect(line).toContainText("17/04/2026");
 });
@@ -203,7 +206,9 @@ test("paying more than the total warns about the credit and keeps the surplus vi
   await expect(page.getByTestId("remaining-2026-03")).toContainText("Crédito de R$ 25,00");
 });
 
-test("an existing transfer is suggested and linked only when the user chooses, and it can be unlinked", async ({ page }) => {
+test("an existing transfer is suggested and linked only when the user chooses, and it can be unlinked", async ({
+  page,
+}) => {
   const march = await setup(page);
   await transferTo(page, "12500", "Pix para o cartão", "Nubank", "Visa", "2026-03-16");
   await openStatements(page, "Visa");
@@ -219,11 +224,13 @@ test("an existing transfer is suggested and linked only when the user chooses, a
   await expect(page.getByTestId("payment-state-2026-03")).toHaveText("Paga");
   await expect(page.getByTestId("payments-2026-03")).toContainText("Pix para o cartão");
 
-  await page.getByTestId("payments-2026-03").getByRole("button", { name: /^Desvincular o pagamento de/ }).click();
+  await page
+    .getByTestId("payments-2026-03")
+    .getByRole("button", { name: /^Desvincular o pagamento de/ })
+    .click();
   await expect(page.getByTestId("payment-state-2026-03")).toHaveCount(0);
   // The transfer is still there: the card's register keeps it.
   await goTo(page, "Contas");
   await page.getByRole("link", { name: "Abrir o extrato de Visa", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Pix para o cartão" })).toBeVisible();
 });
-

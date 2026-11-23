@@ -135,14 +135,6 @@ func TestPlanFromAMarkerNeedsTheCardsDays(t *testing.T) {
 	}
 }
 
-// anticipated posts the installments of a plan at the anticipation day, as the app does.
-func (l *ledger) anticipate(planID int64, nos []int, date string) {
-	l.t.Helper()
-	if _, err := bookkeeping.AnticipateInstallments(l.ctx, l.conn, bookkeeping.AnticipateInput{PlanID: planID, Numbers: nos, Date: date}); err != nil {
-		l.t.Fatal(err)
-	}
-}
-
 func TestDiscountLinesAreProposedPerPlan(t *testing.T) {
 	l := newLedger(t)
 	if err := bookkeeping.SetCardSettings(l.ctx, l.conn, l.card, 10, 17); err != nil {

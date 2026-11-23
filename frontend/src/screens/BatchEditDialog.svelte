@@ -5,7 +5,15 @@
   import { BatchService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
   import { pathLabel, rootLabel } from "$lib/accounts";
-  import { batchInput, emptyBatchForm, hasBatchChanges, NAMED_OFFENDERS, offendersOf, RECONCILED_CODE, type BatchForm } from "$lib/batch";
+  import {
+    batchInput,
+    emptyBatchForm,
+    hasBatchChanges,
+    NAMED_OFFENDERS,
+    offendersOf,
+    RECONCILED_CODE,
+    type BatchForm,
+  } from "$lib/batch";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { cleanPayeeName, type PayeeSelection } from "$lib/payees";
@@ -95,7 +103,8 @@
     const f = current;
     const lines: string[] = [];
     if (f.addTagIds.length) lines.push(m.batch_preview_add_tags({ tags: f.addTagIds.map(tagName).join(", ") }));
-    if (f.removeTagIds.length) lines.push(m.batch_preview_remove_tags({ tags: f.removeTagIds.map(tagName).join(", ") }));
+    if (f.removeTagIds.length)
+      lines.push(m.batch_preview_remove_tags({ tags: f.removeTagIds.map(tagName).join(", ") }));
     if (f.counterpartId > 0) lines.push(m.batch_preview_counterpart({ name: accountName(f.counterpartId) }));
     if (f.date) lines.push(m.batch_preview_date({ date: formatDate(f.date) }));
     if (f.description.trim()) lines.push(m.batch_preview_description({ text: cleanPayeeName(f.description) }));
@@ -130,7 +139,10 @@
     if (ids.length === 0 || !changes) return false;
     try {
       const result = await BatchService.Update([...ids], batchInput(current, accountId, confirmReconciled));
-      toasts.push({ title: result.count === 1 ? m.batch_applied_one() : m.batch_applied({ count: formatCount(result.count) }), tone: "success" });
+      toasts.push({
+        title: result.count === 1 ? m.batch_applied_one() : m.batch_applied({ count: formatCount(result.count) }),
+        tone: "success",
+      });
     } catch (error) {
       await refuse(error);
       return false;
@@ -166,16 +178,31 @@
         hint={m.batch_add_tags_hint()}
         allowCreate
       />
-      <TagPicker label={m.batch_remove_tags()} bind:selected={removeIds} multiple placeholder={m.batch_tags_placeholder()} />
+      <TagPicker
+        label={m.batch_remove_tags()}
+        bind:selected={removeIds}
+        multiple
+        placeholder={m.batch_tags_placeholder()}
+      />
     </div>
-    <Select label={m.batch_counterpart()} options={counterpartOptions} bind:value={counterpartId} hint={m.batch_counterpart_hint()} />
+    <Select
+      label={m.batch_counterpart()}
+      options={counterpartOptions}
+      bind:value={counterpartId}
+      hint={m.batch_counterpart_hint()}
+    />
     <div class="cols">
       <div class="fp-field">
         <label class="fp-label" for="batch-date">{m.batch_date()}</label>
         <DateInput id="batch-date" bind:value={date} />
         <span class="fp-hint">{m.batch_date_hint()}</span>
       </div>
-      <TextField label={m.batch_description()} bind:value={description} hint={m.batch_description_hint()} autocomplete="off" />
+      <TextField
+        label={m.batch_description()}
+        bind:value={description}
+        hint={m.batch_description_hint()}
+        autocomplete="off"
+      />
     </div>
     <div class="pair">
       <PayeeField
@@ -207,11 +234,15 @@
           <p class="fp-muted">{m.batch_refused_rows()}</p>
           <ul>
             {#each refusal.names as name, i (i)}<li>{name}</li>{/each}
-            {#if refusal.more > 0}<li class="fp-muted">{m.batch_refused_more({ count: formatCount(refusal.more) })}</li>{/if}
+            {#if refusal.more > 0}<li class="fp-muted">
+                {m.batch_refused_more({ count: formatCount(refusal.more) })}
+              </li>{/if}
           </ul>
         {/if}
         {#if refusal.code === RECONCILED_CODE}
-          <label class="fp-check"><input type="checkbox" bind:checked={confirmReconciled} />{m.batch_confirm_reconciled()}</label>
+          <label class="fp-check"
+            ><input type="checkbox" bind:checked={confirmReconciled} />{m.batch_confirm_reconciled()}</label
+          >
         {/if}
         {#if refusal.excludable}
           <Button variant="secondary" size="sm" onclick={exclude}>{m.batch_exclude()}</Button>

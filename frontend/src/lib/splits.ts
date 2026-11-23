@@ -142,7 +142,9 @@ export function isSplittableExpense(detail: TransactionDetail): boolean {
   const splits = detail.splits ?? [];
   if (detail.status !== "posted" || splits.length !== 2) return false;
   const expense = splits.find((s) => s.accountType === "expense" && (s.amount ?? 0) > 0);
-  const source = splits.find((s) => (s.accountType === "asset" || s.accountType === "liability") && (s.amount ?? 0) < 0);
+  const source = splits.find(
+    (s) => (s.accountType === "asset" || s.accountType === "liability") && (s.amount ?? 0) < 0,
+  );
   return !!expense && !!source;
 }
 
@@ -152,7 +154,9 @@ export function isSplittableExpense(detail: TransactionDetail): boolean {
  */
 export function draftsForDivide(detail: TransactionDetail): SplitDraft[] {
   const drafts = draftsFromDetail(detail);
-  const at = drafts.findIndex((d) => d.side === "debit" && (detail.splits ?? []).find((s) => s.id === d.id)?.accountType === "expense");
+  const at = drafts.findIndex(
+    (d) => d.side === "debit" && (detail.splits ?? []).find((s) => s.id === d.id)?.accountType === "expense",
+  );
   if (at < 0) return drafts;
   drafts.splice(at + 1, 0, blankDraft(drafts[at].accountId, "debit"));
   return drafts;

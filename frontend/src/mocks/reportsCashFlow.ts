@@ -1,5 +1,12 @@
 import { addDays, addMonths, statementOf, type CardCalendar } from "../lib/cards";
-import type { CashFlowCard, CashFlowEvent, CashFlowPayer, CashFlowPending, CashFlowResult, CashFlowStatement } from "../lib/cashFlow";
+import type {
+  CashFlowCard,
+  CashFlowEvent,
+  CashFlowPayer,
+  CashFlowPending,
+  CashFlowResult,
+  CashFlowStatement,
+} from "../lib/cashFlow";
 import type { MockAccount, MockTx } from "./accounts";
 
 interface Filter {
@@ -42,23 +49,31 @@ export function addMonthsClamped(date: string, n: number): string {
 }
 
 export function createCashFlowBackend(deps: CashFlowDeps) {
-  function cashFlow(f: Filter, horizonMonths: number, payerList: CashFlowPayer[] | null | undefined): Promise<CashFlowResult> {
+  function cashFlow(
+    f: Filter,
+    horizonMonths: number,
+    payerList: CashFlowPayer[] | null | undefined,
+  ): Promise<CashFlowResult> {
     const today = deps.today();
-    if (horizonMonths !== 3 && horizonMonths !== 6 && horizonMonths !== 12) fail("report_horizon_invalid", { months: horizonMonths });
+    if (horizonMonths !== 3 && horizonMonths !== 6 && horizonMonths !== 12)
+      fail("report_horizon_invalid", { months: horizonMonths });
     const accounts = deps.accounts();
     const byId = new Map(accounts.map((a) => [a.id, a]));
     const chosen = [...new Set(f.accountIds ?? [])];
     const payers = new Map((payerList ?? []).map((p) => [p.cardAccountId, p.accountId]));
-    for (const id of [...chosen, ...payers.values()]) if (byId.get(id)?.type !== "asset") fail("report_filter_unknown_account", { account_id: id });
+    for (const id of [...chosen, ...payers.values()])
+      if (byId.get(id)?.type !== "asset") fail("report_filter_unknown_account", { account_id: id });
 
     // Balances count posted splits only, never forecasts.
     const raw = new Map<number, number>();
-    for (const tx of deps.posted()) for (const s of tx.splits) raw.set(s.accountId, (raw.get(s.accountId) ?? 0) + s.raw);
+    for (const tx of deps.posted())
+      for (const s of tx.splits) raw.set(s.accountId, (raw.get(s.accountId) ?? 0) + s.raw);
 
     const assets = accounts.filter((a) => a.type === "asset");
     const selected = new Set<number>();
     if (!chosen.length) {
-      for (const a of assets) if (!a.placeholder && ((!a.hidden && !a.closed) || (raw.get(a.id) ?? 0) !== 0)) selected.add(a.id);
+      for (const a of assets)
+        if (!a.placeholder && ((!a.hidden && !a.closed) || (raw.get(a.id) ?? 0) !== 0)) selected.add(a.id);
     } else {
       const walk = (id: number) => {
         const a = byId.get(id);
@@ -74,8 +89,18 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
       return p && p.parentId !== 0 ? p.name : "";
     };
     const result: CashFlowResult = {
-      today, end, horizonMonths, accounts: [], startBalance: 0, points: [], events: [],
-      lowest: { date: today, balance: 0 }, firstNegativeDate: "", pending: [], cards: [], statements: [],
+      today,
+      end,
+      horizonMonths,
+      accounts: [],
+      startBalance: 0,
+      points: [],
+      events: [],
+      lowest: { date: today, balance: 0 },
+      firstNegativeDate: "",
+      pending: [],
+      cards: [],
+      statements: [],
     };
     for (const a of assets) {
       const balance = raw.get(a.id) ?? 0;
@@ -84,7 +109,9 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
       if (selected.has(a.id)) result.startBalance += balance;
     }
 
-    const cards = accounts.filter((a) => a.type === "liability" && a.subtype === "credit_card" && !a.placeholder).sort((a, b) => a.id - b.id);
+    const cards = accounts
+      .filter((a) => a.type === "liability" && a.subtype === "credit_card" && !a.placeholder)
+      .sort((a, b) => a.id - b.id);
     const cardIds = new Set(cards.map((c) => c.id));
     const name = (id: number) => byId.get(id)?.name ?? "";
     const isSpending = (tx: MockTx, own: number) =>
@@ -92,10 +119,20 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
 
     const events: CashFlowEvent[] = [];
     const pending: CashFlowPending[] = [];
-    const blankEvent = { transactionId: 0, scheduleId: 0, installmentPlanId: 0, cardAccountId: 0, month: "", paysCardId: 0 };
+    const blankEvent = {
+      transactionId: 0,
+      scheduleId: 0,
+      installmentPlanId: 0,
+      cardAccountId: 0,
+      month: "",
+      paysCardId: 0,
+    };
 
     // Forecast entries.
-    const forecasts = deps.forecasts().filter((t) => t.date <= end).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    const forecasts = deps
+      .forecasts()
+      .filter((t) => t.date <= end)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
     for (const tx of forecasts) {
       const asked = tx.splits.filter((s) => selected.has(s.accountId) || cardIds.has(s.accountId));
       if (!asked.length) continue;
@@ -104,15 +141,46 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
       const net = hasNull ? 0 : mine.reduce((sum, s) => sum + s.raw, 0);
       let acc = 0;
       let best = -1;
-      for (const s of mine) if (!hasNull && Math.abs(s.raw) > best) (acc = s.accountId), (best = Math.abs(s.raw));
+      for (const s of mine) if (!hasNull && Math.abs(s.raw) > best) ((acc = s.accountId), (best = Math.abs(s.raw)));
       if (!acc) acc = asked[0].accountId;
       const link = { transactionId: tx.id, scheduleId: tx.scheduleId ?? 0, installmentPlanId: tx.planId ?? 0 };
       if (tx.date < today) {
-        pending.push({ kind: "overdue", date: tx.date, description: tx.description, accountId: acc, accountName: name(acc), ...link, cardAccountId: 0, month: "", amount: null });
+        pending.push({
+          kind: "overdue",
+          date: tx.date,
+          description: tx.description,
+          accountId: acc,
+          accountName: name(acc),
+          ...link,
+          cardAccountId: 0,
+          month: "",
+          amount: null,
+        });
       } else if (hasNull) {
-        pending.push({ kind: "no_amount", date: tx.date, description: tx.description, accountId: acc, accountName: name(acc), ...link, cardAccountId: 0, month: "", amount: null });
+        pending.push({
+          kind: "no_amount",
+          date: tx.date,
+          description: tx.description,
+          accountId: acc,
+          accountName: name(acc),
+          ...link,
+          cardAccountId: 0,
+          month: "",
+          amount: null,
+        });
       } else if (mine.length && net !== 0) {
-        events.push({ ...blankEvent, ...link, date: tx.date, kind: "forecast", description: tx.description, accountId: acc, accountName: name(acc), amount: net, estimated: !!tx.estimated, balance: 0 });
+        events.push({
+          ...blankEvent,
+          ...link,
+          date: tx.date,
+          kind: "forecast",
+          description: tx.description,
+          accountId: acc,
+          accountName: name(acc),
+          amount: net,
+          estimated: !!tx.estimated,
+          balance: 0,
+        });
       }
     }
 
@@ -138,11 +206,18 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
     const overdueFrom = addDays(today, -OVERDUE_STATEMENT_DAYS);
     for (const card of cards) {
       const info: CashFlowCard = {
-        accountId: card.id, name: card.name, payerAccountId: 0, payerAccountName: "", payerSource: "", payerSelected: false,
-        needsPayerAccount: false, cycleMissing: false,
+        accountId: card.id,
+        name: card.name,
+        payerAccountId: 0,
+        payerAccountName: "",
+        payerSource: "",
+        payerSelected: false,
+        needsPayerAccount: false,
+        cycleMissing: false,
       };
-      if (payers.has(card.id)) (info.payerAccountId = payers.get(card.id)!), (info.payerSource = "chosen");
-      else if (lastPayer.has(card.id)) (info.payerAccountId = lastPayer.get(card.id)!), (info.payerSource = "last_payment");
+      if (payers.has(card.id)) ((info.payerAccountId = payers.get(card.id)!), (info.payerSource = "chosen"));
+      else if (lastPayer.has(card.id))
+        ((info.payerAccountId = lastPayer.get(card.id)!), (info.payerSource = "last_payment"));
       if (info.payerAccountId) {
         info.payerAccountName = name(info.payerAccountId);
         info.payerSelected = selected.has(info.payerAccountId);
@@ -160,25 +235,57 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
         if (toPay <= 0) continue;
         if (st.due < today) {
           if (st.due >= overdueFrom) {
-            pending.push({ kind: "statement_overdue", date: st.due, description: "", accountId: card.id, accountName: card.name, transactionId: 0, scheduleId: 0, installmentPlanId: 0, cardAccountId: card.id, month, amount: toPay });
+            pending.push({
+              kind: "statement_overdue",
+              date: st.due,
+              description: "",
+              accountId: card.id,
+              accountName: card.name,
+              transactionId: 0,
+              scheduleId: 0,
+              installmentPlanId: 0,
+              cardAccountId: card.id,
+              month,
+              amount: toPay,
+            });
           }
           continue;
         }
         if (st.due > end) continue;
         const windowStart = addDays(st.end, 1);
         const windowEnd = addDays(st.due, GRACE_DAYS);
-        const replaced = payments.some((p) => p.card === card.id && p.amount !== null && p.amount > 0 && p.date >= windowStart && p.date <= windowEnd);
+        const replaced = payments.some(
+          (p) =>
+            p.card === card.id && p.amount !== null && p.amount > 0 && p.date >= windowStart && p.date <= windowEnd,
+        );
         const stmt: CashFlowStatement = {
-          cardAccountId: card.id, cardName: card.name, month, due: st.due, expected: st.total + st.forecast, paid: st.paid, toPay,
-          estimated: st.state === "open" || st.forecast !== 0, replacedByScheduled: replaced, counted: false,
+          cardAccountId: card.id,
+          cardName: card.name,
+          month,
+          due: st.due,
+          expected: st.total + st.forecast,
+          paid: st.paid,
+          toPay,
+          estimated: st.state === "open" || st.forecast !== 0,
+          replacedByScheduled: replaced,
+          counted: false,
         };
         if (!replaced) {
           if (!info.payerAccountId) info.needsPayerAccount = true;
           else if (info.payerSelected) {
             stmt.counted = true;
             events.push({
-              ...blankEvent, date: st.due, kind: "statement", description: card.name, accountId: info.payerAccountId,
-              accountName: info.payerAccountName, amount: -toPay, estimated: stmt.estimated, balance: 0, cardAccountId: card.id, month,
+              ...blankEvent,
+              date: st.due,
+              kind: "statement",
+              description: card.name,
+              accountId: info.payerAccountId,
+              accountName: info.payerAccountName,
+              amount: -toPay,
+              estimated: stmt.estimated,
+              balance: 0,
+              cardAccountId: card.id,
+              month,
             });
           }
         }
@@ -190,7 +297,9 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
       if (e.kind === "forecast") e.paysCardId = payments.find((p) => p.id === e.transactionId)?.card ?? 0;
     }
 
-    events.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.transactionId - b.transactionId);
+    events.sort(
+      (a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.transactionId - b.transactionId,
+    );
     pending.sort((a, b) => a.date.localeCompare(b.date) || a.transactionId - b.transactionId);
     result.pending = pending;
 
@@ -198,7 +307,7 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
     result.points.push({ date: today, balance, kind: "start" });
     result.lowest = { date: today, balance };
     if (balance < 0) result.firstNegativeDate = today;
-    for (let i = 0; i < events.length; ) {
+    for (let i = 0; i < events.length;) {
       let j = i;
       while (j < events.length && events[j].date === events[i].date) {
         balance += events[j].amount;
