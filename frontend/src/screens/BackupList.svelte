@@ -53,11 +53,9 @@
   async function restore(): Promise<boolean> {
     if (!target) return false;
     try {
-      const result = await BackupService.Restore(target!.name, passphrase);
+      await BackupService.Restore(target!.name, passphrase);
       passphrase = "";
       toasts.push({ title: m.backup_restored_toast(), tone: "success", timeout: 10000 });
-      if (result?.passwordChanged)
-        toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
       await ledgerState.reload();
       return true;
     } catch (cause) {

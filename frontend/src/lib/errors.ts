@@ -36,6 +36,7 @@ const translators: Record<string, Translator> = {
   ledger_password_too_long: (p) => m.error_ledger_password_too_long({ max: String(p.max) }),
   ledger_password_already_set: () => m.error_ledger_password_already_set(),
   ledger_password_not_set: () => m.error_ledger_password_not_set(),
+  ledger_password_lost: () => m.error_ledger_password_lost(),
   account_name_empty: () => m.error_account_name_empty(),
   account_name_too_long: (p) => m.error_account_name_too_long({ max: String(p.max) }),
   account_name_taken: () => m.error_account_name_taken(),

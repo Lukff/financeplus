@@ -66,3 +66,30 @@ func TestUnavailableKeyring(t *testing.T) {
 		t.Errorf("forget = %v", err)
 	}
 }
+
+func TestLedgerPasswordsAreSeparateFromSyncPassphrases(t *testing.T) {
+	keyring.MockInit()
+	var sync Keyring
+	var pw LedgerPasswords
+	if err := sync.Remember("a", "sync secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := pw.Remember("a", "ledger secret"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _, _ := sync.Recall("a"); v != "sync secret" {
+		t.Errorf("sync = %q", v)
+	}
+	if v, _, _ := pw.Recall("a"); v != "ledger secret" {
+		t.Errorf("ledger = %q", v)
+	}
+	if err := pw.Forget("a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := pw.Recall("a"); ok {
+		t.Error("ledger password still there after Forget")
+	}
+	if _, ok, _ := sync.Recall("a"); !ok {
+		t.Error("forgetting the ledger password removed the sync passphrase")
+	}
+}

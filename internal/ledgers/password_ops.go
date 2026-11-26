@@ -2,85 +2,53 @@ package ledgers
 
 import (
 	"context"
-	"database/sql"
 	"errors"
+	"log/slog"
 
-	"financeplus/internal/db"
+	"financeplus/internal/config"
 )
 
-func openPasswordHash(ctx context.Context, q db.Querier) (hash string, ok bool, err error) {
-	hash, err = db.GetMeta(ctx, q, db.MetaOpenPassword)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
+// SetVault sets the keyring that holds ledger passwords. Without one, setting a password fails with
+// the vault's unavailable error and a ledger marked as having one cannot be checked.
+func (m *Manager) SetVault(v Vault) { m.vault = v }
+
+// checkCurrent compares typed with the stored password of entry. A missing entry on a ledger that
+// never synced clears the marker (nothing to check against, the file is not encrypted anyway) and
+// fails with ErrPasswordLost; on a synced ledger the marker stays, since the folder file can still
+// confirm the password later.
+func (m *Manager) checkCurrent(e *Entry, typed string) error {
+	if m.vault == nil {
+		return errVaultMissing
 	}
-	if err != nil {
-		return "", false, err
-	}
-	return hash, true, nil
-}
-
-type passwordFn func(ctx context.Context, tx *sql.Tx, hash string, locked bool) error
-
-// SetPassword locks an unlocked ledger (open or not) with password.
-func (s *Session) SetPassword(ctx context.Context, id, password string) (Entry, error) {
-	return s.passwordOp(ctx, id, func(ctx context.Context, tx *sql.Tx, _ string, locked bool) error {
-		if locked {
-			return ErrPasswordAlreadySet
-		}
-		if err := checkPasswordRules(password); err != nil {
-			return err
-		}
-		return storeHash(ctx, tx, password)
-	})
-}
-
-// ChangePassword replaces the password; the current one is required.
-func (s *Session) ChangePassword(ctx context.Context, id, current, password string) (Entry, error) {
-	return s.passwordOp(ctx, id, func(ctx context.Context, tx *sql.Tx, hash string, locked bool) error {
-		if !locked {
-			return ErrPasswordNotSet
-		}
-		if !verifyPassword(hash, current) {
-			return ErrPasswordInvalid
-		}
-		if err := checkPasswordRules(password); err != nil {
-			return err
-		}
-		return storeHash(ctx, tx, password)
-	})
-}
-
-// RemovePassword unlocks the ledger; the current password is required.
-func (s *Session) RemovePassword(ctx context.Context, id, current string) (Entry, error) {
-	return s.passwordOp(ctx, id, func(ctx context.Context, tx *sql.Tx, hash string, locked bool) error {
-		if !locked {
-			return ErrPasswordNotSet
-		}
-		if !verifyPassword(hash, current) {
-			return ErrPasswordInvalid
-		}
-		return db.DeleteMeta(ctx, tx, db.MetaOpenPassword)
-	})
-}
-
-func storeHash(ctx context.Context, tx *sql.Tx, password string) error {
-	h, err := hashPassword(password)
+	stored, ok, err := m.vault.Recall(e.ID)
 	if err != nil {
 		return err
 	}
-	return db.SetMeta(ctx, tx, db.MetaOpenPassword, h)
+	if !ok {
+		if e.Sync == nil {
+			e.HasPassword, e.AskPassword = false, false
+		}
+		return ErrPasswordLost
+	}
+	if !samePassword(stored, typed) {
+		return ErrPasswordInvalid
+	}
+	return nil
 }
 
-// passwordOp runs fn and the change-counter bump in one DB transaction on the ledger's meta (the
-// open connection if the ledger is the open one, otherwise a short-lived one). A failed password
-// check waits the failure delay afterwards, with no lock held.
-func (s *Session) passwordOp(ctx context.Context, id string, fn passwordFn) (Entry, error) {
+// errVaultMissing stands in for an unavailable keyring when no vault was set (tests, tools).
+var errVaultMissing = config.ErrKeyringUnavailable
+
+// passwordOp runs fn on the registry entry of id and saves it when fn succeeds, or when it fails
+// with ErrPasswordLost (the marker it cleared must stick). A failed check waits the failure delay
+// afterwards, with no lock held.
+func (s *Session) passwordOp(ctx context.Context, id string, fn func(e *Entry) error) (Entry, error) {
 	entry, err := s.passwordOpLocked(ctx, id, fn)
 	s.manager.penalize(ctx, err)
 	return entry, err
 }
 
-func (s *Session) passwordOpLocked(ctx context.Context, id string, fn passwordFn) (Entry, error) {
+func (s *Session) passwordOpLocked(ctx context.Context, id string, fn func(e *Entry) error) (Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.manager
@@ -94,43 +62,101 @@ func (s *Session) passwordOpLocked(ctx context.Context, id string, fn passwordFn
 	if i < 0 {
 		return Entry{}, ErrNotFound.With("id", id)
 	}
-	isOpen := s.current != nil && s.current.ID == id
-	var conn *sql.DB
-	if isOpen {
-		conn = s.conn
-	} else {
-		if err := m.ensureFile(id); err != nil {
-			return Entry{}, err
-		}
-		if conn, err = db.Open(ctx, m.ledgerPath(id)); err != nil {
-			return Entry{}, err
-		}
+	ferr := fn(&entries[i])
+	if ferr != nil && !errors.Is(ferr, ErrPasswordLost) {
+		return Entry{}, ferr
 	}
-	var nowLocked bool
-	// The open password is not ledger data on the screens, and the ledger may not be the open one.
-	err = db.WriteQuietly(ctx, conn, func(tx *sql.Tx) error {
-		hash, locked, err := openPasswordHash(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if err := fn(ctx, tx, hash, locked); err != nil {
-			return err
-		}
-		_, nowLocked, err = openPasswordHash(ctx, tx)
-		return err
-	})
-	if !isOpen {
-		if cerr := db.CloseFile(conn, m.ledgerPath(id)); cerr != nil && err == nil {
-			err = cerr
-		}
-	}
-	if err != nil {
+	if err := m.save(entries); err != nil {
 		return Entry{}, err
 	}
-	entry := entries[i]
-	entry.Locked = nowLocked
-	if isOpen {
-		s.current.Locked = nowLocked
+	entry := withLock(entries[i])
+	if s.current != nil && s.current.ID == id {
+		s.current.HasPassword, s.current.AskPassword, s.current.Locked = entry.HasPassword, entry.AskPassword, entry.Locked
 	}
-	return entry, nil
+	return entry, ferr
+}
+
+// SetPassword gives a ledger without one a password, stores it in the keyring and turns on asking
+// for it on this machine.
+func (s *Session) SetPassword(ctx context.Context, id, password string) (Entry, error) {
+	m := s.manager
+	return s.passwordOp(ctx, id, func(e *Entry) error {
+		if e.HasPassword {
+			return ErrPasswordAlreadySet
+		}
+		if err := checkPasswordRules(password); err != nil {
+			return err
+		}
+		if m.vault == nil {
+			return errVaultMissing
+		}
+		if err := m.vault.Remember(e.ID, password); err != nil {
+			return err
+		}
+		e.HasPassword, e.AskPassword = true, true
+		return nil
+	})
+}
+
+// ChangePassword replaces the password; the current one is required.
+func (s *Session) ChangePassword(ctx context.Context, id, current, password string) (Entry, error) {
+	m := s.manager
+	return s.passwordOp(ctx, id, func(e *Entry) error {
+		if !e.HasPassword {
+			return ErrPasswordNotSet
+		}
+		if err := m.checkCurrent(e, current); err != nil {
+			return err
+		}
+		if err := checkPasswordRules(password); err != nil {
+			return err
+		}
+		return m.vault.Remember(e.ID, password)
+	})
+}
+
+// RemovePassword removes the ledger's password; the current one is required.
+func (s *Session) RemovePassword(ctx context.Context, id, current string) (Entry, error) {
+	m := s.manager
+	return s.passwordOp(ctx, id, func(e *Entry) error {
+		if !e.HasPassword {
+			return ErrPasswordNotSet
+		}
+		if err := m.checkCurrent(e, current); err != nil {
+			return err
+		}
+		if err := m.vault.Forget(e.ID); err != nil {
+			return err
+		}
+		e.HasPassword, e.AskPassword = false, false
+		return nil
+	})
+}
+
+// SetAskPassword turns asking for the password on this machine on or off. Turning it off lowers
+// the lock, so it needs the current password; turning it on needs none.
+func (s *Session) SetAskPassword(ctx context.Context, id string, ask bool, current string) (Entry, error) {
+	m := s.manager
+	return s.passwordOp(ctx, id, func(e *Entry) error {
+		if !e.HasPassword {
+			return ErrPasswordNotSet
+		}
+		if !ask {
+			if err := m.checkCurrent(e, current); err != nil {
+				return err
+			}
+		}
+		e.AskPassword = ask
+		return nil
+	})
+}
+
+// forgetPassword drops a deleted ledger's keyring entry; a vault that does not answer is only logged.
+func (m *Manager) forgetPassword(id string) {
+	if m.vault == nil {
+		return
+	}
+	if err := m.vault.Forget(id); err != nil {
+		slog.Warn("could not forget the password of a deleted ledger", "ledger_id", id)
+	}
 }

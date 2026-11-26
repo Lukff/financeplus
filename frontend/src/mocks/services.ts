@@ -15,28 +15,43 @@ interface LedgerSummary {
   name: string;
   lastOpened: string;
   locked: boolean;
+  hasPassword: boolean;
+  passwordLost: boolean;
 }
 
-const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 256;
 
 const MAX_NAME = 80;
 
+const unlocked = { locked: false, hasPassword: false, passwordLost: false };
+
 let ledgers: LedgerSummary[] = [
-  { id: "mock-1", name: "Pessoal", lastOpened: "2026-10-20T21:10:00Z", locked: false },
-  { id: "mock-2", name: "Família", lastOpened: "2026-10-12T09:30:00Z", locked: false },
+  { id: "mock-1", name: "Pessoal", lastOpened: "2026-10-20T21:10:00Z", ...unlocked },
+  { id: "mock-2", name: "Família", lastOpened: "2026-10-12T09:30:00Z", ...unlocked },
 ];
 // Extra ledgers a test can ask for before the page loads (globalThis.__mockExtraLedgers = names).
 for (const [i, name] of (
   ((globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers ?? []) as string[]
 ).entries()) {
-  ledgers.push({ id: `mock-x${i}`, name, lastOpened: "2026-09-01T10:00:00Z", locked: false });
+  ledgers.push({ id: `mock-x${i}`, name, lastOpened: "2026-09-01T10:00:00Z", ...unlocked });
 }
 let current: LedgerSummary | null = null;
 let nextId = 3;
-// Open passwords by ledger id, kept apart from the summaries like the Go side keeps the hash in
-// the ledger's meta. The mock compares plain text; the failure delay of the backend is instant here.
+// Ledger passwords by id, kept apart from the summaries like the Go side keeps them in the OS
+// keyring; `asked` holds the ledgers this machine asks the password for. The failure delay of the
+// backend is instant here.
 const passwords = new Map<string, string>();
+const asked = new Set<string>();
+
+function withLock(ledger: LedgerSummary): LedgerSummary {
+  ledger.locked = ledger.hasPassword && asked.has(ledger.id);
+  return ledger;
+}
+
+function checkCurrent(id: string, current: string) {
+  if (passwords.get(id) !== current) fail("ledger_password_invalid");
+}
 
 /** A rejected call as Wails delivers it: an Error whose `cause` is the {code, params} payload. */
 function fail(code: string, params?: Record<string, unknown>): never {
@@ -71,13 +86,13 @@ export const LedgerService = {
   Create: (name: string) => {
     const clean = cleanName(name);
     if (taken(clean)) fail("ledger_name_taken", { name: clean });
-    const created = { id: `mock-${nextId++}`, name: clean, lastOpened: "", locked: false };
+    const created = { id: `mock-${nextId++}`, name: clean, lastOpened: "", ...unlocked };
     ledgers.push(created);
     return ok(created);
   },
   Open: async (id: string, password = "") => {
     const ledger = find(id);
-    if (ledger.locked && passwords.get(id) !== password) fail("ledger_password_invalid");
+    if (ledger.locked) checkCurrent(id, password);
     ledger.lastOpened = new Date().toISOString();
     current = ledger;
     await applySeed(seedServices()); // E2E only: what a test left in window.__mockSeed
@@ -104,27 +119,37 @@ export const LedgerService = {
   },
   SetPassword: (id: string, password: string) => {
     const ledger = find(id);
-    if (ledger.locked) fail("ledger_password_already_set");
+    if (ledger.hasPassword) fail("ledger_password_already_set");
     checkNewPassword(password);
     passwords.set(id, password);
-    ledger.locked = true;
-    return ok(ledger);
+    asked.add(id);
+    ledger.hasPassword = true;
+    return ok(withLock(ledger));
   },
   ChangePassword: (id: string, current: string, password: string) => {
     const ledger = find(id);
-    if (!ledger.locked) fail("ledger_password_not_set");
-    if (passwords.get(id) !== current) fail("ledger_password_invalid");
+    if (!ledger.hasPassword) fail("ledger_password_not_set");
+    checkCurrent(id, current);
     checkNewPassword(password);
     passwords.set(id, password);
     return ok(ledger);
   },
   RemovePassword: (id: string, current: string) => {
     const ledger = find(id);
-    if (!ledger.locked) fail("ledger_password_not_set");
-    if (passwords.get(id) !== current) fail("ledger_password_invalid");
+    if (!ledger.hasPassword) fail("ledger_password_not_set");
+    checkCurrent(id, current);
     passwords.delete(id);
-    ledger.locked = false;
-    return ok(ledger);
+    asked.delete(id);
+    ledger.hasPassword = false;
+    return ok(withLock(ledger));
+  },
+  SetAskPassword: (id: string, ask: boolean, current: string) => {
+    const ledger = find(id);
+    if (!ledger.hasPassword) fail("ledger_password_not_set");
+    if (!ask) checkCurrent(id, current);
+    if (ask) asked.add(id);
+    else asked.delete(id);
+    return ok(withLock(ledger));
   },
   InspectLedgerFile: (path: string) => {
     if (path.endsWith("newer.db")) fail("schema_too_new", { found: 3, supported: 1 });
@@ -154,7 +179,7 @@ export const { SyncService } = createSyncBackend(
     // A livro added from a folder: same name rule as the real registry (unique ignoring case).
     let final = name;
     for (let n = 2; taken(final); n++) final = `${name} (${n})`;
-    const added = { id: `mock-${nextId++}`, name: final, lastOpened: "", locked: false };
+    const added = { id: `mock-${nextId++}`, name: final, lastOpened: "", ...unlocked };
     ledgers.push(added);
     return added;
   },

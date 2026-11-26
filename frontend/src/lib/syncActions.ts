@@ -18,7 +18,7 @@ export async function runSend(passphrase: string, confirmMissing: boolean, remem
 }
 
 /**
- * Receives the folder's version, shows the toasts (and the open-password notice) and reloads the
+ * Receives the folder's version, shows the toast and reloads the
  * screens on the new data. Failures are thrown for the caller to show.
  */
 export async function runReceive(passphrase: string, remember: boolean): Promise<void> {
@@ -26,8 +26,6 @@ export async function runReceive(passphrase: string, remember: boolean): Promise
     const result = await SyncService.Receive(passphrase, remember);
     if (result.outcome === "received") {
       toasts.push({ title: m.sync_received_toast(), tone: "success", timeout: 10000 });
-      if (result.passwordChanged)
-        toasts.push({ title: m.sync_received_password_notice(), tone: "neutral", timeout: 0 });
       await ledgerState.reload();
     }
   } finally {

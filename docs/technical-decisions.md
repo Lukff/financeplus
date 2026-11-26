@@ -62,7 +62,7 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   - **Write transactions** begin `IMMEDIATE` (`_txlock=immediate` in the DSN): service calls run
     concurrently and writes read first, and in WAL a deferred transaction that read before another
     commit fails with `SQLITE_BUSY` without waiting. Every write runs in `db.Write`/`db.WriteIf`
-    (or `db.WriteQuietly` for preferences and the ledger's name and open password, which bump the
+    (or `db.WriteQuietly` for preferences and the ledger's name, which bump the
     counter without telling the screens), the only place that opens a transaction (docscheck rule
     `one-write-path`; it only sees `BeginTx`, not an autocommit `ExecContext`), which bumps
     `meta.change_counter` once. Two meta writes stay outside on purpose: sync's restore sets the
@@ -79,7 +79,7 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
 - **Credentials / secrets:** `zalando/go-keyring` for the optional remembered sync passphrase,
   one entry per ledger (keyed by ledger ID). Never stored in plain text, never in the sync folder.
   *(Approved; added to `go.mod`, pinned, in M3-S5.)*
-- **Ledger open password hashing:** Argon2id from `golang.org/x/crypto/argon2` *(Accepted 21/10/2026, M1-S13)*; only the `argon2` package is used (module `golang.org/x/crypto` v0.58.0). Parameters in *Open password as built* ([`decisions/ledgers-accounts.md`](decisions/ledgers-accounts.md)).
+- **Ledger open password hashing:** ~~Argon2id from `golang.org/x/crypto/argon2`~~ *(Accepted 21/10/2026, M1-S13; removed 26/11/2026, M6-S1)*: the ledger password now lives only in the OS keyring and is compared there (*Ledger password as built* in [`decisions/ledgers-accounts.md`](decisions/ledgers-accounts.md)).
 - **Encryption of the sync file: `filippo.io/age`** with a passphrase (scrypt) recipient
   *(Approved 24/10/2026; added to `go.mod`, pinned, in M3-S2)*. Justification: pure Go (no cgo, so
   the Windows and Linux builds stay simple), small and audited, a stable documented file format,
@@ -133,7 +133,7 @@ internal/cards/       # statement cycles, installments
 internal/budget/      # budgets and realized-vs-planned computation
 internal/reports/     # report queries feeding dashboards (series, aggregates)
 internal/sync/        # send/receive of the encrypted file, change detection, both-changed choice
-internal/ledgers/     # ledger registry: create/open/rename/delete, open password, add from sync folder
+internal/ledgers/     # ledger registry: create/open/rename/delete, ledger password (keyring), add from sync folder
 internal/config/      # machine-local config (paths, machine id, keyring)
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # anonymized statement fixtures per importer

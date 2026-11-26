@@ -131,14 +131,14 @@ sync folder; only ciphertext is written there.
    ledger is received: a state that cannot be stored is logged and the receive still succeeds
    (the next status then reads as both changed, where the user chooses).
 
-A closed ledger opened only to change its meta (rename, open-password changes, restore, adding
+A closed ledger opened only to change its meta (rename, restore, adding
 from the folder) or a copy opened to check it is closed with `db.CloseFile`: the WAL is
 checkpointed and its sidecars removed only after that and the close succeed, so a write still in the
 WAL is never deleted with them.
 
-Any refusal leaves the local ledger and the stored state untouched. The open password hash travels
-inside the database, so a receive may bring a different open password: it is not asked again in the
-current session and applies from the next open, with a notice.
+Any refusal leaves the local ledger and the stored state untouched. The ledger password lives in
+each machine's keyring, not in the database, so a receive or a restore never changes it (the
+"different open password" notice is gone since M6-S1).
 
 ### Both changed
 

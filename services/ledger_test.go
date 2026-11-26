@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/zalando/go-keyring"
+
+	"financeplus/internal/config"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
@@ -13,7 +16,10 @@ import (
 
 func newLedgerService(t *testing.T) *LedgerService {
 	t.Helper()
-	s := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
+	keyring.MockInit()
+	m := ledgers.NewManager(t.TempDir())
+	m.SetVault(config.LedgerPasswords{})
+	s := ledgers.NewSession(m)
 	t.Cleanup(func() { s.Close() })
 	return NewLedgerService(s)
 }

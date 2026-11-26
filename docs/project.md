@@ -57,9 +57,11 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
   from a sync folder** (e.g. on a second machine, or the family member's machine).
 - One ledger is open at a time; switching is a single control, the open ledger's button at the top
   of the sidebar (it shows the ledger's name). There is no second "switch ledger" item.
-- **Optional open password** per ledger, for when another person uses the same machine. It is
-  a **UI lock only**: it stops the ledger from being opened through the app, but the file on
-  disk is not encrypted. The UI states this when the password is set. (Each person using their
+- **Optional password** per ledger, kept only in each machine's OS keyring, for when another person
+  uses the same machine; each machine chooses whether opening asks for it. On open it is a **UI lock
+  only**: it stops the ledger from being opened through the app, but the file on disk is not
+  encrypted. The UI states this when the password is set. From M6 the same password encrypts the
+  ledger's sync file. (Each person using their
   own OS account is the stronger protection and needs nothing from the app.)
 
 ### Double-entry model
@@ -323,8 +325,9 @@ in `technical-decisions.md`, *Sync*; stories in `backlog/M3-sync.md`):
 - **Both changed (was SQ6):** "manter a minha" or "usar a da pasta", showing only the folder file's
   modified time and the number of local changes; the ledger stays usable meanwhile.
 - **Backup retention (was SQ7):** 30 per kind, discarded versions included.
-- **Open password (was SQ8):** a received or restored ledger's open password applies from the next
-  open, with a notice.
+- **Open password (was SQ8):** ~~a received or restored ledger's open password applies from the next
+  open, with a notice~~. Since M6-S1 the password lives in each machine's keyring and never travels
+  with the ledger.
 - **Folder that already holds a file (was SQ9):** another ledger's file is refused and points to
   "Adicionar de uma pasta"; this ledger's file with no sync record here counts as both changed.
 

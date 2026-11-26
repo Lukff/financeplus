@@ -23,12 +23,18 @@ type LedgerSummary struct {
 	Name string `json:"name"`
 	// LastOpened is an RFC 3339 UTC timestamp, empty if the ledger was never opened.
 	LastOpened string `json:"lastOpened"`
-	// Locked is true when the ledger asks for an open password (an app lock, not encryption).
+	// Locked is true when opening the ledger asks for its password on this machine (an app lock,
+	// not encryption).
 	Locked bool `json:"locked"`
+	// HasPassword is true when the ledger has a password, asked here or not.
+	HasPassword bool `json:"hasPassword"`
+	// PasswordLost is true only on the summary Open returns, when this machine's keyring no longer
+	// holds the ledger's password: the ledger opened and the user must set the password again.
+	PasswordLost bool `json:"passwordLost"`
 }
 
 func summary(e ledgers.Entry) LedgerSummary {
-	s := LedgerSummary{ID: e.ID, Name: e.Name, Locked: e.Locked}
+	s := LedgerSummary{ID: e.ID, Name: e.Name, Locked: e.Locked, HasPassword: e.HasPassword, PasswordLost: e.PasswordLost}
 	if !e.LastOpened.IsZero() {
 		s.LastOpened = e.LastOpened.UTC().Format(time.RFC3339)
 	}
@@ -95,7 +101,8 @@ func (s *LedgerService) Delete(id, confirmName string) error {
 	if err := s.session.Delete(context.Background(), id, confirmName); err != nil {
 		return err
 	}
-	// The ledger's remembered sync passphrase goes with it; a vault that does not answer is not an error here.
+	// The ledger's remembered sync passphrase goes with it (its password already went with the
+	// ledger); a vault that does not answer is not an error here.
 	if err := (config.Keyring{}).Forget(id); err != nil {
 		slog.Warn("could not forget the sync passphrase of a deleted ledger", "ledger_id", id)
 	}
@@ -118,8 +125,9 @@ func (s *LedgerService) InspectLedgerFile(path string) (LedgerFileInfo, error) {
 	return LedgerFileInfo{LedgerID: info.LedgerID, Name: info.Name, SchemaVersion: info.SchemaVersion}, nil
 }
 
-// SetPassword locks a ledger with an open password (at least 6 characters). This is an app lock:
-// the file on disk is not encrypted, and there is no recovery if the password is forgotten.
+// SetPassword gives a ledger a password (at least 8 characters), kept only in this machine's
+// keyring, and turns on asking for it here. Opening with it is an app lock: the file on disk is not
+// encrypted.
 func (s *LedgerService) SetPassword(id, password string) (LedgerSummary, error) {
 	e, err := s.session.SetPassword(context.Background(), id, password)
 	if err != nil {
@@ -138,6 +146,16 @@ func (s *LedgerService) ChangePassword(id, current, password string) (LedgerSumm
 
 func (s *LedgerService) RemovePassword(id, current string) (LedgerSummary, error) {
 	e, err := s.session.RemovePassword(context.Background(), id, current)
+	if err != nil {
+		return LedgerSummary{}, err
+	}
+	return summary(e), nil
+}
+
+// SetAskPassword turns asking for the password on this machine on or off; turning it off needs
+// the current password.
+func (s *LedgerService) SetAskPassword(id string, ask bool, current string) (LedgerSummary, error) {
+	e, err := s.session.SetAskPassword(context.Background(), id, ask, current)
 	if err != nil {
 		return LedgerSummary{}, err
 	}

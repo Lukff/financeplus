@@ -75,6 +75,7 @@ func main() {
 
 	// One session holds the open ledger; services never keep a database handle of their own.
 	manager := ledgers.NewManager(dataDir)
+	manager.SetVault(config.LedgerPasswords{})
 	// Plaintext copies of a ledger that a crashed sync step left behind never outlive the next start.
 	if err := manager.CleanTmp(); err != nil {
 		logger.Warn("could not clean the tmp folder", "error", err)

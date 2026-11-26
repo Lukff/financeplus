@@ -123,12 +123,10 @@ func (s *SyncService) Send(passphrase string, confirmMissing, remember bool) (Sy
 }
 
 // SyncReceiveResult is what Receive did: Outcome is "received" or, when both sides already agreed,
-// "in_sync". PasswordChanged tells the UI to say that the livro's open password was changed on the
-// other computer and applies from the next time the livro is opened.
+// "in_sync".
 type SyncReceiveResult struct {
-	Outcome         string     `json:"outcome"`
-	PasswordChanged bool       `json:"passwordChanged"`
-	Status          SyncStatus `json:"status"`
+	Outcome string     `json:"outcome"`
+	Status  SyncStatus `json:"status"`
 }
 
 // Receive replaces the open ledger with the sync folder's version after checking it; a refusal
@@ -143,7 +141,7 @@ func (s *SyncService) Receive(passphrase string, remember bool) (SyncReceiveResu
 	if err != nil {
 		return SyncReceiveResult{}, err
 	}
-	return SyncReceiveResult{Outcome: string(res.Outcome), PasswordChanged: res.PasswordChanged, Status: st}, nil
+	return SyncReceiveResult{Outcome: string(res.Outcome), Status: st}, nil
 }
 
 // SyncChoice is what the user sees when the livro changed here and in the folder. RemoteHash goes
@@ -198,7 +196,7 @@ func (s *SyncService) UseFolder(passphrase, remoteHash string) (SyncReceiveResul
 	if err != nil {
 		return SyncReceiveResult{}, err
 	}
-	return SyncReceiveResult{Outcome: string(res.Outcome), PasswordChanged: res.PasswordChanged, Status: st}, nil
+	return SyncReceiveResult{Outcome: string(res.Outcome), Status: st}, nil
 }
 
 // SyncPassphrase says whether this computer can remember the livro's frase-senha (it has a password

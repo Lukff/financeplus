@@ -101,10 +101,7 @@ func TestReceiveReplacesTheLocalLedger(t *testing.T) {
 	if got := b.status().State; got != StateRemoteChanged {
 		t.Fatalf("B = %s", got)
 	}
-	res := b.mustReceive(pass)
-	if res.PasswordChanged {
-		t.Error("password notice without a password change")
-	}
+	b.mustReceive(pass)
 	if b.displayName() != "Ana v2" || b.counter() != a.counter() {
 		t.Errorf("B = %q counter %d, A counter %d", b.displayName(), b.counter(), a.counter())
 	}
@@ -411,27 +408,19 @@ func TestAClockTwoDaysBehindChangesNothing(t *testing.T) {
 	}
 }
 
-func TestReceiveNotesAChangedOpenPassword(t *testing.T) {
+// A ledger password lives in each machine's keyring: setting one on A changes nothing the receive
+// brings to B.
+func TestAPasswordSetOnTheOtherComputerDoesNotTravel(t *testing.T) {
 	ctx := context.Background()
 	a, b, folderA, folderB := pair(t)
+	a.session.Manager().SetVault(newMemVault())
 	if _, err := a.session.SetPassword(ctx, a.ledger.ID, "open-secret"); err != nil {
 		t.Fatal(err)
 	}
-	a.mustSend(pass)
-	deliver(t, folderA, folderB, a)
-	res := b.mustReceive(pass)
-	if !res.PasswordChanged {
-		t.Error("no notice for a password set on the other computer")
-	}
-	// This session stays open without asking for the password; the next open asks.
-	if _, err := b.session.DB(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.session.Open(ctx, b.ledger.ID, ""); !errors.Is(err, ledgers.ErrPasswordInvalid) {
-		t.Errorf("reopen without the password = %v", err)
-	}
-	if _, err := b.session.Open(ctx, b.ledger.ID, "open-secret"); err != nil {
-		t.Errorf("reopen with it = %v", err)
+	aSendsV2(t, a, b, folderA, folderB)
+	b.mustReceive(pass)
+	if _, err := b.session.Open(ctx, b.ledger.ID, ""); err != nil {
+		t.Errorf("reopen on B = %v", err)
 	}
 }
 

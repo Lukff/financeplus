@@ -57,18 +57,20 @@ changes.
 **As a** user, **I want** my ledger's password kept only on my machine **so that** nothing about it
 sits inside the ledger file.
 
-- [ ] One keyring entry per ledger (`ledger:<id>`); `ledgers.json` gains "has password" and "ask on
+- [x] One keyring entry per ledger (`ledger:<id>`); `ledgers.json` gains "has password" and "ask on
   this machine"; entries without them read as no password, ask off. Old `sync:<id>` entries are
-  ignored.
-- [ ] A goose migration drops `open_password_hash`; the Argon2id code and the database password
+  ignored (sync still reads them until M6-S3).
+- [x] A goose migration drops `open_password_hash`; the Argon2id code and the database password
   operations go away. Old backups that still carry the key restore fine.
-- [ ] Set, change (current one first) and remove in Go; 8 to 256 characters; turning "ask" off needs
+- [x] Set, change (current one first) and remove in Go; 8 to 256 characters; turning "ask" off needs
   the current password, turning it on does not. The current password is never refused for its length.
-- [ ] Open with "ask" on compares with the keyring entry in constant time, keeping the fixed pause on
+- [x] Open with "ask" on compares with the keyring entry in constant time, keeping the fixed pause on
   a wrong one; with "ask" off it opens directly. `Manager.List` reads the marker from `ledgers.json`.
-- [ ] Keyring entry missing on a never-synced ledger: it opens, the app says the password must be set
-  again, and the marker is cleared. A keyring that fails while a password exists fails closed.
-- [ ] Go table tests for every case above.
+- [x] Keyring entry missing on a never-synced ledger: it opens, `Open` reports `passwordLost` (the
+  message arrives in M6-S2), and the marker is cleared. A keyring that fails while a password exists
+  fails closed.
+- [x] Go table tests for every case above. Also done here, ahead of M6-S3: the receive and restore
+  "different open password" notice (`PasswordChanged`) is gone, since the password no longer travels.
 
 ### M6-S2: Password in the ledger screens
 
@@ -92,7 +94,7 @@ sits inside the ledger file.
   for the password and checks it by decrypting.
 - [ ] Adding a ledger from the folder asks the password, checks it by decrypting, stores it with
   "ask" on. Restoring an encrypted backup asks only to decrypt and never touches the keyring.
-- [ ] `ReceiveResult.PasswordChanged` and its notice are removed.
+- [x] `ReceiveResult.PasswordChanged` and its notice are removed (done in M6-S1).
 - [ ] Go tests on the two-machine harness for the change, the missing entry and add-from-folder.
 
 ### M6-S4: Sync without a password

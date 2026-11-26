@@ -32,7 +32,6 @@ interface Hook {
   /** The ledger name inside the folder file, so a receive visibly changes the screen. */
   remoteName?: string;
   /** The open password differs inside the folder file. */
-  remotePasswordChanged?: boolean;
   /** Bump to simulate the folder file changing while the choice screen is open. */
   remoteVersion?: number;
   /** This computer has a password vault (default true). */
@@ -100,12 +99,14 @@ function status(c: Config | undefined): SyncStatusView {
 export function createSyncBackend(
   currentId: () => string | null,
   onReceived: (name: string) => void = () => {},
-  addLedger: (name: string) => { id: string; name: string; lastOpened: string; locked: boolean } = () => ({
-    id: "x",
-    name: "x",
-    lastOpened: "",
-    locked: false,
-  }),
+  addLedger: (name: string) => {
+    id: string;
+    name: string;
+    lastOpened: string;
+    locked: boolean;
+    hasPassword: boolean;
+    passwordLost: boolean;
+  } = () => ({ id: "x", name: "x", lastOpened: "", locked: false, hasPassword: false, passwordLost: false }),
 ) {
   const open = (): string => currentId() ?? fail("no_ledger_open");
 
@@ -143,7 +144,6 @@ export function createSyncBackend(
                 passphrase: "",
                 remoteFault: "",
                 remoteName: "",
-                remotePasswordChanged: false,
                 remoteVersion: 1,
                 keyring: true,
                 remembered: "",
@@ -234,7 +234,7 @@ export function createSyncBackend(
         if (state === "not_sent" || state === "remote_missing") fail("sync_remote_missing");
         if (state === "local_changes") fail("sync_local_changes");
         if (state === "both_changed") fail("sync_both_changed");
-        if (state === "in_sync") return ok({ outcome: "in_sync", passwordChanged: false, status: status(c) });
+        if (state === "in_sync") return ok({ outcome: "in_sync", status: status(c) });
         const typed = passphrase !== "";
         if (!typed) {
           if (!c.remembered || !c.keyring) fail("sync_passphrase_required");
@@ -246,10 +246,9 @@ export function createSyncBackend(
         if (c.remoteFault === "mismatch") fail("sync_ledger_mismatch");
         if (c.remoteFault === "corrupt") fail("sync_remote_corrupt", { count: 2 });
         if (typed && c.keyring && (remember || c.remembered)) c.remembered = passphrase;
-        const passwordChanged = c.remotePasswordChanged;
         Object.assign(c, { syncedHere: true, localChanges: 0, remote: "same", lastSyncAt: new Date().toISOString() });
         if (c.remoteName) onReceived(c.remoteName);
-        return ok({ outcome: "received", passwordChanged, status: status(c) });
+        return ok({ outcome: "received", status: status(c) });
       },
       Choice: () => {
         const c = configs.get(open()) ?? fail("sync_not_configured");
@@ -280,10 +279,9 @@ export function createSyncBackend(
         if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`)
           fail("sync_remote_changed_again");
         if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
-        const passwordChanged = c.remotePasswordChanged;
         Object.assign(c, { syncedHere: true, localChanges: 0, remote: "same", lastSyncAt: new Date().toISOString() });
         if (c.remoteName) onReceived(c.remoteName);
-        return ok({ outcome: "received", passwordChanged, status: status(c) });
+        return ok({ outcome: "received", status: status(c) });
       },
       Send: (passphrase: string, confirmMissing: boolean, remember = false) => {
         const c = configs.get(open()) ?? fail("sync_not_configured");

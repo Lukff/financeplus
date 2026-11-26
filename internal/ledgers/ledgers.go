@@ -42,9 +42,15 @@ type Entry struct {
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
 	LastOpened time.Time `json:"lastOpened"` // zero if never opened
-	// Locked is true when the ledger has an open password. It is read from the ledger's own meta
-	// on every List (never stored in the registry), so a rebuilt registry is always correct.
+	// HasPassword is true when the ledger has a password; the password itself lives only in this
+	// machine's keyring. AskPassword is this machine's "ask for it to open" setting.
+	HasPassword bool `json:"hasPassword,omitempty"`
+	AskPassword bool `json:"askPassword,omitempty"`
+	// Locked is true when opening the ledger asks for its password here (HasPassword and
+	// AskPassword); derived, never stored.
 	Locked bool `json:"-"`
+	// PasswordLost is set by an open that found the ledger's password missing from the keyring.
+	PasswordLost bool `json:"-"`
 	// Sync is this machine's sync settings and state for the ledger; nil means sync is off. It lives
 	// here and never in the ledger database, so a snapshot cannot carry it to another machine.
 	Sync *SyncState `json:"sync,omitempty"`
@@ -64,6 +70,8 @@ type Manager struct {
 	dataDir string
 	now     func() time.Time
 	mu      sync.Mutex // serializes registry reads and writes
+
+	vault Vault // ledger passwords; see SetVault
 
 	// failDelay is how long a failed password check waits before answering (slows guessing).
 	failDelay time.Duration
@@ -135,11 +143,7 @@ func (m *Manager) List(ctx context.Context) ([]Entry, error) {
 	}
 	out := sorted(entries)
 	for i := range out {
-		_, locked, err := db.ReadMetaReadOnly(ctx, m.ledgerPath(out[i].ID), db.MetaOpenPassword)
-		if err != nil {
-			slog.Warn("could not read lock state", "ledger_id", out[i].ID, "error", err)
-		}
-		out[i].Locked = locked
+		out[i] = withLock(out[i])
 	}
 	return out, nil
 }
@@ -200,21 +204,16 @@ func (m *Manager) open(ctx context.Context, id, password string) (*sql.DB, Entry
 	if err := m.ensureFile(id); err != nil {
 		return nil, Entry{}, err
 	}
+	lost, err := m.checkOpen(&entries[i], password)
+	if err != nil {
+		return nil, Entry{}, err
+	}
 	if err := m.backupBeforeMigration(ctx, id); err != nil {
 		return nil, Entry{}, err
 	}
 	conn, err := db.Open(ctx, m.ledgerPath(id))
 	if err != nil {
 		return nil, Entry{}, err
-	}
-	hash, locked, err := openPasswordHash(ctx, conn)
-	if err != nil {
-		conn.Close()
-		return nil, Entry{}, err
-	}
-	if locked && !verifyPassword(hash, password) {
-		conn.Close()
-		return nil, Entry{}, ErrPasswordInvalid
 	}
 	// The ledger just opened must sort first even when the clock has coarse resolution.
 	opened := m.now().UTC()
@@ -228,9 +227,45 @@ func (m *Manager) open(ctx context.Context, id, password string) (*sql.DB, Entry
 		conn.Close()
 		return nil, Entry{}, err
 	}
-	entry := entries[i]
-	entry.Locked = locked
+	entry := withLock(entries[i])
+	entry.PasswordLost = lost
 	return conn, entry, nil
+}
+
+// withLock fills the derived Locked flag.
+func withLock(e Entry) Entry {
+	e.Locked = e.HasPassword && e.AskPassword
+	return e
+}
+
+// checkOpen checks the password of a ledger about to open. A keyring that does not answer while the
+// ledger has a password fails closed. A password missing from the keyring does not block the open
+// (lost is true; see checkCurrent for the marker). e may be changed; the caller saves it.
+func (m *Manager) checkOpen(e *Entry, password string) (lost bool, err error) {
+	if !e.HasPassword {
+		return false, nil
+	}
+	if e.AskPassword {
+		err := m.checkCurrent(e, password)
+		if errors.Is(err, ErrPasswordLost) {
+			return true, nil
+		}
+		return false, err
+	}
+	if m.vault == nil {
+		return false, errVaultMissing
+	}
+	_, ok, err := m.vault.Recall(e.ID)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		if e.Sync == nil {
+			e.HasPassword = false
+		}
+		return true, nil
+	}
+	return false, nil
 }
 
 // rename changes a ledger's name in the registry and in its own meta table. conn is the ledger's
@@ -321,6 +356,7 @@ func (m *Manager) delete(ctx context.Context, id, confirmName string) error {
 		}
 	}
 	slog.Info("ledger deleted", "ledger_id", id)
+	m.forgetPassword(id)
 	return m.save(append(entries[:i:i], entries[i+1:]...))
 }
 
@@ -374,7 +410,14 @@ func (m *Manager) rebuild(ctx context.Context) ([]Entry, error) {
 			slog.Warn("skipping file while rebuilding registry", "file", f.Name(), "error", err)
 			continue
 		}
-		entries = append(entries, Entry{ID: id, Name: info.Name})
+		e := Entry{ID: id, Name: info.Name}
+		// The registry is the only record of a password besides the keyring: a rebuilt one finds it there.
+		if m.vault != nil {
+			if _, ok, err := m.vault.Recall(id); err == nil && ok {
+				e.HasPassword, e.AskPassword = true, true
+			}
+		}
+		entries = append(entries, e)
 	}
 	if len(entries) == 0 {
 		return nil, nil // first run, or nothing usable: no registry to write yet

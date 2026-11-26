@@ -80,7 +80,7 @@ func (s *Syncer) Restore(ctx context.Context, name, passphrase string) (ReceiveR
 	case meta.LedgerID != e.ID:
 		return ReceiveResult{}, ledgers.ErrBackupOtherLedger
 	}
-	_, newPassword, err := migrateAndCheck(ctx, plain)
+	_, err = migrateAndCheck(ctx, plain)
 	if _, coded := errs.As(err); coded {
 		return ReceiveResult{}, ledgers.ErrBackupUnreadable // the backup itself is bad
 	} else if err != nil {
@@ -95,9 +95,6 @@ func (s *Syncer) Restore(ctx context.Context, name, passphrase string) (ReceiveR
 	}
 
 	res := ReceiveResult{Outcome: OutcomeRestored}
-	if cur, err := s.session.DB(); err == nil {
-		res.PasswordChanged = metaOrEmpty(ctx, cur, db.MetaOpenPassword) != newPassword
-	}
 	if _, err := s.session.Snapshot(ctx, ledgers.SnapshotBeforeRestore); err != nil {
 		return ReceiveResult{}, err
 	}

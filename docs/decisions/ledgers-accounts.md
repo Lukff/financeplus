@@ -18,45 +18,46 @@
   session holder, never a global `*sql.DB`.
 - **Delete** a ledger: a final backup is written to the backups folder, then the file and its
   registry entry are removed; its keyring entry is cleared.
-- **Open password (optional):** Argon2id hash + salt stored in the ledger's `meta` (so it
-  travels with sync and is asked on the family member's machine too). Checked by the app before
-  exposing the ledger to the UI. **UI-only lock**: the database file is not encrypted; the UI
-  says so. Local encryption at rest would require a different driver (SQLCipher) or whole-file
-  encryption and is out of scope.
+- **Ledger password (optional):** one per ledger, kept **only in this machine's OS keyring**; it
+  opens the ledger and (from M6-S3) encrypts its sync file. **UI-only lock** on open: the database
+  file is not encrypted; the UI says so. Local encryption at rest would require a different driver
+  (SQLCipher) or whole-file encryption and is out of scope.
 
-### Open password as built *(M1-S13)*
+### Ledger password as built *(M6-S1, replaces the M1-S13 open password)*
 
-- **An app lock, not encryption.** The database file stays readable on disk; the UI says so and
-  says there is no recovery (a backup, or the file opened outside the app, is the only way back).
-- **Hash:** Argon2id, memory 64 MiB (65,536 KiB), time 3, threads 2, 16-byte random salt
-  (`crypto/rand`), 32-byte key. Stored in `meta` under `open_password_hash` as a PHC string,
-  `$argon2id$v=19$m=65536,t=3,p=2$<salt>$<key>` (unpadded base64). Salt and parameters travel
-  with the hash, so the parameters can be raised later: a verify reads them from the string
-  (bounded: absurd values from a tampered file are refused instead of allocating memory), and a
-  future change simply writes a new hash. No plaintext password is ever stored or logged.
-- **Verification:** `subtle.ConstantTimeCompare` over the derived key. Every failed check (wrong,
-  empty or missing password, on open, change or remove) returns the single code
-  `ledger_password_invalid` with no params, after a fixed 500 ms pause (`Manager.SetFailureDelay`;
-  tests inject a recorder or 0). No attempt counter or lockout: the pause is the only
-  back-off, which is enough for an app lock.
-- **Rules:** minimum 6 and maximum 256 characters (`ledger_password_too_short` /
-  `ledger_password_too_long`, params `min` / `max`); `ledger_password_already_set` and
-  `ledger_password_not_set` for set-on-locked and change/remove-on-unlocked. Change and remove
-  need the current password; set needs none (the ledger is unlocked).
-- **Where the check happens:** `Session.Open(ctx, id, password)` opens the file, reads the hash
-  from the connection's own `meta`, and closes it again without stamping last-opened when the
-  password fails, so nothing is exposed to the UI. The picker needs to know *before* opening
-  which ledgers are locked: `Manager.List` reads `open_password_hash` through a short-lived
-  **read-only** connection (`db.ReadMetaReadOnly`) and sets `Entry.Locked` / `LedgerSummary.locked`.
-  The flag is derived on every list and **never stored in `ledgers.json`**, so a rebuilt registry
-  is always right and the hash lives only in the ledger's `meta` (and its snapshots).
-- **Writes:** set, change and remove run in one DB transaction on the ledger's own connection (the
-  open one, or a short-lived one) and bump `meta.change_counter` like any other write, so sync
-  sees the ledger as changed. Passwords never cross ledgers: each check reads that ledger's own hash.
-- **Frontend:** the key icon in the picker row opens the set dialog (unlocked) or a manage dialog
-  with change / remove (locked); locked ledgers show a lock icon, and opening one asks for the
-  password in a dialog (show/hide toggle, Enter submits, one generic error, field cleared and
-  refocused). Fields are cleared when a dialog closes.
+- **Where it lives.** The password is in the OS keyring (`config.LedgerPasswords`, service
+  `FinancePlus`, account `ledger:<ledger_id>`), handed to the manager as a `ledgers.Vault`
+  (`Manager.SetVault`). Nothing about it is in the ledger database, its snapshots, the logs or the
+  sync folder. `ledgers.json` records per ledger `hasPassword` and `askPassword` ("pedir senha para
+  abrir nesta máquina", per machine, never synced); entries without them read as no password, ask
+  off. `Entry.Locked` / `LedgerSummary.locked` is derived (`hasPassword && askPassword`) and never
+  stored. A rebuilt registry marks a ledger as having a password (asked) when the keyring holds one.
+  The Argon2id hash of M1-S13 is gone: migration `00022` drops `meta.open_password_hash`, and an old
+  backup that still carries it restores fine (the key is ignored and dropped on open).
+- **Rules:** a new password has 8 to 256 characters (`ledger_password_too_short` /
+  `ledger_password_too_long`, params `min` / `max`); the current password is only compared, never
+  checked against the rules, so a rule change cannot lock anyone out. `ledger_password_already_set`
+  and `ledger_password_not_set` as before.
+- **Set, change, remove, ask.** Set stores the password and turns asking on. Change and remove need
+  the current password. Turning asking off lowers the lock, so it needs the current password;
+  turning it on needs none. These operations write only the registry and the keyring: the ledger's
+  change counter does not move, so sync does not see a change.
+- **Open.** With asking on, the typed password is compared with the keyring entry in constant time
+  (`subtle.ConstantTimeCompare`); every failed check returns `ledger_password_invalid` with no
+  params after the fixed 500 ms pause (`Manager.SetFailureDelay`). With asking off the ledger opens
+  directly. The check runs before the file is opened or stamped.
+- **Keyring entry missing** (OS reinstalled, vault cleared): the ledger opens and `Open` reports
+  `passwordLost`. A never-synced ledger also loses its marker (nothing to check against, and the file
+  is not encrypted anyway); a synced one keeps it, since the folder file can confirm the password at
+  the next sync. Change, remove and turning asking off answer `ledger_password_lost`.
+- **Keyring unavailable** (`keyring_unavailable`) while a ledger has a password: opening fails
+  closed whatever the asking setting; setting a password is refused. A ledger without a password
+  needs no keyring.
+- **Delete** a ledger forgets its keyring entry.
+- **Frontend:** the key icon in the picker row opens the set dialog (no password) or a manage dialog
+  with change / remove; locked ledgers show a lock icon, and opening one asks for the password in a
+  dialog (show/hide toggle, Enter submits, one generic error, field cleared and refocused). The
+  asking toggle and the "set it again" notice arrive in M6-S2.
 
 ### Ledger mechanics as built *(M1-S3)*
 

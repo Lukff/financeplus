@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -35,10 +34,6 @@ const OutcomeReceived Outcome = "received"
 
 type ReceiveResult struct {
 	Outcome Outcome
-	// PasswordChanged is true when the received ledger's open password differs from the one this
-	// computer had (set, changed or removed on the other computer): it applies from the next time
-	// the livro is opened.
-	PasswordChanged bool
 }
 
 type receiveOpts struct {
@@ -132,17 +127,13 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, 
 	if err := decryptFile(encPath, plainPath, passphrase); err != nil {
 		return ReceiveResult{}, err
 	}
-	counter, newPassword, err := verifyReceived(ctx, plainPath, e.ID)
+	counter, err := verifyReceived(ctx, plainPath, e.ID)
 	if err != nil {
 		return ReceiveResult{}, err
 	}
 	os.Remove(encPath)
 
-	var res ReceiveResult
-	res.Outcome = OutcomeReceived
-	if cur, err := s.session.DB(); err == nil {
-		res.PasswordChanged = metaOrEmpty(ctx, cur, db.MetaOpenPassword) != newPassword
-	}
+	res := ReceiveResult{Outcome: OutcomeReceived}
 
 	if _, err := s.session.Snapshot(ctx, o.snapshotKind); err != nil {
 		return ReceiveResult{}, err
@@ -245,18 +236,18 @@ func decryptFile(src, dst, passphrase string) error {
 
 // verifyReceived inspects the decrypted copy, checks it is this ledger, migrates an older schema on
 // the copy, runs the integrity check and returns its change counter and open password hash.
-func verifyReceived(ctx context.Context, path, ledgerID string) (int64, string, error) {
+func verifyReceived(ctx context.Context, path, ledgerID string) (int64, error) {
 	info, err := db.Inspect(ctx, path)
 	if err != nil {
 		if errors.Is(err, db.ErrSchemaTooNew) {
 			if e, ok := errs.As(err); ok {
-				return 0, "", ErrSchemaTooNew.With("found", e.Params["found"], "supported", e.Params["supported"])
+				return 0, ErrSchemaTooNew.With("found", e.Params["found"], "supported", e.Params["supported"])
 			}
 		}
-		return 0, "", ErrRemoteCorrupt
+		return 0, ErrRemoteCorrupt
 	}
 	if info.LedgerID != ledgerID {
-		return 0, "", ErrLedgerMismatch
+		return 0, ErrLedgerMismatch
 	}
 	return migrateAndCheck(ctx, path)
 }
@@ -265,35 +256,27 @@ func verifyReceived(ctx context.Context, path, ledgerID string) (int64, string, 
 // check and returns its change counter and open password hash. Anything wrong is sync_remote_corrupt.
 // The copy is closed with its WAL checkpointed: the swap renames only the main file, so a
 // migration left in the WAL would be lost.
-func migrateAndCheck(ctx context.Context, path string) (counter int64, password string, err error) {
+func migrateAndCheck(ctx context.Context, path string) (counter int64, err error) {
 	conn, err := db.Open(ctx, path)
 	if err != nil {
-		return 0, "", ErrRemoteCorrupt
+		return 0, ErrRemoteCorrupt
 	}
 	defer func() {
 		if cerr := db.CloseFile(conn, path); cerr != nil && err == nil {
 			// A local failure, not a bad file in the folder: reported as an internal error.
-			counter, password, err = 0, "", fmt.Errorf("close the received copy: %w", cerr)
+			counter, err = 0, fmt.Errorf("close the received copy: %w", cerr)
 		}
 	}()
 	issues, err := bookkeeping.CheckIntegrity(ctx, conn)
 	if err != nil {
-		return 0, "", ErrRemoteCorrupt
+		return 0, ErrRemoteCorrupt
 	}
 	if len(issues) > 0 {
-		return 0, "", ErrRemoteCorrupt.With("count", len(issues))
+		return 0, ErrRemoteCorrupt.With("count", len(issues))
 	}
 	counter, err = db.ChangeCounter(ctx, conn)
 	if err != nil {
-		return 0, "", ErrRemoteCorrupt
+		return 0, ErrRemoteCorrupt
 	}
-	return counter, metaOrEmpty(ctx, conn, db.MetaOpenPassword), nil
-}
-
-func metaOrEmpty(ctx context.Context, q db.Querier, key string) string {
-	v, err := db.GetMeta(ctx, q, key)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ""
-	}
-	return v
+	return counter, nil
 }

@@ -61,8 +61,6 @@ func ChangeCounter(ctx context.Context, q Querier) (int64, error) {
 	return n, nil
 }
 
-const MetaOpenPassword = "open_password_hash"
-
 // ReadMetaReadOnly reads one meta value from a ledger file through a short-lived read-only
 // connection, without opening the ledger as the active session. ok is false when the key is
 // not set.

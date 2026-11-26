@@ -56,17 +56,9 @@ func (s *BackupService) List() ([]BackupView, error) {
 	return out, nil
 }
 
-type RestoreResult struct {
-	// PasswordChanged applies from the next time the ledger is opened.
-	PasswordChanged bool `json:"passwordChanged"`
-}
-
 // Restore keeps the current state as a before-restore backup first, then replaces the open ledger.
 // passphrase is needed only when Encrypted is true; empty uses the remembered passphrase.
-func (s *BackupService) Restore(name, passphrase string) (RestoreResult, error) {
-	res, err := s.syncer.Restore(context.Background(), name, passphrase)
-	if err != nil {
-		return RestoreResult{}, err
-	}
-	return RestoreResult{PasswordChanged: res.PasswordChanged}, nil
+func (s *BackupService) Restore(name, passphrase string) error {
+	_, err := s.syncer.Restore(context.Background(), name, passphrase)
+	return err
 }

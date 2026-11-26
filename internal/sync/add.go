@@ -89,7 +89,7 @@ func AddFromFolder(ctx context.Context, m *ledgers.Manager, vault Vault, now fun
 	if err := decryptFile(encPath, plainPath, passphrase); err != nil {
 		return ledgers.Entry{}, err
 	}
-	counter, _, err := verifyReceived(ctx, plainPath, id)
+	counter, err := verifyReceived(ctx, plainPath, id)
 	if err != nil {
 		return ledgers.Entry{}, err
 	}

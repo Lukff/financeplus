@@ -140,7 +140,7 @@
   whose hook (`db.OnWrite`, set by the shell) emits `financeplus:ledger-changed`; `lib/ledgerActivity.svelte.ts`
   counts them in `ledgerActivity.changes` (events within 75 ms of each other become one change, at most 500 ms late) and
   screens and badges read it in the effect that loads them. No code that writes announces it (the old
-  `quickEntry.saved` is gone). Preferences and the ledger's name and open password write with
+  `quickEntry.saved` is gone). Preferences and the ledger's name write with
   `db.WriteQuietly` and announce nothing. A reload after a write keeps the rows on screen until the
   fresh ones arrive (the register swaps its pages in). The mocks dispatch `mock:ledger-changed` after
   each call that writes to the open ledger (by function name, `src/mocks/services.ts`; a write that

@@ -36,7 +36,7 @@ test("setting a password locks the ledger and opening it asks for the password",
   await dialog.getByLabel("Nova senha", { exact: true }).fill("123");
   await dialog.getByLabel("Repita a nova senha").fill("123");
   await dialog.getByRole("button", { name: "Definir senha" }).click();
-  await expect(dialog).toContainText("pelo menos 6 caracteres");
+  await expect(dialog).toContainText("pelo menos 8 caracteres");
   await dialog.getByLabel("Nova senha", { exact: true }).fill(PW);
   await dialog.getByLabel("Repita a nova senha").fill("outra-senha");
   await dialog.getByRole("button", { name: "Definir senha" }).click();

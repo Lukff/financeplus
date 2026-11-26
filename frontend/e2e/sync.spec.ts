@@ -4,7 +4,6 @@ import { openLedger } from "./helpers";
 type Hook = {
   remoteFault?: "" | "incomplete" | "schema_too_new" | "mismatch" | "corrupt";
   remoteName?: string;
-  remotePasswordChanged?: boolean;
   passphrase?: string;
   remoteVersion?: number;
   keyring?: boolean;
@@ -384,16 +383,6 @@ test("a wrong frase-senha, a newer app version, another livro, a damaged file an
   await dialog.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(dialog).toBeHidden();
   await expectState(page, "Sincronizado");
-});
-
-test("a change of the open password on the other computer is announced", async ({ page }) => {
-  await remoteChanged(page, { remotePasswordChanged: true });
-  const dialog = receiveDialog(page);
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
-  await dialog.getByRole("button", { name: "Receber" }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "vale a partir da próxima vez que o livro for aberto" }),
-  ).toBeVisible();
 });
 
 test("receiving with local changes is refused with the reason", async ({ page }) => {

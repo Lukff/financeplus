@@ -73,7 +73,7 @@ export function createBackupBackend(onRestored: (name: string) => void) {
         if (backup.encrypted && passphrase !== BACKUP_PASSPHRASE) fail("sync_passphrase_wrong");
         list = [sample("20261024T150000.000Z-before-restore.db", "before-restore", new Date().toISOString()), ...list];
         onRestored(`Pessoal (cópia de ${backup.at.slice(0, 10)})`);
-        return Promise.resolve({ passwordChanged: name.includes("before-undo") });
+        return Promise.resolve();
       },
     },
   };

@@ -48,9 +48,6 @@ test("restoring asks for confirmation naming the date, keeps the current state a
       .getByRole("status")
       .filter({ hasText: "Livro restaurado. O estado anterior ficou guardado como cópia de segurança." }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("status").filter({ hasText: "vale a partir da próxima vez que o livro for aberto" }),
-  ).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText(
     "Pessoal (cópia de 2026-10-20)",
   );

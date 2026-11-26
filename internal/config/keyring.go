@@ -13,23 +13,41 @@ const keyringService = "FinancePlus"
 var ErrKeyringUnavailable = errs.New("keyring_unavailable")
 
 // Keyring is the OS password vault (Windows Credential Manager, macOS Keychain, the Secret Service
-// on Linux). It holds one entry per ledger per machine, account "sync:<ledger_id>", and nothing is
-// stored anywhere else.
+// on Linux) for sync passphrases: one entry per ledger per machine, account "sync:<ledger_id>", and
+// nothing is stored anywhere else.
 type Keyring struct{}
 
-func syncAccount(ledgerID string) string { return "sync:" + ledgerID }
-
-// Remember stores the ledger's sync passphrase, replacing any earlier one.
 func (Keyring) Remember(ledgerID, passphrase string) error {
-	if err := keyring.Set(keyringService, syncAccount(ledgerID), passphrase); err != nil {
+	return remember("sync:", ledgerID, passphrase)
+}
+func (Keyring) Recall(ledgerID string) (string, bool, error) { return recall("sync:", ledgerID) }
+func (Keyring) Forget(ledgerID string) error                 { return forget("sync:", ledgerID) }
+func (Keyring) Available() bool                              { return available() }
+
+// LedgerPasswords is the same OS vault for ledger passwords: one entry per ledger per machine,
+// account "ledger:<ledger_id>". It is the only place a ledger password is kept.
+type LedgerPasswords struct{}
+
+func (LedgerPasswords) Remember(ledgerID, password string) error {
+	return remember("ledger:", ledgerID, password)
+}
+func (LedgerPasswords) Recall(ledgerID string) (string, bool, error) {
+	return recall("ledger:", ledgerID)
+}
+func (LedgerPasswords) Forget(ledgerID string) error { return forget("ledger:", ledgerID) }
+func (LedgerPasswords) Available() bool              { return available() }
+
+// remember stores the secret, replacing any earlier one.
+func remember(prefix, ledgerID, secret string) error {
+	if err := keyring.Set(keyringService, prefix+ledgerID, secret); err != nil {
 		return ErrKeyringUnavailable
 	}
 	return nil
 }
 
-// Recall returns the remembered passphrase; ok is false when none is stored.
-func (Keyring) Recall(ledgerID string) (passphrase string, ok bool, err error) {
-	v, err := keyring.Get(keyringService, syncAccount(ledgerID))
+// recall returns the stored secret; ok is false when none is stored.
+func recall(prefix, ledgerID string) (secret string, ok bool, err error) {
+	v, err := keyring.Get(keyringService, prefix+ledgerID)
 	if errors.Is(err, keyring.ErrNotFound) {
 		return "", false, nil
 	}
@@ -39,18 +57,18 @@ func (Keyring) Recall(ledgerID string) (passphrase string, ok bool, err error) {
 	return v, true, nil
 }
 
-// Forget removes the remembered passphrase; having none is not an error.
-func (Keyring) Forget(ledgerID string) error {
-	err := keyring.Delete(keyringService, syncAccount(ledgerID))
+// forget removes the stored secret; having none is not an error.
+func forget(prefix, ledgerID string) error {
+	err := keyring.Delete(keyringService, prefix+ledgerID)
 	if err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return ErrKeyringUnavailable
 	}
 	return nil
 }
 
-// Available reports whether the OS keyring answers at all (asking for an entry that does not exist
+// available reports whether the OS keyring answers at all (asking for an entry that does not exist
 // is enough to tell).
-func (Keyring) Available() bool {
+func available() bool {
 	_, err := keyring.Get(keyringService, "probe")
 	return err == nil || errors.Is(err, keyring.ErrNotFound)
 }
