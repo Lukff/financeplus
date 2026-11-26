@@ -58,6 +58,10 @@
   config): recording a trace for every test writes thousands of small artifact files under
   `frontend/test-results/`, which made the run noticeably slower; `PW_TRACE=retain-on-failure`
   turns it back on when a failure needs debugging.
+- **Native desktop surface** *(Decided 16/11/2026)*: native OS/Wails integrations (folder/file
+  dialogs, window-close interception, single-instance, OS keyring, and real half-synced cloud
+  files) are not automated and will not be pursued as an automation task; for now they are verified
+  manually through regular navigation in the app.
 
 ### Consistency checks *(Decided 13/11/2026, T14)*
 

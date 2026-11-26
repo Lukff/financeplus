@@ -172,9 +172,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
      8 dialogs), `bookkeeping/installments.go` (1,019) and two mock files. `Register.svelte` shares
      selection, virtual paging and dialog state, and its table grid styles live in the screen, so
      splitting it needs a table component first; `ImportFlow` splits by step. One story each.
-  4. **Untested native surface (standing risk).** Folder dialogs, window-close interception,
-     single-instance, OS keyring and half-synced cloud files are not in automation; Wails stays
-     pinned at alpha. Not actionable until a Wails upgrade, which stays its own task.
 
   **Nits left (small):**
   - Ledger rename commits the DB before saving the registry; a locked ledger is migrated before
@@ -182,8 +179,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   - E2E `reports.spec.ts` "everything works from the keyboard" fails about 1 run in 10 under
     `--repeat-each=20` (the accounts popover is still open after Escape); seen on 14/11/2026 with
     and without the ledger-changed announcements, so it predates them.
-  - Stale agent folders under `.claude/worktrees/` (not known to git) pollute repo-wide searches;
-    delete them once the user confirms nothing in them is wanted.
 
   **Observations, no action planned:** `internal/db` is tested mostly through callers; card code
   spans `cards`, `bookkeeping`, `db` and `installment`; service adapters for backups, budgets and
@@ -284,3 +279,22 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   decide: currency per account or per ledger, how transfers between currencies are recorded
   (exchange rate, the double-entry trading-account pattern), how reports and net worth convert, and
   formatting (`Intl.NumberFormat` with the currency).
+- One-off forecast entries for planned non-recurring costs, such as planning a big event (asked by
+  the user on 16/11/2026). Today a user can fake this with a `ScheduleDialog` rule ending after
+  1 occurrence, which is unintuitive and mixes one-off planned expenses with recurring bills in
+  Planejar › Contas fixas. Wanted: a natural flow to create standalone `forecast` transactions
+  (single date, fixed/estimated/unknown amount, tags, account/card) that feed cash flow projection,
+  statement previews, Home upcoming bills, and import matching, without appearing as recurring
+  schedules. To decide: where creation lives (a "Previsto" toggle in `Novo lançamento`, a dedicated
+  section/tab in Planejar, or both), whether standalone forecasts can be edited/grouped (e.g. for an
+  event), and how overdue one-off forecasts behave in the register and Home.
+- AI features, off by default (drafted and set aside on 26/11/2026): an assistant that answers
+  questions about the open ledger in plain Portuguese, and later an agent that suggests tags for the
+  lines the current suggester leaves empty or low. Settled so far: the user enables it per ledger and
+  picks the provider and model (remote API with their own key, local endpoint optional), keys in the
+  OS keyring; Go computes every figure and the model only picks tools and writes the answer; writes
+  are only proposals saved after the user confirms; both are measured on a synthetic evaluation set
+  (accuracy and cost per question; tagging compared against `internal/categorize`). To decide before
+  detailing: what ledger data may leave the machine, prompt injection through imported descriptions,
+  the exception to "the core returns no user-facing text", the entry point (panel or command bar),
+  and whether actions become a milestone of their own.
