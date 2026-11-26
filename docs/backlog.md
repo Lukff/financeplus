@@ -111,11 +111,13 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 ## Ideas (not committed)
 
+Priority set by the user on 26/11/2026 (the rest stays unordered): 1. one password per ledger;
+2. one-off forecast entries; 3. the app's own title bar; 4. other currencies, starting with USD;
+5. English UI translation.
+
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
-- One-time import of history from GnuCash.
 - Envelope / zero-based budgets with rollover.
-- Multi-currency UI.
 - Investments with securities, quantities and prices.
 - Opening the source (license choice, contribution guide for importers).
 - A rule or alias action that proposes the other account for recurring transfers between the
@@ -161,8 +163,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   unencrypted sync file in a cloud folder.
 - A dark theme pass over every screen (left out of the UX4 census, see `docs/ux4-findings.md`): capture each
   screen in the dark theme and turn what breaks a Pomar rule into stories.
-- Update `README.md` to the current state of the app (asked by the user on 13/11/2026): what it does,
-  how to build and run it, the test commands, and where the docs live.
 - Study GnuCash's statement import (asked by the user on 13/11/2026): which formats it reads (OFX/QFX,
   QIF, CSV with column mapping, MT940/MT942, aqbanking sources), how it matches imported lines to
   existing transactions and accounts (Bayesian matching, duplicate detection), and list the features
