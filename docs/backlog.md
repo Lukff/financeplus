@@ -76,10 +76,12 @@ sits inside the ledger file.
 
 **As a** user, **I want** to set and manage the password where I create and configure the ledger.
 
-- [ ] Creating a ledger offers an optional password, typed twice.
-- [ ] The ledger settings set, change and remove the password and toggle "pedir senha para abrir
-  nesta máquina"; the picker shows the lock only when this machine asks.
-- [ ] All text through Paraglide; E2E on the mock build for set, change, remove and the toggle.
+- [x] Creating a ledger offers an optional password, typed twice.
+- [x] The ledger settings set, change and remove the password and toggle "pedir senha para abrir
+  nesta máquina"; the picker shows the lock only when this machine asks. Kept in the picker's row
+  menu (decided with the user on 26/11/2026). A password missing from the keyring shows a notice to
+  set it again.
+- [x] All text through Paraglide; E2E on the mock build for set, change, remove and the toggle.
 
 ### M6-S3: Sync uses the ledger password
 

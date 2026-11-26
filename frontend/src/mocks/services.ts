@@ -92,11 +92,22 @@ export const LedgerService = {
   },
   Open: async (id: string, password = "") => {
     const ledger = find(id);
-    if (ledger.locked) checkCurrent(id, password);
+    // E2E: names in globalThis.__mockKeyringCleared lost their keyring entry (never synced here).
+    const cleared = ((globalThis as { __mockKeyringCleared?: string[] }).__mockKeyringCleared ?? []).includes(
+      ledger.name,
+    );
+    const lost = ledger.hasPassword && cleared;
+    if (lost) {
+      passwords.delete(id);
+      asked.delete(id);
+      ledger.hasPassword = false;
+      withLock(ledger);
+    } else if (ledger.locked) checkCurrent(id, password);
     ledger.lastOpened = new Date().toISOString();
     current = ledger;
     await applySeed(seedServices()); // E2E only: what a test left in window.__mockSeed
-    return ok(ledger);
+    // Like Go, only the summary Open returns carries passwordLost.
+    return ok({ ...ledger, passwordLost: lost });
   },
   Current: () => ok(current),
   Close: () => {

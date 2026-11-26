@@ -1,10 +1,13 @@
 import { logFailure } from "./logFailure";
+import { errorMessage } from "$lib/errors";
 import { LedgerService, ScheduleService } from "$bindings";
 import { accountState } from "$lib/accounts.svelte";
 import { budgetAlerts } from "$lib/budgetAlerts.svelte";
 import { preferences } from "$lib/preferences.svelte";
 import { syncStatus } from "$lib/sync.svelte";
 import { tagState } from "$lib/tags.svelte";
+import { toasts } from "$lib/toasts.svelte";
+import { m } from "$lib/paraglide/messages";
 import { reportSetState } from "$lib/reportSets.svelte";
 import type { LedgerSummary } from "$bindings";
 
@@ -38,16 +41,30 @@ class LedgerState {
     syncStatus.reset();
     preferences.reset();
     this.current = await LedgerService.Open(id, password);
+    if (this.current.passwordLost)
+      toasts.push({ title: m.ledger_password_lost_notice({ name: this.current.name }), tone: "neutral", timeout: 0 });
     await preferences.load(this.current.id); // before the screens: no flash of the wrong theme or width
     void syncStatus.refresh();
     // The 12-month horizon of the scheduled transactions moves on; the call writes only if something is due.
     ScheduleService.TopUp().catch(logFailure);
   }
 
-  /** Creates a ledger and opens it, like the "create" flow of the picker. */
-  async create(name: string) {
+  /**
+   * Creates a ledger and opens it, like the "create" flow of the picker. With a password the ledger is
+   * protected before it opens; if that fails (no keyring here) it still opens, without one, and the
+   * error is shown.
+   */
+  async create(name: string, password = "") {
     const created = await LedgerService.Create(name);
-    await this.open(created.id);
+    if (password) {
+      try {
+        await LedgerService.SetPassword(created.id, password);
+      } catch (error) {
+        password = "";
+        toasts.push({ title: m.ledger_create_password_failed(), detail: errorMessage(error), tone: "error" });
+      }
+    }
+    await this.open(created.id, password);
     return created;
   }
 
@@ -57,7 +74,7 @@ class LedgerState {
     return renamed;
   }
 
-  /** Locks a ledger with an open password (an app lock: the file is not encrypted). */
+  /** Gives a ledger a password, kept in this computer's keyring (an app lock: the file is not encrypted). */
   async setPassword(id: string, password: string) {
     const updated = await LedgerService.SetPassword(id, password);
     await this.refresh();
@@ -66,6 +83,13 @@ class LedgerState {
 
   async changePassword(id: string, current: string, password: string) {
     const updated = await LedgerService.ChangePassword(id, current, password);
+    await this.refresh();
+    return updated;
+  }
+
+  /** Turns asking for the password on this computer on or off; off needs the current password. */
+  async setAskPassword(id: string, ask: boolean, current = "") {
+    const updated = await LedgerService.SetAskPassword(id, ask, current);
     await this.refresh();
     return updated;
   }

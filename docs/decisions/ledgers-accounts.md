@@ -54,10 +54,15 @@
   closed whatever the asking setting; setting a password is refused. A ledger without a password
   needs no keyring.
 - **Delete** a ledger forgets its keyring entry.
-- **Frontend:** the key icon in the picker row opens the set dialog (no password) or a manage dialog
-  with change / remove; locked ledgers show a lock icon, and opening one asks for the password in a
-  dialog (show/hide toggle, Enter submits, one generic error, field cleared and refocused). The
-  asking toggle and the "set it again" notice arrive in M6-S2.
+- **Frontend** *(M6-S2)*: everything stays in the picker. "Novo livro" has an optional "Proteger com
+  senha" checkbox that shows the two password fields; the ledger is created, protected and then
+  opened (if the keyring refuses, it opens without a password and an error toast says so). The row
+  menu's "Senha" opens the set dialog when the ledger has no password, otherwise a manage dialog with
+  change / remove and the switch "Pedir a senha para abrir neste computador": switching it on applies
+  at once, switching it off opens a dialog that asks for the current password. Ledgers asked here show
+  a lock icon, and opening one asks for the password in a dialog (show/hide toggle, Enter submits, one
+  generic error, field cleared and refocused). An open that reports `passwordLost` shows a toast that
+  stays until closed: the password is no longer kept on this computer, set it again from the menu.
 
 ### Ledger mechanics as built *(M1-S3)*
 

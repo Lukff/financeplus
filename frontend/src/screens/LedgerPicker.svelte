@@ -21,11 +21,13 @@
   import EmptyState from "$lib/components/EmptyState.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
+  import Switch from "$lib/components/Switch.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
   let createOpen = $state(false);
   let createName = $state("");
   let createError = $state("");
+  let createProtect = $state(false);
 
   let renameTarget = $state<LedgerSummary | null>(null);
   let renameOpen = $state(false);
@@ -49,6 +51,7 @@
   let setOpen = $state(false);
   let changeOpen = $state(false);
   let removeOpen = $state(false);
+  let askOffOpen = $state(false);
   let currentPassword = $state("");
   let newPassword = $state("");
   let repeatPassword = $state("");
@@ -72,12 +75,22 @@
   function startCreate() {
     createName = "";
     createError = "";
+    createProtect = false;
+    clearPasswords();
     createOpen = true;
   }
 
   async function create() {
+    if (createProtect) {
+      const problem = newPasswordProblem();
+      if (problem) {
+        passwordError = problem;
+        return false;
+      }
+    }
     try {
-      await ledgerState.create(createName);
+      await ledgerState.create(createName, createProtect ? newPassword : "");
+      clearPasswords();
     } catch (error) {
       createError = errorMessage(error);
       return false;
@@ -133,7 +146,7 @@
   function startPassword(ledger: LedgerSummary) {
     passwordTarget = ledger;
     clearPasswords();
-    if (ledger.locked) manageOpen = true;
+    if (ledger.hasPassword) manageOpen = true;
     else setOpen = true;
   }
 
@@ -141,6 +154,31 @@
     clearPasswords();
     manageOpen = false;
     changeOpen = true;
+  }
+
+  async function changeAsk(ask: boolean) {
+    if (!passwordTarget) return;
+    if (!ask) {
+      clearPasswords();
+      manageOpen = false;
+      askOffOpen = true;
+      return;
+    }
+    const name = passwordTarget.name;
+    try {
+      passwordTarget = await ledgerState.setAskPassword(passwordTarget.id, true);
+      toasts.push({ title: m.toast_ledger_password_ask_on({ name }), tone: "success" });
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+  }
+
+  function stopAsking() {
+    const name = passwordTarget?.name ?? "";
+    return runPassword(
+      (id) => ledgerState.setAskPassword(id, false, currentPassword),
+      m.toast_ledger_password_ask_off({ name }),
+    );
   }
 
   function startRemove() {
@@ -343,8 +381,9 @@
   title={m.ledger_create_title()}
   description={m.ledger_create_text()}
   confirmLabel={m.ledger_create_confirm()}
-  confirmDisabled={!createName.trim()}
+  confirmDisabled={!createName.trim() || (createProtect && (!newPassword || !repeatPassword))}
   onconfirm={create}
+  oncancel={clearPasswords}
 >
   <!-- svelte-ignore a11y_autofocus -->
   <TextField
@@ -356,6 +395,25 @@
     data-autofocus
     autocomplete="off"
   />
+  <label class="fp-check">
+    <input type="checkbox" bind:checked={createProtect} onchange={() => (passwordError = "")} />
+    {m.ledger_create_protect()}
+  </label>
+  {#if createProtect}
+    <p class="fp-hint">{m.ledger_password_lock_note()}</p>
+    <PasswordField
+      label={m.ledger_password_new()}
+      hint={m.ledger_password_hint({ min: String(MIN_PASSWORD_LENGTH) })}
+      bind:value={newPassword}
+      oninput={() => (passwordError = "")}
+    />
+    <PasswordField
+      label={m.ledger_password_repeat()}
+      error={passwordError}
+      bind:value={repeatPassword}
+      oninput={() => (passwordError = "")}
+    />
+  {/if}
 </Dialog>
 
 <Dialog
@@ -444,6 +502,13 @@
   description={m.ledger_password_manage_text()}
   hideActions
 >
+  <Switch
+    label={m.ledger_password_ask_label()}
+    description={m.ledger_password_ask_hint()}
+    checked={passwordTarget?.locked ?? false}
+    onchange={changeAsk}
+    testid="ledger-password-ask"
+  />
   <p class="fp-hint">{m.ledger_password_lock_note()}</p>
   <p class="fp-hint">{m.ledger_password_no_recovery()}</p>
   <div class="fp-dialog-actions">
@@ -479,6 +544,24 @@
     error={passwordError}
     bind:value={repeatPassword}
     oninput={() => (passwordError = "")}
+  />
+</Dialog>
+
+<Dialog
+  bind:open={askOffOpen}
+  title={m.ledger_password_ask_off_title({ name: passwordTarget?.name ?? "" })}
+  description={m.ledger_password_ask_off_text()}
+  confirmLabel={m.ledger_password_ask_off_confirm()}
+  confirmDisabled={!currentPassword}
+  onconfirm={stopAsking}
+  oncancel={clearPasswords}
+>
+  <PasswordField
+    label={m.ledger_password_current()}
+    error={passwordError}
+    bind:value={currentPassword}
+    oninput={() => (passwordError = "")}
+    data-autofocus
   />
 </Dialog>
 

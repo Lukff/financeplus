@@ -149,3 +149,79 @@ test("removing the password needs the current one and unlocks the ledger", async
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
 });
+
+test("a new ledger can be protected with a password when it is created", async ({ page }) => {
+  await openLedger(page);
+  await switchLedger(page);
+  await page.getByRole("button", { name: "Novo livro" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Como vai se chamar o novo livro?" });
+  await dialog.getByLabel("Nome do livro").fill("Viagem");
+  await dialog.getByLabel("Proteger com senha").check();
+  await expect(dialog.getByRole("button", { name: "Criar livro" })).toBeDisabled();
+  await dialog.getByLabel("Nova senha", { exact: true }).fill("1234567");
+  await dialog.getByLabel("Repita a nova senha").fill("1234567");
+  await dialog.getByRole("button", { name: "Criar livro" }).click();
+  await expect(dialog).toContainText("pelo menos 8 caracteres");
+  await dialog.getByLabel("Nova senha", { exact: true }).fill(PW);
+  await dialog.getByLabel("Repita a nova senha").fill(PW);
+  await dialog.getByRole("button", { name: "Criar livro" }).click();
+
+  // It opens at once, and from then on asks for the password.
+  await switchLedger(page, "Viagem");
+  const row = page.locator("li.fp-card").filter({ hasText: "Viagem" });
+  await expect(row.getByRole("img", { name: "Protegido por senha" })).toBeVisible();
+  await page.getByRole("button", { name: "Abrir o livro Viagem" }).click();
+  await expect(page.getByRole("dialog", { name: "Senha do livro “Viagem”" })).toBeVisible();
+});
+
+test("this computer can stop asking for the password, which needs the current one", async ({ page }) => {
+  await openLedger(page);
+  await switchLedger(page);
+  await lockPessoal(page);
+
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
+  const manage = page.getByRole("dialog", { name: "Senha do livro “Pessoal”" });
+  const ask = manage.getByRole("switch", { name: "Pedir a senha para abrir neste computador" });
+  await expect(ask).toBeChecked();
+  await ask.click();
+
+  const off = page.getByRole("dialog", { name: /Parar de pedir a senha do livro “Pessoal”/ });
+  await off.getByLabel("Senha atual").fill("senha-errada");
+  await off.getByRole("button", { name: "Parar de pedir" }).click();
+  await expect(off.getByRole("alert")).toHaveText("Senha incorreta.");
+  await off.getByLabel("Senha atual").fill(PW);
+  await off.getByRole("button", { name: "Parar de pedir" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("O livro “Pessoal” vai abrir sem pedir a senha neste computador")).toBeVisible();
+
+  // No lock here, but the ledger still has its password: the menu manages it and can ask again.
+  const row = page.locator("li.fp-card").filter({ hasText: "Pessoal" });
+  await expect(row.getByRole("img", { name: "Protegido por senha" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
+  await expect(manage.getByRole("switch", { name: "Pedir a senha para abrir neste computador" })).not.toBeChecked();
+  await manage.getByRole("switch", { name: "Pedir a senha para abrir neste computador" }).click();
+  await expect(page.getByText("O livro “Pessoal” vai pedir a senha para abrir neste computador")).toBeVisible();
+  await expect(row.getByRole("img", { name: "Protegido por senha" })).toBeVisible();
+});
+
+test("a password missing from this computer's keyring opens the ledger and says to set it again", async ({ page }) => {
+  await openLedger(page);
+  await switchLedger(page);
+  await lockPessoal(page);
+  await page.evaluate(() => {
+    (globalThis as { __mockKeyringCleared?: string[] }).__mockKeyringCleared = ["Pessoal"];
+  });
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page
+    .getByRole("dialog", { name: "Senha do livro “Pessoal”" })
+    .getByLabel("Senha", { exact: true })
+    .fill("qualquer-coisa");
+  await page
+    .getByRole("dialog", { name: "Senha do livro “Pessoal”" })
+    .getByLabel("Senha", { exact: true })
+    .press("Enter");
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+  await expect(page.getByText("não está mais guardada neste computador")).toBeVisible();
+});
