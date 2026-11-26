@@ -364,9 +364,6 @@
     justify-content: space-between;
     gap: var(--space-3);
   }
-  .note {
-    margin: 0;
-  }
   .accounts {
     position: relative;
   }
@@ -393,15 +390,17 @@
   }
   .list {
     position: absolute;
+    right: 0;
     z-index: 5;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     min-width: 260px;
+    white-space: nowrap;
     margin-top: var(--space-1);
   }
-  .list label {
-    justify-content: space-between;
+  .list label .fp-muted {
+    margin-left: auto;
   }
   .warning {
     display: flex;
