@@ -36,6 +36,94 @@ own unchecked boxes too.
 
 ---
 
+## M6: One password per ledger
+
+**Goal:** each ledger has one optional password, used both to open it and to encrypt its sync file,
+so the user has one secret to remember instead of two (the open password and the sync passphrase).
+
+**Status:** detailed 26/11/2026 from the approved design. No story started.
+
+**Builds on:** `config.Keyring` (`sync:<id>` today), the open password in `internal/ledgers`
+(Argon2id hash in `meta.open_password_hash`, `ledger_password_invalid` with a fixed pause), the sync
+send, receive, change-passphrase, add-from-folder and restore flows in `internal/sync`, and the
+password and sync dialogs in the frontend.
+
+**Dependency order:** S1 → S2 → S3 → S4; S5 after S3. Each story updates
+`docs/decisions/ledgers-accounts.md`, `docs/decisions/sync-backups.md` and the changelog for what it
+changes.
+
+### M6-S1: The password lives in the keyring
+
+**As a** user, **I want** my ledger's password kept only on my machine **so that** nothing about it
+sits inside the ledger file.
+
+- [ ] One keyring entry per ledger (`ledger:<id>`); `ledgers.json` gains "has password" and "ask on
+  this machine"; entries without them read as no password, ask off. Old `sync:<id>` entries are
+  ignored.
+- [ ] A goose migration drops `open_password_hash`; the Argon2id code and the database password
+  operations go away. Old backups that still carry the key restore fine.
+- [ ] Set, change (current one first) and remove in Go; 8 to 256 characters; turning "ask" off needs
+  the current password, turning it on does not. The current password is never refused for its length.
+- [ ] Open with "ask" on compares with the keyring entry in constant time, keeping the fixed pause on
+  a wrong one; with "ask" off it opens directly. `Manager.List` reads the marker from `ledgers.json`.
+- [ ] Keyring entry missing on a never-synced ledger: it opens, the app says the password must be set
+  again, and the marker is cleared. A keyring that fails while a password exists fails closed.
+- [ ] Go table tests for every case above.
+
+### M6-S2: Password in the ledger screens
+
+**As a** user, **I want** to set and manage the password where I create and configure the ledger.
+
+- [ ] Creating a ledger offers an optional password, typed twice.
+- [ ] The ledger settings set, change and remove the password and toggle "pedir senha para abrir
+  nesta máquina"; the picker shows the lock only when this machine asks.
+- [ ] All text through Paraglide; E2E on the mock build for set, change, remove and the toggle.
+
+### M6-S3: Sync uses the ledger password
+
+**As a** user, **I want** sync to use the same password **so that** I never type a second one.
+
+- [ ] Send and receive use the keyring entry with age and never prompt; the separate passphrase
+  prompts, the "remember" choice and `Syncer.Forget` go away.
+- [ ] Changing the password on a synced ledger ends with a send under the new one (today's change
+  flow). The other machine keeps opening with the old entry; its next sync fails to decrypt, asks for
+  the current password and replaces the entry only after it decrypts.
+- [ ] Synced ledger with the keyring entry missing: it opens with a banner, and the next sync asks
+  for the password and checks it by decrypting.
+- [ ] Adding a ledger from the folder asks the password, checks it by decrypting, stores it with
+  "ask" on. Restoring an encrypted backup asks only to decrypt and never touches the keyring.
+- [ ] `ReceiveResult.PasswordChanged` and its notice are removed.
+- [ ] Go tests on the two-machine harness for the change, the missing entry and add-from-folder.
+
+### M6-S4: Sync without a password
+
+**As a** user, **I want** to sync a ledger without a password only as a choice I made knowingly.
+
+- [ ] A ledger without a password syncs an unencrypted file; one place knows both file forms, and a
+  folder holding both is an error.
+- [ ] Turning sync on without a password warns that the data will sit unencrypted in the cloud
+  folder and offers to set a password (wording to agree with the user before building).
+- [ ] The sync panel shows "sem criptografia" while that is the case.
+- [ ] Setting or removing the password on a synced ledger rewrites the folder file in the new form in
+  the same flow; the old form moves to the backups only after the new file and the state are saved.
+- [ ] An unencrypted folder file for a ledger that has a password here always asks for confirmation
+  ("a senha deste livro foi removida em outro computador; aceitar?"); refusing changes nothing. An
+  encrypted file for a ledger without a password here asks for the password.
+- [ ] Go tests for every transition, including a swapped file and an interrupted rewrite.
+
+### M6-S5: A machine without a keyring
+
+**As a** user on a machine with no keyring (for example Linux without a Secret Service), **I want** to
+keep using a ledger with a password there.
+
+- [ ] Send, receive and add-from-folder ask for the password each time on that machine; nothing is
+  stored.
+- [ ] Opening with "ask" is not offered there, and the app explains why; setting a password is
+  refused with `keyring_unavailable`.
+- [ ] Go tests with a fake unavailable keyring; manual check on a Linux machine goes to *Open checks*.
+
+---
+
 ## Technical tasks (not tied to a milestone)
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
@@ -111,9 +199,9 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 ## Ideas (not committed)
 
-Priority set by the user on 26/11/2026 (the rest stays unordered): 1. one password per ledger;
-2. one-off forecast entries; 3. the app's own title bar; 4. other currencies, starting with USD;
-5. English UI translation.
+Priority set by the user on 26/11/2026 (the rest stays unordered; one password per ledger, the
+first, became M6): 1. one-off forecast entries; 2. the app's own title bar; 3. other currencies,
+starting with USD; 4. English UI translation.
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
@@ -144,23 +232,6 @@ Priority set by the user on 26/11/2026 (the rest stays unordered): 1. one passwo
   (traffic lights) and Linux.
 - A custom app icon: design FinancePlus's own icon (taskbar, window, installer, shortcut) in place of
   the default Wails one, in the Pomar identity, with the sizes each platform needs.
-- One password per ledger, for opening and for sync (raised by the user on 12/11/2026). Today the
-  open password (optional, Argon2id hash in `meta`) and the sync frase-senha (age/scrypt, optionally
-  remembered in the keyring) are separate. The idea:
-  - The password is set when the ledger is created (optional), and is the same for opening the ledger
-    and for encrypting the sync file.
-  - It can be remembered on the machine (keyring) so it is not asked again; a per-ledger setting says
-    whether this machine must type it to open the ledger.
-  - Changing it: the next send goes with the new password. A receive that fails to decrypt means it
-    changed on the other machine, so the app asks for it again (the current "changed on the other
-    computer" flow).
-  - Without a password the sync file is not encrypted. Going without one is an explicit choice of the
-    user, never a default. This changes the current decision (the sync file is always age-encrypted)
-    and needs a deliberate update of `technical-decisions.md`.
-  Settled with the user on 12/11/2026: no migration (there are no real ledgers in use yet); the local
-  ledger file stays unencrypted as today, and a remembered password stays in the machine's keyring.
-  Still to decide: the wording of the explicit "no password" choice and of the warning for an
-  unencrypted sync file in a cloud folder.
 - A dark theme pass over every screen (left out of the UX4 census, see `docs/ux4-findings.md`): capture each
   screen in the dark theme and turn what breaks a Pomar rule into stories.
 - Study GnuCash's statement import (asked by the user on 13/11/2026): which formats it reads (OFX/QFX,

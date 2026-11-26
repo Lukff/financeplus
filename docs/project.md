@@ -287,6 +287,7 @@ own:
 | **M3: Sync** | Sync folder config and state, manual send and receive of one encrypted file, both-changed choice, passphrase, schema check, local backups and restore, add from a sync folder, ask on close | Safely moving between two machines |
 | **M4: Cards + recurrences** | Statements by cycle, statement payment, installments, scheduled transactions, recurrence detection, matching on import | Next months' statements and bills are visible ahead of time |
 | **M5: Budgets + dashboards** | Monthly ceilings by tag (optionally narrowed by account), budget vs. realized, all charts, home dashboard | Monthly review done entirely in the app |
+| **M6: One password per ledger** | One optional password per ledger, kept only in each machine's keyring, used to open the ledger and to encrypt its sync file; syncing without a password is an explicit choice (unencrypted file) | One secret per ledger to remember |
 
 Sync (M3) can be brought forward if real use on two machines starts before M2 ends.
 
