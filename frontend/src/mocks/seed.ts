@@ -32,6 +32,9 @@ export interface SeedEntry {
   tags?: string[];
   /** YYYY-MM-DD; today by default. */
   date?: string;
+  /** A one-off forecast instead of a posted entry; amountState is fixed by default. */
+  forecast?: boolean;
+  amountState?: "fixed" | "estimated" | "unknown";
 }
 
 export interface MockSeed {
@@ -116,6 +119,7 @@ export async function applySeed(svc: Services): Promise<void> {
       fromId: kind === "income" ? 0 : real,
       toId: kind === "income" ? real : kind === "transfer" ? to : 0,
       tagIds: kind === "transfer" ? null : (e.tags ?? []).map((n) => named(svc.tags(), n, "tag")),
+      ...(e.forecast ? { forecast: true, amountState: e.amountState ?? "fixed" } : {}),
     });
   }
 }

@@ -15,6 +15,8 @@ export interface QuickEntryRequest {
    * Transferi and "Foi para" for Recebi, whichever form is shown.
    */
   accountId?: number;
+  /** Starts with "Previsto" on (Planejar › Avulsos). */
+  forecast?: boolean;
   /** Edit mode: the form starts from this transaction and saving rewrites it. */
   edit?: { transactionId: number; form: EntryForm };
 }

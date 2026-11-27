@@ -114,3 +114,57 @@ func updateOneOff(ctx context.Context, tx *sql.Tx, id int64, in EntryInput) erro
 	}
 	return replaceEntryTags(ctx, tx, in, rows, debit.ID, credit.ID)
 }
+
+// OneOffList is the one-off forecasts of the Avulsos tab with their tags and, for a tag filter,
+// the totals of what is planned and what was already posted with that tag.
+type OneOffList struct {
+	Items []db.OneOffForecast
+	Tags  map[int64][]TagInfo
+	// Planned is the net of the listed forecasts (expenses positive, incomes negative; transfers
+	// and unknown amounts count as zero); Unknown counts those without an amount.
+	Planned int64
+	Unknown int
+	// Posted and PostedCount are the posted entries with the tag (zero without a filter).
+	Posted      int64
+	PostedCount int
+}
+
+// ListOneOffs lists the one-off forecasts, all of them or those with tagID (or a descendant).
+func ListOneOffs(ctx context.Context, q db.Querier, tagID int64) (OneOffList, error) {
+	items, err := db.ListOneOffForecasts(ctx, q, tagID)
+	if err != nil {
+		return OneOffList{}, err
+	}
+	out := OneOffList{Items: items, Tags: map[int64][]TagInfo{}}
+	ids := make([]int64, len(items))
+	for i, f := range items {
+		ids[i] = f.TransactionID
+		switch {
+		case f.Unknown:
+			out.Unknown++
+		case f.Kind == string(EntryExpense):
+			out.Planned += f.Amount
+		case f.Kind == string(EntryIncome):
+			out.Planned -= f.Amount
+		}
+	}
+	txTags, err := db.ListTransactionTags(ctx, q, ids)
+	if err != nil {
+		return OneOffList{}, err
+	}
+	idx, err := LoadTagIndex(ctx, q)
+	if err != nil {
+		return OneOffList{}, err
+	}
+	for _, t := range txTags {
+		if info, ok := idx.Get(t.TagID); ok {
+			out.Tags[t.TransactionID] = append(out.Tags[t.TransactionID], info)
+		}
+	}
+	if tagID > 0 {
+		if out.Posted, out.PostedCount, err = db.PostedTagTotal(ctx, q, tagID); err != nil {
+			return OneOffList{}, err
+		}
+	}
+	return out, nil
+}

@@ -8,17 +8,24 @@
   import { tabParam } from "$lib/routes";
   import { suggestionState } from "$lib/suggestions.svelte";
   import Agendados from "./Agendados.svelte";
+  import Avulsos from "./Avulsos.svelte";
   import Budgets from "./Budgets.svelte";
   import ScheduleSuggestions from "./ScheduleSuggestions.svelte";
 
-  type Tab = "fixed" | "budget" | "suggestions";
+  type Tab = "fixed" | "oneoffs" | "budget" | "suggestions";
 
   // The tab lives in the URL (`#/planejar?aba=orcamento`) so links and toasts reach it directly;
   // the budget month and the other filters stay in the same query.
   const tab = $derived<Tab>(
     ((): Tab => {
       const aba = tabParam(router.path);
-      return aba === "orcamento" ? "budget" : aba === "sugestoes" ? "suggestions" : "fixed";
+      return aba === "orcamento"
+        ? "budget"
+        : aba === "sugestoes"
+          ? "suggestions"
+          : aba === "avulsos"
+            ? "oneoffs"
+            : "fixed";
     })(),
   );
 
@@ -32,6 +39,7 @@
 
   const tabs = $derived([
     { id: "fixed", label: m.plan_tab_fixed(), path: "/planejar" },
+    { id: "oneoffs", label: m.plan_tab_oneoffs(), path: "/planejar?aba=avulsos" },
     { id: "budget", label: m.plan_tab_budget(), path: "/planejar?aba=orcamento" },
     {
       id: "suggestions",
@@ -49,7 +57,9 @@
   <PageTabs {tabs} current={tab} label={m.plan_tabs_label()} id="plan" />
 
   <div role="tabpanel" id="plan-panel" aria-labelledby="plan-tab-{tab}">
-    {#if tab === "budget"}
+    {#if tab === "oneoffs"}
+      <Avulsos />
+    {:else if tab === "budget"}
       <Budgets />
     {:else if tab === "suggestions"}
       <ScheduleSuggestions oncount={(n) => suggestionState.set(n)} />

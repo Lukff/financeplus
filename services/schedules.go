@@ -421,3 +421,56 @@ func (s *ScheduleService) Dismissed() ([]DismissedView, error) {
 	}
 	return out, nil
 }
+
+type OneOffView struct {
+	TransactionID int64    `json:"transactionId"`
+	Date          string   `json:"date"`
+	Description   string   `json:"description"`
+	Payee         string   `json:"payee"`
+	Kind          string   `json:"kind"`
+	Account       string   `json:"account"`
+	Tags          []TagRef `json:"tags"`
+	// Amount is positive; Unknown says there is none yet.
+	Amount    int64 `json:"amount"`
+	Unknown   bool  `json:"unknown"`
+	Estimated bool  `json:"estimated"`
+	// Overdue is true when the date is before today.
+	Overdue bool `json:"overdue"`
+}
+
+type OneOffsView struct {
+	Items []OneOffView `json:"items"`
+	// Planned is the net planned amount (expenses positive, incomes negative; unknown ones count as
+	// zero and are counted in Unknown). Posted and PostedCount are the posted entries with the
+	// filtered tag (zero without a filter).
+	Planned     int64 `json:"planned"`
+	Unknown     int   `json:"unknown"`
+	Posted      int64 `json:"posted"`
+	PostedCount int   `json:"postedCount"`
+}
+
+// OneOffs lists the one-off forecasts (no schedule, no installment plan), oldest first; tagID > 0
+// keeps those with the tag or a descendant and adds what was already posted with it.
+func (s *ScheduleService) OneOffs(tagID int64) (OneOffsView, error) {
+	conn, err := s.session.DB()
+	if err != nil {
+		return OneOffsView{}, err
+	}
+	l, err := bookkeeping.ListOneOffs(context.Background(), conn, tagID)
+	if err != nil {
+		return OneOffsView{}, err
+	}
+	today := s.today()
+	out := OneOffsView{
+		Items:   make([]OneOffView, len(l.Items)),
+		Planned: l.Planned, Unknown: l.Unknown, Posted: l.Posted, PostedCount: l.PostedCount,
+	}
+	for i, f := range l.Items {
+		out.Items[i] = OneOffView{
+			TransactionID: f.TransactionID, Date: f.Date, Description: f.Description, Payee: f.PayeeName,
+			Kind: f.Kind, Account: f.AccountName, Tags: tagRefs(l.Tags[f.TransactionID]),
+			Amount: f.Amount, Unknown: f.Unknown, Estimated: f.Estimated, Overdue: f.Date < today,
+		}
+	}
+	return out, nil
+}

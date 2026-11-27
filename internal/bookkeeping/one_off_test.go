@@ -278,3 +278,76 @@ func TestOneOffForecastsAreUpcomingButNotDueBills(t *testing.T) {
 		t.Fatalf("home upcoming: %+v", home)
 	}
 }
+
+func TestOneOffsListsOnlyOneOffsWithTheTagTotals(t *testing.T) {
+	f := newSchedFixture(t)
+	ctx := context.Background()
+	savings, err := bookkeeping.CreateAccount(ctx, f.conn, bookkeeping.NewAccount{Name: "Poupança", Kind: bookkeeping.KindSavings, GroupName: "Bancos"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	party, err := bookkeeping.CreateTag(ctx, f.conn, bookkeeping.NewTag{Name: "festa"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	food, err := bookkeeping.CreateTag(ctx, f.conn, bookkeeping.NewTag{Name: "comida", ParentID: party})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := bookkeeping.CreateTag(ctx, f.conn, bookkeeping.NewTag{Name: "viagem"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.create(f.rent("2026-11-01", businessday.None)) // schedule forecasts never show here
+
+	decor := f.oneOff(bookkeeping.EntryInput{Kind: bookkeeping.EntryExpense, Amount: 60000, FromID: f.bank,
+		Date: "2026-11-20", Description: "Decoração", TagIDs: []int64{party}})
+	buffet := f.oneOff(bookkeeping.EntryInput{Kind: bookkeeping.EntryExpense, Amount: 250000, FromID: f.bank,
+		Date: "2026-12-05", Description: "Buffet", TagIDs: []int64{food}, AmountState: bookkeeping.AmountEstimated})
+	sound := f.oneOff(bookkeeping.EntryInput{Kind: bookkeeping.EntryExpense, FromID: f.bank,
+		Date: "2026-12-13", Description: "Som", TagIDs: []int64{party}, AmountState: bookkeeping.AmountUnknown})
+	gift := f.oneOff(bookkeeping.EntryInput{Kind: bookkeeping.EntryIncome, Amount: 10000, ToID: f.bank,
+		Date: "2026-12-14", Description: "Vaquinha", TagIDs: []int64{party}})
+	f.oneOff(bookkeeping.EntryInput{Kind: bookkeeping.EntryExpense, Amount: 99900, FromID: f.bank,
+		Date: "2026-12-01", Description: "Passagem", TagIDs: []int64{other}})
+	f.oneOff(bookkeeping.EntryInput{Kind: bookkeeping.EntryTransfer, Amount: 120000, FromID: f.bank, ToID: savings,
+		Date: "2026-12-02", Description: "Guardar"})
+	if _, err := bookkeeping.PostEntry(ctx, f.conn, bookkeeping.EntryInput{Kind: bookkeeping.EntryExpense, Amount: 80000,
+		FromID: f.bank, Date: "2026-11-10", Description: "Convites", TagIDs: []int64{food}}); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := bookkeeping.ListOneOffs(ctx, f.conn, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Items) != 6 || all.Posted != 0 || all.PostedCount != 0 {
+		t.Fatalf("all one-offs, no posted totals without a tag: %+v", all)
+	}
+	for _, it := range all.Items {
+		if it.Kind == "transfer" && it.AccountName != "Banco" {
+			t.Fatalf("a transfer shows the account it leaves: %+v", it)
+		}
+	}
+
+	l, err := bookkeeping.ListOneOffs(ctx, f.conn, party)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, it := range l.Items {
+		ids = append(ids, it.TransactionID)
+	}
+	if len(ids) != 4 || ids[0] != decor || ids[1] != buffet || ids[2] != sound || ids[3] != gift {
+		t.Fatalf("the tag and its descendants, oldest first: %v", ids)
+	}
+	if l.Planned != 60000+250000-10000 || l.Unknown != 1 {
+		t.Fatalf("planned %d unknown %d", l.Planned, l.Unknown)
+	}
+	if l.Posted != 80000 || l.PostedCount != 1 {
+		t.Fatalf("posted %d (%d)", l.Posted, l.PostedCount)
+	}
+	if tags := l.Tags[buffet]; len(tags) != 1 || tags[0].ID != food || l.Items[0].AccountName != "Banco" {
+		t.Fatalf("tags %+v item %+v", tags, l.Items[0])
+	}
+}

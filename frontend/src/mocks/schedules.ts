@@ -37,6 +37,9 @@ export interface ScheduleDeps {
   entryTagIds: (kind: string, ids: number[]) => number[];
   resolvePayee: (input: { payeeId?: number | null; payeeName?: string }) => number | undefined;
   payeeName: (id: number) => string;
+  /** The tag as the services return it, and the tag with its descendants. */
+  tagRef: (id: number) => { id: number; rootId: number; name: string; path: string; colorSlot: number };
+  tagSubtree: (id: number) => number[];
   fail: (code: string, params?: Record<string, unknown>) => never;
   ok: <T>(value: T) => Promise<T>;
 }
@@ -177,11 +180,20 @@ export function createScheduleBackend(d: ScheduleDeps) {
   }
 
   function forecastOf(txId: number): MockTx {
-    const t = d.forecasts().find((x) => x.id === txId && x.scheduleId);
+    // A schedule's occurrence or a one-off forecast; installments have their own actions.
+    const t = d.forecasts().find((x) => x.id === txId && (x.scheduleId || !x.planId));
     return t ?? fail("forecast_not_found", { transaction_id: txId });
   }
 
   const absAmount = (t: MockTx) => Math.max(...t.splits.map((sp) => Math.abs(sp.raw)));
+
+  const typeOf = (accountId: number) => d.accounts().find((a) => a.id === accountId)?.type ?? "";
+
+  /** A transaction's kind from its accounts, as the core reads a one-off's. */
+  function kindOf(t: MockTx): string {
+    const types = t.splits.map((sp) => typeOf(sp.accountId));
+    return types.includes("expense") ? "expense" : types.includes("income") ? "income" : "transfer";
+  }
 
   function estimate(id: number): number {
     const done = d
@@ -344,6 +356,55 @@ export function createScheduleBackend(d: ScheduleDeps) {
       );
     },
 
+    OneOffs: (tagId: number) => {
+      list(); // fails when no ledger is open
+      const today = d.today();
+      const wanted = tagId > 0 ? new Set(d.tagSubtree(tagId)) : null;
+      const tagged = (t: MockTx) => !wanted || t.splits.some((sp) => sp.tagIds.some((id) => wanted.has(id)));
+      const items = d
+        .forecasts()
+        .filter((t) => !t.scheduleId && !t.planId && tagged(t))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+        .map((t) => {
+          const kind = kindOf(t);
+          const real = t.splits.filter((sp) => ["asset", "liability"].includes(typeOf(sp.accountId)));
+          const account = d.accounts().find((a) => a.id === real[real.length - 1]?.accountId)?.name ?? "";
+          const tagIds = [...new Set(t.splits.flatMap((sp) => sp.tagIds))];
+          return {
+            transactionId: t.id,
+            date: t.date,
+            description: t.description,
+            payee: t.payeeId ? d.payeeName(t.payeeId) : "",
+            kind,
+            account,
+            tags: tagIds.map((id) => d.tagRef(id)),
+            amount: t.unknownAmount ? 0 : absAmount(t),
+            unknown: !!t.unknownAmount,
+            estimated: !!t.estimated,
+            overdue: t.date < today,
+          };
+        });
+      let planned = 0;
+      for (const i of items) {
+        if (i.unknown) continue;
+        if (i.kind === "expense") planned += i.amount;
+        if (i.kind === "income") planned -= i.amount;
+      }
+      let posted = 0;
+      let postedCount = 0;
+      if (wanted) {
+        for (const t of d.posted()) {
+          const own = t.splits.filter(
+            (sp) => ["income", "expense"].includes(typeOf(sp.accountId)) && sp.tagIds.some((id) => wanted.has(id)),
+          );
+          if (own.length === 0) continue;
+          postedCount++;
+          posted += own.reduce((sum, sp) => sum + sp.raw, 0);
+        }
+      }
+      return ok({ items, planned, unknown: items.filter((i) => i.unknown).length, posted, postedCount });
+    },
+
     Realize: (input: { transactionId: number; date: string; amount: number }) => {
       if (!(input.amount > 0) || input.amount > MAX_AMOUNT) fail("amount_not_positive", { amount: input.amount });
       if (!isDate(input.date)) fail("invalid_date", { date: input.date });
@@ -446,7 +507,7 @@ export function createScheduleBackend(d: ScheduleDeps) {
       if (input.amount !== null && !(input.amount > 0)) fail("amount_not_positive", { amount: input.amount });
       if (input.date && !isDate(input.date)) fail("invalid_date", { date: input.date });
       const t = forecastOf(input.transactionId);
-      const s = find(t.scheduleId!);
+      const kind = t.scheduleId ? find(t.scheduleId).kind : kindOf(t);
       if (input.date) t.date = input.date;
       if (input.amount !== null) {
         t.splits[0].raw = input.amount;
@@ -455,8 +516,8 @@ export function createScheduleBackend(d: ScheduleDeps) {
         t.estimated = false;
       }
       if (input.tagIds !== null) {
-        const ids = d.entryTagIds(s.kind, input.tagIds);
-        const i = s.kind === "expense" ? 0 : s.kind === "income" ? 1 : -1;
+        const ids = d.entryTagIds(kind, input.tagIds);
+        const i = kind === "expense" ? 0 : kind === "income" ? 1 : -1;
         if (i >= 0) t.splits[i].tagIds = ids;
       }
       return ok(undefined);

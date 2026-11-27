@@ -192,6 +192,7 @@
           if (request.fromId) fromId = request.fromId;
           if (request.toId) toId = request.toId;
           if (request.edit) loadEdit(request.edit.form);
+          else if (request.forecast) forecast = true;
         };
         accountState.refresh().then(start, start);
         amount = null;

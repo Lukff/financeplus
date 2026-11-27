@@ -89,7 +89,7 @@
   amount counts as the average of the last 3 realized occurrences in lists
   (`ScheduleEstimate`).
 
-### One-off forecasts as built *(M7-S1)*
+### One-off forecasts as built *(M7-S1 to M7-S3)*
 
 - A **one-off forecast** is a forecast transaction with neither `schedule_id` nor
   `installment_plan_id`: something planned to happen once. No schema change. It is written from the
@@ -102,10 +102,19 @@
 - **Edit** through `UpdateTransaction` keeps it a forecast (the amount kind can change); with
   `Forecast` off the edit posts it. A posted entry never becomes a forecast (`invalid_status`), and a
   schedule's occurrence is refused there (`transaction_not_simple`).
-- **Lists:** `ListScheduleForecasts` (Home upcoming) and the import candidates include them; the
-  Contas fixas due list (`DueForecasts`) leaves them out, with the same date window and tolerance; cash flow and statement
-  previews already read any forecast. Promotion and its undo restore one as it was. An unknown one
-  counts as zero (it shows as pending without an amount).
+- **Lists:** `ListScheduleForecasts` (Home upcoming) and the import candidates (same date window
+  and tolerance) include them; the Contas fixas due list (`DueForecasts`) leaves them out. Cash flow
+  and statement previews already read any forecast. Promotion and its undo restore one as it was. An
+  unknown one counts as zero (it shows as pending without an amount).
+- **Created** from `Novo lançamento` with the "Previsto" switch (new entries only; installments are
+  hidden while it is on). The switch, "O valor é", "Data prevista" ("Em 1 semana" by default) and
+  "Salvar previsto" are in the `QuickEntry` README of the Pomar.
+- **Planejar › Avulsos** (`ScheduleService.OneOffs(tagId)`) lists every one-off, oldest first, with
+  the overdue ones in their own group, its tags and its real account (the one paid from, or into for
+  an income). A tag filter (the tag and its descendants) adds "Total previsto" (expenses minus
+  incomes; transfers and unknown amounts count as zero, the unknown ones counted apart) and "Já
+  confirmado com a tag" (the posted Income/Expenses splits with the tag). Row actions are
+  `ForecastActions` with `oneOff`: no "Pular esta", and "Excluir esta" reads "Descartar".
 
 ### Forecast entries *(Proposed)*
 

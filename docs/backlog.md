@@ -117,7 +117,7 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 as a forecast entry of its own, seen in every forward-looking view and kept apart from recurring
 bills.
 
-**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 and S2 done 27/11/2026.
+**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 to S3 done 27/11/2026.
 
 **Decided with the user (27/11/2026):**
 - A one-off forecast is a transaction with `status = 'forecast'`, no `schedule_id` and no
@@ -186,12 +186,13 @@ record everything.
 **As a** user, **I want** one place to review my one-off forecasts **so that** I see an event's
 costs and what is still open.
 
-- [ ] The tab, list, overdue group, row actions (shared with Contas fixas) and empty state as in
-  the approved study; "Novo previsto" opens `Novo lançamento` with "Previsto" on.
-- [ ] Tag filter with "Total previsto" and "Já confirmado com a tag"; unknown amounts count as zero
-  and are counted apart.
-- [ ] Never lists schedule or installment forecasts; E2E for the filter, totals, confirm and
-  discard.
+- [x] The tab, list, overdue group, row actions (shared with Contas fixas: `ForecastActions` with
+  `oneOff`, which offers "Descartar" and no "Pular esta") and empty state as in the approved study;
+  "Novo previsto" opens `Novo lançamento` with "Previsto" on.
+- [x] Tag filter (the tag and its descendants) with "Total previsto" and "Já confirmado com a tag",
+  shown only while a tag is picked; unknown amounts count as zero and are counted apart.
+- [x] Never lists schedule or installment forecasts (Go test); E2E for the filter, totals, confirm
+  and discard (`e2e/oneoffs.spec.ts`).
 
 ### M7-S4: Overdue one-offs in Home and the register
 

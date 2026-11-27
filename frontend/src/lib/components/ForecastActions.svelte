@@ -28,9 +28,11 @@
     /** In a table row: a pencil and "⋯" shown on hover and focus. The row itself offers "Realizar" and
      * "Definir valor" by calling `openRealize` and `openChange` on this component. */
     compact?: boolean;
+    /** A one-off forecast: nothing to skip, and removing it is "Descartar" (a plain delete). */
+    oneOff?: boolean;
   }
 
-  let { transactionId, name, date, amount, estimate = 0, onchanged, compact = false }: Props = $props();
+  let { transactionId, name, date, amount, estimate = 0, onchanged, compact = false, oneOff = false }: Props = $props();
 
   let realizeOpen = $state(false);
   let changeOpen = $state(false);
@@ -103,11 +105,20 @@
       : unknown
         ? [{ label: m.sched_realize(), icon: CalendarCheck, onselect: openRealize }]
         : [{ label: m.sched_change_one(), icon: Pencil, onselect: openChange }]),
-    { label: m.sched_skip(), icon: SkipForward, onselect: () => (skipOpen = true) },
-    { label: m.sched_delete_one(), icon: Trash2, tone: "negative", onselect: () => (deleteOpen = true) },
+    ...(oneOff ? [] : [{ label: m.sched_skip(), icon: SkipForward, onselect: () => (skipOpen = true) }]),
+    {
+      label: oneOff ? m.oneoff_discard() : m.sched_delete_one(),
+      icon: Trash2,
+      tone: "negative",
+      onselect: () => (deleteOpen = true),
+    },
   ]);
   const skip = () => run(() => ScheduleService.Skip(transactionId), m.sched_toast_skipped());
-  const remove = () => run(() => ScheduleService.DeleteOccurrence(transactionId), m.sched_toast_deleted_one());
+  const remove = () =>
+    run(
+      () => ScheduleService.DeleteOccurrence(transactionId),
+      oneOff ? m.oneoff_toast_discarded() : m.sched_toast_deleted_one(),
+    );
 </script>
 
 <RowActions label={m.row_menu_aria({ name })} {items} reveal={compact}>
@@ -169,9 +180,9 @@
 <Dialog
   bind:open={deleteOpen}
   tone="danger"
-  title={m.sched_delete_one_title()}
-  description={m.sched_delete_one_text()}
-  confirmLabel={m.sched_delete_one_confirm()}
+  title={oneOff ? m.oneoff_discard_title({ name }) : m.sched_delete_one_title()}
+  description={oneOff ? m.oneoff_discard_text() : m.sched_delete_one_text()}
+  confirmLabel={oneOff ? m.oneoff_discard() : m.sched_delete_one_confirm()}
   onconfirm={remove}
 >
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}

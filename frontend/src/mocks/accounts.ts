@@ -630,6 +630,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
     entryTagIds: (kind, ids) => entryTagIds(kind, ids),
     resolvePayee: (input) => payees.resolve(input as never),
     payeeName: (id) => payees.ref(id)?.name ?? "",
+    tagRef: (id) => tags.ref(id),
+    tagSubtree: (id) => tags.descendants(id),
     fail,
     ok,
   });
