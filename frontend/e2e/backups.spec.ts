@@ -7,13 +7,24 @@ async function openBackups(page: import("@playwright/test").Page) {
   await expect(page.getByRole("heading", { name: "Cópias de segurança deste livro" })).toBeVisible();
 }
 
-const item = (page: import("@playwright/test").Page, text: string | RegExp) =>
-  page.getByTestId("backup-item").filter({ hasText: text });
+// The card shows the newest copy; "Ver todas" opens every copy in a dialog.
+async function openAll(page: import("@playwright/test").Page) {
+  await page
+    .getByTestId("backups")
+    .getByRole("button", { name: /Ver todas/ })
+    .click();
+  await expect(page.getByTestId("backups-all")).toBeVisible();
+}
+const items = (page: import("@playwright/test").Page) => page.getByTestId("backups-all").getByTestId("backup-item");
+const item = (page: import("@playwright/test").Page, text: string | RegExp) => items(page).filter({ hasText: text });
 
 test("the backups are listed newest first with their labels, size and details", async ({ page }) => {
   await openBackups(page);
-  const items = page.getByTestId("backup-item");
-  await expect(items.first()).toContainText("Antes de receber da pasta");
+  const card = page.getByTestId("backups").getByTestId("backup-item");
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Antes de receber da pasta");
+  await openAll(page);
+  await expect(items(page).first()).toContainText("Antes de receber da pasta");
   for (const label of [
     "Antes de desfazer uma importação",
     "Antes de receber da pasta",
@@ -22,10 +33,10 @@ test("the backups are listed newest first with their labels, size and details", 
     "Antes de restaurar",
     "Antes de atualizar o livro",
   ]) {
-    await expect(items.filter({ hasText: label }).first()).toBeVisible();
+    await expect(item(page, label).first()).toBeVisible();
   }
-  await expect(items.first()).toContainText("180 KB");
-  await expect(items.first()).toContainText("42 movimentações, a última em 20/10/2026");
+  await expect(items(page).first()).toContainText("180 KB");
+  await expect(items(page).first()).toContainText("42 movimentações, a última em 20/10/2026");
   await expect(item(page, "Versão da pasta deixada de lado")).toContainText("Cópia protegida por senha");
   // An unreadable backup is shown as such and cannot be restored.
   const unreadable = item(page, "Antes de restaurar");
@@ -37,6 +48,7 @@ test("restoring asks for confirmation naming the date, keeps the current state a
   page,
 }) => {
   await openBackups(page);
+  await openAll(page);
   await item(page, "Antes de desfazer uma importação").getByRole("button", { name: "Restaurar" }).click();
   const dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
   await expect(dialog).toContainText("O livro voltará a ser como estava em");
@@ -52,11 +64,12 @@ test("restoring asks for confirmation naming the date, keeps the current state a
     "Pessoal (cópia de 2026-10-20)",
   );
   // The state that was replaced is now listed.
-  await expect(page.getByTestId("backup-item").first()).toContainText("Antes de restaurar");
+  await expect(page.getByTestId("backups").getByTestId("backup-item")).toContainText("Antes de restaurar");
 });
 
 test("cancelling the confirmation restores nothing", async ({ page }) => {
   await openBackups(page);
+  await openAll(page);
   await item(page, "Antes de receber da pasta").first().getByRole("button", { name: "Restaurar" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText("Pessoal");
@@ -65,7 +78,8 @@ test("cancelling the confirmation restores nothing", async ({ page }) => {
 
 test("another livro's backup and a newer one are refused with the reason", async ({ page }) => {
   await openBackups(page);
-  const others = page.getByTestId("backup-item").filter({ hasText: "Antes de receber da pasta" });
+  await openAll(page);
+  const others = item(page, "Antes de receber da pasta");
   // The sample list has two more before-pull backups: one of another livro, one from a newer app.
   await others.nth(1).getByRole("button", { name: "Restaurar" }).click();
   let dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
@@ -73,6 +87,7 @@ test("another livro's backup and a newer one are refused with the reason", async
   await expect(dialog.getByRole("alert")).toContainText("Esta cópia é de outro livro e não pode ser restaurada aqui.");
   await dialog.getByRole("button", { name: "Cancelar" }).click();
 
+  await openAll(page);
   await others.nth(2).getByRole("button", { name: "Restaurar" }).click();
   dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
   await dialog.getByRole("button", { name: "Restaurar" }).click();
@@ -81,6 +96,7 @@ test("another livro's backup and a newer one are refused with the reason", async
 
 test("a backup of the folder's version needs its senha", async ({ page }) => {
   await openBackups(page);
+  await openAll(page);
   await item(page, "Versão da pasta deixada de lado").getByRole("button", { name: "Restaurar" }).click();
   const dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
   await expect(dialog.getByRole("button", { name: "Restaurar" })).toBeDisabled();

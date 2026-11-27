@@ -2329,5 +2329,6 @@
   "settings_shortcuts_summary": "{count} atalhos",
   "settings_shortcuts_open": "Ver e alterar atalhos",
   "settings_shortcuts_changed_one": "1 alterado",
-  "settings_shortcuts_changed_other": "{count} alterados"
+  "settings_shortcuts_changed_other": "{count} alterados",
+  "backup_all_link": "Ver todas ({count})"
 }

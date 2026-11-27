@@ -13,12 +13,15 @@
   import Dialog from "$lib/components/Dialog.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
   import Badge from "$lib/components/Badge.svelte";
+  import TextLink from "$lib/components/TextLink.svelte";
 
   let backups = $state<BackupView[] | null>(null);
   let target = $state<BackupView | null>(null);
   let open = $state(false);
   let passphrase = $state("");
   let error = $state("");
+  // The card shows the newest copy; every copy (the list grows with each sync and import undo) opens in a dialog.
+  let allOpen = $state(false);
 
   const kindLabels: Record<string, () => string> = {
     "before-undo": () => m.backup_kind_before_undo(),
@@ -45,6 +48,7 @@
 
   function ask(backup: BackupView) {
     target = backup;
+    allOpen = false; // the restore question replaces the list
     passphrase = "";
     error = "";
     open = true;
@@ -68,6 +72,32 @@
   }
 </script>
 
+{#snippet row(backup: BackupView)}
+  <li class="item" data-testid="backup-item">
+    <div class="info">
+      <strong>{kindLabel(backup.kind)}</strong>
+      <span class="hint">{formatTimestampDateTime(backup.at)} · {formatBytes(backup.size)}</span>
+      {#if !backup.readable}
+        <Badge tone="negative">{m.backup_unreadable()}</Badge>
+      {:else if backup.encrypted}
+        <span class="hint">{m.backup_encrypted()}</span>
+      {:else if backup.transactions > 0}
+        <span class="hint"
+          >{m.backup_details({
+            count: String(backup.transactions),
+            date: formatDate(backup.latestTransaction),
+          })}</span
+        >
+      {:else}
+        <span class="hint">{m.backup_details_none()}</span>
+      {/if}
+    </div>
+    {#if backup.readable}
+      <Button variant="secondary" size="sm" onclick={() => ask(backup)}>{m.backup_restore()}</Button>
+    {/if}
+  </li>
+{/snippet}
+
 <div class="fp-card fp-stack" data-testid="backups">
   <div class="head">
     <h2 class="text-title-3">{m.backup_title()}</h2>
@@ -80,34 +110,21 @@
     <div data-testid="backups-empty"><EmptyState compact tone="neutral" icon={Archive} title={m.backup_empty()} /></div>
   {:else}
     <ul class="list">
-      {#each backups as backup (backup.name)}
-        <li class="item" data-testid="backup-item">
-          <div class="info">
-            <strong>{kindLabel(backup.kind)}</strong>
-            <span class="hint">{formatTimestampDateTime(backup.at)} · {formatBytes(backup.size)}</span>
-            {#if !backup.readable}
-              <Badge tone="negative">{m.backup_unreadable()}</Badge>
-            {:else if backup.encrypted}
-              <span class="hint">{m.backup_encrypted()}</span>
-            {:else if backup.transactions > 0}
-              <span class="hint"
-                >{m.backup_details({
-                  count: String(backup.transactions),
-                  date: formatDate(backup.latestTransaction),
-                })}</span
-              >
-            {:else}
-              <span class="hint">{m.backup_details_none()}</span>
-            {/if}
-          </div>
-          {#if backup.readable}
-            <Button variant="secondary" size="sm" onclick={() => ask(backup)}>{m.backup_restore()}</Button>
-          {/if}
-        </li>
-      {/each}
+      {@render row(backups[0])}
     </ul>
+    {#if backups.length > 1}
+      <div><TextLink onclick={() => (allOpen = true)}>{m.backup_all_link({ count: backups.length })}</TextLink></div>
+    {/if}
   {/if}
 </div>
+
+<Dialog bind:open={allOpen} wide hideActions title={m.backup_title()}>
+  <ul class="list" data-testid="backups-all">
+    {#each backups ?? [] as backup (backup.name)}
+      {@render row(backup)}
+    {/each}
+  </ul>
+</Dialog>
 
 <Dialog
   bind:open

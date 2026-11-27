@@ -2329,5 +2329,6 @@
   "settings_shortcuts_summary": "{count} shortcuts",
   "settings_shortcuts_open": "See and change shortcuts",
   "settings_shortcuts_changed_one": "1 changed",
-  "settings_shortcuts_changed_other": "{count} changed"
+  "settings_shortcuts_changed_other": "{count} changed",
+  "backup_all_link": "See all ({count})"
 }
