@@ -35,7 +35,82 @@ own unchecked boxes too.
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
+- [ ] **M8-S1:** resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows).
 - [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time; protecting a ledger is not offered.
+
+---
+
+## M8: The app's own title bar
+
+**Goal:** replace the native Windows title bar with one drawn by the app, in the Pomar look and
+following the theme, without losing anything the native bar gives (drag, double-click to maximize,
+Windows 11 Snap Layouts, resize edges, the system menu, a screen reader name for each control).
+
+**Status:** drafted 27/11/2026 from the Ideas list (priority 1 set by the user on 26/11/2026); the
+open decisions below are settled with the user, and the visual study approved, before S2 starts.
+
+**What the pinned Wails (`v3.0.0-alpha2.117`) gives, checked in its source on 27/11/2026:**
+- `Frameless: true` keeps the Windows shadow and rounded corners
+  (`Windows.DisableFramelessWindowDecorations` stays false) and the resize edges.
+- The runtime's CSS property `--wails-non-client-region: caption | minimize | maximize | close`
+  marks drag and button areas. With `Windows.NonClientRegionSupport` and
+  `Windows.WebView2CompositionHosting`, WebView2 answers them as real `HTCAPTION` / `HTMAXBUTTON`
+  areas, so the Snap Layouts flyout opens over the custom maximize button.
+- macOS: `Mac.TitleBar` (`MacTitleBarHidden*`) hides the title bar and keeps the traffic lights.
+- Linux: frameless GTK windows lose the window manager's decorations; resize and drag rely on the
+  runtime. Not checked yet.
+
+**Open decisions (to settle with the user before S2):**
+1. **What the bar holds** besides the window controls. Proposal: app mark and the open ledger's
+   name on the left (the window title stays "FinancePlus · <ledger>" for the taskbar and Alt+Tab);
+   the command bar trigger (UX5) in the middle; nothing else. Sync state and the ledger menu stay in
+   the sidebar.
+2. **Height and look:** a new Pomar component `TitleBar` (proposal: 36 px, `bg` surface, a bottom
+   hairline, Windows-style glyphs (not Lucide) for the controls, close button red on hover as in
+   Windows). Pomar change agreed with screenshots first, published once after approval.
+3. **macOS:** hidden title bar with the native traffic lights and the same bar beside them, no
+   custom controls (proposal), or keep the native bar.
+4. **Linux:** keep the native bar (proposal, since GTK frameless loses window manager behavior) or
+   draw ours after S1 checks it.
+
+**Stories:**
+
+- [x] **M8-S1: Frameless window spike (Windows).** *Done 27/11/2026: works; results in
+  `docs/decisions/frontend.md` (Window and title bar). Edge resize, the close prompt with unsent
+  changes and Linux are in Open checks / S4.* Turn on `Frameless`, `NonClientRegionSupport`
+  and `WebView2CompositionHosting` behind the current UI with a throwaway 36 px bar, and check in
+  the real window: drag; double-click maximizes and restores; Snap Layouts over maximize; Win+arrow
+  snapping; resize on all edges and corners; Alt+Space system menu; shadow and rounded corners;
+  maximized window not clipped at the top; min size 960 × 600 kept; the close request still goes
+  through the frontend (unsent changes prompt, `closeRetryWindow`); single instance still focuses
+  the window; dialogs and the top layer (`fp-menu`, popovers) are not covered by the bar. Records
+  in `docs/decisions/` what works, what does not and the options chosen. Builds a Linux binary and
+  notes what frameless does there (feeds decision 4).
+  *Done when:* the check list is filled in the decisions file; no product code kept if the spike
+  fails (the milestone is then re-planned with the user).
+
+- [ ] **M8-S2: `TitleBar` component in the Pomar.** The visual study for decisions 1 and 2
+  (screenshots in both themes), then the component in `frontend/src/lib/components/` with the
+  design system README, tokens only, shown in `DevComponents`, a Vitest browser test (control
+  labels, maximize/restore label swap, focus order). Window actions come in as callback props; the
+  component has no Wails import.
+  *Done when:* approved by the user; `design-guard` passes without raising its baseline.
+
+- [ ] **M8-S3: The bar in the app (Windows).** The window goes frameless with the S1 options; the
+  shell mounts `TitleBar` on every screen, including the ledger picker, the lock screen and the
+  first run; the ledger name follows the open ledger; maximize/restore follows window events;
+  i18n messages in PT-BR and English; the mock build draws the bar so E2E covers it (controls
+  present and named). Docs: `technical-decisions.md` (window section) and changelog row.
+  *Done when:* the S1 check list passes again in the real window, in both themes, and `task verify`
+  is green.
+
+- [ ] **M8-S4: macOS and Linux per decisions 3 and 4.** Applies the chosen behavior per platform
+  (build-time or runtime switch in `main.go`, the bar hiding its own controls where the OS draws
+  them). Linux checked by the user on a real machine; macOS goes to *Open checks* if no machine is
+  available.
+
+**Out of scope:** a menu bar (File, Edit…), tabs in the title bar, a custom app icon (separate
+idea), the dark theme pass.
 
 ---
 
@@ -115,8 +190,8 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 ## Ideas (not committed)
 
 Priority set by the user on 26/11/2026 (the rest stays unordered; one password per ledger became M6,
-one-off forecast entries became M7, and English UI translation shipped on 27/11/2026): 1. the
-app's own title bar; 2. other currencies, starting with USD.
+one-off forecast entries became M7, English UI translation shipped on 27/11/2026, and the app's
+own title bar became M8): 1. other currencies, starting with USD.
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
@@ -141,10 +216,6 @@ app's own title bar; 2. other currencies, starting with USD.
   identifier remembered for the new account; where the new account lands in the tree; and how the
   review keeps its state while the dialog is open (follow-up of M2-S4 and M2-S10).
 
-- The app's own title bar: a frameless window with a title bar drawn by the app (ledger name, drag
-  area, minimize/maximize/close), in the Pomar look and following the theme, instead of the native
-  Windows one. To decide: what it holds besides the window controls, and how it behaves on macOS
-  (traffic lights) and Linux.
 - A custom app icon: design FinancePlus's own icon (taskbar, window, installer, shortcut) in place of
   the default Wails one, in the Pomar identity, with the sizes each platform needs.
 - A dark theme pass over every screen (left out of the UX4 census, see `docs/ux4-findings.md`): capture each

@@ -291,6 +291,7 @@ own:
 | **M5: Budgets + dashboards** | Monthly ceilings by tag (optionally narrowed by account), budget vs. realized, all charts, home dashboard | Monthly review done entirely in the app |
 | **M6: One password per ledger** | One optional password per ledger, kept only in each machine's keyring, used to open the ledger and to encrypt its sync file; syncing without a password is an explicit choice (unencrypted file) | One secret per ledger to remember |
 | **M7: One-off forecasts** | Forecast entries that happen once, created from Novo lançamento or Planejar › Avulsos, with fixed, estimated or unknown amount, grouped by tag, counted in every projection and kept apart from recurring bills; archived tags | An event's costs planned, followed and confirmed in the app |
+| **M8: The app's own title bar** | A frameless window with a title bar drawn by the app in the Pomar look (ledger name, drag area, window controls with Snap Layouts), Windows first; macOS and Linux per platform | The window looks like FinancePlus, not like a native frame around it |
 
 Sync (M3) can be brought forward if real use on two machines starts before M2 ends.
 

@@ -208,3 +208,26 @@
   with `prettier-plugin-svelte`, `printWidth: 120`, `endOfLine: "auto"`) are devDependencies in
   `frontend/package.json` (`pnpm --dir frontend run lint` and `format:check`, part of `task lint`).
 - **Go module name** is `financeplus` (private for now; rename if the repository is published).
+
+## Window and title bar
+
+- **Frameless window with the app's own title bar (Windows)** *(Spike 27/11/2026, M8-S1; adopted in
+  M8-S3)*. Checked on Wails `v3.0.0-alpha2.117` with a throwaway bar in the real window. Options:
+  `Frameless: true`, `Windows.NonClientRegionSupport: true` and `Windows.WebView2CompositionHosting:
+  true`; `DisableFramelessWindowDecorations` stays false (shadow and rounded corners kept).
+  - **Regions** come from CSS: `--wails-non-client-region: caption` on the drag area and `minimize`,
+    `maximize`, `close` on the three buttons. Windows then hit-tests them natively: drag, double-click
+    to maximize and restore, the Alt+Space system menu, Win+arrow snapping, the Windows 11 Snap
+    Layouts flyout over the maximize button and the system tooltips ("Minimizar"…) all work. Dragging
+    still works while a modal dialog covers the bar, as with the native frame.
+  - **Button clicks are the app's job:** Wails forwards a click on a button region to the page, so
+    each button needs an `onclick` calling `Window.Minimise()`, `Window.ToggleMaximise()` or
+    `Window.Close()` from `@wailsio/runtime`. Without composition hosting the button regions do
+    nothing natively (no Snap Layouts); the caption still drags.
+  - **Close** through the bar's button goes through the same `WindowClosing` hook as the native one
+    (the frontend is asked first, `closeRetryWindow`).
+  - Maximized, the bar is not clipped at the top; dialogs and popovers in the top layer cover it;
+    single instance still brings the window back from minimized.
+  - **Not checked by the spike:** resizing by the edges and corners (the automation could not grab the
+    invisible border), the unsent-changes prompt on close (the test ledger had nothing to send), and
+    Linux (no binary built). Linux and macOS are decided in M8-S4.
