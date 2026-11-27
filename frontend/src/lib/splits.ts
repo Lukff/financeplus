@@ -15,6 +15,8 @@ export interface SplitDraft {
   accountId: number;
   /** Absolute centavos; null while empty. */
   amount: number | null;
+  /** Absolute minor units in the account's currency (for foreign accounts); null while empty. */
+  quantity: number | null;
   side: Side;
   memo: string;
   /** The tags of the split (never two of one tree). */
@@ -42,6 +44,7 @@ export function draftFromSplit(s: SplitDetail): SplitDraft {
     id: s.id,
     accountId: s.accountId,
     amount: s.amount === null ? null : Math.abs(raw),
+    quantity: s.quantity === null || s.quantity === undefined ? null : Math.abs(s.quantity),
     side: raw < 0 ? "credit" : "debit",
     memo: s.memo,
     tagIds: (s.tags ?? []).map((t) => t.id),
@@ -54,13 +57,28 @@ export function draftsFromDetail(detail: TransactionDetail): SplitDraft[] {
 }
 
 export function blankDraft(accountId = 0, side: Side = "debit"): SplitDraft {
-  return { key: nextKey(), id: 0, accountId, amount: null, side, memo: "", tagIds: [], reconcileState: "none" };
+  return {
+    key: nextKey(),
+    id: 0,
+    accountId,
+    amount: null,
+    quantity: null,
+    side,
+    memo: "",
+    tagIds: [],
+    reconcileState: "none",
+  };
 }
 
 /** Debit positive, credit negative, 0 while empty. */
 export function signedAmount(d: Pick<SplitDraft, "amount" | "side">): number {
   const amount = d.amount ?? 0;
   return d.side === "credit" ? -amount : amount;
+}
+
+export function signedQuantity(d: Pick<SplitDraft, "quantity" | "side">): number {
+  const qty = d.quantity ?? 0;
+  return d.side === "credit" ? -qty : qty;
 }
 
 export function draftsSum(drafts: readonly SplitDraft[]): number {
@@ -93,10 +111,11 @@ export function amountToClose(drafts: readonly SplitDraft[], key: number): { amo
 /** Why a draft list cannot be saved yet, or null when it can. Mirrors the core's validation. */
 export type SaveBlock = "too_few" | "no_account" | "no_amount" | "unbalanced";
 
-export function saveBlock(drafts: readonly SplitDraft[]): SaveBlock | null {
+export function saveBlock(drafts: readonly SplitDraft[], isForeign?: (accountId: number) => boolean): SaveBlock | null {
   if (drafts.length < 2) return "too_few";
   if (drafts.some((d) => d.accountId === 0)) return "no_account";
   if (drafts.some((d) => !d.amount || d.amount <= 0)) return "no_amount";
+  if (isForeign && drafts.some((d) => isForeign(d.accountId) && (!d.quantity || d.quantity <= 0))) return "no_amount";
   if (draftsSum(drafts) !== 0) return "unbalanced";
   return null;
 }
@@ -113,6 +132,7 @@ export function buildInput(
   taggable: (accountId: number) => boolean,
   confirmReconciled = false,
   payee: PayeeSelection = null,
+  isForeign?: (accountId: number) => boolean,
 ): TransactionInput {
   return {
     ...payeeFields(payee, true),
@@ -127,7 +147,7 @@ export function buildInput(
         id: d.id,
         accountId: d.accountId,
         amount: signedAmount(d),
-        quantity: null,
+        quantity: isForeign?.(d.accountId) ? signedQuantity(d) : null,
         memo: d.memo.trim(),
         tagIds: tags ? [...d.tagIds] : [],
       };
@@ -171,6 +191,7 @@ export function sameDrafts(a: readonly SplitDraft[], b: readonly SplitDraft[]): 
       d.id === o.id &&
       d.accountId === o.accountId &&
       d.amount === o.amount &&
+      d.quantity === o.quantity &&
       d.side === o.side &&
       d.memo === o.memo &&
       d.tagIds.join() === o.tagIds.join()

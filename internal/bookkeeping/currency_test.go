@@ -10,6 +10,7 @@ import (
 	"financeplus/internal/bookkeeping"
 	"financeplus/internal/currency"
 	"financeplus/internal/db"
+	"financeplus/internal/schedule"
 )
 
 func openUSDTestLedger(t *testing.T) (*sql.DB, context.Context) {
@@ -276,4 +277,89 @@ func TestCheckIntegrityCurrencyInvariants(t *testing.T) {
 	if !codes[bookkeeping.IssueInvalidPrice] || !codes[bookkeeping.IssueForeignSplitInvalidQuantity] {
 		t.Fatalf("expected invalid_price and foreign_split_invalid_quantity, got %+v", issues)
 	}
+}
+
+func TestForeignScheduleEstimateAndDetection(t *testing.T) {
+	conn, ctx := openBRLTestLedger(t)
+	wiseUSD, err := bookkeeping.CreateAccount(ctx, conn, bookkeeping.NewAccount{
+		Name: "Wise USD", Kind: bookkeeping.KindChecking, GroupName: "Bancos", Currency: "USD",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.InsertPrice(ctx, conn, "2026-01-01", "USD", 5, 1); err != nil {
+		t.Fatal(err)
+	}
+	schedID, err := bookkeeping.CreateSchedule(ctx, conn, bookkeeping.ScheduleInput{
+		Name:        "Cloud USD",
+		Kind:        bookkeeping.EntryExpense,
+		FromID:      wiseUSD,
+		AmountState: bookkeeping.AmountFixed,
+		Amount:      2000, // $20.00 USD
+		Rule:        schedule.Rule{Day: schedule.DayPart{Kind: schedule.DaysList, Days: []int{10}}, Month: schedule.MonthPart{Kind: schedule.MonthsAny}, Start: "2026-01-10"},
+		Today:       "2026-01-05",
+	})
+	if err != nil {
+		t.Fatalf("CreateSchedule foreign: %v", err)
+	}
+	due, err := bookkeeping.DueForecasts(ctx, conn, "2026-01-05", 60)
+	if err != nil || len(due) == 0 {
+		t.Fatalf("DueForecasts = %+v, %v", due, err)
+	}
+	if due[0].Currency != "USD" || due[0].Amount != 2000 {
+		t.Fatalf("DueForecasts[0] = %+v, want USD 2000", due[0])
+	}
+	// Realize 3 occurrences with varying BRL exchange rates (R$ 100, R$ 110, R$ 120) for $20.00 USD.
+	for i, brlAmt := range []int64{10000, 11000, 12000} {
+		if i >= len(due) {
+			break
+		}
+		if err := bookkeeping.RealizeForecast(ctx, conn, bookkeeping.RealizeInput{
+			TransactionID: due[i].TransactionID,
+			Date:          due[i].Date,
+			Amount:        brlAmt,
+			Quantity:      2000,
+		}); err != nil {
+			t.Fatalf("RealizeForecast %d: %v", i, err)
+		}
+	}
+	avg, ok, err := bookkeeping.ScheduleEstimate(ctx, conn, schedID)
+	if err != nil || !ok || avg != 2000 {
+		t.Fatalf("ScheduleEstimate = %d, %v, %v (want 2000)", avg, ok, err)
+	}
+
+	// DetectSchedules compares quantity ($15.00 USD each) even when BRL swings >3% (R$ 75 -> R$ 90).
+	for i, d := range []struct {
+		date string
+		brl  int64
+	}{
+		{"2026-01-15", 7500},
+		{"2026-02-15", 8200},
+		{"2026-03-15", 9000},
+	} {
+		if _, err := bookkeeping.PostEntry(ctx, conn, bookkeeping.EntryInput{
+			Kind:         bookkeeping.EntryExpense,
+			Amount:       d.brl,
+			FromQuantity: 1500,
+			FromID:       wiseUSD,
+			Date:         d.date,
+			Description:  "Streaming USD",
+		}); err != nil {
+			t.Fatalf("PostEntry %d: %v", i, err)
+		}
+	}
+	found, err := bookkeeping.DetectSchedules(ctx, conn, "2026-04-01")
+	if err != nil {
+		t.Fatalf("DetectSchedules: %v", err)
+	}
+	var sawStreaming bool
+	for _, s := range found {
+		if s.Description == "Streaming USD" && s.Amount == 1500 {
+			sawStreaming = true
+		}
+	}
+	if !sawStreaming {
+		t.Fatalf("expected Streaming USD suggestion at 1500 USD despite BRL FX swings, got %+v", found)
+	}
+	assertCleanIntegrity(t, ctx, conn)
 }

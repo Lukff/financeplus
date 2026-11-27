@@ -803,6 +803,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
           amount: naturalSign(account.type, own),
           balance: naturalSign(account.type, raw),
           rawAmount: own,
+          mainAmount: own,
           rawBalance: raw,
           reconcileState,
           reconcileDate,

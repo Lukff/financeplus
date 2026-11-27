@@ -311,6 +311,11 @@ export const AppService = {
   },
 };
 
+export const RateService = {
+  Latest: (_currency: string, _date: string) =>
+    ok({ found: false, date: "", currency: "", num: 0, den: 0, source: "" }),
+};
+
 interface PickedFile {
   chosen: boolean;
   name: string;

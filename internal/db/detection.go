@@ -24,14 +24,14 @@ type DetectionRow struct {
 // or Expenses account that no schedule or installment plan owns, oldest first.
 func ListDetectionRows(ctx context.Context, q Querier) ([]DetectionRow, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.date, t.description, COALESCE(t.payee_id, 0), xa.type, ABS(x.amount), r.account_id, x.account_id
+		SELECT t.id, t.date, t.description, COALESCE(t.payee_id, 0), xa.type, ABS(r.quantity), r.account_id, x.account_id
 		FROM transactions t
 		JOIN splits x ON x.transaction_id = t.id
 		JOIN accounts xa ON xa.id = x.account_id AND xa.type IN ('expense', 'income')
 		JOIN splits r ON r.transaction_id = t.id AND r.id <> x.id
 		JOIN accounts ra ON ra.id = r.account_id AND ra.type IN ('asset', 'liability')
 		WHERE t.status = 'posted' AND t.schedule_id IS NULL AND t.installment_plan_id IS NULL
-		  AND x.amount IS NOT NULL AND x.amount <> 0
+		  AND r.quantity IS NOT NULL AND r.quantity <> 0
 		  AND (SELECT COUNT(*) FROM splits z WHERE z.transaction_id = t.id) = 2
 		ORDER BY t.date, t.id`)
 	if err != nil {

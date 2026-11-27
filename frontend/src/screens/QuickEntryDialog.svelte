@@ -6,12 +6,14 @@
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
-  import { EntryService, InstallmentService, RegisterService } from "$bindings";
+  import { EntryService, InstallmentService, RateService, RegisterService } from "$bindings";
   import { rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
+  import { convertByRate, formatImpliedRate } from "$lib/currency";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { totalFor, type AmountMode } from "$lib/installments";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
   import { payeeFields, type PayeeSelection } from "$lib/payees";
@@ -35,6 +37,9 @@
 
   let kind = $state<EntryKind>("expense");
   let amount = $state<number | null>(null);
+  let mainAmount = $state<number | null>(null);
+  let mainTouched = $state(false);
+  let rateDate = $state("");
   let description = $state("");
   let fromId = $state(0);
   let toId = $state(0);
@@ -56,6 +61,7 @@
   let editingForecast = $state(false);
 
   let amountError = $state("");
+  let mainAmountError = $state("");
   let fromError = $state("");
   let toError = $state("");
   let formError = $state("");
@@ -121,9 +127,22 @@
 
   const taggable = $derived(kind !== "transfer");
   const fromAccount = $derived(accountState.list.find((a) => a.id === fromId));
+  const toAccount = $derived(accountState.list.find((a) => a.id === toId));
+  const foreignAccount = $derived(
+    kind === "expense" && fromAccount && fromAccount.currency !== ledgerState.currency
+      ? fromAccount
+      : kind === "income" && toAccount && toAccount.currency !== ledgerState.currency
+        ? toAccount
+        : null,
+  );
+  const entryCurrency = $derived(foreignAccount?.currency ?? ledgerState.currency);
+  const isForeign = $derived(!!foreignAccount);
   const canInstall = $derived(!editing && !forecast && kind === "expense" && fromAccount?.subtype === "credit_card");
   const installing = $derived(canInstall && installOn);
   const amountKnown = $derived(!forecast || amountState !== "unknown");
+  const impliedRate = $derived(
+    isForeign && amount && mainAmount ? formatImpliedRate(mainAmount, amount, ledgerState.currency, entryCurrency) : "",
+  );
   const amountOptions = $derived([
     { value: "fixed", label: m.sched_form_state_fixed() },
     { value: "estimated", label: m.sched_form_state_estimated() },
@@ -169,6 +188,9 @@
 
   function loadEdit(form: EntryForm) {
     amount = form.amountState === "unknown" ? null : form.amount;
+    mainAmount = form.mainAmount ?? (form.amountState === "unknown" ? null : form.amount);
+    mainTouched = form.mainAmount !== undefined;
+    rateDate = "";
     if (form.amountState) {
       forecast = true;
       amountState = form.amountState;
@@ -204,6 +226,9 @@
         };
         accountState.refresh().then(start, start);
         amount = null;
+        mainAmount = null;
+        mainTouched = false;
+        rateDate = "";
         description = "";
         notes = "";
         time = "";
@@ -219,7 +244,7 @@
         tagState.refresh().catch(logFailure);
         dateChoice = "today";
         otherDate = isoDate(0);
-        amountError = formError = "";
+        amountError = mainAmountError = formError = "";
         askDiscard = false;
         askReconciled = false;
         start();
@@ -228,6 +253,36 @@
       }
       wasOpen = isOpen;
     });
+  });
+
+  $effect(() => {
+    if (!quickEntry.open || !isForeign || !amountKnown || !amount || mainTouched) return;
+    const cur = entryCurrency;
+    const qty = amount;
+    const d = date;
+    let live = true;
+    RateService.Latest(cur, d)
+      .then((r) => {
+        if (!live || mainTouched) return;
+        if (r.found) {
+          mainAmount = convertByRate(qty, r.num, r.den);
+          rateDate = r.date;
+        } else {
+          rateDate = "";
+        }
+      })
+      .catch(logFailure);
+    return () => {
+      live = false;
+    };
+  });
+
+  $effect(() => {
+    if (!isForeign) {
+      mainTouched = false;
+      mainAmountError = "";
+      rateDate = "";
+    }
   });
 
   function beforeCancel(): boolean {
@@ -261,10 +316,14 @@
   async function save(andNew: boolean, confirmReconciled = false) {
     if (saving) return;
     askReconciled = false;
-    amountError = fromError = toError = formError = "";
+    amountError = mainAmountError = fromError = toError = formError = "";
     const value = amountKnown ? (amount ?? 0) : 0;
     if (amountKnown && value <= 0) {
       amountError = m.error_amount_not_positive();
+      return;
+    }
+    if (isForeign && amountKnown && !(mainAmount && mainAmount > 0)) {
+      mainAmountError = m.error_amount_not_positive();
       return;
     }
     if (kind !== "income" && !fromId) {
@@ -281,12 +340,13 @@
     }
     saving = true;
     try {
+      const submitAmount = isForeign && amountKnown ? (mainAmount ?? 0) : value;
       // An edit always sends the tags (omitting them would keep the old ones; an empty list clears them). Transfers take none.
       const input = {
         kind,
-        amount: value,
-        fromQuantity: 0,
-        toQuantity: 0,
+        amount: submitAmount,
+        fromQuantity: isForeign && kind === "expense" && amountKnown ? value : 0,
+        toQuantity: isForeign && kind === "income" && amountKnown ? value : 0,
         fromId,
         toId,
         date,
@@ -328,19 +388,22 @@
             ? m.toast_entry_updated()
             : forecast
               ? amountKnown
-                ? m.toast_entry_forecast({ amount: formatBRL(value) })
+                ? m.toast_entry_forecast({ amount: formatBRL(value, { currency: entryCurrency }) })
                 : m.toast_entry_forecast_unknown()
               : kind === "expense"
-                ? m.toast_entry_expense({ amount: formatBRL(value) })
+                ? m.toast_entry_expense({ amount: formatBRL(value, { currency: entryCurrency }) })
                 : kind === "income"
-                  ? m.toast_entry_income({ amount: formatBRL(value) })
-                  : m.toast_entry_transfer({ amount: formatBRL(value) }),
+                  ? m.toast_entry_income({ amount: formatBRL(value, { currency: entryCurrency }) })
+                  : m.toast_entry_transfer({ amount: formatBRL(value, { currency: entryCurrency }) }),
         detail: m.toast_entry_detail({ from, to }),
         tone: "success",
       });
       accountState.refresh().catch(logFailure);
       if (andNew && !editing) {
         amount = null;
+        mainAmount = null;
+        mainTouched = false;
+        rateDate = "";
         description = "";
         notes = "";
         time = "";
@@ -442,10 +505,32 @@
         <MoneyInput
           size="lg"
           label={forecast && amountState === "estimated" ? m.entry_amount_estimated() : m.entry_amount()}
+          currency={entryCurrency}
           bind:value={amount}
           error={amountError}
           autofocus
         />
+        {#if isForeign}
+          <div
+            oninput={() => {
+              mainTouched = true;
+              mainAmountError = "";
+              rateDate = "";
+            }}
+          >
+            <MoneyInput
+              label={m.entry_main_amount_label({ currency: ledgerState.currency })}
+              currency={ledgerState.currency}
+              bind:value={mainAmount}
+              error={mainAmountError}
+            />
+          </div>
+          {#if impliedRate}
+            <p class="fp-hint">
+              {rateDate ? m.entry_implied_rate_dated({ rate: impliedRate, date: formatDate(rateDate) }) : impliedRate}
+            </p>
+          {/if}
+        {/if}
       {/if}
 
       <TextField label={m.entry_description()} bind:value={description} autocomplete="off" />

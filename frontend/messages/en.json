@@ -2276,5 +2276,8 @@
   "currency_short_usd": "Dollar ({symbol})",
   "account_new_currency_label": "Currency",
   "account_new_opening_main_label": "Equivalent in {currency}",
-  "account_new_opening_main_hint": "Amount in the book's main currency on the balance date."
+  "account_new_opening_main_hint": "Amount in the book's main currency on the balance date.",
+  "entry_main_amount_label": "Equivalent in {currency}",
+  "entry_implied_rate_dated": "{rate} (rate from {date})",
+  "txd_quantity_label": "Amount in {currency}"
 }

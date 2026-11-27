@@ -179,7 +179,8 @@ type Occurrence struct {
 func ListOccurrences(ctx context.Context, q Querier, scheduleID int64) ([]Occurrence, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT t.id, COALESCE(t.schedule_nominal, ''), t.date, t.status = 'forecast',
-		       COALESCE((SELECT MAX(ABS(s.amount)) FROM splits s WHERE s.transaction_id = t.id), 0)
+		       COALESCE((SELECT MAX(ABS(s.quantity)) FROM splits s JOIN accounts a ON a.id = s.account_id
+		                 WHERE s.transaction_id = t.id AND a.type IN ('asset', 'liability')), 0)
 		FROM transactions t WHERE t.schedule_id = ? ORDER BY t.schedule_nominal, t.id`, scheduleID)
 	if err != nil {
 		return nil, fmt.Errorf("list occurrences: %w", err)
@@ -259,8 +260,9 @@ type ScheduleForecast struct {
 	Date          string
 	Description   string
 	PayeeName     string
-	// Amount is the absolute amount (0 while unknown); Estimated says it is a guess.
+	// Amount is the absolute amount in the real account's currency (0 while unknown); Estimated says it is a guess.
 	Amount    int64
+	Currency  string
 	Unknown   bool
 	Estimated bool
 	Kind      string
@@ -272,7 +274,11 @@ type ScheduleForecast struct {
 func ListScheduleForecasts(ctx context.Context, q Querier, until string) ([]ScheduleForecast, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT t.id, COALESCE(t.schedule_id, 0), COALESCE(t.schedule_nominal, ''), t.date, t.description, COALESCE(p.name, ''),
-		       COALESCE((SELECT MAX(ABS(s.amount)) FROM splits s WHERE s.transaction_id = t.id), 0),
+		       COALESCE((SELECT MAX(ABS(s.quantity)) FROM splits s JOIN accounts a ON a.id = s.account_id
+		                 WHERE s.transaction_id = t.id AND a.type IN ('asset', 'liability')), 0),
+		       COALESCE((SELECT a.currency FROM splits s JOIN accounts a ON a.id = s.account_id
+		                 WHERE s.transaction_id = t.id AND a.type IN ('asset', 'liability')
+		                 ORDER BY s.id LIMIT 1), ''),
 		       EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id AND s.amount IS NULL),
 		       EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id AND s.amount_estimated = 1),
 		       COALESCE(sc.kind, CASE
@@ -295,7 +301,7 @@ func ListScheduleForecasts(ctx context.Context, q Querier, until string) ([]Sche
 	for rows.Next() {
 		var f ScheduleForecast
 		if err := rows.Scan(&f.TransactionID, &f.ScheduleID, &f.Nominal, &f.Date, &f.Description, &f.PayeeName,
-			&f.Amount, &f.Unknown, &f.Estimated, &f.Kind); err != nil {
+			&f.Amount, &f.Currency, &f.Unknown, &f.Estimated, &f.Kind); err != nil {
 			return nil, fmt.Errorf("list schedule forecasts: %w", err)
 		}
 		out = append(out, f)
@@ -303,12 +309,14 @@ func ListScheduleForecasts(ctx context.Context, q Querier, until string) ([]Sche
 	return out, rows.Err()
 }
 
-// RecentRealizedAmounts returns the absolute amounts of a schedule's last realized occurrences,
-// newest first.
+// RecentRealizedAmounts returns the absolute quantities (in the real account's currency) of a
+// schedule's last realized occurrences, newest first.
 func RecentRealizedAmounts(ctx context.Context, q Querier, scheduleID int64, limit int) ([]int64, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT MAX(ABS(s.amount)) FROM transactions t JOIN splits s ON s.transaction_id = t.id
-		WHERE t.schedule_id = ? AND t.status = 'posted'
+		SELECT MAX(ABS(s.quantity)) FROM transactions t
+		JOIN splits s ON s.transaction_id = t.id
+		JOIN accounts a ON a.id = s.account_id
+		WHERE t.schedule_id = ? AND t.status = 'posted' AND a.type IN ('asset', 'liability')
 		GROUP BY t.id ORDER BY t.date DESC, t.id DESC LIMIT ?`, scheduleID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("recent realized amounts: %w", err)

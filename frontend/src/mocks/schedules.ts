@@ -221,6 +221,7 @@ export function createScheduleBackend(d: ScheduleDeps) {
       toId: s.toId,
       amountState: s.amountState,
       amount: s.amount,
+      currency: d.accounts().find((a) => a.id === (s.kind === "expense" ? s.fromId : s.toId))?.currency ?? "BRL",
       payeeId: s.payeeId,
       payeeName: s.payeeId ? d.payeeName(s.payeeId) : "",
       tagIds: [...s.tagIds],
@@ -347,6 +348,8 @@ export function createScheduleBackend(d: ScheduleDeps) {
               payee: t.payeeId ? d.payeeName(t.payeeId) : "",
               kind: s.kind,
               amount: t.unknownAmount ? 0 : absAmount(t),
+              currency:
+                d.accounts().find((a) => a.id === (s.kind === "expense" ? s.fromId : s.toId))?.currency ?? "BRL",
               unknown: !!t.unknownAmount,
               estimated: !!t.estimated,
               estimate: t.unknownAmount ? (estimates.get(s.id) ?? 0) : 0,
@@ -405,7 +408,7 @@ export function createScheduleBackend(d: ScheduleDeps) {
       return ok({ items, planned, unknown: items.filter((i) => i.unknown).length, posted, postedCount });
     },
 
-    Realize: (input: { transactionId: number; date: string; amount: number }) => {
+    Realize: (input: { transactionId: number; date: string; amount: number; quantity?: number }) => {
       if (!(input.amount > 0) || input.amount > MAX_AMOUNT) fail("amount_not_positive", { amount: input.amount });
       if (!isDate(input.date)) fail("invalid_date", { date: input.date });
       const t = forecastOf(input.transactionId);

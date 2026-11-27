@@ -42,6 +42,7 @@ type RegisterEntry struct {
 	Amount          int64
 	Balance         int64
 	RawAmount       int64
+	MainAmount      int64
 	RawBalance      int64
 	// Tags are the distinct tags on the transaction's splits, ordered by path.
 	Tags []TagInfo
@@ -116,7 +117,7 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 			PayeeID: r.PayeeID, PayeeName: r.PayeeName,
 			SplitCount: r.SplitCount,
 			Amount:     natural(acc.Type, r.Amount), Balance: natural(acc.Type, r.Balance),
-			RawAmount: r.Amount, RawBalance: r.Balance, Untagged: r.Untagged,
+			RawAmount: r.Amount, MainAmount: r.MainAmount, RawBalance: r.Balance, Untagged: r.Untagged,
 			ReconcileState:    r.ReconcileState,
 			InstallmentPlanID: r.InstallmentPlanID, InstallmentNo: r.InstallmentNo, InstallmentCount: r.InstallmentCount,
 			ScheduleID: r.ScheduleID, ScheduleName: r.ScheduleName,

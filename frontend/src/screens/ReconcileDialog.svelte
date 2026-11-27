@@ -5,6 +5,7 @@
   import type { ReconcileSession } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatCount, formatDate } from "$lib/format";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import {
     canFinish,
@@ -25,10 +26,11 @@
     open: boolean;
     accountId: number;
     accountName: string;
+    currency?: string;
     onfinished?: () => void;
   }
 
-  let { open = $bindable(), accountId, accountName, onfinished }: Props = $props();
+  let { open = $bindable(), accountId, accountName, currency = ledgerState.currency, onfinished }: Props = $props();
 
   const uid = $props.id();
 
@@ -140,7 +142,7 @@
         <label class="fp-label" for="rec-date-{uid}">{m.reconcile_date()}</label>
         <DateInput id="rec-date-{uid}" bind:value={statementDate} />
       </div>
-      <MoneyInput label={m.reconcile_balance()} bind:value={balanceDigits} error={formError} autofocus />
+      <MoneyInput label={m.reconcile_balance()} {currency} bind:value={balanceDigits} error={formError} autofocus />
       <label class="fp-check"><input type="checkbox" bind:checked={negative} />{m.reconcile_negative()}</label>
       <div class="fp-dialog-actions">
         <Button variant="quiet" onclick={() => (open = false)}>{m.reconcile_cancel()}</Button>
@@ -159,28 +161,28 @@
       <dl class="sum" data-testid="reconcile-summary">
         <div>
           <dt>{m.reconcile_sum_statement()} · {formatDate(session.statementDate)}</dt>
-          <dd><Amount value={session.statementBalance} data-testid="reconcile-statement" /></dd>
+          <dd><Amount value={session.statementBalance} {currency} data-testid="reconcile-statement" /></dd>
         </div>
         <div>
           <dt>{m.reconcile_sum_reconciled()}</dt>
-          <dd><Amount value={session.reconciledBalance} data-testid="reconcile-reconciled" /></dd>
+          <dd><Amount value={session.reconciledBalance} {currency} data-testid="reconcile-reconciled" /></dd>
         </div>
         <div>
           <dt>{m.reconcile_sum_marked({ count: formatCount(marked.size) })}</dt>
-          <dd><Amount value={markedSum} data-testid="reconcile-marked" /></dd>
+          <dd><Amount value={markedSum} {currency} data-testid="reconcile-marked" /></dd>
         </div>
         <div class={["diff", kind]}>
           <dt>{m.reconcile_sum_difference()}</dt>
-          <dd><Amount value={diff} data-testid="reconcile-difference" /></dd>
+          <dd><Amount value={diff} {currency} data-testid="reconcile-difference" /></dd>
         </div>
       </dl>
       <p class={["status", kind]} role="status" data-testid="reconcile-status">
         {#if kind === "zero"}
           {m.reconcile_diff_zero()}
         {:else if kind === "missing"}
-          {m.reconcile_diff_missing({ amount: formatBRL(Math.abs(diff)) })}
+          {m.reconcile_diff_missing({ amount: formatBRL(Math.abs(diff), { currency }) })}
         {:else}
-          {m.reconcile_diff_excess({ amount: formatBRL(Math.abs(diff)) })}
+          {m.reconcile_diff_excess({ amount: formatBRL(Math.abs(diff), { currency }) })}
         {/if}
       </p>
 
@@ -213,7 +215,7 @@
                 {#if c.payeeName}<span class="fp-muted payee">{c.payeeName}</span>{/if}
               </span>
               <span class={["fp-num fp-amount", c.amount > 0 && "fp-amount--income"]}
-                >{formatBRL(c.amount, { symbol: false, sign: true })}</span
+                >{formatBRL(c.amount, { currency, symbol: false, sign: true })}</span
               >
             </label>
           {/each}

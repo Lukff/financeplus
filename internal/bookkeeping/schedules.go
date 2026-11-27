@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"financeplus/internal/dates"
+	"financeplus/internal/currency"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/schedule"
@@ -131,7 +131,7 @@ func checkSchedule(ctx context.Context, tx *sql.Tx, in ScheduleInput) (checkedSc
 	}
 	// The accounts are checked like an entry's: the same types, closed accounts refused.
 	_, toID, fromID, err := buildEntry(ctx, tx, EntryInput{
-		Kind: in.Kind, Amount: 1, FromID: in.FromID, ToID: in.ToID, Date: in.Today, Description: desc,
+		Kind: in.Kind, Amount: 1, FromQuantity: 1, ToQuantity: 1, FromID: in.FromID, ToID: in.ToID, Date: in.Today, Description: desc,
 	}, 0, 0)
 	if err != nil {
 		return checkedSchedule{}, err
@@ -157,25 +157,60 @@ func checkSchedule(ctx context.Context, tx *sql.Tx, in ScheduleInput) (checkedSc
 }
 
 // forecastInput builds the forecast transaction of one occurrence: debit To, credit From, the
-// amount unknown (NULL), estimated or fixed as the schedule says.
-func forecastInput(s db.ScheduleRow, date string) TransactionInput {
-	var debit, credit *int64
+// amount unknown (NULL), estimated or fixed as the schedule says. On a foreign-currency account,
+// s.Amount is stored in that account's currency (Quantity) and converted to the main currency for Amount.
+func forecastInput(ctx context.Context, q db.Querier, s db.ScheduleRow, date string) (TransactionInput, error) {
+	var debit, credit, toQty, fromQty *int64
 	if s.AmountState != AmountUnknown {
-		debit, credit = Amt(s.Amount), Amt(-s.Amount)
+		mainCur, err := db.LedgerCurrency(ctx, q)
+		if err != nil {
+			return TransactionInput{}, err
+		}
+		toAcc, err := db.GetAccount(ctx, q, s.ToID)
+		if err != nil {
+			return TransactionInput{}, err
+		}
+		fromAcc, err := db.GetAccount(ctx, q, s.FromID)
+		if err != nil {
+			return TransactionInput{}, err
+		}
+		foreignCur := ""
+		if toAcc.Currency != mainCur {
+			foreignCur = toAcc.Currency
+		} else if fromAcc.Currency != mainCur {
+			foreignCur = fromAcc.Currency
+		}
+		mainAmt := s.Amount
+		if foreignCur != "" {
+			if rate, ok, err := db.LatestRateOnOrBefore(ctx, q, mainCur, foreignCur, date); err == nil && ok {
+				if conv, err := currency.Convert(s.Amount, currency.Ratio{Num: rate.Num, Den: rate.Den}); err == nil && conv > 0 {
+					mainAmt = conv
+				}
+			}
+		}
+		debit, credit = Amt(mainAmt), Amt(-mainAmt)
+		toV, fromV := mainAmt, mainAmt
+		if toAcc.Currency != mainCur {
+			toV = s.Amount
+		}
+		if fromAcc.Currency != mainCur {
+			fromV = s.Amount
+		}
+		toQty, fromQty = Amt(toV), Amt(-fromV)
 	}
 	est := s.AmountState == AmountEstimated
 	in := TransactionInput{
 		Date: date, Description: s.Description, Status: StatusForecast,
 		Splits: []SplitInput{
-			{AccountID: s.ToID, Amount: debit, Estimated: est},
-			{AccountID: s.FromID, Amount: credit, Estimated: est},
+			{AccountID: s.ToID, Amount: debit, Quantity: toQty, Estimated: est},
+			{AccountID: s.FromID, Amount: credit, Quantity: fromQty, Estimated: est},
 		},
 	}
 	if s.PayeeID != 0 {
 		p := s.PayeeID
 		in.PayeeID = &p
 	}
-	return in
+	return in, nil
 }
 
 // taggedIndex is the index of the split that carries the tags: the debit of an expense, the credit
@@ -192,7 +227,10 @@ func taggedIndex(kind string) int {
 
 // postOccurrence writes one forecast occurrence and links it to the schedule.
 func postOccurrence(ctx context.Context, tx *sql.Tx, s db.ScheduleRow, nominal, date string) (int64, error) {
-	in := forecastInput(s, date)
+	in, err := forecastInput(ctx, tx, s, date)
+	if err != nil {
+		return 0, err
+	}
 	if err := validate(in); err != nil {
 		return 0, err
 	}
@@ -459,105 +497,6 @@ func TopUpSchedules(ctx context.Context, conn interface {
 	return len(due), nil
 }
 
-// RealizeInput turns a forecast occurrence into the real transaction.
-type RealizeInput struct {
-	TransactionID int64
-	Date          string // YYYY-MM-DD
-	Amount        int64  // centavos, > 0: the real amount
-}
-
-func setAmounts(ctx context.Context, tx *sql.Tx, id int64, amount int64) ([]db.SplitRecord, error) {
-	splits, err := db.ListTransactionSplits(ctx, tx, id)
-	if err != nil {
-		return nil, err
-	}
-	if len(splits) != 2 {
-		return nil, ErrForecastNotFound.With("transaction_id", id)
-	}
-	if err := db.SetSplitAmount(ctx, tx, splits[0].ID, amount, amount, false); err != nil {
-		return nil, err
-	}
-	if err := db.SetSplitAmount(ctx, tx, splits[1].ID, -amount, -amount, false); err != nil {
-		return nil, err
-	}
-	return splits, nil
-}
-
-// RealizeForecast posts a forecast occurrence of a schedule, or a one-off forecast, with the real
-// date and amount, keeping its link to the schedule. It returns ErrForecastNotFound for anything
-// else.
-func RealizeForecast(ctx context.Context, conn TxBeginner, in RealizeInput) error {
-	if in.Amount <= 0 || in.Amount > MaxAmount {
-		return ErrAmountNotPositive.With("amount", in.Amount)
-	}
-	if !dates.Valid(in.Date) {
-		return ErrInvalidDate.With("date", in.Date)
-	}
-	return inTx(ctx, conn, func(tx *sql.Tx) error {
-		if _, err := forecastOrigin(ctx, tx, in.TransactionID); err != nil {
-			return err
-		}
-		if _, err := setAmounts(ctx, tx, in.TransactionID, in.Amount); err != nil {
-			return err
-		}
-		return db.SetTransactionStatusAndDate(ctx, tx, in.TransactionID, StatusPosted, in.Date)
-	})
-}
-
-// UpdateOccurrenceInput changes only one forecast occurrence ("mudar só esta"). Empty or nil fields
-// are left alone.
-type UpdateOccurrenceInput struct {
-	TransactionID int64
-	Date          string
-	Amount        *int64
-	TagIDs        *[]int64
-}
-
-// UpdateOccurrence changes the date, amount or tags of one forecast occurrence without touching the
-// schedule or its other occurrences. A given amount makes it a fixed one.
-func UpdateOccurrence(ctx context.Context, conn TxBeginner, in UpdateOccurrenceInput) error {
-	if in.Amount != nil && (*in.Amount <= 0 || *in.Amount > MaxAmount) {
-		return ErrAmountNotPositive.With("amount", *in.Amount)
-	}
-	if in.Date != "" && !dates.Valid(in.Date) {
-		return ErrInvalidDate.With("date", in.Date)
-	}
-	return inTx(ctx, conn, func(tx *sql.Tx) error {
-		o, err := forecastOrigin(ctx, tx, in.TransactionID)
-		if err != nil {
-			return err
-		}
-		kind, err := forecastKind(ctx, tx, o, in.TransactionID)
-		if err != nil {
-			return err
-		}
-		if in.Date != "" {
-			if err := db.SetTransactionDate(ctx, tx, in.TransactionID, in.Date); err != nil {
-				return err
-			}
-		}
-		if in.Amount != nil {
-			if _, err := setAmounts(ctx, tx, in.TransactionID, *in.Amount); err != nil {
-				return err
-			}
-		}
-		if in.TagIDs != nil {
-			rows, err := entryTagIDs(ctx, tx, kind, *in.TagIDs)
-			if err != nil {
-				return err
-			}
-			if i := taggedIndex(string(kind)); i >= 0 {
-				splits, err := db.ListTransactionSplits(ctx, tx, in.TransactionID)
-				if err != nil {
-					return err
-				}
-				return db.ReplaceSplitTags(ctx, tx, splits[i].ID, rows)
-			}
-		}
-		return nil
-	})
-}
-
 // SkipOccurrence removes a forecast occurrence and remembers it was skipped, so regeneration never
 // brings it back.
 func SkipOccurrence(ctx context.Context, conn TxBeginner, transactionID int64) error {
@@ -606,6 +545,7 @@ func ScheduleEstimate(ctx context.Context, q db.Querier, id int64) (avg int64, o
 // ScheduleSummary is a schedule with what the list shows about it.
 type ScheduleSummary struct {
 	Schedule db.ScheduleRow
+	Currency string
 	// NextDate is the date of the next forecast occurrence from today on ("" when none).
 	NextDate string
 	// Overdue counts the unrealized forecasts dated before today.
@@ -616,9 +556,27 @@ type ScheduleSummary struct {
 
 // ListSchedules returns every schedule with its next date and overdue count as of today.
 func ListSchedules(ctx context.Context, q db.Querier, today string) ([]ScheduleSummary, error) {
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := db.ListSchedules(ctx, q)
 	if err != nil {
 		return nil, err
+	}
+	accCur := map[int64]string{}
+	curOf := func(id int64) string {
+		if id == 0 {
+			return mainCur
+		}
+		if c, ok := accCur[id]; ok {
+			return c
+		}
+		if a, err := db.GetAccount(ctx, q, id); err == nil {
+			accCur[id] = a.Currency
+			return a.Currency
+		}
+		return mainCur
 	}
 	out := make([]ScheduleSummary, len(rows))
 	for i, s := range rows {
@@ -626,7 +584,13 @@ func ListSchedules(ctx context.Context, q db.Querier, today string) ([]ScheduleS
 		if err != nil {
 			return nil, err
 		}
-		sum := ScheduleSummary{Schedule: s}
+		cur := mainCur
+		if s.Kind == string(EntryExpense) {
+			cur = curOf(s.FromID)
+		} else if s.Kind == string(EntryIncome) {
+			cur = curOf(s.ToID)
+		}
+		sum := ScheduleSummary{Schedule: s, Currency: cur}
 		for _, o := range occ {
 			if !o.Forecast {
 				continue

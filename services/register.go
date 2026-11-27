@@ -117,6 +117,7 @@ type RegisterEntry struct {
 	Amount     int64 `json:"amount"`
 	Balance    int64 `json:"balance"`
 	RawAmount  int64 `json:"rawAmount"`
+	MainAmount int64 `json:"mainAmount"`
 	RawBalance int64 `json:"rawBalance"`
 	// Tags are the distinct tags on the transaction's splits, ordered by path.
 	Tags []TagRef `json:"tags"`
@@ -159,7 +160,7 @@ func (s *RegisterService) List(q RegisterQuery) (RegisterPage, error) {
 			TransactionID: e.TransactionID, Date: e.Date, Description: e.Description, Notes: e.Notes,
 			CounterpartID: e.CounterpartID, CounterpartName: e.CounterpartName, Multiple: e.Multiple,
 			SplitCount: e.SplitCount, Amount: e.Amount, Balance: e.Balance,
-			RawAmount: e.RawAmount, RawBalance: e.RawBalance,
+			RawAmount: e.RawAmount, MainAmount: e.MainAmount, RawBalance: e.RawBalance,
 			Untagged: e.Untagged, Tags: tagRefs(e.Tags), ReconcileState: e.ReconcileState,
 			InstallmentPlanID: e.InstallmentPlanID, InstallmentNo: e.InstallmentNo, InstallmentCount: e.InstallmentCount,
 			ScheduleID: e.ScheduleID, ScheduleName: e.ScheduleName,

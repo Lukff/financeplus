@@ -130,6 +130,7 @@ func main() {
 			application.NewServiceWithOptions(services.NewImportService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewInstallmentService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewPayeeService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewRateService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewRegisterService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewReportService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewReportFilterService(session), svcOpts),

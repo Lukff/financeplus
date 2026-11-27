@@ -1,7 +1,10 @@
 <script lang="ts">
   import DateInput from "./DateInput.svelte";
-  import { ScheduleService, TransactionService } from "$bindings";
+  import { RateService, ScheduleService, TransactionService } from "$bindings";
   import { accountState } from "$lib/accounts.svelte";
+  import { convertByRate, formatImpliedRate } from "$lib/currency";
+  import { formatDate } from "$lib/format";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { forecastEntryForm } from "$lib/register";
   import { errorMessage } from "$lib/errors";
@@ -34,9 +37,20 @@
     /** A one-off forecast: the pencil edits it whole in the entry form, nothing to skip, and removing
      * it is "Descartar" (a plain delete). */
     oneOff?: boolean;
+    currency?: string;
   }
 
-  let { transactionId, name, date, amount, estimate = 0, onchanged, compact = false, oneOff = false }: Props = $props();
+  let {
+    transactionId,
+    name,
+    date,
+    amount,
+    estimate = 0,
+    onchanged,
+    compact = false,
+    oneOff = false,
+    currency = ledgerState.currency,
+  }: Props = $props();
 
   let realizeOpen = $state(false);
   let changeOpen = $state(false);
@@ -44,9 +58,14 @@
   let deleteOpen = $state(false);
   let realDate = $state("");
   let realAmount = $state<number | null>(null);
+  let realMainAmount = $state<number | null>(null);
+  let realMainTouched = $state(false);
+  let realRateDate = $state("");
   let newDate = $state("");
   let newAmount = $state<number | null>(null);
   let error = $state("");
+
+  const isForeign = $derived(currency !== ledgerState.currency);
 
   function isoToday(): string {
     const override = (globalThis as { __mockToday?: string }).__mockToday;
@@ -60,8 +79,33 @@
     error = "";
     realDate = date < isoToday() ? isoToday() : date;
     realAmount = amount ?? (estimate || null);
+    realMainAmount = null;
+    realMainTouched = false;
+    realRateDate = "";
     realizeOpen = true;
   }
+
+  $effect(() => {
+    if (!realizeOpen || !isForeign || !realAmount || realMainTouched) return;
+    const cur = currency;
+    const qty = realAmount;
+    const d = realDate;
+    let live = true;
+    RateService.Latest(cur, d)
+      .then((r) => {
+        if (!live || realMainTouched) return;
+        if (r.found) {
+          realMainAmount = convertByRate(qty, r.num, r.den);
+          realRateDate = r.date;
+        } else {
+          realRateDate = "";
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  });
 
   export function openChange() {
     error = "";
@@ -98,23 +142,35 @@
   }
 
   const realize = () =>
-    realAmount
+    realAmount && (!isForeign || realMainAmount)
       ? run(
-          () => ScheduleService.Realize({ transactionId, date: realDate, amount: realAmount! }),
+          () =>
+            ScheduleService.Realize({
+              transactionId,
+              date: realDate,
+              amount: isForeign ? realMainAmount! : realAmount!,
+              quantity: isForeign ? realAmount! : 0,
+            }),
           m.sched_toast_realized(),
         )
       : false;
   const change = () =>
-    run(
-      () =>
-        ScheduleService.UpdateOccurrence({
-          transactionId,
-          date: newDate === date ? "" : newDate,
-          amount: newAmount,
-          tagIds: null,
-        }),
-      m.sched_toast_changed(),
-    );
+    run(async () => {
+      let mainAmt = newAmount;
+      let qty: number | null = null;
+      if (isForeign && newAmount) {
+        qty = newAmount;
+        const r = await RateService.Latest(currency, newDate || date).catch(() => null);
+        mainAmt = r?.found ? convertByRate(newAmount, r.num, r.den) || newAmount : newAmount;
+      }
+      return ScheduleService.UpdateOccurrence({
+        transactionId,
+        date: newDate === date ? "" : newDate,
+        amount: mainAmt,
+        quantity: qty,
+        tagIds: null,
+      });
+    }, m.sched_toast_changed());
   // The one action the row shows depends on whether the amount is known; the rest live in the menu.
   // "Definir valor" and "Mudar só esta" open the same dialog, so only one of them is listed.
   const unknown = $derived(amount === null);
@@ -164,14 +220,38 @@
   bind:open={realizeOpen}
   title={m.sched_realize_title({ name })}
   confirmLabel={m.sched_realize_confirm()}
-  confirmDisabled={!realAmount || !realDate}
+  confirmDisabled={!realAmount || !realDate || (isForeign && !realMainAmount)}
   onconfirm={realize}
 >
   <div class="fp-field">
     <label class="fp-label" for="realize-date">{m.sched_realize_date()}</label>
     <DateInput id="realize-date" bind:value={realDate} />
   </div>
-  <MoneyInput label={m.sched_realize_amount()} bind:value={realAmount} autofocus />
+  <MoneyInput label={m.sched_realize_amount()} {currency} bind:value={realAmount} autofocus />
+  {#if isForeign}
+    <div
+      oninput={() => {
+        realMainTouched = true;
+        realRateDate = "";
+      }}
+    >
+      <MoneyInput
+        label={m.entry_main_amount_label({ currency: ledgerState.currency })}
+        currency={ledgerState.currency}
+        bind:value={realMainAmount}
+      />
+    </div>
+    {#if realAmount && realMainAmount}
+      <p class="fp-hint">
+        {realRateDate
+          ? m.entry_implied_rate_dated({
+              rate: formatImpliedRate(realMainAmount, realAmount, ledgerState.currency, currency),
+              date: formatDate(realRateDate),
+            })
+          : formatImpliedRate(realMainAmount, realAmount, ledgerState.currency, currency)}
+      </p>
+    {/if}
+  {/if}
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>
 
@@ -185,7 +265,7 @@
     <label class="fp-label" for="change-date">{m.sched_change_date()}</label>
     <DateInput id="change-date" bind:value={newDate} />
   </div>
-  <MoneyInput label={m.sched_change_amount()} bind:value={newAmount} />
+  <MoneyInput label={m.sched_change_amount()} {currency} bind:value={newAmount} />
   {#if error}<p class="fp-hint fp-hint--error" role="alert">{error}</p>{/if}
 </Dialog>
 

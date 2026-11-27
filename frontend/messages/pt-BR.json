@@ -2276,5 +2276,8 @@
   "currency_short_usd": "Dólar ({symbol})",
   "account_new_currency_label": "Moeda",
   "account_new_opening_main_label": "Equivalente em {currency}",
-  "account_new_opening_main_hint": "Valor na moeda principal do livro na data do saldo."
+  "account_new_opening_main_hint": "Valor na moeda principal do livro na data do saldo.",
+  "entry_main_amount_label": "Equivalente em {currency}",
+  "entry_implied_rate_dated": "{rate} (cotação de {date})",
+  "txd_quantity_label": "Valor em {currency}"
 }

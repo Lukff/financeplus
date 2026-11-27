@@ -52,6 +52,7 @@
     fetchPages,
     mergeReload,
     pagesFor,
+    reconcileStateLabel,
     visibleRange,
     type AccountRef,
   } from "$lib/register";
@@ -695,36 +696,31 @@
   const fmt = (v: number, opts?: Parameters<typeof formatBRL>[1]) => formatBRL(v, { currency: accCurrency, ...opts });
 
   const pills: FilterPill[] = $derived(
-    buildRegisterPills({
-      minLabel: amountMin !== null ? `${m.register_filter_min()}: ${fmt(amountMin)}` : null,
-      maxLabel: amountMax !== null ? `${m.register_filter_max()}: ${fmt(amountMax)}` : null,
-      tagsLabel: tagIds.length
-        ? `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`
-        : null,
-      untaggedLabel: onlyUntagged ? m.register_filter_untagged() : null,
-      payeeLabel: payeeFilter ? `${m.register_filter_payee()}: ${payeeFilter.name}` : null,
-      reconcileLabel:
-        reconcileFilter !== ""
-          ? `${m.register_filter_reconcile()}: ${reconcileOptions.find((o) => o.value === reconcileFilter)?.label ?? ""}`
-          : null,
-      onClearMin: () => (amountMin = null),
-      onClearMax: () => (amountMax = null),
-      onClearTags: () => (tagIds = []),
-      onClearUntagged: () => (onlyUntagged = false),
-      onClearPayee: () => (payeeFilter = null),
-      onClearReconcile: () => (reconcileFilter = ""),
-    }),
+    buildRegisterPills(
+      {
+        amountMin,
+        amountMax,
+        currency: accCurrency,
+        tagIds,
+        tagNames,
+        onlyUntagged,
+        payeeName: payeeFilter?.name ?? "",
+        reconcileLabel:
+          reconcileFilter !== "" ? (reconcileOptions.find((o) => o.value === reconcileFilter)?.label ?? "") : "",
+      },
+      (k) => {
+        if (k === "min") amountMin = null;
+        else if (k === "max") amountMax = null;
+        else if (k === "tags") tagIds = [];
+        else if (k === "untagged") onlyUntagged = false;
+        else if (k === "payee") payeeFilter = null;
+        else if (k === "state") reconcileFilter = "";
+      },
+    ),
   );
 
   const canReconcile = $derived(account?.type === "asset" || account?.type === "liability");
-
-  function stateLabel(entry: RegisterEntry): string {
-    const state = asState(entry.reconcileState);
-    if (state === "reconciled")
-      return m.reconcile_state_reconciled_aria({ date: formatDate(entry.reconcileDate), description: label(entry) });
-    if (state === "cleared") return m.reconcile_state_cleared_aria({ description: label(entry) });
-    return m.reconcile_state_none_aria({ description: label(entry) });
-  }
+  const stateLabel = (e: RegisterEntry) => reconcileStateLabel(asState(e.reconcileState), e.reconcileDate, label(e));
 
   function clearFilters() {
     dateFrom = dateTo = text = debouncedText = "";
@@ -1062,6 +1058,7 @@
                         <ForecastActions
                           compact
                           oneOff={!u.scheduleId}
+                          currency={accCurrency}
                           bind:this={forecastActions[u.transactionId]}
                           transactionId={u.transactionId}
                           name={u.payee || u.description}
@@ -1293,7 +1290,12 @@
 
 <OpeningBalanceDialog bind:open={openingOpen} account={account ?? null} />
 
-<ReconcileDialog bind:open={reconcileOpen} {accountId} accountName={account ? displayName(account) : ""} />
+<ReconcileDialog
+  bind:open={reconcileOpen}
+  {accountId}
+  accountName={account ? displayName(account) : ""}
+  currency={accCurrency}
+/>
 
 <Dialog
   bind:open={undoOpen}

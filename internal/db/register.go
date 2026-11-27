@@ -51,8 +51,10 @@ type RegisterRow struct {
 	// PayeeID is 0 and PayeeName empty when the transaction has no payee.
 	PayeeID   int64
 	PayeeName string
-	// Amount is the net of the transaction's splits on this account (debits positive).
+	// Amount is the net of the transaction's splits on this account (debits positive), in account currency.
 	Amount int64
+	// MainAmount is the net of the transaction's splits on this account in the ledger's main currency.
+	MainAmount int64
 	// Balance is the account's raw balance right after this transaction, in register order.
 	Balance int64
 	// SplitCount is the number of splits in the transaction.
@@ -112,7 +114,7 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 	}
 
 	pageSQL := registerCTE + `
-		SELECT r.id, r.date, r.time, r.description, r.notes, r.amt, r.balance,
+		SELECT r.id, r.date, r.time, r.description, r.notes, r.amt, r.main_amt, r.balance,
 		       (SELECT COUNT(*) FROM splits x WHERE x.transaction_id = r.id),
 		       (SELECT COUNT(DISTINCT x.account_id) FROM splits x
 		         WHERE x.transaction_id = r.id AND x.account_id <> ?1),
@@ -146,7 +148,7 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 			others int
 		)
 		if err := rows.Scan(&r.TransactionID, &r.Date, &t, &r.Description, &r.Notes, &r.Amount,
-			&r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Untagged,
+			&r.MainAmount, &r.Balance, &r.SplitCount, &others, &r.CounterpartID, &r.Untagged,
 			&r.PayeeID, &r.PayeeName, &r.ReconcileState, &r.ReconcileDate,
 			&r.InstallmentPlanID, &r.InstallmentNo, &r.InstallmentCount, &r.ScheduleID, &r.ScheduleName); err != nil {
 			return nil, 0, fmt.Errorf("scan register: %w", err)
@@ -191,13 +193,14 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 // is the account id.
 const registerCTE = `
 WITH net AS (
-	SELECT t.id, t.date, t.time, t.description, t.notes, t.payee_id, SUM(s.quantity) AS amt
+	SELECT t.id, t.date, t.time, t.description, t.notes, t.payee_id,
+	       SUM(s.quantity) AS amt, COALESCE(SUM(s.amount), 0) AS main_amt
 	FROM splits s JOIN transactions t ON t.id = s.transaction_id
 	WHERE s.account_id = ?1 AND t.status = 'posted' AND s.quantity IS NOT NULL
 	GROUP BY t.id
 ),
 run AS (
-	SELECT id, date, time, description, notes, payee_id, amt,
+	SELECT id, date, time, description, notes, payee_id, amt, main_amt,
 	       SUM(amt) OVER (ORDER BY date, time, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance
 	FROM net
 )`

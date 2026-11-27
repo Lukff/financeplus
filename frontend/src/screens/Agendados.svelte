@@ -170,6 +170,7 @@
     <span role="cell">
       <ForecastActions
         compact
+        currency={d.currency || undefined}
         bind:this={forecastActions[d.transactionId]}
         transactionId={d.transactionId}
         {name}

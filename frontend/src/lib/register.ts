@@ -1,3 +1,5 @@
+import { formatBRL, formatDate } from "./format";
+import { m } from "./paraglide/messages";
 import type { PayeeSelection } from "./payees";
 import type { EntryKind } from "./quickEntry.svelte";
 
@@ -81,6 +83,9 @@ export function accountIdFromPath(path: string): number | null {
 export interface EntryForm {
   kind: EntryKind;
   amount: number;
+  mainAmount?: number;
+  fromQuantity?: number;
+  toQuantity?: number;
   fromId: number;
   toId: number;
   date: string;
@@ -109,6 +114,7 @@ export interface ForecastDetail {
         accountId: number;
         accountType: string;
         amount: number | null;
+        quantity?: number | null;
         estimated: boolean;
         tags?: { id: number }[] | null;
       }[]
@@ -130,12 +136,18 @@ export function forecastEntryForm(d: ForecastDetail, isRoot: (accountId: number)
   else if (from.accountType === "income" && real(to)) kind = "income";
   else if (real(to) && real(from)) kind = "transfer";
   else return null;
-  const amount = Math.abs(to.amount ?? from.amount ?? 0);
+  const mainAmount = Math.abs(to.amount ?? from.amount ?? 0);
+  const fromQty = Math.abs(from.quantity ?? mainAmount);
+  const toQty = Math.abs(to.quantity ?? mainAmount);
+  const amount = kind === "expense" ? fromQty : kind === "income" ? toQty : mainAmount;
   const unknown = to.amount === null;
   const tagged = kind === "expense" ? to : kind === "income" ? from : null;
   return {
     kind,
     amount,
+    mainAmount,
+    fromQuantity: fromQty,
+    toQuantity: toQty,
     fromId: isRoot(from.accountId) ? 0 : from.accountId,
     toId: isRoot(to.accountId) ? 0 : to.accountId,
     date: d.date,
@@ -158,6 +170,7 @@ export interface EntryLine {
   splitCount: number;
   multiple: boolean;
   rawAmount: number;
+  mainAmount?: number;
   date: string;
   time: string;
   description: string;
@@ -191,9 +204,12 @@ export function entryToForm(
   else if (isReal(from) && isReal(to)) kind = "transfer";
   else return null;
 
+  const amount = Math.abs(line.rawAmount);
+  const mainAmt = line.mainAmount !== undefined ? Math.abs(line.mainAmount) : amount;
   return {
     kind,
-    amount: Math.abs(line.rawAmount),
+    amount,
+    ...(mainAmt !== amount ? { mainAmount: mainAmt } : {}),
     fromId: from.root ? 0 : from.id,
     toId: to.root ? 0 : to.id,
     date: line.date,
@@ -254,32 +270,56 @@ export function pagesFor(start: number, end: number, pageSize: number): number[]
   return out;
 }
 
-export interface RegisterFilterPillsInput {
-  minLabel: string | null;
-  maxLabel: string | null;
-  tagsLabel: string | null;
-  untaggedLabel: string | null;
-  payeeLabel: string | null;
-  reconcileLabel: string | null;
-  onClearMin: () => void;
-  onClearMax: () => void;
-  onClearTags: () => void;
-  onClearUntagged: () => void;
-  onClearPayee: () => void;
-  onClearReconcile: () => void;
+export interface RegisterPillsFilter {
+  amountMin: number | null;
+  amountMax: number | null;
+  currency: string;
+  tagIds: number[];
+  tagNames: Map<number, string>;
+  onlyUntagged: boolean;
+  payeeName: string;
+  reconcileLabel: string;
 }
 
 export function buildRegisterPills(
-  input: RegisterFilterPillsInput,
+  f: RegisterPillsFilter,
+  onClear: (key: string) => void,
 ): Array<{ key: string; label: string; onremove: () => void }> {
   const out: Array<{ key: string; label: string; onremove: () => void }> = [];
-  if (input.minLabel !== null) out.push({ key: "min", label: input.minLabel, onremove: input.onClearMin });
-  if (input.maxLabel !== null) out.push({ key: "max", label: input.maxLabel, onremove: input.onClearMax });
-  if (input.tagsLabel !== null) out.push({ key: "tags", label: input.tagsLabel, onremove: input.onClearTags });
-  if (input.untaggedLabel !== null)
-    out.push({ key: "untagged", label: input.untaggedLabel, onremove: input.onClearUntagged });
-  if (input.payeeLabel !== null) out.push({ key: "payee", label: input.payeeLabel, onremove: input.onClearPayee });
-  if (input.reconcileLabel !== null)
-    out.push({ key: "state", label: input.reconcileLabel, onremove: input.onClearReconcile });
+  if (f.amountMin !== null)
+    out.push({
+      key: "min",
+      label: `${m.register_filter_min()}: ${formatBRL(f.amountMin, { currency: f.currency })}`,
+      onremove: () => onClear("min"),
+    });
+  if (f.amountMax !== null)
+    out.push({
+      key: "max",
+      label: `${m.register_filter_max()}: ${formatBRL(f.amountMax, { currency: f.currency })}`,
+      onremove: () => onClear("max"),
+    });
+  if (f.tagIds.length)
+    out.push({
+      key: "tags",
+      label: `${m.register_filter_tag()}: ${f.tagIds.map((id) => f.tagNames.get(id) ?? "?").join(", ")}`,
+      onremove: () => onClear("tags"),
+    });
+  if (f.onlyUntagged)
+    out.push({ key: "untagged", label: m.register_filter_untagged(), onremove: () => onClear("untagged") });
+  if (f.payeeName)
+    out.push({ key: "payee", label: `${m.register_filter_payee()}: ${f.payeeName}`, onremove: () => onClear("payee") });
+  if (f.reconcileLabel)
+    out.push({
+      key: "state",
+      label: `${m.register_filter_reconcile()}: ${f.reconcileLabel}`,
+      onremove: () => onClear("state"),
+    });
   return out;
+}
+
+export function reconcileStateLabel(state: string, reconcileDate: string, description: string): string {
+  if (state === "reconciled")
+    return m.reconcile_state_reconciled_aria({ date: formatDate(reconcileDate), description });
+  if (state === "cleared") return m.reconcile_state_cleared_aria({ description });
+  return m.reconcile_state_none_aria({ description });
 }

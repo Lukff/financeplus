@@ -151,7 +151,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
   with "≈" in the main currency only beside its balance; main-currency accounts show nothing extra.
   Pomar: pin exact symbols (`R$` / `$`) for both `pt-BR` and `en` and the other-currency rules in
   `valores.md`.
-- [ ] **M9-S3: Spending and receiving in another currency.** `Novo lançamento` from an account in
+- [x] **M9-S3: Spending and receiving in another currency.** `Novo lançamento` from an account in
   another currency: the amount in that currency, the main-currency equivalent from the newest rate
   (editable, changes the rate), saved as value and quantity. Editing, details dialog (including
   advanced splits) and reconcile dialog support both amounts. Forecasts and recurrences:

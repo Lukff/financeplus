@@ -61,6 +61,7 @@ type ScheduleView struct {
 	ToID        int64         `json:"toId"`
 	AmountState string        `json:"amountState"`
 	Amount      int64         `json:"amount"`
+	Currency    string        `json:"currency"`
 	PayeeID     int64         `json:"payeeId"`
 	PayeeName   string        `json:"payeeName"`
 	TagIDs      []int64       `json:"tagIds"`
@@ -84,7 +85,7 @@ func scheduleView(ctx context.Context, q db.Querier, sum bookkeeping.ScheduleSum
 	s := sum.Schedule
 	v := ScheduleView{
 		ID: s.ID, Name: s.Name, Description: s.Description, Kind: s.Kind, FromID: s.FromID, ToID: s.ToID,
-		AmountState: s.AmountState, Amount: s.Amount, PayeeID: s.PayeeID, TagIDs: s.TagIDs, Rule: rule, Adjust: s.Adjust,
+		AmountState: s.AmountState, Amount: s.Amount, Currency: sum.Currency, PayeeID: s.PayeeID, TagIDs: s.TagIDs, Rule: rule, Adjust: s.Adjust,
 		Paused: s.Paused, NextDate: sum.NextDate, Overdue: sum.Overdue, Estimate: sum.Estimate,
 	}
 	if v.TagIDs == nil {
@@ -217,10 +218,11 @@ type DueView struct {
 	Payee         string `json:"payee"`
 	Kind          string `json:"kind"`
 	// Amount is positive; Unknown says there is none yet (Estimate then says what it counts as).
-	Amount    int64 `json:"amount"`
-	Unknown   bool  `json:"unknown"`
-	Estimated bool  `json:"estimated"`
-	Estimate  int64 `json:"estimate"`
+	Amount    int64  `json:"amount"`
+	Currency  string `json:"currency"`
+	Unknown   bool   `json:"unknown"`
+	Estimated bool   `json:"estimated"`
+	Estimate  int64  `json:"estimate"`
 	// Overdue is true when the date is before today.
 	Overdue bool `json:"overdue"`
 }
@@ -242,7 +244,7 @@ func (s *ScheduleService) Due(days int) ([]DueView, error) {
 	for i, r := range rows {
 		v := DueView{
 			TransactionID: r.TransactionID, ScheduleID: r.ScheduleID, Nominal: r.Nominal, Date: r.Date, Description: r.Description,
-			Payee: r.PayeeName, Kind: r.Kind, Amount: r.Amount, Unknown: r.Unknown, Estimated: r.Estimated, Overdue: r.Date < today,
+			Payee: r.PayeeName, Kind: r.Kind, Amount: r.Amount, Currency: r.Currency, Unknown: r.Unknown, Estimated: r.Estimated, Overdue: r.Date < today,
 		}
 		if r.Unknown {
 			if _, ok := estimates[r.ScheduleID]; !ok {
@@ -262,7 +264,8 @@ func (s *ScheduleService) Due(days int) ([]DueView, error) {
 type RealizeInput struct {
 	TransactionID int64  `json:"transactionId"`
 	Date          string `json:"date"`   // YYYY-MM-DD
-	Amount        int64  `json:"amount"` // centavos, > 0
+	Amount        int64  `json:"amount"` // main currency minor units, > 0
+	Quantity      int64  `json:"quantity,omitempty"`
 }
 
 func (s *ScheduleService) Realize(in RealizeInput) error {
@@ -271,7 +274,7 @@ func (s *ScheduleService) Realize(in RealizeInput) error {
 		return err
 	}
 	return bookkeeping.RealizeForecast(context.Background(), conn, bookkeeping.RealizeInput{
-		TransactionID: in.TransactionID, Date: in.Date, Amount: in.Amount,
+		TransactionID: in.TransactionID, Date: in.Date, Amount: in.Amount, Quantity: in.Quantity,
 	})
 }
 
@@ -298,6 +301,7 @@ type OccurrenceInput struct {
 	TransactionID int64    `json:"transactionId"`
 	Date          string   `json:"date"`
 	Amount        *int64   `json:"amount"`
+	Quantity      *int64   `json:"quantity,omitempty"`
 	TagIDs        *[]int64 `json:"tagIds"`
 }
 
@@ -307,7 +311,7 @@ func (s *ScheduleService) UpdateOccurrence(in OccurrenceInput) error {
 		return err
 	}
 	return bookkeeping.UpdateOccurrence(context.Background(), conn, bookkeeping.UpdateOccurrenceInput{
-		TransactionID: in.TransactionID, Date: in.Date, Amount: in.Amount, TagIDs: in.TagIDs,
+		TransactionID: in.TransactionID, Date: in.Date, Amount: in.Amount, Quantity: in.Quantity, TagIDs: in.TagIDs,
 	})
 }
 

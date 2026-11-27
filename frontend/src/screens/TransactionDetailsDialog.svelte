@@ -16,6 +16,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { payeeFields, selectionFromDetail, type PayeeSelection } from "$lib/payees";
   import {
@@ -66,6 +67,8 @@
   let root = $state<HTMLElement>();
 
   const accountOf = (id: number) => accountState.list.find((a) => a.id === id);
+  const accountCur = (id: number) => accountOf(id)?.currency ?? ledgerState.currency;
+  const isForeign = (id: number) => accountCur(id) !== ledgerState.currency;
   const taggable = (id: number) => isTaggableType(accountOf(id)?.type);
   const nameOf = (id: number, fallback: string) => (accountOf(id) ? pathLabel(accountState.list, id) : fallback);
 
@@ -80,7 +83,7 @@
   });
 
   const left = $derived(remaining(drafts));
-  const block = $derived(saveBlock(drafts));
+  const block = $derived(saveBlock(drafts, isForeign));
   const blockText = $derived(
     block === "too_few"
       ? m.txd_too_few()
@@ -203,7 +206,10 @@
     saving = true;
     formError = "";
     try {
-      await TransactionService.Update(detail.id, buildInput(header, drafts, taggable, confirmReconciled, payee));
+      await TransactionService.Update(
+        detail.id,
+        buildInput(header, drafts, taggable, confirmReconciled, payee, isForeign),
+      );
     } catch (error) {
       if (payloadOf(error)?.code === "reconciled_split" && !confirmReconciled) askReconciled = true;
       else formError = errorMessage(error);
@@ -306,7 +312,12 @@
                 <span class="account">{nameOf(s.accountId, s.accountPath)}</span>
                 {#if s.amount !== null}
                   <Badge tone="plain">{sideLabel(s.side)}</Badge>
-                  <span class="fp-num fp-amount">{formatBRL(Math.abs(s.amount), { symbol: false })}</span>
+                  {#if s.accountCurrency && s.accountCurrency !== ledgerState.currency && s.quantity !== null}
+                    <Amount class="fp-num" value={Math.abs(s.quantity)} currency={s.accountCurrency} />
+                    <span class="fp-muted fp-num text-caption">≈ {formatBRL(Math.abs(s.amount))}</span>
+                  {:else}
+                    <span class="fp-num fp-amount">{formatBRL(Math.abs(s.amount), { symbol: false })}</span>
+                  {/if}
                 {:else}
                   <span class="fp-muted">—</span>
                 {/if}
@@ -402,8 +413,15 @@
                   </div>
                 </div>
                 <div data-first-amount={i === 0 ? "" : undefined}>
-                  <MoneyInput label={m.txd_amount()} bind:value={d.amount} />
+                  <MoneyInput label={m.txd_amount()} currency={ledgerState.currency} bind:value={d.amount} />
                 </div>
+                {#if isForeign(d.accountId)}
+                  <MoneyInput
+                    label={m.txd_quantity_label({ currency: accountCur(d.accountId) })}
+                    currency={accountCur(d.accountId)}
+                    bind:value={d.quantity}
+                  />
+                {/if}
                 <div class="remove">
                   <IconButton
                     icon={Trash2}
