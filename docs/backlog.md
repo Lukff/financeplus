@@ -117,7 +117,7 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 as a forecast entry of its own, seen in every forward-looking view and kept apart from recurring
 bills.
 
-**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 done 27/11/2026.
+**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 and S2 done 27/11/2026.
 
 **Decided with the user (27/11/2026):**
 - A one-off forecast is a transaction with `status = 'forecast'`, no `schedule_id` and no
@@ -173,10 +173,13 @@ builds the screen; the published Pomar view is updated once, after the user appr
 **As a** user, **I want** to mark a new entry as planned **so that** I record it where I already
 record everything.
 
-- [ ] The switch, "O valor é", "Data prevista" and "Salvar previsto" as in the approved study, for
-  Gastei, Recebi and Transferi; the advanced splits section is hidden while it is on.
-- [ ] Pomar: the `QuickEntry` README and the catalog (`DevComponents`) show the forecast state.
-- [ ] Texts through Paraglide; E2E on the mock build for the three amount kinds and a transfer.
+- [x] The switch, "O valor é", "Data prevista" and "Salvar previsto" as in the approved study, for
+  Gastei, Recebi and Transferi (new entries only; installments are hidden while it is on, and the
+  quick entry has no advanced splits section to hide).
+- [x] Pomar: the `QuickEntry` README shows the forecast state (the dialog is a screen, not a
+  `DevComponents` entry; it reuses `Switch` and `Segment`, already in the catalog).
+- [x] Texts through Paraglide; E2E on the mock build for the three amount kinds and a transfer
+  (`e2e/entry-forecast.spec.ts`).
 
 ### M7-S3: Planejar › Avulsos
 

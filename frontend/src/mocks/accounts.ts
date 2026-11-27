@@ -20,62 +20,9 @@ import { createCashFlowBackend } from "./reportsCashFlow";
 import { filterSetsUsingAccount } from "./reportSets";
 import { createTagBackend } from "./tags";
 
-type AccountType = "asset" | "liability" | "income" | "expense" | "equity";
+import type { AccountType, MockAccount, MockSplit, MockTx } from "./model";
 
-export interface MockAccount {
-  id: number;
-  parentId: number;
-  name: string;
-  type: AccountType;
-  subtype: string;
-  placeholder: boolean;
-  hidden: boolean;
-  closed: boolean;
-  /** A credit card's cycle days; 0 or absent when not set. */
-  closingDay?: number;
-  dueDay?: number;
-  /** Closing and due dates an imported invoice stated, by closing month. */
-  stated?: Record<string, { closing?: string; due?: string }>;
-  /** Raw balance: debits positive, like the core's. */
-  raw: number;
-  entries: number;
-}
-
-export interface MockTx {
-  id: number;
-  date: string;
-  time: string;
-  description: string;
-  notes: string;
-  /** 0 for none. */
-  payeeId: number;
-  /** Raw amounts, debits positive; sum to zero. */
-  splits: MockSplit[];
-  importBatchId?: number;
-  /** Plan id and installment number (0 for the plan's discount). */
-  planId?: number;
-  planNo?: number;
-  /** Forecast entries never count in balances. */
-  forecast?: boolean;
-  scheduleId?: number;
-  /** Nominal date assigned by the schedule rule. */
-  scheduleNominal?: string;
-  /** Amount is undefined yet or an estimate. */
-  unknownAmount?: boolean;
-  estimated?: boolean;
-}
-
-export interface MockSplit {
-  id: number;
-  accountId: number;
-  raw: number;
-  tagIds: number[];
-  memo: string;
-  /** none, cleared or reconciled. */
-  reconcile: string;
-  /** YYYY-MM-DD while reconciled. */
-  reconcileDate?: string;
-}
+export type { MockAccount, MockSplit, MockTx } from "./model";
 
 interface SplitInput {
   id: number;
@@ -570,6 +517,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
     confirmReconciled?: boolean;
     /** Null/omitted: tags untouched on an edit. An array (even empty) replaces the current tags. */
     tagIds?: number[] | null;
+    /** A one-off forecast instead of a posted entry; amountState is fixed (or ""), estimated or unknown. */
+    forecast?: boolean;
+    amountState?: string;
   }
 
   const tagsGiven = (input: EntryInput) => (input.tagIds ?? null) !== null;
@@ -593,7 +543,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
   function resolveEntry(input: EntryInput): { from: MockAccount; to: MockAccount } {
     {
       const list = store();
-      if (input.amount <= 0) fail("amount_not_positive", { amount: input.amount });
+      if (input.amount <= 0 && !(input.forecast && input.amountState === "unknown"))
+        fail("amount_not_positive", { amount: input.amount });
       const root = (type: AccountType) => list.find((a) => a.parentId === 0 && a.type === type)!;
       const real = (a: MockAccount) => a.type === "asset" || a.type === "liability";
       const pick = (id: number, fallback?: AccountType) =>
@@ -698,6 +649,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
         payeeId,
         splits: entrySplits(input, from, to, tagIds),
       };
+      if (input.forecast) {
+        const state = input.amountState || "fixed";
+        if (!["fixed", "estimated", "unknown"].includes(state) || (state === "unknown") !== (input.amount === 0))
+          fail("forecast_amount_state", { state, amount: input.amount });
+        // Forecasts never count in balances: kept apart and never applied.
+        tx.forecast = true;
+        tx.unknownAmount = state === "unknown";
+        tx.estimated = state === "estimated";
+        forecasts().push(tx);
+        return ok(tx.id);
+      }
       apply(tx, 1);
       txs().push(tx);
       return ok(tx.id);

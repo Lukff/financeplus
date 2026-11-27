@@ -24,11 +24,14 @@
   import InstallmentFields from "$lib/components/InstallmentFields.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
+  import Segment from "$lib/components/Segment.svelte";
   import Select from "$lib/components/Select.svelte";
+  import Switch from "$lib/components/Switch.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
   type DateChoice = "today" | "yesterday" | "before" | "other";
+  type AmountState = "fixed" | "estimated" | "unknown";
 
   let kind = $state<EntryKind>("expense");
   let amount = $state<number | null>(null);
@@ -45,6 +48,10 @@
   let installOn = $state(false);
   let installCount = $state(3);
   let installMode = $state<AmountMode>("total");
+  /** A one-off forecast: something planned that has not happened yet. */
+  let forecast = $state(false);
+  let amountState = $state<AmountState>("fixed");
+  let forecastDate = $state(isoDate(-7));
 
   let amountError = $state("");
   let fromError = $state("");
@@ -63,14 +70,27 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
+  /** Same day next month, or that month's last day when it is shorter. */
+  function inAMonth(): string {
+    const d = new Date();
+    const day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + 1);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
   const date = $derived(
-    dateChoice === "today"
-      ? isoDate(0)
-      : dateChoice === "yesterday"
-        ? isoDate(1)
-        : dateChoice === "before"
-          ? isoDate(2)
-          : otherDate,
+    forecast
+      ? forecastDate
+      : dateChoice === "today"
+        ? isoDate(0)
+        : dateChoice === "yesterday"
+          ? isoDate(1)
+          : dateChoice === "before"
+            ? isoDate(2)
+            : otherDate,
   );
 
   // Expense/income counterpart selectors only show when subaccounts exist beyond the root.
@@ -99,8 +119,18 @@
 
   const taggable = $derived(kind !== "transfer");
   const fromAccount = $derived(accountState.list.find((a) => a.id === fromId));
-  const canInstall = $derived(!editing && kind === "expense" && fromAccount?.subtype === "credit_card");
+  const canInstall = $derived(!editing && !forecast && kind === "expense" && fromAccount?.subtype === "credit_card");
   const installing = $derived(canInstall && installOn);
+  const amountKnown = $derived(!forecast || amountState !== "unknown");
+  const amountOptions = $derived([
+    { value: "fixed", label: m.sched_form_state_fixed() },
+    { value: "estimated", label: m.sched_form_state_estimated() },
+    { value: "unknown", label: m.sched_form_state_unknown() },
+  ]);
+  const forecastDates = $derived([
+    { label: m.entry_in_week(), value: isoDate(-7) },
+    { label: m.entry_in_month(), value: inAMonth() },
+  ]);
   const dirty = $derived(
     (!editing && amount !== null) ||
       description.trim() !== "" ||
@@ -174,6 +204,9 @@
         installOn = false;
         installCount = 3;
         installMode = "total";
+        forecast = false;
+        amountState = "fixed";
+        forecastDate = isoDate(-7);
         tagState.refresh().catch(logFailure);
         dateChoice = "today";
         otherDate = isoDate(0);
@@ -220,7 +253,8 @@
     if (saving) return;
     askReconciled = false;
     amountError = fromError = toError = formError = "";
-    if (!amount || amount <= 0) {
+    const value = amountKnown ? (amount ?? 0) : 0;
+    if (amountKnown && value <= 0) {
       amountError = m.error_amount_not_positive();
       return;
     }
@@ -241,7 +275,7 @@
       // An edit always sends the tags (omitting them would keep the old ones; an empty list clears them). Transfers take none.
       const input = {
         kind,
-        amount,
+        amount: value,
         fromId,
         toId,
         date,
@@ -251,6 +285,7 @@
         tagIds: taggable ? tagIds : null,
         ...payeeFields(payee, !!editing),
         confirmReconciled,
+        ...(forecast ? { forecast: true, amountState } : {}),
       };
       if (editing) await RegisterService.Update(editing.transactionId, input);
       else if (installing) {
@@ -258,7 +293,7 @@
           cardId: fromId,
           purchaseDate: date,
           count: installCount,
-          total: totalFor(installMode, amount, installCount),
+          total: totalFor(installMode, value, installCount),
           description: description.trim(),
           tagIds,
           expenseId: toId,
@@ -276,15 +311,19 @@
         title: installing
           ? m.toast_inst_created({
               count: String(installCount),
-              total: formatBRL(totalFor(installMode, amount, installCount)),
+              total: formatBRL(totalFor(installMode, value, installCount)),
             })
           : editing
             ? m.toast_entry_updated()
-            : kind === "expense"
-              ? m.toast_entry_expense({ amount: formatBRL(amount) })
-              : kind === "income"
-                ? m.toast_entry_income({ amount: formatBRL(amount) })
-                : m.toast_entry_transfer({ amount: formatBRL(amount) }),
+            : forecast
+              ? amountKnown
+                ? m.toast_entry_forecast({ amount: formatBRL(value) })
+                : m.toast_entry_forecast_unknown()
+              : kind === "expense"
+                ? m.toast_entry_expense({ amount: formatBRL(value) })
+                : kind === "income"
+                  ? m.toast_entry_income({ amount: formatBRL(value) })
+                  : m.toast_entry_transfer({ amount: formatBRL(value) }),
         detail: m.toast_entry_detail({ from, to }),
         tone: "success",
       });
@@ -376,7 +415,27 @@
         </div>
       {/if}
 
-      <MoneyInput size="lg" label={m.entry_amount()} bind:value={amount} error={amountError} autofocus />
+      {#if !editing}
+        <Switch label={m.entry_forecast()} description={m.entry_forecast_desc()} bind:checked={forecast} />
+      {/if}
+
+      {#if forecast}
+        <div class="fp-field">
+          <span class="fp-label" id="entry-amount-state">{m.sched_form_amount_state()}</span>
+          <Segment size="sm" labelledby="entry-amount-state" options={amountOptions} bind:value={amountState} />
+          {#if !amountKnown}<span class="fp-hint">{m.entry_amount_unknown_hint()}</span>{/if}
+        </div>
+      {/if}
+
+      {#if amountKnown}
+        <MoneyInput
+          size="lg"
+          label={forecast && amountState === "estimated" ? m.entry_amount_estimated() : m.entry_amount()}
+          bind:value={amount}
+          error={amountError}
+          autofocus
+        />
+      {/if}
 
       <TextField label={m.entry_description()} bind:value={description} autocomplete="off" />
 
@@ -412,34 +471,55 @@
         />
       {/if}
 
-      <div class="fp-field">
-        <span class="fp-label" id="entry-when">{m.entry_when()}</span>
-        <div class="fp-row" role="group" aria-labelledby="entry-when">
-          {#each quickDates as q (q.id)}
+      {#if forecast}
+        <div class="fp-field">
+          <span class="fp-label" id="entry-forecast-date">{m.entry_forecast_date()}</span>
+          <div class="fp-row" role="group" aria-labelledby="entry-forecast-date">
+            {#each forecastDates as q (q.label)}
+              <button
+                type="button"
+                class="fp-quick"
+                aria-pressed={forecastDate === q.value}
+                onclick={() => (forecastDate = q.value)}
+              >
+                {q.label} · {formatDate(q.value).slice(0, 5)}
+              </button>
+            {/each}
+            <span class="other"
+              ><DateInput ariaLabel={m.entry_forecast_date()} bind:value={forecastDate} size="sm" /></span
+            >
+          </div>
+        </div>
+      {:else}
+        <div class="fp-field">
+          <span class="fp-label" id="entry-when">{m.entry_when()}</span>
+          <div class="fp-row" role="group" aria-labelledby="entry-when">
+            {#each quickDates as q (q.id)}
+              <button
+                type="button"
+                class="fp-quick"
+                aria-pressed={dateChoice === q.id}
+                onclick={() => (dateChoice = q.id)}
+              >
+                {q.label()} · {formatDate(isoDate(q.days)).slice(0, 5)}
+              </button>
+            {/each}
             <button
               type="button"
               class="fp-quick"
-              aria-pressed={dateChoice === q.id}
-              onclick={() => (dateChoice = q.id)}
+              aria-pressed={dateChoice === "other"}
+              onclick={() => (dateChoice = "other")}
             >
-              {q.label()} · {formatDate(isoDate(q.days)).slice(0, 5)}
+              {m.entry_other_date()}
             </button>
-          {/each}
-          <button
-            type="button"
-            class="fp-quick"
-            aria-pressed={dateChoice === "other"}
-            onclick={() => (dateChoice = "other")}
-          >
-            {m.entry_other_date()}
-          </button>
-          {#if dateChoice === "other"}
-            <span class="other"
-              ><DateInput ariaLabel={m.entry_other_date_label()} bind:value={otherDate} size="sm" /></span
-            >
-          {/if}
+            {#if dateChoice === "other"}
+              <span class="other"
+                ><DateInput ariaLabel={m.entry_other_date_label()} bind:value={otherDate} size="sm" /></span
+              >
+            {/if}
+          </div>
         </div>
-      </div>
+      {/if}
 
       <details class="more" bind:open={moreOpen}>
         <summary class="text-label">{m.entry_more()}</summary>
@@ -483,9 +563,11 @@
         </div>
       {:else}
         <div class="fp-dialog-actions footer">
-          <span class="fp-hint note">{editing ? "" : m.entry_hint()}</span>
+          <span class="fp-hint note">{editing ? "" : forecast ? m.entry_forecast_hint() : m.entry_hint()}</span>
           <Button variant="quiet" onclick={cancel}>{m.action_cancel()}</Button>
-          <Button type="submit" variant="primary" size="lg" shortcut="Enter" disabled={saving}>{m.entry_save()}</Button>
+          <Button type="submit" variant="primary" size="lg" shortcut="Enter" disabled={saving}
+            >{forecast ? m.entry_save_forecast() : m.entry_save()}</Button
+          >
         </div>
       {/if}
     {/if}
