@@ -38,6 +38,7 @@ own unchecked boxes too.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
 - [ ] **M8-S1:** resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows).
 - [ ] **M8-S4:** on a real Linux desktop (GNOME or KDE), the window manager's snapping and window menu with the frameless window. Everything else was checked in WSLg on 27/11/2026.
+- [ ] **M9 (real window):** checked on 27/11/2026: a USD account in a BRL ledger (opening balance, spending, a cross-currency transfer, the rates and the manual rate, Contas, Início, Relatórios › Gastos and Patrimônio), a USD statement imported with no prior rate, and a ledger kept in dollars. Still to check: forecasts and contas fixas in a USD account and the cash flow, editing a saved cross-currency entry, undoing a USD import, the English UI with two currencies, and Linux.
 - [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time; protecting a ledger is not offered.
 
 ---
