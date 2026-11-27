@@ -649,18 +649,26 @@ type AccountNode struct {
 	// ClosingDay and DueDay are the card cycle days; 0 when not set.
 	ClosingDay int
 	DueDay     int
-	// Balance is the account's own balance in its currency; Total adds same-currency descendants.
-	Balance int64
-	Total   int64
+	// Balance is the account's own balance in its currency; Total adds same-currency descendants
+	// (or converted main-currency descendants on main-currency groups).
+	Balance     int64
+	Total       int64
+	MainBalance *int64
+	MissingRate bool
 }
 
 // ListAccounts returns every account in tree order (roots first, in their fixed order, each
 // followed by its children sorted by name), with natural-sign balances.
 func ListAccounts(ctx context.Context, q db.Querier) ([]AccountNode, error) {
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := db.ListAccountRows(ctx, q)
 	if err != nil {
 		return nil, err
 	}
+	rates := newRateLookup(ctx, q, mainCur, "9999-12-31")
 	children := map[int64][]db.AccountRow{}
 	var roots []db.AccountRow
 	for _, r := range rows {
@@ -677,8 +685,8 @@ func ListAccounts(ctx context.Context, q db.Querier) ([]AccountNode, error) {
 	}
 
 	var out []AccountNode
-	var walk func(r db.AccountRow, depth int) int64 // returns the raw subtree sum in r.Currency
-	walk = func(r db.AccountRow, depth int) int64 {
+	var walk func(r db.AccountRow, depth int) (sameCurRaw int64, mainCurRaw int64, missing bool, err error)
+	walk = func(r db.AccountRow, depth int) (int64, int64, bool, error) {
 		at := len(out)
 		out = append(out, AccountNode{
 			ID: r.ID, ParentID: r.ParentID, Name: r.Name, Type: r.Type, Subtype: r.Subtype,
@@ -687,17 +695,53 @@ func ListAccounts(ctx context.Context, q db.Querier) ([]AccountNode, error) {
 			ClosingDay: r.ClosingDay, DueDay: r.DueDay,
 		})
 		total := r.Balance
+		mainTotal := r.Balance
+		var missing bool
+		if r.Currency != mainCur {
+			mainTotal = 0
+		}
 		for _, c := range children[r.ID] {
-			childTotal := walk(c, depth+1)
+			cSame, cMain, cMiss, err := walk(c, depth+1)
+			if err != nil {
+				return 0, 0, false, err
+			}
 			if c.Currency == r.Currency {
-				total += childTotal
+				total += cSame
+			}
+			if r.Currency == mainCur {
+				mainTotal += cMain
+				if cMiss {
+					missing = true
+				}
+			}
+		}
+		if r.Currency == mainCur {
+			total = mainTotal
+		} else {
+			convOwn, ok, err := rates.convert(r.Balance, r.Currency)
+			if err != nil {
+				return 0, 0, false, err
+			}
+			convTotal, _, err := rates.convert(total, r.Currency)
+			if err != nil {
+				return 0, 0, false, err
+			}
+			if ok {
+				nat := natural(r.Type, convOwn)
+				out[at].MainBalance = &nat
+				mainTotal = convTotal
+			} else if total != 0 {
+				missing = true
 			}
 		}
 		out[at].Total = natural(r.Type, total)
-		return total
+		out[at].MissingRate = missing
+		return total, mainTotal, missing, nil
 	}
 	for _, r := range roots {
-		walk(r, 0)
+		if _, _, _, err := walk(r, 0); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

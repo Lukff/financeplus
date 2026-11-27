@@ -9,6 +9,7 @@ const acc = (id: number, name: string): HomeAccountView => ({
   subtype: "",
   currency: "BRL",
   balance: 0,
+  mainBalance: null,
   statement: null,
 });
 

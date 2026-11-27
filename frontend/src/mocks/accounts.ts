@@ -186,6 +186,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     depth: number;
     balance: number;
     total: number;
+    mainBalance: number | null;
     closingDay: number;
     dueDay: number;
   };
@@ -220,6 +221,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
           depth,
           balance: naturalSign(a.type, a.raw),
           total: naturalSign(a.type, total),
+          mainBalance: null,
           closingDay: a.closingDay ?? 0,
           dueDay: a.dueDay ?? 0,
         };
@@ -1369,6 +1371,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
             subtype: a.subtype,
             currency: a.currency ?? "BRL",
             balance: naturalSign(a.type, a.raw),
+            mainBalance: null,
             type: a.type,
             statement: homeStatement(a),
           };

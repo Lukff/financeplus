@@ -213,9 +213,9 @@ func TestForeignEntriesSplitsBatchCloseAndReconcile(t *testing.T) {
 	if byName["Wise USD"].Balance != 6500 || byName["Wise USD"].Currency != "USD" {
 		t.Fatalf("Wise USD node = %+v", byName["Wise USD"])
 	}
-	// Bancos (BRL) total = -55000 (from checkingBRL) — never adds 6500 USD!
-	if byName["Bancos"].Total != -55000 {
-		t.Fatalf("Bancos total = %d, want -55000", byName["Bancos"].Total)
+	// Bancos (BRL) total = -55000 (checkingBRL) + 35750 (wiseUSD 6500 * 5.50) = -19250.
+	if byName["Bancos"].Total != -19250 {
+		t.Fatalf("Bancos total = %d, want -19250", byName["Bancos"].Total)
 	}
 
 	// BatchUpdate refuses moving counterpart to an account in another currency.
@@ -468,6 +468,64 @@ func TestRatesCRUDAndCombinedList(t *testing.T) {
 	rates, err = bookkeeping.ListRates(ctx, conn)
 	if err != nil || len(rates) != 1 || rates[0].Source != db.PriceSourceEntry {
 		t.Fatalf("after delete ListRates = %+v, %v", rates, err)
+	}
+	assertCleanIntegrity(t, ctx, conn)
+}
+
+func TestHomeAndAccountsCurrencyTotals(t *testing.T) {
+	conn, ctx := openBRLTestLedger(t)
+	brlAcc, err := bookkeeping.CreateAccount(ctx, conn, bookkeeping.NewAccount{
+		Name: "Itau", Kind: bookkeeping.KindChecking, GroupName: "Bancos",
+		OpeningBalance: bookkeeping.Amt(100000), OpeningDate: "2026-01-01",
+		OpeningDescription: "Saldo", OpeningAccountName: "Saldos iniciais",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = brlAcc
+	// Foreign account with NO rate yet.
+	if _, err := bookkeeping.CreateAccount(ctx, conn, bookkeeping.NewAccount{
+		Name: "Wise EUR", Kind: bookkeeping.KindChecking, GroupName: "Bancos", Currency: "EUR",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Seed EUR balance without creating an entry-derived rate by using a direct USD account with rate vs EUR without.
+	wiseUSD, err := bookkeeping.CreateAccount(ctx, conn, bookkeeping.NewAccount{
+		Name: "Wise USD", Kind: bookkeeping.KindChecking, GroupName: "Bancos", Currency: "USD",
+		OpeningBalance: bookkeeping.Amt(10000), OpeningMainAmount: bookkeeping.Amt(50000), OpeningDate: "2026-01-01",
+		OpeningDescription: "Saldo", OpeningAccountName: "Saldos iniciais",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = wiseUSD
+	// Add manual USD rate on 2026-02-01 (1 USD = 5.50 BRL).
+	if _, err := db.InsertPrice(ctx, conn, "2026-02-01", "USD", 11, 2); err != nil {
+		t.Fatal(err)
+	}
+
+	home, err := bookkeeping.Home(ctx, conn, "2026-02-15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 100000 BRL + (10000 * 5.50 = 55000) = 155000.
+	if home.AssetsTotal != 155000 || home.NetWorth != 155000 {
+		t.Fatalf("Home totals = %d / %d, want 155000", home.AssetsTotal, home.NetWorth)
+	}
+	// Delete the USD rate? Actually Home checks LatestRateOnOrBefore (10000*5.50). Let's test ListAccounts too.
+	nodes, err := bookkeeping.ListAccounts(ctx, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]bookkeeping.AccountNode{}
+	for _, n := range nodes {
+		byName[n.Name] = n
+	}
+	if byName["Bancos"].Total != 155000 {
+		t.Fatalf("Bancos Total = %d, want 155000", byName["Bancos"].Total)
+	}
+	if byName["Wise USD"].MainBalance == nil || *byName["Wise USD"].MainBalance != 55000 {
+		t.Fatalf("Wise USD MainBalance = %v, want 55000", byName["Wise USD"].MainBalance)
 	}
 	assertCleanIntegrity(t, ctx, conn)
 }

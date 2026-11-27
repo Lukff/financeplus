@@ -105,7 +105,14 @@ export function createCashFlowBackend(deps: CashFlowDeps) {
     for (const a of assets) {
       const balance = raw.get(a.id) ?? 0;
       if (a.placeholder || !(selected.has(a.id) || (!a.hidden && !a.closed) || balance !== 0)) continue;
-      result.accounts.push({ id: a.id, name: a.name, group: parentName(a), balance, selected: selected.has(a.id) });
+      result.accounts.push({
+        id: a.id,
+        name: a.name,
+        currency: a.currency ?? "BRL",
+        group: parentName(a),
+        balance,
+        selected: selected.has(a.id),
+      });
       if (selected.has(a.id)) result.startBalance += balance;
     }
 

@@ -2,8 +2,10 @@ package reports
 
 import (
 	"context"
+	"sort"
 	"time"
 
+	"financeplus/internal/currency"
 	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
@@ -30,7 +32,8 @@ type NetWorthPoint struct {
 // the one of From to the one of To, in order; months that start after today are left out (the
 // future has no balance), so it is empty when the range lies entirely ahead.
 type NetWorthSeries struct {
-	Points []NetWorthPoint `json:"points"`
+	Points                []NetWorthPoint `json:"points"`
+	MissingRateCurrencies []string        `json:"missingRateCurrencies,omitempty"`
 }
 
 // NetWorth returns assets, liabilities and net worth at the end of every month of the range.
@@ -64,6 +67,10 @@ func NetWorth(ctx context.Context, q db.Querier, f Filter, today string) (NetWor
 	if f.From != "" && f.From > end {
 		return out, nil
 	}
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return NetWorthSeries{}, err
+	}
 	rows, err := db.NetWorthRunning(ctx, q, end, dedupe(f.AccountIDs))
 	if err != nil {
 		return NetWorthSeries{}, err
@@ -75,26 +82,55 @@ func NetWorth(ctx context.Context, q db.Querier, f Filter, today string) (NetWor
 		}
 		from = rows[0].Month + "-01"
 	}
-	// rows are ordered by month; carry the last known running sum of each side forward.
-	var assets, liabilities int64
+	type sideCur struct {
+		typ string
+		cur string
+	}
+	running := map[sideCur]int64{}
+	missingSet := map[string]bool{}
 	next := 0
 	for _, month := range monthsBetween(from, end) {
 		for next < len(rows) && rows[next].Month <= month {
-			if rows[next].Type == "asset" {
-				assets = rows[next].Raw
-			} else {
-				liabilities = -rows[next].Raw
-			}
+			running[sideCur{rows[next].Type, rows[next].Currency}] = rows[next].Raw
 			next++
 		}
-		date := monthLastDay(month)
-		if date > end {
-			date = end
+		date := min(monthLastDay(month), end)
+		var assets, liabilities int64
+		for k, raw := range running {
+			val, ok, err := convertAtDate(ctx, q, mainCur, k.cur, date, raw)
+			if err != nil {
+				return NetWorthSeries{}, err
+			}
+			if !ok {
+				missingSet[k.cur] = true
+				continue
+			}
+			if k.typ == "asset" {
+				assets += val
+			} else {
+				liabilities += -val
+			}
 		}
 		out.Points = append(out.Points, NetWorthPoint{Month: month, Date: date, Assets: assets,
 			Liabilities: liabilities, Net: assets - liabilities})
 	}
+	for cur := range missingSet {
+		out.MissingRateCurrencies = append(out.MissingRateCurrencies, cur)
+	}
+	sort.Strings(out.MissingRateCurrencies)
 	return out, nil
+}
+
+func convertAtDate(ctx context.Context, q db.Querier, mainCur, cur, date string, raw int64) (int64, bool, error) {
+	if cur == mainCur || raw == 0 {
+		return raw, true, nil
+	}
+	pr, ok, err := db.LatestRateOnOrBefore(ctx, q, mainCur, cur, date)
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	conv, err := currency.Convert(raw, currency.Ratio{Num: pr.Num, Den: pr.Den})
+	return conv, true, err
 }
 
 func monthLastDay(month string) string {

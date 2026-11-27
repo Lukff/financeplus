@@ -34,8 +34,10 @@ type AccountView struct {
 	ClosingDay int `json:"closingDay"`
 	DueDay     int `json:"dueDay"`
 	// Balance is the account's own balance in its currency; Total adds same-currency descendants.
-	Balance int64 `json:"balance"`
-	Total   int64 `json:"total"`
+	Balance     int64  `json:"balance"`
+	Total       int64  `json:"total"`
+	MainBalance *int64 `json:"mainBalance"`
+	MissingRate bool   `json:"missingRate,omitempty"`
 }
 
 func (s *AccountService) List() ([]AccountView, error) {
@@ -52,7 +54,8 @@ func (s *AccountService) List() ([]AccountView, error) {
 		v := AccountView{
 			ID: n.ID, Name: n.Name, Type: n.Type, Subtype: n.Subtype, Currency: n.Currency,
 			Placeholder: n.Placeholder, Hidden: n.Hidden, Closed: n.Closed, Root: n.Root, Depth: n.Depth,
-			Balance: n.Balance, Total: n.Total, ClosingDay: n.ClosingDay, DueDay: n.DueDay,
+			Balance: n.Balance, Total: n.Total, MainBalance: n.MainBalance, MissingRate: n.MissingRate,
+			ClosingDay: n.ClosingDay, DueDay: n.DueDay,
 		}
 		if n.ParentID != nil {
 			v.ParentID = *n.ParentID

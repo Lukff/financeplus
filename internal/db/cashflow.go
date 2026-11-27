@@ -12,12 +12,13 @@ type CashAccountRow struct {
 	ID          int64
 	ParentID    int64 // 0 for a root account
 	Name        string
+	Currency    string
 	Group       string
 	Subtype     string
 	Placeholder bool
 	Hidden      bool
 	Closed      bool
-	// Raw is the sum of the account's own posted splits (debit positive).
+	// Raw is the sum of the account's own posted splits (debit positive), in the account's currency.
 	Raw int64
 }
 
@@ -25,9 +26,9 @@ type CashAccountRow struct {
 // tree) with its own posted balance. Forecast entries never count.
 func ListCashAccounts(ctx context.Context, q Querier) ([]CashAccountRow, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT a.id, COALESCE(a.parent_id, 0), a.name, COALESCE(p.name, ''), COALESCE(a.subtype, ''),
+		SELECT a.id, COALESCE(a.parent_id, 0), a.name, a.currency, COALESCE(p.name, ''), COALESCE(a.subtype, ''),
 		       a.placeholder, a.hidden, a.closed,
-		       COALESCE(SUM(CASE WHEN t.status = 'posted' THEN s.amount END), 0)
+		       COALESCE(SUM(CASE WHEN t.status = 'posted' THEN s.quantity END), 0)
 		FROM accounts a
 		LEFT JOIN accounts p ON p.id = a.parent_id AND p.parent_id IS NOT NULL
 		LEFT JOIN splits s ON s.account_id = a.id
@@ -42,7 +43,7 @@ func ListCashAccounts(ctx context.Context, q Querier) ([]CashAccountRow, error) 
 	var out []CashAccountRow
 	for rows.Next() {
 		var r CashAccountRow
-		if err := rows.Scan(&r.ID, &r.ParentID, &r.Name, &r.Group, &r.Subtype, &r.Placeholder, &r.Hidden, &r.Closed, &r.Raw); err != nil {
+		if err := rows.Scan(&r.ID, &r.ParentID, &r.Name, &r.Currency, &r.Group, &r.Subtype, &r.Placeholder, &r.Hidden, &r.Closed, &r.Raw); err != nil {
 			return nil, fmt.Errorf("cash accounts: %w", err)
 		}
 		out = append(out, r)
@@ -111,8 +112,10 @@ type ForecastSplitRow struct {
 	ScheduleID        int64
 	InstallmentPlanID int64
 	AccountID         int64
+	Currency          string
 	// Amount is the raw amount (debit positive); nil when the entry has no amount yet.
 	Amount    *int64
+	Quantity  *int64
 	Estimated bool
 }
 
@@ -127,8 +130,10 @@ func ListForecastSplits(ctx context.Context, q Querier, accountIDs []int64, to s
 	args = append(args, to)
 	rows, err := q.QueryContext(ctx, `
 		SELECT t.id, t.date, t.description, COALESCE(t.schedule_id, 0), COALESCE(t.installment_plan_id, 0),
-		       s.account_id, s.amount, s.amount_estimated
-		FROM splits s JOIN transactions t ON t.id = s.transaction_id
+		       s.account_id, a.currency, s.amount, s.quantity, s.amount_estimated
+		FROM splits s
+		JOIN transactions t ON t.id = s.transaction_id
+		JOIN accounts a ON a.id = s.account_id
 		WHERE t.status = 'forecast' AND s.account_id IN (`+marks+`) AND t.date <= ?
 		ORDER BY t.date, t.id, s.id`, args...)
 	if err != nil {
@@ -138,15 +143,18 @@ func ListForecastSplits(ctx context.Context, q Querier, accountIDs []int64, to s
 	var out []ForecastSplitRow
 	for rows.Next() {
 		var (
-			r      ForecastSplitRow
-			amount sql.NullInt64
+			r           ForecastSplitRow
+			amount, qty sql.NullInt64
 		)
 		if err := rows.Scan(&r.TransactionID, &r.Date, &r.Description, &r.ScheduleID, &r.InstallmentPlanID,
-			&r.AccountID, &amount, &r.Estimated); err != nil {
+			&r.AccountID, &r.Currency, &amount, &qty, &r.Estimated); err != nil {
 			return nil, fmt.Errorf("forecast splits: %w", err)
 		}
 		if amount.Valid {
 			r.Amount = &amount.Int64
+		}
+		if qty.Valid {
+			r.Quantity = &qty.Int64
 		}
 		out = append(out, r)
 	}

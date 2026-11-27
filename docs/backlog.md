@@ -165,7 +165,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
 - [x] **M9-S5: Rates.** Configurações › Moedas: combined `UNION ALL` list (manual rates from `prices`
   + entry-derived rates from cross-currency splits), newest first; add and delete on manual rates
   only; the command bar finds it.
-- [ ] **M9-S6: Totals in the main currency.** `Home` (`AssetsTotal`/`LiabilitiesTotal` consistent
+- [x] **M9-S6: Totals in the main currency.** `Home` (`AssetsTotal`/`LiabilitiesTotal` consistent
   with cards), `Contas` tree totals, `NetWorthRunning` (grouped by `(type, currency, month)` summing
   `quantity`, converted at each month-end rate, surfacing a note when months or accounts lack a rate)
   and `CashFlow` (dynamically converting foreign forecasts at the newest rate). An account with no

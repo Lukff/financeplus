@@ -171,6 +171,9 @@
     <Badge tone="info"><Info class="fp-ico fp-ico--sm" aria-hidden="true" />{m.reports_cashflow_projection()}</Badge>
     <span>{m.reports_cashflow_note()}</span>
   </div>
+  {#if result?.missingRateCurrencies?.length}
+    <p class="fp-hint">{m.reports_missing_rate_note({ currencies: result.missingRateCurrencies.join(", ") })}</p>
+  {/if}
 
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.reports_cashflow_load_failed()} {loadError}</p>

@@ -2,7 +2,9 @@ package bookkeeping
 
 import (
 	"context"
+	"sort"
 
+	"financeplus/internal/currency"
 	"financeplus/internal/dates"
 	"financeplus/internal/db"
 )
@@ -10,12 +12,14 @@ import (
 // HomeAccount is a real account on the Home summary, in natural terms (what an asset holds, what
 // a liability owes).
 type HomeAccount struct {
-	ID       int64
-	Name     string
-	Currency string
-	Group    string // the group it sits in ("Banks"), empty when directly under the root
-	Subtype  string
-	Balance  int64
+	ID          int64
+	Name        string
+	Currency    string
+	Group       string // the group it sits in ("Banks"), empty when directly under the root
+	Subtype     string
+	Balance     int64
+	MainBalance *int64
+	MissingRate bool
 }
 
 // HomeSummary is what the Home screen shows. Every figure counts posted entries only; forecast
@@ -25,9 +29,10 @@ type HomeSummary struct {
 	Liabilities []HomeAccount
 	// AssetsTotal and LiabilitiesTotal are natural (liabilities positive when owed); NetWorth is
 	// AssetsTotal - LiabilitiesTotal.
-	AssetsTotal      int64
-	LiabilitiesTotal int64
-	NetWorth         int64
+	AssetsTotal           int64
+	LiabilitiesTotal      int64
+	NetWorth              int64
+	MissingRateCurrencies []string
 
 	// MonthStart and Today (YYYY-MM-DD) delimit the month to date.
 	MonthStart string
@@ -46,6 +51,40 @@ type HomeSummary struct {
 	UntaggedInAccount int
 }
 
+type rateLookup struct {
+	ctx     context.Context
+	q       db.Querier
+	mainCur string
+	date    string
+	cache   map[string]*currency.Ratio
+}
+
+func newRateLookup(ctx context.Context, q db.Querier, mainCur, date string) *rateLookup {
+	return &rateLookup{ctx: ctx, q: q, mainCur: mainCur, date: date, cache: map[string]*currency.Ratio{}}
+}
+
+func (rl *rateLookup) convert(amount int64, cur string) (int64, bool, error) {
+	if cur == rl.mainCur {
+		return amount, true, nil
+	}
+	ratio, seen := rl.cache[cur]
+	if !seen {
+		pr, ok, err := db.LatestRateOnOrBefore(rl.ctx, rl.q, rl.mainCur, cur, rl.date)
+		if err != nil {
+			return 0, false, err
+		}
+		if ok {
+			ratio = &currency.Ratio{Num: pr.Num, Den: pr.Den}
+		}
+		rl.cache[cur] = ratio
+	}
+	if ratio == nil {
+		return 0, false, nil
+	}
+	conv, err := currency.Convert(amount, *ratio)
+	return conv, true, err
+}
+
 // Home computes the Home summary in SQL. today is the machine's local date (YYYY-MM-DD), taken
 // as a parameter so the result is testable.
 func Home(ctx context.Context, q db.Querier, today string) (HomeSummary, error) {
@@ -54,30 +93,51 @@ func Home(ctx context.Context, q db.Querier, today string) (HomeSummary, error) 
 	}
 	s := HomeSummary{Today: today, MonthStart: today[:8] + "01", Assets: []HomeAccount{}, Liabilities: []HomeAccount{}}
 
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return HomeSummary{}, err
+	}
 	rows, err := db.ListHomeBalances(ctx, q)
 	if err != nil {
 		return HomeSummary{}, err
 	}
+	rates := newRateLookup(ctx, q, mainCur, today)
+	missingSet := map[string]bool{}
 	for _, r := range rows {
-		a := HomeAccount{ID: r.ID, Name: r.Name, Currency: r.Currency, Group: r.Group, Subtype: r.Subtype, Balance: r.Raw}
+		bal := r.Raw
 		if r.Type == TypeLiability {
-			a.Balance = -r.Raw
+			bal = -r.Raw
+		}
+		a := HomeAccount{ID: r.ID, Name: r.Name, Currency: r.Currency, Group: r.Group, Subtype: r.Subtype, Balance: bal}
+		mainVal, counted, err := rates.convert(bal, r.Currency)
+		if err != nil {
+			return HomeSummary{}, err
+		}
+		if r.Currency != mainCur {
+			if counted {
+				a.MainBalance = &mainVal
+			} else if bal != 0 {
+				a.MissingRate = true
+				missingSet[r.Currency] = true
+			}
+		}
+		if r.Type == TypeLiability {
 			s.Liabilities = append(s.Liabilities, a)
+			if counted {
+				s.LiabilitiesTotal += mainVal
+			}
 		} else {
 			s.Assets = append(s.Assets, a)
+			if counted {
+				s.AssetsTotal += mainVal
+			}
 		}
 	}
-
-	assets, err := db.RawTotalByType(ctx, q, TypeAsset)
-	if err != nil {
-		return HomeSummary{}, err
-	}
-	liabilities, err := db.RawTotalByType(ctx, q, TypeLiability)
-	if err != nil {
-		return HomeSummary{}, err
-	}
-	s.AssetsTotal, s.LiabilitiesTotal = assets, -liabilities
 	s.NetWorth = s.AssetsTotal - s.LiabilitiesTotal
+	for cur := range missingSet {
+		s.MissingRateCurrencies = append(s.MissingRateCurrencies, cur)
+	}
+	sort.Strings(s.MissingRateCurrencies)
 
 	income, err := db.RawTotalByTypeBetween(ctx, q, TypeIncome, s.MonthStart, today)
 	if err != nil {

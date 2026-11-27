@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"financeplus/internal/cards"
+	"financeplus/internal/currency"
 	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
@@ -43,11 +44,13 @@ const (
 
 // CashAccount is an asset account the cash flow can include. Balance is today's posted balance.
 type CashAccount struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Group    string `json:"group"`
-	Balance  int64  `json:"balance"`
-	Selected bool   `json:"selected"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Currency    string `json:"currency"`
+	Group       string `json:"group"`
+	Balance     int64  `json:"balance"`
+	Selected    bool   `json:"selected"`
+	MissingRate bool   `json:"missingRate,omitempty"`
 }
 
 // CashFlowPoint is the projected balance of the selected accounts at the end of a day. The first
@@ -154,10 +157,11 @@ type CashFlowResult struct {
 	Events       []CashFlowEvent `json:"events"`
 	Lowest       CashFlowLowest  `json:"lowest"`
 	// FirstNegativeDate is the first day the balance is below zero, "" when it never is.
-	FirstNegativeDate string              `json:"firstNegativeDate"`
-	Pending           []CashFlowPending   `json:"pending"`
-	Cards             []CashFlowCard      `json:"cards"`
-	Statements        []CashFlowStatement `json:"statements"`
+	FirstNegativeDate     string              `json:"firstNegativeDate"`
+	Pending               []CashFlowPending   `json:"pending"`
+	Cards                 []CashFlowCard      `json:"cards"`
+	Statements            []CashFlowStatement `json:"statements"`
+	MissingRateCurrencies []string            `json:"missingRateCurrencies,omitempty"`
 }
 
 type CashFlowOptions struct {
@@ -242,6 +246,13 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 		}
 	}
 
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return CashFlowResult{}, err
+	}
+	rates := newCFPaymentsRateCache(ctx, q, mainCur, today)
+	missingSet := map[string]bool{}
+
 	res := CashFlowResult{Today: today, HorizonMonths: horizonMonths, End: dates.AddMonthsClamped(today, horizonMonths),
 		Accounts: []CashAccount{}, Points: []CashFlowPoint{}, Events: []CashFlowEvent{},
 		Pending: []CashFlowPending{}, Cards: []CashFlowCard{}, Statements: []CashFlowStatement{}}
@@ -249,9 +260,20 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 		if a.Placeholder || !(selected[a.ID] || (!a.Hidden && !a.Closed) || a.Raw != 0) {
 			continue
 		}
-		res.Accounts = append(res.Accounts, CashAccount{ID: a.ID, Name: a.Name, Group: a.Group, Balance: a.Raw, Selected: selected[a.ID]})
-		if selected[a.ID] {
-			res.StartBalance += a.Raw
+		ca := CashAccount{ID: a.ID, Name: a.Name, Currency: a.Currency, Group: a.Group, Balance: a.Raw, Selected: selected[a.ID]}
+		mainVal, counted, err := rates.convert(a.Raw, a.Currency)
+		if err != nil {
+			return CashFlowResult{}, err
+		}
+		if !counted && a.Raw != 0 {
+			ca.MissingRate = true
+			if selected[a.ID] {
+				missingSet[a.Currency] = true
+			}
+		}
+		res.Accounts = append(res.Accounts, ca)
+		if selected[a.ID] && counted {
+			res.StartBalance += mainVal
 		}
 	}
 
@@ -290,45 +312,14 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 		}
 		group := splits[i:j]
 		i = j
-		head := group[0]
-		var (
-			net         int64
-			hasSelected bool
-			hasNull     bool
-			estimated   bool
-			acc         int64
-			accAbs      int64 = -1
-		)
-		for _, s := range group {
-			if selected[s.AccountID] {
-				hasSelected = true
-				if s.Amount != nil {
-					net += *s.Amount
-					estimated = estimated || s.Estimated
-					if abs := absInt(*s.Amount); abs > accAbs {
-						acc, accAbs = s.AccountID, abs
-					}
-				}
-			}
-			if s.Amount == nil {
-				hasNull = true
-				if acc == 0 {
-					acc = s.AccountID
-				}
-			}
+		ev, pend, err := forecastGroupItem(group, today, selected, rates, missingSet, accountName)
+		if err != nil {
+			return CashFlowResult{}, err
 		}
-		if acc == 0 {
-			acc = group[0].AccountID
-		}
-		switch {
-		case head.Date < today:
-			pending = append(pending, forecastPending(PendingOverdue, head, acc, accountName(acc)))
-		case hasNull:
-			pending = append(pending, forecastPending(PendingNoAmount, head, acc, accountName(acc)))
-		case hasSelected && net != 0:
-			events = append(events, CashFlowEvent{Date: head.Date, Kind: EventForecast, Description: head.Description,
-				AccountID: acc, AccountName: accountName(acc), Amount: net, Estimated: estimated,
-				TransactionID: head.TransactionID, ScheduleID: head.ScheduleID, InstallmentPlanID: head.InstallmentPlanID})
+		if pend != nil {
+			pending = append(pending, *pend)
+		} else if ev != nil {
+			events = append(events, *ev)
 		}
 	}
 
@@ -465,6 +456,10 @@ func CashFlow(ctx context.Context, q db.Querier, f Filter, horizonMonths int, to
 		res.Points = append(res.Points, CashFlowPoint{Date: res.End, Balance: bal, Kind: "end"})
 	}
 	res.Events = append(res.Events, events...)
+	for cur := range missingSet {
+		res.MissingRateCurrencies = append(res.MissingRateCurrencies, cur)
+	}
+	sort.Strings(res.MissingRateCurrencies)
 	return res, nil
 }
 
@@ -473,9 +468,108 @@ func forecastPending(kind string, s db.ForecastSplitRow, account int64, name str
 		TransactionID: s.TransactionID, ScheduleID: s.ScheduleID, InstallmentPlanID: s.InstallmentPlanID}
 }
 
+func forecastGroupItem(
+	group []db.ForecastSplitRow,
+	today string,
+	selected map[int64]bool,
+	rates *cfRateCache,
+	missingSet map[string]bool,
+	accountName func(int64) string,
+) (*CashFlowEvent, *CashFlowPending, error) {
+	head := group[0]
+	var (
+		net         int64
+		hasSelected bool
+		hasNull     bool
+		estimated   bool
+		acc         int64
+		accAbs      int64 = -1
+	)
+	for _, s := range group {
+		if selected[s.AccountID] {
+			hasSelected = true
+			if s.Amount != nil {
+				val := *s.Amount
+				if s.Currency != rates.mainCur && s.Quantity != nil {
+					conv, ok, err := rates.convert(*s.Quantity, s.Currency)
+					if err != nil {
+						return nil, nil, err
+					}
+					if !ok {
+						missingSet[s.Currency] = true
+						continue
+					}
+					val = conv
+				}
+				net += val
+				estimated = estimated || s.Estimated
+				if abs := absInt(val); abs > accAbs {
+					acc, accAbs = s.AccountID, abs
+				}
+			}
+		}
+		if s.Amount == nil {
+			hasNull = true
+			if acc == 0 {
+				acc = s.AccountID
+			}
+		}
+	}
+	if acc == 0 {
+		acc = head.AccountID
+	}
+	switch {
+	case head.Date < today:
+		p := forecastPending(PendingOverdue, head, acc, accountName(acc))
+		return nil, &p, nil
+	case hasNull:
+		p := forecastPending(PendingNoAmount, head, acc, accountName(acc))
+		return nil, &p, nil
+	case hasSelected && net != 0:
+		return &CashFlowEvent{Date: head.Date, Kind: EventForecast, Description: head.Description,
+			AccountID: acc, AccountName: accountName(acc), Amount: net, Estimated: estimated,
+			TransactionID: head.TransactionID, ScheduleID: head.ScheduleID, InstallmentPlanID: head.InstallmentPlanID}, nil, nil
+	}
+	return nil, nil, nil
+}
+
 func absInt(n int64) int64 {
 	if n < 0 {
 		return -n
 	}
 	return n
+}
+
+type cfRateCache struct {
+	ctx     context.Context
+	q       db.Querier
+	mainCur string
+	date    string
+	cache   map[string]*currency.Ratio
+}
+
+func newCFPaymentsRateCache(ctx context.Context, q db.Querier, mainCur, date string) *cfRateCache {
+	return &cfRateCache{ctx: ctx, q: q, mainCur: mainCur, date: date, cache: map[string]*currency.Ratio{}}
+}
+
+func (c *cfRateCache) convert(amount int64, cur string) (int64, bool, error) {
+	if cur == c.mainCur {
+		return amount, true, nil
+	}
+	ratio, seen := c.cache[cur]
+	if !seen {
+		pr, ok, err := db.LatestRateOnOrBefore(c.ctx, c.q, c.mainCur, cur, c.date)
+		if err != nil {
+			return 0, false, err
+		}
+		if ok {
+			ratio = &currency.Ratio{Num: pr.Num, Den: pr.Den}
+		}
+		c.cache[cur] = ratio
+	}
+	if ratio == nil {
+		return 0, false, nil
+	}
+	conv, err := currency.Convert(amount, *ratio)
+	return conv, true, err
 }

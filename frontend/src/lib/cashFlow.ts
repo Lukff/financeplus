@@ -11,9 +11,11 @@ export const defaultHorizon: Horizon = 6;
 export interface CashAccount {
   id: number;
   name: string;
+  currency: string;
   group: string;
   balance: number;
   selected: boolean;
+  missingRate?: boolean;
 }
 
 export interface CashFlowPoint {
@@ -90,6 +92,7 @@ export interface CashFlowResult {
   pending: CashFlowPending[];
   cards: CashFlowCard[];
   statements: CashFlowStatement[];
+  missingRateCurrencies?: string[];
 }
 
 /** A card paid from an account, as ReportService.CashFlow takes it (services.CashFlowPayer). */

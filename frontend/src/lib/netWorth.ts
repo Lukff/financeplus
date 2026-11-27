@@ -15,6 +15,7 @@ export interface NetWorthPoint {
 
 export interface NetWorthSeries {
   points: NetWorthPoint[];
+  missingRateCurrencies?: string[];
 }
 
 /** The ReportService filter of the tab: tags never apply, the account filter does. */

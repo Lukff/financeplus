@@ -113,6 +113,7 @@ const account = (over: Partial<AccountView>): AccountView => ({
   dueDay: 0,
   balance: 0,
   total: 0,
+  mainBalance: null,
   ...over,
 });
 

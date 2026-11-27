@@ -5,6 +5,7 @@
   import Scale from "@lucide/svelte/icons/scale";
   import type { AccountView } from "$bindings";
   import { accountIcon, displayName } from "$lib/accounts";
+  import { formatBRL } from "$lib/format";
   import { ledgerState } from "$lib/ledger.svelte";
   import { canAdjustOpening } from "$lib/opening";
   import { registerPath } from "$lib/register";
@@ -85,6 +86,13 @@
   {/snippet}
   {#snippet end()}
     {#if note}<small class="fp-muted note">{note}</small>{/if}
+    {#if account.currency !== ledgerState.currency && !account.root && !account.placeholder}
+      {#if account.mainBalance !== null}
+        <small class="fp-muted fp-num">≈ {formatBRL(account.mainBalance)}</small>
+      {:else if account.missingRate}
+        <small class="fp-muted">{m.accounts_no_rate()}</small>
+      {/if}
+    {/if}
     <Amount
       class="amount"
       value={account.placeholder ? account.total : account.balance}

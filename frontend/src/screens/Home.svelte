@@ -143,6 +143,11 @@
                   {/if}
                 </span>
                 <Amount value={account.balance} currency={account.currency} />
+                {#if account.mainBalance !== null}
+                  <small class="fp-muted fp-num">≈ {formatBRL(account.mainBalance)}</small>
+                {:else if account.missingRate}
+                  <small class="fp-muted">{m.accounts_no_rate()}</small>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -164,6 +169,11 @@
               <span>{m.home_owe_total({ amount: owe })}</span>
             </span>
             <span class="fp-metric-sub">{m.home_net_worth_sub()}</span>
+            {#if summary?.missingRateCurrencies?.length}
+              <span class="fp-metric-sub"
+                >{m.reports_missing_rate_note({ currencies: summary.missingRateCurrencies.join(", ") })}</span
+              >
+            {/if}
           {/snippet}
         </Metric>
       </div>

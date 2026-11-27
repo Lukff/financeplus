@@ -39,6 +39,7 @@
   const serviceFilter = $derived(netWorthServiceFilter(filter));
 
   let points = $state.raw<NetWorthPoint[]>([]);
+  let missingRates = $state.raw<string[]>([]);
   let loading = $state(true);
   let loadError = $state("");
   let request = 0;
@@ -52,6 +53,7 @@
       (series) => {
         if (mine !== request) return;
         points = series?.points ?? [];
+        missingRates = series?.missingRateCurrencies ?? [];
         loadError = "";
         loading = false;
       },
@@ -59,6 +61,7 @@
         if (mine !== request) return;
         loadError = errorMessage(error);
         points = [];
+        missingRates = [];
         loading = false;
       },
     );
@@ -155,6 +158,9 @@
       {/if}
     </ChartCard>
     <p class="fp-muted note">{m.reports_networth_note()}</p>
+    {#if missingRates.length}
+      <p class="fp-hint">{m.reports_missing_rate_note({ currencies: missingRates.join(", ") })}</p>
+    {/if}
   {/if}
 </div>
 

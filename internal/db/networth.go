@@ -9,9 +9,10 @@ import (
 // side had movements: Raw is the sum of every posted split on accounts of Type dated up to the last
 // day of Month (debit positive, as stored), so a liability that is owed is negative.
 type NetWorthRow struct {
-	Type  string // "asset" or "liability"
-	Month string // YYYY-MM
-	Raw   int64
+	Type     string // "asset" or "liability"
+	Currency string
+	Month    string // YYYY-MM
+	Raw      int64
 }
 
 // NetWorthRunning returns the running sum of posted splits on asset and liability accounts per
@@ -33,16 +34,16 @@ func NetWorthRunning(ctx context.Context, q Querier, to string, accountIDs []int
 	}
 	args = append(args, to)
 	rows, err := q.QueryContext(ctx, with+`
-		SELECT kind, month, SUM(moved) OVER (PARTITION BY kind ORDER BY month)
+		SELECT kind, currency, month, SUM(moved) OVER (PARTITION BY kind, currency ORDER BY month)
 		FROM (
-			SELECT a.type AS kind, substr(t.date, 1, 7) AS month, SUM(x.amount) AS moved
+			SELECT a.type AS kind, a.currency AS currency, substr(t.date, 1, 7) AS month, SUM(x.quantity) AS moved
 			FROM splits x
 			JOIN transactions t ON t.id = x.transaction_id AND t.status = 'posted'
 			JOIN accounts a ON a.id = x.account_id
-			WHERE a.type IN ('asset', 'liability')`+cond+` AND t.date <= ?
-			GROUP BY a.type, substr(t.date, 1, 7)
+			WHERE a.type IN ('asset', 'liability')`+cond+` AND t.date <= ? AND x.quantity IS NOT NULL
+			GROUP BY a.type, a.currency, substr(t.date, 1, 7)
 		)
-		ORDER BY month, kind`, args...)
+		ORDER BY month, kind, currency`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("net worth running sum: %w", err)
 	}
@@ -50,7 +51,7 @@ func NetWorthRunning(ctx context.Context, q Querier, to string, accountIDs []int
 	var out []NetWorthRow
 	for rows.Next() {
 		var r NetWorthRow
-		if err := rows.Scan(&r.Type, &r.Month, &r.Raw); err != nil {
+		if err := rows.Scan(&r.Type, &r.Currency, &r.Month, &r.Raw); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
