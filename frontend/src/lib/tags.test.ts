@@ -16,6 +16,7 @@ import {
   hasTopLevelNamed,
   highlight,
   pickerRows,
+  splitArchived,
   splitPath,
   subtreeIds,
   swapInSelection,
@@ -219,5 +220,20 @@ describe("a new tag takes the place of the chosen tag of its tree", () => {
     const next = [{ ...casa, children: [aluguel, { ...mercado, children: [feira, created] }] }, lazer, secreta, viagem];
     expect(swapInSelection(next, [7, 4], 30)).toEqual([4, 30]);
     expect(swapInSelection(next, [4], 30)).toEqual([4, 30]);
+  });
+});
+
+describe("splitArchived", () => {
+  it("moves archived tags to their own list, in tree order, and keeps one with a live child in place", () => {
+    const oldTrip = tag(11, "Paris", { parentId: 10, rootId: 10, path: "Viagem > Paris", hidden: true });
+    const live = tag(13, "Bahia", { parentId: 12, rootId: 12, path: "Festas > Bahia" });
+    const parties = tag(12, "Festas", { hidden: true, children: [live] });
+    const trips = tag(10, "Viagem", { children: [oldTrip] });
+    const out = splitArchived([casa, secreta, trips, parties]);
+    expect(out.archived.map((t) => t.id)).toEqual([5, 11]);
+    expect(out.tree.map((t) => t.id)).toEqual([2, 10, 12]);
+    expect(out.tree[1].children).toEqual([]);
+    expect(out.tree[2].children?.map((t) => t.id)).toEqual([13]);
+    expect(flattenTags(out.tree).map((f) => f.tag.id)).toContain(6);
   });
 });

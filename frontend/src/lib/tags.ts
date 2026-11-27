@@ -25,6 +25,31 @@ export function flattenTags(tags: readonly TagNode[] | null | undefined, depth =
   return out;
 }
 
+/**
+ * Splits the tag tree for the Tags screen: archived tags (`hidden`) leave the tree for the
+ * "Arquivadas" group, in tree order. An archived tag that still has a live descendant stays in the
+ * tree (marked), so that descendant keeps its place.
+ */
+export function splitArchived(tree: readonly TagNode[]): { tree: TagNode[]; archived: TagNode[] } {
+  const archived: TagNode[] = [];
+  const prune = (nodes: readonly TagNode[] | null | undefined): TagNode[] => {
+    const kept: TagNode[] = [];
+    for (const tag of nodes ?? []) {
+      const children = prune(tag.children);
+      if (tag.hidden && children.length === 0) archived.push(tag);
+      else kept.push({ ...tag, children });
+    }
+    return kept;
+  };
+  const kept = prune(tree);
+  return {
+    tree: kept,
+    archived: flattenTags(tree)
+      .map((f) => f.tag)
+      .filter((t) => archived.includes(t)),
+  };
+}
+
 export function findTag(tree: readonly TagNode[], id: number): TagNode | undefined {
   return flattenTags(tree).find((f) => f.tag.id === id)?.tag;
 }

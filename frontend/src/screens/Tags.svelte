@@ -2,6 +2,10 @@
   import { logFailure } from "$lib/logFailure";
   import { ledgerActivity } from "$lib/ledgerActivity.svelte";
   import { usePageSlot } from "$lib/pageHead.svelte";
+  import Archive from "@lucide/svelte/icons/archive";
+  import ArchiveRestore from "@lucide/svelte/icons/archive-restore";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Tag from "@lucide/svelte/icons/tag";
@@ -11,6 +15,7 @@
   import { createRequest } from "$lib/createRequest.svelte";
   import { m } from "$lib/paraglide/messages";
   import { tagState } from "$lib/tags.svelte";
+  import { splitArchived } from "$lib/tags";
   import { toasts } from "$lib/toasts.svelte";
   import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -70,6 +75,22 @@
     return true;
   }
 
+  const split = $derived(splitArchived(tagState.tree));
+  let archivedOpen = $state(false);
+
+  async function setArchived(tag: TagNode, archived: boolean) {
+    try {
+      await TagService.SetTagHidden(tag.id, archived);
+      toasts.push({
+        title: archived ? m.tags_toast_archived({ name: tag.name }) : m.tags_toast_unarchived({ name: tag.name }),
+        tone: "success",
+      });
+    } catch (error) {
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+    await tagState.refresh().catch(logFailure);
+  }
+
   const hasChildren = (tag: TagNode | null) => (tag?.children?.length ?? 0) > 0;
 
   usePageSlot(() => ({
@@ -78,12 +99,12 @@
   }));
 </script>
 
-{#snippet node(tag: TagNode, depth: number)}
+{#snippet node(tag: TagNode, depth: number, archivedGroup = false)}
   <li>
     <ListRow as="div" class={["trow", tag.hidden && "dim"]} style={`padding-left: ${6 + depth * 22}px`}>
-      {#snippet start()}<TagChip {tag} showParent={false} />{/snippet}
+      {#snippet start()}<TagChip {tag} showParent={archivedGroup} />{/snippet}
       {#snippet middle()}
-        {#if tag.hidden}<Badge>{m.tags_hidden_badge()}</Badge>{/if}
+        {#if tag.hidden && !archivedGroup}<Badge>{m.tags_hidden_badge()}</Badge>{/if}
       {/snippet}
       {#snippet end()}
         <span class="fp-muted usage" title={m.tags_usage_title()}
@@ -98,6 +119,19 @@
               icon: Plus,
               onselect: () => newTag(tag.id),
             },
+            tag.hidden
+              ? {
+                  label: m.tags_unarchive(),
+                  ariaLabel: m.tags_unarchive_aria({ name: tag.name }),
+                  icon: ArchiveRestore,
+                  onselect: () => setArchived(tag, false),
+                }
+              : {
+                  label: m.tags_archive(),
+                  ariaLabel: m.tags_archive_aria({ name: tag.name }),
+                  icon: Archive,
+                  onselect: () => setArchived(tag, true),
+                },
           ]}
         >
           {#snippet primary()}<IconButton
@@ -109,7 +143,7 @@
         </RowActions>
       {/snippet}
     </ListRow>
-    {#if tag.children?.length}
+    {#if tag.children?.length && !archivedGroup}
       <ul class="tree">
         {#each tag.children as child (child.id)}
           {@render node(child, depth + 1)}
@@ -129,10 +163,29 @@
     {#if tagState.tree.length}
       <section class="fp-card fp-card--work list" aria-label={m.tags_title()}>
         <ul class="tree root">
-          {#each tagState.tree as tag (tag.id)}
+          {#each split.tree as tag (tag.id)}
             {@render node(tag, 0)}
           {/each}
         </ul>
+        {#if split.archived.length > 0}
+          <div data-testid="tags-archived">
+            <Button
+              variant="quiet"
+              size="sm"
+              icon={archivedOpen ? ChevronDown : ChevronRight}
+              aria-expanded={archivedOpen}
+              onclick={() => (archivedOpen = !archivedOpen)}
+              >{m.tags_archived_group({ count: String(split.archived.length) })}</Button
+            >
+            {#if archivedOpen}
+              <ul class="tree root">
+                {#each split.archived as tag (tag.id)}
+                  {@render node(tag, 0, true)}
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        {/if}
       </section>
     {:else}
       <div class="fp-card fp-card--center">

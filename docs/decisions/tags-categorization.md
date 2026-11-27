@@ -38,8 +38,13 @@
 - **Entry tags:** a simple entry's tags (`tagIds`) go on the `Income`/`Expenses` split (transfers
   take none; an edit that turns an entry into a transfer drops them). On edit, omitting `tagIds`
   keeps the current tags; sending an array replaces all (`[]` clears). Deleting a tag in use needs
-  an explicit "remove from splits"; a tag with children cannot be deleted. Hidden tags stay on
-  their splits.
+  an explicit "remove from splits"; a tag with children cannot be deleted.
+- **Archived tags** (`tags.hidden`, "Arquivar" in the UI since M7-S5) leave the pickers and stay on
+  their splits, in reports and in filters. The Tags screen lists them in a collapsed "Arquivadas"
+  group after the tree, each chip with its path; an archived tag that still has a live descendant
+  stays in the tree, marked "Arquivada", so the descendant keeps its place. Archiving and
+  unarchiving are a row action (and the tag dialog's "Arquivar" checkbox); the tag never moves, so
+  unarchiving puts it back where it was. Archiving does not cascade to subtags.
 - **Reports and budgets** aggregate splits on `Income`/`Expenses` accounts by tag. Within one tree
   a split counts once; totals across trees may overlap and the UI says so on those views.
 - **Untagged** (what "uncategorized" used to be): a posted transaction with an `Income`/`Expenses`

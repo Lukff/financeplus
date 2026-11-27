@@ -117,7 +117,7 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 as a forecast entry of its own, seen in every forward-looking view and kept apart from recurring
 bills.
 
-**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 to S4 done 27/11/2026.
+**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 to S5 done 27/11/2026.
 
 **Decided with the user (27/11/2026):**
 - A one-off forecast is a transaction with `status = 'forecast'`, no `schedule_id` and no
@@ -214,11 +214,13 @@ costs and what is still open.
 **As a** user, **I want** to archive an event's tag once it is over **so that** it stops being
 suggested without losing its history.
 
-- [ ] "Ocultar nas listas de escolha" (`tags.hidden`) becomes "Arquivar"; archived tags stay on
-  their splits and in reports, as hidden ones do today.
-- [ ] The Tags screen gathers archived tags in a collapsed "Arquivadas" group at the end of the
-  tree; unarchiving puts the tag back where it was.
-- [ ] Texts, `docs/decisions/tags-categorization.md` and E2E updated.
+- [x] "Ocultar nas listas de escolha" (`tags.hidden`) becomes "Arquivar" (the dialog checkbox and a
+  row action "Arquivar" / "Desarquivar"); archived tags stay on their splits and in reports, as
+  hidden ones did.
+- [x] The Tags screen gathers archived tags in a collapsed "Arquivadas" group at the end of the
+  tree (an archived tag with a live subtag stays in the tree, marked); unarchiving puts the tag back
+  where it was.
+- [x] Texts, `docs/decisions/tags-categorization.md` and E2E (`e2e/tags-archive.spec.ts`) updated.
 
 **Definition of done:** a user plans an event's costs as one-off forecasts with a tag, sees them
 in Planejar, Home, cash flow and statement previews, confirms or imports them as they happen, and
