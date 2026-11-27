@@ -29,10 +29,10 @@
     "Marca"
   ],
   "lastChange": {
-    "at": "2026-11-27T09:40:00Z",
+    "at": "2026-11-27T14:20:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "M7: o QuickEntry ganha o estado Previsto (valor fixo, estimado ou ainda desconhecido, Data prevista, Salvar previsto); o Dialog é renderizado fora da linha que o abre, e o .fp-dialog define a própria cor e quebra de texto."
+    "note": "M8: novo componente TitleBar, a barra de título desenhada pelo app (marca, comando central no estilo do Command Center do VS Code e botões da janela em SVG), com as regiões de arrasto do Windows e do Linux."
   },
   "layout": "files",
   "libraries": [],

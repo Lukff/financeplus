@@ -92,8 +92,8 @@ S1 to S4 done 27/11/2026; the Linux window and two Windows window checks are in 
   *Done when:* the check list is filled in the decisions file; no product code kept if the spike
   fails (the milestone is then re-planned with the user).
 
-- [x] **M8-S2: `TitleBar` component in the Pomar.** *Done 27/11/2026: approved by the user; the
-  published Pomar view is updated once, at the end of M8.* The visual study for decisions 1 and 2
+- [x] **M8-S2: `TitleBar` component in the Pomar.** *Done 27/11/2026: approved by the user; published to the
+  Pomar view on 27/11/2026.* The visual study for decisions 1 and 2
   (screenshots in both themes), then the component in `frontend/src/lib/components/` with the
   design system README, tokens only, shown in `DevComponents`, a Vitest browser test (control
   labels, maximize/restore label swap, focus order). Window actions come in as callback props; the
