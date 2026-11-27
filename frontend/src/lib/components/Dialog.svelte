@@ -165,8 +165,12 @@
           <IconButton icon={X} size="sm" label={m.action_close()} shortcut="Esc" onclick={cancel} />
         {/if}
       </div>
-      {#if description}<p class="fp-dialog-body" id={descriptionId}>{description}</p>{/if}
-      {@render children?.()}
+      <!-- Only the body scrolls (dialogos.md): the title and the buttons stay put and the scrollbar never
+           runs past the rounded corners. -->
+      <div class="fp-dialog-scroll">
+        {#if description}<p class="fp-dialog-body" id={descriptionId}>{description}</p>{/if}
+        {@render children?.()}
+      </div>
       <!-- A dialog that only shows something has no footer: × and Esc close it, and "Cancelar" would cancel nothing. -->
       {#if !hideActions && (confirmLabel || footerNote)}
         <div class="fp-dialog-actions">
@@ -197,24 +201,12 @@
   }
   .fp-dialog {
     max-height: 100%;
-    overflow: auto;
   }
   .fp-dialog.fp-dialog--xwide {
     max-width: 760px;
   }
   .fp-dialog.fp-dialog--full {
     max-width: min(1180px, 100%);
-  }
-  /* On short windows the content scrolls and the buttons stay in reach at the foot of the dialog.
-     The negative margins cancel the dialog padding, so nothing moves when it all fits. */
-  .fp-dialog :global(.fp-dialog-actions) {
-    position: sticky;
-    /* sticky insets are measured inside the dialog padding */
-    bottom: -22px;
-    z-index: 2;
-    margin: -6px -22px -22px;
-    padding: 10px 22px 22px;
-    background: var(--surface);
   }
   .footer-note {
     margin-right: auto;

@@ -1,9 +1,4 @@
 {
-  "lib/components/Dialog.svelte": {
-    "styleLines": 0,
-    "shared": 0,
-    "raw": 2
-  },
   "lib/components/EmptyState.svelte": {
     "styleLines": 0,
     "shared": 0,
@@ -81,6 +76,11 @@
   },
   "screens/AnticipateDialog.svelte": {
     "styleLines": 14,
+    "shared": 0,
+    "raw": 0
+  },
+  "screens/Avulsos.svelte": {
+    "styleLines": 22,
     "shared": 0,
     "raw": 0
   },
@@ -228,6 +228,11 @@
     "styleLines": 49,
     "shared": 0,
     "raw": 2
+  },
+  "screens/RateList.svelte": {
+    "styleLines": 29,
+    "shared": 0,
+    "raw": 0
   },
   "screens/ReconcileDialog.svelte": {
     "styleLines": 84,

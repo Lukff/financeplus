@@ -265,6 +265,11 @@
 .fp-dialog--wide { max-width: 560px; }
 .fp-dialog-title { margin: 0; font-size: 19px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
 .fp-dialog-body { margin: 0; font-size: 14px; color: var(--ink-muted); }
+/* Só o corpo rola (dialogos.md): título e botões ficam no lugar e a barra de rolagem não passa pelos cantos arredondados. A folga de 4px em cima e embaixo deixa inteiro o anel de foco de quem encosta na borda. */
+.fp-dialog:has(> .fp-dialog-scroll) { overflow: hidden; }
+.fp-dialog-scroll { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; min-height: 0; overflow: auto; margin: -4px -22px; padding: 4px 22px; scrollbar-width: thin; }
+/* Botões que o próprio conteúdo desenha (lançamento rápido) ficam colados ao pé enquanto o corpo rola. */
+.fp-dialog-scroll .fp-dialog-actions { position: sticky; bottom: 0; z-index: 2; margin-top: 0; padding-top: 10px; background: var(--surface); }
 .fp-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .fp-panel { width: var(--size-panel); background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .fp-flow { display: grid; grid-template-columns: minmax(0,1fr) 20px minmax(0,1fr); align-items: center; gap: 6px; }
