@@ -214,6 +214,42 @@ decryption stream (no whole plaintext in memory). No cryptography of our own.
   password here. Refusing changes nothing, so a swapped unencrypted file is never taken silently. An
   encrypted file for a ledger without a password here asks for the password (M6-S3).
 
+### State matrix
+
+"Keyring" is this machine's `ledger:<id>` entry; "marker" is `hasPassword` in `ledgers.json`. Any
+refusal leaves the local ledger, the folder file, the stored sync state and the keyring untouched.
+
+With the ledger password:
+
+| Operation | Marker | Keyring | Folder file | Result |
+|---|---|---|---|---|
+| Send | off | — | none / never synced here | Asks a new password (twice); on success it is stored, marker and ask on |
+| Send | on | holds it | opens with it | No prompt |
+| Send | on | holds it | does not open | `sync_passphrase_wrong`: asks the current one; replaces the entry only after the send works |
+| Send | on | missing | any | `sync_passphrase_required`: asks once, checks it against the file, stores it |
+| Send | any | unavailable | any | `sync_passphrase_required` every time; nothing stored (M6-S5 polishes) |
+| Receive / use the folder's version | on | holds it | opens | No prompt |
+| Receive | on | holds it / missing | does not open | Asks; replaces the entry only after decryption |
+| Receive | off | — | encrypted | Asks; on success stores it, marker and ask on |
+| Change password (Sync screen) | on | holds it | opens with it | Current checked against the entry and the file, new twice, sent at once, then stored |
+| Change / remove in the picker | on, synced | — | — | `ledger_password_synced`: points to the Sync screen (remove refused until M6-S4) |
+| Add from folder | — | — | encrypted | Asks; checked by decrypting; stored with marker and ask on (if storing fails the ledger is added without a marker) |
+| Restore an encrypted backup | — | any | — | Decrypts with the typed value or the entry; never changes the entry |
+
+Encrypted and unencrypted forms:
+
+| Here | Folder file | Action | Result |
+|---|---|---|---|
+| no password | none | Enviar, password typed twice | `.fpl.age`, password kept here |
+| no password | none | Enviar sem senha | `.fpl` |
+| no password | `.fpl` | Enviar / Receber | `.fpl`, nothing asked |
+| no password | `.fpl` | Definir senha do livro | `.fpl.age`, old `.fpl` to backups, password kept |
+| password | `.fpl.age` | Remover senha do livro (current) | `.fpl`, old `.fpl.age` to backups, password dropped |
+| password | `.fpl` (removed elsewhere, or swapped) | Receber | asks; refuse: nothing; accept: received, password dropped |
+| no password | `.fpl.age` (set elsewhere) | Receber | asks for the password, keeps it |
+| any | both forms | any | `folder_both_forms`, nothing written |
+| password | `.fpl.age` | interrupted before the old form is set aside | new `.fpl` and state saved; `folder_both_forms` until the user removes `.fpl.age` |
+
 ### Ask on close
 
 When the app quits, or the ledger is closed or switched, and sync is configured, "Perguntar ao
