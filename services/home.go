@@ -21,11 +21,12 @@ func NewHomeService(session *ledgers.Session) *HomeService {
 
 // HomeAccountView balances use natural signs.
 type HomeAccountView struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Group   string `json:"group"`
-	Subtype string `json:"subtype"`
-	Balance int64  `json:"balance"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Currency string `json:"currency"`
+	Group    string `json:"group"`
+	Subtype  string `json:"subtype"`
+	Balance  int64  `json:"balance"`
 	// Statement is the open statement of a credit card with its cycle set; nil otherwise.
 	Statement *HomeStatementView `json:"statement"`
 }
@@ -60,7 +61,7 @@ type HomeSummaryView struct {
 func homeAccounts(ctx context.Context, q db.Querier, in []bookkeeping.HomeAccount, today string) []HomeAccountView {
 	out := make([]HomeAccountView, len(in))
 	for i, a := range in {
-		out[i] = HomeAccountView{ID: a.ID, Name: a.Name, Group: a.Group, Subtype: a.Subtype, Balance: a.Balance}
+		out[i] = HomeAccountView{ID: a.ID, Name: a.Name, Currency: a.Currency, Group: a.Group, Subtype: a.Subtype, Balance: a.Balance}
 		if a.Subtype == "credit_card" {
 			// A card without a cycle (or any other trouble) simply shows no statement line.
 			if st, err := cards.OpenStatement(ctx, q, a.ID, today); err == nil {

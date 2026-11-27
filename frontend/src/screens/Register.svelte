@@ -37,6 +37,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate, formatCount } from "$lib/format";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { installmentLabel } from "$lib/installments";
   import { planDialog } from "$lib/planDialog.svelte";
   import { canAdjustOpening } from "$lib/opening";
@@ -45,7 +46,15 @@
   import { quickEntry } from "$lib/quickEntry.svelte";
   import { asState, nextCleared, toggleNeedsConfirmation } from "$lib/reconcile";
   import { importPath } from "$lib/importing";
-  import { entryToForm, fetchPages, mergeReload, pagesFor, visibleRange, type AccountRef } from "$lib/register";
+  import {
+    buildRegisterPills,
+    entryToForm,
+    fetchPages,
+    mergeReload,
+    pagesFor,
+    visibleRange,
+    type AccountRef,
+  } from "$lib/register";
   import { amountToneClass, amountView, balanceKind } from "$lib/liability";
   import {
     allSelected,
@@ -682,44 +691,30 @@
     return names;
   });
 
-  const pills = $derived.by(() => {
-    const out: FilterPill[] = [];
-    if (amountMin !== null)
-      out.push({
-        key: "min",
-        label: `${m.register_filter_min()}: ${formatBRL(amountMin)}`,
-        onremove: () => (amountMin = null),
-      });
-    if (amountMax !== null)
-      out.push({
-        key: "max",
-        label: `${m.register_filter_max()}: ${formatBRL(amountMax)}`,
-        onremove: () => (amountMax = null),
-      });
-    if (tagIds.length)
-      out.push({
-        key: "tags",
-        label: `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`,
-        onremove: () => (tagIds = []),
-      });
-    if (onlyUntagged)
-      out.push({ key: "untagged", label: m.register_filter_untagged(), onremove: () => (onlyUntagged = false) });
-    if (payeeFilter)
-      out.push({
-        key: "payee",
-        label: `${m.register_filter_payee()}: ${payeeFilter.name}`,
-        onremove: () => (payeeFilter = null),
-      });
-    if (reconcileFilter !== "") {
-      const option = reconcileOptions.find((o) => o.value === reconcileFilter);
-      out.push({
-        key: "state",
-        label: `${m.register_filter_reconcile()}: ${option?.label ?? ""}`,
-        onremove: () => (reconcileFilter = ""),
-      });
-    }
-    return out;
-  });
+  const accCurrency = $derived(account?.currency ?? ledgerState.currency);
+  const fmt = (v: number, opts?: Parameters<typeof formatBRL>[1]) => formatBRL(v, { currency: accCurrency, ...opts });
+
+  const pills: FilterPill[] = $derived(
+    buildRegisterPills({
+      minLabel: amountMin !== null ? `${m.register_filter_min()}: ${fmt(amountMin)}` : null,
+      maxLabel: amountMax !== null ? `${m.register_filter_max()}: ${fmt(amountMax)}` : null,
+      tagsLabel: tagIds.length
+        ? `${m.register_filter_tag()}: ${tagIds.map((id) => tagNames.get(id) ?? "?").join(", ")}`
+        : null,
+      untaggedLabel: onlyUntagged ? m.register_filter_untagged() : null,
+      payeeLabel: payeeFilter ? `${m.register_filter_payee()}: ${payeeFilter.name}` : null,
+      reconcileLabel:
+        reconcileFilter !== ""
+          ? `${m.register_filter_reconcile()}: ${reconcileOptions.find((o) => o.value === reconcileFilter)?.label ?? ""}`
+          : null,
+      onClearMin: () => (amountMin = null),
+      onClearMax: () => (amountMax = null),
+      onClearTags: () => (tagIds = []),
+      onClearUntagged: () => (onlyUntagged = false),
+      onClearPayee: () => (payeeFilter = null),
+      onClearReconcile: () => (reconcileFilter = ""),
+    }),
+  );
 
   const canReconcile = $derived(account?.type === "asset" || account?.type === "liability");
 
@@ -779,10 +774,12 @@
   >
     {#snippet sub()}
       {#if account}
+        {#if accCurrency !== ledgerState.currency}<Badge>{accCurrency}</Badge>{/if}
         <span class="fp-muted">{owes ? m.register_owe_now() : m.register_balance()}</span>
         <Amount
           class="text-title-3"
           value={account.balance}
+          currency={accCurrency}
           data-testid={owes ? "register-owe-now" : "register-balance"}
         />
         {#if adjustable && hasOpening === false}
@@ -922,8 +919,8 @@
           <span
             class="fp-batchbar-total"
             data-testid="batch-total"
-            aria-label={selTotal === null ? undefined : m.batch_total_aria({ total: formatBRL(selTotal) })}
-            >{selTotal === null ? m.batch_total_calculating() : formatBRL(selTotal)}</span
+            aria-label={selTotal === null ? undefined : m.batch_total_aria({ total: fmt(selTotal) })}
+            >{selTotal === null ? m.batch_total_calculating() : fmt(selTotal)}</span
           >
           {#if !everythingSelected}
             <button type="button" onclick={selectEverything}>{m.batch_select_all({ count: formatCount(total) })}</button
@@ -1043,7 +1040,7 @@
                     <span role="cell" class="fp-num uamount">
                       {#if u.amount === null}<TextLink onclick={() => forecastActions[u.transactionId]?.openChange()}
                           >{m.sched_set_value()}</TextLink
-                        >{:else}{u.estimated ? "~" : ""}{formatBRL(owes ? -u.amount : u.amount, {
+                        >{:else}{u.estimated ? "~" : ""}{fmt(owes ? -u.amount : u.amount, {
                           symbol: false,
                           sign: true,
                         })}{/if}
@@ -1189,11 +1186,11 @@
                     <span
                       role="cell"
                       class={["fp-num fp-amount", amountToneClass(viewOf(entry).tone)]}
-                      title="{owes ? m.register_col_owe_after() : m.register_col_balance()}: {formatBRL(entry.balance)}"
-                      >{formatBRL(viewOf(entry).value, { symbol: false, sign: true })}</span
+                      title="{owes ? m.register_col_owe_after() : m.register_col_balance()}: {fmt(entry.balance)}"
+                      >{fmt(viewOf(entry).value, { symbol: false, sign: true })}</span
                     >
                     <span role="cell" class={["fp-num c-balance", entry.balance < 0 && "neg"]}
-                      >{formatBRL(entry.balance, { symbol: false })}</span
+                      >{fmt(entry.balance, { symbol: false })}</span
                     >
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
                     <span role="cell" class="state" onclick={(event) => event.stopPropagation()}>

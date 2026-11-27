@@ -141,7 +141,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
   the bindings. Update `docs/technical-decisions.md` and `docs/decisions/` alongside code.
   *Done when:* an existing ledger behaves exactly as before (all tests green), a ledger can be
   created in USD, and an account in the other currency holds balanced entries in the core.
-- [ ] **M9-S2: The ledger's currency and an account in another currency.** `format.ts`, `atoms.ts`
+- [x] **M9-S2: The ledger's currency and an account in another currency.** `format.ts`, `atoms.ts`
   (`Amount.svelte`), `MoneyInput.svelte` (including 0-decimal right-to-left digit entry without
   decimal separator, tested with a 0-decimal and a 3-decimal currency), and command-bar amount
   parsing (`search.ts`). New ledger dialog: main currency (Real, Dólar americano), and the ledger
@@ -149,7 +149,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
   main one, plus main-currency equivalent on foreign opening balances (same in `OpeningBalanceDialog`).
   The account list, account card and register show an other-currency account in its own currency,
   with "≈" in the main currency only beside its balance; main-currency accounts show nothing extra.
-  Pomar: pin exact symbols (`R$` / `US$`) for both `pt-BR` and `en` and the other-currency rules in
+  Pomar: pin exact symbols (`R$` / `$`) for both `pt-BR` and `en` and the other-currency rules in
   `valores.md`.
 - [ ] **M9-S3: Spending and receiving in another currency.** `Novo lançamento` from an account in
   another currency: the amount in that currency, the main-currency equivalent from the newest rate
@@ -159,7 +159,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
   takes `quantity` + `amount`, `ScheduleEstimate` averages `quantity`, and `schedule.Detect` compares
   `quantity` so FX swings don't break the 3% tolerance.
 - [ ] **M9-S4: Transfers between currencies.** Transferi between accounts of different currencies
-  asks for both amounts ("Saiu R$ 5.500,00 · Entrou US$ 1.000,00") and shows the resulting rate;
+  asks for both amounts ("Saiu R$ 5.500,00 · Entrou $ 1.000,00") and shows the resulting rate;
   two-foreign-currency transfers require an explicit main-currency `amount` in the core (disallowed
   in UI while only 2 currencies exist).
 - [ ] **M9-S5: Rates.** Configurações › Moedas: combined `UNION ALL` list (manual rates from `prices`

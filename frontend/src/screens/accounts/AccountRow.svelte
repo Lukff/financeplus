@@ -5,6 +5,7 @@
   import Scale from "@lucide/svelte/icons/scale";
   import type { AccountView } from "$bindings";
   import { accountIcon, displayName } from "$lib/accounts";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { canAdjustOpening } from "$lib/opening";
   import { registerPath } from "$lib/register";
   import { reviewPath } from "$lib/review";
@@ -69,6 +70,9 @@
   {#snippet middle()}
     {#if account.hidden}<Badge>{m.accounts_badge_hidden()}</Badge>{/if}
     {#if account.closed}<Badge>{m.accounts_badge_closed()}</Badge>{/if}
+    {#if account.currency !== ledgerState.currency && !account.root && !account.placeholder}
+      <Badge>{account.currency}</Badge>
+    {/if}
     {#if queue}
       <Badge
         tone="warning"
@@ -81,7 +85,12 @@
   {/snippet}
   {#snippet end()}
     {#if note}<small class="fp-muted note">{note}</small>{/if}
-    <Amount class="amount" value={account.placeholder ? account.total : account.balance} muted={account.placeholder} />
+    <Amount
+      class="amount"
+      value={account.placeholder ? account.total : account.balance}
+      currency={account.currency}
+      muted={account.placeholder}
+    />
     <RowActions label={m.row_menu_aria({ name: account.name })} {items}>
       {#snippet primary()}
         <IconButton

@@ -9,6 +9,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
+  import { ledgerState } from "$lib/ledger.svelte";
   import {
     balanceAfter,
     defaultOpeningDate,
@@ -42,6 +43,7 @@
   let current = $state<OpeningBalanceView | null>(null);
   // The amount is typed as positive digits; the direction is its own choice (natural = signed).
   let amount = $state<number | null>(null);
+  let mainAmount = $state<number | null>(null);
   let direction = $state<OpeningDirection>("usual");
   let date = $state(todayISO());
   let formError = $state("");
@@ -59,6 +61,7 @@
         current = view;
         const split = view.exists ? fromNatural(view.amount) : null;
         amount = split ? split.magnitude : null;
+        mainAmount = view.exists && view.mainAmount !== 0 ? Math.abs(view.mainAmount) : null;
         direction = split ? split.direction : "usual";
         date = defaultOpeningDate(view, todayISO());
         // The fields appear only now, after the Dialog placed its first focus: move it to the amount.
@@ -69,14 +72,21 @@
   });
 
   const name = $derived(account ? displayName(account) : "");
+  const accCurrency = $derived(account?.currency ?? ledgerState.currency);
+  const isForeign = $derived(accCurrency !== ledgerState.currency);
   const liability = $derived(account?.type === "liability");
   const next = $derived(toNatural(amount, direction));
 
   // Zero has no direction: emptying the amount puts the choice back to the usual one.
   $effect(() => {
-    if (!amount) direction = "usual";
+    if (!amount) {
+      direction = "usual";
+      mainAmount = null;
+    }
   });
   const change = $derived(current ? openingChange(current, next, date) : "none");
+  const mainChanged = $derived(isForeign && next !== 0 && (mainAmount ?? 0) !== Math.abs(current?.mainAmount ?? 0));
+  const hasChange = $derived(change !== "none" || mainChanged);
   const after = $derived(current ? balanceAfter(current.balance, current, next) : 0);
   const locked = $derived(!!current?.reconciled);
 
@@ -96,7 +106,7 @@
       const result = await AccountService.SetOpeningBalance({
         accountId: account.id,
         amount: next,
-        mainAmount: null,
+        mainAmount: isForeign && next !== 0 && mainAmount ? toNatural(mainAmount, direction) : null,
         date,
         openingDescription: m.account_opening_description(),
         openingAccountName: m.account_opening_account_name(),
@@ -125,13 +135,16 @@
   title={m.opening_title({ name })}
   description={m.account_new_opening_hint()}
   confirmLabel={m.opening_save()}
-  confirmDisabled={!current || locked || change === "none"}
+  confirmDisabled={!current || locked || !hasChange || (isForeign && next !== 0 && !mainAmount)}
   onconfirm={save}
 >
   {#if current}
     <p class="fp-muted line" data-testid="opening-current">
       {current.exists
-        ? m.opening_current({ amount: formatBRL(current.amount), date: formatDate(current.date) })
+        ? m.opening_current({
+            amount: formatBRL(current.amount, { currency: accCurrency }),
+            date: formatDate(current.date),
+          })
         : m.opening_current_none()}
     </p>
     {#if locked}
@@ -144,6 +157,7 @@
         <MoneyInput
           label={liability ? m.opening_amount_liability() : m.opening_amount_asset()}
           hint={current.exists ? m.opening_zero_hint() : undefined}
+          currency={accCurrency}
           bind:value={amount}
           id={AMOUNT_ID}
           tone={amount && direction === "unusual" ? "negative" : undefined}
@@ -156,15 +170,27 @@
       </div>
       {#if amount}
         <OpeningDirectionField {liability} bind:value={direction} id="opening-adjust-direction" />
+        {#if isForeign}
+          <MoneyInput
+            label={m.account_new_opening_main_label({ currency: ledgerState.currency })}
+            hint={m.account_new_opening_main_hint()}
+            currency={ledgerState.currency}
+            bind:value={mainAmount}
+          />
+        {/if}
       {/if}
       <p class="line" role="status" data-testid="opening-preview">
         {#if change === "none"}
           {#each previewParts( m.opening_preview_same( { amount: AMOUNT_MARK } ), { [AMOUNT_MARK]: current.balance } ) as part, i (i)}
-            {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}>{formatBRL(part)}</span>{/if}
+            {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}
+                >{formatBRL(part, { currency: accCurrency })}</span
+              >{/if}
           {/each}
         {:else}
           {#each previewParts( m.opening_preview( { from: FROM_MARK, to: TO_MARK } ), { [FROM_MARK]: current.balance, [TO_MARK]: after } ) as part, i (i)}
-            {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}>{formatBRL(part)}</span>{/if}
+            {#if typeof part === "string"}{part}{:else}<span class={[part < 0 && "neg"]}
+                >{formatBRL(part, { currency: accCurrency })}</span
+              >{/if}
           {/each}
         {/if}
       </p>
@@ -179,9 +205,9 @@
   title={m.opening_remove_title({ name })}
   description={current
     ? m.opening_remove_text({
-        amount: formatBRL(current.amount),
-        from: formatBRL(current.balance),
-        to: formatBRL(after),
+        amount: formatBRL(current.amount, { currency: accCurrency }),
+        from: formatBRL(current.balance, { currency: accCurrency }),
+        to: formatBRL(after, { currency: accCurrency }),
       })
     : ""}
   confirmLabel={m.opening_remove_confirm()}

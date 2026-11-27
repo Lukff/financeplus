@@ -9,13 +9,14 @@ import (
 
 // HomeBalanceRow is a real account (asset or liability) with its raw posted balance.
 type HomeBalanceRow struct {
-	ID   int64
-	Name string
-	Type string // asset | liability
+	ID       int64
+	Name     string
+	Type     string // asset | liability
+	Currency string
 	// Group is the name of the parent when it is not a root account, else empty.
 	Group   string
 	Subtype string
-	// Raw is the sum of the account's own posted splits: debits positive, credits negative.
+	// Raw is the sum of the account's own posted splits in its currency: debits positive, credits negative.
 	Raw int64
 }
 
@@ -24,8 +25,8 @@ type HomeBalanceRow struct {
 // Only posted splits count.
 func ListHomeBalances(ctx context.Context, q Querier) ([]HomeBalanceRow, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT a.id, a.name, a.type, COALESCE(p.name, ''), COALESCE(a.subtype, ''),
-		       COALESCE(SUM(CASE WHEN t.status = 'posted' THEN s.amount END), 0) AS raw
+		SELECT a.id, a.name, a.type, a.currency, COALESCE(p.name, ''), COALESCE(a.subtype, ''),
+		       COALESCE(SUM(CASE WHEN t.status = 'posted' THEN s.quantity END), 0) AS raw
 		FROM accounts a
 		LEFT JOIN accounts p ON p.id = a.parent_id AND p.parent_id IS NOT NULL
 		LEFT JOIN splits s ON s.account_id = a.id
@@ -41,7 +42,7 @@ func ListHomeBalances(ctx context.Context, q Querier) ([]HomeBalanceRow, error) 
 	var out []HomeBalanceRow
 	for rows.Next() {
 		var r HomeBalanceRow
-		if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Group, &r.Subtype, &r.Raw); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Type, &r.Currency, &r.Group, &r.Subtype, &r.Raw); err != nil {
 			return nil, fmt.Errorf("home balances: %w", err)
 		}
 		out = append(out, r)

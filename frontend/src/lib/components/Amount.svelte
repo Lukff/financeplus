@@ -4,8 +4,10 @@
   import type { AccountRef } from "$lib/register";
 
   interface Props extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
-    /** Centavos. Negative reads "−R$ …". Optional only when `text` is given. */
+    /** Minor units. Negative reads "−<symbol> …". Optional only when `text` is given. */
     value?: number;
+    /** ISO 4217 code (defaults to the open ledger's currency). */
+    currency?: string;
     /** Verbatim text in place of the formatted value ("~ R$ 10,00", "a definir"): the amount classes still apply. */
     text?: string;
     /** Pomar sizes: none (the surrounding text), "md" (13px), "lg" (30px) or "display" (32px). */
@@ -20,9 +22,20 @@
     counterpart?: AccountRef;
   }
 
-  let { value = 0, text, size, muted = false, tone, account, counterpart, class: className, ...rest }: Props = $props();
+  let {
+    value = 0,
+    currency,
+    text,
+    size,
+    muted = false,
+    tone,
+    account,
+    counterpart,
+    class: className,
+    ...rest
+  }: Props = $props();
 
-  const parts = $derived(amountParts({ value, size, muted, tone, account, counterpart }));
+  const parts = $derived(amountParts({ value, currency, size, muted, tone, account, counterpart }));
 </script>
 
 <span class={[...parts.classes, className]} {...rest}>{text ?? parts.text}</span>

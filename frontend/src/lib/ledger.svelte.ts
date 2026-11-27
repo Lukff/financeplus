@@ -1,3 +1,4 @@
+import { setActiveCurrency } from "./currency";
 import { logFailure } from "./logFailure";
 import { errorMessage } from "$lib/errors";
 import { LedgerService, ScheduleService } from "$bindings";
@@ -23,8 +24,14 @@ class LedgerState {
   /** Bumped when the open ledger's data was replaced under the screens (a receive): they remount. */
   generation = $state(0);
 
+  /** Active main currency of the open ledger (defaults to BRL when none is open). */
+  get currency(): string {
+    return this.current?.currency || "BRL";
+  }
+
   async init() {
     this.current = await LedgerService.Current();
+    setActiveCurrency(this.current?.currency ?? "BRL");
     if (this.current) await preferences.load(this.current.id);
     this.ready = true;
   }
@@ -36,6 +43,7 @@ class LedgerState {
   /** The password of the open livro changed through sync: pick up `hasPassword` without remounting the screens. */
   async refreshCurrent() {
     this.current = await LedgerService.Current();
+    setActiveCurrency(this.current?.currency ?? "BRL");
     await this.refresh();
   }
 
@@ -47,6 +55,7 @@ class LedgerState {
     syncStatus.reset();
     preferences.reset();
     this.current = await LedgerService.Open(id, password);
+    setActiveCurrency(this.current.currency);
     if (this.current.passwordLost) {
       // A synced ledger keeps its marker: the folder file confirms the password at the next sync.
       const name = this.current.name;
@@ -124,6 +133,7 @@ class LedgerState {
     reportSetState.reset();
     budgetAlerts.reset();
     this.current = await LedgerService.Current();
+    setActiveCurrency(this.current?.currency ?? "BRL");
     if (this.current) await preferences.load(this.current.id); // the received file may carry other preferences
     this.generation++;
     await syncStatus.refresh();
@@ -133,6 +143,7 @@ class LedgerState {
   async close() {
     await LedgerService.Close();
     this.current = null;
+    setActiveCurrency("BRL");
     preferences.reset();
     accountState.reset();
     tagState.reset();

@@ -1,6 +1,7 @@
 // Locale-aware formatters. The Go core stores money as int64 centavos and never returns text;
 // the frontend turns it into what the user reads. Amounts must stay below 2^53 centavos.
 
+import { currencyDecimals, currencySymbol, getActiveCurrency } from "./currency";
 import { parseLocale, type AppLocale } from "./locale";
 import { getLocale } from "./paraglide/runtime";
 
@@ -59,18 +60,37 @@ const activeLocale = (): AppLocale => parseLocale(getLocale());
 export interface AmountOptions {
   /** Show "+" on positive amounts (negative amounts always show the minus sign). */
   sign?: boolean;
-  /** Include the "R$" prefix. Tables omit it. Defaults to true. */
+  /** Include the currency symbol prefix. Tables omit it. Defaults to true. */
   symbol?: boolean;
+  /** Override the active ledger currency (e.g. "USD"). */
+  currency?: string;
 }
 
-/** Formats integer centavos as BRL using the active locale's separators. */
-export function formatBRL(centavos: number, { sign = false, symbol = true }: AmountOptions = {}): string {
+/** Formats integer minor units in `currency` using the active locale's separators. */
+export function formatMoney(
+  minor: number,
+  currency: string = getActiveCurrency(),
+  { sign = false, symbol = true }: AmountOptions = {},
+): string {
   const loc = activeLocale();
-  const abs = Math.abs(centavos);
-  const dec = loc === "en" ? "." : ",";
-  const body = `${integer[loc].format(Math.floor(abs / 100))}${dec}${String(abs % 100).padStart(2, "0")}`;
-  const sig = centavos < 0 ? MINUS : sign && centavos > 0 ? "+" : "";
-  return `${sig}${symbol ? `R$${NBSP}` : ""}${body}`;
+  const decimals = currencyDecimals(currency);
+  const abs = Math.abs(minor);
+  let body: string;
+  if (decimals === 0) {
+    body = integer[loc].format(abs);
+  } else {
+    const scale = 10 ** decimals;
+    const dec = loc === "en" ? "." : ",";
+    body = `${integer[loc].format(Math.floor(abs / scale))}${dec}${String(abs % scale).padStart(decimals, "0")}`;
+  }
+  const sig = minor < 0 ? MINUS : sign && minor > 0 ? "+" : "";
+  const prefix = symbol ? `${currencySymbol(currency)}${NBSP}` : "";
+  return `${sig}${prefix}${body}`;
+}
+
+/** Formats integer minor units in the active ledger's currency (or `opts.currency`). */
+export function formatBRL(centavos: number, opts: AmountOptions = {}): string {
+  return formatMoney(centavos, opts.currency ?? getActiveCurrency(), opts);
 }
 
 /** An instant (RFC 3339, as Go sends it) -> the user's local calendar day. */
@@ -145,6 +165,8 @@ export function centavosFromDigits(text: string): number | null {
   if (!digits) return null;
   return Math.min(Number(digits.slice(0, 16)), MAX_CENTAVOS);
 }
+
+export const minorFromDigits = centavosFromDigits;
 
 /** A whole number for display, with thousands separators: 10001 -> "10.001" (pt-BR) or "10,001" (en). */
 export function formatCount(n: number): string {

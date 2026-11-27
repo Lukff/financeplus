@@ -7,6 +7,7 @@ const acc = (id: number, name: string): HomeAccountView => ({
   name,
   group: "",
   subtype: "",
+  currency: "BRL",
   balance: 0,
   statement: null,
 });

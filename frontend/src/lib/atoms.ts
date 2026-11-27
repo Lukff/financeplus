@@ -1,4 +1,4 @@
-import { formatBRL } from "./format";
+import { formatMoney } from "./format";
 import { amountToneClass, amountView } from "./liability";
 import type { AccountRef } from "./register";
 
@@ -9,8 +9,9 @@ export type AmountSize = "md" | "lg" | "display";
 export type BadgeTone = "positive" | "negative" | "warning" | "info" | "accent" | "forecast" | "dashed" | "plain";
 
 export interface AmountInput {
-  /** Centavos. */
+  /** Minor units in `currency` (defaults to the open ledger's currency). */
   value: number;
+  currency?: string;
   size?: AmountSize;
   muted?: boolean;
   /** Fixed tone for a value that is not read through an account (import lines): green income or muted transfer. Ignored with `account`. */
@@ -20,7 +21,7 @@ export interface AmountInput {
   counterpart?: AccountRef;
 }
 
-export function amountParts({ value, size, muted = false, tone, account, counterpart }: AmountInput): {
+export function amountParts({ value, currency, size, muted = false, tone, account, counterpart }: AmountInput): {
   text: string;
   classes: string[];
 } {
@@ -34,7 +35,7 @@ export function amountParts({ value, size, muted = false, tone, account, counter
     size && `fp-amount--${size}`,
     muted && "fp-muted",
   ].filter((c): c is string => Boolean(c));
-  return { text: formatBRL(view.value), classes };
+  return { text: formatMoney(view.value, currency), classes };
 }
 
 export function badgeClasses(tone?: BadgeTone): string[] {

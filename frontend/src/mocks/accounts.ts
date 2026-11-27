@@ -1366,6 +1366,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
             name: a.name,
             group: parent && parent.parentId !== 0 ? parent.name : "",
             subtype: a.subtype,
+            currency: a.currency ?? "BRL",
             balance: naturalSign(a.type, a.raw),
             type: a.type,
             statement: homeStatement(a),

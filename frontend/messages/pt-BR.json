@@ -2267,5 +2267,14 @@
   "titlebar_minimize": "Minimizar",
   "titlebar_maximize": "Maximizar",
   "titlebar_restore": "Restaurar",
-  "titlebar_close": "Fechar"
+  "titlebar_close": "Fechar",
+  "ledger_currency_label": "Moeda principal",
+  "ledger_currency_hint": "Moeda usada nos totais e na maioria das contas deste livro.",
+  "currency_name_brl": "Real ({symbol})",
+  "currency_name_usd": "Dólar americano ({symbol})",
+  "currency_short_brl": "Real ({symbol})",
+  "currency_short_usd": "Dólar ({symbol})",
+  "account_new_currency_label": "Moeda",
+  "account_new_opening_main_label": "Equivalente em {currency}",
+  "account_new_opening_main_hint": "Valor na moeda principal do livro na data do saldo."
 }

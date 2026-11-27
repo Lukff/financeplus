@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { centavosFromDigits, formatBRL } from "$lib/format";
+  import { currencySymbol, getActiveCurrency } from "$lib/currency";
+  import { formatMoney, minorFromDigits } from "$lib/format";
 
   interface Props {
-    /** Amount in centavos, or null while empty. */
+    /** Amount in minor units, or null while empty. */
     value?: number | null;
+    /** ISO 4217 currency code (defaults to the open ledger's currency). */
+    currency?: string;
     label: string;
     hint?: string;
     error?: string;
@@ -23,6 +26,7 @@
 
   let {
     value = $bindable(null),
+    currency,
     label,
     hint,
     error,
@@ -33,6 +37,8 @@
     size = "md",
   }: Props = $props();
 
+  const cur = $derived(currency || getActiveCurrency());
+  const affix = $derived(`${tone === "negative" ? "−" : ""}${currencySymbol(cur)}`);
   const uid = $props.id();
   const id = $derived(idProp ?? `money-${uid}`);
   const messageId = $derived(`${id}-msg`);
@@ -40,13 +46,13 @@
   const describedBy = $derived(
     [error || hint ? messageId : "", tone && toneNote ? toneId : ""].filter(Boolean).join(" ") || undefined,
   );
-  const shown = $derived(value === null ? "" : formatBRL(value, { symbol: false }));
+  const shown = $derived(value === null ? "" : formatMoney(value, cur, { symbol: false }));
 
   // The field fills from the right: the user types digits only and the separators appear by
   // themselves. Typing replaces the text, then the browser value is re-synced to the formatted one.
   function oninput(event: Event & { currentTarget: HTMLInputElement }) {
-    value = centavosFromDigits(event.currentTarget.value);
-    event.currentTarget.value = value === null ? "" : formatBRL(value, { symbol: false });
+    value = minorFromDigits(event.currentTarget.value);
+    event.currentTarget.value = value === null ? "" : formatMoney(value, cur, { symbol: false });
   }
 </script>
 
@@ -57,13 +63,13 @@
     data-tone={tone}
     data-size={size}
   >
-    <span class="fp-affix" aria-hidden="true">{tone === "negative" ? "−R$" : "R$"}</span>
+    <span class="fp-affix" aria-hidden="true">{affix}</span>
     <input
       {id}
       class={["fp-input fp-input--num", size === "lg" && "text-amount-lg"]}
       inputmode="decimal"
       autocomplete="off"
-      placeholder={formatBRL(0, { symbol: false })}
+      placeholder={formatMoney(0, cur, { symbol: false })}
       value={shown}
       data-autofocus={autofocus ? "" : undefined}
       {oninput}

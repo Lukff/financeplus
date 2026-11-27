@@ -2267,5 +2267,14 @@
   "titlebar_minimize": "Minimize",
   "titlebar_maximize": "Maximize",
   "titlebar_restore": "Restore",
-  "titlebar_close": "Close"
+  "titlebar_close": "Close",
+  "ledger_currency_label": "Main currency",
+  "ledger_currency_hint": "Currency used in totals and most accounts of this book.",
+  "currency_name_brl": "Real ({symbol})",
+  "currency_name_usd": "US Dollar ({symbol})",
+  "currency_short_brl": "Real ({symbol})",
+  "currency_short_usd": "Dollar ({symbol})",
+  "account_new_currency_label": "Currency",
+  "account_new_opening_main_label": "Equivalent in {currency}",
+  "account_new_opening_main_hint": "Amount in the book's main currency on the balance date."
 }

@@ -10,11 +10,12 @@ import (
 // HomeAccount is a real account on the Home summary, in natural terms (what an asset holds, what
 // a liability owes).
 type HomeAccount struct {
-	ID      int64
-	Name    string
-	Group   string // the group it sits in ("Banks"), empty when directly under the root
-	Subtype string
-	Balance int64
+	ID       int64
+	Name     string
+	Currency string
+	Group    string // the group it sits in ("Banks"), empty when directly under the root
+	Subtype  string
+	Balance  int64
 }
 
 // HomeSummary is what the Home screen shows. Every figure counts posted entries only; forecast
@@ -58,7 +59,7 @@ func Home(ctx context.Context, q db.Querier, today string) (HomeSummary, error) 
 		return HomeSummary{}, err
 	}
 	for _, r := range rows {
-		a := HomeAccount{ID: r.ID, Name: r.Name, Group: r.Group, Subtype: r.Subtype, Balance: r.Raw}
+		a := HomeAccount{ID: r.ID, Name: r.Name, Currency: r.Currency, Group: r.Group, Subtype: r.Subtype, Balance: r.Raw}
 		if r.Type == TypeLiability {
 			a.Balance = -r.Raw
 			s.Liabilities = append(s.Liabilities, a)

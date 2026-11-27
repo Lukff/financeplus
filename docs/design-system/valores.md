@@ -50,3 +50,14 @@ Cartão de crédito e empréstimo. Por baixo, o livro guarda a dívida como cré
 - O saldo se chama **"Devo agora"** no cabeçalho da conta e **"Devo depois"** na coluna corrida do registro. Nunca "Saldo": numa dívida a palavra sugere dinheiro disponível.
 - "Devo agora" é o número da tela (`text-amount-lg`).
 - Faturas e o cartão "O que eu devo" do Início continuam como eram: o valor devido sem sinal, em `ink`, com a palavra que dá o sentido.
+
+## Outras moedas
+
+O livro tem uma moeda principal (BRL ou USD) escolhida na criação. Contas correntes, poupança, carteira, investimento, a receber e empréstimo podem usar outra moeda.
+
+| Item | Regra |
+|---|---|
+| Símbolos | **`R$`** para BRL e **`$`** para USD, tanto em `pt-BR` quanto em `en` (`−$ 100,00` ou `−$ 100.00`). |
+| Casas decimais | Segue o padrão ISO 4217 da moeda (0 casas para JPY, 3 para BHD, 2 para as demais). Em moedas de 0 casas, a digitação corre da direita para a esquerda sem separador decimal. |
+| Conta na moeda principal | Nada extra: sem badge de moeda e sem conversão. |
+| Conta em outra moeda | Mostra sempre o valor na própria moeda, com badge discreto (`USD`) quando o contexto não a identifica; o equivalente aproximado (`≈`) na moeda principal aparece só ao lado de saldos, nunca em cada linha do registro. |

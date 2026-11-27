@@ -2,6 +2,7 @@
 // tags and payees are matched. Entries are matched in Go (RegisterService.All).
 
 import { scoreText } from "./commands";
+import { currencyDecimals, getActiveCurrency } from "./currency";
 import { parseLocale, type AppLocale } from "./locale";
 import { getLocale } from "./paraglide/runtime";
 
@@ -18,17 +19,25 @@ export interface SearchGroup<T extends Named = Named> {
   more: number;
 }
 
-const AMOUNT_PT = /^(?:r\$)?\s*[-−]?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/i;
-const AMOUNT_EN = /^(?:r\$)?\s*[-−]?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/i;
+const AMOUNT_PT = /^(?:r\$|\$|brl|usd)?\s*[-−]?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,3}))?$/i;
+const AMOUNT_EN = /^(?:r\$|\$|brl|usd)?\s*[-−]?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,3}))?$/i;
 
-/** Centavos when the text reads as an amount in the active locale; null otherwise. */
-export function amountQuery(text: string, loc: AppLocale = parseLocale(getLocale())): number | null {
+/** Minor units when the text reads as an amount in the active locale and currency; null otherwise. */
+export function amountQuery(
+  text: string,
+  loc: AppLocale = parseLocale(getLocale()),
+  currency: string = getActiveCurrency(),
+): number | null {
   const pattern = loc === "en" ? AMOUNT_EN : AMOUNT_PT;
   const match = pattern.exec(text.trim());
   if (!match) return null;
+  const dec = currencyDecimals(currency);
+  const frac = match[2] ?? "";
+  if (frac.length > dec) return null;
   const thousands = loc === "en" ? "," : ".";
-  const cents = Number(match[1].replaceAll(thousands, "")) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return cents > 0 && Number.isSafeInteger(cents) ? cents : null;
+  const whole = Number(match[1].replaceAll(thousands, ""));
+  const minor = dec === 0 ? whole : whole * 10 ** dec + Number(frac.padEnd(dec, "0"));
+  return minor > 0 && Number.isSafeInteger(minor) ? minor : null;
 }
 
 function match<T extends Named>(list: readonly T[], term: string): SearchGroup<T> {

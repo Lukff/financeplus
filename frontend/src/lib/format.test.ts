@@ -4,6 +4,7 @@ import {
   MAX_CENTAVOS,
   centavosFromDigits,
   formatBRL,
+  formatMoney,
   formatCount,
   formatDate,
   formatMonthLong,
@@ -45,6 +46,17 @@ describe("formatBRL", () => {
 
   it("never uses a hyphen-minus", () => {
     expect(formatBRL(-1)).not.toContain("-");
+  });
+
+  it("formats USD ($), 0-decimal (JPY), and 3-decimal (BHD) currencies across locales", () => {
+    expect(formatMoney(123456, "USD")).toBe(`$${nb}1.234,56`);
+    expect(formatMoney(-123456, "USD", { sign: true })).toBe(`−$${nb}1.234,56`);
+    expect(formatMoney(1500, "JPY")).toBe(`¥${nb}1.500`);
+    expect(formatMoney(12345, "BHD")).toBe(`BHD${nb}12,345`);
+    setLocale("en", { reload: false });
+    expect(formatMoney(123456, "USD")).toBe(`$${nb}1,234.56`);
+    expect(formatMoney(1500, "JPY")).toBe(`¥${nb}1,500`);
+    expect(formatMoney(12345, "BHD")).toBe(`BHD${nb}12.345`);
   });
 });
 

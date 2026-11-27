@@ -142,7 +142,7 @@
                     >
                   {/if}
                 </span>
-                <Amount value={account.balance} />
+                <Amount value={account.balance} currency={account.currency} />
               </li>
             {/each}
           </ul>

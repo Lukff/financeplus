@@ -5,7 +5,9 @@
   import { AccountService } from "$bindings";
   import { groupName, kinds, pathLabel, rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
+  import { ALLOWED_FOREIGN_KINDS, UI_CURRENCIES, currencySymbol } from "$lib/currency";
   import { errorMessage, payloadOf } from "$lib/errors";
+  import { ledgerState } from "$lib/ledger.svelte";
   import { toNatural, type OpeningDirection } from "$lib/opening";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
@@ -14,6 +16,7 @@
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import OptionGrid from "$lib/components/OptionGrid.svelte";
   import OpeningDirectionField from "$lib/components/OpeningDirection.svelte";
+  import Segment from "$lib/components/Segment.svelte";
   import Select from "$lib/components/Select.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
@@ -23,10 +26,12 @@
 
   let kind = $state(kinds[0].id);
   let name = $state("");
+  let currency = $state(ledgerState.currency);
   let parentId = $state(SUGGESTED);
   let closingDay = $state(0);
   let dueDay = $state(0);
   let opening = $state<number | null>(null);
+  let openingMain = $state<number | null>(null);
   let openingDirection = $state<OpeningDirection>("usual");
   let openingDate = $state(today());
   let nameError = $state("");
@@ -36,16 +41,21 @@
 
   const kindInfo = $derived(kinds.find((k) => k.id === kind) ?? kinds[0]);
   const canOpen = $derived(kindInfo.type === "asset" || kindInfo.type === "liability");
+  const canForeign = $derived(ALLOWED_FOREIGN_KINDS.has(kind));
+  const accountCurrency = $derived(canForeign ? currency : ledgerState.currency);
+  const isForeign = $derived(accountCurrency !== ledgerState.currency);
 
   $effect(() => {
     if (!open) return;
     kind = kinds[0].id;
     name = "";
+    currency = ledgerState.currency;
     parentId = SUGGESTED;
     changingPlace = false;
     closingDay = 0;
     dueDay = 0;
     opening = null;
+    openingMain = null;
     openingDirection = "usual";
     openingDate = today();
     nameError = "";
@@ -55,11 +65,18 @@
 
   // Zero has no direction: emptying the amount puts the choice back to the usual one.
   $effect(() => {
-    if (!opening) openingDirection = "usual";
+    if (!opening) {
+      openingDirection = "usual";
+      openingMain = null;
+    }
   });
 
   $effect(() => {
     const wanted = kind;
+    if (!ALLOWED_FOREIGN_KINDS.has(wanted)) {
+      currency = ledgerState.currency;
+      openingMain = null;
+    }
     parentId = SUGGESTED;
     AccountService.Suggest(wanted).then(
       (s) => {
@@ -102,11 +119,12 @@
         kind,
         parentId,
         groupName: suggestion?.groupKey ? groupName(suggestion.groupKey) : "",
-        currency: "",
+        currency: accountCurrency,
         closingDay: kind === "credit_card" ? closingDay : 0,
         dueDay: kind === "credit_card" ? dueDay : 0,
         openingBalance: canOpen ? toNatural(opening, openingDirection) : 0,
-        openingMainAmount: null,
+        openingMainAmount:
+          canOpen && opening && isForeign && openingMain ? toNatural(openingMain, openingDirection) : null,
         openingDate,
         openingDescription: m.account_opening_description(),
         openingAccountName: m.account_opening_account_name(),
@@ -127,7 +145,7 @@
   wide
   title={m.account_new_title()}
   confirmLabel={m.account_new_confirm()}
-  confirmDisabled={!name.trim()}
+  confirmDisabled={!name.trim() || (canOpen && !!opening && isForeign && !openingMain)}
   onconfirm={create}
 >
   <OptionGrid
@@ -135,6 +153,23 @@
     options={kinds.map((k) => ({ value: k.id, label: k.label(), short: k.short() }))}
     bind:value={kind}
   />
+
+  {#if canForeign}
+    <div class="fp-field">
+      <span class="fp-label" id="new-account-currency">{m.account_new_currency_label()}</span>
+      <Segment
+        labelledby="new-account-currency"
+        options={UI_CURRENCIES.map((c) => ({
+          value: c,
+          label:
+            c === "USD"
+              ? m.currency_short_usd({ symbol: currencySymbol(c) })
+              : m.currency_short_brl({ symbol: currencySymbol(c) }),
+        }))}
+        bind:value={currency}
+      />
+    </div>
+  {/if}
 
   <TextField
     label={m.account_new_name_label()}
@@ -156,6 +191,7 @@
         <MoneyInput
           label={kindInfo.type === "liability" ? m.account_new_opening_liability() : m.account_new_opening_asset()}
           hint={m.account_new_opening_hint()}
+          currency={accountCurrency}
           bind:value={opening}
           tone={opening && openingDirection === "unusual" ? "negative" : undefined}
           toneNote={kindInfo.type === "liability" ? m.opening_negative_note_liability() : m.opening_negative_note()}
@@ -173,6 +209,14 @@
           bind:value={openingDirection}
           id="opening-direction"
         />
+        {#if isForeign}
+          <MoneyInput
+            label={m.account_new_opening_main_label({ currency: ledgerState.currency })}
+            hint={m.account_new_opening_main_hint()}
+            currency={ledgerState.currency}
+            bind:value={openingMain}
+          />
+        {/if}
       {/if}
     </div>
   {/if}

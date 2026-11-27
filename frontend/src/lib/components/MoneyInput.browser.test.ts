@@ -25,4 +25,20 @@ describe("MoneyInput", () => {
     expect(control.textContent).toContain("−R$");
     await expect.element(page.getByLabelText("Saldo")).toHaveAccessibleDescription("Saldo negativo");
   });
+
+  test("uses currency symbol and formats 0-decimal and 3-decimal currencies", async () => {
+    render(MoneyInput, { label: "Dólar", currency: "USD", value: 123456 });
+    await expect.element(page.getByLabelText("Dólar")).toHaveValue("1.234,56");
+    expect(page.getByLabelText("Dólar").element().closest(".fp-control")!.textContent).toContain("$");
+
+    render(MoneyInput, { label: "Iene", currency: "JPY" });
+    const jpyInput = page.getByLabelText("Iene");
+    await jpyInput.fill("1234");
+    await expect.element(jpyInput).toHaveValue("1.234");
+
+    render(MoneyInput, { label: "Dinar", currency: "BHD" });
+    const bhdInput = page.getByLabelText("Dinar");
+    await bhdInput.fill("12345");
+    await expect.element(bhdInput).toHaveValue("12,345");
+  });
 });

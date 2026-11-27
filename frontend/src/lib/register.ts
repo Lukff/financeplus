@@ -253,3 +253,33 @@ export function pagesFor(start: number, end: number, pageSize: number): number[]
   for (let p = Math.floor(start / pageSize); p <= Math.floor((end - 1) / pageSize); p++) out.push(p);
   return out;
 }
+
+export interface RegisterFilterPillsInput {
+  minLabel: string | null;
+  maxLabel: string | null;
+  tagsLabel: string | null;
+  untaggedLabel: string | null;
+  payeeLabel: string | null;
+  reconcileLabel: string | null;
+  onClearMin: () => void;
+  onClearMax: () => void;
+  onClearTags: () => void;
+  onClearUntagged: () => void;
+  onClearPayee: () => void;
+  onClearReconcile: () => void;
+}
+
+export function buildRegisterPills(
+  input: RegisterFilterPillsInput,
+): Array<{ key: string; label: string; onremove: () => void }> {
+  const out: Array<{ key: string; label: string; onremove: () => void }> = [];
+  if (input.minLabel !== null) out.push({ key: "min", label: input.minLabel, onremove: input.onClearMin });
+  if (input.maxLabel !== null) out.push({ key: "max", label: input.maxLabel, onremove: input.onClearMax });
+  if (input.tagsLabel !== null) out.push({ key: "tags", label: input.tagsLabel, onremove: input.onClearTags });
+  if (input.untaggedLabel !== null)
+    out.push({ key: "untagged", label: input.untaggedLabel, onremove: input.onClearUntagged });
+  if (input.payeeLabel !== null) out.push({ key: "payee", label: input.payeeLabel, onremove: input.onClearPayee });
+  if (input.reconcileLabel !== null)
+    out.push({ key: "state", label: input.reconcileLabel, onremove: input.onClearReconcile });
+  return out;
+}

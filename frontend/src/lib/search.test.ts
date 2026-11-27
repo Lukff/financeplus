@@ -28,12 +28,20 @@ describe("amountQuery", () => {
     ["45.90", 4590],
     ["45.9", 4590],
     ["R$ 45.00", 4500],
+    ["$ 45.00", 4500],
+    ["USD 45.00", 4500],
     ["1,234.56", 123456],
     ["−45.90", 4590],
     ["45.901", null],
   ])("parses English amounts %j -> %s", (text, cents) => {
     setLocale("en", { reload: false });
     expect(amountQuery(text)).toBe(cents);
+  });
+
+  it("parses 0-decimal and 3-decimal currencies", () => {
+    expect(amountQuery("1500", "pt-BR", "JPY")).toBe(1500);
+    expect(amountQuery("1500,50", "pt-BR", "JPY")).toBeNull();
+    expect(amountQuery("12,345", "pt-BR", "BHD")).toBe(12345);
   });
 });
 

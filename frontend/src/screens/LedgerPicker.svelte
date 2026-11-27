@@ -13,19 +13,23 @@
   import { formatTimestampDate } from "$lib/format";
   import { ledgerState } from "$lib/ledger.svelte";
   import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "$lib/ledgerPassword";
+  import { UI_CURRENCIES, currencySymbol } from "$lib/currency";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
+  import Segment from "$lib/components/Segment.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
   let createOpen = $state(false);
   let createName = $state("");
+  let createCurrency = $state("BRL");
   let createError = $state("");
   let createProtect = $state(false);
 
@@ -82,6 +86,7 @@
 
   function startCreate() {
     createName = "";
+    createCurrency = "BRL";
     createError = "";
     createProtect = false;
     clearPasswords();
@@ -97,7 +102,7 @@
       }
     }
     try {
-      await ledgerState.create(createName, createProtect ? newPassword : "");
+      await ledgerState.create(createName, createProtect ? newPassword : "", createCurrency);
       clearPasswords();
     } catch (error) {
       createError = errorMessage(error);
@@ -332,6 +337,7 @@
             <div class="info">
               <strong class="text-body-strong name">
                 {ledger.name}
+                <Badge>{ledger.currency || "BRL"}</Badge>
                 {#if ledger.locked}
                   <Lock class="fp-ico fp-ico--sm lock" aria-label={m.ledger_locked()} role="img" />
                 {/if}
@@ -403,6 +409,21 @@
     data-autofocus
     autocomplete="off"
   />
+  <div class="fp-field">
+    <span class="fp-label" id="create-ledger-currency">{m.ledger_currency_label()}</span>
+    <Segment
+      labelledby="create-ledger-currency"
+      options={UI_CURRENCIES.map((c) => ({
+        value: c,
+        label:
+          c === "USD"
+            ? m.currency_name_usd({ symbol: currencySymbol(c) })
+            : m.currency_name_brl({ symbol: currencySymbol(c) }),
+      }))}
+      bind:value={createCurrency}
+    />
+    <p class="fp-hint">{m.ledger_currency_hint()}</p>
+  </div>
   <label class="fp-check">
     <input type="checkbox" bind:checked={createProtect} disabled={!keyring} onchange={() => (passwordError = "")} />
     {m.ledger_create_protect()}
