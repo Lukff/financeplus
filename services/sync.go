@@ -105,13 +105,12 @@ type SyncSendResult struct {
 	Status  SyncStatus `json:"status"`
 }
 
-// Send writes the open ledger to its sync folder, encrypted with the passphrase. An empty
-// passphrase means the one this computer remembers. remember stores a typed passphrase in the OS
-// password vault once the send worked. The passphrase is used for this call only: nothing here
-// keeps, logs or returns it. confirmMissing is the
-// user's yes to creating the file again when it vanished from the folder.
-func (s *SyncService) Send(passphrase string, confirmMissing, remember bool) (SyncSendResult, error) {
-	outcome, err := s.syncer.Send(context.Background(), passphrase, confirmMissing, remember)
+// Send writes the open ledger to its sync folder, encrypted with the ledger password. An empty
+// passphrase means the one this computer's keyring holds; a typed one that worked becomes the ledger
+// password here (the first send of a ledger without one gives it one). Nothing here logs or returns
+// it. confirmMissing is the user's yes to creating the file again when it vanished from the folder.
+func (s *SyncService) Send(passphrase string, confirmMissing bool) (SyncSendResult, error) {
+	outcome, err := s.syncer.Send(context.Background(), passphrase, confirmMissing)
 	if err != nil {
 		return SyncSendResult{}, err
 	}
@@ -132,8 +131,8 @@ type SyncReceiveResult struct {
 // Receive replaces the open ledger with the sync folder's version after checking it; a refusal
 // leaves this computer untouched. The previous local version is kept as a backup. The passphrase
 // is used for this call only.
-func (s *SyncService) Receive(passphrase string, remember bool) (SyncReceiveResult, error) {
-	res, err := s.syncer.Receive(context.Background(), passphrase, remember)
+func (s *SyncService) Receive(passphrase string) (SyncReceiveResult, error) {
+	res, err := s.syncer.Receive(context.Background(), passphrase)
 	if err != nil {
 		return SyncReceiveResult{}, err
 	}
@@ -199,8 +198,8 @@ func (s *SyncService) UseFolder(passphrase, remoteHash string) (SyncReceiveResul
 	return SyncReceiveResult{Outcome: string(res.Outcome), Status: st}, nil
 }
 
-// SyncPassphrase says whether this computer can remember the livro's frase-senha (it has a password
-// vault) and whether it does. The frase-senha itself never leaves the vault.
+// SyncPassphrase says whether this computer has a keyring and whether it holds the livro's password.
+// The password itself never leaves the keyring.
 type SyncPassphrase struct {
 	Available  bool `json:"available"`
 	Remembered bool `json:"remembered"`
@@ -214,35 +213,31 @@ func (s *SyncService) Passphrase() (SyncPassphrase, error) {
 	return SyncPassphrase{Available: info.Available, Remembered: info.Remembered}, nil
 }
 
-func (s *SyncService) Forget() error {
-	return s.syncer.Forget()
-}
-
-// ChangePassphrase replaces the frase-senha of the copy in the folder and sends right away.
-// current is checked against the folder file (empty: the remembered one). The other computer finds
-// out on its next receive. Allowed when in sync or with only local changes; otherwise it fails with
-// that state's code.
-func (s *SyncService) ChangePassphrase(current, next string, remember bool) (SyncStatus, error) {
-	if err := s.syncer.ChangePassphrase(context.Background(), current, next, remember); err != nil {
+// ChangePassphrase changes the password of a synced livro: current must match it, the copy in the
+// folder is encrypted with next and sent right away, and next becomes the livro's password here. The
+// other computer finds out on its next receive. Allowed when in sync or with only local changes;
+// otherwise it fails with that state's code.
+func (s *SyncService) ChangePassphrase(current, next string) (SyncStatus, error) {
+	if err := s.syncer.ChangePassphrase(context.Background(), current, next); err != nil {
 		return SyncStatus{}, err
 	}
 	return s.Status()
 }
 
-// VaultAvailable reports whether this computer has a password vault, so the "add from a folder"
-// dialog (which has no open ledger yet) knows whether it can offer to remember the frase-senha.
+// VaultAvailable reports whether this computer has a keyring to keep livro passwords in.
 func (s *SyncService) VaultAvailable() bool {
-	return config.Keyring{}.Available()
+	return config.LedgerPasswords{}.Available()
 }
 
 // AddFromFolder adds a livro that already lives in a sync folder to this computer, keeping its id.
 // The folder must hold exactly one livro's file. An empty passphrase only checks the folder and
 // whether the livro is already here (sync_passphrase_required means "ask for it now"). On success
-// the livro is registered with sync on and in step; it is not opened.
-func (s *SyncService) AddFromFolder(folder, passphrase string, remember bool) (LedgerSummary, error) {
+// the livro is registered with sync on and in step, its password kept here and asked to open; it is
+// not opened.
+func (s *SyncService) AddFromFolder(folder, passphrase string) (LedgerSummary, error) {
 	ctx := context.Background()
 	m := s.session.Manager()
-	entry, err := sync.AddFromFolder(ctx, m, config.Keyring{}, time.Now, folder, passphrase, remember)
+	entry, err := sync.AddFromFolder(ctx, m, time.Now, folder, passphrase)
 	if err != nil {
 		return LedgerSummary{}, err
 	}

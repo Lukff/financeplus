@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -75,17 +74,12 @@ type Status struct {
 }
 
 // Syncer works on the ledger that is open in the session.
-// Vault keeps the sync passphrases this computer was asked to remember: one per ledger.
-type Vault interface {
-	Remember(ledgerID, passphrase string) error
-	Recall(ledgerID string) (passphrase string, ok bool, err error)
-	Forget(ledgerID string) error
-	Available() bool
-}
+// Vault is the keyring holding each ledger's password, which is also the passphrase of its
+// folder file.
+type Vault = ledgers.Vault
 
 type Syncer struct {
 	session *ledgers.Session
-	vault   Vault
 	now     func() time.Time
 	// workFactor overrides the age scrypt work factor when positive (tests lower it).
 	workFactor int
@@ -99,7 +93,7 @@ type Syncer struct {
 
 // New returns a syncer over the session. It keeps no database handle and no passphrase.
 func New(session *ledgers.Session) *Syncer {
-	return &Syncer{session: session, vault: config.Keyring{}, now: time.Now}
+	return &Syncer{session: session, now: time.Now}
 }
 
 func (s *Syncer) manager() *ledgers.Manager { return s.session.Manager() }
@@ -151,14 +145,8 @@ func (s *Syncer) Disable(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := s.manager().SetSync(ctx, e.ID, nil); err != nil {
-		return err
-	}
-	// The remembered passphrase belongs to the folder file that is no longer followed.
-	if err := s.vault.Forget(e.ID); err != nil {
-		slog.Warn("could not forget the sync passphrase", "ledger_id", e.ID)
-	}
-	return nil
+	// The ledger password stays: it is the password of the ledger, not only of the folder file.
+	return s.manager().SetSync(ctx, e.ID, nil)
 }
 
 type PassphraseInfo struct {
@@ -166,29 +154,38 @@ type PassphraseInfo struct {
 	Remembered bool
 }
 
-// Passphrase reports the vault state for the open ledger without returning the passphrase.
+// Passphrase reports whether this computer's keyring answers and holds the open ledger's password,
+// without returning it.
 func (s *Syncer) Passphrase() (PassphraseInfo, error) {
 	e, err := s.current()
 	if err != nil {
 		return PassphraseInfo{}, err
 	}
-	if !s.vault.Available() {
+	k := s.keyring()
+	if !k.Available() {
 		return PassphraseInfo{}, nil
 	}
-	_, ok, err := s.vault.Recall(e.ID)
+	_, ok, err := k.Recall(e.ID)
 	if err != nil {
 		return PassphraseInfo{}, nil
 	}
 	return PassphraseInfo{Available: true, Remembered: ok}, nil
 }
 
-func (s *Syncer) Forget() error {
-	e, err := s.current()
-	if err != nil {
-		return err
+// keyring is the manager's password keyring, or one that holds nothing when none was set.
+func (s *Syncer) keyring() Vault {
+	if v := s.manager().Vault(); v != nil {
+		return v
 	}
-	return s.vault.Forget(e.ID)
+	return noKeyring{}
 }
+
+type noKeyring struct{}
+
+func (noKeyring) Remember(string, string) error       { return config.ErrKeyringUnavailable }
+func (noKeyring) Recall(string) (string, bool, error) { return "", false, config.ErrKeyringUnavailable }
+func (noKeyring) Forget(string) error                 { return config.ErrKeyringUnavailable }
+func (noKeyring) Available() bool                     { return false }
 
 func (s *Syncer) SetAskOnClose(ctx context.Context, ask bool) error {
 	e, err := s.current()

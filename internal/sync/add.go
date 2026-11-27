@@ -21,9 +21,10 @@ import (
 // The file is copied while hashed, decrypted into the tmp folder and checked as in a receive (the
 // ledger_id inside must equal the file name's), then moved to ledgers/<ledger_id>.db with the same
 // ledger_id and registered with its sync state (folder, hash, counter), so it starts in_sync. Nothing
-// is left behind on failure. An empty passphrase means the remembered one; for a ledger that is not
-// here yet there is none, so it is required. remember stores a typed passphrase after the add worked.
-func AddFromFolder(ctx context.Context, m *ledgers.Manager, vault Vault, now func() time.Time, folder, passphrase string, remember bool) (ledgers.Entry, error) {
+// is left behind on failure. The passphrase (the ledger password) is required; after the add it is
+// kept as the ledger password here, asked to open. A keyring that refuses leaves the ledger added
+// without one (it is asked for at each sync).
+func AddFromFolder(ctx context.Context, m *ledgers.Manager, now func() time.Time, folder, passphrase string) (ledgers.Entry, error) {
 	folder = strings.TrimSpace(folder)
 	if folder == "" {
 		return ledgers.Entry{}, ErrFolderUnavailable
@@ -104,10 +105,10 @@ func AddFromFolder(ctx context.Context, m *ledgers.Manager, vault Vault, now fun
 	if err != nil {
 		return ledgers.Entry{}, err
 	}
-	if remember {
-		if err := vault.Remember(id, passphrase); err != nil {
-			slogWarnRemember(id)
-		}
+	if err := m.AdoptPassword(ctx, id, passphrase); err != nil {
+		slogWarnRemember(id)
+		return entry, nil
 	}
+	entry.HasPassword, entry.AskPassword, entry.Locked = true, true, true
 	return entry, nil
 }

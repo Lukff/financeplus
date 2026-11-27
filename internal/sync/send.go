@@ -68,27 +68,39 @@ func CheckPassphrase(passphrase string) error {
 // passphrase, then records what was sent. It refuses before writing anything when the folder file
 // is not the one this computer last sent or received. The passphrase is used for this call only.
 //
-// An empty passphrase means "the one this computer remembers" (sync_passphrase_required when there
-// is none). remember stores a typed passphrase in the OS keyring, but only after the send worked
-// with it; a remembered entry that a typed, working passphrase disagrees with is replaced.
+// The passphrase is the ledger password. Empty means the one this computer's keyring holds
+// (sync_passphrase_required when there is none). A typed passphrase that worked becomes the ledger
+// password here (AdoptPassword), but only after the send succeeded; this is how the first send of a
+// ledger without a password gives it one.
 //
 // confirmMissing is the user's yes to creating the file again when it vanished from the folder.
 // Any failure leaves the folder file and the stored state as they were and removes this send's
 // temporary files.
-func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing, remember bool) (Outcome, error) {
-	return s.send(ctx, passphrase, confirmMissing, remember, sendOpts{})
+func (s *Syncer) Send(ctx context.Context, passphrase string, confirmMissing bool) (Outcome, error) {
+	return s.send(ctx, passphrase, confirmMissing, sendOpts{})
 }
 
-// ChangePassphrase re-encrypts the folder file under a new passphrase and sends right away, so the
-// new one never has to be held for later. current (empty: the remembered one) is checked against
-// the folder file. It is allowed when the folder file is the one this computer sent or received
-// (in sync, or only local changes); in any other state it is refused with that state's code. The
-// other computer finds out on its next receive.
-func (s *Syncer) ChangePassphrase(ctx context.Context, current, next string, remember bool) error {
+// ChangePassphrase changes the ledger password of a synced ledger: it re-encrypts the folder file
+// under next and sends right away, so the new one never has to be held for later, then stores it as
+// the ledger password. current must match the keyring entry, when there is one, and open the folder
+// file. It is allowed when the folder file is the one this computer sent or received (in sync, or
+// only local changes); in any other state it is refused with that state's code. The other computer
+// finds out on its next receive.
+func (s *Syncer) ChangePassphrase(ctx context.Context, current, next string) error {
 	if err := CheckPassphrase(next); err != nil {
 		return err
 	}
-	_, err := s.send(ctx, current, false, remember, sendOpts{force: true, newPassphrase: next})
+	if current == "" {
+		return ErrPassphraseRequired
+	}
+	e, err := s.current()
+	if err != nil {
+		return err
+	}
+	if stored, ok, err := s.keyring().Recall(e.ID); err == nil && ok && stored != current {
+		return ErrPassphraseWrong
+	}
+	_, err = s.send(ctx, current, false, sendOpts{force: true, newPassphrase: next})
 	return err
 }
 
@@ -103,7 +115,7 @@ type sendOpts struct {
 	newPassphrase string
 }
 
-func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing, remember bool, o sendOpts) (Outcome, error) {
+func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing bool, o sendOpts) (Outcome, error) {
 	e, err := s.current()
 	if err != nil {
 		return "", err
@@ -155,8 +167,8 @@ func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing, re
 	// The folder holds this ledger's file in every state that gets here except the two without one.
 	hasRemote := status.State != StateNotSent && status.State != StateRemoteMissing
 	typed := passphrase != ""
-	if hasRemote && !typed {
-		p, ok, err := s.vault.Recall(e.ID)
+	if !typed {
+		p, ok, err := s.keyring().Recall(e.ID)
 		if err != nil || !ok {
 			return "", ErrPassphraseRequired
 		}
@@ -246,28 +258,22 @@ func (s *Syncer) send(ctx context.Context, passphrase string, confirmMissing, re
 		return "", err
 	}
 	// Only now, with the folder file written and the state recorded, is the passphrase worth keeping.
-	s.keepPassphrase(e.ID, encPassphrase, remember, typed || o.newPassphrase != "")
+	if typed || o.newPassphrase != "" {
+		s.adopt(ctx, e.ID, encPassphrase)
+	}
 	return OutcomeSent, nil
 }
 
-// keepPassphrase stores the passphrase that just worked, if the user asked or an older entry has to
-// follow it. A vault that refuses now must not undo a completed step: the user is asked next time.
-func (s *Syncer) keepPassphrase(ledgerID, passphrase string, remember, typed bool) {
-	if !typed {
-		return // it came from the vault
-	}
-	if !remember {
-		if _, ok, err := s.vault.Recall(ledgerID); err != nil || !ok {
-			return
-		}
-	}
-	if err := s.vault.Remember(ledgerID, passphrase); err != nil {
+// adopt keeps a typed passphrase that just worked as the ledger password here. A keyring that
+// refuses now must not undo a completed step: the user is asked next time.
+func (s *Syncer) adopt(ctx context.Context, ledgerID, passphrase string) {
+	if err := s.manager().AdoptPassword(ctx, ledgerID, passphrase); err != nil {
 		slogWarnRemember(ledgerID)
 	}
 }
 
 func slogWarnRemember(ledgerID string) {
-	slog.Warn("could not remember the sync passphrase", "ledger_id", ledgerID)
+	slog.Warn("could not keep the ledger password", "ledger_id", ledgerID)
 }
 
 // encrypt writes src to dst as an age file protected by the passphrase and returns the SHA-256 of

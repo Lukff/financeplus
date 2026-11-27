@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
+  import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "$lib/ledgerPassword";
   import { m } from "$lib/paraglide/messages";
   import { runReceive, runSend } from "$lib/syncActions";
   import { syncStatus } from "$lib/sync.svelte";
@@ -10,11 +11,11 @@
   interface Props {
     open: boolean;
     mode?: "send" | "receive";
-    /** The folder has no file of this livro yet (first send, or it vanished): the frase-senha is typed twice. */
+    /** The folder has no file of this livro yet (first send, or it vanished). */
     creating: boolean;
     /** The file vanished from the folder: sending creates it again, which the user confirms here. */
     missing: boolean;
-    /** The remembered frase-senha did not work: it may have been changed on the other computer. */
+    /** The kept password did not work: it may have been changed on the other computer. */
     reask?: boolean;
   }
 
@@ -24,9 +25,11 @@
   let repeat = $state("");
   let error = $state("");
   let incomplete = $state(false);
-  let remember = $state(false);
 
-  const available = $derived(syncStatus.vault?.available ?? false);
+  const remembered = $derived(syncStatus.vault?.remembered ?? false);
+  // Without a kept password the one typed becomes the ledger password: on a first send, typed twice.
+  const ask = $derived(!remembered || reask);
+  const twice = $derived(mode === "send" && creating && ask && !reask);
 
   $effect(() => {
     if (!open) return;
@@ -35,18 +38,17 @@
       repeat = "";
       error = "";
       incomplete = false;
-      remember = reask && available; // a replaced frase-senha is the one to keep
     });
   });
 
   async function confirm(): Promise<boolean> {
-    if (mode === "send" && creating && passphrase !== repeat) {
+    if (twice && passphrase !== repeat) {
       error = m.sync_passphrase_mismatch();
       return false;
     }
     try {
-      if (mode === "receive") await runReceive(passphrase, remember && available);
-      else await runSend(passphrase, missing, remember && available);
+      if (mode === "receive") await runReceive(ask ? passphrase : "");
+      else await runSend(ask ? passphrase : "", missing);
       passphrase = repeat = ""; // never kept longer than the call
       return true;
     } catch (cause) {
@@ -59,40 +61,39 @@
 
 <Dialog
   bind:open
-  title={mode === "receive" ? m.sync_receive_title() : creating ? m.sync_send_title_first() : m.sync_send_title()}
+  title={mode === "receive" ? m.sync_receive_title() : twice ? m.sync_send_title_first() : m.sync_send_title()}
   description={mode === "receive"
     ? m.sync_receive_text()
     : missing
       ? m.sync_send_missing_text()
-      : creating
+      : twice
         ? m.sync_send_first_text()
         : m.sync_send_text()}
   confirmLabel={mode === "receive" ? (incomplete ? m.sync_receive_retry() : m.sync_receive()) : m.sync_send()}
-  confirmDisabled={passphrase === "" || (creating && mode === "send" && repeat === "")}
+  confirmDisabled={(ask && passphrase === "") || (twice && repeat === "")}
   onconfirm={confirm}
 >
   {#if reask}
     <p class="fp-hint" data-testid="sync-reask">{m.sync_passphrase_reask()}</p>
   {/if}
-  {#if creating && mode === "send"}
+  {#if twice}
     <p class="fp-hint">{m.sync_passphrase_loss()}</p>
   {/if}
-  <PasswordField
-    label={m.sync_passphrase_label()}
-    hint={creating && mode === "send" ? m.sync_passphrase_hint({ min: "8", max: "256" }) : undefined}
-    error={creating && mode === "send" ? undefined : error}
-    bind:value={passphrase}
-    oninput={() => (error = "")}
-    data-autofocus
-  />
-  {#if creating && mode === "send"}
-    <PasswordField label={m.sync_passphrase_repeat()} {error} bind:value={repeat} oninput={() => (error = "")} />
+  {#if ask}
+    <PasswordField
+      label={m.sync_passphrase_label()}
+      hint={twice
+        ? m.sync_passphrase_hint({ min: String(MIN_PASSWORD_LENGTH), max: String(MAX_PASSWORD_LENGTH) })
+        : undefined}
+      error={twice ? undefined : error}
+      bind:value={passphrase}
+      oninput={() => (error = "")}
+      data-autofocus
+    />
+  {:else if error}
+    <p class="fp-hint fp-hint--error" role="alert">{error}</p>
   {/if}
-  <label class="fp-check">
-    <input type="checkbox" bind:checked={remember} disabled={!available} />
-    {m.sync_remember()}
-  </label>
-  {#if !available}
-    <p class="fp-hint" data-testid="sync-no-vault">{m.sync_no_vault()}</p>
+  {#if twice}
+    <PasswordField label={m.sync_passphrase_repeat()} {error} bind:value={repeat} oninput={() => (error = "")} />
   {/if}
 </Dialog>

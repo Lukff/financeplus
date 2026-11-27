@@ -26,7 +26,7 @@ test("the backups are listed newest first with their labels, size and details", 
   }
   await expect(items.first()).toContainText("180 KB");
   await expect(items.first()).toContainText("42 movimentações, a última em 20/10/2026");
-  await expect(item(page, "Versão da pasta deixada de lado")).toContainText("Cópia protegida por frase-senha");
+  await expect(item(page, "Versão da pasta deixada de lado")).toContainText("Cópia protegida por senha");
   // An unreadable backup is shown as such and cannot be restored.
   const unreadable = item(page, "Antes de restaurar");
   await expect(unreadable).toContainText("não pôde ser lida");
@@ -79,15 +79,15 @@ test("another livro's backup and a newer one are refused with the reason", async
   await expect(dialog.getByRole("alert")).toContainText("criado por uma versão mais nova do FinancePlus");
 });
 
-test("a backup of the folder's version needs its frase-senha", async ({ page }) => {
+test("a backup of the folder's version needs its senha", async ({ page }) => {
   await openBackups(page);
   await item(page, "Versão da pasta deixada de lado").getByRole("button", { name: "Restaurar" }).click();
   const dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
   await expect(dialog.getByRole("button", { name: "Restaurar" })).toBeDisabled();
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill("frase errada 000");
+  await dialog.getByLabel("Senha do livro", { exact: true }).fill("frase errada 000");
   await dialog.getByRole("button", { name: "Restaurar" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha");
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill("frase de teste 123");
+  await expect(dialog.getByRole("alert")).toContainText("Essa não é a senha");
+  await dialog.getByLabel("Senha do livro", { exact: true }).fill("frase de teste 123");
   await dialog.getByRole("button", { name: "Restaurar" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Livro restaurado" })).toBeVisible();

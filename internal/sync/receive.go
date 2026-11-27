@@ -50,15 +50,15 @@ type receiveOpts struct {
 // copied, decrypted, inspected, migrated and integrity-checked in the tmp folder. Any refusal
 // leaves the local ledger and the stored state untouched and removes the temporary files.
 //
-// An empty passphrase means the one this computer remembers (sync_passphrase_required when there is
-// none). remember stores a typed passphrase in the OS keyring after the file decrypted with it; a
-// remembered entry that the typed, working passphrase disagrees with (it was changed on the other
+// An empty passphrase means the ledger password this computer's keyring holds
+// (sync_passphrase_required when there is none). A typed passphrase that decrypted the file becomes
+// the ledger password here, replacing an older entry (it was changed on the other
 // computer) is replaced the same way.
-func (s *Syncer) Receive(ctx context.Context, passphrase string, remember bool) (ReceiveResult, error) {
-	return s.receive(ctx, passphrase, remember, receiveOpts{snapshotKind: ledgers.SnapshotBeforePull})
+func (s *Syncer) Receive(ctx context.Context, passphrase string) (ReceiveResult, error) {
+	return s.receive(ctx, passphrase, receiveOpts{snapshotKind: ledgers.SnapshotBeforePull})
 }
 
-func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, o receiveOpts) (ReceiveResult, error) {
+func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) (ReceiveResult, error) {
 	e, err := s.current()
 	if err != nil {
 		return ReceiveResult{}, err
@@ -118,7 +118,7 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, 
 	}
 	typed := passphrase != ""
 	if !typed {
-		p, ok, err := s.vault.Recall(e.ID)
+		p, ok, err := s.keyring().Recall(e.ID)
 		if err != nil || !ok {
 			return ReceiveResult{}, ErrPassphraseRequired
 		}
@@ -167,7 +167,9 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, remember bool, 
 	if err != nil {
 		slog.Warn("sync state not stored after receive", "ledger_id", e.ID, "err", err)
 	}
-	s.keepPassphrase(e.ID, passphrase, remember, typed)
+	if typed {
+		s.adopt(ctx, e.ID, passphrase)
+	}
 	return res, nil
 }
 

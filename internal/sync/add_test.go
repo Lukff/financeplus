@@ -13,7 +13,7 @@ import (
 )
 
 func addTo(m *machine, folder, passphrase string, remember bool) (ledgers.Entry, error) {
-	return AddFromFolder(context.Background(), m.session.Manager(), m.syncer.vault, time.Now, folder, passphrase, remember)
+	return AddFromFolder(context.Background(), m.session.Manager(), time.Now, folder, passphrase)
 }
 
 func assertNothingAdded(t *testing.T, m *machine, id string) {
@@ -49,7 +49,7 @@ func TestAddFromFolderKeepsTheIDAndStartsInSync(t *testing.T) {
 	if v, ok, _ := b.vault().Recall(entry.ID); !ok || v != pass {
 		t.Error("the passphrase was not remembered")
 	}
-	if _, err := b.session.Open(ctx, entry.ID, ""); err != nil {
+	if _, err := b.session.Open(ctx, entry.ID, pass); err != nil { // added with its password, asked here
 		t.Fatal(err)
 	}
 	b.ledger = entry
@@ -67,7 +67,7 @@ func TestAddFromFolderKeepsTheIDAndStartsInSync(t *testing.T) {
 
 	// Then B changes and sends, and A receives: the two are one livro now.
 	b.rename("Ana (B)")
-	if _, err := b.syncer.Send(ctx, "", false, false); err != nil { // the remembered passphrase
+	if _, err := b.syncer.Send(ctx, "", false); err != nil { // the remembered passphrase
 		t.Fatalf("B's send: %v", err)
 	}
 	deliver(t, folderB, folderA, b)
@@ -217,7 +217,7 @@ func TestAddedNameThatClashesGetsASuffixInsideTheFileToo(t *testing.T) {
 	if entry.Name != "Ana (2)" {
 		t.Errorf("name = %q", entry.Name)
 	}
-	if _, err := b.session.Open(ctx, entry.ID, ""); err != nil {
+	if _, err := b.session.Open(ctx, entry.ID, pass); err != nil { // added with its password, asked here
 		t.Fatal(err)
 	}
 	b.ledger = entry

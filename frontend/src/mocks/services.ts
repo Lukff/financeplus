@@ -6,7 +6,7 @@ import { createBudgetBackend } from "./budgets";
 import { createPreferenceBackend } from "./preferences";
 import { createReportSetBackend } from "./reportSets";
 import { applySeed } from "./seed";
-import { createSyncBackend } from "./sync";
+import { createSyncBackend, hasSynced } from "./sync";
 
 // In-memory mock services selected via VITE_MOCK_BINDINGS=1 (see vite.config.ts).
 
@@ -140,6 +140,7 @@ export const LedgerService = {
   ChangePassword: (id: string, current: string, password: string) => {
     const ledger = find(id);
     if (!ledger.hasPassword) fail("ledger_password_not_set");
+    if (hasSynced(id)) fail("ledger_password_synced");
     checkCurrent(id, current);
     checkNewPassword(password);
     passwords.set(id, password);
@@ -148,6 +149,7 @@ export const LedgerService = {
   RemovePassword: (id: string, current: string) => {
     const ledger = find(id);
     if (!ledger.hasPassword) fail("ledger_password_not_set");
+    if (hasSynced(id)) fail("ledger_password_synced");
     checkCurrent(id, current);
     passwords.delete(id);
     asked.delete(id);
@@ -193,6 +195,17 @@ export const { SyncService } = createSyncBackend(
     const added = { id: `mock-${nextId++}`, name: final, lastOpened: "", ...unlocked };
     ledgers.push(added);
     return added;
+  },
+  {
+    get: (id) => passwords.get(id) ?? "",
+    set: (id, password) => {
+      // The sync password is the ledger password: a first send gives the ledger one, locked like Go does.
+      const ledger = find(id);
+      passwords.set(id, password);
+      if (!ledger.hasPassword) asked.add(id);
+      ledger.hasPassword = true;
+      withLock(ledger);
+    },
   },
 );
 export const { service: ReportFilterService } = createReportSetBackend({

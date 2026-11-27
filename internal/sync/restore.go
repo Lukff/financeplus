@@ -55,7 +55,7 @@ func (s *Syncer) Restore(ctx context.Context, name, passphrase string) (ReceiveR
 
 	if info.Encrypted {
 		if passphrase == "" {
-			p, ok, err := s.vault.Recall(e.ID)
+			p, ok, err := s.keyring().Recall(e.ID)
 			if err != nil || !ok {
 				return ReceiveResult{}, ErrPassphraseRequired
 			}

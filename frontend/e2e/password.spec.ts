@@ -225,3 +225,50 @@ test("a password missing from this computer's keyring opens the ledger and says 
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
   await expect(page.getByText("não está mais guardada neste computador")).toBeVisible();
 });
+
+test("a livro that already synced refuses the picker's change and remove and points to the Sync screen", async ({
+  page,
+}) => {
+  await openLedger(page);
+  // The first send gives the livro its password (the one that also protects the folder copy).
+  await page.evaluate(() => (window.location.hash = "/sincronizacao"));
+  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/pessoal"));
+  await page.getByRole("button", { name: "Escolher a pasta…" }).click();
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  const send = page.getByRole("dialog", { name: "Defina a senha do livro" });
+  await send.getByLabel("Senha do livro", { exact: true }).fill(PW);
+  await send.getByLabel("Repita a senha do livro").fill(PW);
+  await send.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await switchLedger(page);
+  const row = page.locator("li.fp-card").filter({ hasText: "Pessoal" });
+  await expect(row.getByRole("img", { name: "Protegido por senha" })).toBeVisible();
+
+  const refused = "Este livro sincroniza: troque ou remova a senha na tela Sincronização, com ele aberto.";
+
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
+  await page
+    .getByRole("dialog", { name: "Senha do livro “Pessoal”" })
+    .getByRole("button", { name: "Trocar senha" })
+    .click();
+  let dialog = page.getByRole("dialog", { name: /Trocar a senha do livro/ });
+  await dialog.getByLabel("Senha atual").fill(PW);
+  await dialog.getByLabel("Nova senha", { exact: true }).fill("nova-senha-1");
+  await dialog.getByLabel("Repita a nova senha").fill("nova-senha-1");
+  await dialog.getByRole("button", { name: "Trocar senha" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(refused);
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
+  await page
+    .getByRole("dialog", { name: "Senha do livro “Pessoal”" })
+    .getByRole("button", { name: "Remover senha" })
+    .click();
+  dialog = page.getByRole("dialog", { name: /Remover a senha do livro/ });
+  await dialog.getByLabel("Senha atual").fill(PW);
+  await dialog.getByRole("button", { name: "Remover senha" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(refused);
+});

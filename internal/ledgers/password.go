@@ -30,6 +30,9 @@ var (
 	// ErrPasswordLost: the ledger has a password but this machine's keyring no longer holds it, so
 	// there is nothing to check against. The caller tells the user to set it again.
 	ErrPasswordLost = errs.New("ledger_password_lost")
+	// ErrPasswordSynced: the password of a ledger whose folder file exists also encrypts that file,
+	// so it is changed from the sync screen, with the ledger open, where the change is sent at once.
+	ErrPasswordSynced = errs.New("ledger_password_synced")
 )
 
 // Vault is the OS keyring holding one password per ledger on this machine.

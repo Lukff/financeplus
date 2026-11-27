@@ -30,8 +30,8 @@ func newMachine(t *testing.T) *machine {
 	s := ledgers.NewSession(m)
 	t.Cleanup(func() { s.Close() })
 	sy := New(s)
-	sy.workFactor = 10       // keep scrypt fast in tests
-	sy.vault = newMemVault() // each machine has its own vault, and the real one is never touched
+	sy.workFactor = 10        // keep scrypt fast in tests
+	m.SetVault(newMemVault()) // each machine has its own keyring, and the real one is never touched
 	return &machine{t: t, dataDir: dir, session: s, syncer: sy}
 }
 

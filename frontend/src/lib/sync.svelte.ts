@@ -2,8 +2,8 @@ import { SyncService } from "$bindings";
 import type { SyncPassphrase, SyncStatus } from "$bindings";
 
 /**
- * The sync status of the open ledger, mirrored from Go, and whether this computer can remember
- * (and does remember) its frase-senha. It is read, never pushed: on open, after every sync action,
+ * The sync status of the open ledger, mirrored from Go, and whether this computer can keep
+ * (and does keep) the ledger password that also protects the sync file. It is read, never pushed: on open, after every sync action,
  * after every write (the ledger-changed event, or the preference store for quiet writes), on route
  * change and on window focus (the cloud program may have delivered a file meanwhile).
  */

@@ -12,6 +12,41 @@ import (
 // the vault's unavailable error and a ledger marked as having one cannot be checked.
 func (m *Manager) SetVault(v Vault) { m.vault = v }
 
+// Vault returns the keyring that holds ledger passwords (nil when none was set). Sync uses the same
+// entry to encrypt the ledger's folder file.
+func (m *Manager) Vault() Vault { return m.vault }
+
+// AdoptPassword stores a password that just opened or encrypted the ledger's folder file as the
+// ledger's password here, and marks the ledger as having one (asking for it, if it had none before).
+// A keyring that refuses leaves the marker as it was: the password is asked for again next time.
+func (m *Manager) AdoptPassword(ctx context.Context, id, password string) error {
+	if m.vault == nil {
+		return errVaultMissing
+	}
+	if err := m.vault.Remember(id, password); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	entries, err := m.load(ctx)
+	if err != nil {
+		return err
+	}
+	i := indexOf(entries, id)
+	if i < 0 {
+		return ErrNotFound.With("id", id)
+	}
+	if entries[i].HasPassword {
+		return nil
+	}
+	entries[i].HasPassword, entries[i].AskPassword = true, true
+	return m.save(entries)
+}
+
+// synced reports whether the ledger's folder file exists as this machine last saw it: its password
+// then also encrypts that file.
+func synced(e *Entry) bool { return e.Sync != nil && e.Sync.SyncedRemoteHash != "" }
+
 // checkCurrent compares typed with the stored password of entry. A missing entry on a ledger that
 // never synced clears the marker (nothing to check against, the file is not encrypted anyway) and
 // fails with ErrPasswordLost; on a synced ledger the marker stays, since the folder file can still
@@ -105,6 +140,9 @@ func (s *Session) ChangePassword(ctx context.Context, id, current, password stri
 		if !e.HasPassword {
 			return ErrPasswordNotSet
 		}
+		if synced(e) {
+			return ErrPasswordSynced
+		}
 		if err := m.checkCurrent(e, current); err != nil {
 			return err
 		}
@@ -121,6 +159,9 @@ func (s *Session) RemovePassword(ctx context.Context, id, current string) (Entry
 	return s.passwordOp(ctx, id, func(e *Entry) error {
 		if !e.HasPassword {
 			return ErrPasswordNotSet
+		}
+		if synced(e) {
+			return ErrPasswordSynced
 		}
 		if err := m.checkCurrent(e, current); err != nil {
 			return err

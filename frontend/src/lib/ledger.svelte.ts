@@ -41,8 +41,14 @@ class LedgerState {
     syncStatus.reset();
     preferences.reset();
     this.current = await LedgerService.Open(id, password);
-    if (this.current.passwordLost)
-      toasts.push({ title: m.ledger_password_lost_notice({ name: this.current.name }), tone: "neutral", timeout: 0 });
+    if (this.current.passwordLost) {
+      // A synced ledger keeps its marker: the folder file confirms the password at the next sync.
+      const name = this.current.name;
+      const title = this.current.hasPassword
+        ? m.ledger_password_lost_synced_notice({ name })
+        : m.ledger_password_lost_notice({ name });
+      toasts.push({ title, tone: "neutral", timeout: 0 });
+    }
     await preferences.load(this.current.id); // before the screens: no flash of the wrong theme or width
     void syncStatus.refresh();
     // The 12-month horizon of the scheduled transactions moves on; the call writes only if something is due.

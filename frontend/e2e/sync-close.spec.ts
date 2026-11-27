@@ -64,15 +64,15 @@ test("Fechar sem enviar closes without sending, Cancelar leaves everything open"
   await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
 });
 
-test("Enviar asks the frase-senha, sends and then closes", async ({ page }) => {
+test("Enviar asks the senha, sends and then closes", async ({ page }) => {
   await synced(page);
   await switchLedger(page);
-  await dialog(page).getByLabel("Frase-senha", { exact: true }).fill("frase errada 000");
+  await dialog(page).getByLabel("Senha do livro", { exact: true }).fill("frase errada 000");
   await dialog(page).getByRole("button", { name: "Enviar", exact: true }).click();
-  await expect(dialog(page).getByRole("alert")).toContainText("Essa não é a frase-senha");
+  await expect(dialog(page).getByRole("alert")).toContainText("Essa não é a senha");
   await expect(dialog(page).getByRole("button", { name: "Fechar mesmo assim" })).toBeVisible();
 
-  await dialog(page).getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog(page).getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await dialog(page).getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
@@ -103,7 +103,7 @@ test("a send error is shown and Fechar mesmo assim then closes", async ({ page }
   await synced(page);
   await setMock(page, { folderGone: true });
   await switchLedger(page);
-  await dialog(page).getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog(page).getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await dialog(page).getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Não foi possível abrir essa pasta");
   await dialog(page).getByRole("button", { name: "Fechar mesmo assim" }).click();

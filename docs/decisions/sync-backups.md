@@ -165,21 +165,30 @@ replaced.
 tampered file fails to decrypt, which is how a half-synced file is detected. Encryption and
 decryption stream (no whole plaintext in memory). No cryptography of our own.
 
-### Passphrase *(Decided: one per ledger)*
+### Passphrase: the ledger password *(Decided: one per ledger; M6-S3)*
 
-- Typed when needed; on the first send of a ledger to a folder, typed twice (8 to 256 characters).
-  Later sends check the typed passphrase against the folder file's header before writing, so a typo
-  cannot re-encrypt the ledger under an unknown passphrase.
-- Optionally remembered per machine in the OS keyring (`zalando/go-keyring`, service `FinancePlus`,
-  account `sync:<ledger_id>`), stored only after it worked; never in plain text, never in
-  `ledgers.json`, the database, the logs or the sync folder. Disabling sync or deleting the ledger
-  clears the entry.
-- Losing it makes the folder file unrecoverable (the local database stays readable); the UI says so
-  on the first send, in the change dialog and on the sync screen.
-- **Change:** current (checked against the folder file), new twice, then a send with the new one in
-  the same flow, so the new passphrase never has to be held for later. The other machine finds out
-  on its next receive: the remembered (old) passphrase fails with `sync_passphrase_wrong`, the app
-  asks for the current one, and the keyring entry is replaced only after a successful decryption.
+- The passphrase of the folder file **is the ledger password** (*Ledger password as built* in
+  [`ledgers-accounts.md`](ledgers-accounts.md)), kept only in this machine's keyring
+  (`ledger:<ledger_id>`). Send, receive, "use the folder's version", "keep mine" and restore use it
+  without asking. Old `sync:<ledger_id>` entries of earlier versions are ignored.
+- **First send** of a ledger without a password: the password is typed twice (8 to 256 characters)
+  and becomes the ledger password here once the send worked (`Manager.AdoptPassword`: keyring entry,
+  `hasPassword`, asked to open). A ledger that already has one sends its first file with it.
+- **Asked only when needed:** `sync_passphrase_required` when the keyring holds nothing (entry lost,
+  or no keyring), `sync_passphrase_wrong` when it no longer opens the folder file (changed on the
+  other computer). A typed password that worked replaces the entry; a wrong one changes nothing.
+  Later sends check the password against the folder file's header before writing, so a typo cannot
+  re-encrypt the ledger under an unknown password.
+- Losing it everywhere makes the folder file unrecoverable (the local database stays readable); the
+  UI says so on the first send and in the change dialog. Disabling sync keeps the password: it
+  belongs to the ledger.
+- **Change** happens on the Sync screen, with the ledger open: current (must match the keyring entry
+  and open the folder file), new twice, then a send with the new one in the same flow, and only then
+  the new one is stored. The picker refuses change and remove for a ledger whose folder file exists
+  (`ledger_password_synced`); removing the password of a synced ledger arrives with the unencrypted
+  form (M6-S4). The other machine finds out on its next receive: its entry fails with
+  `sync_passphrase_wrong`, the app asks for the current one, and the entry is replaced only after a
+  successful decryption.
 
 ### Ask on close
 
@@ -195,9 +204,11 @@ known to be intercepted (see *Open checks* in the backlog).
 ### Add a ledger from a sync folder
 
 On a machine that does not have the ledger yet: pick the folder → it must hold exactly one
-`<uuid>.fpl.age` → refuse a UUID already registered here → ask the passphrase → receive steps 1 to 3
+`<uuid>.fpl.age` → refuse a UUID already registered here → ask the ledger password → receive steps 1 to 3
 into `<dataDir>/tmp/` (inner `ledger_id` equal to the file name's) → move to
-`ledgers/<ledger_id>.db` with the **same `ledger_id`** → registry entry with the sync state → open.
+`ledgers/<ledger_id>.db` with the **same `ledger_id`** → registry entry with the sync state → the
+password kept as the ledger password here, asked to open (if the keyring refuses, the ledger is added
+without it and the password is asked at each sync) → open.
 
 ### Deliberately not done
 
@@ -234,5 +245,6 @@ backup (`-deleted.db`), are not listed and are never pruned; the import undo use
 Retention: the newest **30 per kind**, `.db` and `.fpl.age` of a kind counted together. Restore,
 from Configurações, verifies the backup like a received copy (same `ledger_id`, schema not newer,
 integrity), writes `before-restore`, replaces the open database in place the same way a receive
-does and sets `change_counter` to the previous local value + 1; a `.fpl.age` backup asks for the
-passphrase. No daily backups in M3.
+does and sets `change_counter` to the previous local value + 1; a `.fpl.age` backup is decrypted
+with the ledger password from the keyring or a typed one (the password it was written with) and the
+keyring entry is never changed by a restore. No daily backups in M3.

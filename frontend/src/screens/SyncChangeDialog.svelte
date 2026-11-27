@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { SyncService } from "$bindings";
   import { errorMessage } from "$lib/errors";
+  import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "$lib/ledgerPassword";
   import { m } from "$lib/paraglide/messages";
   import { syncStatus } from "$lib/sync.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -18,16 +19,11 @@
   let next = $state("");
   let repeat = $state("");
   let error = $state("");
-  let remember = $state(false);
-
-  const available = $derived(syncStatus.vault?.available ?? false);
-  const remembered = $derived(syncStatus.vault?.remembered ?? false);
 
   $effect(() => {
     if (!open) return;
     untrack(() => {
       current = next = repeat = error = "";
-      remember = remembered;
     });
   });
 
@@ -37,7 +33,7 @@
       return false;
     }
     try {
-      await SyncService.ChangePassphrase(current, next, remember && available);
+      await SyncService.ChangePassphrase(current, next);
       toasts.push({ title: m.sync_change_toast(), tone: "success", timeout: 10000 });
       current = next = repeat = "";
       return true;
@@ -55,27 +51,16 @@
   title={m.sync_change_title()}
   description={m.sync_change_text()}
   confirmLabel={m.sync_change_confirm()}
-  confirmDisabled={(!remembered && current === "") || next === "" || repeat === ""}
+  confirmDisabled={current === "" || next === "" || repeat === ""}
   onconfirm={change}
 >
   <p class="fp-hint">{m.sync_passphrase_loss()}</p>
-  {#if remembered}
-    <p class="fp-hint" data-testid="sync-change-using-remembered">{m.sync_change_using_remembered()}</p>
-  {:else}
-    <PasswordField label={m.sync_change_current()} bind:value={current} oninput={() => (error = "")} data-autofocus />
-  {/if}
+  <PasswordField label={m.sync_change_current()} bind:value={current} oninput={() => (error = "")} data-autofocus />
   <PasswordField
     label={m.sync_change_new()}
-    hint={m.sync_passphrase_hint({ min: "8", max: "256" })}
+    hint={m.sync_passphrase_hint({ min: String(MIN_PASSWORD_LENGTH), max: String(MAX_PASSWORD_LENGTH) })}
     bind:value={next}
     oninput={() => (error = "")}
   />
   <PasswordField label={m.sync_change_repeat()} {error} bind:value={repeat} oninput={() => (error = "")} />
-  <label class="fp-check">
-    <input type="checkbox" bind:checked={remember} disabled={!available} />
-    {m.sync_remember()}
-  </label>
-  {#if !available}
-    <p class="fp-hint">{m.sync_no_vault()}</p>
-  {/if}
 </Dialog>

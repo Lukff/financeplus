@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { closeGuard } from "$lib/closeGuard.svelte";
+  import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "$lib/ledgerPassword";
   import { m } from "$lib/paraglide/messages";
   import { router } from "$lib/router.svelte";
   import { runSend } from "$lib/syncActions";
@@ -12,7 +13,6 @@
 
   let passphrase = $state("");
   let repeat = $state("");
-  let remember = $state(false);
   let error = $state("");
   let failed = $state(false);
   let busy = $state(false);
@@ -20,12 +20,11 @@
   let open = $state(false);
 
   const syncState = $derived(syncStatus.status?.state);
-  const available = $derived(syncStatus.vault?.available ?? false);
   const remembered = $derived(syncStatus.vault?.remembered ?? false);
-  // Typed twice when there is no file in the folder to check it against; asked at all unless remembered.
-  const creating = $derived(syncState === "not_sent" || syncState === "remote_missing");
+  // The first send of a livro without a password asks for a new one, typed twice.
+  const creating = $derived((syncState === "not_sent" || syncState === "remote_missing") && !remembered);
   // (Nothing is asked when both sides changed: the choice screen takes over.)
-  const needsPassphrase = $derived(syncState !== "both_changed" && (!remembered || creating || reask));
+  const needsPassphrase = $derived(syncState !== "both_changed" && (!remembered || reask));
 
   // The store owns "is the question open"; this mirrors it so the Dialog can bind to it.
   $effect(() => {
@@ -36,7 +35,6 @@
     untrack(() => {
       passphrase = repeat = error = "";
       failed = reask = busy = false;
-      remember = false;
     });
     void syncStatus.refresh();
   });
@@ -57,13 +55,12 @@
     }
     busy = true;
     try {
-      await runSend(needsPassphrase ? passphrase : "", syncState === "remote_missing", remember && available);
+      await runSend(needsPassphrase ? passphrase : "", syncState === "remote_missing");
       await closeGuard.finish();
     } catch (cause) {
       const code = payloadOf(cause)?.code;
       if (!needsPassphrase && (code === "sync_passphrase_wrong" || code === "sync_passphrase_required")) {
         reask = code === "sync_passphrase_wrong"; // ask for the current one, then try again
-        remember = available;
         error = reask ? "" : errorMessage(cause);
       } else {
         error = errorMessage(cause);
@@ -91,7 +88,9 @@
   {#if needsPassphrase}
     <PasswordField
       label={m.sync_passphrase_label()}
-      hint={creating ? m.sync_passphrase_hint({ min: "8", max: "256" }) : undefined}
+      hint={creating
+        ? m.sync_passphrase_hint({ min: String(MIN_PASSWORD_LENGTH), max: String(MAX_PASSWORD_LENGTH) })
+        : undefined}
       error={creating ? undefined : error}
       bind:value={passphrase}
       oninput={() => (error = "")}
@@ -100,10 +99,6 @@
     {#if creating}
       <PasswordField label={m.sync_passphrase_repeat()} {error} bind:value={repeat} oninput={() => (error = "")} />
     {/if}
-    <label class="fp-check">
-      <input type="checkbox" bind:checked={remember} disabled={!available} />
-      {m.sync_remember()}
-    </label>
   {:else if error}
     <p class="fp-hint fp-hint--error" role="alert">{error}</p>
   {/if}

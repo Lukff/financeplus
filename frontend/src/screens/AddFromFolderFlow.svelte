@@ -9,7 +9,8 @@
   import PasswordField from "$lib/components/PasswordField.svelte";
 
   interface Props {
-    onadded: (ledger: LedgerSummary) => void;
+    /** `password` is the ledger password just typed, so the caller can open the livro without asking again. */
+    onadded: (ledger: LedgerSummary, password: string) => void;
     onopen: (id: string) => void;
   }
 
@@ -19,8 +20,6 @@
   let folder = $state("");
   let passphrase = $state("");
   let error = $state("");
-  let remember = $state(false);
-  let available = $state(false);
 
   /** For an error that carries no code (so the generic message hides it): what the call actually said. */
   function rawDetail(cause: unknown): string | undefined {
@@ -30,7 +29,7 @@
 
   /**
    * Picks the folder and validates it (and whether its livro is already local) before asking for the
-   * frase-senha: an empty passphrase only runs those checks.
+   * password: an empty one only runs those checks.
    */
   export async function start() {
     let picked: string;
@@ -46,14 +45,12 @@
 
   export async function begin(picked: string) {
     try {
-      await SyncService.AddFromFolder(picked, "", false);
+      await SyncService.AddFromFolder(picked, "");
     } catch (cause) {
       const payload = payloadOf(cause);
       if (payload?.code === "sync_passphrase_required") {
         folder = picked;
         passphrase = error = "";
-        remember = false;
-        available = await SyncService.VaultAvailable().catch(() => false);
         open = true;
         return;
       }
@@ -70,11 +67,12 @@
 
   async function add(): Promise<boolean> {
     try {
-      const ledger = await SyncService.AddFromFolder(folder, passphrase, remember && available);
+      const ledger = await SyncService.AddFromFolder(folder, passphrase);
+      const typed = passphrase;
       passphrase = "";
       await ledgerState.refresh();
       toasts.push({ title: m.sync_add_done({ name: ledger.name }), tone: "success" });
-      onadded(ledger);
+      onadded(ledger, typed);
       return true;
     } catch (cause) {
       error = errorMessage(cause);
@@ -98,11 +96,4 @@
     oninput={() => (error = "")}
     data-autofocus
   />
-  <label class="fp-check">
-    <input type="checkbox" bind:checked={remember} disabled={!available} />
-    {m.sync_remember()}
-  </label>
-  {#if !available}
-    <p class="fp-hint" data-testid="sync-no-vault">{m.sync_no_vault()}</p>
-  {/if}
 </Dialog>

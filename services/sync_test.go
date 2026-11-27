@@ -72,20 +72,20 @@ func TestSyncServiceSend(t *testing.T) {
 	if _, err := session.Open(t.Context(), e.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Send("a passphrase", false, false); !errors.Is(err, errs.New("sync_not_configured")) {
+	if _, err := svc.Send("a passphrase", false); !errors.Is(err, errs.New("sync_not_configured")) {
 		t.Fatalf("not configured: %v", err)
 	}
 	if _, err := svc.Configure(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Send("short", false, false); !errors.Is(err, errs.New("sync_passphrase_too_short")) {
+	if _, err := svc.Send("short", false); !errors.Is(err, errs.New("sync_passphrase_too_short")) {
 		t.Fatalf("short: %v", err)
 	}
-	res, err := svc.Send("a passphrase", false, false)
+	res, err := svc.Send("a passphrase", false)
 	if err != nil || res.Outcome != "sent" || res.Status.State != "in_sync" || res.Status.LastSyncAt == "" {
 		t.Fatalf("send = %+v, %v", res, err)
 	}
-	if res, _ := svc.Send("a passphrase", false, false); res.Outcome != "in_sync" {
+	if res, _ := svc.Send("a passphrase", false); res.Outcome != "in_sync" {
 		t.Errorf("second send = %+v", res)
 	}
 }
@@ -93,10 +93,10 @@ func TestSyncServiceSend(t *testing.T) {
 func TestSyncServiceAddFromFolderRefusals(t *testing.T) {
 	session := ledgers.NewSession(ledgers.NewManager(t.TempDir()))
 	svc := NewSyncService(session)
-	if _, err := svc.AddFromFolder("", "", false); !errors.Is(err, errs.New("sync_folder_unavailable")) {
+	if _, err := svc.AddFromFolder("", ""); !errors.Is(err, errs.New("sync_folder_unavailable")) {
 		t.Errorf("no folder: %v", err)
 	}
-	if _, err := svc.AddFromFolder(t.TempDir(), "x", false); !errors.Is(err, errs.New("sync_remote_missing")) {
+	if _, err := svc.AddFromFolder(t.TempDir(), "x"); !errors.Is(err, errs.New("sync_remote_missing")) {
 		t.Errorf("empty folder: %v", err)
 	}
 }

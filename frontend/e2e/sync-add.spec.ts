@@ -12,17 +12,15 @@ async function pickAndAdd(page: Page, folder: string) {
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navegação principal" });
 
-test("adding a livro from a sync folder asks for the frase-senha, adds it and opens it", async ({ page }) => {
+test("adding a livro from a sync folder asks for the senha, adds it and opens it", async ({ page }) => {
   await pickAndAdd(page, "/nuvem/livro");
   const dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
-  await expect(dialog.getByLabel("Lembrar neste computador")).not.toBeChecked();
 
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill("frase errada 000");
+  await dialog.getByLabel("Senha do livro", { exact: true }).fill("frase errada 000");
   await dialog.getByRole("button", { name: "Adicionar" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Essa não é a frase-senha da cópia que está na pasta");
+  await expect(dialog.getByRole("alert")).toContainText("Essa não é a senha da cópia que está na pasta");
 
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
-  await dialog.getByLabel("Lembrar neste computador").check();
+  await dialog.getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Livro “Livro da pasta” adicionado." })).toBeVisible();
   await expect(nav(page)).toBeVisible();
@@ -33,7 +31,7 @@ test("a livro that is already here is not added again and can be opened", async 
   await pickAndAdd(page, "/nuvem/ja-aqui");
   const toast = page.getByRole("alert").filter({ hasText: "O livro “Família” já está neste computador." });
   await expect(toast).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0); // no frase-senha was asked
+  await expect(page.getByRole("dialog")).toHaveCount(0); // no senha was asked
   await toast.getByRole("button", { name: "Abrir o livro" }).click();
   await expect(nav(page)).toContainText("Família");
 });
@@ -59,7 +57,7 @@ test("an incomplete file and a newer app version are explained in the dialog and
 }) => {
   await pickAndAdd(page, "/nuvem/incompleto");
   const dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Adicionar" }).click();
   await expect(dialog.getByRole("alert")).toContainText("ainda não chegou inteiro");
   await dialog.getByRole("button", { name: "Cancelar" }).click();
@@ -70,7 +68,7 @@ test("an incomplete file and a newer app version are explained in the dialog and
   await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
   await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
   const second = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
-  await second.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await second.getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await second.getByRole("button", { name: "Adicionar" }).click();
   await expect(second.getByRole("alert")).toContainText("salva por um FinancePlus mais novo");
   await second.getByRole("button", { name: "Cancelar" }).click();
@@ -88,7 +86,7 @@ test("cancelling the folder dialog changes nothing", async ({ page }) => {
 test("a name already used here gets a number", async ({ page }) => {
   await pickAndAdd(page, "/nuvem/livro");
   let dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Adicionar" }).click();
   await expect(nav(page)).toContainText("Livro da pasta");
   await switchLedger(page);
@@ -96,7 +94,7 @@ test("a name already used here gets a number", async ({ page }) => {
   await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
   await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
   dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
-  await dialog.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await dialog.getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await dialog.getByRole("button", { name: "Adicionar" }).click();
   await expect(nav(page)).toContainText("Livro da pasta (2)");
 });
@@ -113,7 +111,7 @@ test("a folder with a deleted livro's copy offers to bring it back from the sync
   const offer = page.getByRole("dialog", { name: "Essa pasta guarda um livro que não está neste computador" });
   await offer.getByRole("button", { name: "Trazer o livro" }).click();
   const pass = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });
-  await pass.getByLabel("Frase-senha", { exact: true }).fill(PASS);
+  await pass.getByLabel("Senha do livro", { exact: true }).fill(PASS);
   await pass.getByRole("button", { name: "Adicionar" }).click();
   await expect(page.getByRole("status").filter({ hasText: "trazido da pasta" })).toBeVisible();
   await expect(nav(page)).toContainText("Pessoal");

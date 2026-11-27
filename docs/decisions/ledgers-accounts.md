@@ -19,7 +19,8 @@
 - **Delete** a ledger: a final backup is written to the backups folder, then the file and its
   registry entry are removed; its keyring entry is cleared.
 - **Ledger password (optional):** one per ledger, kept **only in this machine's OS keyring**; it
-  opens the ledger and (from M6-S3) encrypts its sync file. **UI-only lock** on open: the database
+  opens the ledger and encrypts its sync file (*Passphrase: the ledger password* in
+  [`sync-backups.md`](sync-backups.md)). **UI-only lock** on open: the database
   file is not encrypted; the UI says so. Local encryption at rest would require a different driver
   (SQLCipher) or whole-file encryption and is out of scope.
 

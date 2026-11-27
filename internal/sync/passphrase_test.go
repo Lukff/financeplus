@@ -12,125 +12,139 @@ import (
 	"financeplus/internal/ledgers"
 )
 
-func (m *machine) vault() *memVault { return m.syncer.vault.(*memVault) }
+func (m *machine) vault() *memVault { return m.session.Manager().Vault().(*memVault) }
 
-func (m *machine) sendRemembering(passphrase string) {
+func (m *machine) entry() ledgers.Entry {
 	m.t.Helper()
-	if out, err := m.syncer.Send(context.Background(), passphrase, false, true); err != nil || out != OutcomeSent {
-		m.t.Fatalf("send = %q, %v", out, err)
+	l, err := m.session.Manager().List(context.Background())
+	if err != nil {
+		m.t.Fatal(err)
 	}
+	for _, e := range l {
+		if e.ID == m.ledger.ID {
+			return e
+		}
+	}
+	m.t.Fatal("ledger not listed")
+	return ledgers.Entry{}
 }
 
-func TestRememberedPassphraseIsStoredOnlyAfterTheSendWorked(t *testing.T) {
+// The first send of a ledger without a password gives it one: the typed passphrase becomes the
+// ledger password, stored only after the send worked.
+func TestTheFirstSendGivesTheLedgerItsPassword(t *testing.T) {
 	m, folder := setup(t)
-	// A failed first send (passphrase too short) stores nothing.
-	_, err := m.syncer.Send(context.Background(), "short", false, true)
+	_, err := m.syncer.Send(context.Background(), "", false)
+	wantCode(t, err, ErrPassphraseRequired)
+	_, err = m.syncer.Send(context.Background(), "short", false)
 	wantCode(t, err, ErrPassphraseTooShort)
-	if _, ok, _ := m.vault().Recall(m.ledger.ID); ok {
-		t.Fatal("a passphrase was stored by a failed send")
+	if _, ok, _ := m.vault().Recall(m.ledger.ID); ok || m.entry().HasPassword {
+		t.Fatal("a failed send stored a password")
 	}
-	// Not asked to remember: nothing stored either.
 	m.mustSend(pass)
-	if _, ok, _ := m.vault().Recall(m.ledger.ID); ok {
-		t.Fatal("a passphrase was stored without being asked")
-	}
-	m.rename("Ana 2")
-	m.sendRemembering(pass)
 	if v, ok, _ := m.vault().Recall(m.ledger.ID); !ok || v != pass {
-		t.Errorf("remembered = %q, %v", v, ok)
+		t.Errorf("keyring = %q, %v", v, ok)
+	}
+	if e := m.entry(); !e.HasPassword || !e.AskPassword {
+		t.Errorf("entry = %+v", e)
 	}
 	if info, _ := m.syncer.Passphrase(); !info.Available || !info.Remembered {
 		t.Errorf("info = %+v", info)
 	}
 
-	// Used without asking, from then on, for send and receive.
-	m.rename("Ana 3")
-	if out, err := m.syncer.Send(context.Background(), "", false, false); err != nil || out != OutcomeSent {
-		t.Fatalf("send with the remembered one = %q, %v", out, err)
+	// Used without asking, from then on.
+	m.rename("Ana 2")
+	if out, err := m.syncer.Send(context.Background(), "", false); err != nil || out != OutcomeSent {
+		t.Fatalf("send with the ledger password = %q, %v", out, err)
 	}
 	decryptFolderFile(t, folder, m.ledger.ID, pass)
 	assertSound(t, []*machine{m}, folder)
 }
 
-func TestWithNothingRememberedAnEmptyPassphraseIsRequired(t *testing.T) {
+// A ledger that already has a password sends its first file with it, without asking.
+func TestALedgerWithAPasswordSendsWithIt(t *testing.T) {
+	m, folder := setup(t)
+	if _, err := m.session.SetPassword(context.Background(), m.ledger.ID, pass); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := m.syncer.Send(context.Background(), "", false); err != nil || out != OutcomeSent {
+		t.Fatalf("send = %q, %v", out, err)
+	}
+	decryptFolderFile(t, folder, m.ledger.ID, pass)
+	assertSound(t, []*machine{m}, folder)
+}
+
+// A password missing from the keyring is asked once, checked against the folder file and stored.
+func TestAPasswordMissingFromTheKeyringIsAskedAndStored(t *testing.T) {
 	m, folder := setup(t)
 	m.mustSend(pass)
+	delete(m.vault().entries, m.ledger.ID)
 	m.rename("Ana 2")
-	_, err := m.syncer.Send(context.Background(), "", false, false)
+	_, err := m.syncer.Send(context.Background(), "", false)
 	wantCode(t, err, ErrPassphraseRequired)
-	if got := m.status().State; got != StateLocalChanges {
-		t.Errorf("state = %s", got)
+	_, err = m.syncer.Send(context.Background(), "not the password", false)
+	wantCode(t, err, ErrPassphraseWrong)
+	if _, ok, _ := m.vault().Recall(m.ledger.ID); ok {
+		t.Fatal("a wrong password was stored")
+	}
+	m.mustSend(pass)
+	if v, _, _ := m.vault().Recall(m.ledger.ID); v != pass {
+		t.Errorf("keyring = %q", v)
 	}
 	assertSound(t, []*machine{m}, folder)
 }
 
-func TestForgetAndDisableClearTheEntry(t *testing.T) {
+// Turning sync off keeps the password: it belongs to the ledger, not to the folder file.
+func TestDisableKeepsTheLedgerPassword(t *testing.T) {
 	m, folder := setup(t)
-	m.sendRemembering(pass)
-	if err := m.syncer.Forget(); err != nil {
-		t.Fatal(err)
-	}
-	if info, _ := m.syncer.Passphrase(); info.Remembered {
-		t.Error("still remembered after Forget")
-	}
-	m.rename("Ana 2")
-	m.sendRemembering(pass)
+	m.mustSend(pass)
 	if err := m.syncer.Disable(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, _ := m.vault().Recall(m.ledger.ID); ok {
-		t.Error("still remembered after disabling sync")
+	if _, ok, _ := m.vault().Recall(m.ledger.ID); !ok || !m.entry().HasPassword {
+		t.Error("disabling sync dropped the ledger password")
 	}
 	assertSound(t, []*machine{m}, folder)
 }
 
 func TestTwoLedgersNeverShareAnEntry(t *testing.T) {
 	m, folder := setup(t)
-	m.sendRemembering(pass)
 	v := m.vault()
 	if err := v.Remember("some-other-ledger", "another passphrase"); err != nil {
 		t.Fatal(err)
 	}
-	m.rename("Ana 2")
-	m.sendRemembering(pass)
+	m.mustSend(pass)
 	if got, _, _ := v.Recall("some-other-ledger"); got != "another passphrase" {
 		t.Errorf("the other ledger's entry became %q", got)
-	}
-	if err := m.syncer.Forget(); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok, _ := v.Recall("some-other-ledger"); !ok {
-		t.Error("forgetting this ledger removed the other one's entry")
 	}
 	assertSound(t, []*machine{m}, folder)
 }
 
-func TestSyncWorksWhenTheVaultIsUnavailable(t *testing.T) {
+func TestSyncWorksWhenTheKeyringIsUnavailable(t *testing.T) {
 	m, folder := setup(t)
 	m.vault().unavailable = true
 	if info, err := m.syncer.Passphrase(); err != nil || info.Available || info.Remembered {
 		t.Errorf("info = %+v, %v", info, err)
 	}
-	// Asking to remember does not break the send: the passphrase is simply asked again next time.
-	m.sendRemembering(pass)
+	// The send stands; the password is simply asked again next time.
+	m.mustSend(pass)
 	decryptFolderFile(t, folder, m.ledger.ID, pass)
 	m.rename("Ana 2")
-	_, err := m.syncer.Send(context.Background(), "", false, false)
+	_, err := m.syncer.Send(context.Background(), "", false)
 	wantCode(t, err, ErrPassphraseRequired)
 	m.mustSend(pass)
 	if err := m.syncer.Disable(context.Background()); err != nil {
-		t.Errorf("disable with a broken vault: %v", err)
+		t.Errorf("disable with a broken keyring: %v", err)
 	}
 	assertSound(t, []*machine{m}, folder)
 }
 
-func TestChangeOnAThenBWithTheOldRememberedPassphrase(t *testing.T) {
+func TestChangeOnAThenBWithTheOldPassword(t *testing.T) {
 	a, b, folderA, folderB := pair(t)
 	a.vault().Remember(a.ledger.ID, pass)
 	b.vault().Remember(b.ledger.ID, pass)
 
 	newPass := "the brand new passphrase"
-	if err := a.syncer.ChangePassphrase(context.Background(), "", newPass, false); err != nil {
+	if err := a.syncer.ChangePassphrase(context.Background(), pass, newPass); err != nil {
 		t.Fatalf("change on A: %v", err)
 	}
 	// A's entry followed, and the folder opens only with the new one.
@@ -143,8 +157,8 @@ func TestChangeOnAThenBWithTheOldRememberedPassphrase(t *testing.T) {
 	}
 	deliver(t, folderA, folderB, a)
 
-	// B still remembers the old one: the receive fails and the entry is kept.
-	_, err := b.syncer.Receive(context.Background(), "", false)
+	// B still holds the old one: the receive fails and the entry is kept.
+	_, err := b.syncer.Receive(context.Background(), "")
 	wantCode(t, err, ErrPassphraseWrong)
 	if v, _, _ := b.vault().Recall(b.ledger.ID); v != pass {
 		t.Errorf("B's entry changed to %q after a failure", v)
@@ -152,16 +166,16 @@ func TestChangeOnAThenBWithTheOldRememberedPassphrase(t *testing.T) {
 	if b.displayName() != "Ana" || len(b.backups(ledgers.SnapshotBeforePull)) != 0 {
 		t.Error("B was touched")
 	}
-	// Typing the new one receives and replaces the entry (even without asking to remember again).
-	if res, err := b.syncer.Receive(context.Background(), newPass, false); err != nil || res.Outcome != OutcomeReceived {
+	// Typing the new one receives and replaces the entry.
+	if res, err := b.syncer.Receive(context.Background(), newPass); err != nil || res.Outcome != OutcomeReceived {
 		t.Fatalf("receive with the new one = %+v, %v", res, err)
 	}
 	if v, _, _ := b.vault().Recall(b.ledger.ID); v != newPass {
 		t.Errorf("B's entry = %q, want the new one", v)
 	}
-	// And from then on the remembered one is used without asking.
+	// And from then on it is used without asking.
 	b.rename("Ana (B)")
-	if out, err := b.syncer.Send(context.Background(), "", false, false); err != nil || out != OutcomeSent {
+	if out, err := b.syncer.Send(context.Background(), "", false); err != nil || out != OutcomeSent {
 		t.Fatalf("B's send = %q, %v", out, err)
 	}
 	assertSound(t, []*machine{a, b}, folderA, folderB)
@@ -171,14 +185,17 @@ func TestChangeAskedWithTheWrongCurrentPassphraseOrABadNewOne(t *testing.T) {
 	m, folder := setup(t)
 	m.mustSend(pass)
 	before, _ := os.ReadFile(filepath.Join(folder, FileName(m.ledger.ID)))
-	err := m.syncer.ChangePassphrase(context.Background(), "wrong one here", "a good new passphrase", false)
+	err := m.syncer.ChangePassphrase(context.Background(), "wrong one here", "a good new passphrase")
 	wantCode(t, err, ErrPassphraseWrong)
-	err = m.syncer.ChangePassphrase(context.Background(), pass, "short", false)
+	err = m.syncer.ChangePassphrase(context.Background(), pass, "short")
 	wantCode(t, err, ErrPassphraseTooShort)
-	err = m.syncer.ChangePassphrase(context.Background(), "", "a good new passphrase", false)
-	wantCode(t, err, ErrPassphraseRequired) // nothing remembered and none typed
+	err = m.syncer.ChangePassphrase(context.Background(), "", "a good new passphrase")
+	wantCode(t, err, ErrPassphraseRequired)
 	if after, _ := os.ReadFile(filepath.Join(folder, FileName(m.ledger.ID))); !bytes.Equal(before, after) {
 		t.Error("a refused change wrote something")
+	}
+	if v, _, _ := m.vault().Recall(m.ledger.ID); v != pass {
+		t.Errorf("a refused change touched the keyring: %q", v)
 	}
 	assertSound(t, []*machine{m}, folder)
 }
@@ -189,7 +206,7 @@ func TestChangeIsAllowedWithLocalChangesAndRefusedInOtherStates(t *testing.T) {
 	m, folder := setup(t)
 	m.mustSend(pass)
 	m.rename("Ana 2")
-	if err := m.syncer.ChangePassphrase(ctx, pass, "another new passphrase", false); err != nil {
+	if err := m.syncer.ChangePassphrase(ctx, pass, "another new passphrase"); err != nil {
 		t.Fatal(err)
 	}
 	plain := decryptFolderFile(t, folder, m.ledger.ID, "another new passphrase")
@@ -203,20 +220,35 @@ func TestChangeIsAllowedWithLocalChangesAndRefusedInOtherStates(t *testing.T) {
 	// remote_changed: refused with that state's code.
 	a, b, folderA, folderB := pair(t)
 	aSendsV2(t, a, b, folderA, folderB)
-	err := b.syncer.ChangePassphrase(ctx, pass, "yet another passphrase", false)
+	err := b.syncer.ChangePassphrase(ctx, pass, "yet another passphrase")
 	wantCode(t, err, ErrRemoteChanged)
 	// both_changed
 	b.rename("Ana (B)")
-	err = b.syncer.ChangePassphrase(ctx, pass, "yet another passphrase", false)
+	err = b.syncer.ChangePassphrase(ctx, pass, "yet another passphrase")
 	wantCode(t, err, ErrBothChanged)
 	// not sent yet: there is no file to change
 	n, _ := setup(t)
-	err = n.syncer.ChangePassphrase(ctx, pass, "yet another passphrase", false)
+	err = n.syncer.ChangePassphrase(ctx, pass, "yet another passphrase")
 	wantCode(t, err, ErrRemoteMissing)
 	assertSound(t, []*machine{a, b}, folderA, folderB)
 }
 
-func TestTheRememberedPassphraseIsNeverLoggedOrWrittenOutsideTheVault(t *testing.T) {
+// Once the folder file exists, the picker's change and remove point to the sync screen.
+func TestThePickerDoesNotChangeTheSyncedPassword(t *testing.T) {
+	ctx := context.Background()
+	m, folder := setup(t)
+	m.mustSend(pass)
+	_, err := m.session.ChangePassword(ctx, m.ledger.ID, pass, "another new passphrase")
+	wantCode(t, err, ledgers.ErrPasswordSynced)
+	_, err = m.session.RemovePassword(ctx, m.ledger.ID, pass)
+	wantCode(t, err, ledgers.ErrPasswordSynced)
+	if v, _, _ := m.vault().Recall(m.ledger.ID); v != pass {
+		t.Errorf("keyring = %q", v)
+	}
+	assertSound(t, []*machine{m}, folder)
+}
+
+func TestTheLedgerPasswordIsNeverLoggedOrWrittenOutsideTheKeyring(t *testing.T) {
 	var logs bytes.Buffer
 	old := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
@@ -224,17 +256,17 @@ func TestTheRememberedPassphraseIsNeverLoggedOrWrittenOutsideTheVault(t *testing
 
 	secret := "vault-secret-phrase"
 	m, folder := setup(t)
-	m.sendRemembering(secret)
+	m.mustSend(secret)
 	m.rename("Ana 2")
-	if _, err := m.syncer.Send(context.Background(), "", false, false); err != nil {
+	if _, err := m.syncer.Send(context.Background(), "", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.syncer.ChangePassphrase(context.Background(), "", "second-vault-secret", true); err != nil {
+	if err := m.syncer.ChangePassphrase(context.Background(), secret, "second-vault-secret"); err != nil {
 		t.Fatal(err)
 	}
 	m.vault().unavailable = true
 	m.rename("Ana 3")
-	if _, err := m.syncer.Send(context.Background(), "second-vault-secret", false, true); err != nil { // the vault refuses; the send stands
+	if _, err := m.syncer.Send(context.Background(), "second-vault-secret", false); err != nil { // the keyring refuses; the send stands
 		t.Fatal(err)
 	}
 	m.vault().unavailable = false
@@ -253,4 +285,41 @@ func TestTheRememberedPassphraseIsNeverLoggedOrWrittenOutsideTheVault(t *testing
 		}
 	}
 	assertSound(t, []*machine{m}, folder)
+}
+
+// A receive on a computer where the ledger has no password asks for it, and the one that decrypted
+// the file becomes the ledger password here, asked to open.
+func TestAReceiveWithoutAPasswordHereAdoptsIt(t *testing.T) {
+	a, b, folderA, folderB := pair(t)
+	delete(b.vault().entries, b.ledger.ID)
+	b.clearPasswordMarker() // as after an add on a computer whose keyring refused
+	aSendsV2(t, a, b, folderA, folderB)
+	_, err := b.syncer.Receive(context.Background(), "")
+	wantCode(t, err, ErrPassphraseRequired)
+	b.mustReceive(pass)
+	if v, ok, _ := b.vault().Recall(b.ledger.ID); !ok || v != pass {
+		t.Errorf("keyring = %q, %v", v, ok)
+	}
+	if e := b.entry(); !e.HasPassword || !e.AskPassword {
+		t.Errorf("entry = %+v", e)
+	}
+	assertSound(t, []*machine{a, b}, folderA, folderB)
+}
+
+// clearPasswordMarker drops the ledger's password marker from this machine's registry.
+func (m *machine) clearPasswordMarker() {
+	m.t.Helper()
+	path := filepath.Join(m.dataDir, "ledgers.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	data = bytes.ReplaceAll(data, []byte(`"hasPassword": true,`), nil)
+	data = bytes.ReplaceAll(data, []byte(`"askPassword": true,`), nil)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		m.t.Fatal(err)
+	}
+	if m.entry().HasPassword {
+		m.t.Fatal("marker still there")
+	}
 }

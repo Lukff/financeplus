@@ -58,7 +58,7 @@ func (m *machine) markReceived(folder string) {
 }
 
 func (m *machine) send(passphrase string) (Outcome, error) {
-	return m.syncer.Send(context.Background(), passphrase, false, false)
+	return m.syncer.Send(context.Background(), passphrase, false)
 }
 
 func (m *machine) mustSend(passphrase string) {
@@ -448,9 +448,9 @@ func TestMissingFolderFileIsRecreatedOnlyWithConfirmation(t *testing.T) {
 		t.Error("a refused send wrote something")
 	}
 	// Confirmed, and the passphrase is checked as for a first send.
-	_, err = m.syncer.Send(context.Background(), "short", true, false)
+	_, err = m.syncer.Send(context.Background(), "short", true)
 	wantCode(t, err, ErrPassphraseTooShort)
-	if out, err := m.syncer.Send(context.Background(), "a new passphrase", true, false); err != nil || out != OutcomeSent {
+	if out, err := m.syncer.Send(context.Background(), "a new passphrase", true); err != nil || out != OutcomeSent {
 		t.Fatalf("send = %q, %v", out, err)
 	}
 	decryptFolderFile(t, folder, m.ledger.ID, "a new passphrase")

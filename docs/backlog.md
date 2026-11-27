@@ -87,17 +87,19 @@ sits inside the ledger file.
 
 **As a** user, **I want** sync to use the same password **so that** I never type a second one.
 
-- [ ] Send and receive use the keyring entry with age and never prompt; the separate passphrase
-  prompts, the "remember" choice and `Syncer.Forget` go away.
-- [ ] Changing the password on a synced ledger ends with a send under the new one (today's change
+- [x] Send and receive use the keyring entry with age and never prompt; the separate passphrase
+  prompts, the "remember" choice and `Syncer.Forget` go away. The first send of a ledger without a
+  password asks for one, which becomes the ledger password (decided with the user on 26/11/2026).
+- [x] Changing the password on a synced ledger ends with a send under the new one (today's change
   flow). The other machine keeps opening with the old entry; its next sync fails to decrypt, asks for
-  the current password and replaces the entry only after it decrypts.
-- [ ] Synced ledger with the keyring entry missing: it opens with a banner, and the next sync asks
-  for the password and checks it by decrypting.
-- [ ] Adding a ledger from the folder asks the password, checks it by decrypting, stores it with
+  the current password and replaces the entry only after it decrypts. It happens on the Sync screen;
+  the picker answers `ledger_password_synced` for change and remove (decided with the user).
+- [x] Synced ledger with the keyring entry missing: it opens with a notice (a toast that stays), and
+  the next sync asks for the password and checks it by decrypting.
+- [x] Adding a ledger from the folder asks the password, checks it by decrypting, stores it with
   "ask" on. Restoring an encrypted backup asks only to decrypt and never touches the keyring.
 - [x] `ReceiveResult.PasswordChanged` and its notice are removed (done in M6-S1).
-- [ ] Go tests on the two-machine harness for the change, the missing entry and add-from-folder.
+- [x] Go tests on the two-machine harness for the change, the missing entry and add-from-folder.
 
 ### M6-S4: Sync without a password
 

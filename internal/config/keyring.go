@@ -12,20 +12,10 @@ const keyringService = "FinancePlus"
 
 var ErrKeyringUnavailable = errs.New("keyring_unavailable")
 
-// Keyring is the OS password vault (Windows Credential Manager, macOS Keychain, the Secret Service
-// on Linux) for sync passphrases: one entry per ledger per machine, account "sync:<ledger_id>", and
-// nothing is stored anywhere else.
-type Keyring struct{}
-
-func (Keyring) Remember(ledgerID, passphrase string) error {
-	return remember("sync:", ledgerID, passphrase)
-}
-func (Keyring) Recall(ledgerID string) (string, bool, error) { return recall("sync:", ledgerID) }
-func (Keyring) Forget(ledgerID string) error                 { return forget("sync:", ledgerID) }
-func (Keyring) Available() bool                              { return available() }
-
-// LedgerPasswords is the same OS vault for ledger passwords: one entry per ledger per machine,
-// account "ledger:<ledger_id>". It is the only place a ledger password is kept.
+// LedgerPasswords is the OS password vault (Windows Credential Manager, macOS Keychain, the Secret
+// Service on Linux) for ledger passwords: one entry per ledger per machine, account
+// "ledger:<ledger_id>". It is the only place a ledger password is kept; the same password encrypts
+// the ledger's sync file. Entries "sync:<ledger_id>" left by earlier versions are ignored.
 type LedgerPasswords struct{}
 
 func (LedgerPasswords) Remember(ledgerID, password string) error {

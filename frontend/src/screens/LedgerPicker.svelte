@@ -256,15 +256,15 @@
     }
   }
 
-  async function open(ledger: LedgerSummary) {
-    if (ledger.locked) {
+  async function open(ledger: LedgerSummary, password = "") {
+    if (ledger.locked && !password) {
       unlockTarget = ledger;
       clearPasswords();
       unlockOpen = true;
       return;
     }
     try {
-      await ledgerState.open(ledger.id);
+      await ledgerState.open(ledger.id, password);
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
       ledgerState.refresh().catch(logFailure);
@@ -369,7 +369,7 @@
 
 <AddFromFolderFlow
   bind:this={addFlow}
-  onadded={(ledger) => open(ledger)}
+  onadded={(ledger, password) => open(ledger, password)}
   onopen={(id) => {
     const ledger = ledgerState.ledgers.find((l) => l.id === id);
     if (ledger) open(ledger);

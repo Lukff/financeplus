@@ -232,11 +232,12 @@ func TestRestoreFromTheFolderFileKeptAsABackup(t *testing.T) {
 	if b.displayName() != "Ana (B) later" || len(b.backups(ledgers.SnapshotBeforeRestore)) != 0 {
 		t.Error("a failed restore touched the ledger")
 	}
-	_, err = b.restore(kept, "")
-	wantCode(t, err, ErrPassphraseRequired)
-
-	if _, err := b.restore(kept, pass); err != nil {
-		t.Fatalf("restore with the right passphrase: %v", err)
+	// Empty uses the ledger password this computer holds, and the restore never changes it.
+	if _, err := b.restore(kept, ""); err != nil {
+		t.Fatalf("restore with the ledger password: %v", err)
+	}
+	if v, _, _ := b.vault().Recall(b.ledger.ID); v != pass {
+		t.Errorf("keyring = %q", v)
 	}
 	if b.displayName() != "Ana v2" {
 		t.Errorf("name = %q, want the version that was set aside", b.displayName())

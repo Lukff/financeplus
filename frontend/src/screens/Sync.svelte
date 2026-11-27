@@ -27,7 +27,7 @@
   let offerFolder = $state("");
   let offerOpen = $state(false);
   let addFlow = $state<AddFromFolderFlow>();
-  // The remembered frase-senha was refused: the dialog asks again and says it may have been changed.
+  // The kept password was refused: the dialog asks again and says it may have been changed.
   let reask = $state(false);
 
   const status = $derived(syncStatus.status);
@@ -40,7 +40,7 @@
   const canReceive = $derived(
     !!status && ["remote_changed", "both_changed", "local_changes", "remote_missing"].includes(status.state),
   );
-  // Confirm passphrase twice when no sync file exists yet in the folder.
+  // No file in the folder yet: sending creates it (and, without a ledger password, asks for a new one).
   const creating = $derived(status?.state === "not_sent" || status?.state === "remote_missing");
 
   const remembered = $derived(syncStatus.vault?.remembered ?? false);
@@ -67,14 +67,15 @@
     }
     const open = () => (kind === "send" ? (sendOpen = true) : (receiveOpen = true));
     reask = false;
-    if (!remembered || (kind === "send" && creating)) {
+    // A vanished file is confirmed in the dialog; otherwise the kept password is enough.
+    if (!remembered || (kind === "send" && status?.state === "remote_missing")) {
       open();
       return;
     }
     busy = true;
     try {
-      if (kind === "send") await runSend("", false, false);
-      else await runReceive("", false);
+      if (kind === "send") await runSend("", false);
+      else await runReceive("");
     } catch (error) {
       const code = payloadOf(error)?.code;
       if (code === "sync_passphrase_wrong" || code === "sync_passphrase_required") {
@@ -85,17 +86,6 @@
       }
     } finally {
       busy = false;
-    }
-  }
-
-  async function forget() {
-    try {
-      await SyncService.Forget();
-      toasts.push({ title: m.sync_forgot_toast(), tone: "success" });
-    } catch (error) {
-      toasts.push({ title: errorMessage(error), tone: "error" });
-    } finally {
-      await syncStatus.refresh();
     }
   }
 
@@ -215,9 +205,6 @@
         <Button variant="secondary" disabled={busy || !canChange} onclick={() => (changeOpen = true)}
           >{m.sync_change()}</Button
         >
-        {#if remembered}
-          <Button variant="quiet" disabled={busy} onclick={forget}>{m.sync_forget()}</Button>
-        {/if}
       </div>
     </div>
 

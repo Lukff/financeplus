@@ -2,10 +2,8 @@ package services
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
-	"financeplus/internal/config"
 	"financeplus/internal/db"
 	"financeplus/internal/ledgers"
 )
@@ -98,15 +96,7 @@ func (s *LedgerService) Rename(id, name string) (LedgerSummary, error) {
 // Delete removes a ledger that is not open. confirmName must match its exact name; a final backup
 // is kept in the backups folder.
 func (s *LedgerService) Delete(id, confirmName string) error {
-	if err := s.session.Delete(context.Background(), id, confirmName); err != nil {
-		return err
-	}
-	// The ledger's remembered sync passphrase goes with it (its password already went with the
-	// ledger); a vault that does not answer is not an error here.
-	if err := (config.Keyring{}).Forget(id); err != nil {
-		slog.Warn("could not forget the sync passphrase of a deleted ledger", "ledger_id", id)
-	}
-	return nil
+	return s.session.Delete(context.Background(), id, confirmName)
 }
 
 type LedgerFileInfo struct {

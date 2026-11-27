@@ -43,7 +43,7 @@ func deliver(t *testing.T, from, to string, owner *machine) {
 }
 
 func (m *machine) receive(passphrase string) (ReceiveResult, error) {
-	return m.syncer.Receive(context.Background(), passphrase, false)
+	return m.syncer.Receive(context.Background(), passphrase)
 }
 
 func (m *machine) mustReceive(passphrase string) ReceiveResult {
@@ -408,18 +408,20 @@ func TestAClockTwoDaysBehindChangesNothing(t *testing.T) {
 	}
 }
 
-// A ledger password lives in each machine's keyring: setting one on A changes nothing the receive
-// brings to B.
-func TestAPasswordSetOnTheOtherComputerDoesNotTravel(t *testing.T) {
+// Whether a computer asks for the password to open is its own setting: turning it off on A changes
+// nothing the receive brings to B.
+func TestAskingForThePasswordDoesNotTravel(t *testing.T) {
 	ctx := context.Background()
 	a, b, folderA, folderB := pair(t)
-	a.session.Manager().SetVault(newMemVault())
-	if _, err := a.session.SetPassword(ctx, a.ledger.ID, "open-secret"); err != nil {
+	if _, err := a.session.SetAskPassword(ctx, a.ledger.ID, false, pass); err != nil {
 		t.Fatal(err)
 	}
 	aSendsV2(t, a, b, folderA, folderB)
 	b.mustReceive(pass)
-	if _, err := b.session.Open(ctx, b.ledger.ID, ""); err != nil {
+	if !b.entry().Locked {
+		t.Error("B stopped asking for the password")
+	}
+	if _, err := b.session.Open(ctx, b.ledger.ID, pass); err != nil {
 		t.Errorf("reopen on B = %v", err)
 	}
 }
