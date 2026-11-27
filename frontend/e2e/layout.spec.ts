@@ -30,7 +30,8 @@ async function expectShellFits(page: Page, where: string) {
       bodyY: document.body.scrollHeight - document.body.clientHeight,
       mainX: main.scrollWidth - main.clientWidth,
       panned,
-      shellH: document.querySelector(".shell")!.getBoundingClientRect().height - d.clientHeight,
+      // The shell fills the window below the title bar: its bottom edge is the window's.
+      shellH: document.querySelector(".shell")!.getBoundingClientRect().bottom - d.clientHeight,
     };
   });
   expect(m, where).toEqual({ docX: 0, docY: 0, bodyX: 0, bodyY: 0, mainX: 0, panned: { x: 0, y: 0 }, shellH: 0 });

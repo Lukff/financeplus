@@ -6,6 +6,7 @@ import (
 	"embed"
 	"log"
 	"log/slog"
+	"runtime"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -156,6 +157,14 @@ func main() {
 		// The design system's light `bg`, so the window does not flash dark before the theme loads.
 		BackgroundColour: application.NewRGB(245, 243, 250),
 		URL:              "/",
+		// On Windows the app draws its own title bar (TitleBar.svelte): no OS frame, and WebView2
+		// answers the bar's --wails-non-client-region areas natively, so drag, snapping and the
+		// Snap Layouts flyout over the maximize button keep working. Other systems keep their frame.
+		Frameless: runtime.GOOS == "windows",
+		Windows: application.WindowsWindow{
+			NonClientRegionSupport:     true,
+			WebView2CompositionHosting: true,
+		},
 	})
 	mainWindow = window
 

@@ -47,7 +47,7 @@ following the theme, without losing anything the native bar gives (drag, double-
 Windows 11 Snap Layouts, resize edges, the system menu, a screen reader name for each control).
 
 **Status:** drafted 27/11/2026 from the Ideas list (priority 1 set by the user on 26/11/2026);
-S1 and S2 done 27/11/2026.
+S1 to S3 done 27/11/2026.
 
 **What the pinned Wails (`v3.0.0-alpha2.117`) gives, checked in its source on 27/11/2026:**
 - `Frameless: true` keeps the Windows shadow and rounded corners
@@ -100,7 +100,9 @@ S1 and S2 done 27/11/2026.
   component has no Wails import.
   *Done when:* approved by the user; `design-guard` passes without raising its baseline.
 
-- [ ] **M8-S3: The bar in the app (Windows).** The window goes frameless with the S1 options; the
+- [x] **M8-S3: The bar in the app (Windows).** *Done 27/11/2026: checked in the real window (drag,
+  maximize/restore from the button and by double-click, Snap Layouts, the command, close); edge resize
+  and the close prompt with unsent changes stay in Open checks.* The window goes frameless with the S1 options; the
   shell mounts `TitleBar` on every screen, including the ledger picker, the lock screen and the
   first run; the ledger name follows the open ledger; maximize/restore follows window events;
   i18n messages in PT-BR and English; the mock build draws the bar so E2E covers it (controls

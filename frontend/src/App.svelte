@@ -24,6 +24,8 @@
   import { toasts } from "$lib/toasts.svelte";
   import CloseGuardDialog from "./screens/CloseGuardDialog.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
+  import TitleBar from "$lib/components/TitleBar.svelte";
+  import { appWindow } from "$lib/appWindow.svelte";
   import ShortcutsDialog from "$lib/components/ShortcutsDialog.svelte";
   import ToastHost from "$lib/components/ToastHost.svelte";
   import ImportDrop from "./screens/ImportDrop.svelte";
@@ -47,6 +49,8 @@
   $effect(initContentWidth);
   $effect(() => router.listen());
   $effect(() => shortcuts.listen());
+  $effect(() => appWindow.track());
+  $effect(() => appWindow.setTitle(ledgerState.current?.name));
   // The webview's own find bar never opens: Ctrl+F belongs to the app (the filter of a register) and
   // does nothing elsewhere. WebView2 already has browser keys off (Wails sets
   // AreBrowserAcceleratorKeysEnabled to false); this also covers the dev server in a browser.
@@ -323,111 +327,125 @@
 
 <svelte:window ondragover={keepFileOut} ondrop={keepFileOut} />
 
-{#if !ledgerState.ready}
-  <!-- Waiting for the first answer from Go. -->
-{:else if !ledgerState.current}
-  <LedgerPicker />
-{:else}
-  <div class="shell">
-    <Sidebar
-      collapsed={sidebar.collapsed}
-      current={route?.sidebar ?? route?.id}
-      ledger={ledgerState.current}
-      pending={{ plan: budgetAlerts.over, accounts: reviewState.count }}
-      onswitch={switchLedger}
-      onnew={() => quickEntry.show()}
-      ontoggle={() => sidebar.toggle()}
+<div class="frame" class:titled={appWindow.custom}>
+  {#if appWindow.custom}
+    <TitleBar
+      commandShortcut={shortcuts.hint("command-bar")}
+      oncommand={ledgerState.current ? () => commandBar.toggle("command") : undefined}
+      maximized={appWindow.maximized}
+      onminimize={() => appWindow.minimize()}
+      onmaximize={() => appWindow.toggleMaximize()}
+      onclose={() => appWindow.close()}
     />
-    <main>
-      <div class="fp-page" data-layout={layout}>
-        {#key ledgerState.generation}
-          {#if showDev}
-            {#await import("./screens/DevComponents.svelte") then { default: DevComponents }}
-              <DevComponents />
-            {/await}
-          {:else if route?.id === "home"}
-            {#await import("./screens/Home.svelte") then { default: Home }}
-              <Home />
-            {/await}
-          {:else if route?.id === "accounts"}
-            {#if registerId !== null}
-              {#if isStatementsPath(router.path)}
-                {#await import("./screens/Statements.svelte") then { default: Statements }}
-                  <!-- A new link (another filter) opens a fresh register. -->
-                  {#key router.path}
-                    <Statements accountId={registerId} />
-                  {/key}
+  {/if}
+  <div class="frame-body">
+    {#if !ledgerState.ready}
+      <!-- Waiting for the first answer from Go. -->
+    {:else if !ledgerState.current}
+      <LedgerPicker />
+    {:else}
+      <div class="shell">
+        <Sidebar
+          collapsed={sidebar.collapsed}
+          current={route?.sidebar ?? route?.id}
+          ledger={ledgerState.current}
+          pending={{ plan: budgetAlerts.over, accounts: reviewState.count }}
+          onswitch={switchLedger}
+          onnew={() => quickEntry.show()}
+          ontoggle={() => sidebar.toggle()}
+        />
+        <main>
+          <div class="fp-page" data-layout={layout}>
+            {#key ledgerState.generation}
+              {#if showDev}
+                {#await import("./screens/DevComponents.svelte") then { default: DevComponents }}
+                  <DevComponents />
                 {/await}
-              {:else}
-                {#await import("./screens/Register.svelte") then { default: Register }}
-                  <!-- A new link (another filter) opens a fresh register. -->
-                  {#key router.path}
-                    <Register
-                      accountId={registerId}
-                      initialTagId={registerLink.tagId}
-                      initialUntagged={registerLink.untagged}
-                      initialPayeeId={registerLink.payeeId}
-                      initialBatchId={registerLink.batchId}
-                      initialPlanId={registerLink.planId}
-                      initialScheduleId={registerLink.scheduleId}
-                      initialFrom={registerLink.from}
-                      initialTo={registerLink.to}
-                      initialTransactionId={registerLink.transactionId}
-                    />
+              {:else if route?.id === "home"}
+                {#await import("./screens/Home.svelte") then { default: Home }}
+                  <Home />
+                {/await}
+              {:else if route?.id === "accounts"}
+                {#if registerId !== null}
+                  {#if isStatementsPath(router.path)}
+                    {#await import("./screens/Statements.svelte") then { default: Statements }}
+                      <!-- A new link (another filter) opens a fresh register. -->
+                      {#key router.path}
+                        <Statements accountId={registerId} />
+                      {/key}
+                    {/await}
+                  {:else}
+                    {#await import("./screens/Register.svelte") then { default: Register }}
+                      <!-- A new link (another filter) opens a fresh register. -->
+                      {#key router.path}
+                        <Register
+                          accountId={registerId}
+                          initialTagId={registerLink.tagId}
+                          initialUntagged={registerLink.untagged}
+                          initialPayeeId={registerLink.payeeId}
+                          initialBatchId={registerLink.batchId}
+                          initialPlanId={registerLink.planId}
+                          initialScheduleId={registerLink.scheduleId}
+                          initialFrom={registerLink.from}
+                          initialTo={registerLink.to}
+                          initialTransactionId={registerLink.transactionId}
+                        />
+                      {/key}
+                    {/await}
+                  {/if}
+                {:else}
+                  {#await import("./screens/Accounts.svelte") then { default: Accounts }}
+                    <Accounts />
+                  {/await}
+                {/if}
+              {:else if route?.id === "plan"}
+                {#await import("./screens/Planejar.svelte") then { default: Planejar }}
+                  <Planejar />
+                {/await}
+              {:else if route?.id === "organize"}
+                {#await import("./screens/Organizar.svelte") then { default: Organizar }}
+                  <Organizar />
+                {/await}
+              {:else if route?.id === "entries"}
+                {#await import("./screens/AllEntries.svelte") then { default: AllEntries }}
+                  {#key router.path}<AllEntries initial={allEntriesLinkFromPath(router.path)} />{/key}
+                {/await}
+              {:else if route?.id === "import"}
+                {#await import("./screens/Import.svelte") then { default: Import }}
+                  <Import />
+                {/await}
+              {:else if route?.id === "reports"}
+                {#await import("./screens/Reports.svelte") then { default: Reports }}
+                  <Reports />
+                {/await}
+              {:else if route?.id === "settings"}
+                {#await import("./screens/Settings.svelte") then { default: Settings }}
+                  <Settings />
+                {/await}
+              {:else if route?.id === "sync"}
+                {#if router.path === "/sincronizacao/escolher"}
+                  {#await import("./screens/SyncChoice.svelte") then { default: SyncChoice }}
+                    <SyncChoice />
+                  {/await}
+                {:else}
+                  {#await import("./screens/Sync.svelte") then { default: Sync }}
+                    <Sync />
+                  {/await}
+                {/if}
+              {:else if route}
+                {#await import("./screens/Placeholder.svelte") then { default: Placeholder }}
+                  {#key route.id}
+                    <Placeholder {route} />
                   {/key}
                 {/await}
               {/if}
-            {:else}
-              {#await import("./screens/Accounts.svelte") then { default: Accounts }}
-                <Accounts />
-              {/await}
-            {/if}
-          {:else if route?.id === "plan"}
-            {#await import("./screens/Planejar.svelte") then { default: Planejar }}
-              <Planejar />
-            {/await}
-          {:else if route?.id === "organize"}
-            {#await import("./screens/Organizar.svelte") then { default: Organizar }}
-              <Organizar />
-            {/await}
-          {:else if route?.id === "entries"}
-            {#await import("./screens/AllEntries.svelte") then { default: AllEntries }}
-              {#key router.path}<AllEntries initial={allEntriesLinkFromPath(router.path)} />{/key}
-            {/await}
-          {:else if route?.id === "import"}
-            {#await import("./screens/Import.svelte") then { default: Import }}
-              <Import />
-            {/await}
-          {:else if route?.id === "reports"}
-            {#await import("./screens/Reports.svelte") then { default: Reports }}
-              <Reports />
-            {/await}
-          {:else if route?.id === "settings"}
-            {#await import("./screens/Settings.svelte") then { default: Settings }}
-              <Settings />
-            {/await}
-          {:else if route?.id === "sync"}
-            {#if router.path === "/sincronizacao/escolher"}
-              {#await import("./screens/SyncChoice.svelte") then { default: SyncChoice }}
-                <SyncChoice />
-              {/await}
-            {:else}
-              {#await import("./screens/Sync.svelte") then { default: Sync }}
-                <Sync />
-              {/await}
-            {/if}
-          {:else if route}
-            {#await import("./screens/Placeholder.svelte") then { default: Placeholder }}
-              {#key route.id}
-                <Placeholder {route} />
-              {/key}
-            {/await}
-          {/if}
-        {/key}
+            {/key}
+          </div>
+        </main>
       </div>
-    </main>
+    {/if}
   </div>
-{/if}
+</div>
 
 {#if ledgerState.current}
   <QuickEntryDialog />
@@ -445,6 +463,20 @@
 <ToastHost />
 
 <style>
+  /* The app's own title bar on top; everything else fills the rest of the window. */
+  .frame {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  /* Screens that size themselves to the window (the register) subtract the bar. */
+  .frame.titled {
+    --titlebar-height: var(--size-control);
+  }
+  .frame-body {
+    flex: 1;
+    min-height: 0;
+  }
   .shell {
     display: flex;
     height: 100%;

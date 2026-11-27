@@ -278,7 +278,7 @@ test("deleting a tag in use asks to remove it from the entries; the color can be
   await clickRowAction(page.getByRole("button", { name: "Editar a tag Casa" }));
   await page.getByRole("button", { name: "Excluir tag" }).click();
   await expect(page.getByRole("dialog")).toContainText("Esta tag tem subtags");
-  await page.getByRole("button", { name: "Fechar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
 
   // A tag in use is removed from its entries on request.
   await clickRowAction(page.getByRole("button", { name: "Editar a tag Lazer" }));

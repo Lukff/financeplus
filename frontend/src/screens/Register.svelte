@@ -1327,7 +1327,7 @@
     flex-direction: column;
     gap: var(--space-3);
     /* The list scrolls inside; the page itself does not. On short windows the page scrolls instead of squeezing the list. */
-    height: calc(100vh - 2 * var(--page-pad));
+    height: calc(100vh - var(--titlebar-height, 0px) - 2 * var(--page-pad));
     min-height: 540px;
     /* The columns adapt to the room the screen has (it depends on the sidebar form), not to the window. */
     container: register / inline-size;

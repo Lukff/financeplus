@@ -237,3 +237,12 @@
   rectangles (a browser test checks the caption never overlaps the command). Window glyphs are inline
   SVG, not Segoe Fluent Icons, so they render on every OS. The component has no Wails import: the shell
   passes the window actions as callbacks. Look and rules in the Pomar (`components/TitleBar`).
+- **The bar in the app** *(Decided 27/11/2026, M8-S3)*: `main.go` makes the window frameless only on
+  Windows (`runtime.GOOS`), with `NonClientRegionSupport` and `WebView2CompositionHosting`; macOS and
+  Linux keep their frame until M8-S4. `lib/appWindow.svelte.ts` holds the window side: whether the bar
+  is drawn (`custom`, from the WebView2 user agent, because the runtime's `System.IsWindows()` reads an
+  environment that arrives after the first render), the maximized state (from the window's
+  maximise/unmaximise/restore events), the three actions and the window title ("FinancePlus · <ledger>",
+  "FinancePlus" on the picker). `App.svelte` puts `TitleBar` above everything, picker included, and sets
+  `--titlebar-height` so a screen sized to the window (the register) subtracts it. The mock build always
+  draws the bar (minimize and close do nothing, maximize flips the state), so E2E covers it.
