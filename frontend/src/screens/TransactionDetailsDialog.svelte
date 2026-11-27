@@ -35,6 +35,8 @@
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import { txDetails } from "$lib/txDetails.svelte";
+  import { quickEntry } from "$lib/quickEntry.svelte";
+  import { forecastEntryForm } from "$lib/register";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import IconButton from "$lib/components/IconButton.svelte";
@@ -100,6 +102,19 @@
   );
 
   const canEdit = $derived(detail?.status === "posted");
+  /** A one-off forecast (no schedule, no installment plan) is edited in the entry form, as a forecast. */
+  const oneOffForm = $derived(
+    detail && detail.status === "forecast" && !detail.scheduleId && !plan
+      ? forecastEntryForm(detail, (id) => !!accountState.list.find((a) => a.id === id)?.root)
+      : null,
+  );
+
+  function editOneOff() {
+    if (!detail || !oneOffForm) return;
+    const request = { edit: { transactionId: detail.id, form: oneOffForm } };
+    txDetails.open = false;
+    quickEntry.show(request);
+  }
   const canDivide = $derived(!!detail && isSplittableExpense(detail));
 
   function beginEdit(withDivide: boolean) {
@@ -127,7 +142,6 @@
     try {
       await Promise.all([accountState.refresh(), tagState.refresh().catch(logFailure)]);
       const loaded = await TransactionService.Get(id);
-      detail = loaded;
       plan = null;
       try {
         const ref = await InstallmentService.PlanOf(id);
@@ -135,6 +149,7 @@
       } catch {
         plan = null; // the plan section is an extra: the details open without it
       }
+      detail = loaded; // after the plan, so a forecast is never taken for a one-off while it loads
       if ((edit || wantDivide) && loaded.status === "posted") beginEdit(wantDivide);
     } catch (error) {
       loadError = errorMessage(error);
@@ -248,7 +263,7 @@
       {#if detail.notes}
         <p class="notes"><span class="fp-label">{m.txd_notes()}</span><br />{detail.notes}</p>
       {/if}
-      {#if !canEdit}
+      {#if !canEdit && !oneOffForm}
         <p class="fp-hint">{m.txd_forecast()}</p>
       {/if}
       {#if plan}
@@ -326,6 +341,8 @@
         {/if}
         {#if canEdit}
           <Button variant="primary" onclick={() => beginEdit(false)}>{m.txd_edit()}</Button>
+        {:else if oneOffForm}
+          <Button variant="primary" onclick={editOneOff}>{m.oneoff_edit()}</Button>
         {/if}
       </div>
     {:else}

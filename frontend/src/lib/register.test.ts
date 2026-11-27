@@ -3,6 +3,7 @@ import {
   accountIdFromPath,
   entryToForm,
   fetchPages,
+  forecastEntryForm,
   mergeReload,
   pagesFor,
   registerLinkFromPath,
@@ -196,5 +197,79 @@ describe("fetchPages", () => {
       [3, []],
     ]);
     expect(out.total).toBe(13);
+  });
+});
+
+describe("forecastEntryForm", () => {
+  const detail = (
+    splits: {
+      accountId: number;
+      accountType: string;
+      amount: number | null;
+      estimated?: boolean;
+      tags?: { id: number }[];
+    }[],
+  ) => ({
+    id: 5,
+    date: "2026-12-05",
+    time: "",
+    description: "Buffet",
+    notes: "",
+    payeeId: 0,
+    payeeName: "",
+    splits: splits.map((s) => ({ estimated: false, ...s })),
+  });
+  const isRoot = (id: number) => id === 1 || id === 2;
+
+  it("reads an estimated expense with its tags, the Expenses root as account 0", () => {
+    const form = forecastEntryForm(
+      detail([
+        { accountId: 1, accountType: "expense", amount: 250000, estimated: true, tags: [{ id: 7 }] },
+        { accountId: 10, accountType: "asset", amount: -250000, estimated: true },
+      ]),
+      isRoot,
+    );
+    expect(form).toMatchObject({
+      kind: "expense",
+      amount: 250000,
+      fromId: 10,
+      toId: 0,
+      tagIds: [7],
+      amountState: "estimated",
+    });
+  });
+
+  it("reads an unknown income and a fixed transfer, whatever order the splits come in", () => {
+    expect(
+      forecastEntryForm(
+        detail([
+          { accountId: 10, accountType: "asset", amount: null },
+          { accountId: 2, accountType: "income", amount: null },
+        ]),
+        isRoot,
+      ),
+    ).toMatchObject({ kind: "income", amount: 0, fromId: 0, toId: 10, amountState: "unknown" });
+    expect(
+      forecastEntryForm(
+        detail([
+          { accountId: 10, accountType: "asset", amount: -30000 },
+          { accountId: 11, accountType: "asset", amount: 30000 },
+        ]),
+        isRoot,
+      ),
+    ).toMatchObject({ kind: "transfer", amount: 30000, fromId: 10, toId: 11, tagIds: [], amountState: "fixed" });
+  });
+
+  it("refuses what the simple form cannot hold", () => {
+    expect(forecastEntryForm(detail([{ accountId: 10, accountType: "asset", amount: null }]), isRoot)).toBeNull();
+    expect(
+      forecastEntryForm(
+        detail([
+          { accountId: 1, accountType: "expense", amount: 100 },
+          { accountId: 2, accountType: "income", amount: -100 },
+        ]),
+        isRoot,
+      ),
+    ).toBeNull();
   });
 });

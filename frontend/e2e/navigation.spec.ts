@@ -39,12 +39,16 @@ test("the sidebar has six destinations, with Organizar and Configurações at th
   await expect(page.getByRole("heading", { level: 1, name: "Organizar" })).toBeVisible();
 });
 
-test("Planejar has the tabs Contas fixas, Orçamento and Sugestões, each with its own address", async ({ page }) => {
+test("Planejar has the tabs Contas fixas, Avulsos, Orçamento and Sugestões, each with its own address", async ({
+  page,
+}) => {
   await goTo(page, "Planejar");
   await expect(page.getByRole("heading", { level: 1, name: "Planejar" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Contas fixas", selected: true })).toBeVisible();
   expect(await hash(page)).toBe("#/planejar");
 
+  await page.getByRole("tab", { name: "Avulsos" }).click();
+  expect(await hash(page)).toBe("#/planejar?aba=avulsos");
   await page.getByRole("tab", { name: "Orçamento" }).click();
   expect(await hash(page)).toBe("#/planejar?aba=orcamento");
   await expect(page.getByTestId("budget-month")).toBeVisible();
@@ -55,11 +59,13 @@ test("Planejar has the tabs Contas fixas, Orçamento and Sugestões, each with i
   await page.goBack();
   await expect(page.getByRole("tab", { name: "Orçamento", selected: true })).toBeVisible();
   await page.goBack();
+  await expect(page.getByRole("tab", { name: "Avulsos", selected: true })).toBeVisible();
+  await page.goBack();
   await expect(page.getByRole("tab", { name: "Contas fixas", selected: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Contas fixas" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Orçamento", selected: true })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Avulsos", selected: true })).toBeFocused();
 });
 
 test("Organizar has the tabs Tags, Favorecidos and Regras, each with its own address", async ({ page }) => {

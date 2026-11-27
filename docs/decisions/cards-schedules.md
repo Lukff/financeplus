@@ -89,7 +89,7 @@
   amount counts as the average of the last 3 realized occurrences in lists
   (`ScheduleEstimate`).
 
-### One-off forecasts as built *(M7-S1 to M7-S3)*
+### One-off forecasts as built *(M7-S1 to M7-S4)*
 
 - A **one-off forecast** is a forecast transaction with neither `schedule_id` nor
   `installment_plan_id`: something planned to happen once. No schema change. It is written from the
@@ -114,7 +114,15 @@
   an income). A tag filter (the tag and its descendants) adds "Total previsto" (expenses minus
   incomes; transfers and unknown amounts count as zero, the unknown ones counted apart) and "Já
   confirmado com a tag" (the posted Income/Expenses splits with the tag). Row actions are
-  `ForecastActions` with `oneOff`: no "Pular esta", and "Excluir esta" reads "Descartar".
+  `ForecastActions` with `oneOff`: no "Pular esta", "Excluir esta" reads "Descartar", and the pencil
+  is "Editar previsto", which opens `Novo lançamento` on the one-off (`forecastEntryForm` reads the
+  two splits; "Previsto" shows on, and turning it off posts the entry). The transaction details
+  offer the same edit for a one-off.
+- **Overdue:** a one-off whose date passed stays a forecast until confirmed or discarded. Home's
+  upcoming card adds the one-offs of the next 30 days (`OneOffs`), overdue and unknown amounts
+  included, linked to Avulsos; its "Resolver" leads to Avulsos when the oldest overdue entry is a
+  one-off. The register's forecasts show an "Atrasado" badge on any overdue one, and its one-offs
+  take the row actions.
 
 ### Forecast entries *(Proposed)*
 

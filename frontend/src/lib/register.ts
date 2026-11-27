@@ -91,6 +91,61 @@ export interface EntryForm {
   tagIds: number[];
   /** The payee (id > 0), or null for none. */
   payee: PayeeSelection;
+  /** Set for a one-off forecast: the form edits it as one (its amount is 0 while unknown). */
+  amountState?: "fixed" | "estimated" | "unknown";
+}
+
+/** The parts of TransactionService.Get a one-off forecast's edit form reads. */
+export interface ForecastDetail {
+  id: number;
+  date: string;
+  time: string;
+  description: string;
+  notes: string;
+  payeeId: number;
+  payeeName: string;
+  splits:
+    | {
+        accountId: number;
+        accountType: string;
+        amount: number | null;
+        estimated: boolean;
+        tags?: { id: number }[] | null;
+      }[]
+    | null;
+}
+
+/**
+ * The simple form of a two-split one-off forecast. The entry form writes the debit (To) split
+ * first; when both amounts are known their signs decide. `isRoot` tells the Expenses and Income
+ * roots, which the form shows as account 0. Null when it does not fit the simple form.
+ */
+export function forecastEntryForm(d: ForecastDetail, isRoot: (accountId: number) => boolean): EntryForm | null {
+  if (d.splits?.length !== 2) return null;
+  let [to, from] = d.splits;
+  if (to.amount !== null && from.amount !== null && to.amount < from.amount) [to, from] = [from, to];
+  const real = (s: { accountType: string }) => s.accountType === "asset" || s.accountType === "liability";
+  let kind: EntryKind;
+  if (to.accountType === "expense" && real(from)) kind = "expense";
+  else if (from.accountType === "income" && real(to)) kind = "income";
+  else if (real(to) && real(from)) kind = "transfer";
+  else return null;
+  const amount = Math.abs(to.amount ?? from.amount ?? 0);
+  const unknown = to.amount === null;
+  const tagged = kind === "expense" ? to : kind === "income" ? from : null;
+  return {
+    kind,
+    amount,
+    fromId: isRoot(from.accountId) ? 0 : from.accountId,
+    toId: isRoot(to.accountId) ? 0 : to.accountId,
+    date: d.date,
+    time: d.time,
+    description: d.description,
+    notes: d.notes,
+    tagIds: (tagged?.tags ?? []).map((t) => t.id),
+    payee: d.payeeId ? { id: d.payeeId, name: d.payeeName } : null,
+    amountState: unknown ? "unknown" : to.estimated || from.estimated ? "estimated" : "fixed",
+  };
 }
 
 export interface AccountRef {

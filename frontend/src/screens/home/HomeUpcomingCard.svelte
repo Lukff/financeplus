@@ -5,9 +5,11 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { HomeService, ScheduleService } from "$bindings";
   import { CardLoader } from "$lib/cardLoader.svelte";
+  import { addDays } from "$lib/cards";
   import { formatBRL } from "$lib/format";
   import { todayISO } from "$lib/opening";
   import {
+    ONE_OFFS_PATH,
     mergeUpcoming,
     type DueRow,
     type UpcomingBill,
@@ -23,21 +25,27 @@
   const MAX_ROWS = 20; // bills asked for before the merge picks the first 5
   const DUE_DAYS = 30;
   const loader = new CardLoader<UpcomingMerge>();
+  const today = todayISO();
 
   $effect(() => {
     void ledgerActivity.changes;
     loader.run(async () => {
       // The bills (statements, known amounts, 90 days) and what is scheduled or overdue (30 days)
       // are two lists; the second failing only leaves its entries out.
-      const [upcoming, due] = await Promise.all([
+      // One-off forecasts join them the same way (overdue and amount unknown included).
+      const [upcoming, due, oneOffs] = await Promise.all([
         HomeService.Upcoming(MAX_ROWS),
         ScheduleService.Due(DUE_DAYS).catch(() => []),
+        ScheduleService.OneOffs(0).catch(() => null),
       ]);
-      return mergeUpcoming((due ?? []) as DueRow[], (upcoming ?? []) as UpcomingRow[], LIMIT);
+      const until = addDays(today, DUE_DAYS);
+      const planned: DueRow[] = (oneOffs?.items ?? [])
+        .filter((o) => o.date <= until)
+        .map((o) => ({ ...o, link: ONE_OFFS_PATH }));
+      return mergeUpcoming([...((due ?? []) as DueRow[]), ...planned], (upcoming ?? []) as UpcomingRow[], LIMIT);
     });
   });
 
-  const today = todayISO();
   const rows = $derived(loader.data?.rows ?? []);
   const overdueCount = $derived(loader.data?.overdueCount ?? 0);
   const overdueRows = $derived(rows.filter((r) => r.overdue));
@@ -111,7 +119,11 @@
                 ? m.home_dash_upcoming_overdue_one()
                 : m.home_dash_upcoming_overdue_many({ count: String(overdueCount) })}</span
             >
-            <span role="cell"><TextLink href="#/agendados">{m.home_dash_upcoming_resolve()}</TextLink></span>
+            <span role="cell"
+              ><TextLink href={loader.data?.overdueLink === ONE_OFFS_PATH ? `#${ONE_OFFS_PATH}` : "#/agendados"}
+                >{m.home_dash_upcoming_resolve()}</TextLink
+              ></span
+            >
           </div>
           {#each overdueRows as row (row.key)}{@render billRow(row)}{/each}
         </div>

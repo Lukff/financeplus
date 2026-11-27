@@ -1,6 +1,9 @@
 <script lang="ts">
   import DateInput from "./DateInput.svelte";
-  import { ScheduleService } from "$bindings";
+  import { ScheduleService, TransactionService } from "$bindings";
+  import { accountState } from "$lib/accounts.svelte";
+  import { quickEntry } from "$lib/quickEntry.svelte";
+  import { forecastEntryForm } from "$lib/register";
   import { errorMessage } from "$lib/errors";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
@@ -28,7 +31,8 @@
     /** In a table row: a pencil and "⋯" shown on hover and focus. The row itself offers "Realizar" and
      * "Definir valor" by calling `openRealize` and `openChange` on this component. */
     compact?: boolean;
-    /** A one-off forecast: nothing to skip, and removing it is "Descartar" (a plain delete). */
+    /** A one-off forecast: the pencil edits it whole in the entry form, nothing to skip, and removing
+     * it is "Descartar" (a plain delete). */
     oneOff?: boolean;
   }
 
@@ -64,6 +68,21 @@
     newDate = date;
     newAmount = null;
     changeOpen = true;
+  }
+
+  /** Opens the entry form on the one-off, kept a forecast. */
+  export async function editOneOff() {
+    try {
+      await accountState.refresh();
+      const form = forecastEntryForm(
+        await TransactionService.Get(transactionId),
+        (id) => !!accountState.list.find((a) => a.id === id)?.root,
+      );
+      if (form) quickEntry.show({ edit: { transactionId, form } });
+      else openChange();
+    } catch (e) {
+      toasts.push({ title: errorMessage(e), tone: "error" });
+    }
   }
 
   async function run(action: () => Promise<unknown>, toast: string): Promise<boolean | void> {
@@ -124,7 +143,11 @@
 <RowActions label={m.row_menu_aria({ name })} {items} reveal={compact}>
   {#snippet primary()}
     {#if compact}
-      <IconButton icon={Pencil} size="sm" label="{m.sched_change_one()}: {name}" onclick={openChange} />
+      {#if oneOff}
+        <IconButton icon={Pencil} size="sm" label="{m.oneoff_edit()}: {name}" onclick={editOneOff} />
+      {:else}
+        <IconButton icon={Pencil} size="sm" label="{m.sched_change_one()}: {name}" onclick={openChange} />
+      {/if}
     {:else if unknown}
       <Button variant="secondary" size="sm" onclick={openChange} aria-label="{m.sched_set_value()}: {name}"
         >{m.sched_set_value()}</Button

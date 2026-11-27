@@ -52,6 +52,8 @@
   let forecast = $state(false);
   let amountState = $state<AmountState>("fixed");
   let forecastDate = $state(isoDate(-7));
+  /** Editing a one-off forecast: the switch shows, and turning it off posts the entry. */
+  let editingForecast = $state(false);
 
   let amountError = $state("");
   let fromError = $state("");
@@ -166,7 +168,12 @@
   let wasOpen = false;
 
   function loadEdit(form: EntryForm) {
-    amount = form.amount;
+    amount = form.amountState === "unknown" ? null : form.amount;
+    if (form.amountState) {
+      forecast = true;
+      amountState = form.amountState;
+      forecastDate = form.date;
+    }
     description = form.description;
     notes = form.notes;
     time = form.time;
@@ -187,6 +194,7 @@
     untrack(() => {
       if (isOpen && !wasOpen) {
         editing = request.edit ? { transactionId: request.edit.transactionId } : null;
+        editingForecast = !!request.edit?.form.amountState;
         const start = () => {
           setKind(request.kind ?? "expense");
           if (request.fromId) fromId = request.fromId;
@@ -416,7 +424,7 @@
         </div>
       {/if}
 
-      {#if !editing}
+      {#if !editing || editingForecast}
         <Switch label={m.entry_forecast()} description={m.entry_forecast_desc()} bind:checked={forecast} />
       {/if}
 

@@ -117,7 +117,7 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 as a forecast entry of its own, seen in every forward-looking view and kept apart from recurring
 bills.
 
-**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 to S3 done 27/11/2026.
+**Status:** detailed 27/11/2026 with the user; UI study approved the same day. S1 to S4 done 27/11/2026.
 
 **Decided with the user (27/11/2026):**
 - A one-off forecast is a transaction with `status = 'forecast'`, no `schedule_id` and no
@@ -198,11 +198,16 @@ costs and what is still open.
 
 **As a** user, **I want** a one-off forecast whose date passed to keep asking for my attention.
 
-- [ ] Home upcoming and the register show overdue one-offs as "Atrasado" with the same actions as
-  schedule forecasts; nothing removes them on its own.
-- [ ] Editing a one-off from the transaction details keeps it a forecast (date, amount kind,
-  payee, tags, account).
-- [ ] E2E for confirm and discard from Home and from the register.
+- [x] Home upcoming and the register show overdue one-offs as "Atrasado" with the same actions as
+  schedule forecasts; nothing removes them on its own. Home has no row actions: its "Resolver" leads
+  to Avulsos when the oldest overdue entry is a one-off. The register's "Atrasado" badge marks any
+  overdue forecast of the account.
+- [x] Editing a one-off keeps it a forecast (date, amount kind, payee, tags, account): "Editar
+  previsto" (the row's pencil in the register and Avulsos, and the transaction details) opens
+  `Novo lançamento` on it with "Previsto" on; turning it off posts it.
+- [x] E2E for confirm and discard from the register, Home's overdue block and its "Resolver" link,
+  and the edit (`e2e/oneoffs-overdue.spec.ts`; confirm and discard from Avulsos in
+  `e2e/oneoffs.spec.ts`).
 
 ### M7-S5: Archive tags *(after the rest of the milestone)*
 

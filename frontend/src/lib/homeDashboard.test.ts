@@ -83,9 +83,10 @@ describe("ranges", () => {
 });
 
 describe("links and cash warning", () => {
-  it("a statement leads to the card, a forecast to the scheduled list", () => {
-    expect(upcomingLink({ kind: "statement", accountId: 7 })).toBe("/contas/7?aba=faturas");
-    expect(upcomingLink({ kind: "forecast", accountId: 0 })).toBe("/planejar");
+  it("a statement leads to the card, a schedule's forecast to the scheduled list, a one-off to Avulsos", () => {
+    expect(upcomingLink({ kind: "statement", accountId: 7, scheduleId: 0 })).toBe("/contas/7?aba=faturas");
+    expect(upcomingLink({ kind: "forecast", accountId: 0, scheduleId: 3 })).toBe("/planejar");
+    expect(upcomingLink({ kind: "forecast", accountId: 0, scheduleId: 0 })).toBe("/planejar?aba=avulsos");
   });
   it("warns only when the balance goes negative", () => {
     expect(cashWarning(null)).toBeNull();
@@ -157,6 +158,17 @@ describe("mergeUpcoming", () => {
     const out = mergeUpcoming(d, upcoming, limit);
     expect(out.rows.map((r) => r.key)).toEqual(keys);
     expect(out.overdueCount).toBe(overdue);
+  });
+
+  it("a one-off keeps its link, and Resolver leads to the oldest overdue entry's list", () => {
+    const out = mergeUpcoming(
+      [due(1, "2026-11-01", { overdue: true }), due(2, "2026-10-20", { overdue: true, link: "/planejar?aba=avulsos" })],
+      [],
+      5,
+    );
+    expect(out.rows.map((r) => r.link)).toEqual(["/planejar?aba=avulsos", "/planejar"]);
+    expect(out.overdueLink).toBe("/planejar?aba=avulsos");
+    expect(mergeUpcoming([], [], 5).overdueLink).toBe("/planejar");
   });
 
   it("names a scheduled entry by its payee and keeps unknown amounts", () => {

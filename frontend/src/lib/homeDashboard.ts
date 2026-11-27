@@ -126,9 +126,11 @@ export interface UpcomingRow {
   month: string;
 }
 
-/** Where a bill leads: the card's statements, or the scheduled list. */
-export const upcomingLink = (row: Pick<UpcomingRow, "kind" | "accountId">): string =>
-  row.kind === "statement" ? statementsPath(row.accountId) : "/planejar";
+export const ONE_OFFS_PATH = "/planejar?aba=avulsos";
+
+/** Where a bill leads: the card's statements, the scheduled list, or the one-off forecasts. */
+export const upcomingLink = (row: Pick<UpcomingRow, "kind" | "accountId" | "scheduleId">): string =>
+  row.kind === "statement" ? statementsPath(row.accountId) : row.scheduleId ? "/planejar" : ONE_OFFS_PATH;
 
 export const upcomingKey = (row: UpcomingRow): string =>
   row.kind === "statement" ? `s${row.accountId}-${row.month}` : `f${row.transactionId}`;
@@ -145,6 +147,8 @@ export interface DueRow {
   overdue: boolean;
   /** "expense", "income" or "transfer"; missing reads as an expense. */
   kind?: string;
+  /** Where the row leads; the scheduled list by default. */
+  link?: string;
 }
 
 /** The direction of a bill: money out, money in or between the user's own accounts. */
@@ -177,6 +181,8 @@ export interface UpcomingMerge {
   rows: UpcomingBill[];
   /** All overdue entries, shown or not. */
   overdueCount: number;
+  /** Where "Resolver" leads: the oldest overdue entry's list. */
+  overdueLink: string;
 }
 
 /**
@@ -195,7 +201,7 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
     unknown: d.unknown,
     overdue: d.overdue,
     flow: billFlow(d.kind),
-    link: "/planejar",
+    link: d.link ?? "/planejar",
   }));
   const seen = new Set(bills.map((b) => b.key));
   for (const row of upcoming) {
@@ -221,7 +227,12 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
     a.kind.localeCompare(b.kind) ||
     a.key.localeCompare(b.key);
   bills.sort(order);
-  return { rows: bills.slice(0, Math.max(0, limit)), overdueCount: bills.filter((b) => b.overdue).length };
+  const overdue = bills.filter((b) => b.overdue);
+  return {
+    rows: bills.slice(0, Math.max(0, limit)),
+    overdueCount: overdue.length,
+    overdueLink: overdue[0]?.link ?? "/planejar",
+  };
 }
 
 /** The part of ReportService.CashFlow the warning reads. */

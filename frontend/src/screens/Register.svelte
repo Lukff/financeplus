@@ -1025,6 +1025,7 @@
                     <span role="cell" class="desc udesc">
                       <span class="dtext" title={u.payee || u.description}>{u.payee || u.description}</span>
                       <span class="fp-sr">{m.cards_row_forecast()}</span>
+                      {#if u.date < upcomingToday}<Badge tone="negative">{m.register_overdue()}</Badge>{/if}
                       {#if u.installmentPlanId}
                         <Badge
                           tone="accent"
@@ -1048,7 +1049,7 @@
                         })}{/if}
                     </span>
                     <span role="cell" class="state">
-                      {#if u.scheduleId}
+                      {#if u.scheduleId || !u.installmentPlanId}
                         <IconButton
                           icon={ClockFading}
                           size="sm"
@@ -1060,9 +1061,10 @@
                       {/if}
                     </span>
                     <span role="cell" class="rowact">
-                      {#if u.scheduleId}
+                      {#if u.scheduleId || !u.installmentPlanId}
                         <ForecastActions
                           compact
+                          oneOff={!u.scheduleId}
                           bind:this={forecastActions[u.transactionId]}
                           transactionId={u.transactionId}
                           name={u.payee || u.description}

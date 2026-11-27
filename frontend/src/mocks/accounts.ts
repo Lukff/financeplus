@@ -668,6 +668,37 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
+  /** Rewrites a one-off forecast from the entry form; with `forecast` off it is posted. */
+  function updateOneOff(tx: MockTx, input: EntryInput) {
+    if (tx.scheduleId || tx.planId || tx.splits.length !== 2)
+      fail("transaction_not_simple", { transaction_id: tx.id, splits: tx.splits.length });
+    const state = input.forecast ? input.amountState || "fixed" : "fixed";
+    if (input.forecast && (state === "unknown") !== (input.amount === 0))
+      fail("forecast_amount_state", { state, amount: input.amount });
+    if (!input.forecast && input.amount <= 0) fail("amount_not_positive", { amount: input.amount });
+    const { from, to } = resolveEntry(input);
+    const tagIds = entryTagIds(input.kind, input.tagIds ?? null);
+    const payeeId = payees.resolve(input);
+    Object.assign(tx, {
+      date: input.date,
+      time: input.time,
+      description: input.description,
+      notes: input.notes,
+      payeeId: payeeId ?? tx.payeeId,
+      splits: entrySplits(input, from, to, tagIds).map((s, i) => ({ ...s, id: tx.splits[i].id })),
+      unknownAmount: state === "unknown",
+      estimated: state === "estimated",
+    });
+    if (!input.forecast) {
+      const list = forecasts();
+      list.splice(list.indexOf(tx), 1);
+      tx.forecast = false;
+      apply(tx, 1);
+      txs().push(tx);
+    }
+    return ok(undefined);
+  }
+
   const findTx = (id: number) =>
     txs().find((t) => t.id === id) ?? fail("transaction_not_found", { transaction_id: id });
 
@@ -888,6 +919,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
 
     Update: (transactionId: number, input: EntryInput) => {
+      const planned = forecasts().find((t) => t.id === transactionId);
+      if (planned) return updateOneOff(planned, input);
+      if (input.forecast) fail("invalid_status", { transaction_id: transactionId });
       const tx = findTx(transactionId);
       if (tx.splits.length !== 2) fail("transaction_not_simple", { transaction_id: transactionId });
       const { from, to } = resolveEntry(input);
@@ -1189,7 +1223,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   const TransactionService = {
     Get: (id: number) => {
-      const tx = findTx(id);
+      const tx = txs().find((t) => t.id === id) ?? forecasts().find((t) => t.id === id) ?? findTx(id);
       const list = store();
       return ok({
         id: tx.id,
@@ -1197,7 +1231,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         time: tx.time,
         description: tx.description,
         notes: tx.notes,
-        status: "posted",
+        status: tx.forecast ? "forecast" : "posted",
         payeeId: tx.payeeId,
         payeeName: payees.ref(tx.payeeId)?.name ?? "",
         ...schedules.scheduleRef(tx),
@@ -1209,9 +1243,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
             accountId: s.accountId,
             accountPath: accountPath(list, s.accountId),
             accountType: account.type,
-            amount: s.raw,
-            side: s.raw > 0 ? "debit" : "credit",
-            estimated: false,
+            amount: tx.unknownAmount ? null : s.raw,
+            side: tx.unknownAmount ? "" : s.raw > 0 ? "debit" : "credit",
+            estimated: !!tx.estimated,
             memo: s.memo,
             reconcileState: s.reconcile,
             reconcileDate: s.reconcile === "reconciled" ? (s.reconcileDate ?? "") : "",
