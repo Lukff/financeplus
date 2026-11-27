@@ -26,16 +26,26 @@ Stories and acceptance criteria: `backlog.md`, *M3: Sync*.
 
 ```
 <sync folder>/
-  <ledger_id>.fpl.age          # the ledger, encrypted with age (the only file the app relies on)
-  <ledger_id>.fpl.age.<random>.partial   # transient, during a send
+  <ledger_id>.fpl.age          # the ledger, encrypted with age with the ledger password
+  <ledger_id>.fpl              # or: the unencrypted form, for a ledger without a password (M6-S4)
+  <ledger_id>.fpl[.age].<random>.partial   # transient, during a send
 ```
+
+- **Two forms, one at a time** *(M6-S4)*: `remoteFile` in `internal/sync/sync.go` is the only code
+  that knows both names. A ledger without a password syncs the unencrypted form only after the user
+  chose it explicitly ("Enviar sem senha…", `SendUnencrypted`); later sends keep the form the folder
+  file has. Both forms of one ledger in the folder is an error (state and code
+  `folder_both_forms`): the app cannot tell which is current (a rewrite was interrupted after the
+  new form was saved, or the cloud program has not finished replacing one with the other); the user
+  removes the older one. The status reports `plain` for the unencrypted form ("Sem criptografia" on
+  the Sync screen).
 
 - The name is the ledger's UUID: the file identifies its ledger without the passphrase, the name
   stays stable when the ledger is renamed, and nothing readable (not even the ledger name) is in
   clear text. The age header carries only the scrypt stanza.
 - A ledger's folder holds exactly one such file. Other files are ignored (a cloud client's
-  conflicted copies, notes). A `*.fpl.age` named for another UUID marks the folder as another
-  ledger's: configuring or syncing this ledger there is refused (`sync_folder_other_ledger`), and
+  conflicted copies, notes). A `*.fpl.age` or `*.fpl` named for another UUID marks the folder as
+  another ledger's: configuring or syncing this ledger there is refused (`sync_folder_other_ledger`), and
   "Adicionar de uma pasta" is the way to get that ledger.
 - No manifest and no lock file.
 
@@ -147,7 +157,8 @@ file's modified time and the number of local changes since the last sync
 (`change_counter - syncedChangeCounter`). No transaction-level diff, no merge.
 
 - **Manter a minha:** copy the folder file byte for byte to backups as `discarded-remote`
-  (`.fpl.age`; no decryption needed, so even a file that never decrypts can be set aside), then send.
+  (`.fpl.age`, or `.db` for the unencrypted form; no decryption needed, so even a file that never
+  decrypts can be set aside), then send.
 - **Usar a da pasta:** back up the local database as `discarded-local`, then receive.
 
 Both choices carry the folder file hash the screen was built from and refuse
@@ -186,9 +197,22 @@ decryption stream (no whole plaintext in memory). No cryptography of our own.
   and open the folder file), new twice, then a send with the new one in the same flow, and only then
   the new one is stored. The picker refuses change and remove for a ledger whose folder file exists
   (`ledger_password_synced`); removing the password of a synced ledger arrives with the unencrypted
-  form (M6-S4). The other machine finds out on its next receive: its entry fails with
+  form (below). The other machine finds out on its next receive: its entry fails with
   `sync_passphrase_wrong`, the app asks for the current one, and the entry is replaced only after a
   successful decryption.
+- **Set or remove on a synced ledger** *(M6-S4)*, on the Sync screen, in the states that allow a
+  change: "Definir senha do livro…" (`SetPassphrase`, unencrypted copy) writes the encrypted form;
+  "Remover senha do livro…" (`RemovePassphrase`, current password required and checked like a
+  change) writes the unencrypted form. The new form is written and renamed into place, the sync state
+  is saved, then the old form moves to the backups (`discarded-remote`: `.fpl.age`, or `.db` for the
+  unencrypted form), and only then is the password stored or dropped here. A failure while setting
+  the old form aside is only logged and leaves `folder_both_forms`. The picker refuses setting a
+  password on a synced ledger too (`ledger_password_synced`).
+- **Receiving the other form:** an unencrypted folder file for a ledger that has a password here is
+  refused with `sync_password_removed` until the user accepts ("A senha do livro foi removida em
+  outro computador?"; focus on "Recusar"); the accepted receive runs every check and then drops the
+  password here. Refusing changes nothing, so a swapped unencrypted file is never taken silently. An
+  encrypted file for a ledger without a password here asks for the password (M6-S3).
 
 ### Ask on close
 
@@ -203,8 +227,9 @@ known to be intercepted (see *Open checks* in the backlog).
 
 ### Add a ledger from a sync folder
 
-On a machine that does not have the ledger yet: pick the folder → it must hold exactly one
-`<uuid>.fpl.age` → refuse a UUID already registered here → ask the ledger password → receive steps 1 to 3
+On a machine that does not have the ledger yet: pick the folder → it must hold exactly one ledger's
+file in one form → refuse a UUID already registered here → ask the ledger password (not for the
+unencrypted form, which adds the ledger without one) → receive steps 1 to 3
 into `<dataDir>/tmp/` (inner `ledger_id` equal to the file name's) → move to
 `ledgers/<ledger_id>.db` with the **same `ledger_id`** → registry entry with the sync state → the
 password kept as the ledger password here, asked to open (if the keyring refuses, the ledger is added
@@ -238,7 +263,7 @@ backup (`-deleted.db`), are not listed and are never pruned; the import undo use
 | `before-undo` | before an import batch undo (exists) | `.db` |
 | `before-pull` | before a receive replaces the local database | `.db` |
 | `discarded-local` | "Usar a da pasta" in the both-changed choice | `.db` |
-| `discarded-remote` | "Manter a minha": the folder file as it was, byte for byte | `.fpl.age` |
+| `discarded-remote` | "Manter a minha", or the old form after a rewrite in the other form: the folder file as it was, byte for byte | `.fpl.age`, or `.db` (unencrypted form) |
 | `before-restore` | before a restore replaces the local database | `.db` |
 | `before-migration` | before `db.Open` migrates an older schema (from a connection that does not migrate; today the migration runs without one) | `.db` |
 

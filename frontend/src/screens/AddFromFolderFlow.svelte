@@ -45,7 +45,11 @@
 
   export async function begin(picked: string) {
     try {
-      await SyncService.AddFromFolder(picked, "");
+      // An unencrypted copy needs no password: this call already adds the livro.
+      const ledger = await SyncService.AddFromFolder(picked, "");
+      await ledgerState.refresh();
+      toasts.push({ title: m.sync_add_done({ name: ledger.name }), tone: "success" });
+      onadded(ledger, "");
     } catch (cause) {
       const payload = payloadOf(cause);
       if (payload?.code === "sync_passphrase_required") {

@@ -43,7 +43,7 @@ func deliver(t *testing.T, from, to string, owner *machine) {
 }
 
 func (m *machine) receive(passphrase string) (ReceiveResult, error) {
-	return m.syncer.Receive(context.Background(), passphrase)
+	return m.syncer.Receive(context.Background(), passphrase, false)
 }
 
 func (m *machine) mustReceive(passphrase string) ReceiveResult {
@@ -382,7 +382,7 @@ func TestUncheckpointedWalBeforeTheReplaceLeavesOnlyTheReceivedData(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.syncer.UseFolder(context.Background(), pass, choice.RemoteHash); err != nil {
+	if _, err := b.syncer.UseFolder(context.Background(), pass, choice.RemoteHash, false); err != nil {
 		t.Fatal(err)
 	}
 	if b.displayName() != "Ana v2" || b.counter() != a.counter() {

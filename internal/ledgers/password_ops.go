@@ -43,6 +43,20 @@ func (m *Manager) AdoptPassword(ctx context.Context, id, password string) error 
 	return m.save(entries)
 }
 
+// AdoptPassword is Manager.AdoptPassword that also updates the open ledger's entry, so the screens
+// see the new marker without reopening it.
+func (s *Session) AdoptPassword(ctx context.Context, id, password string) error {
+	if err := s.manager.AdoptPassword(ctx, id, password); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current != nil && s.current.ID == id && !s.current.HasPassword {
+		s.current.HasPassword, s.current.AskPassword, s.current.Locked = true, true, true
+	}
+	return nil
+}
+
 // synced reports whether the ledger's folder file exists as this machine last saw it: its password
 // then also encrypts that file.
 func synced(e *Entry) bool { return e.Sync != nil && e.Sync.SyncedRemoteHash != "" }
@@ -112,12 +126,16 @@ func (s *Session) passwordOpLocked(ctx context.Context, id string, fn func(e *En
 }
 
 // SetPassword gives a ledger without one a password, stores it in the keyring and turns on asking
-// for it on this machine.
+// for it on this machine. A synced ledger is refused (ledger_password_synced): its folder file has
+// to be written again encrypted, which sync does.
 func (s *Session) SetPassword(ctx context.Context, id, password string) (Entry, error) {
 	m := s.manager
 	return s.passwordOp(ctx, id, func(e *Entry) error {
 		if e.HasPassword {
 			return ErrPasswordAlreadySet
+		}
+		if synced(e) {
+			return ErrPasswordSynced
 		}
 		if err := checkPasswordRules(password); err != nil {
 			return err
@@ -168,6 +186,22 @@ func (s *Session) RemovePassword(ctx context.Context, id, current string) (Entry
 		}
 		if err := m.vault.Forget(e.ID); err != nil {
 			return err
+		}
+		e.HasPassword, e.AskPassword = false, false
+		return nil
+	})
+}
+
+// DropPassword removes the ledger's password without asking for it. Sync calls it once the folder
+// file no longer needs one: the unencrypted form was written, or the user accepted that the password
+// was removed on another computer. A keyring that refuses to forget is only logged.
+func (s *Session) DropPassword(ctx context.Context, id string) (Entry, error) {
+	m := s.manager
+	return s.passwordOpLocked(ctx, id, func(e *Entry) error {
+		if m.vault != nil {
+			if err := m.vault.Forget(e.ID); err != nil {
+				slog.Warn("could not forget a removed ledger password", "ledger_id", e.ID)
+			}
 		}
 		e.HasPassword, e.AskPassword = false, false
 		return nil

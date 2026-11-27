@@ -42,7 +42,10 @@
 - **Set, change, remove, ask.** Set stores the password and turns asking on. Change and remove need
   the current password. Turning asking off lowers the lock, so it needs the current password;
   turning it on needs none. These operations write only the registry and the keyring: the ledger's
-  change counter does not move, so sync does not see a change.
+  change counter does not move, so sync does not see a change. For a ledger whose folder file exists
+  the picker refuses set, change and remove (`ledger_password_synced`): those rewrite the folder file
+  and happen on the Sync screen (*Passphrase: the ledger password* in
+  [`sync-backups.md`](sync-backups.md)), which drops a removed password with `Session.DropPassword`.
 - **Open.** With asking on, the typed password is compared with the keyring entry in constant time
   (`subtle.ConstantTimeCompare`); every failed check returns `ledger_password_invalid` with no
   params after the fixed 500 ms pause (`Manager.SetFailureDelay`). With asking off the ledger opens

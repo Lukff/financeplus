@@ -27,6 +27,13 @@ test("adding a livro from a sync folder asks for the senha, adds it and opens it
   await expect(nav(page)).toContainText("Livro da pasta");
 });
 
+test("an unencrypted folder copy is added without asking for any password", async ({ page }) => {
+  await pickAndAdd(page, "/nuvem/sem-senha");
+  await expect(page.getByRole("status").filter({ hasText: "Livro “Livro da pasta” adicionado." })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(nav(page)).toContainText("Livro da pasta");
+});
+
 test("a livro that is already here is not added again and can be opened", async ({ page }) => {
   await pickAndAdd(page, "/nuvem/ja-aqui");
   const toast = page.getByRole("alert").filter({ hasText: "O livro “Família” já está neste computador." });

@@ -1,5 +1,6 @@
-// Package sync moves one ledger between this machine and one encrypted file in a sync folder that
-// the user's cloud program keeps in step. Nothing here is automatic: the user sends or receives.
+// Package sync moves one ledger between this machine and one file in a sync folder that the user's
+// cloud program keeps in step: encrypted with the ledger password, or unencrypted for a ledger without
+// one (only by the user's explicit choice). Nothing here is automatic: the user sends or receives.
 // This file holds the settings, folder validation and the status; it needs no passphrase and
 // decrypts nothing.
 package sync
@@ -31,14 +32,63 @@ var (
 	ErrFolderUsedByLedger  = errs.New("sync_folder_used_by_ledger")
 	ErrFolderOtherLedger   = errs.New("sync_folder_other_ledger")
 	ErrFolderSeveralLedger = errs.New("sync_folder_several_ledgers")
+	ErrFolderBothForms     = errs.New("sync_folder_both_forms")
 )
 
-// FileExt is the extension of the encrypted ledger file in the sync folder.
-const FileExt = ".fpl.age"
+// FileExt is the extension of the encrypted ledger file in the sync folder; PlainExt is the one of
+// the unencrypted form (a SQLite file) of a ledger without a password.
+const (
+	FileExt  = ".fpl.age"
+	PlainExt = ".fpl"
+)
 
-// FileName is the folder file of a ledger: its UUID, so the file identifies its ledger without the
-// passphrase and shows nothing readable, not even the ledger name.
+// FileName is the encrypted folder file of a ledger: its UUID, so the file identifies its ledger
+// without the passphrase and shows nothing readable, not even the ledger name.
 func FileName(ledgerID string) string { return ledgerID + FileExt }
+
+// PlainFileName is the unencrypted folder file of a ledger.
+func PlainFileName(ledgerID string) string { return ledgerID + PlainExt }
+
+func formName(ledgerID string, plain bool) string {
+	if plain {
+		return PlainFileName(ledgerID)
+	}
+	return FileName(ledgerID)
+}
+
+// remoteFile is the one place that knows the two forms of a ledger's folder file. It returns the
+// path of the form present and whether it is the unencrypted one. With neither present the error is
+// fs.ErrNotExist (and path is the encrypted name); with both it is ErrFolderBothForms, since the
+// app cannot tell which one is current (a rewrite in another form was interrupted, or the cloud
+// program has not finished replacing one with the other).
+func remoteFile(folder, ledgerID string) (path string, plain bool, err error) {
+	enc := filepath.Join(folder, FileName(ledgerID))
+	pl := filepath.Join(folder, PlainFileName(ledgerID))
+	_, encErr := os.Stat(enc)
+	_, plErr := os.Stat(pl)
+	switch {
+	case encErr == nil && plErr == nil:
+		return "", false, ErrFolderBothForms
+	case encErr == nil:
+		return enc, false, nil
+	case plErr == nil:
+		return pl, true, nil
+	case errors.Is(encErr, fs.ErrNotExist) && errors.Is(plErr, fs.ErrNotExist):
+		return enc, false, fs.ErrNotExist
+	case !errors.Is(encErr, fs.ErrNotExist):
+		return "", false, encErr
+	default:
+		return "", false, plErr
+	}
+}
+
+// ledgerIDOf returns the ledger id a folder file name stands for ("" when it is not a ledger file).
+func ledgerIDOf(name string) string {
+	if !uuidName.MatchString(name) {
+		return ""
+	}
+	return strings.ToLower(name[:36])
+}
 
 type State string
 
@@ -52,6 +102,7 @@ const (
 	StateRemoteMissing     State = "remote_missing"
 	StateFolderOtherLedger State = "folder_other_ledger"
 	StateFolderUnavail     State = "folder_unavailable"
+	StateFolderBothForms   State = "folder_both_forms"
 )
 
 type Settings struct {
@@ -71,6 +122,8 @@ type Status struct {
 	LocalChanges int64
 	LastSyncAt   time.Time
 	AskOnClose   bool
+	// Plain is true when the folder file is the unencrypted form.
+	Plain bool
 }
 
 // Syncer works on the ledger that is open in the session.
@@ -88,6 +141,7 @@ type Syncer struct {
 		beforeRename  func()           // right before the folder file is checked and replaced
 		beforeReplace func(src string) // right before ReplaceCurrent runs
 		beforeState   func() error     // a receive, after the replace, before the sync state is stored
+		beforeOldForm func() error     // a send in the other form, before the old form is set aside
 	}
 }
 
@@ -104,6 +158,21 @@ func (s *Syncer) current() (ledgers.Entry, error) {
 		return ledgers.Entry{}, ledgers.ErrNoLedgerOpen
 	}
 	return *e, nil
+}
+
+// hasPassword reads the open ledger's password marker from the registry, which a send or receive
+// may have changed since the ledger was opened.
+func (s *Syncer) hasPassword(ctx context.Context, id string) (bool, error) {
+	list, err := s.manager().List(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, e := range list {
+		if e.ID == id {
+			return e.HasPassword, nil
+		}
+	}
+	return false, ledgers.ErrNotFound.With("id", id)
 }
 
 // Settings returns the open ledger's sync settings, or nil when sync is off.
@@ -256,7 +325,7 @@ func validateFolder(ctx context.Context, m *ledgers.Manager, ledgerID, folder st
 		case len(others) == 1:
 			// Say whose file it is and whether that livro is on this computer: a file of a livro
 			// that is not here (say, one that was deleted) can be brought in instead.
-			id := strings.ToLower(strings.TrimSuffix(others[0], FileExt))
+			id := ledgerIDOf(others[0])
 			here := false
 			if list, err := m.List(ctx); err == nil {
 				for _, e := range list {
@@ -317,7 +386,16 @@ func (s *Syncer) Status(ctx context.Context) (Status, error) {
 		return out, nil
 	}
 
-	hash, modified, err := hashFile(filepath.Join(st.Folder, FileName(e.ID)))
+	path, plain, err := remoteFile(st.Folder, e.ID)
+	if errors.Is(err, ErrFolderBothForms) {
+		out.State = StateFolderBothForms
+		return out, nil
+	}
+	var hash string
+	var modified time.Time
+	if err == nil {
+		hash, modified, err = hashFile(path)
+	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		if syncedHere {
@@ -331,6 +409,7 @@ func (s *Syncer) Status(ctx context.Context) (Status, error) {
 		return out, nil
 	}
 	out.RemoteModifiedAt = modified
+	out.Plain = plain
 
 	remoteChanged := !syncedHere || hash != st.SyncedRemoteHash
 	switch {
@@ -346,18 +425,18 @@ func (s *Syncer) Status(ctx context.Context) (Status, error) {
 	return out, nil
 }
 
-// uuidName matches a folder file named for some ledger: <uuid>.fpl.age. Anything else (a cloud
-// client's conflicted copy, notes, partial uploads) is not a ledger file and is ignored.
+// uuidName matches a folder file named for some ledger: <uuid>.fpl.age or <uuid>.fpl. Anything else
+// (a cloud client's conflicted copy, notes, partial uploads) is not a ledger file and is ignored.
 var uuidName = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}` +
-	regexp.QuoteMeta(FileExt) + `$`)
+	`(` + regexp.QuoteMeta(FileExt) + `|` + regexp.QuoteMeta(PlainExt) + `)$`)
 
 func otherLedgerFiles(files []fs.DirEntry, ledgerID string) []string {
 	var out []string
 	for _, f := range files {
-		if f.IsDir() || !uuidName.MatchString(f.Name()) {
+		if f.IsDir() {
 			continue
 		}
-		if !strings.EqualFold(f.Name(), FileName(ledgerID)) {
+		if id := ledgerIDOf(f.Name()); id != "" && id != strings.ToLower(ledgerID) {
 			out = append(out, f.Name())
 		}
 	}

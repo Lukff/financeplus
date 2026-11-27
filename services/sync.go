@@ -28,7 +28,7 @@ type SyncSettings struct {
 
 // SyncStatus says whether this computer and the sync folder are in step. State is one of: off,
 // in_sync, local_changes, remote_changed, both_changed, not_sent, remote_missing,
-// folder_other_ledger, folder_unavailable.
+// folder_other_ledger, folder_unavailable, folder_both_forms.
 type SyncStatus struct {
 	State  string `json:"state"`
 	Folder string `json:"folder"`
@@ -38,6 +38,8 @@ type SyncStatus struct {
 	LocalChanges int64  `json:"localChanges"`
 	LastSyncAt   string `json:"lastSyncAt"`
 	AskOnClose   bool   `json:"askOnClose"`
+	// Plain is true when the copy in the folder is not encrypted.
+	Plain bool `json:"plain"`
 }
 
 func utc(t time.Time) string {
@@ -95,6 +97,7 @@ func (s *SyncService) Status() (SyncStatus, error) {
 		LocalChanges:     st.LocalChanges,
 		LastSyncAt:       utc(st.LastSyncAt),
 		AskOnClose:       st.AskOnClose,
+		Plain:            st.Plain,
 	}, nil
 }
 
@@ -128,11 +131,26 @@ type SyncReceiveResult struct {
 	Status  SyncStatus `json:"status"`
 }
 
+// SendUnencrypted is the user's explicit choice to send a livro without a password with the copy in
+// the folder unencrypted; later sends keep that form.
+func (s *SyncService) SendUnencrypted(confirmMissing bool) (SyncSendResult, error) {
+	outcome, err := s.syncer.SendUnencrypted(context.Background(), confirmMissing)
+	if err != nil {
+		return SyncSendResult{}, err
+	}
+	st, err := s.Status()
+	if err != nil {
+		return SyncSendResult{}, err
+	}
+	return SyncSendResult{Outcome: string(outcome), Status: st}, nil
+}
+
 // Receive replaces the open ledger with the sync folder's version after checking it; a refusal
 // leaves this computer untouched. The previous local version is kept as a backup. The passphrase
-// is used for this call only.
-func (s *SyncService) Receive(passphrase string) (SyncReceiveResult, error) {
-	res, err := s.syncer.Receive(context.Background(), passphrase)
+// is used for this call only. acceptRemoved is the user's yes to an unencrypted copy for a livro
+// that has a password here (sync_password_removed without it); the password is then removed here.
+func (s *SyncService) Receive(passphrase string, acceptRemoved bool) (SyncReceiveResult, error) {
+	res, err := s.syncer.Receive(context.Background(), passphrase, acceptRemoved)
 	if err != nil {
 		return SyncReceiveResult{}, err
 	}
@@ -185,9 +203,9 @@ func (s *SyncService) KeepMine(passphrase, remoteHash string) (SyncSendResult, e
 }
 
 // UseFolder sets this computer's version aside (kept in the livro's backups) and receives the
-// folder's, with every check of a normal receive.
-func (s *SyncService) UseFolder(passphrase, remoteHash string) (SyncReceiveResult, error) {
-	res, err := s.syncer.UseFolder(context.Background(), passphrase, remoteHash)
+// folder's, with every check of a normal receive (acceptRemoved as in Receive).
+func (s *SyncService) UseFolder(passphrase, remoteHash string, acceptRemoved bool) (SyncReceiveResult, error) {
+	res, err := s.syncer.UseFolder(context.Background(), passphrase, remoteHash, acceptRemoved)
 	if err != nil {
 		return SyncReceiveResult{}, err
 	}
@@ -219,6 +237,24 @@ func (s *SyncService) Passphrase() (SyncPassphrase, error) {
 // otherwise it fails with that state's code.
 func (s *SyncService) ChangePassphrase(current, next string) (SyncStatus, error) {
 	if err := s.syncer.ChangePassphrase(context.Background(), current, next); err != nil {
+		return SyncStatus{}, err
+	}
+	return s.Status()
+}
+
+// SetPassphrase gives a password to a synced livro whose copy in the folder is unencrypted: the copy
+// is written again encrypted and next becomes the livro's password here.
+func (s *SyncService) SetPassphrase(next string) (SyncStatus, error) {
+	if err := s.syncer.SetPassphrase(context.Background(), next); err != nil {
+		return SyncStatus{}, err
+	}
+	return s.Status()
+}
+
+// RemovePassphrase removes the password of a synced livro (current must match it): the copy in the
+// folder is written again unencrypted, and the other computer is asked to accept it.
+func (s *SyncService) RemovePassphrase(current string) (SyncStatus, error) {
+	if err := s.syncer.RemovePassphrase(context.Background(), current); err != nil {
 		return SyncStatus{}, err
 	}
 	return s.Status()

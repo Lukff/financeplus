@@ -158,7 +158,7 @@ func TestChangeOnAThenBWithTheOldPassword(t *testing.T) {
 	deliver(t, folderA, folderB, a)
 
 	// B still holds the old one: the receive fails and the entry is kept.
-	_, err := b.syncer.Receive(context.Background(), "")
+	_, err := b.syncer.Receive(context.Background(), "", false)
 	wantCode(t, err, ErrPassphraseWrong)
 	if v, _, _ := b.vault().Recall(b.ledger.ID); v != pass {
 		t.Errorf("B's entry changed to %q after a failure", v)
@@ -167,7 +167,7 @@ func TestChangeOnAThenBWithTheOldPassword(t *testing.T) {
 		t.Error("B was touched")
 	}
 	// Typing the new one receives and replaces the entry.
-	if res, err := b.syncer.Receive(context.Background(), newPass); err != nil || res.Outcome != OutcomeReceived {
+	if res, err := b.syncer.Receive(context.Background(), newPass, false); err != nil || res.Outcome != OutcomeReceived {
 		t.Fatalf("receive with the new one = %+v, %v", res, err)
 	}
 	if v, _, _ := b.vault().Recall(b.ledger.ID); v != newPass {
@@ -294,7 +294,7 @@ func TestAReceiveWithoutAPasswordHereAdoptsIt(t *testing.T) {
 	delete(b.vault().entries, b.ledger.ID)
 	b.clearPasswordMarker() // as after an add on a computer whose keyring refused
 	aSendsV2(t, a, b, folderA, folderB)
-	_, err := b.syncer.Receive(context.Background(), "")
+	_, err := b.syncer.Receive(context.Background(), "", false)
 	wantCode(t, err, ErrPassphraseRequired)
 	b.mustReceive(pass)
 	if v, ok, _ := b.vault().Recall(b.ledger.ID); !ok || v != pass {

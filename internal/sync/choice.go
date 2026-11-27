@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"financeplus/internal/ledgers"
@@ -48,7 +47,11 @@ func (s *Syncer) Choice(ctx context.Context) (ChoiceInfo, error) {
 	if status.State != StateBothChanged {
 		return ChoiceInfo{}, ErrRemoteChangedAgain
 	}
-	hash, modified, err := hashFile(filepath.Join(st.Folder, FileName(e.ID)))
+	path, _, err := remoteFile(st.Folder, e.ID)
+	if err != nil {
+		return ChoiceInfo{}, ErrFolderUnavailable
+	}
+	hash, modified, err := hashFile(path)
 	if err != nil {
 		return ChoiceInfo{}, ErrFolderUnavailable
 	}
@@ -82,9 +85,12 @@ func (s *Syncer) KeepMine(ctx context.Context, passphrase, expectHash string) (O
 	if st == nil {
 		return "", ErrNotConfigured
 	}
-	target := filepath.Join(st.Folder, FileName(e.ID))
+	target, plain, err := remoteFile(st.Folder, e.ID)
+	if err != nil {
+		return "", ErrRemoteChangedAgain
+	}
 
-	backup, err := s.backupFolderFile(e.ID, target, expectHash)
+	backup, err := s.backupFolderFile(e.ID, target, plain, expectHash)
 	if err != nil {
 		return "", err
 	}
@@ -98,14 +104,18 @@ func (s *Syncer) KeepMine(ctx context.Context, passphrase, expectHash string) (O
 
 // backupFolderFile copies the folder file to the ledger's backups, checking that what was copied is
 // the file the user decided about.
-func (s *Syncer) backupFolderFile(ledgerID, target, expectHash string) (string, error) {
+func (s *Syncer) backupFolderFile(ledgerID, target string, plain bool, expectHash string) (string, error) {
 	f, err := os.Open(target)
 	if err != nil {
 		return "", ErrRemoteChangedAgain
 	}
 	defer f.Close()
+	ext := FileExt
+	if plain {
+		ext = ".db"
+	}
 	h := sha256.New()
-	path, err := s.manager().StoreBackup(ledgerID, ledgers.BackupDiscardedRemote, FileExt, io.TeeReader(f, h))
+	path, err := s.manager().StoreBackup(ledgerID, ledgers.BackupDiscardedRemote, ext, io.TeeReader(f, h))
 	if err != nil {
 		return "", err
 	}
@@ -117,15 +127,16 @@ func (s *Syncer) backupFolderFile(ledgerID, target, expectHash string) (string, 
 }
 
 // UseFolder ("Usar a da pasta") sets this computer's version aside (a discarded-local backup) and
-// receives the folder's, with every check of a normal receive. A failed check leaves both sides as
-// they were.
-func (s *Syncer) UseFolder(ctx context.Context, passphrase, expectHash string) (ReceiveResult, error) {
+// receives the folder's, with every check of a normal receive (acceptRemoved as in Receive). A
+// failed check leaves both sides as they were.
+func (s *Syncer) UseFolder(ctx context.Context, passphrase, expectHash string, acceptRemoved bool) (ReceiveResult, error) {
 	if expectHash == "" {
 		return ReceiveResult{}, ErrRemoteChangedAgain
 	}
 	return s.receive(ctx, passphrase, receiveOpts{
-		snapshotKind: ledgers.SnapshotDiscardedLocal,
-		allowBoth:    true,
-		expectHash:   expectHash,
+		snapshotKind:  ledgers.SnapshotDiscardedLocal,
+		allowBoth:     true,
+		expectHash:    expectHash,
+		acceptRemoved: acceptRemoved,
 	})
 }

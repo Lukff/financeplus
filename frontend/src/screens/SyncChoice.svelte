@@ -7,17 +7,21 @@
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
   import { router } from "$lib/router.svelte";
+  import { isPasswordRemoved } from "$lib/syncActions";
   import { syncStatus } from "$lib/sync.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import PasswordField from "$lib/components/PasswordField.svelte";
+  import SyncRemovedDialog from "./SyncRemovedDialog.svelte";
 
   let info = $state<SyncChoice | null>(null);
   let which = $state<"mine" | "folder">("mine");
   let open = $state(false);
   let passphrase = $state("");
   let error = $state("");
+  // The folder copy lost its encryption on the other computer: the choice waits for the user's answer.
+  let removedOpen = $state(false);
 
   const backToSync = () => router.go("/sincronizacao");
 
@@ -42,21 +46,30 @@
     open = true;
   }
 
+  /** Runs the chosen side; a refusal to drop the password here asks first (see `acceptRemoval`). */
+  async function run(acceptRemoved: boolean) {
+    if (which === "mine") {
+      await SyncService.KeepMine(passphrase, info!.remoteHash);
+      toasts.push({ title: m.sync_choice_kept_toast(), tone: "success", timeout: 10000 });
+    } else {
+      await SyncService.UseFolder(passphrase, info!.remoteHash, acceptRemoved);
+      toasts.push({ title: m.sync_choice_used_toast(), tone: "success", timeout: 10000 });
+    }
+    passphrase = "";
+    backToSync(); // leave first: a reload below remounts the screens and this one must be gone
+    if (which === "folder") await ledgerState.reload();
+  }
+
   async function confirm(): Promise<boolean> {
     if (!info) return false;
     try {
-      if (which === "mine") {
-        await SyncService.KeepMine(passphrase, info.remoteHash);
-        toasts.push({ title: m.sync_choice_kept_toast(), tone: "success", timeout: 10000 });
-      } else {
-        await SyncService.UseFolder(passphrase, info!.remoteHash);
-        toasts.push({ title: m.sync_choice_used_toast(), tone: "success", timeout: 10000 });
-      }
-      passphrase = "";
-      backToSync(); // leave first: a reload below remounts the screens and this one must be gone
-      if (which === "folder") await ledgerState.reload();
+      await run(false);
       return true;
     } catch (cause) {
+      if (which === "folder" && isPasswordRemoved(cause)) {
+        removedOpen = true;
+        return true; // the password dialog closes; the typed password stays for the answer
+      }
       error = errorMessage(cause);
       if (payloadOf(cause)?.code === "sync_remote_changed_again") {
         // Fresh information, so the next decision is made on what is really in the folder.
@@ -66,6 +79,14 @@
         return true;
       }
       return false;
+    } finally {
+      await syncStatus.refresh();
+    }
+  }
+
+  async function acceptRemoval() {
+    try {
+      await run(true);
     } finally {
       await syncStatus.refresh();
     }
@@ -138,6 +159,8 @@
     data-autofocus
   />
 </Dialog>
+
+<SyncRemovedDialog bind:open={removedOpen} onaccept={acceptRemoval} />
 
 <style>
   h2,

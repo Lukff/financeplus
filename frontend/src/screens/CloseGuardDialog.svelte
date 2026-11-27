@@ -24,7 +24,8 @@
   // The first send of a livro without a password asks for a new one, typed twice.
   const creating = $derived((syncState === "not_sent" || syncState === "remote_missing") && !remembered);
   // (Nothing is asked when both sides changed: the choice screen takes over.)
-  const needsPassphrase = $derived(syncState !== "both_changed" && (!remembered || reask));
+  const plainCopy = $derived(syncStatus.status?.plain ?? false);
+  const needsPassphrase = $derived(syncState !== "both_changed" && ((!remembered && !plainCopy) || reask));
 
   // The store owns "is the question open"; this mirrors it so the Dialog can bind to it.
   $effect(() => {

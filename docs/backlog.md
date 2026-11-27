@@ -5,7 +5,7 @@
 > Stories are **small vertical slices**: each one delivers something usable end to end
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M5 and UX1 to UX5 are archived in [`backlog/`](backlog/) (one file each).
-> Last updated: 26/11/2026
+> Last updated: 27/11/2026
 
 ---
 
@@ -105,17 +105,17 @@ sits inside the ledger file.
 
 **As a** user, **I want** to sync a ledger without a password only as a choice I made knowingly.
 
-- [ ] A ledger without a password syncs an unencrypted file; one place knows both file forms, and a
-  folder holding both is an error.
-- [ ] Turning sync on without a password warns that the data will sit unencrypted in the cloud
-  folder and offers to set a password (wording to agree with the user before building).
-- [ ] The sync panel shows "sem criptografia" while that is the case.
-- [ ] Setting or removing the password on a synced ledger rewrites the folder file in the new form in
+- [x] A ledger without a password syncs an unencrypted file (`<uuid>.fpl`); one place knows both file
+  forms, and a folder holding both is an error (`folder_both_forms`).
+- [x] Turning sync on without a password warns that the data will sit unencrypted in the cloud
+  folder and offers to set a password (wording approved on 27/11/2026).
+- [x] The sync panel shows "Sem criptografia" while that is the case.
+- [x] Setting or removing the password on a synced ledger rewrites the folder file in the new form in
   the same flow; the old form moves to the backups only after the new file and the state are saved.
-- [ ] An unencrypted folder file for a ledger that has a password here always asks for confirmation
-  ("a senha deste livro foi removida em outro computador; aceitar?"); refusing changes nothing. An
-  encrypted file for a ledger without a password here asks for the password.
-- [ ] Go tests for every transition, including a swapped file and an interrupted rewrite.
+- [x] An unencrypted folder file for a ledger that has a password here always asks for confirmation
+  ("A senha do livro foi removida em outro computador?"); refusing changes nothing. An encrypted file
+  for a ledger without a password here asks for the password.
+- [x] Go tests for every transition, including a swapped file and an interrupted rewrite.
 
 ### M6-S5: A machine without a keyring
 

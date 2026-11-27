@@ -20,6 +20,7 @@ describe("chipFor", () => {
       remote_missing: "Cópia não encontrada na pasta",
       folder_other_ledger: "Pasta de outro livro",
       folder_unavailable: "Pasta indisponível",
+      folder_both_forms: "Duas cópias na pasta",
     };
     for (const [state, text] of Object.entries(texts)) {
       expect(chipFor(state)?.label()).toBe(text);

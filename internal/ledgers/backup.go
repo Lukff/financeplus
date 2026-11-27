@@ -13,8 +13,9 @@ import (
 	"financeplus/internal/db"
 )
 
-// BackupDiscardedRemote is the kind of the folder file set aside by "Manter a minha": a copy of the
-// encrypted file as it was, byte for byte (.fpl.age), kept without decrypting it.
+// BackupDiscardedRemote is the kind of a folder file set aside ("Manter a minha", or the old form
+// after the file was written in the other form): a copy as it was, byte for byte, kept without
+// decrypting it (.fpl.age, or .db for the unencrypted form).
 const BackupDiscardedRemote = "discarded-remote"
 
 // StoreBackup writes src to <dataDir>/backups/<ledger_id>/<timestamp>-<kind><ext> and keeps only

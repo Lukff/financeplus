@@ -33,6 +33,12 @@ class LedgerState {
     this.ledgers = (await LedgerService.List()) ?? [];
   }
 
+  /** The password of the open livro changed through sync: pick up `hasPassword` without remounting the screens. */
+  async refreshCurrent() {
+    this.current = await LedgerService.Current();
+    await this.refresh();
+  }
+
   async open(id: string, password = "") {
     accountState.reset(); // never show the previous ledger's accounts
     tagState.reset();

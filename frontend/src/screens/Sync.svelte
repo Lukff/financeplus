@@ -8,14 +8,18 @@
   import { m } from "$lib/paraglide/messages";
   import { chipFor } from "$lib/sync";
   import { syncIcons } from "$lib/syncIcons";
-  import { runReceive, runSend } from "$lib/syncActions";
+  import { isPasswordRemoved, runReceive, runSend } from "$lib/syncActions";
   import { syncStatus } from "$lib/sync.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
   import SyncChangeDialog from "./SyncChangeDialog.svelte";
+  import SyncRemovedDialog from "./SyncRemovedDialog.svelte";
+  import SyncRemoveDialog from "./SyncRemoveDialog.svelte";
+  import SyncSetDialog from "./SyncSetDialog.svelte";
   import SyncSendDialog from "./SyncSendDialog.svelte";
 
   let busy = $state(false);
@@ -23,6 +27,9 @@
   let sendOpen = $state(false);
   let receiveOpen = $state(false);
   let changeOpen = $state(false);
+  let setOpen = $state(false);
+  let removeOpen = $state(false);
+  let removedOpen = $state(false);
   // A folder that holds a livro this computer does not have (say, one that was deleted): offer to bring it in.
   let offerFolder = $state("");
   let offerOpen = $state(false);
@@ -35,7 +42,7 @@
   const chip = $derived(chipFor(status?.state));
   const Icon = $derived(chip ? syncIcons[chip.icon] : undefined);
   const canSend = $derived(
-    !!status && !["in_sync", "folder_unavailable", "folder_other_ledger"].includes(status.state),
+    !!status && !["in_sync", "folder_unavailable", "folder_other_ledger", "folder_both_forms"].includes(status.state),
   );
   const canReceive = $derived(
     !!status && ["remote_changed", "both_changed", "local_changes", "remote_missing"].includes(status.state),
@@ -45,6 +52,9 @@
 
   const remembered = $derived(syncStatus.vault?.remembered ?? false);
   const canChange = $derived(status?.state === "in_sync" || status?.state === "local_changes");
+  // The folder copy is not encrypted: there is no password to remember or change, only to define.
+  const plain = $derived(status?.plain ?? false);
+  const hasPassword = $derived(ledgerState.current?.hasPassword ?? false);
 
   $effect(() => {
     void syncStatus.refresh();
@@ -68,7 +78,8 @@
     const open = () => (kind === "send" ? (sendOpen = true) : (receiveOpen = true));
     reask = false;
     // A vanished file is confirmed in the dialog; otherwise the kept password is enough.
-    if (!remembered || (kind === "send" && status?.state === "remote_missing")) {
+    // An unencrypted copy needs no password at all.
+    if ((!remembered && !status?.plain) || (kind === "send" && status?.state === "remote_missing")) {
       open();
       return;
     }
@@ -78,7 +89,9 @@
       else await runReceive("");
     } catch (error) {
       const code = payloadOf(error)?.code;
-      if (code === "sync_passphrase_wrong" || code === "sync_passphrase_required") {
+      if (kind === "receive" && isPasswordRemoved(error)) {
+        removedOpen = true;
+      } else if (code === "sync_passphrase_wrong" || code === "sync_passphrase_required") {
         reask = code === "sync_passphrase_wrong";
         open();
       } else {
@@ -198,13 +211,31 @@
     <div class="fp-card fp-stack" data-testid="sync-passphrase-card">
       <div class="head">
         <h2 class="text-title-3">{m.sync_passphrase_card_title()}</h2>
-        <p class="hint">{remembered ? m.sync_passphrase_remembered() : m.sync_passphrase_not_remembered()}</p>
-        <p class="hint">{m.sync_passphrase_loss()}</p>
+        {#if plain}
+          <p>
+            <Badge tone="warning" data-testid="sync-plain-badge">{m.sync_state_plain()}</Badge>
+          </p>
+          <p class="hint">{m.sync_plain_hint()}</p>
+        {:else}
+          <p class="hint">{remembered ? m.sync_passphrase_remembered() : m.sync_passphrase_not_remembered()}</p>
+          <p class="hint">{m.sync_passphrase_loss()}</p>
+        {/if}
       </div>
       <div class="fp-row">
-        <Button variant="secondary" disabled={busy || !canChange} onclick={() => (changeOpen = true)}
-          >{m.sync_change()}</Button
-        >
+        {#if plain}
+          <Button variant="secondary" disabled={busy || !canChange} onclick={() => (setOpen = true)}
+            >{m.sync_set()}</Button
+          >
+        {:else}
+          <Button variant="secondary" disabled={busy || !canChange} onclick={() => (changeOpen = true)}
+            >{m.sync_change()}</Button
+          >
+          {#if hasPassword}
+            <Button variant="secondary" disabled={busy || !canChange} onclick={() => (removeOpen = true)}
+              >{m.sync_remove()}</Button
+            >
+          {/if}
+        {/if}
       </div>
     </div>
 
@@ -226,6 +257,9 @@
 <SyncSendDialog bind:open={receiveOpen} mode="receive" creating={false} missing={false} {reask} />
 <SyncSendDialog bind:open={sendOpen} {creating} missing={status?.state === "remote_missing"} {reask} />
 <SyncChangeDialog bind:open={changeOpen} />
+<SyncSetDialog bind:open={setOpen} />
+<SyncRemoveDialog bind:open={removeOpen} />
+<SyncRemovedDialog bind:open={removedOpen} onaccept={() => runReceive("", true)} />
 <AddFromFolderFlow
   bind:this={addFlow}
   onadded={(ledger) =>

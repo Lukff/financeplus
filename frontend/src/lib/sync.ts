@@ -11,6 +11,7 @@ export const SYNC_STATES = [
   "remote_missing",
   "folder_other_ledger",
   "folder_unavailable",
+  "folder_both_forms",
 ] as const;
 
 export type SyncStateName = (typeof SYNC_STATES)[number];
@@ -76,6 +77,12 @@ const chips: Record<Exclude<SyncStateName, "off">, SyncChip> = {
     hint: () => m.sync_hint_folder_unavailable(),
     badge: "fp-badge fp-badge--negative",
     icon: "folder-x",
+  },
+  folder_both_forms: {
+    label: () => m.sync_state_folder_both_forms(),
+    hint: () => m.sync_hint_folder_both_forms(),
+    badge: "fp-badge fp-badge--negative",
+    icon: "alert",
   },
 };
 

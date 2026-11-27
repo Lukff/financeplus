@@ -13,12 +13,21 @@ export interface SyncStatusView {
   localChanges: number;
   lastSyncAt: string;
   askOnClose: boolean;
+  /** The copy in the folder is not encrypted. */
+  plain: boolean;
 }
 
 /** What a test can set through `window.__mockSync.set(...)`. */
 interface Hook {
   /** The folder file: absent, the same bytes as last synced, different bytes, or another ledger's. */
   remote?: "none" | "same" | "different" | "other-ledger";
+  /**
+   * The folder file is not encrypted. With `remote: "different"` and a password on this ledger it is
+   * what the other computer leaves after removing the password.
+   */
+  plain?: boolean;
+  /** The folder holds both the encrypted and the plain form of the file. */
+  bothForms?: boolean;
   /** The folder disappeared (or became unreadable). */
   folderGone?: boolean;
   /** Changes made here since the last sync. */
@@ -73,17 +82,28 @@ function validate(folder: string): { remote: Config["remote"] } {
 }
 
 function status(c: Config | undefined): SyncStatusView {
-  if (!c) return { state: "off", folder: "", remoteModifiedAt: "", localChanges: 0, lastSyncAt: "", askOnClose: true };
+  if (!c)
+    return {
+      state: "off",
+      folder: "",
+      remoteModifiedAt: "",
+      localChanges: 0,
+      lastSyncAt: "",
+      askOnClose: true,
+      plain: false,
+    };
   const base = {
     folder: c.folder,
     remoteModifiedAt: c.remote === "none" || c.folderGone ? "" : c.remoteModifiedAt,
     localChanges: c.syncedHere ? c.localChanges : 0,
     lastSyncAt: c.lastSyncAt,
     askOnClose: c.askOnClose,
+    plain: c.plain && c.remote !== "none" && c.remote !== "other-ledger" && !c.folderGone,
   };
   const localChanged = !c.syncedHere || c.localChanges > 0;
   let state: string;
   if (c.folderGone) state = "folder_unavailable";
+  else if (c.bothForms && c.remote !== "none") state = "folder_both_forms";
   else if (c.remote === "other-ledger") state = "folder_other_ledger";
   else if (c.remote === "none") state = c.syncedHere ? "remote_missing" : "not_sent";
   else {
@@ -103,6 +123,8 @@ function status(c: Config | undefined): SyncStatusView {
 export interface LedgerPasswords {
   get(id: string): string;
   set(id: string, password: string): void;
+  /** The ledger loses its password (and stops asking for it). */
+  clear(id: string): void;
 }
 
 export function createSyncBackend(
@@ -116,13 +138,26 @@ export function createSyncBackend(
     hasPassword: boolean;
     passwordLost: boolean;
   } = () => ({ id: "x", name: "x", lastOpened: "", locked: false, hasPassword: false, passwordLost: false }),
-  passwords: LedgerPasswords = { get: () => "", set: () => {} },
+  passwords: LedgerPasswords = { get: () => "", set: () => {}, clear: () => {} },
 ) {
   const open = (): string => currentId() ?? fail("no_ledger_open");
   const kept = (id: string, c: Config): string => (c.keyring ? c.remembered || passwords.get(id) : "");
   /** The typed password, or the kept one when nothing was typed. */
   const resolve = (id: string, c: Config, typed: string): string =>
     typed || kept(id, c) || fail("sync_passphrase_required");
+  /** The ledger stops having a password: the keyring entry goes too. */
+  const drop = (id: string, c: Config) => {
+    c.remembered = "";
+    passwords.clear(id);
+  };
+  /** The states where the folder copy can be rewritten (same checks as changing the password). */
+  const rewritable = (c: Config) => {
+    const state = status(c).state;
+    if (state === "remote_changed") fail("sync_remote_changed");
+    if (state === "both_changed") fail("sync_both_changed");
+    if (state === "folder_both_forms") fail("sync_folder_both_forms");
+    if (state !== "in_sync" && state !== "local_changes") fail("sync_remote_missing");
+  };
   /** A password that worked becomes the ledger password. */
   const keep = (id: string, c: Config, password: string) => {
     if (!c.keyring) return;
@@ -167,6 +202,8 @@ export function createSyncBackend(
                 remoteVersion: 1,
                 keyring: true,
                 remembered: "",
+                plain: false,
+                bothForms: false,
               },
         );
         return ok(status(configs.get(id)));
@@ -202,6 +239,7 @@ export function createSyncBackend(
             fail("sync_ledger_already_here", { ledger_name: "Família", ledger_id: "mock-2" });
             break;
           case "/sync/livro-excluido":
+          case "/nuvem/sem-senha":
           case "/nuvem/livro":
           case "/nuvem/incompleto":
           case "/nuvem/versao-nova":
@@ -209,12 +247,14 @@ export function createSyncBackend(
           default:
             fail("sync_remote_missing");
         }
-        if (!passphrase) fail("sync_passphrase_required");
-        if (passphrase !== "frase de teste 123") fail("sync_passphrase_wrong");
+        // An unencrypted copy (/nuvem/sem-senha) adds without any password.
+        const plain = folder === "/nuvem/sem-senha";
+        if (!plain && !passphrase) fail("sync_passphrase_required");
+        if (!plain && passphrase !== "frase de teste 123") fail("sync_passphrase_wrong");
         if (folder === "/nuvem/incompleto") fail("sync_remote_incomplete");
         if (folder === "/nuvem/versao-nova") fail("sync_schema_too_new", { found: 99, supported: 10 });
         const added = addLedger("Livro da pasta");
-        passwords.set(added.id, passphrase);
+        if (!plain) passwords.set(added.id, passphrase);
         return ok(added);
       },
       Passphrase: () => {
@@ -224,10 +264,8 @@ export function createSyncBackend(
       ChangePassphrase: (current: string, next: string) => {
         const id = open();
         const c = configs.get(id) ?? fail("sync_not_configured");
-        const state = status(c).state;
-        if (state === "remote_changed") fail("sync_remote_changed");
-        if (state === "both_changed") fail("sync_both_changed");
-        if (state !== "in_sync" && state !== "local_changes") fail("sync_remote_missing");
+        rewritable(c);
+        if (c.plain) fail("ledger_password_not_set");
         const length = [...next].length;
         if (length < 8) fail("sync_passphrase_too_short", { min: 8, max: 256 });
         if (length > 256) fail("sync_passphrase_too_long", { min: 8, max: 256 });
@@ -243,16 +281,92 @@ export function createSyncBackend(
         keep(id, c, next);
         return ok(status(c));
       },
-      Receive: (passphrase: string) => {
+      SetPassphrase: (next: string) => {
+        const id = open();
+        const c = configs.get(id) ?? fail("sync_not_configured");
+        rewritable(c);
+        if (!c.plain || kept(id, c)) fail("ledger_password_already_set");
+        const length = [...next].length;
+        if (length < 8) fail("sync_passphrase_too_short", { min: 8, max: 256 });
+        if (length > 256) fail("sync_passphrase_too_long", { min: 8, max: 256 });
+        Object.assign(c, {
+          plain: false,
+          passphrase: next,
+          localChanges: 0,
+          syncedHere: true,
+          remote: "same",
+          lastSyncAt: new Date().toISOString(),
+        });
+        keep(id, c, next);
+        return ok(status(c));
+      },
+      RemovePassphrase: (current: string) => {
+        const id = open();
+        const c = configs.get(id) ?? fail("sync_not_configured");
+        rewritable(c);
+        if (!current) fail("sync_passphrase_required");
+        if (c.plain || !kept(id, c)) fail("ledger_password_not_set");
+        if (current !== (c.passphrase || kept(id, c))) fail("sync_passphrase_wrong");
+        drop(id, c);
+        Object.assign(c, {
+          plain: true,
+          passphrase: "",
+          localChanges: 0,
+          syncedHere: true,
+          remote: "same",
+          lastSyncAt: new Date().toISOString(),
+        });
+        return ok(status(c));
+      },
+      SendUnencrypted: (confirmMissing: boolean) => {
         const id = open();
         const c = configs.get(id) ?? fail("sync_not_configured");
         const state = status(c).state;
         if (state === "folder_unavailable") fail("sync_folder_unavailable");
         if (state === "folder_other_ledger") fail("sync_folder_other_ledger");
+        if (state === "folder_both_forms") fail("sync_folder_both_forms");
+        if (state === "remote_changed") fail("sync_remote_changed");
+        if (state === "both_changed") fail("sync_both_changed");
+        if (state === "in_sync") return ok({ outcome: "in_sync", status: status(c) });
+        if (state === "remote_missing" && !confirmMissing) fail("sync_remote_missing");
+        if (kept(id, c)) fail("ledger_password_already_set");
+        Object.assign(c, {
+          plain: true,
+          passphrase: "",
+          remote: "same",
+          syncedHere: true,
+          localChanges: 0,
+          lastSyncAt: new Date().toISOString(),
+          remoteModifiedAt: new Date().toISOString(),
+        });
+        return ok({ outcome: "sent", status: status(c) });
+      },
+      Receive: (passphrase: string, acceptRemoved: boolean) => {
+        const id = open();
+        const c = configs.get(id) ?? fail("sync_not_configured");
+        const state = status(c).state;
+        if (state === "folder_unavailable") fail("sync_folder_unavailable");
+        if (state === "folder_other_ledger") fail("sync_folder_other_ledger");
+        if (state === "folder_both_forms") fail("sync_folder_both_forms");
         if (state === "not_sent" || state === "remote_missing") fail("sync_remote_missing");
         if (state === "local_changes") fail("sync_local_changes");
         if (state === "both_changed") fail("sync_both_changed");
         if (state === "in_sync") return ok({ outcome: "in_sync", status: status(c) });
+        if (c.plain) {
+          // Nothing to decrypt; a password kept here goes only when the user accepts the removal.
+          if (c.remoteFault === "incomplete") fail("sync_remote_incomplete");
+          if (kept(id, c) && !acceptRemoved) fail("sync_password_removed");
+          if (kept(id, c)) drop(id, c);
+          Object.assign(c, {
+            passphrase: "",
+            syncedHere: true,
+            localChanges: 0,
+            remote: "same",
+            lastSyncAt: new Date().toISOString(),
+          });
+          if (c.remoteName) onReceived(c.remoteName);
+          return ok({ outcome: "received", status: status(c) });
+        }
         passphrase = resolve(id, c, passphrase);
         if (c.remoteFault === "incomplete") fail("sync_remote_incomplete");
         if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
@@ -283,6 +397,7 @@ export function createSyncBackend(
         if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
         keep(id, c, passphrase);
         Object.assign(c, {
+          plain: false,
           passphrase,
           remote: "same",
           syncedHere: true,
@@ -291,11 +406,24 @@ export function createSyncBackend(
         });
         return ok({ outcome: "sent", status: status(c) });
       },
-      UseFolder: (typed: string, remoteHash: string) => {
+      UseFolder: (typed: string, remoteHash: string, acceptRemoved: boolean) => {
         const id = open();
         const c = configs.get(id) ?? fail("sync_not_configured");
         if (status(c).state !== "both_changed" || remoteHash !== `v${c.remoteVersion}`)
           fail("sync_remote_changed_again");
+        if (c.plain) {
+          if (kept(id, c) && !acceptRemoved) fail("sync_password_removed");
+          if (kept(id, c)) drop(id, c);
+          Object.assign(c, {
+            passphrase: "",
+            syncedHere: true,
+            localChanges: 0,
+            remote: "same",
+            lastSyncAt: new Date().toISOString(),
+          });
+          if (c.remoteName) onReceived(c.remoteName);
+          return ok({ outcome: "received", status: status(c) });
+        }
         const passphrase = resolve(id, c, typed);
         if (c.passphrase && passphrase !== c.passphrase) fail("sync_passphrase_wrong");
         keep(id, c, passphrase);
@@ -309,10 +437,21 @@ export function createSyncBackend(
         const state = status(c).state;
         if (state === "folder_unavailable") fail("sync_folder_unavailable");
         if (state === "folder_other_ledger") fail("sync_folder_other_ledger");
+        if (state === "folder_both_forms") fail("sync_folder_both_forms");
         if (state === "remote_changed") fail("sync_remote_changed");
         if (state === "both_changed") fail("sync_both_changed");
         if (state === "in_sync") return ok({ outcome: "in_sync", status: status(c) });
         if (state === "remote_missing" && !confirmMissing) fail("sync_remote_missing");
+        if (state === "local_changes" && c.plain) {
+          // An unencrypted copy stays so: no password is needed.
+          Object.assign(c, {
+            remote: "same",
+            localChanges: 0,
+            lastSyncAt: new Date().toISOString(),
+            remoteModifiedAt: new Date().toISOString(),
+          });
+          return ok({ outcome: "sent", status: status(c) });
+        }
         passphrase = resolve(id, c, passphrase);
         if (state === "not_sent" || state === "remote_missing") {
           const length = [...passphrase].length;
@@ -323,6 +462,7 @@ export function createSyncBackend(
         }
         keep(id, c, passphrase);
         Object.assign(c, {
+          plain: false,
           passphrase,
           remote: "same",
           syncedHere: true,

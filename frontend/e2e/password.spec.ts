@@ -238,14 +238,14 @@ test("a livro that already synced refuses the picker's change and remove and poi
   const send = page.getByRole("dialog", { name: "Defina a senha do livro" });
   await send.getByLabel("Senha do livro", { exact: true }).fill(PW);
   await send.getByLabel("Repita a senha do livro").fill(PW);
-  await send.getByRole("button", { name: "Enviar" }).click();
+  await send.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   await switchLedger(page);
   const row = page.locator("li.fp-card").filter({ hasText: "Pessoal" });
   await expect(row.getByRole("img", { name: "Protegido por senha" })).toBeVisible();
 
-  const refused = "Este livro sincroniza: troque ou remova a senha na tela Sincronização, com ele aberto.";
+  const refused = "Este livro sincroniza: defina, troque ou remova a senha na tela Sincronização, com ele aberto.";
 
   await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
   await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();

@@ -140,7 +140,9 @@ func parseBackupName(name string) (BackupInfo, bool) {
 			known = true
 		}
 	}
-	if !known || (encrypted && kind != BackupDiscardedRemote) || (!encrypted && kind == BackupDiscardedRemote) {
+	// discarded-remote is the only kind that can be encrypted (a folder file kept as it was); an
+	// unencrypted folder file is a SQLite file and lists as a .db.
+	if !known || (encrypted && kind != BackupDiscardedRemote) {
 		return BackupInfo{}, false
 	}
 	at, err := time.Parse(backupStamp, stamp)

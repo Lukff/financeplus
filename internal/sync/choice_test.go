@@ -103,7 +103,7 @@ func TestKeepMineSetsTheFoldersVersionAside(t *testing.T) {
 func TestUseFoldersVersionSetsTheLocalOneAside(t *testing.T) {
 	a, b, folderA, folderB := bothChanged(t)
 	c := b.choice()
-	res, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash)
+	res, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash, false)
 	if err != nil || res.Outcome != OutcomeReceived {
 		t.Fatalf("use folder = %+v, %v", res, err)
 	}
@@ -138,7 +138,7 @@ func TestTheFolderFileChangingBetweenTheScreenAndTheChoiceRefusesBoth(t *testing
 
 	_, err := b.syncer.KeepMine(context.Background(), pass, c.RemoteHash)
 	wantCode(t, err, ErrRemoteChangedAgain)
-	_, err = b.syncer.UseFolder(context.Background(), pass, c.RemoteHash)
+	_, err = b.syncer.UseFolder(context.Background(), pass, c.RemoteHash, false)
 	wantCode(t, err, ErrRemoteChangedAgain)
 
 	if b.displayName() != "Ana (B)" || b.syncState() != stateBefore {
@@ -159,9 +159,9 @@ func TestChoiceWithAnEmptyHashOrAWrongStateIsRefused(t *testing.T) {
 	_, b, _, _ := pair(t) // in step, not both changed
 	_, err := b.syncer.KeepMine(context.Background(), pass, "")
 	wantCode(t, err, ErrRemoteChangedAgain)
-	_, err = b.syncer.UseFolder(context.Background(), pass, "")
+	_, err = b.syncer.UseFolder(context.Background(), pass, "", false)
 	wantCode(t, err, ErrRemoteChangedAgain)
-	_, err = b.syncer.UseFolder(context.Background(), pass, "abc")
+	_, err = b.syncer.UseFolder(context.Background(), pass, "abc", false)
 	wantCode(t, err, ErrRemoteChangedAgain)
 	_, err = b.syncer.KeepMine(context.Background(), pass, "abc")
 	wantCode(t, err, ErrRemoteChangedAgain)
@@ -198,7 +198,7 @@ func TestNeverSyncedHereWithThisLedgersFileBothChoicesWork(t *testing.T) {
 				t.Error("keep changed the local ledger")
 			}
 		} else {
-			if _, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash); err != nil {
+			if _, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash, false); err != nil {
 				t.Fatalf("use: %v", err)
 			}
 			if b.displayName() != "Ana (A)" {
@@ -221,7 +221,7 @@ func TestAFolderFileThatNeverOpensCanStillBeReplacedAndIsKept(t *testing.T) {
 	c := b.choice()
 
 	// Using it fails cleanly: the local side keeps working.
-	_, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash)
+	_, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash, false)
 	if err == nil {
 		t.Fatal("a garbage file was received")
 	}
@@ -263,7 +263,7 @@ func TestUseFolderWithAnIncompleteFileLeavesBothSidesUntouched(t *testing.T) {
 	writeFile(t, target, full[:len(full)/2])
 	c := b.choice()
 	stateBefore := b.syncState()
-	_, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash)
+	_, err := b.syncer.UseFolder(context.Background(), pass, c.RemoteHash, false)
 	wantCode(t, err, ErrRemoteIncomplete)
 	if b.displayName() != "Ana (B)" || b.syncState() != stateBefore || len(b.backups(ledgers.SnapshotDiscardedLocal)) != 0 {
 		t.Error("something changed")

@@ -131,6 +131,7 @@ export const LedgerService = {
   SetPassword: (id: string, password: string) => {
     const ledger = find(id);
     if (ledger.hasPassword) fail("ledger_password_already_set");
+    if (hasSynced(id)) fail("ledger_password_synced");
     checkNewPassword(password);
     passwords.set(id, password);
     asked.add(id);
@@ -204,6 +205,13 @@ export const { SyncService } = createSyncBackend(
       passwords.set(id, password);
       if (!ledger.hasPassword) asked.add(id);
       ledger.hasPassword = true;
+      withLock(ledger);
+    },
+    clear: (id) => {
+      const ledger = find(id);
+      passwords.delete(id);
+      asked.delete(id);
+      ledger.hasPassword = false;
       withLock(ledger);
     },
   },

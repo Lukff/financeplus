@@ -27,6 +27,7 @@ var (
 	ErrLedgerMismatch     = errs.New("sync_ledger_mismatch")
 	ErrSchemaTooNew       = errs.New("sync_schema_too_new")
 	ErrRemoteChangedAgain = errs.New("sync_remote_changed_again")
+	ErrPasswordRemoved    = errs.New("sync_password_removed")
 )
 
 // OutcomeReceived: the local ledger was replaced with the folder's version.
@@ -44,6 +45,9 @@ type receiveOpts struct {
 	// expectHash, when set, is the folder file hash the user's choice was made on; a different
 	// file now is sync_remote_changed_again.
 	expectHash string
+	// acceptRemoved is the user's yes to an unencrypted folder file for a ledger that has a
+	// password here: the password was removed on the other computer.
+	acceptRemoved bool
 }
 
 // Receive replaces the open ledger with the folder's version, only after that version has been
@@ -52,10 +56,14 @@ type receiveOpts struct {
 //
 // An empty passphrase means the ledger password this computer's keyring holds
 // (sync_passphrase_required when there is none). A typed passphrase that decrypted the file becomes
-// the ledger password here, replacing an older entry (it was changed on the other
-// computer) is replaced the same way.
-func (s *Syncer) Receive(ctx context.Context, passphrase string) (ReceiveResult, error) {
-	return s.receive(ctx, passphrase, receiveOpts{snapshotKind: ledgers.SnapshotBeforePull})
+// the ledger password here, replacing an older entry (it was changed on the other computer).
+//
+// An unencrypted folder file needs no passphrase. For a ledger that has a password here it is
+// refused with sync_password_removed unless acceptRemoved is the user's yes; once received, the
+// password is removed here too. Without that yes nothing changes: an unencrypted file appearing
+// may also be someone replacing the folder file.
+func (s *Syncer) Receive(ctx context.Context, passphrase string, acceptRemoved bool) (ReceiveResult, error) {
+	return s.receive(ctx, passphrase, receiveOpts{snapshotKind: ledgers.SnapshotBeforePull, acceptRemoved: acceptRemoved})
 }
 
 func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) (ReceiveResult, error) {
@@ -74,24 +82,19 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) 
 	if err != nil {
 		return ReceiveResult{}, err
 	}
-	if o.expectHash != "" && status.State != StateBothChanged {
-		return ReceiveResult{}, ErrRemoteChangedAgain // the screen that asked is out of date
+	if out, err := receiveGate(status.State, o); out != "" || err != nil {
+		return ReceiveResult{Outcome: out}, err
 	}
-	switch status.State {
-	case StateFolderUnavail:
-		return ReceiveResult{}, ErrFolderUnavailable
-	case StateFolderOtherLedger:
-		return ReceiveResult{}, ErrFolderOtherLedger
-	case StateNotSent, StateRemoteMissing:
-		return ReceiveResult{}, ErrRemoteMissing
-	case StateLocalChanges:
-		return ReceiveResult{}, ErrLocalChanges
-	case StateBothChanged:
-		if !o.allowBoth {
-			return ReceiveResult{}, ErrBothChanged
-		}
-	case StateInSync:
-		return ReceiveResult{Outcome: OutcomeInSync}, nil
+	remotePath, remotePlain, err := remoteFile(st.Folder, e.ID)
+	if err != nil {
+		return ReceiveResult{}, remoteFileError(err)
+	}
+	hasPw, err := s.hasPassword(ctx, e.ID)
+	if err != nil {
+		return ReceiveResult{}, err
+	}
+	if remotePlain && hasPw && !o.acceptRemoved {
+		return ReceiveResult{}, ErrPasswordRemoved
 	}
 
 	tmp := s.manager().TmpDir()
@@ -108,23 +111,12 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) 
 	defer os.Remove(encPath)
 	defer removeSQLite(plainPath)
 
-	// What is verified is exactly what was hashed: copy first, hash while copying.
-	hash, err := copyHashing(filepath.Join(st.Folder, FileName(e.ID)), encPath)
+	typed := passphrase != "" && !remotePlain
+	if !remotePlain && !typed {
+		passphrase = s.recalled(e.ID)
+	}
+	hash, err := fetchRemote(remotePath, remotePlain, encPath, plainPath, passphrase, o.expectHash)
 	if err != nil {
-		return ReceiveResult{}, err
-	}
-	if o.expectHash != "" && hash != o.expectHash {
-		return ReceiveResult{}, ErrRemoteChangedAgain
-	}
-	typed := passphrase != ""
-	if !typed {
-		p, ok, err := s.keyring().Recall(e.ID)
-		if err != nil || !ok {
-			return ReceiveResult{}, ErrPassphraseRequired
-		}
-		passphrase = p
-	}
-	if err := decryptFile(encPath, plainPath, passphrase); err != nil {
 		return ReceiveResult{}, err
 	}
 	counter, err := verifyReceived(ctx, plainPath, e.ID)
@@ -167,10 +159,86 @@ func (s *Syncer) receive(ctx context.Context, passphrase string, o receiveOpts) 
 	if err != nil {
 		slog.Warn("sync state not stored after receive", "ledger_id", e.ID, "err", err)
 	}
-	if typed {
+	switch {
+	case remotePlain && hasPw:
+		s.dropPassword(ctx, e.ID)
+	case typed:
 		s.adopt(ctx, e.ID, passphrase)
 	}
 	return res, nil
+}
+
+// receiveGate decides from the state whether a receive may go on. A non-empty outcome or an error
+// ends the receive there.
+func receiveGate(state State, o receiveOpts) (Outcome, error) {
+	if o.expectHash != "" && state != StateBothChanged {
+		return "", ErrRemoteChangedAgain // the screen that asked is out of date
+	}
+	switch state {
+	case StateFolderUnavail:
+		return "", ErrFolderUnavailable
+	case StateFolderOtherLedger:
+		return "", ErrFolderOtherLedger
+	case StateFolderBothForms:
+		return "", ErrFolderBothForms
+	case StateNotSent, StateRemoteMissing:
+		return "", ErrRemoteMissing
+	case StateLocalChanges:
+		return "", ErrLocalChanges
+	case StateBothChanged:
+		if !o.allowBoth {
+			return "", ErrBothChanged
+		}
+	case StateInSync:
+		return OutcomeInSync, nil
+	}
+	return "", nil
+}
+
+// remoteFileError turns a remoteFile failure into the code a receive or an add reports.
+func remoteFileError(err error) error {
+	switch {
+	case errors.Is(err, ErrFolderBothForms):
+		return ErrFolderBothForms
+	case errors.Is(err, fs.ErrNotExist):
+		return ErrRemoteMissing
+	default:
+		return ErrFolderUnavailable
+	}
+}
+
+// recalled is the keyring's password for the ledger, or "" when there is none.
+func (s *Syncer) recalled(ledgerID string) string {
+	p, ok, err := s.keyring().Recall(ledgerID)
+	if err != nil || !ok {
+		return ""
+	}
+	return p
+}
+
+// fetchRemote copies the folder file into the tmp folder while hashing it (what is verified is
+// exactly what was hashed) and, for the encrypted form, decrypts it into plainPath with passphrase
+// (sync_passphrase_required when empty). expectHash, when set, must match the copy. It returns the
+// hash.
+func fetchRemote(src string, plain bool, encPath, plainPath, passphrase, expectHash string) (string, error) {
+	copyTo := encPath
+	if plain {
+		copyTo = plainPath
+	}
+	hash, err := copyHashing(src, copyTo)
+	if err != nil {
+		return "", err
+	}
+	if expectHash != "" && hash != expectHash {
+		return "", ErrRemoteChangedAgain
+	}
+	if plain {
+		return hash, nil
+	}
+	if passphrase == "" {
+		return "", ErrPassphraseRequired
+	}
+	return hash, decryptFile(encPath, plainPath, passphrase)
 }
 
 func copyHashing(src, dst string) (string, error) {

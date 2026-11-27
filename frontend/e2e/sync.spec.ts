@@ -185,7 +185,7 @@ test("Enviar agora in the ledger menu sends from the sync screen like its own bu
   // No password yet: the same dialog as the screen's Enviar opens.
   await expect(page.getByRole("heading", { name: "Sincronização", level: 1 })).toBeVisible();
   await typePassphrase(page, "Defina a senha do livro", PASS, PASS);
-  await page.getByRole("dialog").getByRole("button", { name: "Enviar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Livro enviado para a pasta" })).toBeVisible();
   await expectState(page, "Sincronizado");
 
@@ -237,18 +237,18 @@ test("first send asks twice, states the loss, rejects a mismatch and then turns 
   await expect(dialog).toContainText(
     "Não existe recuperação: sem a senha do livro, a cópia na pasta não pode ser aberta por ninguém, nem por você. O livro neste computador continua acessível.",
   );
-  await expect(dialog.getByRole("button", { name: "Enviar" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Enviar", exact: true })).toBeDisabled();
 
   await typePassphrase(page, "Defina a senha do livro", PASS, "outra frase qualquer");
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog.getByRole("alert")).toHaveText("As duas senhas não são iguais.");
 
   await typePassphrase(page, "Defina a senha do livro", "curta", "curta");
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("pelo menos 8 caracteres");
 
   await typePassphrase(page, "Defina a senha do livro", PASS, PASS);
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Livro enviado para a pasta" })).toBeVisible();
   await expect(dialog).toBeHidden();
   await expectState(page, "Sincronizado");
@@ -273,7 +273,7 @@ test("sending is refused when the folder has a version this computer has not rec
 
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   const dialog = await typePassphrase(page, "Enviar o livro para a pasta", PASS);
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText(
     "A pasta tem uma versão deste livro que este computador ainda não recebeu. Receba primeiro.",
   );
@@ -291,7 +291,7 @@ test("a file that vanished from the folder is created again after a confirmation
   const dialog = page.getByRole("dialog", { name: "Defina a senha do livro" });
   await expect(dialog).toContainText("Enviar vai criar uma nova cópia");
   await typePassphrase(page, "Defina a senha do livro", PASS, PASS);
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expectState(page, "Sincronizado");
 });
@@ -498,7 +498,7 @@ async function firstSend(page: Page) {
   await pick(page, "/sync/pessoal");
   await page.getByRole("button", { name: "Enviar", exact: true }).click();
   const dialog = await typePassphrase(page, "Defina a senha do livro", PASS, PASS);
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expectState(page, "Sincronizado");
 }
 
@@ -542,10 +542,10 @@ test("a kept password that was changed on the other computer is asked again, and
   );
   await expect(dialog.getByLabel("Repita a senha do livro")).toHaveCount(0);
   await typePassphrase(page, "Enviar o livro para a pasta", "senha errada 999");
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Essa não é a senha da cópia que está na pasta");
   await typePassphrase(page, "Enviar o livro para a pasta", "senha trocada no outro");
-  await dialog.getByRole("button", { name: "Enviar" }).click();
+  await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expectState(page, "Sincronizado");
 
