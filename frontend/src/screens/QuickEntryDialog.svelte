@@ -6,10 +6,10 @@
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
-  import { EntryService, InstallmentService, RateService, RegisterService, TransactionService } from "$bindings";
+  import { EntryService, InstallmentService, RegisterService, TransactionService } from "$bindings";
   import { rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
-  import { convertByRate, resolveEntryImpliedRate, resolveEntrySubmitAmounts } from "$lib/currency";
+  import { resolveEntryImpliedRate, resolveEntrySubmitAmounts } from "$lib/currency";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { totalFor, type AmountMode } from "$lib/installments";
@@ -31,6 +31,7 @@
   import Switch from "$lib/components/Switch.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
+  import EntryCurrencyFields from "./EntryCurrencyFields.svelte";
 
   type DateChoice = "today" | "yesterday" | "before" | "other";
   type AmountState = "fixed" | "estimated" | "unknown";
@@ -292,37 +293,6 @@
     });
   });
 
-  $effect(() => {
-    if (!quickEntry.open || !hasDualAmount || !amountKnown || !amount || mainTouched) return;
-    const cur = isCrossTransfer ? (fromCur === ledgerState.currency ? toCur : fromCur) : entryCurrency;
-    const qty = amount;
-    const d = date;
-    const invert = isCrossTransfer && fromCur === ledgerState.currency;
-    let live = true;
-    RateService.Latest(cur, d)
-      .then((r) => {
-        if (!live || mainTouched) return;
-        if (r.found) {
-          mainAmount = invert ? convertByRate(qty, r.den, r.num) : convertByRate(qty, r.num, r.den);
-          rateDate = r.date;
-        } else {
-          rateDate = "";
-        }
-      })
-      .catch(logFailure);
-    return () => {
-      live = false;
-    };
-  });
-
-  $effect(() => {
-    if (!hasDualAmount) {
-      mainTouched = false;
-      mainAmountError = "";
-      rateDate = "";
-    }
-  });
-
   function beforeCancel(): boolean {
     if (askDiscard) {
       askDiscard = false; // Esc again means "keep editing"
@@ -576,38 +546,22 @@
           error={amountError}
           autofocus
         />
-        {#if hasDualAmount}
-          <div
-            oninput={() => {
-              mainTouched = true;
-              mainAmountError = "";
-              rateDate = "";
-            }}
-          >
-            <MoneyInput
-              label={isCrossTransfer
-                ? m.entry_transfer_in({ currency: toCur })
-                : m.entry_main_amount_label({ currency: ledgerState.currency })}
-              currency={isCrossTransfer ? toCur : ledgerState.currency}
-              bind:value={mainAmount}
-              error={mainAmountError}
-            />
-          </div>
-          {#if impliedRate}
-            <p class="fp-hint">
-              {#if isCrossTransfer && amount && mainAmount}
-                {m.entry_transfer_summary({
-                  out: formatBRL(amount, { currency: fromCur }),
-                  in: formatBRL(mainAmount, { currency: toCur }),
-                })} ·
-              {/if}
-              {rateDate ? m.entry_implied_rate_dated({ rate: impliedRate, date: formatDate(rateDate) }) : impliedRate}
-            </p>
-          {/if}
-        {/if}
-        {#if isTwoForeignTransfer}
-          <p class="fp-hint fp-hint--error">{m.entry_transfer_two_foreign_unsupported()}</p>
-        {/if}
+        <EntryCurrencyFields
+          open={quickEntry.open}
+          amount={amountKnown ? amount : null}
+          {date}
+          {fromCur}
+          {toCur}
+          {entryCurrency}
+          {isCrossTransfer}
+          {isTwoForeignTransfer}
+          {hasDualAmount}
+          {impliedRate}
+          bind:mainAmount
+          bind:mainTouched
+          bind:rateDate
+          bind:error={mainAmountError}
+        />
       {/if}
 
       <TextField label={m.entry_description()} bind:value={description} autocomplete="off" />
