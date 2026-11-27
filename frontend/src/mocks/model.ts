@@ -50,6 +50,8 @@ export interface MockSplit {
   id: number;
   accountId: number;
   raw: number;
+  /** Quantity in the account's currency when it is not the ledger's main one (raw is then the main value). */
+  qty?: number;
   tagIds: number[];
   memo: string;
   /** none, cleared or reconciled. */

@@ -9,6 +9,7 @@ import {
 import { foldName } from "../lib/payees";
 import { createInstallmentBackend } from "./installments";
 import { createScheduleBackend } from "./schedules";
+import { createRates } from "./rates";
 import { createHomeDashboardBackend } from "./homeDashboard";
 import { createPayeeBackend, type PayeeInput } from "./payees";
 import { createImportBackend } from "./imports";
@@ -96,7 +97,7 @@ function blank(over: Partial<MockAccount> & Pick<MockAccount, "id" | "parentId" 
   return { subtype: "", placeholder: false, hidden: false, closed: false, raw: 0, entries: 0, ...over };
 }
 
-export function createAccountBackend(ledgerId: () => string | null) {
+export function createAccountBackend(ledgerId: () => string | null, mainCurrency: () => string = () => "BRL") {
   const stores = new Map<string, MockAccount[]>();
   const txStores = new Map<string, MockTx[]>();
   const forecastStores = new Map<string, MockTx[]>();
@@ -110,6 +111,18 @@ export function createAccountBackend(ledgerId: () => string | null) {
     tagIds,
     memo: "",
     reconcile: "none",
+  });
+  /** The account's own amount of a split: its quantity when the account is in another currency. */
+  const qtyOf = (s: MockSplit) => s.qty ?? s.raw;
+  const currencyOf = (a: MockAccount) => a.currency ?? mainCurrency();
+  const { mainBalanceOf, mainRaw, RateService } = createRates({
+    ledgerId,
+    mainCurrency,
+    accounts: () => store(),
+    posted: () => txs(),
+    currencyOf,
+    fail,
+    ok,
   });
 
   /** Posted transactions of the open ledger; balances are stored on accounts. */
@@ -199,13 +212,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
         const at = rows.length;
         rows.push(null as unknown as AccountRow);
         let total = a.raw;
-        const cur = a.currency ?? "BRL";
+        const cur = currencyOf(a);
         const children = list
           .filter((x) => x.parentId === a.id)
           .sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
         for (const c of children) {
           const childTotal = walk(c, depth + 1);
-          if ((c.currency ?? "BRL") === cur) total += childTotal;
+          if (currencyOf(c) === cur) total += childTotal;
+          else if (cur === mainCurrency()) total += mainRaw({ ...c, raw: childTotal });
         }
         rows[at] = {
           id: a.id,
@@ -221,7 +235,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
           depth,
           balance: naturalSign(a.type, a.raw),
           total: naturalSign(a.type, total),
-          mainBalance: null,
+          mainBalance: a.placeholder ? null : mainBalanceOf(a),
           closingDay: a.closingDay ?? 0,
           dueDay: a.dueDay ?? 0,
         };
@@ -296,7 +310,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
         name,
         type: info.type,
         subtype: info.subtype,
-        currency: input.currency || "BRL",
+        currency: input.currency || mainCurrency(),
       });
       if (input.closingDay) {
         account.closingDay = input.closingDay;
@@ -317,9 +331,16 @@ export function createAccountBackend(ledgerId: () => string | null) {
           created.push(equity);
         }
         const debit = info.type === "liability" ? -input.openingBalance : input.openingBalance;
+        const foreign = currencyOf(account) !== mainCurrency();
+        if (foreign && !input.openingMainAmount) fail("missing_main_amount");
+        const mainDebit = foreign
+          ? info.type === "liability"
+            ? -input.openingMainAmount!
+            : input.openingMainAmount!
+          : debit;
         account.raw = debit;
         account.entries = 1;
-        equity.raw -= debit;
+        equity.raw -= mainDebit;
         equity.entries += 1;
         txs().push({
           id: entrySeq++,
@@ -328,7 +349,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
           description: input.openingDescription,
           notes: "",
           payeeId: 0,
-          splits: [mkSplit(account.id, debit), mkSplit(equity.id, -debit)],
+          splits: [
+            { ...mkSplit(account.id, mainDebit), ...(foreign ? { qty: debit } : {}) },
+            mkSplit(equity.id, -mainDebit),
+          ],
         });
       }
       list.push(...created, account);
@@ -415,10 +439,10 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .sort()[0];
       return ok({
         accountId,
-        currency: account.currency ?? "BRL",
+        currency: currencyOf(account),
         exists: !!entry,
         transactionId: entry?.id ?? 0,
-        amount: own ? naturalSign(account.type, own.raw) : 0,
+        amount: own ? naturalSign(account.type, qtyOf(own)) : 0,
         mainAmount: own ? naturalSign(account.type, own.raw) : 0,
         date: entry?.date ?? "",
         reconciled: own?.reconcile === "reconciled",
@@ -564,10 +588,19 @@ export function createAccountBackend(ledgerId: () => string | null) {
 
   /** The two splits of an entry; the Income/Expenses one carries the tags (transfers carry none). */
   function entrySplits(input: EntryInput, from: MockAccount, to: MockAccount, tagIds: number[]): MockTx["splits"] {
-    return [
-      mkSplit(to.id, input.amount, input.kind === "expense" ? tagIds : []),
-      mkSplit(from.id, -input.amount, input.kind === "income" ? tagIds : []),
-    ];
+    const main = mainCurrency();
+    const toSplit = mkSplit(to.id, input.amount, input.kind === "expense" ? tagIds : []);
+    const fromSplit = mkSplit(from.id, -input.amount, input.kind === "income" ? tagIds : []);
+    const unknown = input.forecast && input.amountState === "unknown";
+    if (currencyOf(to) !== main && !unknown) {
+      if (!input.toQuantity || input.toQuantity <= 0) fail("invalid_split_quantity", { split: 0 });
+      toSplit.qty = input.toQuantity;
+    }
+    if (currencyOf(from) !== main && !unknown) {
+      if (!input.fromQuantity || input.fromQuantity <= 0) fail("invalid_split_quantity", { split: 1 });
+      fromSplit.qty = -input.fromQuantity;
+    }
+    return [toSplit, fromSplit];
   }
 
   /** Debit To, credit From; empty account id defaults to the kind's root. */
@@ -615,7 +648,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     const list = store();
     for (const split of tx.splits) {
       const account = byId(list, split.accountId);
-      account.raw += sign * split.raw;
+      account.raw += sign * qtyOf(split);
       account.entries += sign;
     }
   }
@@ -768,7 +801,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
       .filter((t) => t.splits.some((s) => s.accountId === q.accountId))
       .sort(byTime)
       .map((t) => {
-        const own = t.splits.filter((s) => s.accountId === q.accountId).reduce((sum, s) => sum + s.raw, 0);
+        const own = t.splits.filter((s) => s.accountId === q.accountId).reduce((sum, s) => sum + qtyOf(s), 0);
+        const ownMain = t.splits.filter((s) => s.accountId === q.accountId).reduce((sum, s) => sum + s.raw, 0);
         raw += own;
         const ownSplits = t.splits.filter((s) => s.accountId === q.accountId);
         const states = ownSplits.map((s) => s.reconcile);
@@ -805,7 +839,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
           amount: naturalSign(account.type, own),
           balance: naturalSign(account.type, raw),
           rawAmount: own,
-          mainAmount: own,
+          mainAmount: naturalSign(account.type, ownMain),
           rawBalance: raw,
           reconcileState,
           reconcileDate,
@@ -1275,9 +1309,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
             accountId: s.accountId,
             accountPath: accountPath(list, s.accountId),
             accountType: account.type,
-            accountCurrency: account.currency ?? "BRL",
+            accountCurrency: currencyOf(account),
             amount: tx.unknownAmount ? null : s.raw,
-            quantity: tx.unknownAmount ? null : s.raw,
+            quantity: tx.unknownAmount ? null : qtyOf(s),
             side: tx.unknownAmount ? "" : s.raw > 0 ? "debit" : "credit",
             estimated: !!tx.estimated,
             memo: s.memo,
@@ -1369,9 +1403,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
             name: a.name,
             group: parent && parent.parentId !== 0 ? parent.name : "",
             subtype: a.subtype,
-            currency: a.currency ?? "BRL",
+            currency: currencyOf(a),
             balance: naturalSign(a.type, a.raw),
-            mainBalance: null,
+            mainBalance: mainBalanceOf(a),
             type: a.type,
             statement: homeStatement(a),
           };
@@ -1380,7 +1414,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
       const view = ({ type: _type, ...rest }: (typeof rows)[number]) => rest;
       const assets = rows.filter((r) => r.type === "asset").map(view);
       const liabilities = rows.filter((r) => r.type === "liability").map(view);
-      const rawTotal = (type: string) => list.filter((a) => a.type === type).reduce((sum, a) => sum + a.raw, 0);
+      const rawTotal = (type: string) => list.filter((a) => a.type === type).reduce((sum, a) => sum + mainRaw(a), 0);
       const assetsTotal = rawTotal("asset");
       const liabilitiesTotal = -rawTotal("liability");
 
@@ -1973,6 +2007,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     InstallmentService,
     ScheduleService,
     PayeeService,
+    RateService,
     RegisterService,
     ReconcileService,
     ReviewService,

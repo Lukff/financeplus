@@ -53,6 +53,13 @@ worth, reports, budgets) is in the ledger's main currency, without giving up dou
 26/11/2026); the decisions below were settled with the user the same day. The UI study of S2 and S3
 is approved with screenshots before they are built.
 
+**Tests (27/11/2026):** the mock now keeps value and quantity per split, the ledger's main currency,
+and rates typed by hand plus the ones entries imply, so `e2e/currencies.spec.ts` covers an account in
+another currency (opening balance, spending, a cross-currency transfer, the rates in Settings, the
+"≈" and totals) and a ledger kept in dollars. Importing a statement in another currency (S7),
+forecasts in such an account and reports still have no E2E: the mock import and reports do not
+convert yet.
+
 **Where the app is today:** money is `int64` centavos; every split already has a `currency` column
 (default `'BRL'`, migration `00001`) kept for this, and `bookkeeping.Currency = "BRL"`. OFX
 statements with another `CURDEF` are refused (`import_unsupported_currency`). The frontend formats
