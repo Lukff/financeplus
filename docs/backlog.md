@@ -151,8 +151,8 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
 - [x] **M9-S2: The ledger's currency and an account in another currency.** `format.ts`, `atoms.ts`
   (`Amount.svelte`), `MoneyInput.svelte` (including 0-decimal right-to-left digit entry without
   decimal separator, tested with a 0-decimal and a 3-decimal currency), and command-bar amount
-  parsing (`search.ts`). New ledger dialog: main currency (Real, Dólar americano), and the ledger
-  picker shows it. New account dialog: currency choice for the 6 allowed kinds, defaulting to the
+  parsing (`search.ts`). New ledger dialog: main currency (Real, Dólar americano); the ledger
+  picker does not show it (removed at the user's request on 27/11/2026). New account dialog: currency choice for the 6 allowed kinds, defaulting to the
   main one, plus main-currency equivalent on foreign opening balances (same in `OpeningBalanceDialog`).
   The account list, account card and register show an other-currency account in its own currency,
   with "≈" in the main currency only beside its balance; main-currency accounts show nothing extra.

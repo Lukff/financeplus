@@ -16,7 +16,6 @@
   import { UI_CURRENCIES, currencySymbol } from "$lib/currency";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
-  import Badge from "$lib/components/Badge.svelte";
   import Button from "$lib/components/Button.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import AddFromFolderFlow from "./AddFromFolderFlow.svelte";
@@ -337,7 +336,6 @@
             <div class="info">
               <strong class="text-body-strong name">
                 {ledger.name}
-                <Badge>{ledger.currency || "BRL"}</Badge>
                 {#if ledger.locked}
                   <Lock class="fp-ico fp-ico--sm lock" aria-label={m.ledger_locked()} role="img" />
                 {/if}
