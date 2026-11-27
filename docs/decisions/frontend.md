@@ -231,3 +231,9 @@
   - **Not checked by the spike:** resizing by the edges and corners (the automation could not grab the
     invisible border), the unsent-changes prompt on close (the test ledger had nothing to send), and
     Linux (no binary built). Linux and macOS are decided in M8-S4.
+- **`TitleBar` component** *(Decided 27/11/2026, M8-S2)*: three grid columns (mark, command centered in
+  the window, controls) so the command never depends on the sidebar width; the drag area is split into
+  `.fp-titlebar-brand` and `.fp-titlebar-drag` around the command because Windows reads the regions as
+  rectangles (a browser test checks the caption never overlaps the command). Window glyphs are inline
+  SVG, not Segoe Fluent Icons, so they render on every OS. The component has no Wails import: the shell
+  passes the window actions as callbacks. Look and rules in the Pomar (`components/TitleBar`).

@@ -24,6 +24,7 @@
   import SpendRow from "$lib/components/SpendRow.svelte";
   import BackLink from "$lib/components/BackLink.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
+  import TitleBar from "$lib/components/TitleBar.svelte";
   import HelpTip from "$lib/components/HelpTip.svelte";
   import Popover from "$lib/components/Popover.svelte";
   import DateInput from "$lib/components/DateInput.svelte";
@@ -193,6 +194,10 @@
         {#snippet primary()}<Button variant="primary" icon={Plus}>{m.nav_accounts()}</Button>{/snippet}
       </PageHead>
       <HelpTip title={m.nav_reports()} text={m.dev_field_hint()} />
+    </div>
+    <div class="stack" data-testid="dev-titlebar">
+      <TitleBar commandShortcut="Ctrl K" oncommand={() => {}} />
+      <TitleBar maximized />
     </div>
     <div class="fields" data-testid="dev-form-atoms">
       <DateInput label={m.dev_field_label()} bind:value={devDate} hint={m.date_input_keys()} />

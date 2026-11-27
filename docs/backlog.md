@@ -46,8 +46,8 @@ own unchecked boxes too.
 following the theme, without losing anything the native bar gives (drag, double-click to maximize,
 Windows 11 Snap Layouts, resize edges, the system menu, a screen reader name for each control).
 
-**Status:** drafted 27/11/2026 from the Ideas list (priority 1 set by the user on 26/11/2026); the
-open decisions below are settled with the user, and the visual study approved, before S2 starts.
+**Status:** drafted 27/11/2026 from the Ideas list (priority 1 set by the user on 26/11/2026);
+S1 and S2 done 27/11/2026.
 
 **What the pinned Wails (`v3.0.0-alpha2.117`) gives, checked in its source on 27/11/2026:**
 - `Frameless: true` keeps the Windows shadow and rounded corners
@@ -60,18 +60,21 @@ open decisions below are settled with the user, and the visual study approved, b
 - Linux: frameless GTK windows lose the window manager's decorations; resize and drag rely on the
   runtime. Not checked yet.
 
-**Open decisions (to settle with the user before S2):**
-1. **What the bar holds** besides the window controls. Proposal: app mark and the open ledger's
-   name on the left (the window title stays "FinancePlus · <ledger>" for the taskbar and Alt+Tab);
-   the command bar trigger (UX5) in the middle; nothing else. Sync state and the ledger menu stay in
-   the sidebar.
-2. **Height and look:** a new Pomar component `TitleBar` (proposal: 36 px, `bg` surface, a bottom
-   hairline, Windows-style glyphs (not Lucide) for the controls, close button red on hover as in
-   Windows). Pomar change agreed with screenshots first, published once after approval.
+**Decided with the user (27/11/2026):**
+1. **What the bar holds:** the app mark ("FinancePlus" with its square mark) on the left; in the
+   center of the window a discreet command box that opens the command bar (UX5), like VS Code's
+   Command Center (thin `line` outline, no fill, centered icon and text, the shortcut in effect);
+   window controls on the right. The ledger name stays in the sidebar and in the window title
+   ("FinancePlus · <ledger>"). No command without an open ledger.
+2. **Look:** 36 px, same `bg` as the page, no divider; thin SVG window glyphs (not a system font,
+   so Linux draws them too), close in `negative` on hover. Studied with screenshots (variants with a
+   left-aligned command, a floating pill and a Slack-like filled box were turned down).
+
+**Still open (settled in S4):**
 3. **macOS:** hidden title bar with the native traffic lights and the same bar beside them, no
    custom controls (proposal), or keep the native bar.
 4. **Linux:** keep the native bar (proposal, since GTK frameless loses window manager behavior) or
-   draw ours after S1 checks it.
+   draw ours.
 
 **Stories:**
 
@@ -89,7 +92,8 @@ open decisions below are settled with the user, and the visual study approved, b
   *Done when:* the check list is filled in the decisions file; no product code kept if the spike
   fails (the milestone is then re-planned with the user).
 
-- [ ] **M8-S2: `TitleBar` component in the Pomar.** The visual study for decisions 1 and 2
+- [x] **M8-S2: `TitleBar` component in the Pomar.** *Done 27/11/2026: approved by the user; the
+  published Pomar view is updated once, at the end of M8.* The visual study for decisions 1 and 2
   (screenshots in both themes), then the component in `frontend/src/lib/components/` with the
   design system README, tokens only, shown in `DevComponents`, a Vitest browser test (control
   labels, maximize/restore label swap, focus order). Window actions come in as callback props; the

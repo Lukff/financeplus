@@ -2254,5 +2254,11 @@
   "settings_locale_title": "Language",
   "settings_locale_hint": "Choose the interface language and date and number formatting.",
   "cmd_locale": "Language: {name}",
-  "cmd_locale_keywords": "language locale english portuguese idioma"
+  "cmd_locale_keywords": "language locale english portuguese idioma",
+  "titlebar_label": "Title bar",
+  "titlebar_command": "Search or run a command",
+  "titlebar_minimize": "Minimize",
+  "titlebar_maximize": "Maximize",
+  "titlebar_restore": "Restore",
+  "titlebar_close": "Close"
 }

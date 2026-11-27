@@ -352,3 +352,26 @@ select option:disabled { color: var(--ink-muted); }
 .fp-empty--compact { flex-direction: row; max-width: none; gap: var(--space-3); padding: var(--space-3) var(--space-4); text-align: left; }
 .fp-empty--compact .fp-empty-ico { width: 32px; height: 32px; }
 .fp-empty--compact p { font-size: 13px; }
+
+/* ---------- barra de título (TitleBar) ---------- */
+/* Desenhada pelo app no lugar da moldura do sistema. Três colunas: marca, comando centralizado na janela (como o Command Center do VS Code) e botões. `--wails-non-client-region` diz ao Windows onde arrastar e onde estão os botões (Snap Layouts no maximizar); fora do app é só uma propriedade sem efeito. As regiões são retângulos, então o arrasto fica nas colunas laterais e nunca cobre o comando. */
+.fp-titlebar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; height: var(--size-control); flex: none; background: var(--bg); color: var(--ink-muted); user-select: none; }
+.fp-titlebar-brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding-left: var(--space-4); font-size: 12px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; --wails-non-client-region: caption; }
+.fp-titlebar-name b { font-weight: inherit; color: var(--accent-ink); }
+.fp-titlebar-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; border-radius: var(--radius-xs); background: var(--accent); color: var(--on-accent); }
+.fp-titlebar-mark svg { width: 10px; height: 10px; }
+.fp-titlebar-cmd { align-self: center; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); width: clamp(240px, 34vw, 480px); height: 24px; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background var(--duration-fast) var(--easing-standard), border-color var(--duration-fast) var(--easing-standard), color var(--duration-fast) var(--easing-standard); }
+.fp-titlebar-cmd:hover { background: var(--surface-hover); border-color: var(--line-strong); color: var(--ink); }
+.fp-titlebar-cmd .fp-ico { width: 14px; height: 14px; flex: none; }
+.fp-titlebar-cmd .fp-kbd { line-height: 18px; background: transparent; padding: 0; opacity: 0.8; }
+.fp-titlebar-end { display: flex; min-width: 0; }
+.fp-titlebar-drag { flex: 1; --wails-non-client-region: caption; }
+.fp-titlebar-ctl { display: flex; flex: none; }
+.fp-titlebar-ctl button { display: inline-flex; align-items: center; justify-content: center; width: 46px; border: 0; background: transparent; color: var(--ink-muted); cursor: default; transition: background var(--duration-fast) var(--easing-standard); }
+.fp-titlebar-ctl button svg { width: 10px; height: 10px; }
+.fp-titlebar-ctl button:hover { background: var(--surface-hover); color: var(--ink); }
+.fp-titlebar-ctl .fp-titlebar-close:hover { background: var(--negative); color: var(--on-negative); }
+.fp-titlebar-ctl button:focus-visible { outline-offset: -2px; }
+.fp-titlebar-min { --wails-non-client-region: minimize; }
+.fp-titlebar-max { --wails-non-client-region: maximize; }
+.fp-titlebar-close { --wails-non-client-region: close; }
