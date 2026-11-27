@@ -113,6 +113,17 @@ func UpdateTransactionHeader(ctx context.Context, e Execer, id int64, t Transact
 	return nil
 }
 
+// UpdateForecastSplit changes a forecast split's account, amount (nil while unknown) and estimated
+// flag, keeping its memo and tags.
+func UpdateForecastSplit(ctx context.Context, e Execer, splitID, accountID int64, amount *int64, estimated bool) error {
+	_, err := e.ExecContext(ctx, `UPDATE splits SET account_id = ?, amount = ?, amount_estimated = ? WHERE id = ?`,
+		accountID, amount, estimated, splitID)
+	if err != nil {
+		return fmt.Errorf("update forecast split: %w", err)
+	}
+	return nil
+}
+
 // UpdateSplitAccountAmount changes a split's account and amount, keeping its memo and tags.
 // With resetReconcile the reconcile state goes back to 'none'.
 func UpdateSplitAccountAmount(ctx context.Context, e Execer, splitID, accountID, amount int64, resetReconcile bool) error {

@@ -42,6 +42,11 @@ type EntryInput struct {
 	// ConfirmReconciled lets an edit (RegisterService.Update) change the account or amount of
 	// reconciled splits; without it the call fails with "reconciled_split". Ignored on create.
 	ConfirmReconciled bool `json:"confirmReconciled"`
+	// Forecast writes (or keeps) a one-off forecast; on an edit of one, false posts it. AmountState
+	// is "fixed" (or empty), "estimated" or "unknown" (Amount 0). A posted entry cannot become a
+	// forecast ("invalid_status").
+	Forecast    bool   `json:"forecast,omitempty"`
+	AmountState string `json:"amountState,omitempty"`
 }
 
 func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
@@ -58,6 +63,7 @@ func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
 	}
 	e.Payee = payeeRef(in.PayeeID, in.PayeeName)
 	e.ConfirmReconciled = in.ConfirmReconciled
+	e.Forecast, e.AmountState = in.Forecast, in.AmountState
 	return e
 }
 

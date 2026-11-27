@@ -151,7 +151,7 @@ func ListForecastCandidates(ctx context.Context, q Querier, accountID int64) ([]
 		LEFT JOIN installment_plans ip ON ip.id = t.installment_plan_id
 		WHERE s.account_id = ? AND t.status = 'forecast'
 		  AND (SELECT COUNT(*) FROM splits z WHERE z.transaction_id = t.id) = 2
-		  AND (t.schedule_id IS NOT NULL OR (t.installment_plan_id IS NOT NULL AND t.installment_no IS NOT NULL))
+		  AND (t.installment_plan_id IS NULL OR t.installment_no IS NOT NULL)
 		ORDER BY t.date, t.id`, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("list forecast candidates: %w", err)

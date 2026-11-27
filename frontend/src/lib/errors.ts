@@ -78,6 +78,7 @@ const translators: Record<string, Translator> = {
   statement_payment_not_linked: () => m.error_statement_payment_not_linked(),
   unknown_entry_kind: () => m.error_unknown_entry_kind(),
   amount_not_positive: () => m.error_amount_not_positive(),
+  forecast_amount_state: () => m.error_forecast_amount_state(),
   entry_account_type: () => m.error_entry_account_type(),
   entry_same_account: () => m.error_entry_same_account(),
   account_closed: () => m.error_account_closed(),

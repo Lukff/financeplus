@@ -142,8 +142,8 @@ func Register(ctx context.Context, q db.Querier, accountID int64, rq RegisterQue
 // in.ConfirmReconciled is set; a split whose figures change (confirmed or cleared) goes back to
 // not reconciled. It runs in one database transaction and bumps meta.change_counter.
 func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryInput) error {
-	if in.Amount <= 0 {
-		return ErrAmountNotPositive.With("amount", in.Amount)
+	if err := checkEntryAmount(in); err != nil {
+		return err
 	}
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
 		hdr, err := db.GetTransaction(ctx, tx, id)
@@ -152,6 +152,13 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 		}
 		if err != nil {
 			return err
+		}
+		if hdr.Status == StatusForecast {
+			return updateOneOff(ctx, tx, id, in)
+		}
+		if in.Forecast {
+			// A posted entry never turns back into a forecast.
+			return ErrInvalidStatus.With("transaction_id", id, "status", StatusForecast)
 		}
 		splits, err := db.ListTransactionSplits(ctx, tx, id)
 		if err != nil {
@@ -222,28 +229,34 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 		if err := db.UpdateSplitAccountAmount(ctx, tx, credit.ID, from, -in.Amount, resetCredit); err != nil {
 			return err
 		}
-		tagged := taggedSplit(in.Kind, debit.ID, credit.ID)
-		if tagged == 0 {
-			// A transfer has no tags: drop those left from when it was an expense or income.
-			if err := db.ReplaceSplitTags(ctx, tx, debit.ID, nil); err != nil {
-				return err
-			}
-			return db.ReplaceSplitTags(ctx, tx, credit.ID, nil)
-		}
-		// Tags live only on the Income/Expenses side; when the kind flips, the other split
-		// (now a real account) must not keep them.
-		other := debit.ID
-		if tagged == debit.ID {
-			other = credit.ID
-		}
-		if err := db.ReplaceSplitTags(ctx, tx, other, nil); err != nil {
+		return replaceEntryTags(ctx, tx, in, rows, debit.ID, credit.ID)
+	})
+}
+
+// replaceEntryTags puts an edited entry's tags (rows, already checked) on its Income/Expenses split
+// and clears them from the other one.
+func replaceEntryTags(ctx context.Context, tx *sql.Tx, in EntryInput, rows []int64, debitID, creditID int64) error {
+	tagged := taggedSplit(in.Kind, debitID, creditID)
+	if tagged == 0 {
+		// A transfer has no tags: drop those left from when it was an expense or income.
+		if err := db.ReplaceSplitTags(ctx, tx, debitID, nil); err != nil {
 			return err
 		}
-		if in.TagIDs == nil {
-			return nil
-		}
-		return db.ReplaceSplitTags(ctx, tx, tagged, rows)
-	})
+		return db.ReplaceSplitTags(ctx, tx, creditID, nil)
+	}
+	// Tags live only on the Income/Expenses side; when the kind flips, the other split (now a real
+	// account) must not keep them.
+	other := debitID
+	if tagged == debitID {
+		other = creditID
+	}
+	if err := db.ReplaceSplitTags(ctx, tx, other, nil); err != nil {
+		return err
+	}
+	if in.TagIDs == nil {
+		return nil
+	}
+	return db.ReplaceSplitTags(ctx, tx, tagged, rows)
 }
 
 // DeleteTransaction removes a transaction and its splits in one database transaction and bumps

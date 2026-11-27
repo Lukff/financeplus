@@ -16,6 +16,9 @@ var (
 	ErrEntryAccountType  = errs.New("entry_account_type")
 	ErrSameAccount       = errs.New("entry_same_account")
 	ErrAccountClosed     = errs.New("account_closed")
+	// ErrForecastAmountState: a forecast entry's kind of amount is not fixed, estimated or unknown,
+	// or an unknown one carries an amount.
+	ErrForecastAmountState = errs.New("forecast_amount_state")
 )
 
 // EntryKind is what the user says happened: money spent, money received, money moved.
@@ -50,6 +53,10 @@ type EntryInput struct {
 	// ConfirmReconciled allows an edit (UpdateTransaction only) to change the account or amount
 	// of reconciled splits; without it ErrReconciledSplit is returned.
 	ConfirmReconciled bool
+	// Forecast writes a one-off forecast (no schedule) instead of a posted entry. AmountState is
+	// then AmountFixed (or ""), AmountEstimated or AmountUnknown; an unknown amount takes Amount 0.
+	Forecast    bool
+	AmountState string
 }
 
 // PostEntry writes a simple entry as a balanced two-split transaction (debit To, credit From)
@@ -59,8 +66,8 @@ type EntryInput struct {
 //	Income:   From is an income account, To a real account.
 //	Transfer: both are real accounts, and different.
 func PostEntry(ctx context.Context, conn TxBeginner, in EntryInput) (int64, error) {
-	if in.Amount <= 0 {
-		return 0, ErrAmountNotPositive.With("amount", in.Amount)
+	if err := checkEntryAmount(in); err != nil {
+		return 0, err
 	}
 	var id int64
 	err := inTx(ctx, conn, func(tx *sql.Tx) error {
@@ -129,15 +136,16 @@ func buildEntry(ctx context.Context, tx *sql.Tx, in EntryInput, keepTo, keepFrom
 			return TransactionInput{}, 0, 0, ErrAccountClosed.With("account_id", a.ID)
 		}
 	}
+	status, debit, credit, est := entryAmounts(in)
 	txIn := TransactionInput{
 		Date:        in.Date,
 		Time:        in.Time,
 		Description: strings.TrimSpace(in.Description),
 		Notes:       strings.TrimSpace(in.Notes),
-		Status:      StatusPosted,
+		Status:      status,
 		Splits: []SplitInput{
-			{AccountID: to.ID, Amount: Amt(in.Amount)},
-			{AccountID: from.ID, Amount: Amt(-in.Amount)},
+			{AccountID: to.ID, Amount: debit, Estimated: est},
+			{AccountID: from.ID, Amount: credit, Estimated: est},
 		},
 	}
 	if err := validate(txIn); err != nil {
@@ -209,4 +217,39 @@ func checkEntryTypes(kind EntryKind, from, to db.Account) error {
 		return ErrUnknownEntryKind.With("kind", string(kind))
 	}
 	return nil
+}
+
+// checkEntryAmount checks the amount against the entry's kind of amount: a posted entry and a fixed
+// or estimated forecast need a positive amount, an unknown forecast none.
+func checkEntryAmount(in EntryInput) error {
+	if !in.Forecast {
+		if in.Amount <= 0 {
+			return ErrAmountNotPositive.With("amount", in.Amount)
+		}
+		return nil
+	}
+	switch in.AmountState {
+	case "", AmountFixed, AmountEstimated:
+		if in.Amount <= 0 || in.Amount > MaxAmount {
+			return ErrAmountNotPositive.With("amount", in.Amount)
+		}
+	case AmountUnknown:
+		if in.Amount != 0 {
+			return ErrForecastAmountState.With("state", in.AmountState, "amount", in.Amount)
+		}
+	default:
+		return ErrForecastAmountState.With("state", in.AmountState)
+	}
+	return nil
+}
+
+// entryAmounts is the status and the debit and credit amounts an entry writes.
+func entryAmounts(in EntryInput) (status string, debit, credit *int64, estimated bool) {
+	if !in.Forecast {
+		return StatusPosted, Amt(in.Amount), Amt(-in.Amount), false
+	}
+	if in.AmountState == AmountUnknown {
+		return StatusForecast, nil, nil, false
+	}
+	return StatusForecast, Amt(in.Amount), Amt(-in.Amount), in.AmountState == AmountEstimated
 }

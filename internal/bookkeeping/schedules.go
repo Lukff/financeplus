@@ -22,7 +22,8 @@ var (
 	// ErrScheduleAmountInvalid: a fixed or estimated amount that is not positive, or an amount given
 	// while it is "not defined yet".
 	ErrScheduleAmountInvalid = errs.New("schedule_amount_invalid")
-	// ErrForecastNotFound: the transaction is not a forecast occurrence of a schedule.
+	// ErrForecastNotFound: the transaction is neither a forecast occurrence of a schedule nor a
+	// one-off forecast.
 	ErrForecastNotFound = errs.New("forecast_not_found")
 )
 
@@ -465,14 +466,6 @@ type RealizeInput struct {
 	Amount        int64  // centavos, > 0: the real amount
 }
 
-func scheduleForecast(ctx context.Context, q db.Querier, id int64) (scheduleID int64, nominal string, err error) {
-	scheduleID, nominal, forecast, err := db.TransactionSchedule(ctx, q, id)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && (scheduleID == 0 || !forecast) {
-		return 0, "", ErrForecastNotFound.With("transaction_id", id)
-	}
-	return scheduleID, nominal, err
-}
-
 func setAmounts(ctx context.Context, tx *sql.Tx, id int64, amount int64) ([]db.SplitRecord, error) {
 	splits, err := db.ListTransactionSplits(ctx, tx, id)
 	if err != nil {
@@ -490,9 +483,9 @@ func setAmounts(ctx context.Context, tx *sql.Tx, id int64, amount int64) ([]db.S
 	return splits, nil
 }
 
-// RealizeForecast posts a forecast occurrence of a schedule with the real date and amount, keeping
-// its link to the schedule. It returns ErrForecastNotFound for anything that is not a forecast
-// occurrence.
+// RealizeForecast posts a forecast occurrence of a schedule, or a one-off forecast, with the real
+// date and amount, keeping its link to the schedule. It returns ErrForecastNotFound for anything
+// else.
 func RealizeForecast(ctx context.Context, conn TxBeginner, in RealizeInput) error {
 	if in.Amount <= 0 || in.Amount > MaxAmount {
 		return ErrAmountNotPositive.With("amount", in.Amount)
@@ -501,7 +494,7 @@ func RealizeForecast(ctx context.Context, conn TxBeginner, in RealizeInput) erro
 		return ErrInvalidDate.With("date", in.Date)
 	}
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
-		if _, _, err := scheduleForecast(ctx, tx, in.TransactionID); err != nil {
+		if _, err := forecastOrigin(ctx, tx, in.TransactionID); err != nil {
 			return err
 		}
 		if _, err := setAmounts(ctx, tx, in.TransactionID, in.Amount); err != nil {
@@ -530,11 +523,11 @@ func UpdateOccurrence(ctx context.Context, conn TxBeginner, in UpdateOccurrenceI
 		return ErrInvalidDate.With("date", in.Date)
 	}
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
-		scheduleID, _, err := scheduleForecast(ctx, tx, in.TransactionID)
+		o, err := forecastOrigin(ctx, tx, in.TransactionID)
 		if err != nil {
 			return err
 		}
-		s, err := loadSchedule(ctx, tx, scheduleID)
+		kind, err := forecastKind(ctx, tx, o, in.TransactionID)
 		if err != nil {
 			return err
 		}
@@ -549,11 +542,11 @@ func UpdateOccurrence(ctx context.Context, conn TxBeginner, in UpdateOccurrenceI
 			}
 		}
 		if in.TagIDs != nil {
-			rows, err := entryTagIDs(ctx, tx, EntryKind(s.Kind), *in.TagIDs)
+			rows, err := entryTagIDs(ctx, tx, kind, *in.TagIDs)
 			if err != nil {
 				return err
 			}
-			if i := taggedIndex(s.Kind); i >= 0 {
+			if i := taggedIndex(string(kind)); i >= 0 {
 				splits, err := db.ListTransactionSplits(ctx, tx, in.TransactionID)
 				if err != nil {
 					return err
@@ -569,17 +562,17 @@ func UpdateOccurrence(ctx context.Context, conn TxBeginner, in UpdateOccurrenceI
 // brings it back.
 func SkipOccurrence(ctx context.Context, conn TxBeginner, transactionID int64) error {
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
-		scheduleID, nominal, err := scheduleForecast(ctx, tx, transactionID)
+		o, err := forecastOrigin(ctx, tx, transactionID)
 		if err != nil {
 			return err
 		}
 		if _, err := db.DeleteTransaction(ctx, tx, transactionID); err != nil {
 			return err
 		}
-		if nominal == "" {
-			return nil
+		if o.ScheduleID == 0 || o.Nominal == "" {
+			return nil // a one-off has no rule that could bring it back
 		}
-		return db.InsertScheduleSkip(ctx, tx, scheduleID, nominal)
+		return db.InsertScheduleSkip(ctx, tx, o.ScheduleID, o.Nominal)
 	})
 }
 
@@ -587,7 +580,7 @@ func SkipOccurrence(ctx context.Context, conn TxBeginner, transactionID int64) e
 // generates it again.
 func DeleteOccurrence(ctx context.Context, conn TxBeginner, transactionID int64) error {
 	return inTx(ctx, conn, func(tx *sql.Tx) error {
-		if _, _, err := scheduleForecast(ctx, tx, transactionID); err != nil {
+		if _, err := forecastOrigin(ctx, tx, transactionID); err != nil {
 			return err
 		}
 		_, err := db.DeleteTransaction(ctx, tx, transactionID)
@@ -672,13 +665,23 @@ func GetScheduleSummary(ctx context.Context, q db.Querier, id int64, today strin
 }
 
 // DueForecasts lists the forecast occurrences of schedules dated up to `today + days`, overdue
-// ones first.
+// ones first. One-off forecasts are left out: they are not recurring bills.
 func DueForecasts(ctx context.Context, q db.Querier, today string, days int) ([]db.ScheduleForecast, error) {
 	t, err := isoToday(today)
 	if err != nil {
 		return nil, err
 	}
-	return db.ListScheduleForecasts(ctx, q, t.AddDate(0, 0, days).Format("2006-01-02"))
+	all, err := db.ListScheduleForecasts(ctx, q, t.AddDate(0, 0, days).Format("2006-01-02"))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]db.ScheduleForecast, 0, len(all))
+	for _, f := range all {
+		if f.ScheduleID != 0 {
+			out = append(out, f)
+		}
+	}
+	return out, nil
 }
 
 // OccurrencePreview is a date a rule would produce.

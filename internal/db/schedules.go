@@ -209,6 +209,31 @@ func nominalOrNil(n string) any {
 	return n
 }
 
+// ForecastOrigin is where a transaction comes from: its schedule and nominal date, its installment
+// plan (zero values for none), and whether it is a forecast.
+type ForecastOrigin struct {
+	ScheduleID int64
+	Nominal    string
+	PlanID     int64
+	Forecast   bool
+}
+
+// TransactionOrigin returns the ForecastOrigin of a transaction (sql.ErrNoRows when it does not exist).
+func TransactionOrigin(ctx context.Context, q Querier, transactionID int64) (ForecastOrigin, error) {
+	var (
+		o           ForecastOrigin
+		sched, plan sql.NullInt64
+		n           sql.NullString
+	)
+	err := q.QueryRowContext(ctx, `SELECT schedule_id, schedule_nominal, installment_plan_id, status = 'forecast'
+		FROM transactions WHERE id = ?`, transactionID).Scan(&sched, &n, &plan, &o.Forecast)
+	if err != nil {
+		return ForecastOrigin{}, fmt.Errorf("transaction origin: %w", err)
+	}
+	o.ScheduleID, o.Nominal, o.PlanID = sched.Int64, n.String, plan.Int64
+	return o, nil
+}
+
 // TransactionSchedule returns the schedule and nominal date of a transaction (zero values for none).
 func TransactionSchedule(ctx context.Context, q Querier, transactionID int64) (scheduleID int64, nominal string, forecast bool, err error) {
 	var id sql.NullInt64
@@ -240,19 +265,26 @@ type ScheduleForecast struct {
 	Kind      string
 }
 
-// ListScheduleForecasts returns the forecast transactions of schedules dated up to `until`
-// (inclusive), oldest first, overdue ones included.
+// ListScheduleForecasts returns the forecast transactions of schedules, and the one-off forecasts
+// (no schedule, no installment plan), dated up to `until` (inclusive), oldest first, overdue ones
+// included. A one-off's ScheduleID is 0 and its Kind comes from its accounts.
 func ListScheduleForecasts(ctx context.Context, q Querier, until string) ([]ScheduleForecast, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.schedule_id, COALESCE(t.schedule_nominal, ''), t.date, t.description, COALESCE(p.name, ''),
+		SELECT t.id, COALESCE(t.schedule_id, 0), COALESCE(t.schedule_nominal, ''), t.date, t.description, COALESCE(p.name, ''),
 		       COALESCE((SELECT MAX(ABS(s.amount)) FROM splits s WHERE s.transaction_id = t.id), 0),
 		       EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id AND s.amount IS NULL),
 		       EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id AND s.amount_estimated = 1),
-		       sc.kind
+		       COALESCE(sc.kind, CASE
+		           WHEN EXISTS (SELECT 1 FROM splits s JOIN accounts a ON a.id = s.account_id
+		                        WHERE s.transaction_id = t.id AND a.type = 'expense') THEN 'expense'
+		           WHEN EXISTS (SELECT 1 FROM splits s JOIN accounts a ON a.id = s.account_id
+		                        WHERE s.transaction_id = t.id AND a.type = 'income') THEN 'income'
+		           ELSE 'transfer' END)
 		FROM transactions t
-		JOIN scheduled_transactions sc ON sc.id = t.schedule_id
+		LEFT JOIN scheduled_transactions sc ON sc.id = t.schedule_id
 		LEFT JOIN payees p ON p.id = t.payee_id
 		WHERE t.status = 'forecast' AND t.date <= ?
+		  AND (t.schedule_id IS NOT NULL OR t.installment_plan_id IS NULL)
 		ORDER BY t.date, t.id`, until)
 	if err != nil {
 		return nil, fmt.Errorf("list schedule forecasts: %w", err)

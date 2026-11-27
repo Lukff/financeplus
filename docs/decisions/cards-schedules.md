@@ -89,6 +89,24 @@
   amount counts as the average of the last 3 realized occurrences in lists
   (`ScheduleEstimate`).
 
+### One-off forecasts as built *(M7-S1)*
+
+- A **one-off forecast** is a forecast transaction with neither `schedule_id` nor
+  `installment_plan_id`: something planned to happen once. No schema change. It is written from the
+  entry form (`EntryInput.Forecast`, `AmountState` fixed, estimated or unknown; unknown leaves both
+  splits NULL), for an expense, an income or a transfer, always with two splits; its kind is read
+  from its accounts (an Expenses split, an Income split, or two real accounts).
+- **Actions** are the occurrence ones (`forecastOrigin` accepts a schedule's occurrence or a one-off
+  and refuses installments): realize, update one (amount, date, tags), and skip or delete one, which
+  for a one-off are the same plain delete (there is no rule to bring it back).
+- **Edit** through `UpdateTransaction` keeps it a forecast (the amount kind can change); with
+  `Forecast` off the edit posts it. A posted entry never becomes a forecast (`invalid_status`), and a
+  schedule's occurrence is refused there (`transaction_not_simple`).
+- **Lists:** `ListScheduleForecasts` (Home upcoming) and the import candidates include them; the
+  Contas fixas due list (`DueForecasts`) leaves them out, with the same date window and tolerance; cash flow and statement
+  previews already read any forecast. Promotion and its undo restore one as it was. An unknown one
+  counts as zero (it shows as pending without an amount).
+
 ### Forecast entries *(Proposed)*
 
 Scheduled and installment occurrences are stored as transactions with `status = 'forecast'`.

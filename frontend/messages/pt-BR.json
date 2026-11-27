@@ -323,6 +323,7 @@
   "shortcut_new_transfer": "Novo lançamento: Transferi",
   "error_unknown_entry_kind": "Escolha o que aconteceu: gastei, recebi ou transferi.",
   "error_amount_not_positive": "Informe um valor maior que zero.",
+  "error_forecast_amount_state": "Escolha se o valor previsto é fixo, uma estimativa ou ainda desconhecido.",
   "error_entry_account_type": "Essas contas não combinam com esse tipo de lançamento.",
   "error_entry_same_account": "Escolha duas contas diferentes.",
   "error_account_closed": "Essa conta está encerrada.",

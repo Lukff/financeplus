@@ -15,7 +15,7 @@ import (
 // ErrForecastNotAMatch: the forecast the review chose for a line is not one the plan proposed for it.
 var ErrForecastNotAMatch = errs.New("import_forecast_not_a_match")
 
-// Matching defaults: a schedule's forecast matches a line within this many days of its date, and
+// Matching defaults: a schedule's or a one-off forecast matches a line within this many days of its date, and
 // an estimated amount within this percentage; an installment forecast matches by its marker
 // whatever the date, because an anticipated installment arrives months before its forecast date.
 const (

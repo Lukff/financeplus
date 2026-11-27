@@ -377,3 +377,33 @@ func TestForecastsBeforeThePeriodThatNothingMatchesAreListedOverdue(t *testing.T
 		}
 	}
 }
+
+func TestAOneOffForecastIsMatchedPromotedAndPutBackByUndo(t *testing.T) {
+	l := newLedger(t)
+	fc, err := bookkeeping.PostEntry(l.ctx, l.conn, bookkeeping.EntryInput{Kind: bookkeeping.EntryExpense, Amount: 250000,
+		FromID: l.checking, Date: "2026-04-05", Description: "Buffet", Forecast: true, AmountState: bookkeeping.AmountEstimated})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := l.plan(l.checking, oneLine("2026-04-07", -260000, "BUFFET EXEMPLO"))
+	if p.Lines[0].Forecast == nil || p.Lines[0].Forecast.Best.TransactionID != fc || p.Lines[0].Forecast.Best.ScheduleID != 0 {
+		t.Fatalf("%+v", p.Lines[0].Forecast)
+	}
+	res, err := l.commitWith(p, importers.WithForecasts(map[int]int64{0: fc}))
+	if err != nil || l.status(fc) != "posted" || l.balance(l.checking) != -260000 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if _, err := bookkeeping.UndoImport(l.ctx, l.conn, res.BatchID, false); err != nil {
+		t.Fatal(err)
+	}
+	var date, desc string
+	if err := l.conn.QueryRow(`SELECT date, description FROM transactions WHERE id = ?`, fc).Scan(&date, &desc); err != nil {
+		t.Fatal(err)
+	}
+	if l.status(fc) != "forecast" || date != "2026-04-05" || desc != "Buffet" || l.balance(l.checking) != 0 {
+		t.Fatalf("%s %s %q", l.status(fc), date, desc)
+	}
+	if n := l.count(`SELECT COUNT(*) FROM splits WHERE transaction_id = ? AND amount_estimated = 1 AND ABS(amount) = 250000`, fc); n != 2 {
+		t.Fatalf("the estimate should be back: %d", n)
+	}
+}
