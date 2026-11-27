@@ -34,11 +34,14 @@ func TestLedgerLifecycleThroughTheService(t *testing.T) {
 		t.Fatal("nothing should be open at first")
 	}
 
-	ana, err := svc.Create("Ana")
+	ana, err := svc.Create("Ana", "")
 	if err != nil || ana.Name != "Ana" || ana.LastOpened != "" {
 		t.Fatalf("Create = %+v, %v", ana, err)
 	}
-	bruna, _ := svc.Create("Bruna")
+	bruna, _ := svc.Create("Bruna", "USD")
+	if bruna.Currency != "USD" {
+		t.Fatalf("bruna.Currency = %q, want USD", bruna.Currency)
+	}
 
 	opened, err := svc.Open(ana.ID, "")
 	if err != nil || opened.LastOpened == "" {
@@ -80,8 +83,8 @@ func TestLedgerLifecycleThroughTheService(t *testing.T) {
 
 func TestLedgerErrorsReachTheFrontendAsCodes(t *testing.T) {
 	svc := newLedgerService(t)
-	svc.Create("Ana")
-	_, err := svc.Create("ana")
+	svc.Create("Ana", "")
+	_, err := svc.Create("ana", "")
 	if got := ToPayload(err); got.Code != "ledger_name_taken" {
 		t.Errorf("payload = %+v", got)
 	}
@@ -112,8 +115,8 @@ func TestInspectLedgerFile(t *testing.T) {
 func TestLedgerPasswordThroughTheService(t *testing.T) {
 	svc := newLedgerService(t)
 	svc.session.Manager().SetFailureDelay(0)
-	ana, _ := svc.Create("Ana")
-	bruna, _ := svc.Create("Bruna")
+	ana, _ := svc.Create("Ana", "")
+	bruna, _ := svc.Create("Bruna", "")
 
 	locked, err := svc.SetPassword(ana.ID, "ana-secret")
 	if err != nil || !locked.Locked {

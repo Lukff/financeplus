@@ -117,10 +117,10 @@ func TestPostTransactionWritesBalancedTransaction(t *testing.T) {
 	if sum != 0 || n != 2 {
 		t.Errorf("splits sum=%d count=%d", sum, n)
 	}
-	var currency string
-	f.conn.QueryRow(`SELECT currency FROM splits WHERE transaction_id = ? LIMIT 1`, id).Scan(&currency)
-	if currency != "BRL" {
-		t.Errorf("currency = %q", currency)
+	var qty int64
+	f.conn.QueryRow(`SELECT quantity FROM splits WHERE transaction_id = ? LIMIT 1`, id).Scan(&qty)
+	if qty == 0 {
+		t.Errorf("quantity = %d, want non-zero", qty)
 	}
 	if got := f.counter(t); got != 1 {
 		t.Errorf("change_counter = %d, want 1", got)
@@ -308,35 +308,35 @@ func TestIntegrityDetectsCorruption(t *testing.T) {
 	}{
 		{"unbalanced posted transaction", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 100), (1, ?, -90)`, f.expenses, f.bank)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 100, 100), (1, ?, -90, -90)`, f.expenses, f.bank)
 		}, IssueUnbalanced},
 		{"transaction with one split", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 0)`, f.bank)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 0, 0)`, f.bank)
 		}, IssueTooFewSplits},
 		{"transaction without splits", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
 		}, IssueTooFewSplits},
 		{"split on a placeholder", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 100), (1, ?, -100)`, f.assetRoot, f.expenses)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 100, 100), (1, ?, -100, -100)`, f.assetRoot, f.expenses)
 		}, IssueSplitOnPlaceholder},
 		{"account turned placeholder after it got splits", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 100), (1, ?, -100)`, f.bank, f.expenses)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 100, 100), (1, ?, -100, -100)`, f.bank, f.expenses)
 			c.Exec(`UPDATE accounts SET placeholder = 1 WHERE id = ?`, f.bank)
 		}, IssueSplitOnPlaceholder},
 		{"posted split without amount (trigger dropped)", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`DROP TRIGGER splits_posted_amount_insert`)
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, NULL), (1, ?, -100)`, f.expenses, f.bank)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, NULL, 100), (1, ?, -100, -100)`, f.expenses, f.bank)
 		}, IssuePostedWithoutAmount},
 		{"split without transaction", func(t *testing.T, f *fixture, c *sql.DB) {
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (77, ?, 0)`, f.bank)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (77, ?, 0, 0)`, f.bank)
 		}, IssueOrphanSplit},
 		{"split without account", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, 888, 0), (1, ?, 0)`, f.bank)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, 888, 0, 0), (1, ?, 0, 0)`, f.bank)
 		}, IssueOrphanSplit},
 		{"split tag without split", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO tags (name) VALUES ('food')`)
@@ -352,16 +352,16 @@ func TestIntegrityDetectsCorruption(t *testing.T) {
 			c.Exec(`INSERT INTO tags (name) VALUES ('food')`)
 			c.Exec(`INSERT INTO tags (parent_id, name) VALUES (1, 'market')`)
 			c.Exec(`INSERT INTO transactions (date) VALUES ('2026-10-20')`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 5), (1, ?, -5)`, f.expenses, f.bank)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 5, 5), (1, ?, -5, -5)`, f.expenses, f.bank)
 			c.Exec(`INSERT INTO split_tags (split_id, tag_id) VALUES (1, 1), (1, 2)`)
 		}, IssueSplitTagsSameTree},
 		{"transaction with missing payee", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date, payee_id) VALUES ('2026-10-20', 31)`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 0), (1, ?, 0)`, f.bank, f.expenses)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 0, 0), (1, ?, 0, 0)`, f.bank, f.expenses)
 		}, IssueOrphanPayee},
 		{"transaction with missing import batch", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO transactions (date, import_batch_id) VALUES ('2026-10-20', 12)`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 0), (1, ?, 0)`, f.bank, f.expenses)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 0, 0), (1, ?, 0, 0)`, f.bank, f.expenses)
 		}, IssueOrphanImportBatch},
 		{"import line with missing transaction", func(t *testing.T, f *fixture, c *sql.DB) {
 			c.Exec(`INSERT INTO import_batches (source, file_sha256, account_id) VALUES ('ofx', ?, ?)`, strings.Repeat("a", 64), f.bank)
@@ -376,7 +376,7 @@ func TestIntegrityDetectsCorruption(t *testing.T) {
 			c.Exec(`INSERT INTO import_batches (source, file_sha256, account_id, undone_at)
 				VALUES ('ofx', ?, ?, '2026-10-22T10:00:00Z')`, strings.Repeat("a", 64), f.bank)
 			c.Exec(`INSERT INTO transactions (date, import_batch_id) VALUES ('2026-10-20', 1)`)
-			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, 0), (1, ?, 0)`, f.bank, f.expenses)
+			c.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (1, ?, 0, 0), (1, ?, 0, 0)`, f.bank, f.expenses)
 		}, IssueUndoneImportTransaction},
 	}
 

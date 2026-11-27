@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"financeplus/internal/cards"
+	"financeplus/internal/currency"
 	"financeplus/internal/dates"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
@@ -66,6 +67,24 @@ type kindInfo struct {
 	groupKey string // container under the root, created on demand; empty: directly under the root
 }
 
+// AllowedForeignKind reports whether an account of kind k may hold a currency other than the
+// ledger's main currency.
+func AllowedForeignKind(k Kind) bool {
+	switch k {
+	case KindChecking, KindSavings, KindCash, KindInvestment, KindReceivable, KindLoan:
+		return true
+	}
+	return false
+}
+
+func allowedForeignSubtype(typ, subtype string) bool {
+	switch subtype {
+	case "bank", "savings", "cash", "investment", "receivable", "loan":
+		return typ == TypeAsset || typ == TypeLiability
+	}
+	return false
+}
+
 var kinds = map[Kind]kindInfo{
 	KindChecking:     {TypeAsset, "bank", "bank"},
 	KindSavings:      {TypeAsset, "savings", "bank"},
@@ -120,15 +139,20 @@ type NewAccount struct {
 	// GroupName names the group created on demand. Required only when it is created.
 	GroupName string
 
+	// Currency is the ISO 4217 code for this account. Empty defaults to the ledger's main currency.
+	Currency string
+
 	// ClosingDay and DueDay set the cycle of a credit card (both, or neither). Other kinds refuse
 	// them with card_not_a_card.
 	ClosingDay, DueDay int
 
-	// OpeningBalance is the balance on OpeningDate in natural terms: what you have in an asset,
-	// what you owe in a liability. Nil or zero records nothing. It is recorded against the Equity
-	// account for opening balances, created on demand.
+	// OpeningBalance is the balance on OpeningDate in natural terms (in the account's currency):
+	// what you have in an asset, what you owe in a liability. Nil or zero records nothing.
 	OpeningBalance *int64
-	OpeningDate    string // YYYY-MM-DD
+	// OpeningMainAmount is the natural equivalent in the ledger's main currency when OpeningBalance
+	// is non-zero on a foreign-currency account (nil defaults to OpeningBalance on main-currency accounts).
+	OpeningMainAmount *int64
+	OpeningDate       string // YYYY-MM-DD
 	// OpeningDescription and OpeningAccountName are shown to the user in the register, so the
 	// caller supplies them in the user's language.
 	OpeningDescription string
@@ -138,41 +162,18 @@ type NewAccount struct {
 // CreateAccount creates an account (and, when needed, its group and the opening balances
 // account) and records the opening balance, all in one database transaction.
 func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, error) {
-	name, err := cleanAccountName(in.Name)
+	name, info, opening, err := validateNewAccount(in)
 	if err != nil {
 		return 0, err
-	}
-	info, ok := kinds[in.Kind]
-	if !ok {
-		return 0, ErrUnknownKind.With("kind", string(in.Kind))
-	}
-	if in.ClosingDay != 0 || in.DueDay != 0 {
-		if in.Kind != KindCreditCard {
-			return 0, cards.ErrNotACard
-		}
-		if err := (cards.Settings{ClosingDay: in.ClosingDay, DueDay: in.DueDay}).Validate(); err != nil {
-			return 0, err
-		}
-	}
-	opening := int64(0)
-	if in.OpeningBalance != nil {
-		opening = *in.OpeningBalance
-	}
-	if opening != 0 {
-		if info.typ != TypeAsset && info.typ != TypeLiability {
-			return 0, ErrOpeningNotAllowed.With("type", info.typ)
-		}
-		if !dates.Valid(in.OpeningDate) {
-			return 0, ErrInvalidDate.With("date", in.OpeningDate)
-		}
-		if opening > MaxAmount || opening < -MaxAmount {
-			return 0, ErrAmountOutOfRange
-		}
 	}
 
 	var id int64
 	err = inTx(ctx, conn, func(tx *sql.Tx) error {
-		parentID, err := resolveParent(ctx, tx, in, info)
+		mainCur, cur, mainNat, err := resolveNewAccountCurrency(ctx, tx, in, opening)
+		if err != nil {
+			return err
+		}
+		parentID, err := resolveParent(ctx, tx, in, info, mainCur)
 		if err != nil {
 			return err
 		}
@@ -184,7 +185,7 @@ func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, 
 			return ErrAccountNameTaken.With("name", name)
 		}
 		if id, err = db.InsertAccount(ctx, tx, db.NewAccountRow{
-			ParentID: &parentID, Name: name, Type: info.typ, Subtype: info.subtype,
+			ParentID: &parentID, Name: name, Type: info.typ, Subtype: info.subtype, Currency: cur,
 			ClosingDay: in.ClosingDay, DueDay: in.DueDay,
 		}); err != nil {
 			return err
@@ -194,7 +195,7 @@ func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, 
 		}
 		_, err = postOpeningBalance(ctx, tx, openingText{
 			Date: in.OpeningDate, Description: in.OpeningDescription, AccountName: in.OpeningAccountName,
-		}, info.typ, id, opening)
+		}, info.typ, id, opening, mainNat, mainCur)
 		return err
 	})
 	if err != nil {
@@ -203,9 +204,89 @@ func CreateAccount(ctx context.Context, conn TxBeginner, in NewAccount) (int64, 
 	return id, nil
 }
 
+func validateNewAccount(in NewAccount) (string, kindInfo, int64, error) {
+	name, err := cleanAccountName(in.Name)
+	if err != nil {
+		return "", kindInfo{}, 0, err
+	}
+	info, ok := kinds[in.Kind]
+	if !ok {
+		return "", kindInfo{}, 0, ErrUnknownKind.With("kind", string(in.Kind))
+	}
+	if in.ClosingDay != 0 || in.DueDay != 0 {
+		if in.Kind != KindCreditCard {
+			return "", kindInfo{}, 0, cards.ErrNotACard
+		}
+		if err := (cards.Settings{ClosingDay: in.ClosingDay, DueDay: in.DueDay}).Validate(); err != nil {
+			return "", kindInfo{}, 0, err
+		}
+	}
+	opening := int64(0)
+	if in.OpeningBalance != nil {
+		opening = *in.OpeningBalance
+	}
+	if opening != 0 {
+		if info.typ != TypeAsset && info.typ != TypeLiability {
+			return "", kindInfo{}, 0, ErrOpeningNotAllowed.With("type", info.typ)
+		}
+		if !dates.Valid(in.OpeningDate) {
+			return "", kindInfo{}, 0, ErrInvalidDate.With("date", in.OpeningDate)
+		}
+		if opening > MaxAmount || opening < -MaxAmount {
+			return "", kindInfo{}, 0, ErrAmountOutOfRange
+		}
+	}
+	return name, info, opening, nil
+}
+
+func resolveNewAccountCurrency(ctx context.Context, q db.Querier, in NewAccount, opening int64) (mainCur, cur string, mainNat int64, err error) {
+	mainCur, err = db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return "", "", 0, err
+	}
+	cur = in.Currency
+	if cur == "" {
+		cur = mainCur
+	}
+	if !currency.Known(cur) {
+		return "", "", 0, currency.ErrUnknownCurrency.With("currency", cur)
+	}
+	if cur != mainCur && !AllowedForeignKind(in.Kind) {
+		return "", "", 0, ErrCurrencyNotAllowed.With("kind", string(in.Kind), "currency", cur)
+	}
+	mainNat, err = resolveOpeningMainAmount(cur, mainCur, opening, in.OpeningMainAmount)
+	if err != nil {
+		return "", "", 0, err
+	}
+	return mainCur, cur, mainNat, nil
+}
+
+func resolveOpeningMainAmount(accCur, mainCur string, opening int64, mainPtr *int64) (int64, error) {
+	if opening == 0 {
+		return 0, nil
+	}
+	if accCur == mainCur {
+		if mainPtr != nil && *mainPtr != opening {
+			return 0, ErrInvalidQuantity.With("amount", *mainPtr)
+		}
+		return opening, nil
+	}
+	if mainPtr == nil {
+		return 0, ErrMissingMainAmount
+	}
+	m := *mainPtr
+	if m == 0 || m > MaxAmount || m < -MaxAmount {
+		return 0, ErrAmountOutOfRange.With("amount", m)
+	}
+	if (m > 0) != (opening > 0) {
+		return 0, ErrInvalidQuantity.With("amount", m)
+	}
+	return m, nil
+}
+
 // resolveParent returns the parent for a new account: the one given, or the suggested one
 // (creating its group when missing).
-func resolveParent(ctx context.Context, tx *sql.Tx, in NewAccount, info kindInfo) (int64, error) {
+func resolveParent(ctx context.Context, tx *sql.Tx, in NewAccount, info kindInfo, mainCur string) (int64, error) {
 	if in.ParentID != nil {
 		parent, err := db.GetAccount(ctx, tx, *in.ParentID)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -245,7 +326,7 @@ func resolveParent(ctx context.Context, tx *sql.Tx, in NewAccount, info kindInfo
 		return 0, ErrAccountNameTaken.With("name", groupName)
 	}
 	return db.InsertAccount(ctx, tx, db.NewAccountRow{
-		ParentID: &root, Name: groupName, Type: info.typ, Subtype: info.groupKey, Placeholder: true,
+		ParentID: &root, Name: groupName, Type: info.typ, Subtype: info.groupKey, Currency: mainCur, Placeholder: true,
 	})
 }
 
@@ -269,7 +350,7 @@ func openingDebit(typ string, natural int64) int64 {
 
 // postOpeningBalance records the opening balance of an account against the opening balances
 // account (created on demand) and returns the new transaction id.
-func postOpeningBalance(ctx context.Context, tx *sql.Tx, in openingText, typ string, accountID, natural int64) (int64, error) {
+func postOpeningBalance(ctx context.Context, tx *sql.Tx, in openingText, typ string, accountID, naturalQty, naturalMain int64, mainCur string) (int64, error) {
 	equity, found, err := db.FindOpeningAccount(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -291,19 +372,20 @@ func postOpeningBalance(ctx context.Context, tx *sql.Tx, in openingText, typ str
 			return 0, ErrAccountNameTaken.With("name", name)
 		}
 		if equity, err = db.InsertAccount(ctx, tx, db.NewAccountRow{
-			ParentID: &root, Name: name, Type: TypeEquity, Subtype: db.OpeningBalancesSubtype,
+			ParentID: &root, Name: name, Type: TypeEquity, Subtype: db.OpeningBalancesSubtype, Currency: mainCur,
 		}); err != nil {
 			return 0, err
 		}
 	}
-	debit := openingDebit(typ, natural)
+	debitQty := openingDebit(typ, naturalQty)
+	debitMain := openingDebit(typ, naturalMain)
 	txIn := TransactionInput{
 		Date:        in.Date,
 		Description: in.Description,
 		Status:      StatusPosted,
 		Splits: []SplitInput{
-			{AccountID: accountID, Amount: Amt(debit)},
-			{AccountID: equity, Amount: Amt(-debit)},
+			{AccountID: accountID, Amount: Amt(debitMain), Quantity: Amt(debitQty)},
+			{AccountID: equity, Amount: Amt(-debitMain)},
 		},
 	}
 	if err := validate(txIn); err != nil {
@@ -423,6 +505,40 @@ func SetAccountPlaceholder(ctx context.Context, conn TxBeginner, id int64, place
 	})
 }
 
+// SetAccountCurrency changes an account's currency while it has no splits.
+func SetAccountCurrency(ctx context.Context, conn TxBeginner, id int64, cur string) error {
+	if !currency.Known(cur) {
+		return currency.ErrUnknownCurrency.With("currency", cur)
+	}
+	return inTx(ctx, conn, func(tx *sql.Tx) error {
+		acc, err := editable(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if acc.Placeholder {
+			return ErrPlaceholderAccount.With("account_id", id)
+		}
+		mainCur, err := db.LedgerCurrency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if cur != mainCur && !allowedForeignSubtype(acc.Type, acc.Subtype) {
+			return ErrCurrencyNotAllowed.With("kind", acc.Subtype, "currency", cur)
+		}
+		if acc.Currency == cur {
+			return nil
+		}
+		splits, err := db.CountAccountSplits(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if splits > 0 {
+			return ErrCurrencyImmutable.With("account_id", id)
+		}
+		return db.SetAccountCurrency(ctx, tx, id, cur)
+	})
+}
+
 // SetAccountClosed closes an account or reopens it. Closing is refused while the account (with
 // everything below it) has a non-zero balance, or while it has children that are still open.
 func SetAccountClosed(ctx context.Context, conn TxBeginner, id int64, closed bool) error {
@@ -438,11 +554,11 @@ func SetAccountClosed(ctx context.Context, conn TxBeginner, id int64, closed boo
 			if open > 0 {
 				return ErrOpenChildren.With("account_id", id, "count", open)
 			}
-			balance, err := db.SubtreeBalance(ctx, tx, id)
+			nonZero, err := db.SubtreeHasNonZeroBalance(ctx, tx, id)
 			if err != nil {
 				return err
 			}
-			if balance != 0 {
+			if nonZero {
 				return ErrBalanceNotZero.With("account_id", id)
 			}
 		}
@@ -524,6 +640,7 @@ type AccountNode struct {
 	Name        string
 	Type        string
 	Subtype     string
+	Currency    string
 	Placeholder bool
 	Hidden      bool
 	Closed      bool
@@ -532,7 +649,7 @@ type AccountNode struct {
 	// ClosingDay and DueDay are the card cycle days; 0 when not set.
 	ClosingDay int
 	DueDay     int
-	// Balance is the account's own balance; Total adds everything below it.
+	// Balance is the account's own balance in its currency; Total adds same-currency descendants.
 	Balance int64
 	Total   int64
 }
@@ -560,17 +677,21 @@ func ListAccounts(ctx context.Context, q db.Querier) ([]AccountNode, error) {
 	}
 
 	var out []AccountNode
-	var walk func(r db.AccountRow, depth int) int64 // returns the raw subtree sum
+	var walk func(r db.AccountRow, depth int) int64 // returns the raw subtree sum in r.Currency
 	walk = func(r db.AccountRow, depth int) int64 {
 		at := len(out)
 		out = append(out, AccountNode{
 			ID: r.ID, ParentID: r.ParentID, Name: r.Name, Type: r.Type, Subtype: r.Subtype,
-			Placeholder: r.Placeholder, Hidden: r.Hidden, Closed: r.Closed, Root: r.ParentID == nil,
-			Depth: depth, Balance: natural(r.Type, r.Balance), ClosingDay: r.ClosingDay, DueDay: r.DueDay,
+			Currency: r.Currency, Placeholder: r.Placeholder, Hidden: r.Hidden, Closed: r.Closed,
+			Root: r.ParentID == nil, Depth: depth, Balance: natural(r.Type, r.Balance),
+			ClosingDay: r.ClosingDay, DueDay: r.DueDay,
 		})
 		total := r.Balance
 		for _, c := range children[r.ID] {
-			total += walk(c, depth+1)
+			childTotal := walk(c, depth+1)
+			if c.Currency == r.Currency {
+				total += childTotal
+			}
 		}
 		out[at].Total = natural(r.Type, total)
 		return total

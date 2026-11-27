@@ -13,6 +13,7 @@ import { createSyncBackend, hasSynced } from "./sync";
 interface LedgerSummary {
   id: string;
   name: string;
+  currency: string;
   lastOpened: string;
   locked: boolean;
   hasPassword: boolean;
@@ -27,14 +28,14 @@ const MAX_NAME = 80;
 const unlocked = { locked: false, hasPassword: false, passwordLost: false };
 
 let ledgers: LedgerSummary[] = [
-  { id: "mock-1", name: "Pessoal", lastOpened: "2026-10-20T21:10:00Z", ...unlocked },
-  { id: "mock-2", name: "Família", lastOpened: "2026-10-12T09:30:00Z", ...unlocked },
+  { id: "mock-1", name: "Pessoal", currency: "BRL", lastOpened: "2026-10-20T21:10:00Z", ...unlocked },
+  { id: "mock-2", name: "Família", currency: "BRL", lastOpened: "2026-10-12T09:30:00Z", ...unlocked },
 ];
 // Extra ledgers a test can ask for before the page loads (globalThis.__mockExtraLedgers = names).
 for (const [i, name] of (
   ((globalThis as { __mockExtraLedgers?: string[] }).__mockExtraLedgers ?? []) as string[]
 ).entries()) {
-  ledgers.push({ id: `mock-x${i}`, name, lastOpened: "2026-09-01T10:00:00Z", ...unlocked });
+  ledgers.push({ id: `mock-x${i}`, name, currency: "BRL", lastOpened: "2026-09-01T10:00:00Z", ...unlocked });
 }
 let current: LedgerSummary | null = null;
 let nextId = 3;
@@ -83,10 +84,10 @@ const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
 
 export const LedgerService = {
   List: () => ok([...ledgers].sort((a, b) => b.lastOpened.localeCompare(a.lastOpened) || a.name.localeCompare(b.name))),
-  Create: (name: string) => {
+  Create: (name: string, currency = "") => {
     const clean = cleanName(name);
     if (taken(clean)) fail("ledger_name_taken", { name: clean });
-    const created = { id: `mock-${nextId++}`, name: clean, lastOpened: "", ...unlocked };
+    const created = { id: `mock-${nextId++}`, name: clean, currency: currency || "BRL", lastOpened: "", ...unlocked };
     ledgers.push(created);
     return ok(created);
   },
@@ -168,7 +169,7 @@ export const LedgerService = {
   InspectLedgerFile: (path: string) => {
     if (path.endsWith("newer.db")) fail("schema_too_new", { found: 3, supported: 1 });
     if (!path.endsWith(".db")) fail("not_a_ledger", { path });
-    return ok({ ledgerId: "mock-file", name: "Arquivo de exemplo", schemaVersion: 1 });
+    return ok({ ledgerId: "mock-file", name: "Arquivo de exemplo", currency: "BRL", schemaVersion: 1 });
   },
 };
 
@@ -193,7 +194,7 @@ export const { SyncService } = createSyncBackend(
     // A livro added from a folder: same name rule as the real registry (unique ignoring case).
     let final = name;
     for (let n = 2; taken(final); n++) final = `${name} (${n})`;
-    const added = { id: `mock-${nextId++}`, name: final, lastOpened: "", ...unlocked };
+    const added = { id: `mock-${nextId++}`, name: final, currency: "BRL", lastOpened: "", ...unlocked };
     ledgers.push(added);
     return added;
   },

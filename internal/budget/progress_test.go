@@ -364,7 +364,7 @@ func bulkLedger(t *testing.T, f *fixture, n int, tags []int64) {
 	defer tx.Rollback()
 	exp := f.expenses()
 	insTx, _ := tx.PrepareContext(ctx, `INSERT INTO transactions (date, description) VALUES (?, 'x')`)
-	insSplit, _ := tx.PrepareContext(ctx, `INSERT INTO splits (transaction_id, account_id, amount) VALUES (?, ?, ?)`)
+	insSplit, _ := tx.PrepareContext(ctx, `INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, ?, ?)`)
 	insTag, _ := tx.PrepareContext(ctx, `INSERT INTO split_tags (split_id, tag_id) VALUES (?, ?)`)
 	start := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	from := []int64{f.bank, f.card1, f.card2}
@@ -375,11 +375,11 @@ func bulkLedger(t *testing.T, f *fixture, n int, tags []int64) {
 		}
 		id, _ := res.LastInsertId()
 		amt := int64(100 + i%9000)
-		sres, err := insSplit.ExecContext(ctx, id, exp, amt)
+		sres, err := insSplit.ExecContext(ctx, id, exp, amt, amt)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := insSplit.ExecContext(ctx, id, from[i%3], -amt); err != nil {
+		if _, err := insSplit.ExecContext(ctx, id, from[i%3], -amt, -amt); err != nil {
 			t.Fatal(err)
 		}
 		if i%5 != 0 {

@@ -20,6 +20,7 @@ import (
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 
+	"financeplus/internal/currency"
 	"financeplus/internal/errs"
 )
 
@@ -96,8 +97,19 @@ func Create(ctx context.Context, path, name string) (*sql.DB, error) {
 // CreateWithID is Create with a caller-chosen ledger_id, for callers that name the file after
 // the id (internal/ledgers).
 func CreateWithID(ctx context.Context, path, id, name string) (*sql.DB, error) {
+	return CreateWithCurrency(ctx, path, id, name, currency.Default)
+}
+
+// CreateWithCurrency creates a new ledger with a caller-chosen ledger_id and main currency.
+func CreateWithCurrency(ctx context.Context, path, id, name, cur string) (*sql.DB, error) {
 	if strings.TrimSpace(name) == "" {
 		return nil, errors.New("ledger name is empty")
+	}
+	if cur == "" {
+		cur = currency.Default
+	}
+	if !currency.Known(cur) {
+		return nil, currency.ErrUnknownCurrency.With("currency", cur)
 	}
 	if _, err := os.Stat(path); err == nil {
 		return nil, ErrLedgerExists.With("path", path)
@@ -115,6 +127,14 @@ func CreateWithID(ctx context.Context, path, id, name string) (*sql.DB, error) {
 	if err := SetMeta(ctx, conn, MetaDisplayName, name); err != nil {
 		conn.Close()
 		return nil, err
+	}
+	if err := SetMeta(ctx, conn, MetaCurrency, cur); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if _, err := conn.ExecContext(ctx, `UPDATE accounts SET currency = ? WHERE parent_id IS NULL`, cur); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("set root account currencies: %w", err)
 	}
 	return conn, nil
 }
@@ -138,6 +158,7 @@ func Backup(ctx context.Context, conn *sql.DB, dest string) error {
 type LedgerInfo struct {
 	LedgerID      string
 	Name          string
+	Currency      string
 	SchemaVersion int64
 }
 
@@ -170,6 +191,9 @@ func Inspect(ctx context.Context, path string) (LedgerInfo, error) {
 		return LedgerInfo{}, ErrNotALedger.With("path", path).Wrap(err)
 	}
 	if info.Name, err = GetMeta(ctx, conn, MetaDisplayName); err != nil {
+		return LedgerInfo{}, ErrNotALedger.With("path", path).Wrap(err)
+	}
+	if info.Currency, err = LedgerCurrency(ctx, conn); err != nil {
 		return LedgerInfo{}, ErrNotALedger.With("path", path).Wrap(err)
 	}
 	return info, nil

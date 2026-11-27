@@ -96,6 +96,7 @@
       const result = await AccountService.SetOpeningBalance({
         accountId: account.id,
         amount: next,
+        mainAmount: null,
         date,
         openingDescription: m.account_opening_description(),
         openingAccountName: m.account_opening_account_name(),

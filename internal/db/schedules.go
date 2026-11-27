@@ -246,8 +246,9 @@ func TransactionSchedule(ctx context.Context, q Querier, transactionID int64) (s
 	return id.Int64, n.String, forecast, nil
 }
 
-func SetSplitAmount(ctx context.Context, e Execer, splitID int64, amount int64, estimated bool) error {
-	_, err := e.ExecContext(ctx, `UPDATE splits SET amount = ?, amount_estimated = ? WHERE id = ?`, amount, estimated, splitID)
+func SetSplitAmount(ctx context.Context, e Execer, splitID int64, amount, quantity int64, estimated bool) error {
+	_, err := e.ExecContext(ctx, `UPDATE splits SET amount = ?, quantity = ?, amount_estimated = ? WHERE id = ?`,
+		amount, quantity, estimated, splitID)
 	return wrapErr("set split amount", err)
 }
 

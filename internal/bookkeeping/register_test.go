@@ -226,8 +226,8 @@ func TestRegisterPerformance10k(t *testing.T) {
 			t.Fatal(err)
 		}
 		id, _ := res.LastInsertId()
-		if _, err := tx.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (?, ?, ?), (?, ?, ?)`,
-			id, e.expenses, 100, id, e.nubank, -100); err != nil {
+		if _, err := tx.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+			id, e.expenses, 100, 100, id, e.nubank, -100, -100); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -285,6 +285,8 @@
       const input = {
         kind,
         amount: value,
+        fromQuantity: 0,
+        toQuantity: 0,
         fromId,
         toId,
         date,

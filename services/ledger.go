@@ -17,8 +17,9 @@ func NewLedgerService(session *ledgers.Session) *LedgerService {
 }
 
 type LedgerSummary struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Currency string `json:"currency"`
 	// LastOpened is an RFC 3339 UTC timestamp, empty if the ledger was never opened.
 	LastOpened string `json:"lastOpened"`
 	// Locked is true when opening the ledger asks for its password on this machine (an app lock,
@@ -32,7 +33,7 @@ type LedgerSummary struct {
 }
 
 func summary(e ledgers.Entry) LedgerSummary {
-	s := LedgerSummary{ID: e.ID, Name: e.Name, Locked: e.Locked, HasPassword: e.HasPassword, PasswordLost: e.PasswordLost}
+	s := LedgerSummary{ID: e.ID, Name: e.Name, Currency: e.Currency, Locked: e.Locked, HasPassword: e.HasPassword, PasswordLost: e.PasswordLost}
 	if !e.LastOpened.IsZero() {
 		s.LastOpened = e.LastOpened.UTC().Format(time.RFC3339)
 	}
@@ -52,9 +53,9 @@ func (s *LedgerService) List() ([]LedgerSummary, error) {
 	return out, nil
 }
 
-// Create makes a new ledger. It does not open it.
-func (s *LedgerService) Create(name string) (LedgerSummary, error) {
-	e, err := s.session.Manager().Create(context.Background(), name)
+// Create makes a new ledger in the given currency (empty defaults to BRL). It does not open it.
+func (s *LedgerService) Create(name, cur string) (LedgerSummary, error) {
+	e, err := s.session.Manager().CreateWithCurrency(context.Background(), name, cur)
 	if err != nil {
 		return LedgerSummary{}, err
 	}
@@ -102,6 +103,7 @@ func (s *LedgerService) Delete(id, confirmName string) error {
 type LedgerFileInfo struct {
 	LedgerID      string `json:"ledgerId"`
 	Name          string `json:"name"`
+	Currency      string `json:"currency"`
 	SchemaVersion int64  `json:"schemaVersion"`
 }
 
@@ -112,7 +114,7 @@ func (s *LedgerService) InspectLedgerFile(path string) (LedgerFileInfo, error) {
 	if err != nil {
 		return LedgerFileInfo{}, err
 	}
-	return LedgerFileInfo{LedgerID: info.LedgerID, Name: info.Name, SchemaVersion: info.SchemaVersion}, nil
+	return LedgerFileInfo{LedgerID: info.LedgerID, Name: info.Name, Currency: info.Currency, SchemaVersion: info.SchemaVersion}, nil
 }
 
 // SetPassword gives a ledger a password (at least 8 characters), kept only in this machine's

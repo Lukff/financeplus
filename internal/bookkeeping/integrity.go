@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"financeplus/internal/currency"
 	"financeplus/internal/db"
 )
 
@@ -34,6 +35,14 @@ const (
 	IssueBudgetOverlap = "budget_overlap"
 	// A transaction still created by an import batch that was undone.
 	IssueUndoneImportTransaction = "undone_import_transaction"
+	// Currency invariants.
+	IssueMissingLedgerCurrency       = "missing_ledger_currency"
+	IssueUnknownAccountCurrency      = "unknown_account_currency"
+	IssueForeignAccountNotAllowed    = "foreign_account_not_allowed"
+	IssuePostedWithoutQuantity       = "posted_split_without_quantity"
+	IssueMainSplitQuantityMismatch   = "main_split_quantity_mismatch"
+	IssueForeignSplitInvalidQuantity = "foreign_split_invalid_quantity"
+	IssueInvalidPrice                = "invalid_price"
 )
 
 // Issue is one integrity problem: what is wrong and the id of the row to look at.
@@ -112,12 +121,40 @@ var integrityChecks = []struct {
 	{IssueUndoneImportTransaction, `
 		SELECT t.id FROM transactions t JOIN import_batches b ON b.id = t.import_batch_id
 		WHERE b.undone_at IS NOT NULL`},
+	{IssueMissingLedgerCurrency, `
+		SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM meta WHERE key = 'currency' AND TRIM(value) <> '')`},
+	{IssueForeignAccountNotAllowed, `
+		SELECT id FROM accounts
+		WHERE currency <> COALESCE((SELECT value FROM meta WHERE key = 'currency'), 'BRL')
+		  AND (placeholder = 1
+		    OR type NOT IN ('asset', 'liability')
+		    OR COALESCE(subtype, '') NOT IN ('bank', 'savings', 'cash', 'investment', 'receivable', 'loan'))`},
+	{IssuePostedWithoutQuantity, `
+		SELECT s.id FROM splits s JOIN transactions t ON t.id = s.transaction_id
+		WHERE t.status = 'posted' AND s.quantity IS NULL`},
+	{IssueMainSplitQuantityMismatch, `
+		SELECT s.id FROM splits s JOIN accounts a ON a.id = s.account_id
+		WHERE a.currency = COALESCE((SELECT value FROM meta WHERE key = 'currency'), 'BRL')
+		  AND (s.amount IS NULL) <> (s.quantity IS NULL)
+		UNION
+		SELECT s.id FROM splits s JOIN accounts a ON a.id = s.account_id
+		WHERE a.currency = COALESCE((SELECT value FROM meta WHERE key = 'currency'), 'BRL')
+		  AND s.amount IS NOT NULL AND s.quantity <> s.amount`},
+	{IssueForeignSplitInvalidQuantity, `
+		SELECT s.id FROM splits s JOIN accounts a ON a.id = s.account_id
+		WHERE a.currency <> COALESCE((SELECT value FROM meta WHERE key = 'currency'), 'BRL')
+		  AND ((s.amount IS NULL) <> (s.quantity IS NULL)
+		    OR (s.amount IS NOT NULL AND (s.quantity = 0 OR ABS(s.quantity) > 1000000000000000 OR (s.quantity > 0) <> (s.amount > 0))))`},
+	{IssueInvalidPrice, `
+		SELECT id FROM prices
+		WHERE num <= 0 OR den <= 0
+		   OR currency = COALESCE((SELECT value FROM meta WHERE key = 'currency'), 'BRL')`},
 }
 
 // CheckIntegrity looks for rows that break the ledger's invariants: unbalanced transactions,
-// splits on placeholder accounts, posted splits without an amount, splits with two tags of one
-// tree, and orphan rows. An empty
-// result means the ledger is sound. It runs in tests, after imports and before sync push.
+// splits on placeholder accounts, posted splits without an amount or quantity, currency rules,
+// splits with two tags of one tree, and orphan rows. An empty result means the ledger is sound.
+// It runs in tests, after imports and before sync push.
 func CheckIntegrity(ctx context.Context, q db.Querier) ([]Issue, error) {
 	var issues []Issue
 	for _, c := range integrityChecks {
@@ -139,5 +176,59 @@ func CheckIntegrity(ctx context.Context, q db.Querier) ([]Issue, error) {
 			return nil, fmt.Errorf("integrity check %s: %w", c.code, err)
 		}
 	}
+	if err := checkKnownCurrencies(ctx, q, &issues); err != nil {
+		return nil, err
+	}
 	return issues, nil
+}
+
+func checkKnownCurrencies(ctx context.Context, q db.Querier, issues *[]Issue) error {
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return err
+	}
+	if !currency.Known(mainCur) {
+		*issues = append(*issues, Issue{Code: IssueMissingLedgerCurrency, ID: 1})
+	}
+	rows, err := q.QueryContext(ctx, `SELECT id, currency FROM accounts`)
+	if err != nil {
+		return fmt.Errorf("integrity check accounts currency: %w", err)
+	}
+	for rows.Next() {
+		var (
+			id  int64
+			cur string
+		)
+		if err := rows.Scan(&id, &cur); err != nil {
+			rows.Close()
+			return err
+		}
+		if !currency.Known(cur) {
+			*issues = append(*issues, Issue{Code: IssueUnknownAccountCurrency, ID: id})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+
+	pRows, err := q.QueryContext(ctx, `SELECT id, currency FROM prices`)
+	if err != nil {
+		return fmt.Errorf("integrity check prices currency: %w", err)
+	}
+	defer pRows.Close()
+	for pRows.Next() {
+		var (
+			id  int64
+			cur string
+		)
+		if err := pRows.Scan(&id, &cur); err != nil {
+			return err
+		}
+		if !currency.Known(cur) {
+			*issues = append(*issues, Issue{Code: IssueInvalidPrice, ID: id})
+		}
+	}
+	return pRows.Err()
 }

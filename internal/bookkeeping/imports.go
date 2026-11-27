@@ -229,7 +229,7 @@ func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.
 	if link.PreviousTagIDs, err = db.SplitTagIDs(w.ctx, w.tx, splitID); err != nil {
 		return db.ImportLineLink{}, err
 	}
-	if err := db.UpdateSplitAccountAmount(w.ctx, w.tx, splitID, accountID, amount, true); err != nil {
+	if err := db.UpdateSplitAccountAmount(w.ctx, w.tx, splitID, accountID, amount, amount, true); err != nil {
 		return db.ImportLineLink{}, err
 	}
 	return link, db.ReplaceSplitTags(w.ctx, w.tx, splitID, nil)

@@ -112,9 +112,10 @@ func DeletePromotion(ctx context.Context, e Execer, transactionID int64) error {
 	return wrapErr("delete promotion", err)
 }
 
-// SetSplitAmountOrNull clears the amount when nil.
-func SetSplitAmountOrNull(ctx context.Context, e Execer, splitID int64, amount *int64, estimated bool) error {
-	_, err := e.ExecContext(ctx, `UPDATE splits SET amount = ?, amount_estimated = ? WHERE id = ?`, amount, estimated, splitID)
+// SetSplitAmountOrNull clears the amount and quantity when nil.
+func SetSplitAmountOrNull(ctx context.Context, e Execer, splitID int64, amount, quantity *int64, estimated bool) error {
+	_, err := e.ExecContext(ctx, `UPDATE splits SET amount = ?, quantity = ?, amount_estimated = ? WHERE id = ?`,
+		amount, quantity, estimated, splitID)
 	return wrapErr("set split amount", err)
 }
 

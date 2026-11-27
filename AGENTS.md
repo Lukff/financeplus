@@ -81,6 +81,7 @@ All the core lives in pure Go packages **with no Wails imports**. Wails is only 
 main.go               # Wails v3 entry point (shell only)
 frontend/             # Svelte 5 + TS; copy of the design system CSS in src/lib/design/
 internal/bookkeeping/ # domain: accounts, transactions, splits, balancing rules
+internal/currency/    # ISO 4217 table, minor-unit parsing, integer-ratio conversion
 internal/ledgers/     # ledger registry, open password, add from sync folder
 internal/errs/        # typed domain errors (stable code + params)
 internal/db/          # SQLite open/WAL, goose migrations (embed.FS), repository functions

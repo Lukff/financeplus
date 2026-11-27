@@ -3,7 +3,6 @@ package ledgers
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
 	"os"
@@ -404,14 +403,18 @@ func TestDeleteForgetsThePassword(t *testing.T) {
 func TestOldOpenPasswordHashIsDropped(t *testing.T) {
 	m, s, _, _ := lockedSetup(t)
 	a := mustCreate(t, m, "Ana")
-	conn, err := sql.Open("sqlite", m.ledgerPath(a.ID))
+	os.Remove(m.ledgerPath(a.ID))
+	conn, err := db.MigrateUpTo(ctx, m.ledgerPath(a.ID), 21)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Exec(`INSERT INTO meta(key, value) VALUES ('open_password_hash', '$argon2id$old')`); err != nil {
+	if err := db.SetMeta(ctx, conn, db.MetaLedgerID, a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Exec(`DELETE FROM goose_db_version WHERE version_id = 22`); err != nil {
+	if err := db.SetMeta(ctx, conn, db.MetaDisplayName, "Ana"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO meta(key, value) VALUES ('open_password_hash', '$argon2id$old')`); err != nil {
 		t.Fatal(err)
 	}
 	conn.Close()

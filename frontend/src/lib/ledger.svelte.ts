@@ -66,8 +66,8 @@ class LedgerState {
    * protected before it opens; if that fails (no keyring here) it still opens, without one, and the
    * error is shown.
    */
-  async create(name: string, password = "") {
-    const created = await LedgerService.Create(name);
+  async create(name: string, password = "", currency = "") {
+    const created = await LedgerService.Create(name, currency);
     if (password) {
       try {
         await LedgerService.SetPassword(created.id, password);

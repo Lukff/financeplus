@@ -474,10 +474,10 @@ func setAmounts(ctx context.Context, tx *sql.Tx, id int64, amount int64) ([]db.S
 	if len(splits) != 2 {
 		return nil, ErrForecastNotFound.With("transaction_id", id)
 	}
-	if err := db.SetSplitAmount(ctx, tx, splits[0].ID, amount, false); err != nil {
+	if err := db.SetSplitAmount(ctx, tx, splits[0].ID, amount, amount, false); err != nil {
 		return nil, err
 	}
-	if err := db.SetSplitAmount(ctx, tx, splits[1].ID, -amount, false); err != nil {
+	if err := db.SetSplitAmount(ctx, tx, splits[1].ID, -amount, -amount, false); err != nil {
 		return nil, err
 	}
 	return splits, nil

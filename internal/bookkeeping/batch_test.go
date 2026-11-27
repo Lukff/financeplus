@@ -602,8 +602,8 @@ func TestBatchAtTenThousandTransactions(t *testing.T) {
 			t.Fatal(err)
 		}
 		id, _ := r.LastInsertId()
-		tx.Exec(`INSERT INTO splits (transaction_id, account_id, amount, currency) VALUES (?, ?, 100, 'BRL')`, id, f.foodAcc)
-		tx.Exec(`INSERT INTO splits (transaction_id, account_id, amount, currency) VALUES (?, ?, -100, 'BRL')`, id, f.nubank)
+		tx.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, 100, 100)`, id, f.foodAcc)
+		tx.Exec(`INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, -100, -100)`, id, f.nubank)
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)

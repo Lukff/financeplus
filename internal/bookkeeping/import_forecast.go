@@ -85,10 +85,10 @@ func (w *ImportWriter) PromoteForecast(batchID int64, in PromoteInput) error {
 	}
 
 	// The real amounts first (a posted transaction needs them), then the status.
-	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[mine].ID, Amt(in.Amount), false); err != nil {
+	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[mine].ID, Amt(in.Amount), Amt(in.Amount), false); err != nil {
 		return err
 	}
-	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[other].ID, Amt(-in.Amount), false); err != nil {
+	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[other].ID, Amt(-in.Amount), Amt(-in.Amount), false); err != nil {
 		return err
 	}
 	hdr := db.TransactionRow{Date: in.Date, Description: in.Description, Notes: t.Notes, Status: StatusPosted}
@@ -137,10 +137,10 @@ func demote(ctx context.Context, tx *sql.Tx, p db.Promotion) error {
 	if err := db.SetTransactionStatusAndDate(ctx, tx, p.TransactionID, StatusForecast, p.Date); err != nil {
 		return err
 	}
-	if err := db.SetSplitAmountOrNull(ctx, tx, p.SplitA.ID, p.SplitA.Amount, p.SplitA.Estimated); err != nil {
+	if err := db.SetSplitAmountOrNull(ctx, tx, p.SplitA.ID, p.SplitA.Amount, p.SplitA.Amount, p.SplitA.Estimated); err != nil {
 		return err
 	}
-	if err := db.SetSplitAmountOrNull(ctx, tx, p.SplitB.ID, p.SplitB.Amount, p.SplitB.Estimated); err != nil {
+	if err := db.SetSplitAmountOrNull(ctx, tx, p.SplitB.ID, p.SplitB.Amount, p.SplitB.Amount, p.SplitB.Estimated); err != nil {
 		return err
 	}
 	if err := db.UpdateTransactionHeader(ctx, tx, p.TransactionID, db.TransactionRow{

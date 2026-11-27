@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"financeplus/internal/currency"
 )
 
 // zoneBracket is the optional "[offset:TZ]" suffix of an OFX date, for example [-3:BRT] or [0:GMT].
@@ -79,49 +81,7 @@ func atoi(s string) int {
 	return n
 }
 
-// parseAmount converts a decimal string to centavos without floats. Both "." and "," are
-// accepted as decimal separator (OFX allows either); more than two decimals are accepted only
-// when the extra digits are zeros.
-func parseAmount(s string) (int64, bool) {
-	s = strings.TrimSpace(s)
-	neg := false
-	if s != "" && (s[0] == '-' || s[0] == '+') {
-		neg = s[0] == '-'
-		s = s[1:]
-	}
-	intPart, frac := s, ""
-	if i := strings.IndexAny(s, ".,"); i >= 0 {
-		intPart, frac = s[:i], s[i+1:]
-	}
-	if intPart == "" && frac == "" {
-		return 0, false
-	}
-	if intPart != "" && !allDigits(intPart) {
-		return 0, false
-	}
-	if frac != "" && !allDigits(frac) {
-		return 0, false
-	}
-	for len(frac) > 2 {
-		if frac[len(frac)-1] != '0' {
-			return 0, false
-		}
-		frac = frac[:len(frac)-1]
-	}
-	for len(frac) < 2 {
-		frac += "0"
-	}
-	const maxInt = (1<<63 - 1) / 100
-	var n int64
-	for i := 0; i < len(intPart); i++ {
-		n = n*10 + int64(intPart[i]-'0')
-		if n > maxInt {
-			return 0, false
-		}
-	}
-	n = n*100 + int64(atoi(frac))
-	if neg {
-		n = -n
-	}
-	return n, true
+// parseAmount converts a decimal string to minor units for the given number of decimal places.
+func parseAmount(s string, decimals int) (int64, bool) {
+	return currency.ParseMinor(s, decimals)
 }

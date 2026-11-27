@@ -62,12 +62,13 @@ func ListTransactionHeaders(ctx context.Context, q Querier, ids []int64) (map[in
 }
 
 type BatchSplit struct {
-	ID             int64
-	TransactionID  int64
-	AccountID      int64
-	AccountType    string
-	Amount         *int64
-	ReconcileState string
+	ID              int64
+	TransactionID   int64
+	AccountID       int64
+	AccountType     string
+	AccountCurrency string
+	Amount          *int64
+	ReconcileState  string
 }
 
 // ListBatchSplits returns the splits of the given transactions ordered by transaction and id.
@@ -75,7 +76,7 @@ func ListBatchSplits(ctx context.Context, q Querier, txIDs []int64) ([]BatchSpli
 	var out []BatchSplit
 	err := forChunks(txIDs, func(marks string, args []any) error {
 		rows, err := q.QueryContext(ctx,
-			`SELECT s.id, s.transaction_id, s.account_id, a.type, s.amount, s.reconcile_state
+			`SELECT s.id, s.transaction_id, s.account_id, a.type, a.currency, s.amount, s.reconcile_state
 			 FROM splits s JOIN accounts a ON a.id = s.account_id
 			 WHERE s.transaction_id IN (`+marks+`) ORDER BY s.transaction_id, s.id`, args...)
 		if err != nil {
@@ -87,7 +88,7 @@ func ListBatchSplits(ctx context.Context, q Querier, txIDs []int64) ([]BatchSpli
 				s   BatchSplit
 				amt sql.NullInt64
 			)
-			if err := rows.Scan(&s.ID, &s.TransactionID, &s.AccountID, &s.AccountType, &amt, &s.ReconcileState); err != nil {
+			if err := rows.Scan(&s.ID, &s.TransactionID, &s.AccountID, &s.AccountType, &s.AccountCurrency, &amt, &s.ReconcileState); err != nil {
 				return err
 			}
 			if amt.Valid {
@@ -171,9 +172,9 @@ func NetAmounts(ctx context.Context, q Querier, accountID int64, txIDs []int64) 
 	out := make(map[int64]int64, len(txIDs))
 	err := forChunks(txIDs, func(marks string, args []any) error {
 		rows, err := q.QueryContext(ctx,
-			`SELECT s.transaction_id, SUM(s.amount)
+			`SELECT s.transaction_id, SUM(s.quantity)
 			 FROM splits s JOIN transactions t ON t.id = s.transaction_id
-			 WHERE s.account_id = ? AND t.status = 'posted' AND s.amount IS NOT NULL
+			 WHERE s.account_id = ? AND t.status = 'posted' AND s.quantity IS NOT NULL
 			   AND s.transaction_id IN (`+marks+`)
 			 GROUP BY s.transaction_id`, append([]any{accountID}, args...)...)
 		if err != nil {

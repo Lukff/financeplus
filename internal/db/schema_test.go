@@ -27,7 +27,7 @@ func TestSchemaConstraints(t *testing.T) {
 		exec("bank", `INSERT INTO accounts (parent_id, name, type) VALUES (?, 'Bank', 'asset')`, assets)
 		exec("posted", `INSERT INTO transactions (date, status) VALUES ('2026-10-20', 'posted')`)
 		exec("forecast", `INSERT INTO transactions (date, status) VALUES ('2026-10-21', 'forecast')`)
-		exec("split", `INSERT INTO splits (transaction_id, account_id, amount) VALUES (?, ?, 1000)`, ids["posted"], ids["bank"])
+		exec("split", `INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, 1000, 1000)`, ids["posted"], ids["bank"])
 		exec("food", `INSERT INTO tags (name, color_slot) VALUES ('food', 2)`)
 		exec("rent", `INSERT INTO tags (name, color_slot) VALUES ('rent', 1)`)
 		exec("trip", `INSERT INTO tags (name) VALUES ('trip')`)
@@ -54,15 +54,16 @@ func TestSchemaConstraints(t *testing.T) {
 			func(ids map[string]int64) []any { return []any{ids["assets"]} }},
 		{"duplicate root", `INSERT INTO accounts (name, type) VALUES ('assets', 'asset')`, nil},
 		{"blank payee", `INSERT INTO payees (name) VALUES (' ')`, nil},
-		{"blank currency", `INSERT INTO splits (transaction_id, account_id, amount, currency) VALUES (?, ?, 1, '')`,
-			func(ids map[string]int64) []any { return []any{ids["posted"], ids["bank"]} }},
-		{"split on missing account", `INSERT INTO splits (transaction_id, account_id, amount) VALUES (?, 9999, 1)`,
+		{"blank account currency", `INSERT INTO accounts (name, type, currency) VALUES ('X', 'asset', '')`, nil},
+		{"split on missing account", `INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, 9999, 1, 1)`,
 			func(ids map[string]int64) []any { return []any{ids["posted"]} }},
-		{"split on missing transaction", `INSERT INTO splits (transaction_id, account_id, amount) VALUES (9999, ?, 1)`,
+		{"split on missing transaction", `INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (9999, ?, 1, 1)`,
 			func(ids map[string]int64) []any { return []any{ids["bank"]} }},
-		{"posted split without amount", `INSERT INTO splits (transaction_id, account_id, amount) VALUES (?, ?, NULL)`,
+		{"posted split without amount", `INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, NULL, 1)`,
 			func(ids map[string]int64) []any { return []any{ids["posted"], ids["bank"]} }},
-		{"estimated flag without amount", `INSERT INTO splits (transaction_id, account_id, amount, amount_estimated) VALUES (?, ?, NULL, 1)`,
+		{"posted split without quantity", `INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, 1, NULL)`,
+			func(ids map[string]int64) []any { return []any{ids["posted"], ids["bank"]} }},
+		{"estimated flag without amount", `INSERT INTO splits (transaction_id, account_id, amount, quantity, amount_estimated) VALUES (?, ?, NULL, NULL, 1)`,
 			func(ids map[string]int64) []any { return []any{ids["forecast"], ids["bank"]} }},
 		{"reconciled without date", `UPDATE splits SET reconcile_state = 'reconciled' WHERE id = ?`,
 			func(ids map[string]int64) []any { return []any{ids["split"]} }},

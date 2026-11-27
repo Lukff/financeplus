@@ -125,6 +125,7 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
 main.go               # Wails v3 entry point (shell only)
 frontend/             # Svelte 5 + TS, LayerChart, i18n messages
 internal/bookkeeping/ # domain: accounts, transactions, splits, balancing rules
+internal/currency/    # ISO 4217 table, minor-unit parsing, integer-ratio conversion
 internal/db/          # SQLite open/WAL, goose migrations (embed.FS), repository functions
 internal/importers/   # Importer interface, registry, one subpackage per source
 internal/categorize/  # rules engine + history-based suggestions
@@ -142,13 +143,16 @@ docs/
 
 ## Data model
 
-### Money and dates *(Proposed)*
+### Money and dates *(Updated, M9-S1)*
 
-- Amounts stored as **`INTEGER` in minor units** (centavos). No floats anywhere, in Go
+- Amounts stored as **`INTEGER` in minor units** (centavos/cents). No floats anywhere, in Go
   (`int64`) or in SQL. The frontend receives integers and formats them.
-- Every split carries a **`currency` column (default `'BRL'`)** so multi-currency can be added
-  later (GnuCash-style value/quantity) without rewriting history. The app enforces BRL-only
-  for now.
+- **Multi-currency (GnuCash-style value/quantity, M9-S1):** `meta.currency` stores the ledger's
+  main currency (fixed at creation; default `'BRL'`), `accounts.currency` stores each account's
+  currency, and each split stores `amount` (value in the ledger's main currency) plus `quantity`
+  (in the account's currency; equal to `amount` on main-currency accounts). `internal/currency`
+  holds the ISO 4217 table and `math/big` half-away-from-zero conversion; `prices` holds manual
+  minor-unit ratios `(num, den)`.
 - Business dates (transaction date, statement dates) as `TEXT` `YYYY-MM-DD`, no time zone.
   Audit timestamps (`created_at`, `updated_at`) as UTC RFC 3339 text.
 - Optional transaction **`time`** as `TEXT` `HH:MM` (nullable), used only for ordering within a

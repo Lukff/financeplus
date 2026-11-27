@@ -22,7 +22,9 @@ function split(over: Partial<SplitDetail>): SplitDetail {
     accountId: 1,
     accountPath: "",
     accountType: "asset",
+    accountCurrency: "BRL",
     amount: 0,
+    quantity: 0,
     side: "debit",
     estimated: false,
     memo: "",
@@ -137,8 +139,8 @@ describe("drafts and input", () => {
     expect(input.confirmReconciled).toBe(true);
     expect(input).toMatchObject({ payeeId: 0, payeeName: "" }); // no payee selected: clears it
     expect(input.splits).toEqual([
-      { id: 10, accountId: 5, amount: 30000, memo: "", tagIds: [3, 8] },
-      { id: 11, accountId: 2, amount: -30000, memo: "", tagIds: [] },
+      { id: 10, accountId: 5, amount: 30000, quantity: null, memo: "", tagIds: [3, 8] },
+      { id: 11, accountId: 2, amount: -30000, quantity: null, memo: "", tagIds: [] },
     ]);
   });
 

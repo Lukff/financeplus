@@ -103,6 +103,7 @@ const account = (over: Partial<AccountView>): AccountView => ({
   name: "Conta",
   type: "asset",
   subtype: "bank",
+  currency: "BRL",
   placeholder: false,
   hidden: false,
   closed: false,

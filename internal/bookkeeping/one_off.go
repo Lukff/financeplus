@@ -101,10 +101,10 @@ func updateOneOff(ctx context.Context, tx *sql.Tx, id int64, in EntryInput) erro
 		}
 	}
 	d, c := txIn.Splits[0], txIn.Splits[1]
-	if err := db.UpdateForecastSplit(ctx, tx, debit.ID, to, d.Amount, d.Estimated); err != nil {
+	if err := db.UpdateForecastSplit(ctx, tx, debit.ID, to, d.Amount, d.Quantity, d.Estimated); err != nil {
 		return err
 	}
-	if err := db.UpdateForecastSplit(ctx, tx, credit.ID, from, c.Amount, c.Estimated); err != nil {
+	if err := db.UpdateForecastSplit(ctx, tx, credit.ID, from, c.Amount, c.Quantity, c.Estimated); err != nil {
 		return err
 	}
 	if !in.Forecast {

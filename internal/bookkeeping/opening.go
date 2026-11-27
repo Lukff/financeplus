@@ -17,29 +17,36 @@ var ErrOpeningReconciled = errs.New("opening_balance_reconciled")
 // OpeningBalance is an account's opening balance as shown in the adjust dialog.
 type OpeningBalance struct {
 	AccountID int64
+	Currency  string
 	// Exists is false when the account has no opening balance entry; the fields below it are then
 	// zero.
 	Exists        bool
 	TransactionID int64
-	// Amount is in natural terms: what you hold in an asset, what you owe in a liability.
+	// Amount is in natural terms in the account's currency: what you hold in an asset, what you
+	// owe in a liability.
 	Amount int64
-	Date   string
+	// MainAmount is in natural terms in the ledger's main currency (equals Amount for main-currency accounts).
+	MainAmount int64
+	Date       string
 	// Reconciled is set when the entry is reconciled with a statement (it cannot be adjusted).
 	Reconciled bool
 	// EarliestDate is the date of the account's earliest posted entry other than the opening
 	// balance, "" when there is none. The dialog proposes the day before it.
 	EarliestDate string
-	// Balance is the account's current balance (every posted entry, natural terms), the same figure
-	// as the account tree.
+	// Balance is the account's current balance (every posted entry, natural terms, account currency),
+	// the same figure as the account tree.
 	Balance int64
 }
 
 // OpeningBalanceInput sets an account's opening balance.
 type OpeningBalanceInput struct {
 	AccountID int64
-	// Amount is in natural terms (what you hold or owe). Zero removes the opening balance.
+	// Amount is in natural terms in the account's currency. Zero removes the opening balance.
 	Amount int64
-	Date   string // YYYY-MM-DD; ignored when Amount is zero
+	// MainAmount is the natural equivalent in the ledger's main currency. Required for
+	// foreign-currency accounts when Amount is non-zero; nil defaults to Amount on main-currency accounts.
+	MainAmount *int64
+	Date       string // YYYY-MM-DD; ignored when Amount is zero
 	// Description and OpeningAccountName are used only when the entry (or the opening balances
 	// account) is created; the caller supplies them in the user's language.
 	Description        string
@@ -80,7 +87,7 @@ func GetOpeningBalance(ctx context.Context, q db.Querier, accountID int64) (Open
 	if err != nil {
 		return OpeningBalance{}, err
 	}
-	out := OpeningBalance{AccountID: accountID}
+	out := OpeningBalance{AccountID: accountID, Currency: acc.Currency}
 	equity, found, err := db.FindOpeningAccount(ctx, q)
 	if err != nil {
 		return OpeningBalance{}, err
@@ -92,7 +99,8 @@ func GetOpeningBalance(ctx context.Context, q db.Querier, accountID int64) (Open
 		}
 		if ok {
 			out.Exists, out.TransactionID, out.Date = true, e.TransactionID, e.Date
-			out.Amount = natural(acc.Type, e.Amount)
+			out.Amount = natural(acc.Type, e.Quantity)
+			out.MainAmount = natural(acc.Type, e.Amount)
 			out.Reconciled = e.ReconcileState == ReconcileReconciled
 		}
 	}
@@ -121,23 +129,14 @@ var errNoChange = errors.New("opening balance unchanged")
 // It is refused for roots, accounts that are not real (ErrOpeningNotAllowed), placeholders,
 // closed accounts, an invalid date or amount, and a reconciled entry (ErrOpeningReconciled).
 func SetOpeningBalance(ctx context.Context, conn TxBeginner, in OpeningBalanceInput) (OpeningBalanceResult, error) {
-	if in.Amount > MaxAmount || in.Amount < -MaxAmount {
-		return OpeningBalanceResult{}, ErrAmountOutOfRange.With("amount", in.Amount)
-	}
-	if in.Amount != 0 && !dates.Valid(in.Date) {
-		return OpeningBalanceResult{}, ErrInvalidDate.With("date", in.Date)
+	if err := validateOpeningInput(in); err != nil {
+		return OpeningBalanceResult{}, err
 	}
 	var res OpeningBalanceResult
 	err := inTx(ctx, conn, func(tx *sql.Tx) error {
-		acc, err := openingAccount(ctx, tx, in.AccountID)
+		acc, mainNat, err := loadOpeningTarget(ctx, tx, in)
 		if err != nil {
 			return err
-		}
-		if acc.Placeholder {
-			return ErrPlaceholderAccount.With("account_id", acc.ID)
-		}
-		if acc.Closed {
-			return ErrAccountClosed.With("account_id", acc.ID)
 		}
 		var (
 			entry  db.OpeningEntry
@@ -157,9 +156,13 @@ func SetOpeningBalance(ctx context.Context, conn TxBeginner, in OpeningBalanceIn
 				res = OpeningBalanceResult{Outcome: OpeningUnchanged}
 				return errNoChange
 			}
+			mainCur, err := db.LedgerCurrency(ctx, tx)
+			if err != nil {
+				return err
+			}
 			id, err := postOpeningBalance(ctx, tx, openingText{
 				Date: in.Date, Description: in.Description, AccountName: in.OpeningAccountName,
-			}, acc.Type, acc.ID, in.Amount)
+			}, acc.Type, acc.ID, in.Amount, mainNat, mainCur)
 			if err != nil {
 				return err
 			}
@@ -177,8 +180,9 @@ func SetOpeningBalance(ctx context.Context, conn TxBeginner, in OpeningBalanceIn
 			res = OpeningBalanceResult{Outcome: OpeningRemoved}
 			return nil
 		}
-		debit := openingDebit(acc.Type, in.Amount)
-		if debit == entry.Amount && in.Date == entry.Date {
+		debitQty := openingDebit(acc.Type, in.Amount)
+		debitAmt := openingDebit(acc.Type, mainNat)
+		if debitAmt == entry.Amount && debitQty == entry.Quantity && in.Date == entry.Date {
 			res = OpeningBalanceResult{Outcome: OpeningUnchanged, TransactionID: entry.TransactionID}
 			return errNoChange
 		}
@@ -189,13 +193,8 @@ func SetOpeningBalance(ctx context.Context, conn TxBeginner, in OpeningBalanceIn
 				return err
 			}
 		}
-		if debit != entry.Amount {
-			// The figures changed: a cleared mark no longer holds (reconciled was refused above).
-			reset := entry.ReconcileState != ReconcileNone
-			if err := db.UpdateSplitAccountAmount(ctx, tx, entry.AccountSplitID, acc.ID, debit, reset); err != nil {
-				return err
-			}
-			if err := db.UpdateSplitAccountAmount(ctx, tx, entry.EquitySplitID, equity, -debit, true); err != nil {
+		if debitAmt != entry.Amount || debitQty != entry.Quantity {
+			if err := updateOpeningEntryAmounts(ctx, tx, entry, acc.ID, equity, debitAmt, debitQty); err != nil {
 				return err
 			}
 		}
@@ -209,4 +208,45 @@ func SetOpeningBalance(ctx context.Context, conn TxBeginner, in OpeningBalanceIn
 		return OpeningBalanceResult{}, err
 	}
 	return res, nil
+}
+
+func validateOpeningInput(in OpeningBalanceInput) error {
+	if in.Amount > MaxAmount || in.Amount < -MaxAmount {
+		return ErrAmountOutOfRange.With("amount", in.Amount)
+	}
+	if in.Amount != 0 && !dates.Valid(in.Date) {
+		return ErrInvalidDate.With("date", in.Date)
+	}
+	return nil
+}
+
+func loadOpeningTarget(ctx context.Context, q db.Querier, in OpeningBalanceInput) (db.Account, int64, error) {
+	acc, err := openingAccount(ctx, q, in.AccountID)
+	if err != nil {
+		return db.Account{}, 0, err
+	}
+	if acc.Placeholder {
+		return db.Account{}, 0, ErrPlaceholderAccount.With("account_id", acc.ID)
+	}
+	if acc.Closed {
+		return db.Account{}, 0, ErrAccountClosed.With("account_id", acc.ID)
+	}
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return db.Account{}, 0, err
+	}
+	mainNat, err := resolveOpeningMainAmount(acc.Currency, mainCur, in.Amount, in.MainAmount)
+	if err != nil {
+		return db.Account{}, 0, err
+	}
+	return acc, mainNat, nil
+}
+
+func updateOpeningEntryAmounts(ctx context.Context, tx *sql.Tx, entry db.OpeningEntry, accID, equityID, debitAmt, debitQty int64) error {
+	// The figures changed: a cleared mark no longer holds (reconciled was refused above).
+	reset := entry.ReconcileState != ReconcileNone
+	if err := db.UpdateSplitAccountAmount(ctx, tx, entry.AccountSplitID, accID, debitAmt, debitQty, reset); err != nil {
+		return err
+	}
+	return db.UpdateSplitAccountAmount(ctx, tx, entry.EquitySplitID, equityID, -debitAmt, -debitAmt, true)
 }

@@ -595,7 +595,7 @@ func EditInstallments(ctx context.Context, conn TxBeginner, in EditInstallmentsI
 					if s.AccountID == d.Plan.AccountID {
 						amt = -amt
 					}
-					if err := db.UpdateSplitAccountAmount(ctx, tx, s.ID, s.AccountID, amt, false); err != nil {
+					if err := db.UpdateSplitAccountAmount(ctx, tx, s.ID, s.AccountID, amt, amt, false); err != nil {
 						return err
 					}
 				}

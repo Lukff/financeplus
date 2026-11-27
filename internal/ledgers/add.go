@@ -54,7 +54,7 @@ func (m *Manager) AddLedger(ctx context.Context, id, src string, sync *SyncState
 		return Entry{}, fmt.Errorf("move ledger into place: %w", err)
 	}
 	removeSidecars(src)
-	entry := Entry{ID: id, Name: name, Sync: copySync(sync)}
+	entry := Entry{ID: id, Name: name, Currency: info.Currency, Sync: copySync(sync)}
 	if err := m.save(append(entries, entry)); err != nil {
 		os.Remove(dest)
 		removeSidecars(dest)

@@ -4,6 +4,7 @@ import (
 	"html"
 	"strings"
 
+	"financeplus/internal/currency"
 	"financeplus/internal/importers"
 )
 
@@ -109,13 +110,24 @@ func tokenize(s string) []token {
 }
 
 type builder struct {
-	info    importers.StatementInfo
-	lines   []importers.StatementLine
-	stmts   int
-	stack   []string
-	cur     *rawTxn
-	stmtSeq bool
-	err     error
+	info       importers.StatementInfo
+	lines      []importers.StatementLine
+	rawAmounts []rawAmt
+	hasBalAmt  bool
+	rawBalAmt  string
+	rawBalLine int
+	stmts      int
+	stack      []string
+	cur        *rawTxn
+	stmtSeq    bool
+	err        error
+}
+
+type rawAmt struct {
+	raw        string
+	startLine  int
+	amountLine int
+	hasAmount  bool
 }
 
 type rawTxn struct {
@@ -175,15 +187,11 @@ func (b *builder) finishTxn() {
 		}
 		return
 	}
-	amount, ok := parseAmount(t.amount)
-	if !t.hasAmount || !ok {
+	if !t.hasAmount {
 		b.err = ErrInvalidAmount.With("tag", "TRNAMT", "line", t.startLine, "value", t.amount)
-		if t.hasAmount {
-			b.err = ErrInvalidAmount.With("tag", "TRNAMT", "line", t.amountLine, "value", t.amount)
-		}
 		return
 	}
-	l.Date, l.Time, l.Amount = date, clock, amount
+	l.Date, l.Time = date, clock
 	l.ExternalID = t.fitid
 	// MEMO verbatim; NAME only when there is no memo.
 	if t.hasMemo {
@@ -192,6 +200,12 @@ func (b *builder) finishTxn() {
 		l.Description = t.name
 	}
 	b.lines = append(b.lines, l)
+	b.rawAmounts = append(b.rawAmounts, rawAmt{
+		raw:        t.amount,
+		startLine:  t.startLine,
+		amountLine: t.amountLine,
+		hasAmount:  t.hasAmount,
+	})
 }
 
 func (b *builder) open(tok token) {
@@ -271,12 +285,9 @@ func (b *builder) leaf(tok token, val string) {
 	case "LEDGERBAL":
 		switch tok.name {
 		case "BALAMT":
-			n, ok := parseAmount(val)
-			if !ok {
-				b.err = ErrInvalidAmount.With("tag", tok.name, "line", tok.line, "value", val)
-				return
-			}
-			b.info.Balance = &n
+			b.hasBalAmt = true
+			b.rawBalAmt = val
+			b.rawBalLine = tok.line
 		case "DTASOF":
 			d, _, ok := parseDate(val)
 			if !ok {
@@ -331,5 +342,32 @@ func parseText(s string) (importers.Statement, error) {
 	if b.stmts == 0 || len(b.lines) == 0 {
 		return importers.Statement{}, ErrNoStatement
 	}
+	if err := b.resolveAmounts(); err != nil {
+		return importers.Statement{}, err
+	}
 	return importers.Statement{Info: b.info, Lines: b.lines}, nil
+}
+
+func (b *builder) resolveAmounts() error {
+	decimals := 2
+	if b.info.Currency != "" {
+		if d, ok := currency.Decimals(b.info.Currency); ok {
+			decimals = d
+		}
+	}
+	for i, ra := range b.rawAmounts {
+		amt, ok := parseAmount(ra.raw, decimals)
+		if !ok {
+			return ErrInvalidAmount.With("tag", "TRNAMT", "line", ra.amountLine, "value", ra.raw)
+		}
+		b.lines[i].Amount = amt
+	}
+	if b.hasBalAmt {
+		n, ok := parseAmount(b.rawBalAmt, decimals)
+		if !ok {
+			return ErrInvalidAmount.With("tag", "BALAMT", "line", b.rawBalLine, "value", b.rawBalAmt)
+		}
+		b.info.Balance = &n
+	}
+	return nil
 }

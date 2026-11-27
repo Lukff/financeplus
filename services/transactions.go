@@ -20,9 +20,12 @@ type SplitDetail struct {
 	AccountID   int64  `json:"accountId"`
 	AccountPath string `json:"accountPath"`
 	// AccountType is asset, liability, income, expense or equity.
-	AccountType string `json:"accountType"`
-	// Amount is raw centavos, debit positive, credit negative; null on a forecast without one.
+	AccountType     string `json:"accountType"`
+	AccountCurrency string `json:"accountCurrency"`
+	// Amount is raw minor units in the main currency, debit positive, credit negative; null on a forecast without one.
 	Amount *int64 `json:"amount"`
+	// Quantity is raw minor units in the account's currency, debit positive, credit negative.
+	Quantity *int64 `json:"quantity"`
 	// Side is "debit" (amount > 0) or "credit" (amount < 0); empty when Amount is null.
 	Side      string `json:"side"`
 	Estimated bool   `json:"estimated"`
@@ -58,9 +61,11 @@ type TransactionDetail struct {
 type SplitInput struct {
 	ID        int64 `json:"id"`
 	AccountID int64 `json:"accountId"`
-	// Amount is raw centavos: debit positive, credit negative; never zero.
-	Amount int64  `json:"amount"`
-	Memo   string `json:"memo"`
+	// Amount is raw minor units in the main currency: debit positive, credit negative; never zero.
+	Amount int64 `json:"amount"`
+	// Quantity is raw minor units in the account's currency; null defaults to Amount on main-currency accounts.
+	Quantity *int64 `json:"quantity"`
+	Memo     string `json:"memo"`
 	// TagIDs replace the split's tags (null or [] = none; at most one per tree, else
 	// "tag_same_tree"). Only Income/Expenses splits take tags.
 	TagIDs []int64 `json:"tagIds"`
@@ -98,7 +103,7 @@ func (in TransactionInput) header() bookkeeping.TransactionHeader {
 func (in TransactionInput) edits() []bookkeeping.SplitEdit {
 	out := make([]bookkeeping.SplitEdit, len(in.Splits))
 	for i, s := range in.Splits {
-		out[i] = bookkeeping.SplitEdit{ID: s.ID, AccountID: s.AccountID, Amount: s.Amount, Memo: s.Memo,
+		out[i] = bookkeeping.SplitEdit{ID: s.ID, AccountID: s.AccountID, Amount: s.Amount, Quantity: s.Quantity, Memo: s.Memo,
 			TagIDs: s.TagIDs}
 	}
 	return out
@@ -120,7 +125,8 @@ func transactionDetail(d bookkeeping.TransactionDetail) TransactionDetail {
 	for _, s := range d.Splits {
 		sd := SplitDetail{
 			ID: s.ID, AccountID: s.AccountID, AccountPath: s.AccountPath, AccountType: s.AccountType,
-			Amount: s.Amount, Estimated: s.Estimated, Memo: s.Memo, ReconcileState: s.ReconcileState,
+			AccountCurrency: s.AccountCurrency, Amount: s.Amount, Quantity: s.Quantity,
+			Estimated: s.Estimated, Memo: s.Memo, ReconcileState: s.ReconcileState,
 			Tags: tagRefs(s.Tags),
 		}
 		if s.Amount != nil {

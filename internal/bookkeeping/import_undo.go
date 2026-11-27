@@ -169,7 +169,7 @@ func UndoImport(ctx context.Context, conn TxBeginner, batchID int64, confirm boo
 			return err
 		}
 		for _, r := range p.revert {
-			if err := db.UpdateSplitAccountAmount(ctx, tx, r.splitID, r.account, r.amount, true); err != nil {
+			if err := db.UpdateSplitAccountAmount(ctx, tx, r.splitID, r.account, r.amount, r.amount, true); err != nil {
 				return err
 			}
 			tags, err := db.ExistingTagIDs(ctx, tx, r.tags)

@@ -7,13 +7,29 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+
+	"financeplus/internal/currency"
 )
 
 const (
 	MetaLedgerID      = "ledger_id"
 	MetaDisplayName   = "display_name"
 	MetaChangeCounter = "change_counter"
+	MetaCurrency      = "currency"
 )
+
+// LedgerCurrency returns the ledger's main currency, defaulting to currency.Default if unset.
+func LedgerCurrency(ctx context.Context, q Querier) (string, error) {
+	var v string
+	err := q.QueryRowContext(ctx, `SELECT value FROM meta WHERE key = ?`, MetaCurrency).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return currency.Default, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read meta %q: %w", MetaCurrency, err)
+	}
+	return v, nil
+}
 
 // GetMeta wraps sql.ErrNoRows when the key is missing.
 func GetMeta(ctx context.Context, q Querier, key string) (string, error) {

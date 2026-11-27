@@ -8,6 +8,7 @@ export interface MockAccount {
   name: string;
   type: AccountType;
   subtype: string;
+  currency?: string;
   placeholder: boolean;
   hidden: boolean;
   closed: boolean;

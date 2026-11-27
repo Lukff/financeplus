@@ -24,6 +24,7 @@ type AccountView struct {
 	Name        string `json:"name"`
 	Type        string `json:"type"` // asset | liability | income | expense | equity
 	Subtype     string `json:"subtype"`
+	Currency    string `json:"currency"`
 	Placeholder bool   `json:"placeholder"`
 	Hidden      bool   `json:"hidden"`
 	Closed      bool   `json:"closed"`
@@ -32,7 +33,7 @@ type AccountView struct {
 	// ClosingDay and DueDay are a credit card's cycle days (1 to 31); 0 when not set.
 	ClosingDay int `json:"closingDay"`
 	DueDay     int `json:"dueDay"`
-	// Balance is the account's own balance in centavos; Total adds everything below it.
+	// Balance is the account's own balance in its currency; Total adds same-currency descendants.
 	Balance int64 `json:"balance"`
 	Total   int64 `json:"total"`
 }
@@ -49,9 +50,9 @@ func (s *AccountService) List() ([]AccountView, error) {
 	out := make([]AccountView, len(nodes))
 	for i, n := range nodes {
 		v := AccountView{
-			ID: n.ID, Name: n.Name, Type: n.Type, Subtype: n.Subtype, Placeholder: n.Placeholder,
-			Hidden: n.Hidden, Closed: n.Closed, Root: n.Root, Depth: n.Depth, Balance: n.Balance, Total: n.Total,
-			ClosingDay: n.ClosingDay, DueDay: n.DueDay,
+			ID: n.ID, Name: n.Name, Type: n.Type, Subtype: n.Subtype, Currency: n.Currency,
+			Placeholder: n.Placeholder, Hidden: n.Hidden, Closed: n.Closed, Root: n.Root, Depth: n.Depth,
+			Balance: n.Balance, Total: n.Total, ClosingDay: n.ClosingDay, DueDay: n.DueDay,
 		}
 		if n.ParentID != nil {
 			v.ParentID = *n.ParentID
@@ -96,12 +97,17 @@ type NewAccountInput struct {
 	ParentID int64 `json:"parentId"`
 	// GroupName names the group created on demand (only used when the suggested group is missing).
 	GroupName string `json:"groupName"`
+	// Currency is the ISO 4217 code for the account; empty defaults to the ledger's main currency.
+	Currency string `json:"currency"`
 	// ClosingDay and DueDay set a credit card's cycle (both, or neither; 1 to 31).
 	ClosingDay int `json:"closingDay"`
 	DueDay     int `json:"dueDay"`
-	// OpeningBalance is in centavos, natural terms (what you hold or owe); 0 records nothing.
-	OpeningBalance int64  `json:"openingBalance"`
-	OpeningDate    string `json:"openingDate"` // YYYY-MM-DD
+	// OpeningBalance is in the account's currency, natural terms (what you hold or owe); 0 records nothing.
+	OpeningBalance int64 `json:"openingBalance"`
+	// OpeningMainAmount is the natural equivalent in the ledger's main currency when OpeningBalance
+	// is non-zero on a foreign-currency account.
+	OpeningMainAmount *int64 `json:"openingMainAmount"`
+	OpeningDate       string `json:"openingDate"` // YYYY-MM-DD
 	// OpeningDescription and OpeningAccountName are shown in the register, so the frontend supplies
 	// them in the user's language.
 	OpeningDescription string `json:"openingDescription"`
@@ -114,8 +120,8 @@ func (s *AccountService) Create(in NewAccountInput) (int64, error) {
 		return 0, err
 	}
 	n := bookkeeping.NewAccount{
-		Name: in.Name, Kind: bookkeeping.Kind(in.Kind), GroupName: in.GroupName,
-		ClosingDay: in.ClosingDay, DueDay: in.DueDay,
+		Name: in.Name, Kind: bookkeeping.Kind(in.Kind), GroupName: in.GroupName, Currency: in.Currency,
+		ClosingDay: in.ClosingDay, DueDay: in.DueDay, OpeningMainAmount: in.OpeningMainAmount,
 		OpeningDate: in.OpeningDate, OpeningDescription: in.OpeningDescription, OpeningAccountName: in.OpeningAccountName,
 	}
 	if in.ParentID != 0 {
@@ -128,19 +134,22 @@ func (s *AccountService) Create(in NewAccountInput) (int64, error) {
 }
 
 type OpeningBalanceView struct {
-	AccountID int64 `json:"accountId"`
+	AccountID int64  `json:"accountId"`
+	Currency  string `json:"currency"`
 	// Exists is false when the account has no opening balance; transactionId, amount, date and
 	// reconciled are then zero values.
 	Exists        bool  `json:"exists"`
 	TransactionID int64 `json:"transactionId"`
-	// Amount is in centavos, natural terms (what you hold or owe).
-	Amount int64  `json:"amount"`
-	Date   string `json:"date"` // YYYY-MM-DD
+	// Amount is in the account's currency, natural terms (what you hold or owe).
+	Amount int64 `json:"amount"`
+	// MainAmount is in the ledger's main currency, natural terms.
+	MainAmount int64  `json:"mainAmount"`
+	Date       string `json:"date"` // YYYY-MM-DD
 	// Reconciled: the entry is reconciled with a statement and cannot be adjusted.
 	Reconciled bool `json:"reconciled"`
 	// EarliestDate is the date of the earliest other posted entry of the account, "" when none.
 	EarliestDate string `json:"earliestDate"`
-	// Balance is the account's current balance in centavos (natural terms), as in the tree.
+	// Balance is the account's current balance in its currency (natural terms), as in the tree.
 	Balance int64 `json:"balance"`
 }
 
@@ -155,16 +164,20 @@ func (s *AccountService) OpeningBalance(accountID int64) (OpeningBalanceView, er
 		return OpeningBalanceView{}, err
 	}
 	return OpeningBalanceView{
-		AccountID: o.AccountID, Exists: o.Exists, TransactionID: o.TransactionID, Amount: o.Amount, Date: o.Date,
+		AccountID: o.AccountID, Currency: o.Currency, Exists: o.Exists, TransactionID: o.TransactionID,
+		Amount: o.Amount, MainAmount: o.MainAmount, Date: o.Date,
 		Reconciled: o.Reconciled, EarliestDate: o.EarliestDate, Balance: o.Balance,
 	}, nil
 }
 
 type OpeningBalanceInput struct {
 	AccountID int64 `json:"accountId"`
-	// Amount is in centavos, natural terms; 0 removes the opening balance.
-	Amount int64  `json:"amount"`
-	Date   string `json:"date"` // YYYY-MM-DD
+	// Amount is in the account's currency, natural terms; 0 removes the opening balance.
+	Amount int64 `json:"amount"`
+	// MainAmount is the natural equivalent in the ledger's main currency when Amount is non-zero
+	// on a foreign-currency account.
+	MainAmount *int64 `json:"mainAmount"`
+	Date       string `json:"date"` // YYYY-MM-DD
 	// OpeningDescription and OpeningAccountName are used only when the entry (or the opening
 	// balances account) is created, so the frontend supplies them in the user's language.
 	OpeningDescription string `json:"openingDescription"`
@@ -183,13 +196,22 @@ func (s *AccountService) SetOpeningBalance(in OpeningBalanceInput) (OpeningBalan
 		return OpeningBalanceResult{}, err
 	}
 	r, err := bookkeeping.SetOpeningBalance(context.Background(), conn, bookkeeping.OpeningBalanceInput{
-		AccountID: in.AccountID, Amount: in.Amount, Date: in.Date,
+		AccountID: in.AccountID, Amount: in.Amount, MainAmount: in.MainAmount, Date: in.Date,
 		Description: in.OpeningDescription, OpeningAccountName: in.OpeningAccountName,
 	})
 	if err != nil {
 		return OpeningBalanceResult{}, err
 	}
 	return OpeningBalanceResult{Outcome: r.Outcome, TransactionID: r.TransactionID}, nil
+}
+
+// SetCurrency changes an account's currency while it has no splits.
+func (s *AccountService) SetCurrency(id int64, cur string) error {
+	conn, err := s.session.DB()
+	if err != nil {
+		return err
+	}
+	return bookkeeping.SetAccountCurrency(context.Background(), conn, id, cur)
 }
 
 // SetCardSettings sets a credit card's closing and due days (1..31; passing 0 for both clears them).

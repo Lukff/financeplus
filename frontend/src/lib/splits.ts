@@ -127,6 +127,7 @@ export function buildInput(
         id: d.id,
         accountId: d.accountId,
         amount: signedAmount(d),
+        quantity: null,
         memo: d.memo.trim(),
         tagIds: tags ? [...d.tagIds] : [],
       };

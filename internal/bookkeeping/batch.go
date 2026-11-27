@@ -211,16 +211,8 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 		}
 		var newCounterpart db.Account
 		if ch.Counterpart != nil {
-			if newCounterpart, err = loadBatchAccount(ctx, tx, ch.Counterpart.AccountID); err != nil {
-				return err
-			}
-			if newCounterpart.Placeholder {
-				return ErrPlaceholderAccount.With("account_id", newCounterpart.ID)
-			}
-			if newCounterpart.Closed {
-				return ErrAccountClosed.With("account_id", newCounterpart.ID)
-			}
-			if _, err := loadBatchAccount(ctx, tx, ch.Counterpart.RegisterAccountID); err != nil {
+			var err error
+			if newCounterpart, err = loadCounterpartAccounts(ctx, tx, ch.Counterpart); err != nil {
 				return err
 			}
 		}
@@ -239,10 +231,10 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 			reset   bool
 		}
 		var (
-			tagWrites                                []tagWrite
-			moves                                    []accountMove
-			noTagSplit, sameTree, notSimple, badType []int64
-			reconciled                               []int64
+			tagWrites                                        []tagWrite
+			moves                                            []accountMove
+			noTagSplit, sameTree, notSimple, badType, badCur []int64
+			reconciled                                       []int64
 		)
 		for _, id := range ids {
 			splits := bc.splits[id]
@@ -283,6 +275,8 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 					notSimple = append(notSimple, id)
 				} else if counterpartClass(other.AccountType) != counterpartClass(newCounterpart.Type) {
 					badType = append(badType, id)
+				} else if other.AccountCurrency != newCounterpart.Currency {
+					badCur = append(badCur, id)
 				} else if other.AccountID != newCounterpart.ID {
 					if other.ReconcileState == ReconcileReconciled {
 						reconciled = append(reconciled, id)
@@ -297,6 +291,7 @@ func BatchUpdate(ctx context.Context, conn TxBeginner, ids []int64, ch BatchChan
 		}{
 			{ErrBatchTagsNotAvailable, noTagSplit}, {ErrBatchTagSameTree, sameTree},
 			{ErrBatchNotSimple, notSimple}, {ErrBatchCounterpartType, badType},
+			{ErrBatchCounterpartCurrency, badCur},
 		} {
 			if len(p.ids) > 0 {
 				return batchIDsErr(p.base, p.ids)
@@ -383,6 +378,23 @@ func checkBatchTags(ch BatchChanges, meta map[int64]tagMeta) error {
 		}
 	}
 	return nil
+}
+
+func loadCounterpartAccounts(ctx context.Context, tx *sql.Tx, c *CounterpartChange) (db.Account, error) {
+	newCounterpart, err := loadBatchAccount(ctx, tx, c.AccountID)
+	if err != nil {
+		return db.Account{}, err
+	}
+	if newCounterpart.Placeholder {
+		return db.Account{}, ErrPlaceholderAccount.With("account_id", newCounterpart.ID)
+	}
+	if newCounterpart.Closed {
+		return db.Account{}, ErrAccountClosed.With("account_id", newCounterpart.ID)
+	}
+	if _, err := loadBatchAccount(ctx, tx, c.RegisterAccountID); err != nil {
+		return db.Account{}, err
+	}
+	return newCounterpart, nil
 }
 
 // applyTagChanges returns the split's tag ids after the changes, sorted. ok is false when a tree

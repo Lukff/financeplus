@@ -184,8 +184,8 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 	if len(lines) == 0 {
 		return ImportPlan{}, ErrNoLines
 	}
-	if c := in.Statement.Info.Currency; c != "" && c != bookkeeping.Currency {
-		return ImportPlan{}, ErrUnsupportedCurrency.With("currency", c, "expected", bookkeeping.Currency)
+	if err := checkStatementCurrency(ctx, q, in.Statement.Info.Currency); err != nil {
+		return ImportPlan{}, err
 	}
 	minD, maxD, err := checkLines(lines)
 	if err != nil {
@@ -569,4 +569,15 @@ func daysBetween(a, b string) int {
 		d = -d
 	}
 	return d
+}
+
+func checkStatementCurrency(ctx context.Context, q db.Querier, cur string) error {
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
+		return err
+	}
+	if cur != "" && cur != mainCur {
+		return ErrUnsupportedCurrency.With("currency", cur, "expected", mainCur)
+	}
+	return nil
 }

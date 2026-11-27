@@ -35,7 +35,12 @@ const (
 // never thinks about debits, credits or signs.
 type EntryInput struct {
 	Kind   EntryKind
-	Amount int64 // centavos, > 0
+	Amount int64 // main currency minor units, > 0
+	// FromQuantity and ToQuantity are non-negative minor units in the respective account's
+	// currency. 0 defaults to Amount on main-currency legs and is refused on foreign legs (unless
+	// an unknown-amount forecast).
+	FromQuantity int64
+	ToQuantity   int64
 	// FromID is where the money came from, ToID where it went. Zero means the default: for an
 	// expense the To is the Expenses root, for an income the From is the Income root.
 	FromID, ToID int64
@@ -136,7 +141,24 @@ func buildEntry(ctx context.Context, tx *sql.Tx, in EntryInput, keepTo, keepFrom
 			return TransactionInput{}, 0, 0, ErrAccountClosed.With("account_id", a.ID)
 		}
 	}
+	mainCur, err := db.LedgerCurrency(ctx, tx)
+	if err != nil {
+		return TransactionInput{}, 0, 0, err
+	}
 	status, debit, credit, est := entryAmounts(in)
+	toQty, err := resolveEntryLegQty(to.Currency, mainCur, in.Amount, in.ToQuantity, status, debit == nil, 0)
+	if err != nil {
+		return TransactionInput{}, 0, 0, err
+	}
+	fromQty, err := resolveEntryLegQty(from.Currency, mainCur, in.Amount, in.FromQuantity, status, credit == nil, 1)
+	if err != nil {
+		return TransactionInput{}, 0, 0, err
+	}
+	var negFromQty *int64
+	if fromQty != nil {
+		v := -*fromQty
+		negFromQty = &v
+	}
 	txIn := TransactionInput{
 		Date:        in.Date,
 		Time:        in.Time,
@@ -144,14 +166,35 @@ func buildEntry(ctx context.Context, tx *sql.Tx, in EntryInput, keepTo, keepFrom
 		Notes:       strings.TrimSpace(in.Notes),
 		Status:      status,
 		Splits: []SplitInput{
-			{AccountID: to.ID, Amount: debit, Estimated: est},
-			{AccountID: from.ID, Amount: credit, Estimated: est},
+			{AccountID: to.ID, Amount: debit, Quantity: toQty, Estimated: est},
+			{AccountID: from.ID, Amount: credit, Quantity: negFromQty, Estimated: est},
 		},
 	}
 	if err := validate(txIn); err != nil {
 		return TransactionInput{}, 0, 0, err
 	}
 	return txIn, to.ID, from.ID, nil
+}
+
+func resolveEntryLegQty(accCur, mainCur string, mainAmt, legQty int64, status string, unknown bool, splitIdx int) (*int64, error) {
+	if unknown {
+		if legQty != 0 {
+			return nil, ErrInvalidQuantity.With("split", splitIdx)
+		}
+		return nil, nil
+	}
+	if accCur == mainCur {
+		if legQty != 0 && legQty != mainAmt {
+			return nil, ErrInvalidQuantity.With("split", splitIdx)
+		}
+		v := mainAmt
+		return &v, nil
+	}
+	if legQty <= 0 || legQty > MaxAmount {
+		return nil, ErrInvalidQuantity.With("split", splitIdx)
+	}
+	v := legQty
+	return &v, nil
 }
 
 // defaultRoot is the account type whose root stands in when the user gave no account for a role,

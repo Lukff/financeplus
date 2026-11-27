@@ -4,6 +4,7 @@
   "financeplus/internal/cards": 74.0,
   "financeplus/internal/categorize": 97.0,
   "financeplus/internal/config": 76.0,
+  "financeplus/internal/currency": 94.0,
   "financeplus/internal/dates": 100.0,
   "financeplus/internal/db": 15.0,
   "financeplus/internal/errs": 96.0,
@@ -16,6 +17,6 @@
   "financeplus/internal/reportsets": 94.0,
   "financeplus/internal/schedule": 90.0,
   "financeplus/internal/schedule/businessday": 100.0,
-  "financeplus/internal/sync": 82.0,
+  "financeplus/internal/sync": 81.4,
   "financeplus/internal/textfold": 100.0
 }

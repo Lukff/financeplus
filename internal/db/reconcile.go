@@ -19,7 +19,7 @@ type AccountSplitRow struct {
 }
 
 const accountSplitCols = `s.id, s.transaction_id, t.date, t.time, t.description, COALESCE(p.name, ''),
-	s.amount, s.reconcile_state, s.reconcile_date`
+	s.quantity, s.reconcile_state, s.reconcile_date`
 
 const accountSplitFrom = `FROM splits s
 	JOIN transactions t ON t.id = s.transaction_id
@@ -53,7 +53,7 @@ func scanAccountSplits(rows *sql.Rows) ([]AccountSplitRow, error) {
 // not reconciled yet (none or cleared), oldest first.
 func ListReconcileCandidates(ctx context.Context, q Querier, accountID int64, upTo string) ([]AccountSplitRow, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+accountSplitCols+` `+accountSplitFrom+`
-		WHERE s.account_id = ? AND t.status = 'posted' AND s.amount IS NOT NULL
+		WHERE s.account_id = ? AND t.status = 'posted' AND s.quantity IS NOT NULL
 		  AND s.reconcile_state <> 'reconciled' AND t.date <= ?
 		ORDER BY t.date, t.time, s.id`, accountID, upTo)
 	if err != nil {
@@ -67,7 +67,7 @@ func ListAccountSplitsIn(ctx context.Context, q Querier, accountID int64, txIDs 
 	var out []AccountSplitRow
 	err := forChunks(txIDs, func(marks string, args []any) error {
 		rows, err := q.QueryContext(ctx, `SELECT `+accountSplitCols+` `+accountSplitFrom+`
-			WHERE s.account_id = ? AND t.status = 'posted' AND s.amount IS NOT NULL
+			WHERE s.account_id = ? AND t.status = 'posted' AND s.quantity IS NOT NULL
 			  AND s.transaction_id IN (`+marks+`) ORDER BY s.transaction_id, s.id`,
 			append([]any{accountID}, args...)...)
 		if err != nil {
@@ -86,7 +86,7 @@ func ListAccountSplitsByID(ctx context.Context, q Querier, accountID int64, spli
 	var out []AccountSplitRow
 	err := forChunks(splitIDs, func(marks string, args []any) error {
 		rows, err := q.QueryContext(ctx, `SELECT `+accountSplitCols+` `+accountSplitFrom+`
-			WHERE s.account_id = ? AND t.status = 'posted' AND s.amount IS NOT NULL
+			WHERE s.account_id = ? AND t.status = 'posted' AND s.quantity IS NOT NULL
 			  AND s.id IN (`+marks+`) ORDER BY s.id`, append([]any{accountID}, args...)...)
 		if err != nil {
 			return fmt.Errorf("list account splits by id: %w", err)
@@ -111,7 +111,7 @@ func SumReconciled(ctx context.Context, q Querier, accountID int64) (ReconciledS
 		r    ReconciledSummary
 		last sql.NullString
 	)
-	err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(s.amount), 0), MAX(s.reconcile_date), COUNT(*)
+	err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(s.quantity), 0), MAX(s.reconcile_date), COUNT(*)
 		FROM splits s JOIN transactions t ON t.id = s.transaction_id
 		WHERE s.account_id = ? AND t.status = 'posted' AND s.reconcile_state = 'reconciled'`,
 		accountID).Scan(&r.Sum, &last, &r.SplitCount)

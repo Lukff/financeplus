@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"financeplus/internal/currency"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -41,6 +42,7 @@ var (
 type Entry struct {
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
+	Currency   string    `json:"currency,omitempty"`
 	LastOpened time.Time `json:"lastOpened"` // zero if never opened
 	// HasPassword is true when the ledger has a password; the password itself lives only in this
 	// machine's keyring. AskPassword is this machine's "ask for it to open" setting.
@@ -148,11 +150,23 @@ func (m *Manager) List(ctx context.Context) ([]Entry, error) {
 	return out, nil
 }
 
-// Create makes a new ledger named name and returns its entry. It does not open it.
+// Create makes a new ledger named name in the default currency and returns its entry.
 func (m *Manager) Create(ctx context.Context, name string) (Entry, error) {
+	return m.CreateWithCurrency(ctx, name, currency.Default)
+}
+
+// CreateWithCurrency makes a new ledger named name in cur (empty defaults to currency.Default)
+// and returns its entry. It does not open it.
+func (m *Manager) CreateWithCurrency(ctx context.Context, name, cur string) (Entry, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return Entry{}, err
+	}
+	if cur == "" {
+		cur = currency.Default
+	}
+	if !currency.Known(cur) {
+		return Entry{}, currency.ErrUnknownCurrency.With("currency", cur)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -170,14 +184,14 @@ func (m *Manager) Create(ctx context.Context, name string) (Entry, error) {
 	if err := os.MkdirAll(m.ledgersDir(), 0o700); err != nil {
 		return Entry{}, fmt.Errorf("create ledgers dir: %w", err)
 	}
-	conn, err := db.CreateWithID(ctx, m.ledgerPath(id), id, name)
+	conn, err := db.CreateWithCurrency(ctx, m.ledgerPath(id), id, name, cur)
 	if err != nil {
 		return Entry{}, err
 	}
 	if err := conn.Close(); err != nil {
 		return Entry{}, fmt.Errorf("close new ledger: %w", err)
 	}
-	entry := Entry{ID: id, Name: name}
+	entry := Entry{ID: id, Name: name, Currency: cur}
 	if err := m.save(append(entries, entry)); err != nil {
 		return Entry{}, err
 	}
@@ -379,6 +393,9 @@ func (m *Manager) load(ctx context.Context) ([]Entry, error) {
 	kept := rf.Ledgers[:0]
 	for _, e := range rf.Ledgers {
 		if m.hasFile(e.ID) { // never moves files: a swap may be running
+			if e.Currency == "" {
+				e.Currency = currency.Default
+			}
 			kept = append(kept, e)
 		} else {
 			slog.Warn("ledger file missing, dropping from registry", "ledger_id", e.ID)
@@ -410,7 +427,7 @@ func (m *Manager) rebuild(ctx context.Context) ([]Entry, error) {
 			slog.Warn("skipping file while rebuilding registry", "file", f.Name(), "error", err)
 			continue
 		}
-		e := Entry{ID: id, Name: info.Name}
+		e := Entry{ID: id, Name: info.Name, Currency: info.Currency}
 		// The registry is the only record of a password besides the keyring: a rebuilt one finds it there.
 		if m.vault != nil {
 			if _, ok, err := m.vault.Recall(id); err == nil && ok {

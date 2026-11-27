@@ -284,6 +284,13 @@ const translators: Record<string, Translator> = {
   backup_other_ledger: () => m.error_backup_other_ledger(),
   backup_unreadable: () => m.error_backup_unreadable(),
   backup_not_found: () => m.error_backup_not_found(),
+  unknown_currency: (p) => m.error_unknown_currency({ currency: String(p.currency ?? "") }),
+  invalid_rate: () => m.error_invalid_rate(),
+  currency_not_allowed: () => m.error_currency_not_allowed(),
+  account_currency_immutable: () => m.error_account_currency_immutable(),
+  invalid_split_quantity: () => m.error_invalid_split_quantity(),
+  batch_counterpart_currency: () => m.error_batch_counterpart_currency(),
+  missing_main_amount: () => m.error_missing_main_amount(),
 };
 
 function importField(field: unknown): string {

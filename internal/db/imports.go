@@ -350,7 +350,7 @@ func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from,
 func AccountBalanceOn(ctx context.Context, q Querier, accountID int64, date string) (int64, error) {
 	var bal int64
 	err := q.QueryRowContext(ctx,
-		`SELECT COALESCE(SUM(s.amount), 0) FROM splits s JOIN transactions t ON t.id = s.transaction_id
+		`SELECT COALESCE(SUM(s.quantity), 0) FROM splits s JOIN transactions t ON t.id = s.transaction_id
 		 WHERE s.account_id = ? AND t.status = 'posted' AND t.date <= ?`, accountID, date).Scan(&bal)
 	if err != nil {
 		return 0, fmt.Errorf("account %d balance on %s: %w", accountID, date, err)

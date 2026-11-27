@@ -17,6 +17,7 @@ import { createRuleBackend } from "./rules";
 import { createReportBackend } from "./reports";
 import { budgetsUsingAccount } from "./budgets";
 import { createCashFlowBackend } from "./reportsCashFlow";
+import { createReconcileBackend } from "./reconcile";
 import { filterSetsUsingAccount } from "./reportSets";
 import { createTagBackend } from "./tags";
 
@@ -28,6 +29,7 @@ interface SplitInput {
   id: number;
   accountId: number;
   amount: number;
+  quantity?: number | null;
   memo: string;
   tagIds?: number[] | null;
 }
@@ -48,9 +50,11 @@ interface NewAccountInput {
   kind: string;
   parentId: number;
   groupName: string;
+  currency?: string;
   closingDay?: number;
   dueDay?: number;
   openingBalance: number;
+  openingMainAmount?: number | null;
   openingDate: string;
   openingDescription: string;
   openingAccountName: string;
@@ -174,6 +178,7 @@ export function createAccountBackend(ledgerId: () => string | null) {
     name: string;
     type: string;
     subtype: string;
+    currency: string;
     placeholder: boolean;
     hidden: boolean;
     closed: boolean;
@@ -193,16 +198,21 @@ export function createAccountBackend(ledgerId: () => string | null) {
         const at = rows.length;
         rows.push(null as unknown as AccountRow);
         let total = a.raw;
+        const cur = a.currency ?? "BRL";
         const children = list
           .filter((x) => x.parentId === a.id)
           .sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
-        for (const c of children) total += walk(c, depth + 1);
+        for (const c of children) {
+          const childTotal = walk(c, depth + 1);
+          if ((c.currency ?? "BRL") === cur) total += childTotal;
+        }
         rows[at] = {
           id: a.id,
           parentId: a.parentId,
           name: a.name,
           type: a.type,
           subtype: a.subtype,
+          currency: cur,
           placeholder: a.placeholder,
           hidden: a.hidden,
           closed: a.closed,
@@ -278,7 +288,14 @@ export function createAccountBackend(ledgerId: () => string | null) {
       }
       if (nameTaken([...list, ...created], parentId, name)) fail("account_name_taken", { name });
 
-      const account = blank({ id: seq++, parentId, name, type: info.type, subtype: info.subtype });
+      const account = blank({
+        id: seq++,
+        parentId,
+        name,
+        type: info.type,
+        subtype: info.subtype,
+        currency: input.currency || "BRL",
+      });
       if (input.closingDay) {
         account.closingDay = input.closingDay;
         account.dueDay = input.dueDay;
@@ -396,9 +413,11 @@ export function createAccountBackend(ledgerId: () => string | null) {
         .sort()[0];
       return ok({
         accountId,
+        currency: account.currency ?? "BRL",
         exists: !!entry,
         transactionId: entry?.id ?? 0,
         amount: own ? naturalSign(account.type, own.raw) : 0,
+        mainAmount: own ? naturalSign(account.type, own.raw) : 0,
         date: entry?.date ?? "",
         reconciled: own?.reconcile === "reconciled",
         earliestDate: earliest ?? "",
@@ -406,9 +425,17 @@ export function createAccountBackend(ledgerId: () => string | null) {
       });
     },
 
+    SetCurrency: (id: number, currency: string) => {
+      const account = editable(store(), id);
+      if (account.entries > 0) fail("account_currency_immutable", { account_id: id });
+      account.currency = currency;
+      return ok(undefined);
+    },
+
     SetOpeningBalance: (input: {
       accountId: number;
       amount: number;
+      mainAmount?: number | null;
       date: string;
       openingDescription: string;
       openingAccountName: string;
@@ -507,6 +534,8 @@ export function createAccountBackend(ledgerId: () => string | null) {
   interface EntryInput extends PayeeInput {
     kind: string;
     amount: number;
+    fromQuantity?: number;
+    toQuantity?: number;
     fromId: number;
     toId: number;
     date: string;
@@ -1243,7 +1272,9 @@ export function createAccountBackend(ledgerId: () => string | null) {
             accountId: s.accountId,
             accountPath: accountPath(list, s.accountId),
             accountType: account.type,
+            accountCurrency: account.currency ?? "BRL",
             amount: tx.unknownAmount ? null : s.raw,
+            quantity: tx.unknownAmount ? null : s.raw,
             side: tx.unknownAmount ? "" : s.raw > 0 ? "debit" : "credit",
             estimated: !!tx.estimated,
             memo: s.memo,
@@ -1289,117 +1320,16 @@ export function createAccountBackend(ledgerId: () => string | null) {
     },
   };
 
-  // Stateless reconciliation sessions.
-  const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-  function reconcilable(accountId: number, date: string) {
-    const account = byId(store(), accountId);
-    if (account.type !== "asset" && account.type !== "liability")
-      fail("reconcile_account_type", { account_id: accountId, type: account.type });
-    if (!DATE.test(date)) fail("invalid_date", { date });
-    return account;
-  }
-
-  function candidatesOf(account: MockAccount, date: string) {
-    return txs()
-      .filter((t) => t.date <= date)
-      .sort(byTime)
-      .flatMap((t) =>
-        t.splits.filter((s) => s.accountId === account.id && s.reconcile !== "reconciled").map((s) => ({ t, s })),
-      );
-  }
-
-  function reconciledBalance(account: MockAccount) {
-    return naturalSign(
-      account.type,
-      txs()
-        .flatMap((t) => t.splits)
-        .filter((s) => s.accountId === account.id && s.reconcile === "reconciled")
-        .reduce((sum, s) => sum + s.raw, 0),
-    );
-  }
-
-  const ReconcileService = {
-    Start: (accountId: number, statementDate: string, statementBalance: number) => {
-      const account = reconcilable(accountId, statementDate);
-      const reconciled = reconciledBalance(account);
-      const dates = txs()
-        .flatMap((t) => t.splits)
-        .filter((s) => s.accountId === accountId && s.reconcile === "reconciled")
-        .map((s) => s.reconcileDate ?? "");
-      const candidates = candidatesOf(account, statementDate).map(({ t, s }) => ({
-        splitId: s.id,
-        transactionId: t.id,
-        date: t.date,
-        time: t.time,
-        description: t.description,
-        payeeName: payees.ref(t.payeeId)?.name ?? "",
-        amount: naturalSign(account.type, s.raw),
-        cleared: s.reconcile === "cleared",
-      }));
-      const clearedTotal = candidates.filter((c) => c.cleared).reduce((sum, c) => sum + c.amount, 0);
-      return ok({
-        accountId,
-        statementDate,
-        statementBalance,
-        reconciledBalance: reconciled,
-        lastReconcileDate: dates.sort().pop() ?? "",
-        candidates,
-        clearedTotal,
-        difference: statementBalance - (reconciled + clearedTotal),
-      });
-    },
-
-    Finish: (accountId: number, statementDate: string, statementBalance: number, markedSplitIds: number[]) => {
-      const account = reconcilable(accountId, statementDate);
-      const ids = [...new Set(markedSplitIds ?? [])];
-      const byIdMap = new Map(candidatesOf(account, statementDate).map(({ s }) => [s.id, s]));
-      let marked = 0;
-      for (const id of ids) {
-        const split = byIdMap.get(id);
-        if (!split) fail("reconcile_invalid_split", { split_id: id });
-        marked += naturalSign(account.type, split.raw);
-      }
-      const reconciled = reconciledBalance(account);
-      const difference = statementBalance - (reconciled + marked);
-      if (difference !== 0) {
-        fail("reconcile_difference", {
-          difference,
-          statement_balance: statementBalance,
-          reconciled_balance: reconciled,
-          marked_total: marked,
-        });
-      }
-      for (const id of ids) {
-        const split = byIdMap.get(id)!;
-        split.reconcile = "reconciled";
-        split.reconcileDate = statementDate;
-      }
-      return ok({ reconciled: ids.length, reconciledBalance: reconciled + marked });
-    },
-
-    SetCleared: (accountId: number, transactionIds: number[], cleared: boolean, confirmReconciled: boolean) => {
-      byId(store(), accountId);
-      const state = cleared ? "cleared" : "none";
-      const wanted = new Set(transactionIds ?? []);
-      const own = txs()
-        .filter((t) => wanted.has(t.id))
-        .flatMap((t) => t.splits.filter((s) => s.accountId === accountId).map((s) => ({ t, s })));
-      const reconciled = own.filter(({ s }) => s.reconcile === "reconciled");
-      if (reconciled.length > 0 && !confirmReconciled) {
-        fail("reconciled_split", {
-          split_ids: reconciled.map(({ s }) => s.id),
-          transaction_ids: [...new Set(reconciled.map(({ t }) => t.id))],
-        });
-      }
-      const todo = own.filter(({ s }) => s.reconcile !== state);
-      for (const { s } of todo) {
-        s.reconcile = state;
-        s.reconcileDate = "";
-      }
-      return ok(todo.length);
-    },
-  };
+  const ReconcileService = createReconcileBackend({
+    accounts: () => store(),
+    txs: () => txs(),
+    byId,
+    byTime,
+    payeeName: (id) => payees.ref(id)?.name ?? "",
+    naturalSign,
+    fail,
+    ok,
+  });
 
   /** Posted figures only, natural signs, month to date. */
   /** Open statement for a card with a configured cycle; null otherwise. */

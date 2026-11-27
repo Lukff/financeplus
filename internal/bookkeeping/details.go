@@ -30,12 +30,15 @@ const (
 
 // SplitDetail is one split of a transaction, resolved for display.
 type SplitDetail struct {
-	ID          int64
-	AccountID   int64
-	AccountPath string
-	AccountType string
-	// Amount is raw: debits positive, credits negative. Nil only on forecast entries.
-	Amount    *int64
+	ID              int64
+	AccountID       int64
+	AccountPath     string
+	AccountType     string
+	AccountCurrency string
+	// Amount is raw in the main currency: debits positive, credits negative. Nil only on forecast entries.
+	Amount *int64
+	// Quantity is raw in the account's currency: debits positive, credits negative.
+	Quantity  *int64
 	Estimated bool
 	Memo      string
 	// ReconcileState is none, cleared or reconciled; ReconcileDate is set when reconciled.
@@ -101,7 +104,8 @@ func GetTransactionDetail(ctx context.Context, q db.Querier, id int64) (Transact
 	for _, r := range rows {
 		d.Splits = append(d.Splits, SplitDetail{
 			ID: r.ID, AccountID: r.AccountID, AccountPath: r.AccountPath, AccountType: r.AccountType,
-			Amount: r.Amount, Estimated: r.Estimated, Memo: r.Memo,
+			AccountCurrency: r.AccountCurrency, Amount: r.Amount, Quantity: r.Quantity,
+			Estimated: r.Estimated, Memo: r.Memo,
 			ReconcileState: r.ReconcileState, ReconcileDate: r.ReconcileDate,
 		})
 	}
@@ -140,9 +144,12 @@ type TransactionHeader struct {
 type SplitEdit struct {
 	ID        int64
 	AccountID int64
-	// Amount is raw centavos, debit positive, credit negative; must not be zero.
+	// Amount is raw minor units in the ledger's main currency, debit positive, credit negative; must not be zero.
 	Amount int64
-	Memo   string
+	// Quantity is raw minor units in the account's currency. Nil defaults to Amount on main-currency
+	// accounts and is required on foreign-currency accounts.
+	Quantity *int64
+	Memo     string
 	// TagIDs are the split's complete tag set (at most one per tree): they replace the current
 	// tags, so an empty value clears them. Tags are allowed only on Income/Expenses splits.
 	TagIDs []int64
@@ -178,7 +185,7 @@ func prepare(h TransactionHeader, edits []SplitEdit) (TransactionInput, error) {
 		if s.Amount == 0 {
 			return TransactionInput{}, ErrZeroAmount.With("split", i)
 		}
-		in.Splits[i] = SplitInput{AccountID: s.AccountID, Amount: Amt(s.Amount), Memo: strings.TrimSpace(s.Memo)}
+		in.Splits[i] = SplitInput{AccountID: s.AccountID, Amount: Amt(s.Amount), Quantity: s.Quantity, Memo: strings.TrimSpace(s.Memo)}
 	}
 	if err := validate(in); err != nil {
 		return TransactionInput{}, err
@@ -238,7 +245,7 @@ func CreateTransaction(ctx context.Context, conn TxBeginner, in NewTransaction) 
 	}
 	var id int64
 	err = inTx(ctx, conn, func(tx *sql.Tx) error {
-		if err := checkAccounts(ctx, tx, txIn.Splits); err != nil {
+		if _, err := resolveSplitQuantities(ctx, tx, txIn.Splits); err != nil {
 			return err
 		}
 		if err := checkNotClosed(ctx, tx, in.Splits, nil); err != nil {
@@ -330,7 +337,8 @@ func UpdateTransactionSplits(ctx context.Context, conn TxBeginner, id int64, in 
 			}
 			seen[s.ID] = &in.Splits[i]
 		}
-		if err := checkAccounts(ctx, tx, txIn.Splits); err != nil {
+		quantities, err := resolveSplitQuantities(ctx, tx, txIn.Splits)
+		if err != nil {
 			return err
 		}
 		if err := checkNotClosed(ctx, tx, in.Splits, kept); err != nil {
@@ -341,22 +349,9 @@ func UpdateTransactionSplits(ctx context.Context, conn TxBeginner, id int64, in 
 			return err
 		}
 
-		// Splits whose figures change (or that go away) no longer match what was reconciled.
-		var touched []int64
-		reset := map[int64]bool{}
-		for _, old := range existing {
-			edit := seen[old.ID]
-			changed := edit == nil || edit.AccountID != old.AccountID || old.Amount == nil || *old.Amount != edit.Amount
-			if !changed || old.ReconcileState == ReconcileNone {
-				continue
-			}
-			if old.ReconcileState == ReconcileReconciled {
-				touched = append(touched, old.ID)
-			}
-			reset[old.ID] = true
-		}
-		if len(touched) > 0 && !in.ConfirmReconciled {
-			return ErrReconciledSplit.With("transaction_id", id, "split_ids", touched)
+		reset, err := checkSplitReconciledChanges(id, existing, seen, quantities, in.Splits, in.ConfirmReconciled)
+		if err != nil {
+			return err
 		}
 
 		if err := db.UpdateTransactionHeader(ctx, tx, id, db.TransactionRow{
@@ -383,13 +378,14 @@ func UpdateTransactionSplits(ctx context.Context, conn TxBeginner, id int64, in 
 		for i, s := range in.Splits {
 			splitID := s.ID
 			memo := txIn.Splits[i].Memo
+			qty := quantities[i]
 			if splitID == 0 {
 				splitID, err = db.InsertSplit(ctx, tx, db.SplitRow{
 					TransactionID: id, AccountID: s.AccountID, Amount: Amt(s.Amount),
-					Currency: Currency, Memo: memo,
+					Quantity: qty, Memo: memo,
 				})
 			} else {
-				err = db.UpdateSplitFull(ctx, tx, splitID, s.AccountID, s.Amount, memo, reset[splitID])
+				err = db.UpdateSplitFull(ctx, tx, splitID, s.AccountID, s.Amount, *qty, memo, reset[splitID])
 			}
 			if err != nil {
 				return err
@@ -400,4 +396,31 @@ func UpdateTransactionSplits(ctx context.Context, conn TxBeginner, id int64, in 
 		}
 		return nil
 	})
+}
+
+func checkSplitReconciledChanges(txID int64, existing []db.SplitDetailRow, seen map[int64]*SplitEdit, quantities []*int64, edits []SplitEdit, confirm bool) (map[int64]bool, error) {
+	newQtyByID := map[int64]int64{}
+	for i, s := range edits {
+		if s.ID != 0 {
+			newQtyByID[s.ID] = *quantities[i]
+		}
+	}
+	var touched []int64
+	reset := map[int64]bool{}
+	for _, old := range existing {
+		edit := seen[old.ID]
+		changed := edit == nil || edit.AccountID != old.AccountID || old.Amount == nil || *old.Amount != edit.Amount ||
+			old.Quantity == nil || *old.Quantity != newQtyByID[old.ID]
+		if !changed || old.ReconcileState == ReconcileNone {
+			continue
+		}
+		if old.ReconcileState == ReconcileReconciled {
+			touched = append(touched, old.ID)
+		}
+		reset[old.ID] = true
+	}
+	if len(touched) > 0 && !confirm {
+		return nil, ErrReconciledSplit.With("transaction_id", txID, "split_ids", touched)
+	}
+	return reset, nil
 }

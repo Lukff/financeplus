@@ -18,9 +18,9 @@ type TransactionRow struct {
 type SplitRow struct {
 	TransactionID   int64
 	AccountID       int64
-	Amount          *int64 // centavos; debits positive, credits negative
+	Amount          *int64 // main currency minor units; debits positive, credits negative
+	Quantity        *int64 // account currency minor units; debits positive, credits negative
 	AmountEstimated bool
-	Currency        string
 	Memo            string
 }
 
@@ -38,10 +38,14 @@ func InsertTransaction(ctx context.Context, e Execer, t TransactionRow) (int64, 
 }
 
 func InsertSplit(ctx context.Context, e Execer, s SplitRow) (int64, error) {
+	qty := s.Quantity
+	if qty == nil && s.Amount != nil {
+		qty = s.Amount
+	}
 	res, err := e.ExecContext(ctx,
-		`INSERT INTO splits (transaction_id, account_id, amount, amount_estimated, currency, memo)
+		`INSERT INTO splits (transaction_id, account_id, amount, quantity, amount_estimated, memo)
 		 VALUES (?, ?, ?, ?, ?, ?)`,
-		s.TransactionID, s.AccountID, s.Amount, s.AmountEstimated, s.Currency, s.Memo)
+		s.TransactionID, s.AccountID, s.Amount, qty, s.AmountEstimated, s.Memo)
 	if err != nil {
 		return 0, fmt.Errorf("insert split: %w", err)
 	}
@@ -52,6 +56,7 @@ type SplitRecord struct {
 	ID        int64
 	AccountID int64
 	Amount    *int64
+	Quantity  *int64
 }
 
 // GetTransaction wraps sql.ErrNoRows when missing.
@@ -79,7 +84,7 @@ func GetTransaction(ctx context.Context, q Querier, id int64) (TransactionRow, e
 // ListTransactionSplits returns the splits of a transaction ordered by id.
 func ListTransactionSplits(ctx context.Context, q Querier, transactionID int64) ([]SplitRecord, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, account_id, amount FROM splits WHERE transaction_id = ? ORDER BY id`, transactionID)
+		`SELECT id, account_id, amount, quantity FROM splits WHERE transaction_id = ? ORDER BY id`, transactionID)
 	if err != nil {
 		return nil, fmt.Errorf("list splits: %w", err)
 	}
@@ -89,12 +94,16 @@ func ListTransactionSplits(ctx context.Context, q Querier, transactionID int64) 
 		var (
 			s   SplitRecord
 			amt sql.NullInt64
+			qty sql.NullInt64
 		)
-		if err := rows.Scan(&s.ID, &s.AccountID, &amt); err != nil {
+		if err := rows.Scan(&s.ID, &s.AccountID, &amt, &qty); err != nil {
 			return nil, err
 		}
 		if amt.Valid {
 			s.Amount = &amt.Int64
+		}
+		if qty.Valid {
+			s.Quantity = &qty.Int64
 		}
 		out = append(out, s)
 	}
@@ -113,26 +122,26 @@ func UpdateTransactionHeader(ctx context.Context, e Execer, id int64, t Transact
 	return nil
 }
 
-// UpdateForecastSplit changes a forecast split's account, amount (nil while unknown) and estimated
-// flag, keeping its memo and tags.
-func UpdateForecastSplit(ctx context.Context, e Execer, splitID, accountID int64, amount *int64, estimated bool) error {
-	_, err := e.ExecContext(ctx, `UPDATE splits SET account_id = ?, amount = ?, amount_estimated = ? WHERE id = ?`,
-		accountID, amount, estimated, splitID)
+// UpdateForecastSplit changes a forecast split's account, amount, quantity (nil while unknown)
+// and estimated flag, keeping its memo and tags.
+func UpdateForecastSplit(ctx context.Context, e Execer, splitID, accountID int64, amount, quantity *int64, estimated bool) error {
+	_, err := e.ExecContext(ctx, `UPDATE splits SET account_id = ?, amount = ?, quantity = ?, amount_estimated = ? WHERE id = ?`,
+		accountID, amount, quantity, estimated, splitID)
 	if err != nil {
 		return fmt.Errorf("update forecast split: %w", err)
 	}
 	return nil
 }
 
-// UpdateSplitAccountAmount changes a split's account and amount, keeping its memo and tags.
-// With resetReconcile the reconcile state goes back to 'none'.
-func UpdateSplitAccountAmount(ctx context.Context, e Execer, splitID, accountID, amount int64, resetReconcile bool) error {
-	q := `UPDATE splits SET account_id = ?, amount = ? WHERE id = ?`
+// UpdateSplitAccountAmount changes a split's account, amount, and quantity, keeping its memo and
+// tags. With resetReconcile the reconcile state goes back to 'none'.
+func UpdateSplitAccountAmount(ctx context.Context, e Execer, splitID, accountID, amount, quantity int64, resetReconcile bool) error {
+	q := `UPDATE splits SET account_id = ?, amount = ?, quantity = ? WHERE id = ?`
 	if resetReconcile {
-		q = `UPDATE splits SET account_id = ?, amount = ?,
+		q = `UPDATE splits SET account_id = ?, amount = ?, quantity = ?,
 		            reconcile_state = 'none', reconcile_date = NULL WHERE id = ?`
 	}
-	_, err := e.ExecContext(ctx, q, accountID, amount, splitID)
+	_, err := e.ExecContext(ctx, q, accountID, amount, quantity, splitID)
 	if err != nil {
 		return fmt.Errorf("update split: %w", err)
 	}
@@ -151,22 +160,24 @@ func DeleteTransaction(ctx context.Context, e Execer, id int64) (bool, error) {
 }
 
 type SplitDetailRow struct {
-	ID             int64
-	AccountID      int64
-	AccountPath    string
-	AccountType    string
-	Amount         *int64 // centavos; debits positive, credits negative
-	Estimated      bool
-	Memo           string
-	ReconcileState string // none | cleared | reconciled
-	ReconcileDate  *string
+	ID              int64
+	AccountID       int64
+	AccountPath     string
+	AccountType     string
+	AccountCurrency string
+	Amount          *int64 // main currency minor units; debits positive, credits negative
+	Quantity        *int64 // account currency minor units; debits positive, credits negative
+	Estimated       bool
+	Memo            string
+	ReconcileState  string // none | cleared | reconciled
+	ReconcileDate   *string
 }
 
 // ListSplitDetails returns the splits of a transaction with their account path and type and
 // their reconcile state, ordered by id (the order they were written).
 func ListSplitDetails(ctx context.Context, q Querier, transactionID int64) ([]SplitDetailRow, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT s.id, s.account_id, a.type, s.amount, s.amount_estimated, s.memo,
+		`SELECT s.id, s.account_id, a.type, a.currency, s.amount, s.quantity, s.amount_estimated, s.memo,
 		        s.reconcile_state, s.reconcile_date
 		 FROM splits s JOIN accounts a ON a.id = s.account_id
 		 WHERE s.transaction_id = ? ORDER BY s.id`, transactionID)
@@ -178,15 +189,19 @@ func ListSplitDetails(ctx context.Context, q Querier, transactionID int64) ([]Sp
 		var (
 			s    SplitDetailRow
 			amt  sql.NullInt64
+			qty  sql.NullInt64
 			date sql.NullString
 		)
-		if err := rows.Scan(&s.ID, &s.AccountID, &s.AccountType, &amt, &s.Estimated, &s.Memo,
+		if err := rows.Scan(&s.ID, &s.AccountID, &s.AccountType, &s.AccountCurrency, &amt, &qty, &s.Estimated, &s.Memo,
 			&s.ReconcileState, &date); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		if amt.Valid {
 			s.Amount = &amt.Int64
+		}
+		if qty.Valid {
+			s.Quantity = &qty.Int64
 		}
 		if date.Valid {
 			s.ReconcileDate = &date.String
@@ -234,15 +249,15 @@ func ListSplitTagsOfTransaction(ctx context.Context, q Querier, transactionID in
 	return out, rows.Err()
 }
 
-// UpdateSplitFull rewrites a split's account, amount and memo. With resetReconcile the reconcile
-// state goes back to 'none' (the figures no longer match what was reconciled).
-func UpdateSplitFull(ctx context.Context, e Execer, splitID, accountID, amount int64, memo string, resetReconcile bool) error {
-	q := `UPDATE splits SET account_id = ?, amount = ?, memo = ? WHERE id = ?`
+// UpdateSplitFull rewrites a split's account, amount, quantity and memo. With resetReconcile the
+// reconcile state goes back to 'none' (the figures no longer match what was reconciled).
+func UpdateSplitFull(ctx context.Context, e Execer, splitID, accountID, amount, quantity int64, memo string, resetReconcile bool) error {
+	q := `UPDATE splits SET account_id = ?, amount = ?, quantity = ?, memo = ? WHERE id = ?`
 	if resetReconcile {
-		q = `UPDATE splits SET account_id = ?, amount = ?, memo = ?,
+		q = `UPDATE splits SET account_id = ?, amount = ?, quantity = ?, memo = ?,
 		            reconcile_state = 'none', reconcile_date = NULL WHERE id = ?`
 	}
-	if _, err := e.ExecContext(ctx, q, accountID, amount, memo, splitID); err != nil {
+	if _, err := e.ExecContext(ctx, q, accountID, amount, quantity, memo, splitID); err != nil {
 		return fmt.Errorf("update split: %w", err)
 	}
 	return nil

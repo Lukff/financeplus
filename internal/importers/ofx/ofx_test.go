@@ -333,10 +333,40 @@ func TestAmounts(t *testing.T) {
 		{"92233720368547759", 0, false},
 	}
 	for _, tt := range tests {
-		got, ok := parseAmount(tt.in)
+		got, ok := parseAmount(tt.in, 2)
 		if ok != tt.ok || (ok && got != tt.want) {
 			t.Errorf("parseAmount(%q) = %d %v, want %d %v", tt.in, got, ok, tt.want, tt.ok)
 		}
+	}
+}
+
+func TestParseCurrencies0And3Decimals(t *testing.T) {
+	// Note: CURDEF inside STMTRS/CCSTMTRS is read regardless of position relative to BANKTRANLIST.
+	jpyDoc := "OFXHEADER:100\nENCODING:UTF-8\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>" +
+		"<BANKTRANLIST><DTSTART>20260101<DTEND>20260131" +
+		"<STMTTRN><DTPOSTED>20260105<TRNAMT>-1500<FITID>j1<MEMO>Ramen</STMTTRN>" +
+		"</BANKTRANLIST><CURDEF>JPY<LEDGERBAL><BALAMT>8500.00<DTASOF>20260105</LEDGERBAL>" +
+		"</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>"
+	st, err := Importer{}.Parse([]byte(jpyDoc))
+	if err != nil {
+		t.Fatalf("JPY parse: %v", err)
+	}
+	if st.Info.Currency != "JPY" || st.Lines[0].Amount != -1500 || st.Info.Balance == nil || *st.Info.Balance != 8500 {
+		t.Fatalf("JPY got info=%+v line=%+v", st.Info, st.Lines[0])
+	}
+
+	bhdDoc := "OFXHEADER:100\nENCODING:UTF-8\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>BHD" +
+		"<BANKACCTFROM><BANKID>1<ACCTID>2<ACCTTYPE>CHECKING</BANKACCTFROM>" +
+		"<BANKTRANLIST><DTSTART>20260101<DTEND>20260131" +
+		"<STMTTRN><DTPOSTED>20260105<TRNAMT>-12.345<FITID>b1<MEMO>Coffee</STMTTRN>" +
+		"</BANKTRANLIST><LEDGERBAL><BALAMT>100.5<DTASOF>20260105</LEDGERBAL>" +
+		"</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>"
+	st, err = Importer{}.Parse([]byte(bhdDoc))
+	if err != nil {
+		t.Fatalf("BHD parse: %v", err)
+	}
+	if st.Info.Currency != "BHD" || st.Lines[0].Amount != -12345 || st.Info.Balance == nil || *st.Info.Balance != 100500 {
+		t.Fatalf("BHD got info=%+v line=%+v", st.Info, st.Lines[0])
 	}
 }
 

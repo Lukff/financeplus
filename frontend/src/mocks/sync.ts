@@ -133,11 +133,20 @@ export function createSyncBackend(
   addLedger: (name: string) => {
     id: string;
     name: string;
+    currency: string;
     lastOpened: string;
     locked: boolean;
     hasPassword: boolean;
     passwordLost: boolean;
-  } = () => ({ id: "x", name: "x", lastOpened: "", locked: false, hasPassword: false, passwordLost: false }),
+  } = () => ({
+    id: "x",
+    name: "x",
+    currency: "BRL",
+    lastOpened: "",
+    locked: false,
+    hasPassword: false,
+    passwordLost: false,
+  }),
   passwords: LedgerPasswords = { get: () => "", set: () => {}, clear: () => {} },
 ) {
   const open = (): string => currentId() ?? fail("no_ledger_open");

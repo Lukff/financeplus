@@ -32,7 +32,7 @@ func fill(t testing.TB, n int) (*ledger, []int64) {
 	}
 	defer tx.Rollback()
 	insTx, _ := tx.PrepareContext(ctx, `INSERT INTO transactions (date, description) VALUES (?, 'x')`)
-	insSplit, _ := tx.PrepareContext(ctx, `INSERT INTO splits (transaction_id, account_id, amount) VALUES (?, ?, ?)`)
+	insSplit, _ := tx.PrepareContext(ctx, `INSERT INTO splits (transaction_id, account_id, amount, quantity) VALUES (?, ?, ?, ?)`)
 	insTag, _ := tx.PrepareContext(ctx, `INSERT INTO split_tags (split_id, tag_id) VALUES (?, ?)`)
 	start := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	from := []int64{l.bank, l.card, l.wallet}
@@ -44,11 +44,11 @@ func fill(t testing.TB, n int) (*ledger, []int64) {
 		}
 		id, _ := res.LastInsertId()
 		amt := int64(100 + i%9000)
-		sres, err := insSplit.ExecContext(ctx, id, l.expenses, amt)
+		sres, err := insSplit.ExecContext(ctx, id, l.expenses, amt, amt)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := insSplit.ExecContext(ctx, id, from[i%3], -amt); err != nil {
+		if _, err := insSplit.ExecContext(ctx, id, from[i%3], -amt, -amt); err != nil {
 			t.Fatal(err)
 		}
 		if i%5 != 0 { // 80% tagged, in one or two trees

@@ -12,6 +12,7 @@ type Account struct {
 	Name        string
 	Type        string
 	Subtype     string
+	Currency    string
 	Placeholder bool
 	Hidden      bool
 	Closed      bool
@@ -27,10 +28,10 @@ func GetAccount(ctx context.Context, q Querier, id int64) (Account, error) {
 		parent sql.NullInt64
 	)
 	err := q.QueryRowContext(ctx,
-		`SELECT id, parent_id, name, type, COALESCE(subtype, ''), placeholder, hidden, closed,
+		`SELECT id, parent_id, name, type, COALESCE(subtype, ''), currency, placeholder, hidden, closed,
 		        COALESCE(closing_day, 0), COALESCE(due_day, 0)
 		 FROM accounts WHERE id = ?`, id).
-		Scan(&a.ID, &parent, &a.Name, &a.Type, &a.Subtype, &a.Placeholder, &a.Hidden, &a.Closed, &a.ClosingDay, &a.DueDay)
+		Scan(&a.ID, &parent, &a.Name, &a.Type, &a.Subtype, &a.Currency, &a.Placeholder, &a.Hidden, &a.Closed, &a.ClosingDay, &a.DueDay)
 	if err != nil {
 		return Account{}, fmt.Errorf("get account %d: %w", id, err)
 	}

@@ -14,12 +14,12 @@ type AccountRow struct {
 	Balance int64
 }
 
-// ListAccountRows returns every account with its raw balance, in id order.
+// ListAccountRows returns every account with its raw balance in its own currency, in id order.
 func ListAccountRows(ctx context.Context, q Querier) ([]AccountRow, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT a.id, a.parent_id, a.name, a.type, COALESCE(a.subtype, ''), a.placeholder, a.hidden, a.closed,
+		SELECT a.id, a.parent_id, a.name, a.type, COALESCE(a.subtype, ''), a.currency, a.placeholder, a.hidden, a.closed,
 		       COALESCE(a.closing_day, 0), COALESCE(a.due_day, 0),
-		       COALESCE(SUM(CASE WHEN t.status = 'posted' THEN s.amount END), 0)
+		       COALESCE(SUM(CASE WHEN t.status = 'posted' THEN s.quantity END), 0)
 		FROM accounts a
 		LEFT JOIN splits s ON s.account_id = a.id
 		LEFT JOIN transactions t ON t.id = s.transaction_id
@@ -35,7 +35,7 @@ func ListAccountRows(ctx context.Context, q Querier) ([]AccountRow, error) {
 			r      AccountRow
 			parent sql.NullInt64
 		)
-		if err := rows.Scan(&r.ID, &parent, &r.Name, &r.Type, &r.Subtype, &r.Placeholder, &r.Hidden, &r.Closed, &r.ClosingDay, &r.DueDay, &r.Balance); err != nil {
+		if err := rows.Scan(&r.ID, &parent, &r.Name, &r.Type, &r.Subtype, &r.Currency, &r.Placeholder, &r.Hidden, &r.Closed, &r.ClosingDay, &r.DueDay, &r.Balance); err != nil {
 			return nil, fmt.Errorf("list accounts: %w", err)
 		}
 		if parent.Valid {
@@ -51,6 +51,7 @@ type NewAccountRow struct {
 	Name        string
 	Type        string
 	Subtype     string // empty means none
+	Currency    string
 	Placeholder bool
 	// ClosingDay and DueDay set the card cycle; 0 means none.
 	ClosingDay int
@@ -62,10 +63,14 @@ func InsertAccount(ctx context.Context, e Execer, a NewAccountRow) (int64, error
 	if a.Subtype != "" {
 		subtype = a.Subtype
 	}
+	cur := a.Currency
+	if cur == "" {
+		return 0, errors.New("insert account: currency is required")
+	}
 	res, err := e.ExecContext(ctx,
-		`INSERT INTO accounts (parent_id, name, type, subtype, placeholder, closing_day, due_day)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		a.ParentID, a.Name, a.Type, subtype, a.Placeholder, nullDay(a.ClosingDay), nullDay(a.DueDay))
+		`INSERT INTO accounts (parent_id, name, type, subtype, currency, placeholder, closing_day, due_day)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ParentID, a.Name, a.Type, subtype, cur, a.Placeholder, nullDay(a.ClosingDay), nullDay(a.DueDay))
 	if err != nil {
 		return 0, fmt.Errorf("insert account: %w", err)
 	}
@@ -77,6 +82,11 @@ const touched = `updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
 func SetAccountName(ctx context.Context, e Execer, id int64, name string) error {
 	_, err := e.ExecContext(ctx, `UPDATE accounts SET name = ?, `+touched+` WHERE id = ?`, name, id)
 	return wrapErr("rename account", err)
+}
+
+func SetAccountCurrency(ctx context.Context, e Execer, id int64, cur string) error {
+	_, err := e.ExecContext(ctx, `UPDATE accounts SET currency = ?, `+touched+` WHERE id = ?`, cur, id)
+	return wrapErr("set account currency", err)
 }
 
 func nullDay(d int) any {
@@ -157,20 +167,24 @@ func SiblingNameTaken(ctx context.Context, q Querier, parentID *int64, name stri
 	return n > 0, err
 }
 
-// SubtreeBalance is the raw posted balance of an account and all its descendants.
-func SubtreeBalance(ctx context.Context, q Querier, id int64) (int64, error) {
-	var v int64
+// SubtreeHasNonZeroBalance reports whether the account or any descendant has a non-zero
+// posted balance in its own currency (never summing across currencies).
+func SubtreeHasNonZeroBalance(ctx context.Context, q Querier, id int64) (bool, error) {
+	var has int
 	err := q.QueryRowContext(ctx, `
 		WITH RECURSIVE sub(id) AS (
 			SELECT ? UNION ALL SELECT a.id FROM accounts a JOIN sub ON a.parent_id = sub.id
 		)
-		SELECT COALESCE(SUM(s.amount), 0)
-		FROM splits s JOIN transactions t ON t.id = s.transaction_id
-		WHERE t.status = 'posted' AND s.account_id IN (SELECT id FROM sub)`, id).Scan(&v)
+		SELECT EXISTS (
+			SELECT 1 FROM splits s JOIN transactions t ON t.id = s.transaction_id
+			WHERE t.status = 'posted' AND s.account_id IN (SELECT id FROM sub)
+			GROUP BY s.account_id
+			HAVING COALESCE(SUM(s.quantity), 0) <> 0
+		)`, id).Scan(&has)
 	if err != nil {
-		return 0, fmt.Errorf("subtree balance: %w", err)
+		return false, fmt.Errorf("subtree balance: %w", err)
 	}
-	return v, nil
+	return has != 0, nil
 }
 
 // IsDescendant reports whether candidate is id itself or lies below it in the tree.
@@ -226,8 +240,10 @@ type OpeningEntry struct {
 	Description    string
 	Notes          string
 	AccountSplitID int64
-	// Amount is the raw amount of the account's split (debits positive).
-	Amount         int64
+	// Amount is the raw main-currency amount (debits positive).
+	Amount int64
+	// Quantity is the raw account-currency quantity (debits positive).
+	Quantity       int64
 	ReconcileState string // of the account's split
 	EquitySplitID  int64
 }
@@ -241,14 +257,14 @@ func FindOpeningEntry(ctx context.Context, q Querier, accountID, openingID int64
 		tm sql.NullString
 	)
 	err := q.QueryRowContext(ctx,
-		`SELECT t.id, t.date, t.time, t.description, t.notes, a.id, a.amount, a.reconcile_state, o.id
+		`SELECT t.id, t.date, t.time, t.description, t.notes, a.id, a.amount, a.quantity, a.reconcile_state, o.id
 		 FROM transactions t
 		 JOIN splits a ON a.transaction_id = t.id AND a.account_id = ?
 		 JOIN splits o ON o.transaction_id = t.id AND o.account_id = ?
-		 WHERE t.status = 'posted' AND a.amount IS NOT NULL
+		 WHERE t.status = 'posted' AND a.amount IS NOT NULL AND a.quantity IS NOT NULL
 		   AND (SELECT COUNT(*) FROM splits x WHERE x.transaction_id = t.id) = 2
 		 ORDER BY t.date, t.id LIMIT 1`, accountID, openingID).
-		Scan(&e.TransactionID, &e.Date, &tm, &e.Description, &e.Notes, &e.AccountSplitID, &e.Amount,
+		Scan(&e.TransactionID, &e.Date, &tm, &e.Description, &e.Notes, &e.AccountSplitID, &e.Amount, &e.Quantity,
 			&e.ReconcileState, &e.EquitySplitID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OpeningEntry{}, false, nil

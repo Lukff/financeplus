@@ -191,9 +191,9 @@ func ListRegister(ctx context.Context, q Querier, accountID int64, f RegisterFil
 // is the account id.
 const registerCTE = `
 WITH net AS (
-	SELECT t.id, t.date, t.time, t.description, t.notes, t.payee_id, SUM(s.amount) AS amt
+	SELECT t.id, t.date, t.time, t.description, t.notes, t.payee_id, SUM(s.quantity) AS amt
 	FROM splits s JOIN transactions t ON t.id = s.transaction_id
-	WHERE s.account_id = ?1 AND t.status = 'posted' AND s.amount IS NOT NULL
+	WHERE s.account_id = ?1 AND t.status = 'posted' AND s.quantity IS NOT NULL
 	GROUP BY t.id
 ),
 run AS (
@@ -329,7 +329,7 @@ type UpcomingRow struct {
 // take part in balances; the register shows them apart.
 func ListUpcoming(ctx context.Context, q Querier, accountID int64) ([]UpcomingRow, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.date, t.description, COALESCE(p.name, ''), s.amount, s.amount_estimated,
+		SELECT t.id, t.date, t.description, COALESCE(p.name, ''), s.quantity, s.amount_estimated,
 		       COALESCE(t.installment_plan_id, 0), COALESCE(t.installment_no, 0), COALESCE(ip.count, 0), COALESCE(t.schedule_id, 0)
 		FROM splits s
 		JOIN transactions t ON t.id = s.transaction_id

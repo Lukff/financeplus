@@ -184,25 +184,15 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 		if err != nil {
 			return err
 		}
-		if err := checkAccounts(ctx, tx, txIn.Splits); err != nil {
+		if _, err := resolveSplitQuantities(ctx, tx, txIn.Splits); err != nil {
 			return err
 		}
-		resetDebit := debit.AccountID != to || *debit.Amount != in.Amount
-		resetCredit := credit.AccountID != from || *credit.Amount != -in.Amount
-		var touched []int64
-		for _, c := range []struct {
-			id    int64
-			reset bool
-		}{{debit.ID, resetDebit}, {credit.ID, resetCredit}} {
-			if c.reset && stateOf[c.id] == ReconcileReconciled {
-				touched = append(touched, c.id)
-			}
+		toQty := *txIn.Splits[0].Quantity
+		fromQty := *txIn.Splits[1].Quantity
+		resetDebit, resetCredit, err := checkSimpleReconciled(id, debit, credit, to, from, in.Amount, toQty, fromQty, stateOf, in.ConfirmReconciled)
+		if err != nil {
+			return err
 		}
-		if len(touched) > 0 && !in.ConfirmReconciled {
-			return ErrReconciledSplit.With("transaction_id", id, "split_ids", touched)
-		}
-		resetDebit = resetDebit && stateOf[debit.ID] != ReconcileNone
-		resetCredit = resetCredit && stateOf[credit.ID] != ReconcileNone
 		if err := db.UpdateTransactionHeader(ctx, tx, id, db.TransactionRow{
 			Date: txIn.Date, Time: txIn.Time, Description: txIn.Description, Notes: txIn.Notes,
 		}); err != nil {
@@ -223,14 +213,32 @@ func UpdateTransaction(ctx context.Context, conn TxBeginner, id int64, in EntryI
 				return err
 			}
 		}
-		if err := db.UpdateSplitAccountAmount(ctx, tx, debit.ID, to, in.Amount, resetDebit); err != nil {
+		if err := db.UpdateSplitAccountAmount(ctx, tx, debit.ID, to, in.Amount, toQty, resetDebit); err != nil {
 			return err
 		}
-		if err := db.UpdateSplitAccountAmount(ctx, tx, credit.ID, from, -in.Amount, resetCredit); err != nil {
+		if err := db.UpdateSplitAccountAmount(ctx, tx, credit.ID, from, -in.Amount, fromQty, resetCredit); err != nil {
 			return err
 		}
 		return replaceEntryTags(ctx, tx, in, rows, debit.ID, credit.ID)
 	})
+}
+
+func checkSimpleReconciled(id int64, debit, credit db.SplitRecord, to, from, amt, toQty, fromQty int64, stateOf map[int64]string, confirm bool) (bool, bool, error) {
+	resetDebit := debit.AccountID != to || *debit.Amount != amt || debit.Quantity == nil || *debit.Quantity != toQty
+	resetCredit := credit.AccountID != from || *credit.Amount != -amt || credit.Quantity == nil || *credit.Quantity != fromQty
+	var touched []int64
+	for _, c := range []struct {
+		id    int64
+		reset bool
+	}{{debit.ID, resetDebit}, {credit.ID, resetCredit}} {
+		if c.reset && stateOf[c.id] == ReconcileReconciled {
+			touched = append(touched, c.id)
+		}
+	}
+	if len(touched) > 0 && !confirm {
+		return false, false, ErrReconciledSplit.With("transaction_id", id, "split_ids", touched)
+	}
+	return resetDebit && stateOf[debit.ID] != ReconcileNone, resetCredit && stateOf[credit.ID] != ReconcileNone, nil
 }
 
 // replaceEntryTags puts an edited entry's tags (rows, already checked) on its Income/Expenses split

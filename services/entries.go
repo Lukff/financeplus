@@ -18,8 +18,12 @@ func NewEntryService(session *ledgers.Session) *EntryService {
 type EntryInput struct {
 	// Kind is "expense", "income" or "transfer".
 	Kind string `json:"kind"`
-	// Amount is in centavos and always positive.
+	// Amount is in the ledger's main currency minor units and always positive.
 	Amount int64 `json:"amount"`
+	// FromQuantity and ToQuantity are non-negative minor units in the respective account's currency
+	// (0 defaults to Amount for main-currency accounts).
+	FromQuantity int64 `json:"fromQuantity"`
+	ToQuantity   int64 `json:"toQuantity"`
 	// FromID and ToID are account ids; 0 means the default (the Expenses root as the To of an
 	// expense, the Income root as the From of an income).
 	FromID int64 `json:"fromId"`
@@ -51,7 +55,9 @@ type EntryInput struct {
 
 func (in EntryInput) toBookkeeping() bookkeeping.EntryInput {
 	e := bookkeeping.EntryInput{
-		Kind: bookkeeping.EntryKind(in.Kind), Amount: in.Amount, FromID: in.FromID, ToID: in.ToID,
+		Kind: bookkeeping.EntryKind(in.Kind), Amount: in.Amount,
+		FromQuantity: in.FromQuantity, ToQuantity: in.ToQuantity,
+		FromID: in.FromID, ToID: in.ToID,
 		Date: in.Date, Description: in.Description, Notes: in.Notes,
 	}
 	if in.Time != "" {
