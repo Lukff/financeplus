@@ -58,9 +58,17 @@ test("a dollar account in a real ledger: opening balance, spending, a transfer a
 
   // Settings lists the rates the entries used, newest first.
   await goTo(page, "Configurações");
+  // The card shows the rate in effect; the history dialog lists every rate, newest first.
   const rates = page.getByTestId("rates");
+  await expect(rates.getByTestId("rate-current")).toHaveCount(1);
   await expect(rates).toContainText("1 USD = R$ 6,00");
-  await expect(rates).toContainText("1 USD = R$ 5,50");
+  await expect(rates).not.toContainText("1 USD = R$ 5,50");
+  await rates.getByRole("button", { name: /Ver histórico \(3\)/ }).click();
+  const history = page.getByTestId("rates-history");
+  await expect(history.getByTestId("rate-item")).toHaveCount(3);
+  await expect(history.getByTestId("rate-item").first()).toContainText("1 USD = R$ 6,00");
+  await expect(history).toContainText("1 USD = R$ 5,50");
+  await page.keyboard.press("Escape");
 
   // The command bar finds the rates by name and by "configurações", without taking the place of
   // "Ir para Configurações" (covered in command-bar.spec.ts).

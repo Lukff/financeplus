@@ -11,6 +11,8 @@
   import RateList from "./RateList.svelte";
   import Segment from "$lib/components/Segment.svelte";
   import ShortcutEditor from "$lib/components/ShortcutEditor.svelte";
+  import Button from "$lib/components/Button.svelte";
+  import Dialog from "$lib/components/Dialog.svelte";
   import { shortcuts, type ShortcutGroup } from "$lib/shortcuts.svelte";
   import { preferences } from "$lib/preferences.svelte";
   import { parseOverrides, PREF_SHORTCUTS, withKey, withoutOverride } from "$lib/shortcutKeys";
@@ -40,6 +42,8 @@
     ),
   );
   const overrides = $derived(parseOverrides(preferences.get(PREF_SHORTCUTS)));
+  let shortcutsOpen = $state(false);
+  const changedCount = $derived(Object.keys(overrides).length);
   const defaults = $derived(shortcuts.list.map((s) => ({ id: s.id, keys: s.defaultKeys })));
 
   const widthLabels: Record<ContentWidth, () => string> = {
@@ -110,8 +114,21 @@
   <div class="fp-card fp-stack" data-testid="settings-shortcuts">
     <div class="head">
       <h2 class="text-title-3">{m.settings_shortcuts_title()}</h2>
-      <p class="hint">{m.settings_shortcuts_hint()}</p>
+      <p class="hint">
+        {m.settings_shortcuts_summary({ count: shortcuts.list.length })}{#if changedCount > 0}
+          · {changedCount === 1
+            ? m.settings_shortcuts_changed_one()
+            : m.settings_shortcuts_changed_other({ count: changedCount })}{/if}
+      </p>
     </div>
+    <div>
+      <Button variant="secondary" size="sm" onclick={() => (shortcutsOpen = true)}>{m.settings_shortcuts_open()}</Button
+      >
+    </div>
+  </div>
+
+  <Dialog bind:open={shortcutsOpen} wide hideActions title={m.settings_shortcuts_title()}>
+    <p class="hint">{m.settings_shortcuts_hint()}</p>
     <ShortcutEditor
       items={shortcutItems}
       groupTitle={(g) => groupTitles[g as ShortcutGroup]()}
@@ -121,7 +138,7 @@
       onresetall={() => void preferences.set(PREF_SHORTCUTS, "{}")}
       onrecording={(on) => (shortcuts.paused = on)}
     />
-  </div>
+  </Dialog>
 
   <RateList />
 

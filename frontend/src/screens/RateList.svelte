@@ -20,6 +20,7 @@
   import IconButton from "$lib/components/IconButton.svelte";
   import Segment from "$lib/components/Segment.svelte";
   import TextField from "$lib/components/TextField.svelte";
+  import TextLink from "$lib/components/TextLink.svelte";
 
   let rates = $state<RateView[] | null>(null);
   let addOpen = $state(false);
@@ -30,6 +31,20 @@
   let delTarget = $state<RateView | null>(null);
   let delOpen = $state(false);
   let delError = $state("");
+  let historyCur = $state<string | null>(null);
+  let historyOpen = $state(false);
+
+  // The card shows the rate in effect per currency (the list comes newest first); the full list,
+  // which grows with every entry in another currency, lives in the history dialog.
+  const current = $derived((rates ?? []).filter((r, i, all) => all.findIndex((x) => x.currency === r.currency) === i));
+  const history = $derived((rates ?? []).filter((r) => r.currency === historyCur));
+  const sourceText = (r: RateView) =>
+    r.source === "manual" ? m.rates_source_manual_lower() : m.rates_source_entry_lower();
+
+  function openHistory(currency: string) {
+    historyCur = currency;
+    historyOpen = true;
+  }
 
   const foreignCurrencies = $derived(UI_CURRENCIES.filter((c) => c !== ledgerState.currency));
 
@@ -104,30 +119,58 @@
     <div data-testid="rates-empty"><EmptyState compact tone="neutral" icon={Coins} title={m.rates_empty()} /></div>
   {:else}
     <ul class="fp-stack rate-list">
-      {#each rates as r (`${r.source}-${r.id}`)}
-        <li class="rate-item" data-testid="rate-item">
+      {#each current as r (r.currency)}
+        <li class="rate-item" data-testid="rate-current">
           <div class="rate-info">
             <strong class="fp-num">{formatImpliedRate(r.num, r.den, ledgerState.currency, r.currency)}</strong>
-            <span class="fp-muted">{formatDate(r.date)} · {r.currency}</span>
+            <span class="fp-muted">{m.rates_current_since({ date: formatDate(r.date), source: sourceText(r) })}</span>
           </div>
-          <div class="rate-actions">
-            <Badge tone={r.source === "manual" ? "info" : undefined}>
-              {r.source === "manual" ? m.rates_source_manual() : m.rates_source_entry()}
-            </Badge>
-            {#if r.source === "manual"}
-              <IconButton
-                icon={Trash2}
-                size="sm"
-                label={m.rates_delete_aria({ date: formatDate(r.date), currency: r.currency })}
-                onclick={() => askDelete(r)}
-              />
-            {/if}
-          </div>
+          <TextLink onclick={() => openHistory(r.currency)}>
+            {m.rates_history_link({ count: (rates ?? []).filter((x) => x.currency === r.currency).length })}
+          </TextLink>
         </li>
       {/each}
     </ul>
   {/if}
 </div>
+
+<Dialog bind:open={historyOpen} wide hideActions title={m.rates_history_title({ currency: historyCur ?? "" })}>
+  <div data-testid="rates-history">
+    <table class="fp-htable">
+      <thead>
+        <tr>
+          <th>{m.rates_history_col_date()}</th>
+          <th class="fp-num">{m.rates_history_col_rate()}</th>
+          <th>{m.rates_history_col_source()}</th>
+          <th><span class="fp-sr">{m.rates_delete_title()}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each history as r (`${r.source}-${r.id}`)}
+          <tr data-testid="rate-item">
+            <td>{formatDate(r.date)}</td>
+            <td class="fp-num">{formatImpliedRate(r.num, r.den, ledgerState.currency, r.currency)}</td>
+            <td>
+              <Badge tone={r.source === "manual" ? "info" : undefined}>
+                {r.source === "manual" ? m.rates_source_manual() : m.rates_source_entry()}
+              </Badge>
+            </td>
+            <td>
+              {#if r.source === "manual"}
+                <IconButton
+                  icon={Trash2}
+                  size="sm"
+                  label={m.rates_delete_aria({ date: formatDate(r.date), currency: r.currency })}
+                  onclick={() => askDelete(r)}
+                />
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+</Dialog>
 
 <Dialog
   bind:open={addOpen}
@@ -183,8 +226,7 @@
     margin: 0;
   }
   .rate-top,
-  .rate-item,
-  .rate-actions {
+  .rate-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -196,6 +238,7 @@
   .rate-info {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: var(--space-1);
     min-width: 0;
   }
@@ -203,8 +246,5 @@
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-  .rate-actions {
-    gap: var(--space-2);
   }
 </style>

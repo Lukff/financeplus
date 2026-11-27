@@ -2317,5 +2317,17 @@
   "cmd_go_rates": "Go to Currencies and rates",
   "cmd_go_rates_keywords": "settings currencies exchange rate usd dollar",
   "accounts_no_rate": "No rate",
-  "reports_missing_rate_note": "Accounts in {currencies} have no exchange rate yet and were excluded from totals."
+  "reports_missing_rate_note": "Accounts in {currencies} have no exchange rate yet and were excluded from totals.",
+  "rates_current_since": "In effect since {date} · {source}",
+  "rates_history_link": "See history ({count})",
+  "rates_history_title": "Rate history · {currency}",
+  "rates_history_col_date": "Date",
+  "rates_history_col_rate": "Rate",
+  "rates_history_col_source": "Source",
+  "rates_source_manual_lower": "typed by hand",
+  "rates_source_entry_lower": "used in an entry",
+  "settings_shortcuts_summary": "{count} shortcuts",
+  "settings_shortcuts_open": "See and change shortcuts",
+  "settings_shortcuts_changed_one": "1 changed",
+  "settings_shortcuts_changed_other": "{count} changed"
 }

@@ -1,13 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goTo, openLedger } from "./helpers";
 
-const editor = (page: Page) => page.getByTestId("settings-shortcuts");
+// The list lives in a dialog opened from the Settings card ("Ver e alterar atalhos").
+const editor = (page: Page) => page.getByTestId("shortcut-editor");
+const card = (page: Page) => page.getByTestId("settings-shortcuts");
+async function openEditor(page: Page) {
+  await card(page).getByRole("button", { name: "Ver e alterar atalhos" }).click();
+  await expect(editor(page)).toBeVisible();
+}
 const row = (page: Page, id: string) => editor(page).locator(`li[data-shortcut="${id}"]`);
 const quickEntry = (page: Page) => page.getByRole("dialog", { name: /Novo lançamento|Gastei|Recebi|Transferi/ });
 
 test.beforeEach(async ({ page }) => {
   await openLedger(page);
   await goTo(page, "Configurações");
+  await openEditor(page);
 });
 
 test("a recorded key replaces the default at once, everywhere it is shown", async ({ page }) => {
@@ -19,6 +26,10 @@ test("a recorded key replaces the default at once, everywhere it is shown", asyn
   await page.keyboard.press("Control+Alt+n");
   await expect(quickEntry(page)).toBeHidden();
   await expect(row(page, "entry.new").locator("kbd")).toHaveText("Ctrl Alt N");
+  // Closing the list, the card counts the changed key.
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeHidden();
+  await expect(card(page)).toContainText("1 alterado");
 
   await page.keyboard.press("n");
   await expect(quickEntry(page)).toBeHidden();
@@ -87,5 +98,6 @@ test("the chosen keys are kept in the livro", async ({ page }) => {
   await page.reload();
   await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
   await goTo(page, "Configurações");
+  await openEditor(page);
   await expect(row(page, "import").locator("kbd")).toHaveText("Ctrl Alt I");
 });

@@ -2317,5 +2317,17 @@
   "cmd_go_rates": "Ir para Moedas e cotações",
   "cmd_go_rates_keywords": "configuracoes moedas cotacao cambio dolar",
   "accounts_no_rate": "Sem cotação",
-  "reports_missing_rate_note": "Contas em {currencies} ainda não têm cotação e ficaram fora dos totais."
+  "reports_missing_rate_note": "Contas em {currencies} ainda não têm cotação e ficaram fora dos totais.",
+  "rates_current_since": "Em vigor desde {date} · {source}",
+  "rates_history_link": "Ver histórico ({count})",
+  "rates_history_title": "Histórico de cotações · {currency}",
+  "rates_history_col_date": "Data",
+  "rates_history_col_rate": "Cotação",
+  "rates_history_col_source": "Origem",
+  "rates_source_manual_lower": "cotação manual",
+  "rates_source_entry_lower": "usada num lançamento",
+  "settings_shortcuts_summary": "{count} atalhos",
+  "settings_shortcuts_open": "Ver e alterar atalhos",
+  "settings_shortcuts_changed_one": "1 alterado",
+  "settings_shortcuts_changed_other": "{count} alterados"
 }
