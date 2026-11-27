@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { keepFresh } from "$lib/ledgerActivity.svelte";
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
@@ -282,6 +283,16 @@
         keywords: () => m.cmd_sync_keywords(),
         available: () => !!syncState() && syncState() !== "off",
         run: () => router.go("/sincronizacao"),
+      }),
+      commandBar.register({
+        id: "go:/configuracoes#moedas",
+        group: "screens",
+        label: () => m.cmd_go_rates(),
+        keywords: () => m.cmd_go_rates_keywords(),
+        run: () => {
+          router.go("/configuracoes");
+          tick().then(() => document.getElementById("moedas")?.scrollIntoView({ block: "start" }));
+        },
       }),
       ...THEME_PREFERENCES.map((preference) =>
         commandBar.register({

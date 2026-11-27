@@ -418,3 +418,56 @@ func TestTwoForeignCurrencyTransfer(t *testing.T) {
 	}
 	assertCleanIntegrity(t, ctx, conn)
 }
+
+func TestRatesCRUDAndCombinedList(t *testing.T) {
+	conn, ctx := openBRLTestLedger(t)
+	wiseUSD, err := bookkeeping.CreateAccount(ctx, conn, bookkeeping.NewAccount{
+		Name: "Wise USD", Kind: bookkeeping.KindChecking, GroupName: "Bancos", Currency: "USD",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Same-currency and invalid-date checks.
+	if _, err := bookkeeping.AddRate(ctx, conn, "2026-02-01", "BRL", "1.00"); !errors.Is(err, bookkeeping.ErrRateSameCurrency) {
+		t.Fatalf("same currency err = %v, want ErrRateSameCurrency", err)
+	}
+	if _, err := bookkeeping.AddRate(ctx, conn, "bad-date", "USD", "5.50"); !errors.Is(err, bookkeeping.ErrInvalidDate) {
+		t.Fatalf("bad date err = %v, want ErrInvalidDate", err)
+	}
+
+	// Add manual rate with Brazilian decimal comma.
+	id, err := bookkeeping.AddRate(ctx, conn, "2026-02-05", "USD", "5,50")
+	if err != nil {
+		t.Fatalf("AddRate: %v", err)
+	}
+	// Entry-derived rate on the same day.
+	if _, err := bookkeeping.PostEntry(ctx, conn, bookkeeping.EntryInput{
+		Kind: bookkeeping.EntryExpense, Amount: 5600, FromQuantity: 1000, FromID: wiseUSD,
+		Date: "2026-02-05", Description: "Lunch",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rates, err := bookkeeping.ListRates(ctx, conn)
+	if err != nil || len(rates) != 2 {
+		t.Fatalf("ListRates = %+v, %v", rates, err)
+	}
+	// Manual rate breaks same-day tie ahead of entry-derived rate.
+	if rates[0].Source != db.PriceSourceManual || rates[0].Num != 11 || rates[0].Den != 2 ||
+		rates[1].Source != db.PriceSourceEntry {
+		t.Fatalf("rates order/values = %+v", rates)
+	}
+
+	if err := bookkeeping.DeleteRate(ctx, conn, id); err != nil {
+		t.Fatalf("DeleteRate: %v", err)
+	}
+	if err := bookkeeping.DeleteRate(ctx, conn, id); !errors.Is(err, bookkeeping.ErrRateNotFound) {
+		t.Fatalf("DeleteRate missing err = %v, want ErrRateNotFound", err)
+	}
+	rates, err = bookkeeping.ListRates(ctx, conn)
+	if err != nil || len(rates) != 1 || rates[0].Source != db.PriceSourceEntry {
+		t.Fatalf("after delete ListRates = %+v, %v", rates, err)
+	}
+	assertCleanIntegrity(t, ctx, conn)
+}

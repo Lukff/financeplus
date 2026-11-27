@@ -8,6 +8,7 @@
   import { contentWidth } from "$lib/contentWidth.svelte";
   import { CONTENT_WIDTHS, type ContentWidth } from "$lib/contentWidth";
   import BackupList from "./BackupList.svelte";
+  import RateList from "./RateList.svelte";
   import Segment from "$lib/components/Segment.svelte";
   import ShortcutEditor from "$lib/components/ShortcutEditor.svelte";
   import { shortcuts, type ShortcutGroup } from "$lib/shortcuts.svelte";
@@ -121,6 +122,8 @@
       onrecording={(on) => (shortcuts.paused = on)}
     />
   </div>
+
+  <RateList />
 
   <BackupList />
 </section>

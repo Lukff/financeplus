@@ -311,9 +311,45 @@ export const AppService = {
   },
 };
 
+const mockRates = new Map<
+  string,
+  Array<{ id: number; found: boolean; date: string; currency: string; num: number; den: number; source: string }>
+>();
+let rateSeq = 1;
+
 export const RateService = {
-  Latest: (_currency: string, _date: string) =>
-    ok({ found: false, date: "", currency: "", num: 0, den: 0, source: "" }),
+  Latest: (currency: string, date: string) => {
+    const id = current?.id ?? "default";
+    const list = (mockRates.get(id) ?? [])
+      .filter((r) => r.currency === currency && r.date <= date)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    if (list.length > 0) return ok(list[0]);
+    return ok({ id: 0, found: false, date: "", currency: "", num: 0, den: 0, source: "" });
+  },
+  List: () =>
+    ok(
+      [...(mockRates.get(current?.id ?? "default") ?? [])].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id),
+    ),
+  Create: (date: string, cur: string, rate: string) => {
+    const val = Number(rate.replace(",", "."));
+    if (!Number.isFinite(val) || val <= 0) fail("invalid_rate");
+    const num = Math.round(val * 100);
+    const den = 100;
+    const id = current?.id ?? "default";
+    const list = mockRates.get(id) ?? [];
+    const item = { id: rateSeq++, found: true, date, currency: cur, num, den, source: "manual" };
+    list.push(item);
+    mockRates.set(id, list);
+    return ok(item.id);
+  },
+  Delete: (id: number) => {
+    const lid = current?.id ?? "default";
+    const list = mockRates.get(lid) ?? [];
+    const idx = list.findIndex((r) => r.id === id);
+    if (idx < 0) fail("rate_not_found", { rate_id: id });
+    list.splice(idx, 1);
+    return ok(undefined);
+  },
 };
 
 interface PickedFile {
@@ -368,6 +404,7 @@ for (const service of [
   ImportService,
   InstallmentService,
   PayeeService,
+  RateService,
   ReconcileService,
   RegisterService,
   ReportFilterService,

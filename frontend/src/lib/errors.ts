@@ -291,6 +291,8 @@ const translators: Record<string, Translator> = {
   invalid_split_quantity: () => m.error_invalid_split_quantity(),
   batch_counterpart_currency: () => m.error_batch_counterpart_currency(),
   missing_main_amount: () => m.error_missing_main_amount(),
+  rate_not_found: () => m.error_rate_not_found(),
+  rate_same_currency: () => m.error_rate_same_currency(),
 };
 
 function importField(field: unknown): string {
