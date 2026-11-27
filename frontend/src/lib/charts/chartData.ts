@@ -1,11 +1,22 @@
 // Money is integer centavos everywhere; the charts plot whole reais.
 
 import { formatBRL } from "$lib/format";
+import { parseLocale, type AppLocale } from "$lib/locale";
+import { getLocale } from "$lib/paraglide/runtime";
 
 const MINUS = "−"; // U+2212, never a hyphen
 
-const wholeReais = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
-const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+const wholeReais = {
+  "pt-BR": new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }),
+  en: new Intl.NumberFormat("en", { maximumFractionDigits: 0 }),
+} satisfies Record<AppLocale, Intl.NumberFormat>;
+
+const percent = {
+  "pt-BR": new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }),
+  en: new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 }),
+} satisfies Record<AppLocale, Intl.NumberFormat>;
+
+const activeLocale = (): AppLocale => parseLocale(getLocale());
 
 /** One colored series of a chart. `color` is a CSS variable from `chartColors`. */
 export interface ChartSeries {
@@ -83,11 +94,11 @@ export function categoryTooltip(
   return { title: category.label, rows };
 }
 
-/** An axis tick in whole reais: 125000 centavos -> "1.250"; negatives use U+2212. */
+/** An axis tick in whole reais: 125000 centavos -> "1.250" (pt-BR) or "1,250" (en); negatives use U+2212. */
 export function formatAxisReais(centavos: number): string {
   const reais = Math.round(centavos / 100);
   if (reais === 0) return "0";
-  return `${reais < 0 ? MINUS : ""}${wholeReais.format(Math.abs(reais))}`;
+  return `${reais < 0 ? MINUS : ""}${wholeReais[activeLocale()].format(Math.abs(reais))}`;
 }
 
 /** An axis tick given in reais (what LayerChart plots), same format as `formatAxisReais`. */
@@ -95,10 +106,11 @@ export function formatAxisReaisValue(reais: number): string {
   return formatAxisReais(reais * 100);
 }
 
-/** A share of a total as a percentage with at most one decimal: 0.1234 -> "12,3%". */
+/** A share of a total as a percentage with at most one decimal: 0.1234 -> "12,3%" (pt-BR) or "12.3%" (en). */
 export function formatShare(value: number, total: number): string {
-  if (!(total > 0) || !Number.isFinite(value)) return percent.format(0);
-  return percent.format(Math.max(0, value) / total);
+  const fmt = percent[activeLocale()];
+  if (!(total > 0) || !Number.isFinite(value)) return fmt.format(0);
+  return fmt.format(Math.max(0, value) / total);
 }
 
 /** Sum of the positive and negative parts together, for totals in tables and tooltips. */

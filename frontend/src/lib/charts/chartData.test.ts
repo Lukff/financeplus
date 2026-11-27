@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "$lib/paraglide/runtime";
 import {
   barListTable,
   categoryTable,
@@ -14,6 +15,10 @@ import {
 } from "./chartData";
 
 const nb = String.fromCharCode(0xa0);
+
+afterEach(() => {
+  setLocale("pt-BR", { reload: false });
+});
 
 const series: ChartSeries[] = [
   { key: "in", label: "Recebi", color: "var(--tag-1)" },
@@ -53,6 +58,11 @@ describe("formatShare", () => {
   });
   it("is zero without a total", () => {
     expect(formatShare(5, 0).replace(/\s/g, "")).toBe("0%");
+  });
+  it("formats axis ticks and share in English", () => {
+    setLocale("en", { reload: false });
+    expect(formatAxisReais(125000)).toBe("1,250");
+    expect(formatShare(1, 3).replace(/\s/g, "")).toBe("33.3%");
   });
 });
 

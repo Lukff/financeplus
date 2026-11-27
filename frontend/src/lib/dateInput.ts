@@ -1,6 +1,10 @@
 // Dates are ISO calendar days ("2026-10-19"); no time zones.
 
+import { isMDY, parseLocale, type AppLocale } from "./locale";
+import { getLocale } from "./paraglide/runtime";
+
 const pad = (n: number) => String(n).padStart(2, "0");
+const activeLocale = (): AppLocale => parseLocale(getLocale());
 
 function parts(iso: string): [number, number, number] {
   const [y, m, d] = iso.split("-").map(Number);
@@ -19,18 +23,18 @@ export function todayISO(now = new Date()): string {
   return isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-export function displayDate(iso: string): string {
+export function displayDate(iso: string, loc: AppLocale = activeLocale()): string {
   if (!iso) return "";
   const [y, m, d] = parts(iso);
-  return `${pad(d)}/${pad(m)}/${y}`;
+  return isMDY(loc) ? `${pad(m)}/${pad(d)}/${y}` : `${pad(d)}/${pad(m)}/${y}`;
 }
 
 /**
  * What the user typed, as an ISO day. "" when the text is empty, null when it is not a date. Accepts
- * "19" (this month and year of `today`), "19/10" (this year), "19/10/26" (20xx) and "19/10/2026"; the
- * separators can be "/", "-", "." or spaces. A pasted ISO day ("2026-10-19") is read as such.
+ * a single day ("19"), two parts (DD/MM or MM/DD by locale), and full dates with 2- or 4-digit
+ * years; separators can be "/", "-", "." or spaces. A pasted ISO day ("2026-10-19") always works.
  */
-export function parseDateText(text: string, today: string): string | null {
+export function parseDateText(text: string, today: string, loc: AppLocale = activeLocale()): string | null {
   const t = text.trim();
   if (!t) return "";
   const isoForm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
@@ -41,8 +45,9 @@ export function parseDateText(text: string, today: string): string | null {
   const bits = t.split(/[\s/.-]+/).filter(Boolean);
   if (bits.length > 3 || bits.some((b) => !/^\d+$/.test(b))) return null;
   const [ty, tm] = parts(today);
-  const day = Number(bits[0]);
-  const month = bits.length > 1 ? Number(bits[1]) : tm;
+  const mdy = isMDY(loc);
+  const day = bits.length > 1 && mdy ? Number(bits[1]) : Number(bits[0]);
+  const month = bits.length === 1 ? tm : Number(mdy ? bits[0] : bits[1]);
   let year = bits.length > 2 ? Number(bits[2]) : ty;
   if (bits.length > 2 && bits[2].length <= 2) year += 2000;
   if (bits.length > 2 && bits[2].length === 3) return null;

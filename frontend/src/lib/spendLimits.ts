@@ -2,6 +2,7 @@
 
 import type { TagNode } from "$bindings";
 import type { BudgetItem } from "./budgets";
+import { getLocale } from "./paraglide/runtime";
 import { findTag } from "./tags";
 import { spendStatus } from "./spendRow";
 
@@ -104,7 +105,8 @@ export function homeSpending(
       color: colorOf(l.tagId),
     }))
     .sort(
-      (a, b) => rank(a) - rank(b) || b.value / b.limit - a.value / a.limit || a.label.localeCompare(b.label, "pt-BR"),
+      (a, b) =>
+        rank(a) - rank(b) || b.value / b.limit - a.value / a.limit || a.label.localeCompare(b.label, getLocale()),
     );
   const plain = bars
     .filter(

@@ -14,7 +14,7 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "design:tokens": "node scripts/design-tokens.mjs",
-    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy globalVariable baseLocale",
     "test": "pnpm run i18n:compile && vitest run",
     "test:components": "pnpm run i18n:compile && vitest run --project components",
     "test:unit": "pnpm run i18n:compile && vitest run --project unit",

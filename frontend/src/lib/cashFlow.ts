@@ -1,7 +1,7 @@
 // Shapes mirror reports.CashFlowResult. Money is int64 centavos; every figure is a projection.
 
 import { statementsPath } from "./cards";
-import { formatDate } from "./format";
+import { formatDate, formatDayMonth } from "./format";
 import { registerPath } from "./register";
 
 export type Horizon = 3 | 6 | 12;
@@ -125,13 +125,11 @@ export function toggleAccount(selected: number[], all: number[], id: number): nu
   return next.length === all.length ? [] : next;
 }
 
-const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
-
 /** One chart category per point of the projection: "Hoje" first, then each day with events. */
 export function cashFlowCategories(points: CashFlowPoint[], today: string, todayLabel: string) {
   return points.map((p, i) => ({
     key: `${i}-${p.date}`,
-    label: p.kind === "start" ? todayLabel : p.date === today ? `${dayMonth(p.date)}*` : dayMonth(p.date),
+    label: p.kind === "start" ? todayLabel : p.date === today ? `${formatDayMonth(p.date)}*` : formatDayMonth(p.date),
     values: { balance: p.balance },
   }));
 }

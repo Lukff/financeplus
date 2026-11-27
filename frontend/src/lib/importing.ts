@@ -11,6 +11,8 @@ import type {
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
 import { addToSelection, findTag, treeConflict } from "./tags";
+import { parseLocale, type AppLocale } from "./locale";
+import { getLocale } from "./paraglide/runtime";
 
 export type LineStatus = "new" | "duplicate" | "possible_duplicate" | "transfer_pair";
 export type LineAction = "create" | "skip" | "link";
@@ -35,11 +37,14 @@ export function statementPattern(sources: readonly Pick<ImportSource, "extension
     .join(";");
 }
 
-/** The accepted types as one phrase in pt-BR: `OFX, QFX, CSV e PDF`. */
+const listFmt = {
+  "pt-BR": new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }),
+  en: new Intl.ListFormat("en", { style: "long", type: "conjunction" }),
+} satisfies Record<AppLocale, Intl.ListFormat>;
+
+/** The accepted types as one phrase in the active locale: `OFX, QFX, CSV e PDF` / `OFX, QFX, CSV, and PDF`. */
 export function extensionsLabel(extensions: readonly string[]): string {
-  return new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(
-    extensions.map((e) => e.toUpperCase()),
-  );
+  return listFmt[parseLocale(getLocale())].format(extensions.map((e) => e.toUpperCase()));
 }
 
 /** Wails sends a Go []byte as base64 text. */

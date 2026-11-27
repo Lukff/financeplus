@@ -43,11 +43,11 @@ export default defineConfig({
         closeSync(openSync(fileURLToPath(new URL("./dist/.gitkeep", import.meta.url)), "a"));
       },
     },
-    // PT-BR is the only locale; no URL or cookie strategy (desktop app, offline).
+    // Locales are switched in memory via localeState and persisted per ledger (desktop app, offline).
     paraglideVitePlugin({
       project: "./project.inlang",
       outdir: "./src/lib/paraglide",
-      strategy: ["baseLocale"],
+      strategy: ["globalVariable", "baseLocale"],
     }),
   ],
 });

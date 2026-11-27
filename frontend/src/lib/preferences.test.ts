@@ -13,6 +13,10 @@ describe("normalizePreference", () => {
   it.each([
     ["theme", "dark", { value: "dark" }],
     ["theme", "blue", { code: "preference_invalid" }],
+    ["locale", "pt-BR", { value: "pt-BR" }],
+    ["locale", "en", { value: "en" }],
+    ["locale", "fr", { code: "preference_invalid" }],
+    ["locale", "", { code: "preference_invalid" }],
     ["content_width", "full", { value: "full" }],
     ["content_width", "wide", { code: "preference_invalid" }],
     ["pay_from.12", "007", { value: "7" }],

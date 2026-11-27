@@ -3,6 +3,8 @@
   import { m } from "$lib/paraglide/messages";
   import { theme } from "$lib/theme.svelte";
   import { THEME_PREFERENCES, type ThemePreference } from "$lib/theme";
+  import { locale } from "$lib/locale.svelte";
+  import { APP_LOCALES, type AppLocale } from "$lib/locale";
   import { contentWidth } from "$lib/contentWidth.svelte";
   import { CONTENT_WIDTHS, type ContentWidth } from "$lib/contentWidth";
   import BackupList from "./BackupList.svelte";
@@ -43,6 +45,11 @@
     centered: () => m.settings_width_centered(),
     full: () => m.settings_width_full(),
   };
+
+  const localeLabels: Record<AppLocale, string> = {
+    "pt-BR": "Português (Brasil)",
+    en: "English",
+  };
 </script>
 
 <section class="fp-screen">
@@ -71,6 +78,19 @@
       value={contentWidth.width}
       options={CONTENT_WIDTHS.map((o) => ({ value: o, label: widthLabels[o]() }))}
       onchange={(v) => contentWidth.set(v as ContentWidth)}
+    />
+  </div>
+
+  <div class="fp-card fp-stack" data-testid="settings-locale">
+    <div class="head">
+      <h2 class="text-title-3" id="locale-title">{m.settings_locale_title()}</h2>
+      <p class="hint">{m.settings_locale_hint()}</p>
+    </div>
+    <Segment
+      labelledby="locale-title"
+      value={locale.current}
+      options={APP_LOCALES.map((o) => ({ value: o, label: localeLabels[o] }))}
+      onchange={(v) => locale.set(v as AppLocale)}
     />
   </div>
 

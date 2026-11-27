@@ -1,19 +1,30 @@
+import { isMDY, parseLocale, type AppLocale } from "./locale";
 import { m } from "$lib/paraglide/messages";
+import { getLocale } from "$lib/paraglide/runtime";
 import type { Rule } from "./recurrence";
 
 export type Adjust = "none" | "previous" | "next";
 export type AmountState = "fixed" | "estimated" | "unknown";
 
-const weekdayFmt = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" });
-const monthFmt = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" });
+const weekdayFmt = {
+  "pt-BR": new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }),
+  en: new Intl.DateTimeFormat("en", { weekday: "long", timeZone: "UTC" }),
+} satisfies Record<AppLocale, Intl.DateTimeFormat>;
 
-/** "terça-feira" for weekday 3 (1 = Sunday, as in the rules). */
+const monthFmt = {
+  "pt-BR": new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }),
+  en: new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }),
+} satisfies Record<AppLocale, Intl.DateTimeFormat>;
+
+const activeLocale = (): AppLocale => parseLocale(getLocale());
+
+/** "terça-feira" (pt-BR) or "Tuesday" (en) for weekday 3 (1 = Sunday, as in the rules). */
 export function weekdayName(n: number): string {
-  return weekdayFmt.format(new Date(Date.UTC(2023, 0, n))); // 2023-01-01 is a Sunday
+  return weekdayFmt[activeLocale()].format(new Date(Date.UTC(2023, 0, n))); // 2023-01-01 is a Sunday
 }
 
 export function monthName(n: number): string {
-  return monthFmt.format(new Date(Date.UTC(2023, n - 1, 1)));
+  return monthFmt[activeLocale()].format(new Date(Date.UTC(2023, n - 1, 1)));
 }
 
 function list(items: string[]): string {
@@ -203,13 +214,19 @@ export function formFromRule(rule: Rule, fallbackStart: string): RuleForm {
 
 export const RECURRENCE_MODES: Pattern[] = ["monthday", "lastday", "interval", "weekdays", "nth"];
 
-const shortWeekdayFmt = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
+const shortWeekdayFmt = {
+  "pt-BR": new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }),
+  en: new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }),
+} satisfies Record<AppLocale, Intl.DateTimeFormat>;
 
-/** "2026-11-11" -> "qua 11/11": the weekday and the day, for the "Próximas" line (no year). */
+/** "2026-11-11" -> "qua 11/11" (pt-BR) or "Wed 11/11" (en): the weekday and the day (no year). */
 export function weekdayDate(iso: string): string {
+  const loc = activeLocale();
   const [y, mo, d] = iso.split("-").map(Number);
-  const weekday = shortWeekdayFmt.format(new Date(Date.UTC(y, mo - 1, d))).replace(".", "");
-  return `${weekday} ${String(d).padStart(2, "0")}/${String(mo).padStart(2, "0")}`;
+  const weekday = shortWeekdayFmt[loc].format(new Date(Date.UTC(y, mo - 1, d))).replace(".", "");
+  const dd = String(d).padStart(2, "0");
+  const mm = String(mo).padStart(2, "0");
+  return `${weekday} ${isMDY(loc) ? `${mm}/${dd}` : `${dd}/${mm}`}`;
 }
 
 export function joinNames(items: string[]): string {

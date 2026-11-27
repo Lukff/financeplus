@@ -139,11 +139,17 @@ export function chartRange(
   return { from: monthStartBack(filter.to, count - 1), to: filter.to, months: count };
 }
 
-const monthNames = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });
+import { parseLocale, type AppLocale } from "./locale";
+import { getLocale } from "./paraglide/runtime";
 
-/** "2026-10" -> "out" (or "out/26" when the chart spans years). */
+const monthNames = {
+  "pt-BR": new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }),
+  en: new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }),
+} satisfies Record<AppLocale, Intl.DateTimeFormat>;
+
+/** "2026-10" -> "out" (or "out/26" when the chart spans years), localized. */
 export function monthLabel(key: string, withYear: boolean): string {
-  const name = monthNames
+  const name = monthNames[parseLocale(getLocale())]
     .format(new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1)))
     .replace(".", "");
   return withYear ? `${name}/${key.slice(2, 4)}` : name;

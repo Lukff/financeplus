@@ -3,6 +3,7 @@
 // planning of the one-time copy of older per-machine values.
 
 export const PREF_THEME = "theme";
+export const PREF_LOCALE = "locale";
 export const PREF_CONTENT_WIDTH = "content_width";
 export const PREF_LAST_ACCOUNTS = "quick_entry.last_accounts";
 export const PREF_PAY_FROM = "pay_from.";
@@ -68,6 +69,7 @@ export function normalizePreference(key: string, value: string): Normalized {
   const bad = { code: "preference_invalid" } as const;
   if (value.length > 2048) return bad;
   if (key === PREF_THEME) return ["system", "light", "dark"].includes(value) ? { value } : bad;
+  if (key === PREF_LOCALE) return ["pt-BR", "en"].includes(value) ? { value } : bad;
   if (key === PREF_CONTENT_WIDTH) return ["centered", "full"].includes(value) ? { value } : bad;
   if (key === PREF_LAST_ACCOUNTS) {
     let parsed: unknown;

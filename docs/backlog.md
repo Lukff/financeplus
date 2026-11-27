@@ -114,9 +114,9 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 ## Ideas (not committed)
 
-Priority set by the user on 26/11/2026 (the rest stays unordered; one password per ledger became M6
-and one-off forecast entries M7): 1. the app's own title bar; 2. other currencies, starting with
-USD; 3. English UI translation.
+Priority set by the user on 26/11/2026 (the rest stays unordered; one password per ledger became M6,
+one-off forecast entries became M7, and English UI translation shipped on 27/11/2026): 1. the
+app's own title bar; 2. other currencies, starting with USD.
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
@@ -153,10 +153,6 @@ USD; 3. English UI translation.
   QIF, CSV with column mapping, MT940/MT942, aqbanking sources), how it matches imported lines to
   existing transactions and accounts (Bayesian matching, duplicate detection), and list the features
   worth bringing here for wider compatibility, as candidate stories for the importers.
-- English UI translation (asked by the user on 13/11/2026): an `en` locale in Paraglide next to
-  PT-BR, a language setting, and number and date formats that follow the locale. To decide: where
-  the choice lives (machine or ledger) and how the design system vocabulary ("livro", "Gastei") reads
-  in English.
 - Other currencies, starting with USD (asked by the user on 13/11/2026). Today money is BRL only. To
   decide: currency per account or per ledger, how transfers between currencies are recorded
   (exchange rate, the double-entry trading-account pattern), how reports and net worth convert, and

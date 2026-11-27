@@ -6,7 +6,7 @@
   import { HomeService, ScheduleService } from "$bindings";
   import { CardLoader } from "$lib/cardLoader.svelte";
   import { addDays } from "$lib/cards";
-  import { formatBRL } from "$lib/format";
+  import { formatBRL, formatDayMonth } from "$lib/format";
   import { todayISO } from "$lib/opening";
   import {
     ONE_OFFS_PATH,
@@ -52,7 +52,6 @@
   const nextRows = $derived(rows.filter((r) => !r.overdue));
 
   /** "2026-11-20" -> "20/11" (the card never needs the year). */
-  const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
   /** Pomar reading: income "+R$" green, expense "−R$" in ink, transfer neutral and unsigned; an estimate gets "~" and the forecast color. */
   function amountOf(row: UpcomingBill): { text: string; tone?: "income" | "transfer" | "forecast" } {
@@ -72,7 +71,7 @@
     data-overdue={row.overdue}
   >
     <span role="cell" class={["fp-tnum", row.overdue && "late", row.date === today && "today"]}>
-      {row.date === today ? m.home_dash_upcoming_today() : shortDate(row.date)}
+      {row.date === today ? m.home_dash_upcoming_today() : formatDayMonth(row.date)}
     </span>
     <span role="cell">
       <TextLink tone="name" truncate href={`#${row.link}`}

@@ -85,8 +85,16 @@ export function isStatementsPath(path: string): boolean {
   return new URLSearchParams(path.split("?")[1] ?? "").get("aba") === "faturas";
 }
 
-/** "abril de 2026" for a closing month "2026-04". */
+import { parseLocale, type AppLocale } from "./locale";
+import { getLocale } from "./paraglide/runtime";
+
+const monthFmt = {
+  "pt-BR": new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }),
+  en: new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }),
+} satisfies Record<AppLocale, Intl.DateTimeFormat>;
+
+/** "abril de 2026" (pt-BR) or "April 2026" (en) for a closing month "2026-04". */
 export function monthLabel(month: string): string {
   const [y, mo] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date(y, mo - 1, 1));
+  return monthFmt[parseLocale(getLocale())].format(new Date(y, mo - 1, 1));
 }

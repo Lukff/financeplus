@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from "$lib/paraglide/messages";
-  import { formatMonthShort } from "$lib/format";
+  import { formatMonthAbbrev } from "$lib/format";
   import BarList from "$lib/charts/BarList.svelte";
   import ChartCard from "$lib/charts/ChartCard.svelte";
   import ColumnChart from "$lib/charts/ColumnChart.svelte";
@@ -11,7 +11,7 @@
 
   const MONTHS = ["2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01", "2026-10-01"];
   const monthKeys = MONTHS.map((d) => d.slice(0, 7));
-  const monthLabels = MONTHS.map((d) => formatMonthShort(d).split("/")[0]);
+  const monthLabels = MONTHS.map((d) => formatMonthAbbrev(d));
 
   const incomeExpense: ChartSeries[] = [
     { key: "in", label: m.dev_series_income(), color: tagColor(3) },

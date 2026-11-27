@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { acceptedExtensions, extensionsLabel, statementPattern } from "./importing";
+import { setLocale } from "./paraglide/runtime";
+
+afterEach(() => {
+  setLocale("pt-BR", { reload: false });
+});
 
 const registered = [{ extensions: ["csv"] }, { extensions: ["pdf"] }, { extensions: ["ofx", "qfx"] }];
 
@@ -31,5 +36,11 @@ describe("accepted statement formats", () => {
     expect(extensionsLabel(["ofx", "csv"])).toBe("OFX e CSV");
     expect(extensionsLabel(["pdf"])).toBe("PDF");
     expect(extensionsLabel([])).toBe("");
+  });
+
+  it("writes the accepted types as one English phrase", () => {
+    setLocale("en", { reload: false });
+    expect(extensionsLabel(["ofx", "qfx", "csv", "pdf"])).toBe("OFX, QFX, CSV, and PDF");
+    expect(extensionsLabel(["ofx", "csv"])).toBe("OFX and CSV");
   });
 });

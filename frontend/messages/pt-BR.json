@@ -2250,5 +2250,9 @@
   "shortcuts_fixed": "Fixo",
   "shortcuts_conflict": "{key} já é de “{name}”. Trocar deixa “{name}” sem tecla.",
   "shortcuts_swap": "Trocar",
-  "shortcuts_reserved": "{key} é da lista de atalhos e não pode ser usada."
+  "shortcuts_reserved": "{key} é da lista de atalhos e não pode ser usada.",
+  "settings_locale_title": "Idioma",
+  "settings_locale_hint": "Escolha o idioma da interface e o formato de datas e números.",
+  "cmd_locale": "Idioma: {name}",
+  "cmd_locale_keywords": "língua linguagem português inglês language"
 }

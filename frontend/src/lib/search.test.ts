@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "./paraglide/runtime";
 import { amountQuery, searchGroups, SEARCH_LIMIT } from "./search";
+
+afterEach(() => {
+  setLocale("pt-BR", { reload: false });
+});
 
 describe("amountQuery", () => {
   it.each([
@@ -16,6 +21,18 @@ describe("amountQuery", () => {
     ["12a", null],
     ["", null],
   ])("%j -> %s", (text, cents) => {
+    expect(amountQuery(text)).toBe(cents);
+  });
+
+  it.each([
+    ["45.90", 4590],
+    ["45.9", 4590],
+    ["R$ 45.00", 4500],
+    ["1,234.56", 123456],
+    ["−45.90", 4590],
+    ["45.901", null],
+  ])("parses English amounts %j -> %s", (text, cents) => {
+    setLocale("en", { reload: false });
     expect(amountQuery(text)).toBe(cents);
   });
 });

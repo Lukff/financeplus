@@ -22,6 +22,7 @@ const MetaPreferencePrefix = "pref."
 // Preference keys. PrefPayFromPrefix is followed by a card account id.
 const (
 	PrefTheme            = "theme"
+	PrefLocale           = "locale"
 	PrefContentWidth     = "content_width"
 	PrefLastAccounts     = "quick_entry.last_accounts"
 	PrefPayFromPrefix    = "pay_from."
@@ -55,83 +56,31 @@ type lastAccountsEntry struct {
 	To   int64 `json:"to,omitempty"`
 }
 
+var enumPreferences = map[string][]string{
+	PrefTheme:        {"system", "light", "dark"},
+	PrefLocale:       {"pt-BR", "en"},
+	PrefContentWidth: {"centered", "full"},
+}
+
 // normalizePreference validates value for key and returns its canonical text (what is stored).
 func normalizePreference(key, value string) (string, error) {
 	bad := func() (string, error) { return "", ErrPreferenceInvalid.With("key", key) }
 	if len(value) > maxPreferenceValue {
 		return bad()
 	}
+	if allowed, ok := enumPreferences[key]; ok {
+		if !slices.Contains(allowed, value) {
+			return bad()
+		}
+		return value, nil
+	}
 	switch {
-	case key == PrefTheme:
-		if !slices.Contains([]string{"system", "light", "dark"}, value) {
-			return bad()
-		}
-		return value, nil
-	case key == PrefContentWidth:
-		if !slices.Contains([]string{"centered", "full"}, value) {
-			return bad()
-		}
-		return value, nil
 	case key == PrefLastAccounts:
-		var parsed map[string]lastAccountsEntry
-		if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil {
-			return bad()
-		}
-		for kind, entry := range parsed {
-			if !slices.Contains(lastAccountKind, kind) || entry.From < 0 || entry.To < 0 ||
-				entry.From > maxPreferenceAccount || entry.To > maxPreferenceAccount {
-				return bad()
-			}
-		}
-		raw, err := json.Marshal(parsed) // map keys come out sorted: a canonical form
-		if err != nil {
-			return "", err
-		}
-		return string(raw), nil
+		return normalizeLastAccounts(key, value)
 	case key == PrefCommandRecent:
-		// The ids are opaque to Go: the frontend builds them ("go:/contas", "account:3").
-		var parsed map[string][]string
-		if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil {
-			return bad()
-		}
-		for mode, ids := range parsed {
-			if !slices.Contains(commandBarModes, mode) || len(ids) > maxCommandRecent {
-				return bad()
-			}
-			for _, id := range ids {
-				if id == "" || len(id) > maxCommandID {
-					return bad()
-				}
-			}
-		}
-		raw, err := json.Marshal(parsed)
-		if err != nil {
-			return "", err
-		}
-		return string(raw), nil
+		return normalizeCommandRecent(key, value)
 	case key == PrefShortcuts:
-		// The keys the user chose, by shortcut id; "" means no key. Ids are the frontend's.
-		var parsed map[string]string
-		if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil || len(parsed) > maxShortcuts {
-			return bad()
-		}
-		for id, spec := range parsed {
-			if !shortcutID.MatchString(id) {
-				return bad()
-			}
-			if spec == "" {
-				continue
-			}
-			parts := strings.Split(spec, "+")
-			if !shortcutSpec.MatchString(spec) || slices.Contains(modifierKeys, parts[len(parts)-1]) {
-				return bad()
-			}
-		}
-		raw, err := json.Marshal(parsed)
-		if err != nil {
-			return "", err
-		}
-		return string(raw), nil
+		return normalizeShortcuts(key, value)
 	case payFromKey.MatchString(key):
 		id, err := strconv.ParseInt(value, 10, 64)
 		if err != nil || id < 1 || id > maxPreferenceAccount {
@@ -140,6 +89,75 @@ func normalizePreference(key, value string) (string, error) {
 		return strconv.FormatInt(id, 10), nil
 	}
 	return "", ErrPreferenceUnknown.With("key", key)
+}
+
+func normalizeLastAccounts(key, value string) (string, error) {
+	bad := func() (string, error) { return "", ErrPreferenceInvalid.With("key", key) }
+	var parsed map[string]lastAccountsEntry
+	if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil {
+		return bad()
+	}
+	for kind, entry := range parsed {
+		if !slices.Contains(lastAccountKind, kind) || entry.From < 0 || entry.To < 0 ||
+			entry.From > maxPreferenceAccount || entry.To > maxPreferenceAccount {
+			return bad()
+		}
+	}
+	raw, err := json.Marshal(parsed) // map keys come out sorted: a canonical form
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+func normalizeCommandRecent(key, value string) (string, error) {
+	bad := func() (string, error) { return "", ErrPreferenceInvalid.With("key", key) }
+	// The ids are opaque to Go: the frontend builds them ("go:/contas", "account:3").
+	var parsed map[string][]string
+	if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil {
+		return bad()
+	}
+	for mode, ids := range parsed {
+		if !slices.Contains(commandBarModes, mode) || len(ids) > maxCommandRecent {
+			return bad()
+		}
+		for _, id := range ids {
+			if id == "" || len(id) > maxCommandID {
+				return bad()
+			}
+		}
+	}
+	raw, err := json.Marshal(parsed)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+func normalizeShortcuts(key, value string) (string, error) {
+	bad := func() (string, error) { return "", ErrPreferenceInvalid.With("key", key) }
+	// The keys the user chose, by shortcut id; "" means no key. Ids are the frontend's.
+	var parsed map[string]string
+	if json.Unmarshal([]byte(value), &parsed) != nil || parsed == nil || len(parsed) > maxShortcuts {
+		return bad()
+	}
+	for id, spec := range parsed {
+		if !shortcutID.MatchString(id) {
+			return bad()
+		}
+		if spec == "" {
+			continue
+		}
+		parts := strings.Split(spec, "+")
+		if !shortcutSpec.MatchString(spec) || slices.Contains(modifierKeys, parts[len(parts)-1]) {
+			return bad()
+		}
+	}
+	raw, err := json.Marshal(parsed)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
 }
 
 // Preferences returns every preference stored in the ledger, by key (without the meta prefix).

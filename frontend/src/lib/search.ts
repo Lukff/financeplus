@@ -2,6 +2,8 @@
 // tags and payees are matched. Entries are matched in Go (RegisterService.All).
 
 import { scoreText } from "./commands";
+import { parseLocale, type AppLocale } from "./locale";
+import { getLocale } from "./paraglide/runtime";
 
 /** Rows shown per group; "Ver todos" opens the rest. */
 export const SEARCH_LIMIT = 5;
@@ -16,13 +18,16 @@ export interface SearchGroup<T extends Named = Named> {
   more: number;
 }
 
-const AMOUNT = /^(?:r\$)?\s*[-−]?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/i;
+const AMOUNT_PT = /^(?:r\$)?\s*[-−]?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/i;
+const AMOUNT_EN = /^(?:r\$)?\s*[-−]?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/i;
 
-/** Centavos when the text reads as a Brazilian amount ("45", "45,90", "R$ 1.234,56"); null otherwise. */
-export function amountQuery(text: string): number | null {
-  const match = AMOUNT.exec(text.trim());
+/** Centavos when the text reads as an amount in the active locale; null otherwise. */
+export function amountQuery(text: string, loc: AppLocale = parseLocale(getLocale())): number | null {
+  const pattern = loc === "en" ? AMOUNT_EN : AMOUNT_PT;
+  const match = pattern.exec(text.trim());
   if (!match) return null;
-  const cents = Number(match[1].replaceAll(".", "")) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  const thousands = loc === "en" ? "," : ".";
+  const cents = Number(match[1].replaceAll(thousands, "")) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return cents > 0 && Number.isSafeInteger(cents) ? cents : null;
 }
 

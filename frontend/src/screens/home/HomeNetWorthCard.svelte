@@ -7,7 +7,7 @@
   import type { ChartCategory, ChartSeries } from "$lib/charts/chartData";
   import { columnsTable } from "$lib/charts/tables";
   import { CardLoader } from "$lib/cardLoader.svelte";
-  import { formatMonthShort } from "$lib/format";
+  import { formatMonthShort, formatMonthAbbrev } from "$lib/format";
   import { netWorthLink, netWorthWindow } from "$lib/homeDashboard";
   import { isEmptySeries, type NetWorthPoint } from "$lib/netWorth";
   import { todayISO } from "$lib/opening";
@@ -29,7 +29,7 @@
       ? m.reports_networth_today()
       : withYear
         ? formatMonthShort(`${p.month}-01`)
-        : formatMonthShort(`${p.month}-01`).split("/")[0];
+        : formatMonthAbbrev(`${p.month}-01`);
   // The compact chart labels only the month so six labels fit; the table keeps the year.
   const toCategories = (withYear: boolean): ChartCategory[] =>
     points.map((p) => ({ key: p.month, label: label(p, withYear), values: { net: p.net } }));

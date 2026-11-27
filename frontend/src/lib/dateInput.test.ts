@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "./paraglide/runtime";
 import {
   clampISO,
   displayDate,
@@ -8,6 +9,10 @@ import {
   shiftDays,
   shiftMonths,
 } from "./dateInput";
+
+afterEach(() => {
+  setLocale("pt-BR", { reload: false });
+});
 
 const today = "2026-11-13";
 
@@ -79,5 +84,18 @@ describe("isCompleteDateText", () => {
     expect(isCompleteDateText("2026-10-19")).toBe(true);
     expect(isCompleteDateText("19/10")).toBe(false);
     expect(isCompleteDateText("19/10/20")).toBe(false);
+  });
+});
+
+describe("English MM/DD/YYYY dates", () => {
+  it("displays and parses MM/DD/YYYY when locale is en", () => {
+    setLocale("en", { reload: false });
+    expect(displayDate("2026-10-19")).toBe("10/19/2026");
+    expect(parseDateText("10/19/2026", today)).toBe("2026-10-19");
+    expect(parseDateText("10/19/26", today)).toBe("2026-10-19");
+    expect(parseDateText("10/19", today)).toBe("2026-10-19");
+    expect(parseDateText("19", today)).toBe("2026-11-19");
+    expect(parseDateText("2026-10-19", today)).toBe("2026-10-19");
+    expect(parseDateText("19/10/2026", today)).toBeNull();
   });
 });

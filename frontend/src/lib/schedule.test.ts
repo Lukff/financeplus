@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "./paraglide/runtime";
 import { between, type Rule } from "./recurrence";
 import {
   RECURRENCE_MODES,
@@ -236,5 +237,16 @@ describe('the "Repete" sentence: next dates of each mode', () => {
     const interval = ruleFromForm({ ...base, pattern: "interval", every: 3, unit: "months" })!;
     expect(describeRule(interval, "none")).toBe("todo dia 5, a cada 3 meses");
     expect(formFromRule(interval, "2026-04-05")).toMatchObject({ pattern: "interval", every: 3, unit: "months" });
+  });
+});
+
+describe("English weekdayDate", () => {
+  afterEach(() => {
+    setLocale("pt-BR", { reload: false });
+  });
+
+  it("formats weekday and MM/DD in English", () => {
+    setLocale("en", { reload: false });
+    expect(weekdayDate("2026-12-04")).toBe("Fri 12/04");
   });
 });

@@ -18,6 +18,8 @@
   import { budgetAlerts } from "$lib/budgetAlerts.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { initTheme } from "$lib/theme.svelte";
+  import { initLocale, locale } from "$lib/locale.svelte";
+  import { APP_LOCALES, type AppLocale } from "$lib/locale";
   import { contentWidth, initContentWidth } from "$lib/contentWidth.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import CloseGuardDialog from "./screens/CloseGuardDialog.svelte";
@@ -41,6 +43,7 @@
   let helpOpen = $state(false);
 
   $effect(initTheme);
+  $effect(initLocale);
   $effect(initContentWidth);
   $effect(() => router.listen());
   $effect(() => shortcuts.listen());
@@ -217,6 +220,10 @@
       dark: () => m.settings_theme_dark(),
       system: () => m.settings_theme_system(),
     };
+    const localeNames: Record<AppLocale, string> = {
+      "pt-BR": "Português (Brasil)",
+      en: "English",
+    };
     const cleanups = [
       commandBar.register({
         id: "account.new",
@@ -280,6 +287,16 @@
           keywords: () => m.cmd_theme_keywords(),
           current: () => theme.preference === preference,
           run: () => theme.set(preference),
+        }),
+      ),
+      ...APP_LOCALES.map((loc) =>
+        commandBar.register({
+          id: `locale:${loc}`,
+          group: "settings",
+          label: () => m.cmd_locale({ name: localeNames[loc] }),
+          keywords: () => m.cmd_locale_keywords(),
+          current: () => locale.current === loc,
+          run: () => locale.set(loc),
         }),
       ),
     ];

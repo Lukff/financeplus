@@ -25,8 +25,12 @@ export default defineConfig({
         resolve: { alias },
         plugins: [
           svelte(),
-          // Same Paraglide setup as the app (vite.config.ts): PT-BR only, no URL/cookie strategy.
-          paraglideVitePlugin({ project: "./project.inlang", outdir: "./src/lib/paraglide", strategy: ["baseLocale"] }),
+          // Same Paraglide setup as the app (vite.config.ts): in-memory locale with PT-BR fallback.
+          paraglideVitePlugin({
+            project: "./project.inlang",
+            outdir: "./src/lib/paraglide",
+            strategy: ["globalVariable", "baseLocale"],
+          }),
         ],
         test: {
           name: "components",

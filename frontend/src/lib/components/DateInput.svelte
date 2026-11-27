@@ -108,7 +108,7 @@
     } else if (event.key === "PageUp" || event.key === "PageDown") {
       event.preventDefault();
       set(shiftMonths(base, event.key === "PageUp" ? 1 : -1));
-    } else if (event.key === "h" || event.key === "H") {
+    } else if (event.key === "h" || event.key === "H" || event.key === "t" || event.key === "T") {
       event.preventDefault();
       set(todayISO());
     } else if (event.key === "Enter") {

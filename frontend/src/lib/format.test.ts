@@ -1,15 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "./paraglide/runtime";
 import {
   MAX_CENTAVOS,
   centavosFromDigits,
   formatBRL,
+  formatCount,
   formatDate,
   formatMonthLong,
+  formatDayMonth,
+  formatMonthAbbrev,
   formatMonthShort,
   formatBytes,
   formatTimestampDate,
   formatTimestampDateTime,
 } from "./format";
+
+afterEach(() => {
+  setLocale("pt-BR", { reload: false });
+});
 
 const nb = " ";
 
@@ -48,6 +56,8 @@ describe("dates", () => {
 
   it("formats short and long months", () => {
     expect(formatMonthShort("2026-10-20")).toBe("out/2026");
+    expect(formatMonthAbbrev("2026-10-20")).toBe("out");
+    expect(formatDayMonth("2026-10-20")).toBe("20/10");
     expect(formatMonthLong("2026-10-20")).toBe("outubro de 2026");
   });
 
@@ -88,5 +98,22 @@ describe("formatBytes", () => {
     expect(formatBytes(812)).toBe("812 B");
     expect(formatBytes(184_320)).toBe("180 KB");
     expect(formatBytes(1_258_291)).toBe("1,2 MB");
+  });
+});
+
+describe("English locale formatting", () => {
+  it("formats amounts, dates, counts and file sizes in en", () => {
+    setLocale("en", { reload: false });
+    expect(formatBRL(123456)).toBe(`R$${nb}1,234.56`);
+    expect(formatBRL(-28743)).toBe(`−R$${nb}287.43`);
+    expect(formatBRL(1050, { sign: true })).toBe(`+R$${nb}10.50`);
+    expect(formatDate("2026-10-20")).toBe("10/20/2026");
+    expect(formatMonthShort("2026-10-20")).toBe("Oct 2026");
+    expect(formatMonthAbbrev("2026-10-20")).toBe("Oct");
+    expect(formatDayMonth("2026-10-20")).toBe("10/20");
+    expect(formatMonthLong("2026-10-20")).toBe("October 2026");
+    expect(formatTimestampDate("2026-10-20T12:00:00Z")).toBe("10/20/2026");
+    expect(formatBytes(1_258_291)).toBe("1.2 MB");
+    expect(formatCount(10001)).toBe("10,001");
   });
 });

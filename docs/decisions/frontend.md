@@ -8,17 +8,24 @@
 - **Charts: LayerChart (on top of D3)** *(Decided)*. Svelte-native, highly customizable.
   Pinned to **`layerchart` 2.8.1** (exact), verified with Svelte 5 and Vite 8 in M5-S1; shared
   components live in `frontend/src/lib/charts/` (see the 28/10/2026 row of the [changelog](changelog.md)).
-- **i18n: PT-BR as the only shipped locale, all strings externalized** *(Decided)*.
+- **i18n: PT-BR (default) and English, all strings externalized** *(Updated 27/11/2026)*.
   Library: **Paraglide JS 2** *(Decided, M1-S1)*: compile-time, typed message functions,
-  tree-shaken, works with Svelte 5 + Vite. Messages in `frontend/messages/pt-BR.json`
-  (snake_case keys), compiled into `frontend/src/lib/paraglide/` (generated, git-ignored;
-  `task check` and the Vite plugin regenerate it). The inlang message-format plugin is an
+  tree-shaken, works with Svelte 5 + Vite. Messages in `frontend/messages/pt-BR.json` and
+  `frontend/messages/en.json` (snake_case keys; `i18n.test.ts` enforces matching keys and
+  placeholders), compiled into `frontend/src/lib/paraglide/` (generated, git-ignored;
+  `task check` and the Vite plugin regenerate it). The inlang message-format plugin is a
   pnpm dev dependency loaded from `node_modules`, so builds need no network. Strategy is
-  `baseLocale` only (no URL or cookie).
+  `["globalVariable", "baseLocale"]` (no URL or cookie), with `overwriteGetLocale(() => locale.current)`
+  in `lib/locale.svelte.ts` so switching languages in Settings or the Command Bar updates the UI
+  reactively without reloading; `<html lang>` mirrors `locale.current`. The `locale` preference
+  (`pt-BR` or `en`) lives in the ledger with a `localStorage` copy (`financeplus.locale`) for the
+  ledger picker.
   - The Go core never returns user-facing text: it returns **error codes + parameters**, and
     the frontend translates them.
-  - Dates and amounts formatted with the browser `Intl` API (`pt-BR`, `BRL`), through the
-    helpers in `frontend/src/lib/format.ts` (amounts take integer centavos; minus is U+2212).
+  - Dates and amounts formatted with the browser `Intl` API for the active locale (`pt-BR` or
+    `en`, `BRL`), through the helpers in `frontend/src/lib/format.ts` (amounts take integer
+    centavos; minus is U+2212). `DateInput` and `search.ts` follow the active locale (`DD/MM/YYYY`
+    and `1.234,56` in `pt-BR`; `MM/DD/YYYY` and `1,234.56` in `en`).
 - **Design system: "FinancePlus Pomar"** *(Decided, 21/10/2026)*, created in Claude Design
   from `docs/design-brief.md` (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ). It is the **source of truth** for tokens, components and
   content rules (amounts, statuses, density, data viz). Summary:
@@ -31,9 +38,10 @@
   - 8 categorical **tag color slots** (`tag-1` to `tag-8`, order validated for color blindness,
     never reordered) + `tag-none`; sequential (violet) and diverging (blue/orange) scales for
     charts, consumed by LayerChart.
-  - UI vocabulary: "livro" (ledger), "O que eu tenho / O que eu devo" (assets/liabilities),
-    "Gastei / Recebi / Transferi / Comprei no cartão", "Saiu de / Foi para", "Favorecido"
-    (payee). No accounting terms outside the advanced splits section.
+  - UI vocabulary: "livro" / "book" (ledger), "O que eu tenho / O que eu devo" / "What I have / What I owe"
+    (assets/liabilities), "Gastei / Recebi / Transferi / Comprei no cartão" / "Expense / Income / Transfer /
+    Card purchase", "Saiu de / Foi para" / "From / To", "Favorecido" / "Payee". No accounting terms outside
+    the advanced splits section.
 - **No third-party component library** *(Decided)*. Components are our own Svelte 5 components
   built on the design system's semantic markup and `fp-*` classes (`components/bundle.css`),
   with props as described in each component README. Component READMEs describe "events"; in

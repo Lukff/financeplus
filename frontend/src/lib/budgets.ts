@@ -2,6 +2,7 @@
 
 import type { TagNode } from "$bindings";
 import { formatMonthLong } from "./format";
+import { getLocale } from "./paraglide/runtime";
 import { findTag, flattenTags } from "./tags";
 import { reportsPath, type ReportFilterState } from "./reportFilter";
 import { withSpendingState } from "./reportSpending";
@@ -67,10 +68,11 @@ export function alsoCountsIn(row: BudgetRow, rows: readonly BudgetRow[], tree: r
 
 /** Rows ordered by tag path (accent and case aside), then by amount, so the list is stable. */
 export function sortRows(rows: readonly BudgetRow[], tree: readonly TagNode[]): BudgetRow[] {
-  const path = new Map(flattenTags(tree).map((f) => [f.tag.id, f.tag.path.toLocaleLowerCase("pt-BR")]));
+  const loc = getLocale();
+  const path = new Map(flattenTags(tree).map((f) => [f.tag.id, f.tag.path.toLocaleLowerCase(loc)]));
   return [...rows].sort(
     (a, b) =>
-      (path.get(a.tagId) ?? "").localeCompare(path.get(b.tagId) ?? "", "pt-BR") || b.amount - a.amount || a.id - b.id,
+      (path.get(a.tagId) ?? "").localeCompare(path.get(b.tagId) ?? "", loc) || b.amount - a.amount || a.id - b.id,
   );
 }
 
