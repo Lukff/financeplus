@@ -157,10 +157,11 @@ func main() {
 		// The design system's light `bg`, so the window does not flash dark before the theme loads.
 		BackgroundColour: application.NewRGB(245, 243, 250),
 		URL:              "/",
-		// On Windows the app draws its own title bar (TitleBar.svelte): no OS frame, and WebView2
-		// answers the bar's --wails-non-client-region areas natively, so drag, snapping and the
-		// Snap Layouts flyout over the maximize button keep working. Other systems keep their frame.
-		Frameless: runtime.GOOS == "windows",
+		// On Windows and Linux the app draws its own title bar (TitleBar.svelte) instead of the OS frame.
+		// On Windows WebView2 answers the bar's --wails-non-client-region areas natively, so drag,
+		// snapping and the Snap Layouts flyout over the maximize button keep working; on Linux the
+		// runtime drags (--wails-draggable) and resizes from the window edges. macOS keeps its frame.
+		Frameless: runtime.GOOS == "windows" || runtime.GOOS == "linux",
 		Windows: application.WindowsWindow{
 			NonClientRegionSupport:     true,
 			WebView2CompositionHosting: true,

@@ -246,3 +246,10 @@
   "FinancePlus" on the picker). `App.svelte` puts `TitleBar` above everything, picker included, and sets
   `--titlebar-height` so a screen sized to the window (the register) subtracts it. The mock build always
   draws the bar (minimize and close do nothing, maximize flips the state), so E2E covers it.
+- **Per platform** *(Decided 27/11/2026, M8-S4)*: Windows and Linux are frameless with the app's bar;
+  macOS keeps its native title bar (no Mac to test on), so `appWindow.custom` is false there. Linux has
+  no native caption regions: `.fp-titlebar-brand` and `.fp-titlebar-drag` also carry
+  `--wails-draggable: drag` (the runtime starts the drag and resizes frameless windows from the
+  edges), and `appWindow` maximizes on a double-click there; Windows does both natively, so the
+  double-click handler is not installed on Windows (it would toggle twice). Linux emits no maximise
+  events, so `appWindow` also re-reads the maximized state on every `resize`.

@@ -36,6 +36,7 @@ own unchecked boxes too.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
 - [ ] **M8-S1:** resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows).
+- [ ] **M8-S4:** on a real Linux desktop (GNOME or KDE), the window manager's snapping and window menu with the frameless window. Everything else was checked in WSLg on 27/11/2026.
 - [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time; protecting a ledger is not offered.
 
 ---
@@ -47,7 +48,7 @@ following the theme, without losing anything the native bar gives (drag, double-
 Windows 11 Snap Layouts, resize edges, the system menu, a screen reader name for each control).
 
 **Status:** drafted 27/11/2026 from the Ideas list (priority 1 set by the user on 26/11/2026);
-S1 to S3 done 27/11/2026.
+S1 to S4 done 27/11/2026; the Linux window and two Windows window checks are in Open checks.
 
 **What the pinned Wails (`v3.0.0-alpha2.117`) gives, checked in its source on 27/11/2026:**
 - `Frameless: true` keeps the Windows shadow and rounded corners
@@ -70,11 +71,10 @@ S1 to S3 done 27/11/2026.
    so Linux draws them too), close in `negative` on hover. Studied with screenshots (variants with a
    left-aligned command, a floating pill and a Slack-like filled box were turned down).
 
-**Still open (settled in S4):**
-3. **macOS:** hidden title bar with the native traffic lights and the same bar beside them, no
-   custom controls (proposal), or keep the native bar.
-4. **Linux:** keep the native bar (proposal, since GTK frameless loses window manager behavior) or
-   draw ours.
+3. **macOS** (decided 27/11/2026): keeps the native title bar; no Mac to test on.
+4. **Linux** (decided 27/11/2026): our bar too, frameless; the Wails runtime drags
+   (`--wails-draggable`) and resizes from the edges, the app handles the double-click. Checked by
+   the user on a real Linux machine (Open checks).
 
 **Stories:**
 
@@ -110,7 +110,12 @@ S1 to S3 done 27/11/2026.
   *Done when:* the S1 check list passes again in the real window, in both themes, and `task verify`
   is green.
 
-- [ ] **M8-S4: macOS and Linux per decisions 3 and 4.** Applies the chosen behavior per platform
+- [x] **M8-S4: macOS and Linux per decisions 3 and 4.** *Done 27/11/2026: Linux frameless with our
+  bar, macOS native. Checked in WSLg (Ubuntu 26.04, GTK4 + WebKitGTK 6.0): drag, double-click,
+  minimize, maximize/restore with the icon swap, close, resize by edge and corner. WSLg needs software
+  rendering (`WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1`) or the window never shows,
+  and cannot bring back a minimized window on a second launch (Wayland), with or without our bar.
+  Snapping on a real desktop is in Open checks.* Applies the chosen behavior per platform
   (build-time or runtime switch in `main.go`, the bar hiding its own controls where the OS draws
   them). Linux checked by the user on a real machine; macOS goes to *Open checks* if no machine is
   available.
