@@ -272,3 +272,28 @@ test("a livro that already synced refuses the picker's change and remove and poi
   await dialog.getByRole("button", { name: "Remover senha" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(refused);
 });
+
+test("a computer without a keyring does not offer to protect a ledger and asks at each sync", async ({ page }) => {
+  await page.addInitScript(() => ((globalThis as { __mockNoKeyring?: boolean }).__mockNoKeyring = true));
+  await openLedger(page);
+  await switchLedger(page);
+
+  await page.getByRole("button", { name: "Novo livro" }).first().click();
+  let dialog = page.getByRole("dialog", { name: "Novo livro" });
+  await expect(dialog.getByLabel("Proteger com senha")).toBeDisabled();
+  await expect(dialog.getByTestId("ledger-no-keyring")).toContainText("não tem um cofre de senhas");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Senha do livro Pessoal" }).click();
+  dialog = page.getByRole("dialog", { name: /Proteger o livro/ });
+  await expect(dialog.getByTestId("ledger-no-keyring")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Definir senha" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.evaluate(() => (window.location.hash = "/sincronizacao"));
+  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/pessoal"));
+  await page.getByRole("button", { name: "Escolher a pasta…" }).click();
+  await expect(page.getByTestId("sync-passphrase-card")).toContainText("pedida a cada envio ou recebimento");
+});

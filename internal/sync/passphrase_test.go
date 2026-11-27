@@ -323,3 +323,42 @@ func (m *machine) clearPasswordMarker() {
 		m.t.Fatal("marker still there")
 	}
 }
+
+// A machine without a keyring keeps using an encrypted ledger: the password is asked at every
+// receive and nothing is stored, so the ledger here stays without the "has password" marker.
+func TestReceiveAndAddWithoutAKeyringAskEveryTime(t *testing.T) {
+	a, folderA := setup(t)
+	a.mustSend(pass)
+
+	b := newMachine(t)
+	b.session.Manager().Vault().(*memVault).unavailable = true
+	folderB := t.TempDir()
+	deliver(t, folderA, folderB, a)
+	_, err := addTo(b, folderB, "", false)
+	wantCode(t, err, ErrPassphraseRequired)
+	entry, err := addTo(b, folderB, pass, false)
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	if entry.HasPassword || entry.Locked {
+		t.Errorf("entry = %+v", entry)
+	}
+	if _, err := b.session.Open(context.Background(), entry.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	b.ledger = entry
+
+	aSendsV2(t, a, b, folderA, folderA)
+	deliver(t, folderA, folderB, a)
+	_, err = b.receive("")
+	wantCode(t, err, ErrPassphraseRequired)
+	b.mustReceive(pass)
+	if b.entry().HasPassword || len(b.vault().entries) != 0 {
+		t.Error("a machine without a keyring stored the password")
+	}
+	b.rename("Ana (B)")
+	_, err = b.send("")
+	wantCode(t, err, ErrPassphraseRequired)
+	b.mustSend(pass)
+	assertSound(t, []*machine{a, b}, folderA, folderB)
+}

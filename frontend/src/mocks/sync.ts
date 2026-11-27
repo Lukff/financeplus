@@ -223,7 +223,8 @@ export function createSyncBackend(
         const c = id ? configs.get(id) : undefined;
         return ok(!!c && c.askOnClose && (!c.syncedHere || c.localChanges > 0));
       },
-      VaultAvailable: () => ok(true),
+      // E2E: globalThis.__mockNoKeyring simulates a computer without an OS keyring.
+      VaultAvailable: () => ok(!(globalThis as { __mockNoKeyring?: boolean }).__mockNoKeyring),
       AddFromFolder: (folder: string, passphrase: string) => {
         switch (folder) {
           case "/nuvem/vazia":
@@ -259,6 +260,8 @@ export function createSyncBackend(
       },
       Passphrase: () => {
         const c = configs.get(open());
+        if ((globalThis as { __mockNoKeyring?: boolean }).__mockNoKeyring)
+          return ok({ available: false, remembered: false });
         return ok({ available: c?.keyring ?? true, remembered: !!c && !!kept(open(), c) });
       },
       ChangePassphrase: (current: string, next: string) => {

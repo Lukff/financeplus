@@ -56,7 +56,9 @@
   the next sync. Change, remove and turning asking off answer `ledger_password_lost`.
 - **Keyring unavailable** (`keyring_unavailable`) while a ledger has a password: opening fails
   closed whatever the asking setting; setting a password is refused. A ledger without a password
-  needs no keyring.
+  needs no keyring. On such a machine *(M6-S5)* the picker disables "Proteger com senha" and the set
+  dialog and says why (`SyncService.VaultAvailable`); a synced ledger is added or received there
+  without the marker, and its password is typed at every send, receive and add, never stored.
 - **Delete** a ledger forgets its keyring entry.
 - **Frontend** *(M6-S2)*: everything stays in the picker. "Novo livro" has an optional "Proteger com
   senha" checkbox that shows the two password fields; the ledger is created, protected and then

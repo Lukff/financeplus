@@ -8,7 +8,7 @@
   import BookOpen from "@lucide/svelte/icons/book-open";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import Lock from "@lucide/svelte/icons/lock";
-  import type { LedgerSummary } from "$bindings";
+  import { SyncService, type LedgerSummary } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { formatTimestampDate } from "$lib/format";
   import { ledgerState } from "$lib/ledger.svelte";
@@ -70,6 +70,14 @@
 
   $effect(() => {
     ledgerState.refresh().catch((error) => (loadError = errorMessage(error)));
+  });
+
+  // Without an OS keyring the password has nowhere to live: protecting a livro is not offered.
+  let keyring = $state(true);
+  $effect(() => {
+    SyncService.VaultAvailable()
+      .then((available) => (keyring = available))
+      .catch(logFailure);
   });
 
   function startCreate() {
@@ -396,10 +404,12 @@
     autocomplete="off"
   />
   <label class="fp-check">
-    <input type="checkbox" bind:checked={createProtect} onchange={() => (passwordError = "")} />
+    <input type="checkbox" bind:checked={createProtect} disabled={!keyring} onchange={() => (passwordError = "")} />
     {m.ledger_create_protect()}
   </label>
-  {#if createProtect}
+  {#if !keyring}
+    <p class="fp-hint" data-testid="ledger-no-keyring">{m.ledger_password_no_keyring()}</p>
+  {:else if createProtect}
     <p class="fp-hint">{m.ledger_password_lock_note()}</p>
     <PasswordField
       label={m.ledger_password_new()}
@@ -476,10 +486,13 @@
   title={m.ledger_password_set_title({ name: passwordTarget?.name ?? "" })}
   description={m.ledger_password_lock_note()}
   confirmLabel={m.ledger_password_set_confirm()}
-  confirmDisabled={!newPassword || !repeatPassword}
+  confirmDisabled={!keyring || !newPassword || !repeatPassword}
   onconfirm={setPassword}
   oncancel={clearPasswords}
 >
+  {#if !keyring}
+    <p class="fp-hint" data-testid="ledger-no-keyring">{m.ledger_password_no_keyring()}</p>
+  {/if}
   <p class="fp-hint">{m.ledger_password_no_recovery()}</p>
   <PasswordField
     label={m.ledger_password_new()}

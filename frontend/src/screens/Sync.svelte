@@ -217,7 +217,13 @@
           </p>
           <p class="hint">{m.sync_plain_hint()}</p>
         {:else}
-          <p class="hint">{remembered ? m.sync_passphrase_remembered() : m.sync_passphrase_not_remembered()}</p>
+          <p class="hint">
+            {syncStatus.vault && !syncStatus.vault.available
+              ? m.sync_passphrase_no_keyring()
+              : remembered
+                ? m.sync_passphrase_remembered()
+                : m.sync_passphrase_not_remembered()}
+          </p>
           <p class="hint">{m.sync_passphrase_loss()}</p>
         {/if}
       </div>

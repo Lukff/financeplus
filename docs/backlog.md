@@ -33,6 +33,7 @@ own unchecked boxes too.
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
+- [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time; protecting a ledger is not offered.
 
 ---
 
@@ -122,11 +123,11 @@ sits inside the ledger file.
 **As a** user on a machine with no keyring (for example Linux without a Secret Service), **I want** to
 keep using a ledger with a password there.
 
-- [ ] Send, receive and add-from-folder ask for the password each time on that machine; nothing is
+- [x] Send, receive and add-from-folder ask for the password each time on that machine; nothing is
   stored.
-- [ ] Opening with "ask" is not offered there, and the app explains why; setting a password is
+- [x] Opening with "ask" is not offered there, and the app explains why; setting a password is
   refused with `keyring_unavailable`.
-- [ ] Go tests with a fake unavailable keyring; manual check on a Linux machine goes to *Open checks*.
+- [x] Go tests with a fake unavailable keyring; manual check on a Linux machine goes to *Open checks*.
 
 ---
 
