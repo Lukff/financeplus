@@ -29,10 +29,10 @@
     "Marca"
   ],
   "lastChange": {
-    "at": "2026-11-14T23:59:00Z",
+    "at": "2026-11-27T09:40:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "T4 e T6: fp-segment--sm, .fp-table-scroll com position: relative, e o badge de agendamento só com ícone na Table."
+    "note": "M7: o QuickEntry ganha o estado Previsto (valor fixo, estimado ou ainda desconhecido, Data prevista, Salvar previsto); o Dialog é renderizado fora da linha que o abre, e o .fp-dialog define a própria cor e quebra de texto."
   },
   "layout": "files",
   "libraries": [],
