@@ -10,5 +10,6 @@ Janela modal para decisões que interrompem: confirmar algo irreversível, resol
 - Diálogo que só mostra algo (atalhos, formatos, detalhes de uma compra, um aviso de que não dá para excluir) não tem rodapé: `×` e Esc fecham. Se ele oferece outras ações (Editar partes, Alterar senha), o botão de sair delas é `Fechar` (`quiet`), nunca `Cancelar`: não há nada a cancelar.
 - Esc, clique no véu e `×` percorrem o mesmo caminho de cancelamento (`beforeCancel` e fechar), exceto na divergência, que exige escolha (`dismissible={false}` esconde `×` e `Cancelar`).
 - Foco preso dentro do diálogo e devolvido ao elemento que o abriu.
+- O véu é renderizado no fim do `<body>`, com a classe base `fp`, mesmo quando o diálogo é declarado dentro de uma linha de tabela ou de um menu: nada da linha (texto sem quebra, cor de previsto, opacidade) chega ao diálogo. O `.fp-dialog` define a própria cor, o alinhamento e a quebra de texto; títulos longos quebram em linhas, nunca rolam para o lado.
 
 Diálogos que **criam** algo (lançamento, agendamento, conta, limite) seguem também o padrão de Diálogos de criação: poucos controles ao abrir, "Mais opções", valor principal em `lg`, um anel de foco. O rodapé aceita uma nota ("Falta: nome e valor").

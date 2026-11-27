@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import Dialog from "./Dialog.svelte";
+import DialogInRowHarness from "../../test/DialogInRowHarness.svelte";
 
 // Uses Paraglide messages (default button labels), the focus rules and the Esc handling of the dialog.
 const title = "Excluir o livro “Testes”?";
@@ -63,5 +64,26 @@ describe("Dialog", () => {
     await expect.element(page.getByRole("button", { name: "Fechar" })).toHaveFocus();
     await userEvent.keyboard("{Tab}");
     await expect.element(page.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+  });
+});
+
+describe("Dialog opened from a table row", () => {
+  test("inherits nothing from the row: it wraps its text, keeps its colors and never scrolls sideways", async () => {
+    const long = "Marcar como realizado: Sinal da decoração do salão de festas da família";
+    render(DialogInRowHarness, { title: long });
+    const el = page.getByRole("dialog", { name: long }).element() as HTMLElement;
+    const title = el.querySelector(".fp-dialog-title")!;
+    const css = getComputedStyle(el);
+
+    expect(el.closest(".fp-tr")).toBeNull();
+    expect(getComputedStyle(title).whiteSpace).toBe("normal");
+    expect(css.opacity).toBe("1");
+    expect(getComputedStyle(el.parentElement!).opacity).toBe("1");
+    expect(getComputedStyle(title).color).not.toBe(getComputedStyle(document.querySelector(".fp-tr--forecast")!).color);
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    expect(title.getBoundingClientRect().height).toBeGreaterThan(30); // two lines
+
+    await page.getByRole("button", { name: "Descartar" }).click();
+    await expect.element(page.getByRole("dialog", { name: long })).not.toBeInTheDocument();
   });
 });

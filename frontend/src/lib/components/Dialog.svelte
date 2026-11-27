@@ -2,6 +2,7 @@
   import { tick, type Snippet } from "svelte";
   import X from "@lucide/svelte/icons/x";
   import { m } from "$lib/paraglide/messages";
+  import { portal } from "$lib/portal";
   import Button from "./Button.svelte";
   import IconButton from "./IconButton.svelte";
 
@@ -146,7 +147,8 @@
 </script>
 
 {#if open}
-  <div class="fp-scrim backdrop" role="presentation" onmousedown={onScrimMousedown}>
+  <!-- Rendered in <body>, so a dialog opened from a table row or a menu inherits nothing from it. -->
+  <div class="fp fp-scrim backdrop" role="presentation" onmousedown={onScrimMousedown} use:portal>
     <div
       bind:this={dialog}
       class={["fp-dialog", wide && "fp-dialog--wide", xwide && "fp-dialog--xwide", full && "fp-dialog--full"]}

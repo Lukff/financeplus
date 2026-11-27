@@ -121,7 +121,11 @@
   (`×` and `Esc` close it); one that offers other actions but has nothing pending closes with `Fechar`, never
   `Cancelar`. Creation dialogs may add a note at the left of the footer
   (`margin-right: auto`). Transaction details use "Saiu de / Foi para" in view mode (splits and totals) and show
-  "Débito / Crédito" only while editing splits.
+  "Débito / Crédito" only while editing splits. *(27/11/2026)* `Dialog` renders its scrim at the end of
+  `<body>` (`$lib/portal`), with the `fp` base class, wherever it is declared: a dialog opened from a table row
+  (row actions, forecast actions) otherwise inherited the cell's `white-space: nowrap`, the forecast color and
+  a dimmed opacity, and long titles scrolled sideways. `.fp-dialog` also sets its own color, alignment and
+  wrapping in the Pomar. `Dialog.browser.test.ts` opens one from a forecast row and fails if any of it leaks.
 - **Command bar** *(Decided 14/11/2026, UX5-S1)*: one `CommandPalette` for commands and search, hosted by
   `screens/CommandBarHost.svelte` and driven by `lib/commandBar.svelte.ts`. Ctrl+K opens it empty
   (command mode, the default); "/" opens it with `/` typed (search mode); typing or deleting the `/` switches

@@ -261,7 +261,7 @@
 
 /* ---------- sobreposições ---------- */
 .fp-scrim { background: var(--scrim); padding: 28px; display: flex; align-items: center; justify-content: center; }
-.fp-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-pop); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.fp-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-pop); padding: 22px; display: flex; flex-direction: column; gap: 14px; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: break-word; }
 .fp-dialog--wide { max-width: 560px; }
 .fp-dialog-title { margin: 0; font-size: 19px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
 .fp-dialog-body { margin: 0; font-size: 14px; color: var(--ink-muted); }
