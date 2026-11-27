@@ -36,7 +36,8 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
 
 ## Non-goals (for now)
 
-- Multi-currency UI (the data model stays ready for it; BRL only in the app).
+- Currencies other than BRL and USD in the UI, rates fetched online, and exchange gain/loss
+  accounting (M9 adds USD accounts; the model takes any ISO code).
 - Investment tracking with securities, quantities and prices. Investments are plain asset
   accounts with contributions, withdrawals and manual balance adjustments.
 - Direct bank integrations (Open Finance APIs, scraping). Input is files exported by the user.
@@ -292,6 +293,7 @@ own:
 | **M6: One password per ledger** | One optional password per ledger, kept only in each machine's keyring, used to open the ledger and to encrypt its sync file; syncing without a password is an explicit choice (unencrypted file) | One secret per ledger to remember |
 | **M7: One-off forecasts** | Forecast entries that happen once, created from Novo lançamento or Planejar › Avulsos, with fixed, estimated or unknown amount, grouped by tag, counted in every projection and kept apart from recurring bills; archived tags | An event's costs planned, followed and confirmed in the app |
 | **M8: The app's own title bar** | A frameless window with a title bar drawn by the app in the Pomar look (ledger name, drag area, window controls with Snap Layouts), Windows first; macOS and Linux per platform | The window looks like FinancePlus, not like a native frame around it |
+| **M9: Other currencies** | A main currency per ledger (BRL or USD) and accounts in the other one (value and quantity per split, rates recorded from entries or typed by hand, never fetched), spending and transfers with the real rate, every total in the ledger's main currency; statements in another currency imported | A dollar account in the same ledger as everything else, or a whole ledger kept in dollars |
 
 Sync (M3) can be brought forward if real use on two machines starts before M2 ends.
 

@@ -42,6 +42,100 @@ own unchecked boxes too.
 
 ---
 
+## M9: Other currencies (USD first)
+
+**Goal:** each ledger has a main currency (BRL or USD to start) and can keep accounts in the other
+currency next to the main ones (a dollar account in a BRL ledger, a real account in a USD one);
+spending and transfers in that currency keep the rate they really had, and every total (Home, net
+worth, reports, budgets) is in the ledger's main currency, without giving up double-entry rigor.
+
+**Status:** drafted 27/11/2026 from the Ideas list (the only item left in the priority order of
+26/11/2026); the decisions below were settled with the user the same day. The UI study of S2 and S3
+is approved with screenshots before they are built.
+
+**Where the app is today:** money is `int64` centavos; every split already has a `currency` column
+(default `'BRL'`, migration `00001`) kept for this, and `bookkeeping.Currency = "BRL"`. OFX
+statements with another `CURDEF` are refused (`import_unsupported_currency`). The frontend formats
+with `Intl.NumberFormat` and a fixed `BRL`.
+
+**Model (GnuCash-style value and quantity, decision 1):**
+- `accounts.currency` (default `'BRL'`): the currency an account counts in. Changeable only while it
+  has no splits.
+- `meta.currency`: the ledger's **main currency**, chosen when the ledger is created (default BRL)
+  and fixed afterwards. `Income`, `Expenses`, `Equity` and the opening-balances account count in it.
+- Each split keeps `amount` as its **value** in the ledger's main currency and gains a **`quantity`** in its account's currency. Same currency: `quantity = amount`.
+  The transaction still balances on `amount`, so every rule, report and budget that sums `amount`
+  stays right in the main currency.
+- A split whose account is in another currency carries both numbers; the rate is
+  `amount / quantity`, never stored apart from the entry.
+- **Minor units per currency:** `amount` is in the main currency's minor unit and `quantity` in the
+  account currency's minor unit, with the number of decimals taken from an ISO 4217 table in the code
+  (2 for BRL, USD and EUR, 0 for JPY and CLP, 3 for BHD), never assumed to be 2. Formatting, the money
+  field and the statement parsers ask that table. Adding a currency later is then one entry in the
+  list the UI offers, with no migration. Balances of a foreign account sum
+  `quantity`.
+- A **`prices`** table (date, currency, rate to the main currency as an integer ratio, source `entry` or `manual`):
+  each cross-currency entry records its rate there, and the user can add one by hand. The newest rate
+  converts foreign balances for totals. No rate is fetched from the internet (the app runs offline).
+
+**Decided with the user (27/11/2026):**
+1. **Model:** value and quantity per split, as above (not automatic "trading" accounts per currency,
+   heavier to show to a non-accountant).
+2. **Main currency:** chosen per ledger at creation, BRL or USD to start (decided with the user on
+   27/11/2026: totals and every "≈" use the ledger's main currency, never a fixed BRL).
+3. **Which accounts can be in another currency:** bank, wallet and investment accounts.
+   Cards stay in the main currency (a card bills foreign purchases in its own currency, with IOF in
+   Brazil), and `Income` / `Expenses` stay in the main currency, so budgets and tags never mix
+   currencies.
+4. **Rate on entry:** spending from an account in another currency asks for the amount in that
+   currency and shows "≈" in the main currency from the newest rate, editable.
+5. **Exchange gains and losses:** not tracked; net worth just converts other-currency balances at the
+   newest rate (no automatic adjustment entry).
+6. **Import:** an OFX in another currency into an account of that currency inside M9, as S7, last.
+
+**Stories:**
+
+- [ ] **M9-S1: Currency in the core.** Migration: `meta.currency` (`BRL` for existing ledgers),
+  `accounts.currency`, `splits.quantity` (filled with `amount`), `prices`. A small currency package in the core
+  with the ISO 4217 codes the app knows and their decimals; every place that turns
+  minor units into text or back (Go and `format.ts`, `MoneyInput`, the OFX and Mercado Pago parsers)
+  asks it instead of assuming 2 decimals, tested with a 0-decimal and a 3-decimal currency. `internal/bookkeeping` validates: a split in an account of the main currency
+  has `quantity = amount`; a split in an account of another currency has a non-zero `quantity` of the same sign as
+  `amount`; an account's currency cannot change once it has splits. Balances, registers and the
+  integrity check use `quantity` for the account and `amount` for the transaction. Table-driven Go
+  tests on every write path; `CheckIntegrity` after each; mocks follow the bindings.
+  *Done when:* an existing ledger behaves exactly as before (all tests green), a ledger can be
+  created in USD, and an account in the other currency holds balanced entries in the core.
+- [ ] **M9-S2: The ledger's currency and an account in another currency.** New ledger dialog: the
+  main currency (Real, Dólar americano), and every amount of the ledger formats in it. New account
+  dialog: a currency choice for the allowed kinds, defaulting to the main one; the account list, the
+  account card and the register show an other-currency account in its own currency
+  (`US$ 1,234.56` / `US$ 1.234,56` by locale), with "≈" in the main currency only beside its
+  balance. Accounts in the main currency show nothing extra. `format.ts` takes a currency. Pomar:
+  the amount rules for another currency (`valores.md`).
+- [ ] **M9-S3: Spending and receiving in another currency.** `Novo lançamento` from an account in
+  another currency: the amount in that currency, the main-currency equivalent from the newest rate
+  (editable, changes the rate), saved as value and
+  quantity; the rate goes to `prices`. Editing and the details dialog show both. Forecasts and
+  recurrences in such an account (to detail: a fixed amount in its currency, the main one estimated).
+- [ ] **M9-S4: Transfers between currencies.** Transferi between accounts of different currencies
+  asks for both amounts ("Saiu R$ 5.500,00 · Entrou US$ 1.000,00"), shows the resulting rate and records it.
+- [ ] **M9-S5: Rates.** Configurações › Moedas: the rates used, newest first (from entries and typed
+  by hand), add and delete a manual rate; the command bar finds it.
+- [ ] **M9-S6: Totals in the main currency.** Home (net worth, "o que eu tenho"), Contas totals, reports (net
+  worth over time uses the rate of each month's end) and the cash flow convert other-currency balances
+  at the newest rate on or before each date; an account with no rate yet shows its own currency and
+  is left out of totals with a visible note. Budgets need no change (expenses are in the main currency).
+- [ ] **M9-S7: Import a statement in another currency.** An OFX whose `CURDEF` matches the account's
+  currency is accepted (any other still refused); each line's main-currency value uses the newest rate on or before its date,
+  flagged in the review so it can be adjusted.
+
+**Out of scope:** fetching rates online, currencies other than BRL and USD in the UI (the model takes
+any ISO code; adding EUR later is a list entry), changing a ledger's main currency after creation, cards billed in another currency, exchange gain/loss
+accounting, securities and quantities of investments (still a non-goal).
+
+---
+
 ## Technical tasks (not tied to a milestone)
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
@@ -118,8 +212,8 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 ## Ideas (not committed)
 
 Priority set by the user on 26/11/2026 (the rest stays unordered; one password per ledger became M6,
-one-off forecast entries became M7, English UI translation shipped on 27/11/2026, and the app's
-own title bar became M8): 1. other currencies, starting with USD.
+one-off forecast entries became M7, English UI translation shipped on 27/11/2026, the app's
+own title bar became M8, and other currencies became M9): nothing left in the order.
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
@@ -152,10 +246,6 @@ own title bar became M8): 1. other currencies, starting with USD.
   QIF, CSV with column mapping, MT940/MT942, aqbanking sources), how it matches imported lines to
   existing transactions and accounts (Bayesian matching, duplicate detection), and list the features
   worth bringing here for wider compatibility, as candidate stories for the importers.
-- Other currencies, starting with USD (asked by the user on 13/11/2026). Today money is BRL only. To
-  decide: currency per account or per ledger, how transfers between currencies are recorded
-  (exchange rate, the double-entry trading-account pattern), how reports and net worth convert, and
-  formatting (`Intl.NumberFormat` with the currency).
 - AI features, off by default (drafted and set aside on 26/11/2026): an assistant that answers
   questions about the open ledger in plain Portuguese, and later an agent that suggests tags for the
   lines the current suggester leaves empty or low. Settled so far: the user enables it per ledger and
