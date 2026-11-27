@@ -6,10 +6,10 @@
   import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Minus from "@lucide/svelte/icons/minus";
   import Plus from "@lucide/svelte/icons/plus";
-  import { EntryService, InstallmentService, RateService, RegisterService } from "$bindings";
+  import { EntryService, InstallmentService, RateService, RegisterService, TransactionService } from "$bindings";
   import { rootLabel } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
-  import { convertByRate, formatImpliedRate } from "$lib/currency";
+  import { convertByRate, resolveEntryImpliedRate, resolveEntrySubmitAmounts } from "$lib/currency";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { totalFor, type AmountMode } from "$lib/installments";
@@ -17,7 +17,7 @@
   import { m } from "$lib/paraglide/messages";
   import { loadLastAccounts, quickEntry, saveLastAccounts, type EntryKind } from "$lib/quickEntry.svelte";
   import { payeeFields, type PayeeSelection } from "$lib/payees";
-  import type { EntryForm } from "$lib/register";
+  import { fetchTransferSplitAmounts, type EntryForm } from "$lib/register";
   import { router } from "$lib/router.svelte";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -128,20 +128,42 @@
   const taggable = $derived(kind !== "transfer");
   const fromAccount = $derived(accountState.list.find((a) => a.id === fromId));
   const toAccount = $derived(accountState.list.find((a) => a.id === toId));
+  const fromCur = $derived(fromAccount?.currency ?? ledgerState.currency);
+  const toCur = $derived(toAccount?.currency ?? ledgerState.currency);
+  const isCrossTransfer = $derived(kind === "transfer" && !!fromAccount && !!toAccount && fromCur !== toCur);
+  const isTwoForeignTransfer = $derived(
+    isCrossTransfer && fromCur !== ledgerState.currency && toCur !== ledgerState.currency,
+  );
+  const isSameForeignTransfer = $derived(
+    kind === "transfer" && !!fromAccount && !!toAccount && fromCur === toCur && fromCur !== ledgerState.currency,
+  );
   const foreignAccount = $derived(
     kind === "expense" && fromAccount && fromAccount.currency !== ledgerState.currency
       ? fromAccount
       : kind === "income" && toAccount && toAccount.currency !== ledgerState.currency
         ? toAccount
-        : null,
+        : isSameForeignTransfer
+          ? fromAccount!
+          : null,
   );
-  const entryCurrency = $derived(foreignAccount?.currency ?? ledgerState.currency);
+  const entryCurrency = $derived(isCrossTransfer ? fromCur : (foreignAccount?.currency ?? ledgerState.currency));
   const isForeign = $derived(!!foreignAccount);
+  const hasDualAmount = $derived(isForeign || (isCrossTransfer && !isTwoForeignTransfer));
   const canInstall = $derived(!editing && !forecast && kind === "expense" && fromAccount?.subtype === "credit_card");
   const installing = $derived(canInstall && installOn);
   const amountKnown = $derived(!forecast || amountState !== "unknown");
   const impliedRate = $derived(
-    isForeign && amount && mainAmount ? formatImpliedRate(mainAmount, amount, ledgerState.currency, entryCurrency) : "",
+    resolveEntryImpliedRate(
+      amount,
+      mainAmount,
+      fromCur,
+      toCur,
+      ledgerState.currency,
+      entryCurrency,
+      isForeign,
+      isCrossTransfer,
+      isTwoForeignTransfer,
+    ),
   );
   const amountOptions = $derived([
     { value: "fixed", label: m.sched_form_state_fixed() },
@@ -191,6 +213,21 @@
     mainAmount = form.mainAmount ?? (form.amountState === "unknown" ? null : form.amount);
     mainTouched = form.mainAmount !== undefined;
     rateDate = "";
+    if (form.kind === "transfer" && editing) {
+      const fCur = accountState.list.find((a) => a.id === form.fromId)?.currency ?? ledgerState.currency;
+      const tCur = accountState.list.find((a) => a.id === form.toId)?.currency ?? ledgerState.currency;
+      if (fCur !== tCur) {
+        const txId = editing.transactionId;
+        fetchTransferSplitAmounts(TransactionService.Get, txId, form.fromId, form.toId)
+          .then((res) => {
+            if (!res || editing?.transactionId !== txId) return;
+            amount = res.outAmount;
+            mainAmount = res.inAmount;
+            mainTouched = true;
+          })
+          .catch(logFailure);
+      }
+    }
     if (form.amountState) {
       forecast = true;
       amountState = form.amountState;
@@ -256,16 +293,17 @@
   });
 
   $effect(() => {
-    if (!quickEntry.open || !isForeign || !amountKnown || !amount || mainTouched) return;
-    const cur = entryCurrency;
+    if (!quickEntry.open || !hasDualAmount || !amountKnown || !amount || mainTouched) return;
+    const cur = isCrossTransfer ? (fromCur === ledgerState.currency ? toCur : fromCur) : entryCurrency;
     const qty = amount;
     const d = date;
+    const invert = isCrossTransfer && fromCur === ledgerState.currency;
     let live = true;
     RateService.Latest(cur, d)
       .then((r) => {
         if (!live || mainTouched) return;
         if (r.found) {
-          mainAmount = convertByRate(qty, r.num, r.den);
+          mainAmount = invert ? convertByRate(qty, r.den, r.num) : convertByRate(qty, r.num, r.den);
           rateDate = r.date;
         } else {
           rateDate = "";
@@ -278,7 +316,7 @@
   });
 
   $effect(() => {
-    if (!isForeign) {
+    if (!hasDualAmount) {
       mainTouched = false;
       mainAmountError = "";
       rateDate = "";
@@ -322,7 +360,11 @@
       amountError = m.error_amount_not_positive();
       return;
     }
-    if (isForeign && amountKnown && !(mainAmount && mainAmount > 0)) {
+    if (isTwoForeignTransfer) {
+      formError = m.entry_transfer_two_foreign_unsupported();
+      return;
+    }
+    if (hasDualAmount && amountKnown && !(mainAmount && mainAmount > 0)) {
       mainAmountError = m.error_amount_not_positive();
       return;
     }
@@ -340,13 +382,28 @@
     }
     saving = true;
     try {
-      const submitAmount = isForeign && amountKnown ? (mainAmount ?? 0) : value;
+      const {
+        amount: submitAmount,
+        fromQuantity,
+        toQuantity,
+      } = resolveEntrySubmitAmounts({
+        kind,
+        amountKnown,
+        value,
+        mainAmount,
+        fromCur,
+        toCur,
+        mainCur: ledgerState.currency,
+        isForeign,
+        isCrossTransfer,
+        isSameForeignTransfer,
+      });
       // An edit always sends the tags (omitting them would keep the old ones; an empty list clears them). Transfers take none.
       const input = {
         kind,
         amount: submitAmount,
-        fromQuantity: isForeign && kind === "expense" && amountKnown ? value : 0,
-        toQuantity: isForeign && kind === "income" && amountKnown ? value : 0,
+        fromQuantity,
+        toQuantity,
         fromId,
         toId,
         date,
@@ -394,7 +451,12 @@
                 ? m.toast_entry_expense({ amount: formatBRL(value, { currency: entryCurrency }) })
                 : kind === "income"
                   ? m.toast_entry_income({ amount: formatBRL(value, { currency: entryCurrency }) })
-                  : m.toast_entry_transfer({ amount: formatBRL(value, { currency: entryCurrency }) }),
+                  : isCrossTransfer
+                    ? m.toast_entry_transfer_cross({
+                        out: formatBRL(value, { currency: fromCur }),
+                        in: formatBRL(mainAmount ?? 0, { currency: toCur }),
+                      })
+                    : m.toast_entry_transfer({ amount: formatBRL(value, { currency: entryCurrency }) }),
         detail: m.toast_entry_detail({ from, to }),
         tone: "success",
       });
@@ -504,13 +566,17 @@
       {#if amountKnown}
         <MoneyInput
           size="lg"
-          label={forecast && amountState === "estimated" ? m.entry_amount_estimated() : m.entry_amount()}
+          label={isCrossTransfer
+            ? m.entry_transfer_out({ currency: fromCur })
+            : forecast && amountState === "estimated"
+              ? m.entry_amount_estimated()
+              : m.entry_amount()}
           currency={entryCurrency}
           bind:value={amount}
           error={amountError}
           autofocus
         />
-        {#if isForeign}
+        {#if hasDualAmount}
           <div
             oninput={() => {
               mainTouched = true;
@@ -519,17 +585,28 @@
             }}
           >
             <MoneyInput
-              label={m.entry_main_amount_label({ currency: ledgerState.currency })}
-              currency={ledgerState.currency}
+              label={isCrossTransfer
+                ? m.entry_transfer_in({ currency: toCur })
+                : m.entry_main_amount_label({ currency: ledgerState.currency })}
+              currency={isCrossTransfer ? toCur : ledgerState.currency}
               bind:value={mainAmount}
               error={mainAmountError}
             />
           </div>
           {#if impliedRate}
             <p class="fp-hint">
+              {#if isCrossTransfer && amount && mainAmount}
+                {m.entry_transfer_summary({
+                  out: formatBRL(amount, { currency: fromCur }),
+                  in: formatBRL(mainAmount, { currency: toCur }),
+                })} ·
+              {/if}
               {rateDate ? m.entry_implied_rate_dated({ rate: impliedRate, date: formatDate(rateDate) }) : impliedRate}
             </p>
           {/if}
+        {/if}
+        {#if isTwoForeignTransfer}
+          <p class="fp-hint fp-hint--error">{m.entry_transfer_two_foreign_unsupported()}</p>
         {/if}
       {/if}
 

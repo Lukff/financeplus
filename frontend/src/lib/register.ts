@@ -323,3 +323,21 @@ export function reconcileStateLabel(state: string, reconcileDate: string, descri
   if (state === "cleared") return m.reconcile_state_cleared_aria({ description });
   return m.reconcile_state_none_aria({ description });
 }
+
+export async function fetchTransferSplitAmounts(
+  getTx: (id: number) => Promise<{
+    splits?: ReadonlyArray<{ accountId: number; amount?: number | null; quantity?: number | null }> | null;
+  }>,
+  txId: number,
+  fromId: number,
+  toId: number,
+): Promise<{ outAmount: number; inAmount: number } | null> {
+  const det = await getTx(txId);
+  const fromSp = (det.splits ?? []).find((s) => s.accountId === fromId);
+  const toSp = (det.splits ?? []).find((s) => s.accountId === toId);
+  if (!fromSp || !toSp) return null;
+  return {
+    outAmount: Math.abs(fromSp.quantity ?? fromSp.amount ?? 0),
+    inAmount: Math.abs(toSp.quantity ?? toSp.amount ?? 0),
+  };
+}

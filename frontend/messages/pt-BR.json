@@ -2279,5 +2279,10 @@
   "account_new_opening_main_hint": "Valor na moeda principal do livro na data do saldo.",
   "entry_main_amount_label": "Equivalente em {currency}",
   "entry_implied_rate_dated": "{rate} (cotação de {date})",
-  "txd_quantity_label": "Valor em {currency}"
+  "txd_quantity_label": "Valor em {currency}",
+  "entry_transfer_out": "Saiu ({currency})",
+  "entry_transfer_in": "Entrou ({currency})",
+  "entry_transfer_summary": "Saiu {out} · Entrou {in}",
+  "entry_transfer_two_foreign_unsupported": "Transferências entre duas moedas estrangeiras ainda não são suportadas na tela.",
+  "toast_entry_transfer_cross": "Transferência: {out} → {in}"
 }

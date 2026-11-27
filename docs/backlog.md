@@ -158,7 +158,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
   `scheduled_transactions.amount` stored in the account's currency (`quantity`), `RealizeForecast`
   takes `quantity` + `amount`, `ScheduleEstimate` averages `quantity`, and `schedule.Detect` compares
   `quantity` so FX swings don't break the 3% tolerance.
-- [ ] **M9-S4: Transfers between currencies.** Transferi between accounts of different currencies
+- [x] **M9-S4: Transfers between currencies.** Transferi between accounts of different currencies
   asks for both amounts ("Saiu R$ 5.500,00 · Entrou $ 1.000,00") and shows the resulting rate;
   two-foreign-currency transfers require an explicit main-currency `amount` in the core (disallowed
   in UI while only 2 currencies exist).

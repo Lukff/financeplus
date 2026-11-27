@@ -2279,5 +2279,10 @@
   "account_new_opening_main_hint": "Amount in the book's main currency on the balance date.",
   "entry_main_amount_label": "Equivalent in {currency}",
   "entry_implied_rate_dated": "{rate} (rate from {date})",
-  "txd_quantity_label": "Amount in {currency}"
+  "txd_quantity_label": "Amount in {currency}",
+  "entry_transfer_out": "Out ({currency})",
+  "entry_transfer_in": "In ({currency})",
+  "entry_transfer_summary": "Out {out} · In {in}",
+  "entry_transfer_two_foreign_unsupported": "Transfers between two foreign currencies are not supported in the UI yet.",
+  "toast_entry_transfer_cross": "Transfer: {out} → {in}"
 }

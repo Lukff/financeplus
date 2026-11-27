@@ -62,3 +62,58 @@ export function formatImpliedRate(
   const formatted = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(rate);
   return `1 ${foreignCur} = ${currencySymbol(mainCur)} ${formatted}`;
 }
+
+/** Computes main-currency Amount and leg quantities for EntryInput/RegisterService.Update. */
+export function resolveEntrySubmitAmounts(p: {
+  kind: "expense" | "income" | "transfer";
+  amountKnown: boolean;
+  value: number;
+  mainAmount: number | null;
+  fromCur: string;
+  toCur: string;
+  mainCur: string;
+  isForeign: boolean;
+  isCrossTransfer: boolean;
+  isSameForeignTransfer: boolean;
+}): { amount: number; fromQuantity: number; toQuantity: number } {
+  if (!p.amountKnown) return { amount: 0, fromQuantity: 0, toQuantity: 0 };
+  const amount = p.isCrossTransfer
+    ? p.fromCur === p.mainCur
+      ? p.value
+      : (p.mainAmount ?? 0)
+    : p.isForeign
+      ? (p.mainAmount ?? 0)
+      : p.value;
+  const fromQuantity =
+    (p.isCrossTransfer && p.fromCur !== p.mainCur) || (p.isForeign && p.kind !== "income") ? p.value : 0;
+  const toQuantity =
+    p.isCrossTransfer && p.toCur !== p.mainCur
+      ? (p.mainAmount ?? 0)
+      : p.isForeign && (p.kind === "income" || p.isSameForeignTransfer)
+        ? p.value
+        : 0;
+  return { amount, fromQuantity, toQuantity };
+}
+
+/** Formats the implied rate for QuickEntryDialog (handles both single-foreign and cross-currency transfers). */
+export function resolveEntryImpliedRate(
+  amount: number | null,
+  mainAmount: number | null,
+  fromCur: string,
+  toCur: string,
+  mainCur: string,
+  entryCurrency: string,
+  isForeign: boolean,
+  isCrossTransfer: boolean,
+  isTwoForeignTransfer: boolean,
+): string {
+  if (!amount || !mainAmount) return "";
+  if (isCrossTransfer && !isTwoForeignTransfer) {
+    const foreignCur = fromCur === mainCur ? toCur : fromCur;
+    const mainVal = fromCur === mainCur ? amount : mainAmount;
+    const foreignVal = fromCur === mainCur ? mainAmount : amount;
+    return formatImpliedRate(mainVal, foreignVal, mainCur, foreignCur);
+  }
+  if (isForeign) return formatImpliedRate(mainAmount, amount, mainCur, entryCurrency);
+  return "";
+}

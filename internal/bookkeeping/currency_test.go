@@ -363,3 +363,58 @@ func TestForeignScheduleEstimateAndDetection(t *testing.T) {
 	}
 	assertCleanIntegrity(t, ctx, conn)
 }
+
+func TestTwoForeignCurrencyTransfer(t *testing.T) {
+	conn, ctx := openBRLTestLedger(t)
+	wiseUSD, err := bookkeeping.CreateAccount(ctx, conn, bookkeeping.NewAccount{
+		Name: "Wise USD", Kind: bookkeeping.KindChecking, GroupName: "Bancos", Currency: "USD",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wiseEUR, err := bookkeeping.CreateAccount(ctx, conn, bookkeeping.NewAccount{
+		Name: "Wise EUR", Kind: bookkeeping.KindChecking, GroupName: "Bancos", Currency: "EUR",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Missing main-currency amount is refused.
+	if _, err := bookkeeping.PostEntry(ctx, conn, bookkeeping.EntryInput{
+		Kind:         bookkeeping.EntryTransfer,
+		Amount:       0,
+		FromQuantity: 10000,
+		ToQuantity:   9200,
+		FromID:       wiseUSD,
+		ToID:         wiseEUR,
+		Date:         "2026-02-10",
+		Description:  "USD to EUR",
+	}); !errors.Is(err, bookkeeping.ErrAmountNotPositive) {
+		t.Fatalf("missing main amount err = %v, want ErrAmountNotPositive", err)
+	}
+
+	// Explicit main-currency amount succeeds and stores both foreign quantities.
+	txID, err := bookkeeping.PostEntry(ctx, conn, bookkeeping.EntryInput{
+		Kind:         bookkeeping.EntryTransfer,
+		Amount:       55000,
+		FromQuantity: 10000,
+		ToQuantity:   9200,
+		FromID:       wiseUSD,
+		ToID:         wiseEUR,
+		Date:         "2026-02-10",
+		Description:  "USD to EUR",
+	})
+	if err != nil {
+		t.Fatalf("PostEntry USD->EUR: %v", err)
+	}
+	det, err := bookkeeping.GetTransactionDetail(ctx, conn, txID)
+	if err != nil || len(det.Splits) != 2 {
+		t.Fatalf("GetTransactionDetail = %+v, %v", det, err)
+	}
+	// Splits are To (debit) first, From (credit) second.
+	if *det.Splits[0].Amount != 55000 || *det.Splits[0].Quantity != 9200 ||
+		*det.Splits[1].Amount != -55000 || *det.Splits[1].Quantity != -10000 {
+		t.Fatalf("splits = %+v", det.Splits)
+	}
+	assertCleanIntegrity(t, ctx, conn)
+}
