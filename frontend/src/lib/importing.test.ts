@@ -17,6 +17,10 @@ import {
   displayOrder,
   historyPath,
   initialPayeeChoices,
+  initialMainAmounts,
+  mainAmountsFor,
+  counterpartAmountsFor,
+  missingAmountCount,
   correctsTags,
   counterpartAccounts,
   counterpartDirection,
@@ -149,6 +153,8 @@ const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => (
   date: "2026-03-10",
   time: "",
   amount: -1000,
+  mainAmount: null,
+  rateDate: "",
   description: `Linha ${index}`,
   externalId: "",
   status: "new",
@@ -657,5 +663,48 @@ describe("installment plan and discount choices", () => {
     const chosen = { 0: true, 1: true, 2: true, 3: true };
     expect(newPlansFor(lines, actions, chosen, { 3: 55 }, { 2: 99 })).toEqual([0]);
     expect(newPlansFor(lines, actions, {}, {}, {})).toEqual([]);
+  });
+});
+
+describe("multi-currency review amounts", () => {
+  const accounts = [
+    { id: 1, currency: "USD" },
+    { id: 2, currency: "BRL" },
+    { id: 3, currency: "USD" },
+  ];
+  const lines = [
+    { index: 0, amount: -1000, mainAmount: -5500 },
+    { index: 1, amount: 2000, mainAmount: null },
+    { index: 2, amount: -500, mainAmount: -2750 },
+  ];
+  const actions = { 0: "create", 1: "create", 2: "skip" } as Record<number, "create" | "skip" | "link">;
+
+  it("prefills absolute main amounts and keeps missing rates null", () => {
+    expect(initialMainAmounts(lines)).toEqual({ 0: 5500, 1: null, 2: 2750 });
+  });
+
+  it("sends signed main amounts only for created foreign lines", () => {
+    expect(mainAmountsFor(lines, actions, { 0: 5500, 1: 11000, 2: 2750 }, true)).toEqual([
+      { index: 0, amount: -5500 },
+      { index: 1, amount: 11000 },
+    ]);
+    expect(mainAmountsFor(lines, actions, { 0: 5500 }, false)).toEqual([]);
+  });
+
+  it("sends counterpart amounts with opposite sign for cross-currency transfers", () => {
+    expect(counterpartAmountsFor(lines, actions, { 0: 2, 1: 3 }, { 0: 5600, 1: 2000 }, accounts, "USD")).toEqual([
+      { index: 0, amount: 5600 },
+    ]);
+  });
+
+  it("counts created lines missing a required main or counterpart amount", () => {
+    expect(missingAmountCount(lines, actions, { 0: 5500, 1: null }, {}, {}, accounts, "USD", "BRL")).toBe(1);
+    expect(
+      missingAmountCount(lines, actions, { 0: 5500, 1: 11000 }, { 0: 2 }, { 0: null }, accounts, "USD", "BRL"),
+    ).toBe(0);
+    expect(
+      missingAmountCount(lines, actions, { 0: null, 1: 11000 }, { 0: 2 }, { 0: null }, accounts, "USD", "BRL"),
+    ).toBe(1);
+    expect(missingAmountCount(lines, actions, {}, {}, {}, accounts, "BRL", "BRL")).toBe(0);
   });
 });

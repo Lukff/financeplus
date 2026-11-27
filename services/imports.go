@@ -5,8 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"financeplus/internal/bookkeeping"
-	"financeplus/internal/categorize"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/importers"
@@ -139,12 +137,24 @@ type ImportLineCounterpart struct {
 	AccountID int64 `json:"accountId"`
 }
 
+// ImportLineAmount carries a user-entered or overridden converted amount (signed minor units) for
+// one imported line.
+type ImportLineAmount struct {
+	Index  int   `json:"index"`
+	Amount int64 `json:"amount"`
+}
+
 type ImportCommitRequest struct {
 	ImportRequest
 	Decisions    []ImportLineDecision    `json:"decisions"`
 	Payees       []ImportLinePayee       `json:"payees"`
 	Tags         []ImportLineTags        `json:"tags"`
 	Counterparts []ImportLineCounterpart `json:"counterparts"`
+	// MainAmounts overrides or provides the main-currency amount for foreign-currency lines.
+	MainAmounts []ImportLineAmount `json:"mainAmounts"`
+	// CounterpartAmounts provides the amount in the counterpart account's currency for
+	// cross-currency own-account transfers.
+	CounterpartAmounts []ImportLineAmount `json:"counterpartAmounts"`
 	// Forecasts say which lines replace a forecast (a scheduled occurrence or an installment still to
 	// come) instead of creating a transaction.
 	Forecasts []ImportLineForecast `json:"forecasts"`
@@ -212,7 +222,12 @@ type ImportPlanLine struct {
 	// Time is HH:MM or empty.
 	Time string `json:"time"`
 	// Amount is signed centavos from the account's perspective.
-	Amount      int64  `json:"amount"`
+	Amount int64 `json:"amount"`
+	// MainAmount is the signed amount in the ledger's main currency converted at the rate on or
+	// before Date, or null when the account is in a foreign currency and no rate exists yet.
+	MainAmount *int64 `json:"mainAmount"`
+	// RateDate is the date of the rate used for MainAmount, empty when same currency or null.
+	RateDate    string `json:"rateDate"`
 	Description string `json:"description"`
 	ExternalID  string `json:"externalId"`
 	// Status is "new", "duplicate", "possible_duplicate" or "transfer_pair".
@@ -353,6 +368,7 @@ type ImportSuggestRequest struct {
 	AccountID   int64  `json:"accountId"`
 	Description string `json:"description"`
 	Amount      int64  `json:"amount"`
+	MainAmount  *int64 `json:"mainAmount"`
 	// PayeeID is the chosen payee, 0 for none or a payee that does not exist yet.
 	PayeeID int64 `json:"payeeId"`
 }
@@ -367,6 +383,7 @@ type ImportSuggestLine struct {
 	Index       int    `json:"index"`
 	Description string `json:"description"`
 	Amount      int64  `json:"amount"`
+	MainAmount  *int64 `json:"mainAmount"`
 	// PayeeID is the payee the line has in the review, 0 for none or a payee that does not exist yet.
 	PayeeID int64 `json:"payeeId"`
 }
@@ -401,15 +418,17 @@ type ImportBalanceCheck struct {
 }
 
 type ImportPlan struct {
-	FileName     string           `json:"fileName"`
-	FileSHA256   string           `json:"fileSha256"`
-	AccountID    int64            `json:"accountId"`
-	Statement    StatementInfo    `json:"statement"`
-	KindMismatch bool             `json:"kindMismatch"`
-	PeriodStart  string           `json:"periodStart"`
-	PeriodEnd    string           `json:"periodEnd"`
-	Lines        []ImportPlanLine `json:"lines"`
-	Counts       ImportCounts     `json:"counts"`
+	FileName        string           `json:"fileName"`
+	FileSHA256      string           `json:"fileSha256"`
+	AccountID       int64            `json:"accountId"`
+	AccountCurrency string           `json:"accountCurrency"`
+	MainCurrency    string           `json:"mainCurrency"`
+	Statement       StatementInfo    `json:"statement"`
+	KindMismatch    bool             `json:"kindMismatch"`
+	PeriodStart     string           `json:"periodStart"`
+	PeriodEnd       string           `json:"periodEnd"`
+	Lines           []ImportPlanLine `json:"lines"`
+	Counts          ImportCounts     `json:"counts"`
 	// Balance is projected with the default actions; null when the statement has no balance.
 	Balance *ImportBalanceCheck `json:"balance"`
 	// SameFileBatchID is the newest batch that already imported this very file into the account, or 0.
@@ -552,9 +571,18 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 	for _, x := range req.Discounts {
 		discounts[x.Index] = x.PlanID
 	}
+	mainAmounts := map[int]int64{}
+	for _, x := range req.MainAmounts {
+		mainAmounts[x.Index] = x.Amount
+	}
+	cpAmounts := map[int]int64{}
+	for _, x := range req.CounterpartAmounts {
+		cpAmounts[x.Index] = x.Amount
+	}
 	r, err := importers.Commit(ctx, conn, p, d, importers.WithPayees(choices), importers.WithTags(tags),
 		importers.WithCounterparts(counterparts), importers.WithForecasts(forecasts),
-		importers.WithNewPlans(newPlans), importers.WithDiscounts(discounts))
+		importers.WithNewPlans(newPlans), importers.WithDiscounts(discounts),
+		importers.WithMainAmounts(mainAmounts), importers.WithCounterpartAmounts(cpAmounts))
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -577,7 +605,7 @@ func (s *ImportService) SuggestLine(req ImportSuggestRequest) (ImportLineProposa
 	}
 	ctx := context.Background()
 	c, err := importers.CategorizeLine(ctx, conn, req.AccountID,
-		importers.StatementLine{Description: req.Description, Amount: req.Amount}, req.PayeeID)
+		importers.StatementLine{Description: req.Description, Amount: req.Amount}, req.PayeeID, req.MainAmount)
 	if err != nil {
 		return ImportLineProposals{}, err
 	}
@@ -601,7 +629,11 @@ func (s *ImportService) SuggestLines(req ImportSuggestLinesRequest) ([]ImportLin
 	ctx := context.Background()
 	in := make([]importers.LineToCategorize, len(req.Lines))
 	for i, l := range req.Lines {
-		in[i] = importers.LineToCategorize{Line: importers.StatementLine{Description: l.Description, Amount: l.Amount}, PayeeID: l.PayeeID}
+		in[i] = importers.LineToCategorize{
+			Line:       importers.StatementLine{Description: l.Description, Amount: l.Amount},
+			PayeeID:    l.PayeeID,
+			MainAmount: l.MainAmount,
+		}
 	}
 	res, err := importers.CategorizeLines(ctx, conn, req.AccountID, in)
 	if err != nil {
@@ -656,117 +688,4 @@ func planInput(req ImportRequest, st importers.Statement) importers.PlanInput {
 func fileHash(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
-}
-
-func statementInfo(imp importers.Importer, st importers.Statement) StatementInfo {
-	i := st.Info
-	return StatementInfo{
-		Source: i.SourceID, SourceName: imp.DisplayName(), AccountKind: string(i.AccountKind),
-		Currency: i.Currency, PeriodStart: i.PeriodStart, PeriodEnd: i.PeriodEnd,
-		Balance: i.Balance, BalanceDate: i.BalanceDate, ExternalAccountID: i.ExternalAccountID,
-		LineCount: len(st.Lines), CardInvoice: cardInvoiceDTO(i.CardInvoice),
-	}
-}
-
-func cardInvoiceDTO(c *importers.CardInvoice) *ImportCardInvoice {
-	if c == nil {
-		return nil
-	}
-	out := &ImportCardInvoice{
-		ClosingDate: c.ClosingDate, NextClosingDate: c.NextClosingDate, DueDate: c.DueDate,
-		Total: c.Total, PreviousTotal: c.PreviousTotal, PaymentsAndCredits: c.PaymentsAndCredits,
-		Purchases: c.Purchases, Fees: c.Fees, Interest: c.Interest, LateFees: c.LateFees,
-		LimitTotal: c.LimitTotal, LimitUsed: c.LimitUsed, LimitAvailable: c.LimitAvailable,
-		Cards: []ImportInvoiceCard{}, SummaryOnlyCharges: []ImportInvoiceCharge{},
-	}
-	for _, card := range c.Cards {
-		out.Cards = append(out.Cards, ImportInvoiceCard{Last4: card.Last4, Total: card.Total, LineCount: card.LineCount})
-	}
-	for _, ch := range c.SummaryOnlyCharges {
-		out.SummaryOnlyCharges = append(out.SummaryOnlyCharges, ImportInvoiceCharge{Kind: ch.Kind, Amount: ch.Amount})
-	}
-	return out
-}
-
-func balanceDTO(b *importers.BalanceCheck) *ImportBalanceCheck {
-	if b == nil {
-		return nil
-	}
-	return &ImportBalanceCheck{Date: b.Date, StatementBalance: b.StatementBalance,
-		LedgerBalance: b.LedgerBalance, Difference: b.Difference}
-}
-
-func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportPlan, ruleNames map[int64]string) ImportPlan {
-	out := ImportPlan{
-		FileName: p.Input.FileName, FileSHA256: p.Input.FileSHA256, AccountID: p.Input.AccountID,
-		Statement: statementInfo(imp, st), KindMismatch: p.KindMismatch,
-		PeriodStart: p.PeriodStart, PeriodEnd: p.PeriodEnd,
-		Lines: make([]ImportPlanLine, 0, len(p.Lines)),
-		Counts: ImportCounts{New: p.Counts.New, Duplicate: p.Counts.Duplicate,
-			PossibleDuplicate: p.Counts.PossibleDuplicate, TransferPair: p.Counts.TransferPair},
-		Balance: balanceDTO(p.Balance), SameFileBatchID: p.SameFileBatchID,
-		OverdueForecasts: overdueDTOs(p.Overdue),
-	}
-	for _, l := range p.Lines {
-		acts := []string{}
-		for _, a := range importers.AllowedActions(l.Status) {
-			acts = append(acts, string(a))
-		}
-		out.Lines = append(out.Lines, ImportPlanLine{
-			Index: l.Index, Date: l.Line.Date, Time: l.Line.Time, Amount: l.Line.Amount,
-			Description: l.Line.Description, ExternalID: l.Line.ExternalID, Status: string(l.Status),
-			DefaultAction: string(l.Default), AllowedActions: acts,
-			MatchTransactionID: l.MatchTransactionID, MatchAccountID: l.MatchAccountID,
-			Payee: ImportPayeeProposal{
-				Source: string(l.Payee.Source), PayeeID: l.Payee.PayeeID, Name: l.Payee.Name,
-				AliasID: l.Payee.AliasID, RuleID: l.Payee.RuleID, RuleName: ruleNames[l.Payee.RuleID],
-				AliasPattern:   l.Payee.AliasPattern,
-				MaskedDocument: l.Payee.Cleaned.MaskedDocument, Bank: l.Payee.Cleaned.Bank,
-			},
-			Rules:            ruleProposal(l.Rules, ruleNames),
-			Suggestion:       suggestionDTO(l.Suggestion, ruleNames),
-			CleanedName:      l.Payee.Cleaned.Name,
-			Forecast:         forecastMatchDTO(l.Forecast),
-			InstallmentOffer: offerDTO(l.PlanOffer),
-			Discount:         discountDTO(l.Discount),
-		})
-	}
-	return out
-}
-
-func listRuleNames(ctx context.Context, conn db.Querier) (map[int64]string, error) {
-	rules, err := bookkeeping.ListRules(ctx, conn)
-	if err != nil {
-		return nil, err
-	}
-	names := make(map[int64]string, len(rules))
-	for _, r := range rules {
-		names[r.ID] = r.Name
-	}
-	return names, nil
-}
-
-func suggestionDTO(s categorize.Suggestion, names map[int64]string) ImportSuggestion {
-	return ImportSuggestion{
-		TagID: s.TagID, Source: string(s.Source), Confidence: string(s.Confidence),
-		RuleID: s.RuleID, RuleName: names[s.RuleID], Support: s.Support, Total: s.Total,
-	}
-}
-
-func ruleProposal(r categorize.Result, names map[int64]string) ImportRuleProposal {
-	out := ImportRuleProposal{TagIDs: []int64{}, TagRuleIDs: []int64{}, Rules: []ImportRuleRef{}}
-	out.TagIDs = append(out.TagIDs, r.TagIDs...)
-	out.TagRuleIDs = append(out.TagRuleIDs, r.TagRuleIDs...)
-	for _, id := range r.RuleIDs {
-		out.Rules = append(out.Rules, ImportRuleRef{ID: id, Name: names[id]})
-	}
-	return out
-}
-
-func overdueDTOs(in []importers.ForecastCandidate) []ImportForecastCandidate {
-	out := make([]ImportForecastCandidate, len(in))
-	for i, c := range in {
-		out[i] = forecastCandidateDTO(c)
-	}
-	return out
 }

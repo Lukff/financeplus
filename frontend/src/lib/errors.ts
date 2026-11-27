@@ -168,6 +168,8 @@ const translators: Record<string, Translator> = {
   import_account_kind_mismatch: () => m.error_import_account_kind_mismatch(),
   import_unsupported_currency: (p) =>
     m.error_import_unsupported_currency({ currency: String(p.currency), expected: String(p.expected) }),
+  import_missing_main_amount: (p) => m.error_import_missing_main_amount({ line: String(p.line) }),
+  import_missing_counterpart_amount: (p) => m.error_import_missing_counterpart_amount({ line: String(p.line) }),
   import_no_lines: () => m.error_import_no_lines(),
   import_invalid_line: (p) => m.error_import_invalid_line({ line: String(p.line), field: importField(p.field) }),
   import_invalid_decision: (p) => m.error_import_invalid_decision({ line: String(p.line) }),

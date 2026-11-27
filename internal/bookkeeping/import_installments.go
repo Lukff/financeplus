@@ -42,12 +42,12 @@ type ImportedDiscount struct {
 // PostDiscount records an imported credit as the discount of an installment plan: a credit on the
 // card against the plan's Expenses account, with the plan's tags and payee, linked to the plan like the
 // one "Antecipar parcelas" records. The batch owns it, so the undo deletes it like any created line.
-func (w *ImportWriter) PostDiscount(batchID, accountID, planID int64, date, time string, amount int64, description string) (ImportedDiscount, error) {
+func (w *ImportWriter) PostDiscount(batchID, accountID, planID int64, date, time string, amount, quantity int64, description string) (ImportedDiscount, error) {
 	d, err := GetInstallmentPlan(w.ctx, w.tx, planID)
 	if err != nil {
 		return ImportedDiscount{}, err
 	}
-	if d.Plan.AccountID != accountID || amount <= 0 {
+	if d.Plan.AccountID != accountID || quantity <= 0 {
 		return ImportedDiscount{}, ErrPlanInvalidSelection.With("plan_id", planID, "account_id", accountID)
 	}
 	pw, err := planWriterOf(w.ctx, w.tx, d.Plan, installmentsOf(d.Items))
@@ -57,8 +57,8 @@ func (w *ImportWriter) PostDiscount(batchID, accountID, planID int64, date, time
 	in := TransactionInput{
 		Date: date, Description: description, PayeeID: pw.payeeID, Status: StatusPosted,
 		Splits: []SplitInput{
-			{AccountID: accountID, Amount: Amt(amount)},
-			{AccountID: pw.expenseID, Amount: Amt(-amount)},
+			{AccountID: accountID, Amount: Amt(amount), Quantity: Amt(quantity)},
+			{AccountID: pw.expenseID, Amount: Amt(-amount), Quantity: Amt(-amount)},
 		},
 	}
 	if time != "" {

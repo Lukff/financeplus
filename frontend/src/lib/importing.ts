@@ -1,5 +1,6 @@
 import type {
   AccountView,
+  ImportLineAmount,
   ImportLineCounterpart,
   ImportLineDecision,
   ImportLinePayee,
@@ -709,4 +710,85 @@ export function importPath(accountId = 0): string {
 export function importAccountFromPath(path: string): number {
   const value = new URLSearchParams(path.split("?")[1] ?? "").get("conta");
   return value !== null && /^[0-9]+$/.test(value) ? Number(value) : 0;
+}
+
+/** Absolute main-currency amounts (minor units) to prefill the review for foreign-currency lines. */
+export function initialMainAmounts(
+  lines: readonly Pick<ImportPlanLine, "index" | "mainAmount">[],
+): Record<number, number | null> {
+  const out: Record<number, number | null> = {};
+  for (const l of lines) out[l.index] = l.mainAmount === null ? null : Math.abs(l.mainAmount);
+  return out;
+}
+
+/** Signed main-currency amounts to send on Commit for included foreign-currency lines. */
+export function mainAmountsFor(
+  lines: readonly Pick<ImportPlanLine, "index" | "amount">[],
+  actions: Record<number, LineAction>,
+  values: Record<number, number | null>,
+  isForeign: boolean,
+): ImportLineAmount[] {
+  if (!isForeign) return [];
+  const out: ImportLineAmount[] = [];
+  for (const l of lines) {
+    if (actions[l.index] !== "create") continue;
+    const raw = values[l.index];
+    if (raw === null || raw === undefined || (l.amount !== 0 && raw <= 0)) continue;
+    out.push({ index: l.index, amount: l.amount < 0 ? -Math.abs(raw) : Math.abs(raw) });
+  }
+  return out;
+}
+
+/** Signed counterpart-currency amounts to send on Commit for cross-currency transfers. */
+export function counterpartAmountsFor(
+  lines: readonly Pick<ImportPlanLine, "index" | "amount">[],
+  actions: Record<number, LineAction>,
+  counterparts: Record<number, number>,
+  values: Record<number, number | null>,
+  accounts: readonly Pick<AccountView, "id" | "currency">[],
+  targetCurrency: string,
+): ImportLineAmount[] {
+  const byId = new Map(accounts.map((a) => [a.id, a.currency]));
+  const out: ImportLineAmount[] = [];
+  for (const l of lines) {
+    if (actions[l.index] !== "create") continue;
+    const cpId = counterparts[l.index] ?? 0;
+    const cpCur = byId.get(cpId);
+    if (!cpId || !cpCur || cpCur === targetCurrency) continue;
+    const raw = values[l.index];
+    if (raw === null || raw === undefined || (l.amount !== 0 && raw <= 0)) continue;
+    out.push({ index: l.index, amount: l.amount < 0 ? Math.abs(raw) : -Math.abs(raw) });
+  }
+  return out;
+}
+
+/** Number of created lines still missing a required main-currency or counterpart-currency amount. */
+export function missingAmountCount(
+  lines: readonly Pick<ImportPlanLine, "index" | "amount">[],
+  actions: Record<number, LineAction>,
+  mainValues: Record<number, number | null>,
+  counterparts: Record<number, number>,
+  cpValues: Record<number, number | null>,
+  accounts: readonly Pick<AccountView, "id" | "currency">[],
+  targetCurrency: string,
+  mainCurrency: string,
+): number {
+  const isForeign = targetCurrency !== mainCurrency;
+  const byId = new Map(accounts.map((a) => [a.id, a.currency]));
+  let missing = 0;
+  for (const l of lines) {
+    if (actions[l.index] !== "create" || l.amount === 0) continue;
+    const cpId = counterparts[l.index] ?? 0;
+    const cpCur = cpId ? byId.get(cpId) : undefined;
+    if (cpId && cpCur && cpCur !== targetCurrency) {
+      if (isForeign && cpCur === mainCurrency) {
+        if ((cpValues[l.index] ?? mainValues[l.index] ?? 0) <= 0) missing++;
+      } else {
+        if ((isForeign && (mainValues[l.index] ?? 0) <= 0) || (cpValues[l.index] ?? 0) <= 0) missing++;
+      }
+      continue;
+    }
+    if (isForeign && (mainValues[l.index] ?? 0) <= 0) missing++;
+  }
+  return missing;
 }

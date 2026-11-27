@@ -5,6 +5,9 @@ import { cleanDescription, matchKey, resolveAlias } from "./payeeCleaning";
 import type { createPayeeBackend } from "./payees";
 import type { createRuleBackend, RuleResult } from "./rules";
 import { createSuggester, type HistoryEntry, type Suggestion } from "./suggestions";
+import type { Statement as RawStatement, StatementLine } from "./importTypes";
+
+type Statement = RawStatement<CardInvoice>;
 
 /** A rejected call as Wails delivers it: an Error whose `cause` is the {code, params} payload. */
 function fail(code: string, params?: Record<string, unknown>): never {
@@ -17,28 +20,6 @@ const POSSIBLE_DUPLICATE_DAYS = 3;
 const OFX = { source: "ofx", sourceName: "OFX" };
 const MERCADO_PAGO = { source: "mercadopago", sourceName: "Mercado Pago" };
 const MERCADO_PAGO_CARD = { source: "mercadopago-card", sourceName: "Mercado Pago" };
-
-interface StatementLine {
-  date: string;
-  amount: number;
-  description: string;
-  externalId: string;
-}
-
-interface Statement {
-  source: string;
-  sourceName: string;
-  kind: "bank" | "credit_card";
-  currency: string;
-  periodStart: string;
-  periodEnd: string;
-  balance: number | null;
-  balanceDate: string;
-  externalAccountId: string;
-  lines: StatementLine[];
-  /** Set only by the card invoice importer (StatementInfo.CardInvoice). */
-  cardInvoice?: CardInvoice;
-}
 
 interface CardInvoice {
   closingDate: string;
@@ -323,6 +304,8 @@ interface PlannedLine {
   date: string;
   time: string;
   amount: number;
+  mainAmount: number | null;
+  rateDate: string;
   description: string;
   externalId: string;
   status: Status;
@@ -605,6 +588,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         date: l.date,
         time: "",
         amount: l.amount,
+        mainAmount: null as number | null,
+        rateDate: "",
         description: l.description,
         externalId: l.externalId,
         status: "new",
@@ -944,6 +929,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       fileName: req.fileName,
       fileSha256: sha,
       accountId: req.accountId,
+      accountCurrency: st.currency || "BRL",
+      mainCurrency: "BRL",
       statement: statementInfo(st),
       kindMismatch: mismatch,
       periodStart: start,

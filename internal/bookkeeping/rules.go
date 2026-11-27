@@ -434,6 +434,10 @@ const RulePreviewSize = 10
 
 func candidateLine(c db.RuleCandidate, texts Texts) categorize.Line {
 	l := categorize.Line{Description: c.Description, PayeeID: c.PayeeID, Amount: c.Amount, AccountID: c.AccountID}
+	if c.AccountID != 0 && c.Quantity != 0 {
+		q := c.Quantity
+		l.Quantity = &q
+	}
 	if texts != nil {
 		l.Texts = texts(c.Description)
 	}

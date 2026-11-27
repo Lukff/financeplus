@@ -318,7 +318,7 @@ type ManualCandidate struct {
 // one.
 func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from, to string) ([]ManualCandidate, error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT t.id, t.date, SUM(s.amount), t.description
+		`SELECT t.id, t.date, SUM(s.quantity), t.description
 		 FROM transactions t JOIN splits s ON s.transaction_id = t.id
 		 WHERE s.account_id = ? AND t.status = 'posted' AND t.date BETWEEN ? AND ?
 		   AND NOT EXISTS (

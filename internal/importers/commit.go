@@ -30,12 +30,14 @@ type PayeeChoices map[int]PayeeChoice
 type CommitOption func(*commitOptions)
 
 type commitOptions struct {
-	forecasts    map[int]int64
-	newPlans     map[int]bool
-	discounts    map[int]int64
-	payees       PayeeChoices
-	tags         TagChoices
-	counterparts CounterpartChoices
+	forecasts          map[int]int64
+	newPlans           map[int]bool
+	discounts          map[int]int64
+	payees             PayeeChoices
+	tags               TagChoices
+	counterparts       CounterpartChoices
+	mainAmounts        map[int]int64
+	counterpartAmounts map[int]int64
 }
 
 // check refuses a decision for a line the plan does not have, and one forecast taken by two lines.
@@ -46,6 +48,7 @@ func (o commitOptions) check(lines int) error {
 	}{
 		{"payee", keys(o.payees)}, {"tags", keys(o.tags)}, {"counterpart", keys(o.counterparts)},
 		{"forecast", keys(o.forecasts)}, {"plan", keys(o.newPlans)}, {"discount", keys(o.discounts)},
+		{"main_amount", keys(o.mainAmounts)}, {"counterpart_amount", keys(o.counterpartAmounts)},
 	} {
 		for _, idx := range c.lines {
 			if idx < 0 || idx >= lines {
@@ -102,6 +105,18 @@ type CounterpartChoices map[int]int64
 // line (assigned_counterpart_account_id), so the undo does not count the transfer as a later edit.
 func WithCounterparts(c CounterpartChoices) CommitOption {
 	return func(o *commitOptions) { o.counterparts = c }
+}
+
+// WithMainAmounts overrides or provides the main-currency amount (signed from the account's
+// perspective) for foreign-currency lines by PlannedLine.Index.
+func WithMainAmounts(c map[int]int64) CommitOption {
+	return func(o *commitOptions) { o.mainAmounts = c }
+}
+
+// WithCounterpartAmounts provides the signed amount in the counterpart account's currency for
+// cross-currency own-account transfers by PlannedLine.Index.
+func WithCounterpartAmounts(c map[int]int64) CommitOption {
+	return func(o *commitOptions) { o.counterpartAmounts = c }
 }
 
 // Decisions overrides the default action of lines, by PlannedLine.Index.
@@ -182,7 +197,9 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 			return err
 		}
 
+		isForeign := fresh.AccountCurrency != fresh.MainCurrency
 		for i, l := range fresh.Lines {
+			qty := l.Line.Amount
 			row := db.ImportLine{
 				BatchID: res.BatchID, LineNo: i + 1, Date: l.Line.Date, Time: l.Line.Time,
 				Amount: l.Line.Amount, Description: l.Line.Description, ExternalID: l.Line.ExternalID,
@@ -221,9 +238,18 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 					}
 					return err
 				}
+				cpAcc, err := db.GetAccount(ctx, tx, cp)
+				if err != nil {
+					return err
+				}
+				mainAmt, cpQty, err := resolveTransferAmounts(i, l, fresh.AccountCurrency, cpAcc.Currency, fresh.MainCurrency, o)
+				if err != nil {
+					return err
+				}
 				id, err := w.PostImported(res.BatchID, bookkeeping.ImportedLine{
 					AccountID: in.AccountID, Date: l.Line.Date, Time: l.Line.Time,
-					Amount: l.Line.Amount, Description: l.Line.Description, CounterpartAccountID: cp,
+					Amount: mainAmt, Quantity: &qty, Description: l.Line.Description,
+					CounterpartAccountID: cp, CounterpartQuantity: &cpQty,
 				})
 				if err != nil {
 					return err
@@ -235,7 +261,11 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				if !proposesPlan(fresh.Lines[i].Discount, pid) {
 					return ErrDiscountNotAMatch.With("line", i+1, "plan_id", pid)
 				}
-				d, err := w.PostDiscount(res.BatchID, in.AccountID, pid, l.Line.Date, l.Line.Time, l.Line.Amount, l.Line.Description)
+				mainAmt, err := resolveLineMainAmount(i, l, isForeign, o)
+				if err != nil {
+					return err
+				}
+				d, err := w.PostDiscount(res.BatchID, in.AccountID, pid, l.Line.Date, l.Line.Time, mainAmt, qty, l.Line.Description)
 				if err != nil {
 					return err
 				}
@@ -254,6 +284,10 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				if !proposes(fresh.Lines[i].Forecast, fid) {
 					return ErrForecastNotAMatch.With("line", i+1, "transaction_id", fid)
 				}
+				mainAmt, err := resolveLineMainAmount(i, l, isForeign, o)
+				if err != nil {
+					return err
+				}
 				var payeeID *int64
 				if c, ok := o.payees[i]; ok {
 					if payeeID, err = w.ResolvePayee(bookkeeping.PayeeRef{ID: c.PayeeID, Name: c.Name}); err != nil {
@@ -266,8 +300,8 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 					}
 				}
 				if err := w.PromoteForecast(res.BatchID, bookkeeping.PromoteInput{
-					TransactionID: fid, AccountID: in.AccountID, Date: l.Line.Date, Time: l.Line.Time, Amount: l.Line.Amount,
-					Description: l.Line.Description, PayeeID: payeeID, TagIDs: o.tags[i],
+					TransactionID: fid, AccountID: in.AccountID, Date: l.Line.Date, Time: l.Line.Time,
+					Amount: mainAmt, Quantity: &qty, Description: l.Line.Description, PayeeID: payeeID, TagIDs: o.tags[i],
 				}); err != nil {
 					return err
 				}
@@ -285,57 +319,7 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				}
 				continue
 			default:
-				var payeeID *int64
-				if c, ok := o.payees[i]; ok {
-					if payeeID, err = w.ResolvePayee(bookkeeping.PayeeRef{ID: c.PayeeID, Name: c.Name}); err != nil {
-						return err
-					}
-					if payeeID != nil && c.Remember {
-						if err := w.RememberAlias(res.BatchID, l.Payee.AliasPattern, bookkeeping.MatchEquals, *payeeID); err != nil {
-							return err
-						}
-					}
-				}
-				tagIDs := o.tags[i]
-				// The suggestion recorded is the one for the payee the line really gets: the user may
-				// have changed it in the review, which runs the rules and the history again
-				// (CategorizeLine) with the same result as here.
-				var final int64
-				if payeeID != nil {
-					final = *payeeID
-				}
-				_, sugg := fresh.cat.Categorize(ruleLine(in.AccountID, l.Line, final))
-				row.SuggestedTagID = sugg.TagID
-				row.SuggestionSource, row.SuggestionConfidence = string(sugg.Source), string(sugg.Confidence)
-				id, err := w.PostImported(res.BatchID, bookkeeping.ImportedLine{
-					AccountID: in.AccountID, Date: l.Line.Date, Time: l.Line.Time,
-					Amount: l.Line.Amount, Description: l.Line.Description, PayeeID: payeeID,
-					TagIDs: tagIDs,
-				})
-				if err != nil {
-					return err
-				}
-				if o.newPlans[i] {
-					if fresh.Lines[i].PlanOffer == nil {
-						return ErrPlanNotOffered.With("line", i+1)
-					}
-					if _, err := w.PlanFromImportedLine(res.BatchID, id); err != nil {
-						if e, ok := errs.As(err); ok {
-							return e.With("line", i+1)
-						}
-						return err
-					}
-				}
-				res.TransactionIDs = append(res.TransactionIDs, id)
-				row.Outcome, row.TransactionID = db.ImportCreated, id
-				if payeeID != nil {
-					row.AssignedPayeeID = *payeeID
-				}
-				lineID, err := db.InsertImportLine(ctx, tx, row)
-				if err != nil {
-					return err
-				}
-				if err := db.InsertImportLineTags(ctx, tx, lineID, tagIDs); err != nil {
+				if err := commitDefaultLine(ctx, tx, w, in.AccountID, res.BatchID, i, l, fresh, isForeign, o, &row, &res); err != nil {
 					return err
 				}
 				continue
@@ -427,4 +411,106 @@ func proposes(m *ForecastMatch, transactionID int64) bool {
 		}
 	}
 	return false
+}
+
+func resolveLineMainAmount(i int, l PlannedLine, isForeign bool, o commitOptions) (int64, error) {
+	if !isForeign {
+		return l.Line.Amount, nil
+	}
+	if v, ok := o.mainAmounts[i]; ok {
+		if (l.Line.Amount != 0 && v == 0) || (l.Line.Amount > 0 && v < 0) || (l.Line.Amount < 0 && v > 0) {
+			return 0, ErrMissingMainAmount.With("line", i+1)
+		}
+		return v, nil
+	}
+	if l.MainAmount != nil {
+		return *l.MainAmount, nil
+	}
+	return 0, ErrMissingMainAmount.With("line", i+1)
+}
+
+func resolveTransferAmounts(i int, l PlannedLine, accCur, cpCur, mainCur string, o commitOptions) (mainAmt, cpQty int64, err error) {
+	isForeign := accCur != mainCur
+	if cpCur == accCur {
+		mainAmt, err = resolveLineMainAmount(i, l, isForeign, o)
+		return mainAmt, -l.Line.Amount, err
+	}
+	if isForeign && cpCur == mainCur {
+		if v, ok := o.counterpartAmounts[i]; ok {
+			if (l.Line.Amount != 0 && v == 0) || (l.Line.Amount > 0 && v > 0) || (l.Line.Amount < 0 && v < 0) {
+				return 0, 0, ErrMissingCounterpartAmount.With("line", i+1)
+			}
+			return -v, v, nil
+		}
+		mainAmt, err = resolveLineMainAmount(i, l, true, o)
+		return mainAmt, -mainAmt, err
+	}
+	mainAmt, err = resolveLineMainAmount(i, l, isForeign, o)
+	if err != nil {
+		return 0, 0, err
+	}
+	v, ok := o.counterpartAmounts[i]
+	if !ok || (l.Line.Amount != 0 && v == 0) || (l.Line.Amount > 0 && v > 0) || (l.Line.Amount < 0 && v < 0) {
+		return 0, 0, ErrMissingCounterpartAmount.With("line", i+1)
+	}
+	return mainAmt, v, nil
+}
+
+func commitDefaultLine(
+	ctx context.Context, tx db.Tx, w *bookkeeping.ImportWriter,
+	accountID, batchID int64, i int, l PlannedLine, fresh ImportPlan, isForeign bool,
+	o commitOptions, row *db.ImportLine, res *CommitResult,
+) error {
+	mainAmt, err := resolveLineMainAmount(i, l, isForeign, o)
+	if err != nil {
+		return err
+	}
+	var payeeID *int64
+	if c, ok := o.payees[i]; ok {
+		if payeeID, err = w.ResolvePayee(bookkeeping.PayeeRef{ID: c.PayeeID, Name: c.Name}); err != nil {
+			return err
+		}
+		if payeeID != nil && c.Remember {
+			if err := w.RememberAlias(batchID, l.Payee.AliasPattern, bookkeeping.MatchEquals, *payeeID); err != nil {
+				return err
+			}
+		}
+	}
+	var final int64
+	if payeeID != nil {
+		final = *payeeID
+	}
+	_, sugg := fresh.cat.Categorize(ruleLine(accountID, l.Line, final, &mainAmt))
+	row.SuggestedTagID = sugg.TagID
+	row.SuggestionSource, row.SuggestionConfidence = string(sugg.Source), string(sugg.Confidence)
+	qty := l.Line.Amount
+	id, err := w.PostImported(batchID, bookkeeping.ImportedLine{
+		AccountID: accountID, Date: l.Line.Date, Time: l.Line.Time,
+		Amount: mainAmt, Quantity: &qty, Description: l.Line.Description, PayeeID: payeeID,
+		TagIDs: o.tags[i],
+	})
+	if err != nil {
+		return err
+	}
+	if o.newPlans[i] {
+		if fresh.Lines[i].PlanOffer == nil {
+			return ErrPlanNotOffered.With("line", i+1)
+		}
+		if _, err := w.PlanFromImportedLine(batchID, id); err != nil {
+			if e, ok := errs.As(err); ok {
+				return e.With("line", i+1)
+			}
+			return err
+		}
+	}
+	res.TransactionIDs = append(res.TransactionIDs, id)
+	row.Outcome, row.TransactionID = db.ImportCreated, id
+	if payeeID != nil {
+		row.AssignedPayeeID = *payeeID
+	}
+	lineID, err := db.InsertImportLine(ctx, tx, *row)
+	if err != nil {
+		return err
+	}
+	return db.InsertImportLineTags(ctx, tx, lineID, o.tags[i])
 }

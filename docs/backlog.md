@@ -171,7 +171,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
   and `CashFlow` (dynamically converting foreign forecasts at the newest rate). An account with no
   rate yet shows its own currency and is left out of totals with a visible note. Budgets need no
   change (expenses are in the main currency).
-- [ ] **M9-S7: Import a statement in another currency.** OFX `CURDEF` pre-pass before amount parsing
+- [x] **M9-S7: Import a statement in another currency.** OFX `CURDEF` pre-pass before amount parsing
   (decimal-aware, defaulting to 2 if omitted); an OFX whose `CURDEF` matches the account's currency
   is accepted (any other still refused). Each line's main-currency value uses the newest rate on or
   before its date, or stays blank in `Plan` when no rate exists yet (requiring user input in review

@@ -239,3 +239,29 @@ func TestEvaluateIsDeterministic(t *testing.T) {
 		t.Fatalf("got %+v", want)
 	}
 }
+
+func TestMatchesMultiCurrency(t *testing.T) {
+	qty := int64(-10000) // -$100.00 in USD account
+	known := Line{Description: "HOTEL", Amount: -55000, Quantity: &qty, AccountID: 500}
+	unknown := Line{Description: "HOTEL", Amount: 0, Quantity: &qty, MainAmountUnknown: true, AccountID: 500}
+
+	cases := []struct {
+		name string
+		c    Conditions
+		l    Line
+		want bool
+	}{
+		{"unscoped min/max compares main amount (matches)", Conditions{AmountMin: amt(50000), AmountMax: amt(60000)}, known, true},
+		{"unscoped min/max compares main amount (misses quantity range)", Conditions{AmountMin: amt(5000), AmountMax: amt(15000)}, known, false},
+		{"account-scoped min/max compares quantity (matches)", Conditions{AccountID: 500, AmountMin: amt(5000), AmountMax: amt(15000)}, known, true},
+		{"account-scoped min/max compares quantity (misses main range)", Conditions{AccountID: 500, AmountMin: amt(50000)}, known, false},
+		{"unknown main amount never matches unscoped amount rule", Conditions{AmountMin: amt(1)}, unknown, false},
+		{"unknown main amount still matches direction from quantity", Conditions{Direction: DirOut}, unknown, true},
+		{"unknown main amount still matches account-scoped amount rule", Conditions{AccountID: 500, AmountMin: amt(10000), AmountMax: amt(10000)}, unknown, true},
+	}
+	for _, tc := range cases {
+		if got := Matches(tc.c, tc.l); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

@@ -83,9 +83,15 @@ type Line struct {
 	Description string
 	Texts       []string
 	PayeeID     int64 // 0 for none
-	// Amount is signed centavos from the account's perspective (positive: money in).
-	Amount    int64
-	AccountID int64
+	// Amount is signed centavos in the ledger's main currency from the account's perspective.
+	Amount int64
+	// Quantity, when set, is signed minor units in the account's own currency. Rules scoped to an
+	// account compare AmountMin/AmountMax against Quantity; unscoped rules compare against Amount.
+	Quantity *int64
+	// MainAmountUnknown is true when a foreign-currency statement line has no rate yet; unscoped
+	// AmountMin/AmountMax rules do not match it.
+	MainAmountUnknown bool
+	AccountID         int64
 }
 
 // TagFact is what the evaluation needs to know about a tag: its tree (the root ancestor's id,
@@ -155,28 +161,44 @@ func Matches(c Conditions, l Line) bool {
 	if c.PayeeID != 0 && c.PayeeID != l.PayeeID {
 		return false
 	}
-	abs := l.Amount
-	if abs < 0 {
-		abs = -abs
-	}
-	if c.AmountMin != nil && abs < *c.AmountMin {
+	if !matchesAmount(c, l) || !matchesDirection(c.Direction, l) {
 		return false
-	}
-	if c.AmountMax != nil && abs > *c.AmountMax {
-		return false
-	}
-	switch c.Direction {
-	case DirIn:
-		if l.Amount <= 0 {
-			return false
-		}
-	case DirOut:
-		if l.Amount >= 0 {
-			return false
-		}
 	}
 	if c.AccountID != 0 && c.AccountID != l.AccountID {
 		return false
+	}
+	return true
+}
+
+func matchesAmount(c Conditions, l Line) bool {
+	if c.AmountMin == nil && c.AmountMax == nil {
+		return true
+	}
+	var cmp int64
+	switch {
+	case c.AccountID != 0 && l.Quantity != nil:
+		cmp = *l.Quantity
+	case l.MainAmountUnknown:
+		return false
+	default:
+		cmp = l.Amount
+	}
+	if cmp < 0 {
+		cmp = -cmp
+	}
+	return (c.AmountMin == nil || cmp >= *c.AmountMin) && (c.AmountMax == nil || cmp <= *c.AmountMax)
+}
+
+func matchesDirection(d Direction, l Line) bool {
+	dirAmt := l.Amount
+	if l.Quantity != nil {
+		dirAmt = *l.Quantity
+	}
+	switch d {
+	case DirIn:
+		return dirAmt > 0
+	case DirOut:
+		return dirAmt < 0
 	}
 	return true
 }

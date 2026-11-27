@@ -142,7 +142,7 @@ type ForecastCandidate struct {
 // ListForecastCandidates returns the forecast transactions that touch an account, oldest first.
 func ListForecastCandidates(ctx context.Context, q Querier, accountID int64) ([]ForecastCandidate, error) {
 	rows, err := q.QueryContext(ctx, `
-		SELECT t.id, t.date, t.description, COALESCE(t.payee_id, 0), COALESCE(p.name, ''), s.amount,
+		SELECT t.id, t.date, t.description, COALESCE(t.payee_id, 0), COALESCE(p.name, ''), s.quantity,
 		       CASE WHEN s.id = (SELECT MIN(z.id) FROM splits z WHERE z.transaction_id = t.id) THEN 1 ELSE -1 END,
 		       s.amount_estimated, COALESCE(t.schedule_id, 0), COALESCE(t.installment_plan_id, 0),
 		       COALESCE(t.installment_no, 0), COALESCE(ip.count, 0), COALESCE(ip.description, '')

@@ -347,26 +347,15 @@ func (p *undoPlan) inspectCreated(ctx context.Context, q db.Querier, id int64, b
 	edited := t.Date != l.Date || deref(t.Time) != l.Time || t.Description != l.Description ||
 		derefID(t.PayeeID) != l.AssignedPayeeID || t.Notes != "" || t.Status != StatusPosted || len(splits) != 2
 	if !edited {
-		rootType := TypeExpense
-		if l.Amount > 0 {
-			rootType = TypeIncome
-		}
-		root, err := db.RootAccountID(ctx, q, rootType)
-		if err != nil {
-			return err
-		}
-		for _, s := range splits {
-			switch {
-			case s.AccountID == p.batch.AccountID:
-				edited = edited || s.Amount == nil || *s.Amount != l.Amount
-			case cp != 0 && s.AccountID == cp:
-				edited = edited || s.Amount == nil || *s.Amount != -l.Amount
-			case isReal(s.AccountType):
-				// counted as transferred
-			default:
-				// An Income/Expenses part on a line the import made a transfer is a change too.
-				edited = edited || cp != 0 || (!ownCounterpart && s.AccountID != root)
+		sameCurrency := false
+		if cp != 0 {
+			var err error
+			if sameCurrency, err = sameAccountCurrency(ctx, q, p.batch.AccountID, cp); err != nil {
+				return err
 			}
+		}
+		if err := checkCreatedSplits(ctx, q, p.batch.AccountID, l, cp, sameCurrency, ownCounterpart, splits, &edited); err != nil {
+			return err
 		}
 	}
 	if edited {
@@ -386,15 +375,8 @@ func (p *undoPlan) inspectLink(ctx context.Context, q db.Querier, l db.ImportLin
 	if err != nil {
 		return err
 	}
-	var moved *db.SplitDetailRow
-	for i, s := range splits {
-		onTarget := s.AccountID == p.batch.AccountID && s.Amount != nil && *s.Amount == l.Amount
-		if onTarget && (!recorded || link.SplitID == 0 || s.ID == link.SplitID) {
-			moved = &splits[i]
-			break
-		}
-	}
-	if moved == nil || len(splits) != 2 {
+	moved := findMovedSplit(splits, p.batch.AccountID, l.Amount, link, recorded)
+	if moved == nil || moved.Amount == nil || len(splits) != 2 {
 		p.LinkChanged++
 		return nil
 	}
@@ -425,7 +407,7 @@ func (p *undoPlan) inspectLink(ctx context.Context, q db.Querier, l db.ImportLin
 		}
 	}
 	p.revert = append(p.revert, linkRevert{
-		lineID: l.ID, splitID: moved.ID, amount: l.Amount, account: back, tags: link.PreviousTagIDs,
+		lineID: l.ID, splitID: moved.ID, amount: *moved.Amount, account: back, tags: link.PreviousTagIDs,
 	})
 	p.Unlink++
 	return nil
@@ -443,4 +425,49 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+func sameAccountCurrency(ctx context.Context, q db.Querier, aID, bID int64) (bool, error) {
+	a, err := db.GetAccount(ctx, q, aID)
+	if err != nil {
+		return false, err
+	}
+	b, err := db.GetAccount(ctx, q, bID)
+	if err != nil {
+		return false, err
+	}
+	return a.Currency == b.Currency, nil
+}
+
+func checkCreatedSplits(ctx context.Context, q db.Querier, batchAccountID int64, l db.ImportLine, cp int64, sameCurrency, ownCounterpart bool, splits []db.SplitDetailRow, edited *bool) error {
+	rootType := TypeExpense
+	if l.Amount > 0 {
+		rootType = TypeIncome
+	}
+	root, err := db.RootAccountID(ctx, q, rootType)
+	if err != nil {
+		return err
+	}
+	for _, s := range splits {
+		switch {
+		case s.AccountID == batchAccountID:
+			*edited = *edited || s.Quantity == nil || *s.Quantity != l.Amount
+		case cp != 0 && s.AccountID == cp:
+			*edited = *edited || s.Quantity == nil || (sameCurrency && *s.Quantity != -l.Amount)
+		case isReal(s.AccountType):
+		default:
+			*edited = *edited || cp != 0 || (!ownCounterpart && s.AccountID != root)
+		}
+	}
+	return nil
+}
+
+func findMovedSplit(splits []db.SplitDetailRow, batchAccountID, amount int64, link db.ImportLineLink, recorded bool) *db.SplitDetailRow {
+	for i, s := range splits {
+		onTarget := s.AccountID == batchAccountID && s.Quantity != nil && *s.Quantity == amount
+		if onTarget && (!recorded || link.SplitID == 0 || s.ID == link.SplitID) {
+			return &splits[i]
+		}
+	}
+	return nil
 }

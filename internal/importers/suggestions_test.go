@@ -220,16 +220,16 @@ func TestCategorizeLineFollowsThePayee(t *testing.T) {
 	rule := l.rule(bookkeeping.RuleInput{Conditions: categorize.Conditions{PayeeID: escola.ID}, Actions: categorize.Actions{TagIDs: []int64{school}}})
 	line := importers.StatementLine{Date: "2026-01-10", Amount: -5000, Description: "Pagamento diverso"}
 
-	got, err := importers.CategorizeLine(l.ctx, l.conn, l.card, line, 0)
+	got, err := importers.CategorizeLine(l.ctx, l.conn, l.card, line, 0, &line.Amount)
 	if err != nil || !got.Suggestion.Empty() || !got.Rules.Empty() {
 		t.Fatalf("no payee: %+v %v", got, err)
 	}
 	// The payee's history.
-	if got, _ = importers.CategorizeLine(l.ctx, l.conn, l.card, line, padaria); got.Suggestion.TagID != food || got.Suggestion.Source != categorize.SuggestPayee {
+	if got, _ = importers.CategorizeLine(l.ctx, l.conn, l.card, line, padaria, &line.Amount); got.Suggestion.TagID != food || got.Suggestion.Source != categorize.SuggestPayee {
 		t.Fatalf("bakery: %+v", got)
 	}
 	// A rule with a payee condition now matches, and comes first.
-	got, _ = importers.CategorizeLine(l.ctx, l.conn, l.card, line, escola.ID)
+	got, _ = importers.CategorizeLine(l.ctx, l.conn, l.card, line, escola.ID, &line.Amount)
 	if !reflect.DeepEqual(got.Rules.TagIDs, []int64{school}) || got.Suggestion.Source != categorize.SuggestRule || got.Suggestion.RuleID != rule {
 		t.Fatalf("school: %+v", got)
 	}

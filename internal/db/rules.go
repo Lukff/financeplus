@@ -243,6 +243,9 @@ type RuleCandidate struct {
 	SplitID       int64 // the Income/Expenses split
 	// Amount is from the real account's perspective: the opposite of the Income/Expenses split.
 	Amount int64
+	// Quantity is the real account split's quantity when the transaction has exactly one real
+	// account split, else 0.
+	Quantity int64
 	// AccountID is the real account when the transaction has exactly one split on one, else 0.
 	AccountID int64
 	Tagged    bool // the split has at least one tag
@@ -254,6 +257,9 @@ type RuleCandidate struct {
 func ListRuleCandidates(ctx context.Context, q Querier, onlyUntagged bool, ids []int64) ([]RuleCandidate, error) {
 	base := `SELECT t.id, t.date, COALESCE(t.time, ''), t.description, COALESCE(t.payee_id, 0), s.id, s.amount,
 		(SELECT CASE WHEN COUNT(*) = 1 THEN MIN(r.account_id) ELSE 0 END
+		   FROM splits r JOIN accounts ra ON ra.id = r.account_id
+		  WHERE r.transaction_id = t.id AND ra.type IN ('asset', 'liability')),
+		(SELECT CASE WHEN COUNT(*) = 1 THEN COALESCE(MIN(r.quantity), 0) ELSE 0 END
 		   FROM splits r JOIN accounts ra ON ra.id = r.account_id
 		  WHERE r.transaction_id = t.id AND ra.type IN ('asset', 'liability')),
 		EXISTS (SELECT 1 FROM split_tags st WHERE st.split_id = s.id)
@@ -278,7 +284,7 @@ func ListRuleCandidates(ctx context.Context, q Querier, onlyUntagged bool, ids [
 			var c RuleCandidate
 			var split int64
 			if err := rows.Scan(&c.TransactionID, &c.Date, &c.Time, &c.Description, &c.PayeeID, &c.SplitID,
-				&split, &c.AccountID, &c.Tagged); err != nil {
+				&split, &c.AccountID, &c.Quantity, &c.Tagged); err != nil {
 				return err
 			}
 			c.Amount = -split

@@ -56,7 +56,8 @@ type ImportedLine struct {
 	AccountID   int64
 	Date        string // YYYY-MM-DD
 	Time        string // HH:MM, empty when none
-	Amount      int64  // signed centavos from the account's perspective
+	Amount      int64  // signed centavos in main currency from the account's perspective
+	Quantity    *int64 // signed minor units in AccountID's currency; defaults to Amount when nil
 	Description string // kept verbatim
 	// PayeeID is the payee to give the transaction (from ResolvePayee); nil for none.
 	PayeeID *int64
@@ -65,6 +66,9 @@ type ImportedLine struct {
 	// CounterpartAccountID, when set, is another real account of the user's: the transaction is
 	// then a transfer between AccountID and it (no Income/Expenses split, no payee, no tags).
 	CounterpartAccountID int64
+	// CounterpartQuantity is signed minor units in CounterpartAccountID's currency; defaults to
+	// -Amount when nil.
+	CounterpartQuantity *int64
 }
 
 // PostImported writes a posted transaction for a statement line with two splits: the account with
@@ -78,6 +82,14 @@ type ImportedLine struct {
 // for a negative one), with no payee and no tags. The account is checked with CheckCounterpart, and
 // a payee or tags on such a line are refused (ErrCounterpartWithPayeeOrTags).
 func (w *ImportWriter) PostImported(batchID int64, l ImportedLine) (int64, error) {
+	qty := l.Amount
+	if l.Quantity != nil {
+		qty = *l.Quantity
+	}
+	cpQty := -l.Amount
+	if l.CounterpartQuantity != nil {
+		cpQty = *l.CounterpartQuantity
+	}
 	var counterpart int64
 	if l.CounterpartAccountID != 0 {
 		if l.PayeeID != nil || len(l.TagIDs) > 0 {
@@ -89,7 +101,7 @@ func (w *ImportWriter) PostImported(batchID int64, l ImportedLine) (int64, error
 		counterpart = l.CounterpartAccountID
 	} else {
 		rootType := TypeExpense
-		if l.Amount > 0 {
+		if qty > 0 {
 			rootType = TypeIncome
 		}
 		var err error
@@ -103,8 +115,8 @@ func (w *ImportWriter) PostImported(batchID int64, l ImportedLine) (int64, error
 		PayeeID:     l.PayeeID,
 		Status:      StatusPosted,
 		Splits: []SplitInput{
-			{AccountID: l.AccountID, Amount: Amt(l.Amount)},
-			{AccountID: counterpart, Amount: Amt(-l.Amount)},
+			{AccountID: l.AccountID, Amount: Amt(l.Amount), Quantity: Amt(qty)},
+			{AccountID: counterpart, Amount: Amt(-l.Amount), Quantity: Amt(cpQty)},
 		},
 	}
 	if l.Time != "" {
@@ -176,6 +188,13 @@ func CheckCounterpart(ctx context.Context, q db.Querier, targetID, accountID int
 // carrying -amount on a real account other than accountID and the other carrying amount on an
 // Income or Expenses account. ok is false when the transaction is not eligible.
 func TransferCounterpart(ctx context.Context, q db.Querier, transactionID, accountID, amount int64) (splitID int64, ok bool, err error) {
+	targetAcc, err := db.GetAccount(ctx, q, accountID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
 	t, err := db.GetTransaction(ctx, q, transactionID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
@@ -195,11 +214,19 @@ func TransferCounterpart(ctx context.Context, q db.Querier, transactionID, accou
 	}
 	for i, s := range splits {
 		other := splits[1-i]
-		if s.Amount == nil || other.Amount == nil || *s.Amount != amount || *other.Amount != -amount {
+		if s.Amount == nil || other.Amount == nil || *s.Amount != -*other.Amount ||
+			other.Quantity == nil || *other.Quantity != -amount {
 			continue
 		}
 		if (s.AccountType == TypeIncome || s.AccountType == TypeExpense) &&
 			isReal(other.AccountType) && other.AccountID != accountID {
+			otherAcc, err := db.GetAccount(ctx, q, other.AccountID)
+			if err != nil {
+				return 0, false, err
+			}
+			if otherAcc.Currency != targetAcc.Currency {
+				return 0, false, nil
+			}
 			return s.ID, true, nil
 		}
 	}
@@ -207,10 +234,10 @@ func TransferCounterpart(ctx context.Context, q db.Querier, transactionID, accou
 }
 
 // LinkTransfer turns an earlier transaction (imported into another account) into a transfer to
-// accountID: its Income/Expenses split moves to accountID, keeping the amount, and loses its tags
-// (transfers carry no tags). The transaction stays balanced; nothing new is created. It
-// returns where the split was before (LineID unset), for the import to record so an undo can put
-// it back.
+// accountID: its Income/Expenses split moves to accountID, keeping its main-currency amount and
+// setting quantity to amount in accountID's currency, and loses its tags (transfers carry no tags).
+// The transaction stays balanced; nothing new is created. It returns where the split was before
+// (LineID unset), for the import to record so an undo can put it back.
 func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.ImportLineLink, error) {
 	splitID, ok, err := TransferCounterpart(w.ctx, w.tx, transactionID, accountID, amount)
 	if err != nil {
@@ -222,6 +249,17 @@ func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.
 	if err := checkAccounts(w.ctx, w.tx, []SplitInput{{AccountID: accountID}}); err != nil {
 		return db.ImportLineLink{}, err
 	}
+	splits, err := db.ListSplitDetails(w.ctx, w.tx, transactionID)
+	if err != nil {
+		return db.ImportLineLink{}, err
+	}
+	mainAmount := amount
+	for _, s := range splits {
+		if s.ID == splitID && s.Amount != nil {
+			mainAmount = *s.Amount
+			break
+		}
+	}
 	link := db.ImportLineLink{SplitID: splitID}
 	if link.PreviousAccountID, err = db.SplitAccountID(w.ctx, w.tx, splitID); err != nil {
 		return db.ImportLineLink{}, err
@@ -229,7 +267,7 @@ func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.
 	if link.PreviousTagIDs, err = db.SplitTagIDs(w.ctx, w.tx, splitID); err != nil {
 		return db.ImportLineLink{}, err
 	}
-	if err := db.UpdateSplitAccountAmount(w.ctx, w.tx, splitID, accountID, amount, amount, true); err != nil {
+	if err := db.UpdateSplitAccountAmount(w.ctx, w.tx, splitID, accountID, mainAmount, amount, true); err != nil {
 		return db.ImportLineLink{}, err
 	}
 	return link, db.ReplaceSplitTags(w.ctx, w.tx, splitID, nil)

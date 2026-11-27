@@ -19,8 +19,10 @@ type PromoteInput struct {
 	AccountID     int64  // the account the file belongs to
 	Date          string // YYYY-MM-DD
 	Time          string // HH:MM, empty when none
-	// Amount is signed from the account's side (a purchase on a card is negative).
-	Amount      int64
+	// Amount is signed centavos in main currency from the account's side.
+	Amount int64
+	// Quantity is signed minor units in AccountID's currency; defaults to Amount when nil.
+	Quantity    *int64
 	Description string
 	// PayeeID, when set, replaces the forecast's payee; nil keeps it.
 	PayeeID *int64
@@ -43,7 +45,11 @@ func (w *ImportWriter) PromoteForecast(batchID int64, in PromoteInput) error {
 	if err != nil {
 		return err
 	}
-	if t.Status != StatusForecast || in.Amount == 0 {
+	qty := in.Amount
+	if in.Quantity != nil {
+		qty = *in.Quantity
+	}
+	if t.Status != StatusForecast || in.Amount == 0 || qty == 0 {
 		return mismatch()
 	}
 	splits, err := db.SplitAmounts(w.ctx, w.tx, in.TransactionID)
@@ -60,35 +66,17 @@ func (w *ImportWriter) PromoteForecast(batchID int64, in PromoteInput) error {
 		return mismatch()
 	}
 	// The first split is the debit: the account is on that side for a positive amount.
-	if (mine == 0) != (in.Amount > 0) {
+	if (mine == 0) != (qty > 0) {
 		return mismatch()
 	}
 
-	// What the forecast was, before anything changes.
-	promo := db.Promotion{
-		TransactionID: in.TransactionID, BatchID: batchID, Date: t.Date, Time: t.Time, Description: t.Description,
-		SplitA: db.PromotedSplit{ID: splits[0].ID, Amount: splits[0].Amount, Estimated: splits[0].Estimated},
-		SplitB: db.PromotedSplit{ID: splits[1].ID, Amount: splits[1].Amount, Estimated: splits[1].Estimated},
-	}
-	if t.PayeeID != nil {
-		promo.PayeeID = *t.PayeeID
-	}
-	otherAcc, err := db.GetAccount(w.ctx, w.tx, splits[other].AccountID)
+	promo, err := buildPromotion(w.ctx, w.tx, in.TransactionID, batchID, t, splits, other)
 	if err != nil {
 		return err
 	}
-	if otherAcc.Type == TypeExpense || otherAcc.Type == TypeIncome {
-		promo.TaggedSplitID = splits[other].ID
-		if promo.Tags, err = db.SplitTagIDs(w.ctx, w.tx, promo.TaggedSplitID); err != nil {
-			return err
-		}
-	}
 
 	// The real amounts first (a posted transaction needs them), then the status.
-	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[mine].ID, Amt(in.Amount), Amt(in.Amount), false); err != nil {
-		return err
-	}
-	if err := db.SetSplitAmountOrNull(w.ctx, w.tx, splits[other].ID, Amt(-in.Amount), Amt(-in.Amount), false); err != nil {
+	if err := promoteSplitAmounts(w.ctx, w.tx, splits[mine].ID, splits[other].ID, in.Amount, qty); err != nil {
 		return err
 	}
 	hdr := db.TransactionRow{Date: in.Date, Description: in.Description, Notes: t.Notes, Status: StatusPosted}
@@ -172,4 +160,33 @@ func demote(ctx context.Context, tx *sql.Tx, p db.Promotion) error {
 		return err
 	}
 	return db.DeletePromotion(ctx, tx, p.TransactionID)
+}
+
+func promoteSplitAmounts(ctx context.Context, tx *sql.Tx, mineID, otherID, amount, qty int64) error {
+	if err := db.SetSplitAmountOrNull(ctx, tx, mineID, Amt(amount), Amt(qty), false); err != nil {
+		return err
+	}
+	return db.SetSplitAmountOrNull(ctx, tx, otherID, Amt(-amount), Amt(-amount), false)
+}
+
+func buildPromotion(ctx context.Context, tx *sql.Tx, txID, batchID int64, t db.TransactionRow, splits []db.SplitAmount, other int) (db.Promotion, error) {
+	promo := db.Promotion{
+		TransactionID: txID, BatchID: batchID, Date: t.Date, Time: t.Time, Description: t.Description,
+		SplitA: db.PromotedSplit{ID: splits[0].ID, Amount: splits[0].Amount, Estimated: splits[0].Estimated},
+		SplitB: db.PromotedSplit{ID: splits[1].ID, Amount: splits[1].Amount, Estimated: splits[1].Estimated},
+	}
+	if t.PayeeID != nil {
+		promo.PayeeID = *t.PayeeID
+	}
+	otherAcc, err := db.GetAccount(ctx, tx, splits[other].AccountID)
+	if err != nil {
+		return db.Promotion{}, err
+	}
+	if otherAcc.Type == TypeExpense || otherAcc.Type == TypeIncome {
+		promo.TaggedSplitID = splits[other].ID
+		if promo.Tags, err = db.SplitTagIDs(ctx, tx, promo.TaggedSplitID); err != nil {
+			return db.Promotion{}, err
+		}
+	}
+	return promo, nil
 }

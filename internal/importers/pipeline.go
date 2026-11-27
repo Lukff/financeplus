@@ -9,6 +9,7 @@ import (
 
 	"financeplus/internal/bookkeeping"
 	"financeplus/internal/categorize"
+	"financeplus/internal/currency"
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 )
@@ -25,9 +26,13 @@ var (
 	// ErrKindMismatch: the statement kind does not match the target account (params account_id,
 	// statement_kind, account_type, account_subtype). The caller may confirm and go ahead.
 	ErrKindMismatch = errs.New("import_account_kind_mismatch")
-	// ErrUnsupportedCurrency: the statement is not in the ledger's currency (params currency, expected).
+	// ErrUnsupportedCurrency: the statement is not in the target account's currency (params currency, expected).
 	ErrUnsupportedCurrency = errs.New("import_unsupported_currency")
-	ErrNoLines             = errs.New("import_no_lines")
+	// ErrMissingMainAmount: a foreign-currency line has no main-currency amount (param line).
+	ErrMissingMainAmount = errs.New("import_missing_main_amount")
+	// ErrMissingCounterpartAmount: a cross-currency transfer line has no counterpart amount (param line).
+	ErrMissingCounterpartAmount = errs.New("import_missing_counterpart_amount")
+	ErrNoLines                  = errs.New("import_no_lines")
 	// ErrInvalidLine: a line has an invalid date, time or amount (params line, field, value).
 	ErrInvalidLine = errs.New("import_invalid_line")
 	// ErrInvalidDecision: a decision names a line that does not exist or an action the line's
@@ -97,7 +102,13 @@ type PlannedLine struct {
 	Index       int // position in the file, from 0
 	Line        StatementLine
 	Fingerprint string
-	Status      LineStatus
+	// MainAmount is the line's signed amount in the ledger's main currency, converted using the
+	// newest rate on or before Line.Date, or nil when the account is in a foreign currency and no
+	// rate exists on or before that date.
+	MainAmount *int64
+	// RateDate is the date of the exchange rate used for MainAmount (empty when same currency or nil).
+	RateDate string
+	Status   LineStatus
 	// MatchTransactionID is the transaction the line matches: the one an earlier import created
 	// (duplicate; 0 when it was deleted since), the manual entry (possible duplicate) or the
 	// other account's transaction (transfer pair).
@@ -151,6 +162,10 @@ type ImportPlan struct {
 	// KindMismatch is true when the target account's kind does not match the statement (only
 	// possible with Input.ConfirmKind).
 	KindMismatch bool
+	// AccountCurrency is the target account's ISO 4217 currency code.
+	AccountCurrency string
+	// MainCurrency is the ledger's main ISO 4217 currency code.
+	MainCurrency string
 	// PeriodStart and PeriodEnd come from the statement, or from its line dates when absent.
 	PeriodStart, PeriodEnd string
 	Lines                  []PlannedLine
@@ -176,7 +191,7 @@ type ImportPlan struct {
 // created: with a FITID the key is (FITID, date, amount), counted by occurrence within the file;
 // without one, the fingerprint (which carries the occurrence index). FITID alone is never the key.
 func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
-	mismatch, err := checkTarget(ctx, q, in)
+	acc, mismatch, err := checkTarget(ctx, q, in)
 	if err != nil {
 		return ImportPlan{}, err
 	}
@@ -184,7 +199,11 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 	if len(lines) == 0 {
 		return ImportPlan{}, ErrNoLines
 	}
-	if err := checkStatementCurrency(ctx, q, in.Statement.Info.Currency); err != nil {
+	if err := checkStatementCurrency(in.Statement.Info.Currency, acc.Currency); err != nil {
+		return ImportPlan{}, err
+	}
+	mainCur, err := db.LedgerCurrency(ctx, q)
+	if err != nil {
 		return ImportPlan{}, err
 	}
 	minD, maxD, err := checkLines(lines)
@@ -192,29 +211,15 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 		return ImportPlan{}, err
 	}
 
-	p := ImportPlan{Input: in, KindMismatch: mismatch, Lines: make([]PlannedLine, len(lines))}
+	p := ImportPlan{
+		Input: in, KindMismatch: mismatch, AccountCurrency: acc.Currency, MainCurrency: mainCur,
+		Lines: make([]PlannedLine, len(lines)),
+	}
 	if err := classify(ctx, q, in.AccountID, lines, minD, maxD, p.Lines); err != nil {
 		return ImportPlan{}, err
 	}
-	book, err := loadPayeeBook(ctx, q)
-	if err != nil {
+	if err := planProposals(ctx, q, in.AccountID, acc.Currency, mainCur, &p); err != nil {
 		return ImportPlan{}, err
-	}
-	if p.cat, err = bookkeeping.LoadCategorizer(ctx, q, RuleTexts); err != nil {
-		return ImportPlan{}, err
-	}
-	for i := range p.Lines {
-		l := &p.Lines[i]
-		l.Payee = book.propose(l.Line.Description)
-		l.Rules = p.cat.Rules.Evaluate(ruleLine(in.AccountID, l.Line, l.Payee.PayeeID))
-		if l.Rules.PayeeID != 0 {
-			if payee, ok := book.byID[l.Rules.PayeeID]; ok {
-				l.Payee.Source, l.Payee.PayeeID, l.Payee.Name = PayeeFromRule, payee.ID, payee.Name
-				l.Payee.AliasID, l.Payee.RuleID = 0, l.Rules.PayeeRuleID
-			}
-		}
-		// The history sees the payee the line ends up with (a rule's payee included).
-		l.Suggestion = p.cat.Suggester.Suggest(l.Rules, ruleLine(in.AccountID, l.Line, l.Payee.PayeeID))
 	}
 	if err := matchForecasts(ctx, q, in.AccountID, p.Lines); err != nil {
 		return ImportPlan{}, err
@@ -261,12 +266,67 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 	return p, nil
 }
 
-// ruleLine is what the rules and the history see of a statement line: the raw description and its
-// cleaned name, the payee (an existing one only, 0 for none), the amount and the target account.
-func ruleLine(accountID int64, l StatementLine, payeeID int64) categorize.Line {
-	return categorize.Line{
-		Description: l.Description, Texts: RuleTexts(l.Description), PayeeID: payeeID, Amount: l.Amount, AccountID: accountID,
+func planProposals(ctx context.Context, q db.Querier, accountID int64, accCur, mainCur string, p *ImportPlan) error {
+	book, err := loadPayeeBook(ctx, q)
+	if err != nil {
+		return err
 	}
+	if p.cat, err = bookkeeping.LoadCategorizer(ctx, q, RuleTexts); err != nil {
+		return err
+	}
+	for i := range p.Lines {
+		l := &p.Lines[i]
+		l.MainAmount, l.RateDate, err = resolvePlannedMainAmount(ctx, q, mainCur, accCur, l.Line.Date, l.Line.Amount)
+		if err != nil {
+			return err
+		}
+		l.Payee = book.propose(l.Line.Description)
+		l.Rules = p.cat.Rules.Evaluate(ruleLine(accountID, l.Line, l.Payee.PayeeID, l.MainAmount))
+		if l.Rules.PayeeID != 0 {
+			if payee, ok := book.byID[l.Rules.PayeeID]; ok {
+				l.Payee.Source, l.Payee.PayeeID, l.Payee.Name = PayeeFromRule, payee.ID, payee.Name
+				l.Payee.AliasID, l.Payee.RuleID = 0, l.Rules.PayeeRuleID
+			}
+		}
+		l.Suggestion = p.cat.Suggester.Suggest(l.Rules, ruleLine(accountID, l.Line, l.Payee.PayeeID, l.MainAmount))
+	}
+	return nil
+}
+
+func resolvePlannedMainAmount(ctx context.Context, q db.Querier, mainCur, accCur, date string, qty int64) (*int64, string, error) {
+	if accCur == mainCur {
+		v := qty
+		return &v, "", nil
+	}
+	r, ok, err := db.LatestRateOnOrBefore(ctx, q, mainCur, accCur, date)
+	if err != nil {
+		return nil, "", err
+	}
+	if !ok {
+		return nil, "", nil
+	}
+	conv, err := currency.Convert(qty, currency.Ratio{Num: r.Num, Den: r.Den})
+	if err != nil {
+		return nil, "", nil
+	}
+	return &conv, r.Date, nil
+}
+
+// ruleLine is what the rules and the history see of a statement line: the raw description and its
+// cleaned name, the payee (an existing one only, 0 for none), the main-currency amount (when
+// known), the account quantity and the target account.
+func ruleLine(accountID int64, l StatementLine, payeeID int64, mainAmt *int64) categorize.Line {
+	qty := l.Amount
+	out := categorize.Line{
+		Description: l.Description, Texts: RuleTexts(l.Description), PayeeID: payeeID,
+		Quantity: &qty, AccountID: accountID,
+	}
+	if mainAmt != nil {
+		out.Amount = *mainAmt
+	} else {
+		out.MainAmountUnknown = true
+	}
+	return out
 }
 
 // LineProposals is what the rules and the history give one line.
@@ -279,20 +339,21 @@ type LineProposals struct {
 // payee (0 for none or a payee that does not exist yet), the way Plan does. The review calls it when
 // the user changes a line's payee, so the rules with a payee condition and the payee's history
 // follow the payee the line will really have. Nothing is written.
-func CategorizeLine(ctx context.Context, q db.Querier, accountID int64, l StatementLine, payeeID int64) (LineProposals, error) {
+func CategorizeLine(ctx context.Context, q db.Querier, accountID int64, l StatementLine, payeeID int64, mainAmount *int64) (LineProposals, error) {
 	cat, err := bookkeeping.LoadCategorizer(ctx, q, RuleTexts)
 	if err != nil {
 		return LineProposals{}, err
 	}
-	res, sugg := cat.Categorize(ruleLine(accountID, l, payeeID))
+	res, sugg := cat.Categorize(ruleLine(accountID, l, payeeID, mainAmount))
 	return LineProposals{Rules: res, Suggestion: sugg}, nil
 }
 
 // LineToCategorize is one statement line of a CategorizeLines call with the payee the review holds
 // for it (0 for none or a payee that does not exist yet).
 type LineToCategorize struct {
-	Line    StatementLine
-	PayeeID int64
+	Line       StatementLine
+	PayeeID    int64
+	MainAmount *int64
 }
 
 // CategorizeLines is CategorizeLine for several lines of one review, loading the rules and the
@@ -305,7 +366,7 @@ func CategorizeLines(ctx context.Context, q db.Querier, accountID int64, lines [
 	}
 	out := make([]LineProposals, len(lines))
 	for i, l := range lines {
-		res, sugg := cat.Categorize(ruleLine(accountID, l.Line, l.PayeeID))
+		res, sugg := cat.Categorize(ruleLine(accountID, l.Line, l.PayeeID, l.MainAmount))
 		out[i] = LineProposals{Rules: res, Suggestion: sugg}
 	}
 	return out, nil
@@ -341,32 +402,32 @@ func SuggestAccount(ctx context.Context, q db.Querier, info StatementInfo) (int6
 }
 
 // checkTarget refuses a target account that cannot take an import and reports a kind mismatch.
-func checkTarget(ctx context.Context, q db.Querier, in PlanInput) (mismatch bool, err error) {
+func checkTarget(ctx context.Context, q db.Querier, in PlanInput) (acc db.Account, mismatch bool, err error) {
 	a, err := db.GetAccount(ctx, q, in.AccountID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, ErrAccountNotFound.With("account_id", in.AccountID)
+		return db.Account{}, false, ErrAccountNotFound.With("account_id", in.AccountID)
 	}
 	if err != nil {
-		return false, err
+		return db.Account{}, false, err
 	}
 	if a.Type != bookkeeping.TypeAsset && a.Type != bookkeeping.TypeLiability {
-		return false, ErrAccountNotReal.With("account_id", a.ID, "type", a.Type)
+		return db.Account{}, false, ErrAccountNotReal.With("account_id", a.ID, "type", a.Type)
 	}
 	if a.Placeholder {
-		return false, ErrAccountPlaceholder.With("account_id", a.ID)
+		return db.Account{}, false, ErrAccountPlaceholder.With("account_id", a.ID)
 	}
 	if a.Closed {
-		return false, ErrAccountClosed.With("account_id", a.ID)
+		return db.Account{}, false, ErrAccountClosed.With("account_id", a.ID)
 	}
 	kind := in.Statement.Info.AccountKind
 	if kind == "" || kindMatches(kind, a) {
-		return false, nil
+		return a, false, nil
 	}
 	if !in.ConfirmKind {
-		return false, ErrKindMismatch.With("account_id", a.ID, "statement_kind", string(kind),
+		return db.Account{}, false, ErrKindMismatch.With("account_id", a.ID, "statement_kind", string(kind),
 			"account_type", a.Type, "account_subtype", a.Subtype)
 	}
-	return true, nil
+	return a, true, nil
 }
 
 // kindMatches says whether an account is of the kind a statement describes: bank statements go
@@ -571,13 +632,9 @@ func daysBetween(a, b string) int {
 	return d
 }
 
-func checkStatementCurrency(ctx context.Context, q db.Querier, cur string) error {
-	mainCur, err := db.LedgerCurrency(ctx, q)
-	if err != nil {
-		return err
-	}
-	if cur != "" && cur != mainCur {
-		return ErrUnsupportedCurrency.With("currency", cur, "expected", mainCur)
+func checkStatementCurrency(cur, targetCur string) error {
+	if cur != "" && cur != targetCur {
+		return ErrUnsupportedCurrency.With("currency", cur, "expected", targetCur)
 	}
 	return nil
 }

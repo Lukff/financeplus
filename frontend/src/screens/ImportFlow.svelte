@@ -9,7 +9,6 @@
   import Download from "@lucide/svelte/icons/download";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Info from "@lucide/svelte/icons/info";
-  import Landmark from "@lucide/svelte/icons/landmark";
   import Link2 from "@lucide/svelte/icons/link-2";
   import Search from "@lucide/svelte/icons/search";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
@@ -20,7 +19,8 @@
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
-  import { formatBRL, formatDate, formatCount } from "$lib/format";
+  import { formatMoney, formatDate, formatCount } from "$lib/format";
+  import { ledgerState } from "$lib/ledger.svelte";
   import {
     acceptedExtensions,
     applyReevaluation,
@@ -28,6 +28,7 @@
     canLink,
     correctsTags,
     counterpartAccounts,
+    counterpartAmountsFor,
     counterpartDirection,
     counterpartsFor,
     decisionsFor,
@@ -36,12 +37,15 @@
     extensionsLabel,
     fileToBase64,
     historyPath,
+    initialMainAmounts,
     initialPayeeChoices,
     initialTagChoices,
     initialForecastChoices,
     forecastsFor,
     initialDiscountChoices,
     discountsFor,
+    mainAmountsFor,
+    missingAmountCount,
     newPlansFor,
     isIncluded,
     isTransfer,
@@ -91,6 +95,9 @@
   import Select from "$lib/components/Select.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
+  import ImportAccountStep from "./ImportAccountStep.svelte";
+  import ImportInvoiceSummary from "./ImportInvoiceSummary.svelte";
+  import ImportLineAmounts from "./ImportLineAmounts.svelte";
   import ImportSourcesDialog from "./ImportSourcesDialog.svelte";
   import RuleDialog from "./RuleDialog.svelte";
   import RuleOffer from "./RuleOffer.svelte";
@@ -131,6 +138,8 @@
   let tagChoices = $state.raw<Record<number, number[]>>({});
   let editingTags = $state<number | null>(null);
   let counterparts = $state.raw<Record<number, number>>({});
+  let mainAmounts = $state.raw<Record<number, number | null>>({});
+  let counterpartAmounts = $state.raw<Record<number, number | null>>({});
   let forecastChoices = $state.raw<Record<number, number>>({});
   let planChoices = $state.raw<Record<number, boolean>>({});
   let discountChoices = $state.raw<Record<number, number>>({});
@@ -163,6 +172,8 @@
     tagChoices = {};
     editingTags = null;
     counterparts = {};
+    mainAmounts = {};
+    counterpartAmounts = {};
     forecastChoices = {};
     planChoices = {};
     discountChoices = {};
@@ -241,12 +252,6 @@
   }
 
   const kind = $derived(file?.info.statement.accountKind ?? "bank");
-
-  function chargeLabel(chargeKind: string): string {
-    if (chargeKind === "interest") return m.imp_invoice_only_interest();
-    if (chargeKind === "late_fees") return m.imp_invoice_only_late_fees();
-    return m.imp_invoice_only_fees();
-  }
   const targets = $derived(targetAccounts(accountState.list, kind));
   const chosen = $derived(accountState.list.find((a) => a.id === Number(accountId)));
   const mismatch = $derived(!!chosen && !kindMatches(kind, chosen));
@@ -282,6 +287,8 @@
       tagChoices = initialTagChoices(result.lines ?? []);
       editingTags = null;
       counterparts = {};
+      mainAmounts = initialMainAmounts(result.lines ?? []);
+      counterpartAmounts = {};
       forecastChoices = initialForecastChoices(result.lines ?? []);
       planChoices = {};
       discountChoices = initialDiscountChoices(result.lines ?? []);
@@ -299,12 +306,27 @@
   }
 
   const lines = $derived<ImportPlanLine[]>(plan?.lines ?? []);
+  const accountCurrency = $derived(plan?.accountCurrency || chosen?.currency || ledgerState.currency);
+  const mainCurrency = $derived(plan?.mainCurrency || ledgerState.currency);
+  const isForeign = $derived(!!plan && accountCurrency !== mainCurrency);
   const byIndex = $derived(new Map(lines.map((l) => [l.index, l])));
   const order = $derived(displayOrder(lines));
   const visible = $derived(order.filter((i) => matchesFilter(byIndex.get(i)!, filter)));
   const summary = $derived(summarize(lines, actions, counterparts));
   const targetName = $derived(chosen ? displayName(chosen) : "");
   const nothing = $derived(summary.create + summary.link === 0);
+  const missingCount = $derived(
+    missingAmountCount(
+      lines,
+      actions,
+      mainAmounts,
+      counterparts,
+      counterpartAmounts,
+      accountState.list,
+      accountCurrency,
+      mainCurrency,
+    ),
+  );
   const replacing = $derived(forecastsFor(lines, actions, forecastChoices, counterparts).length);
 
   function forecastName(c: { payee: string; description: string }): string {
@@ -312,7 +334,10 @@
   }
 
   function forecastLabel(c: ImportForecastCandidate): string {
-    const amount = c.amount === null ? m.imp_forecast_unknown_amount() : (c.estimated ? "~" : "") + formatBRL(c.amount);
+    const amount =
+      c.amount === null
+        ? m.imp_forecast_unknown_amount()
+        : (c.estimated ? "~" : "") + formatMoney(c.amount, accountCurrency);
     const base = m.imp_forecast_label({ name: forecastName(c), date: formatDate(c.date), amount });
     return c.installmentNo > 0
       ? `${base} · ${m.imp_forecast_installment({ no: String(c.installmentNo), count: String(c.installmentCount) })}`
@@ -412,9 +437,32 @@
    * Makes the line a transfer with the account (0 restores an ordinary line). Existing payee and
    * tags stay hidden (not sent) so undoing restores them, and any rule offer clears.
    */
-  function setCounterpart(line: ImportPlanLine, accountId: number) {
-    counterparts = withCounterpart(counterparts, line.index, accountId);
-    if (accountId > 0) editingCounterpart = null;
+  const accountCurrencyOf = (id: number) => accountState.list.find((x) => x.id === id)?.currency ?? "";
+
+  function setMainAmount(index: number, value: number | null) {
+    mainAmounts = { ...mainAmounts, [index]: value };
+  }
+
+  function setCounterpartAmount(index: number, value: number | null) {
+    counterpartAmounts = { ...counterpartAmounts, [index]: value };
+  }
+
+  function signedMainAmount(line: ImportPlanLine): number | null {
+    if (!isForeign) return line.amount;
+    const raw = mainAmounts[line.index];
+    if (raw === null || raw === undefined) return null;
+    return line.amount < 0 ? -Math.abs(raw) : Math.abs(raw);
+  }
+
+  function setCounterpart(line: ImportPlanLine, cpId: number) {
+    counterparts = withCounterpart(counterparts, line.index, cpId);
+    if (cpId > 0) {
+      editingCounterpart = null;
+      if (isForeign && accountCurrencyOf(cpId) === mainCurrency && counterpartAmounts[line.index] == null) {
+        const pre = mainAmounts[line.index];
+        if (pre != null) counterpartAmounts = { ...counterpartAmounts, [line.index]: pre };
+      }
+    }
     if (editingPayee === line.index) editingPayee = null;
     if (editingTags === line.index) editingTags = null;
     if (offer?.index === line.index) offer = null;
@@ -434,6 +482,7 @@
         accountId: Number(accountId),
         description: line.description,
         amount: line.amount,
+        mainAmount: signedMainAmount(line),
         payeeId,
       });
       if (categorizedPayee[line.index] !== payeeId) return; // the payee changed again meanwhile
@@ -545,6 +594,7 @@
           index: line.index,
           description: line.description,
           amount: line.amount,
+          mainAmount: signedMainAmount(line),
           payeeId,
         })),
       });
@@ -654,7 +704,7 @@
   );
 
   async function confirm() {
-    if (!file || !plan || nothing || committing) return;
+    if (!file || !plan || nothing || committing || missingCount > 0) return;
     committing = true;
     const target = Number(accountId);
     try {
@@ -664,6 +714,15 @@
         payees: payeesFor(lines, actions, payeeChoices, counterparts),
         tags: tagsFor(lines, actions, tagChoices, counterparts),
         counterparts: counterpartsFor(lines, actions, counterparts),
+        mainAmounts: mainAmountsFor(lines, actions, mainAmounts, isForeign),
+        counterpartAmounts: counterpartAmountsFor(
+          lines,
+          actions,
+          counterparts,
+          counterpartAmounts,
+          accountState.list,
+          accountCurrency,
+        ),
         forecasts: forecastsFor(lines, actions, forecastChoices, counterparts),
         newPlans: newPlansFor(lines, actions, planChoices, forecastChoices, counterparts),
         discounts: discountsFor(lines, actions, discountChoices, counterparts),
@@ -734,74 +793,23 @@
       </div>
     {/if}
   {:else if step === "account" && file}
-    {@const info = file.info.statement}
-    <div class={["fp-card file", dragging && "dragging"]}>
-      <h2 class="fp-card-title">{m.imp_file_title()}</h2>
-      <dl class="facts">
-        <div>
-          <dt class="fp-card-label">{m.imp_file_name()}</dt>
-          <dd data-testid="file-name">{file.name}</dd>
-        </div>
-        <div>
-          <dt class="fp-card-label">{m.imp_file_source()}</dt>
-          <dd data-testid="file-source">{info.sourceName}</dd>
-        </div>
-        <div>
-          <dt class="fp-card-label">{m.imp_file_kind()}</dt>
-          <dd>{kindLabel}</dd>
-        </div>
-        <div>
-          <dt class="fp-card-label">{m.imp_file_period()}</dt>
-          <dd>{periodText(info.periodStart, info.periodEnd)}</dd>
-        </div>
-        <div>
-          <dt class="fp-card-label">{m.imp_file_lines()}</dt>
-          <dd>{formatCount(info.lineCount)}</dd>
-        </div>
-      </dl>
-    </div>
-
-    <div class="fp-card pickaccount">
-      {#if noAccount}
-        <EmptyState
-          icon={Landmark}
-          title={kind === "credit_card" ? m.imp_no_account_card() : m.imp_no_account_bank()}
-          actions={[{ label: m.imp_create_account(), variant: "primary", onclick: () => router.go("/contas") }]}
-        />
-      {:else}
-        <Select
-          label={m.imp_account_label()}
-          options={accountOptions}
-          bind:value={accountId}
-          hint={suggested ? m.imp_account_suggested() : m.imp_account_hint()}
-        />
-        {#if mismatch}
-          <div class="note note--warning" role="alert">
-            <TriangleAlert class="fp-ico" aria-hidden="true" />
-            <div>
-              <p>{m.imp_kind_warning({ kind: kindLabel })}</p>
-              <label class="fp-check"><input type="checkbox" bind:checked={confirmKind} />{m.imp_kind_confirm()}</label>
-            </div>
-          </div>
-        {/if}
-      {/if}
-    </div>
-    {#if readError}
-      <div class="fp-hint fp-hint--error problem" role="alert" data-testid="read-error">
-        <TriangleAlert class="fp-ico" aria-hidden="true" />
-        <div><strong>{m.imp_read_error_title({ file: readError.file })}</strong><br />{readError.message}</div>
-      </div>
-    {/if}
-    <div class="fp-actions">
-      <Button variant="ghost" onclick={reset}>{m.imp_cancel()}</Button>
-      <Button
-        variant="primary"
-        disabled={!Number(accountId) || (mismatch && !confirmKind) || planning}
-        onclick={startReview}
-      >
-        {planning ? m.imp_checking() : m.imp_review()}
-      </Button>
-    </div>
+    <ImportAccountStep
+      fileName={file.name}
+      info={file.info.statement}
+      {dragging}
+      {kind}
+      {kindLabel}
+      {noAccount}
+      {accountOptions}
+      bind:accountId
+      {suggested}
+      {mismatch}
+      bind:confirmKind
+      {readError}
+      {planning}
+      oncancel={reset}
+      onstart={startReview}
+    />
   {:else if step === "review" && plan}
     <div class="reviewbar">
       <div>
@@ -810,7 +818,7 @@
       </div>
       <span class="fp-actions">
         <Button variant="ghost" onclick={reset}>{m.imp_cancel()}</Button>
-        <Button variant="primary" disabled={nothing || committing} onclick={confirm}
+        <Button variant="primary" disabled={nothing || committing || missingCount > 0} onclick={confirm}
           >{committing ? m.imp_importing() : confirmLabel}</Button
         >
       </span>
@@ -824,11 +832,13 @@
         </div>
         <div>
           <dt class="fp-card-label">{m.imp_sum_in()}</dt>
-          <dd class="fp-amount fp-amount--income" data-testid="sum-in">{formatBRL(summary.inflow, { sign: true })}</dd>
+          <dd class="fp-amount fp-amount--income" data-testid="sum-in">
+            {formatMoney(summary.inflow, accountCurrency, { sign: true })}
+          </dd>
         </div>
         <div>
           <dt class="fp-card-label">{m.imp_sum_out()}</dt>
-          <dd><Amount value={summary.outflow} data-testid="sum-out" /></dd>
+          <dd><Amount value={summary.outflow} currency={accountCurrency} data-testid="sum-out" /></dd>
         </div>
         <div>
           <dt class="fp-card-label">{m.imp_sum_period()}</dt>
@@ -866,18 +876,31 @@
         {@const b = plan.balance}
         {#if b.difference === 0}
           <p class="fp-muted line" data-testid="balance-check">
-            {m.imp_balance_ok({ statement: formatBRL(b.statementBalance), date: formatDate(b.date) })}
+            {m.imp_balance_ok({
+              statement: formatMoney(b.statementBalance, accountCurrency),
+              date: formatDate(b.date),
+            })}
           </p>
         {:else}
           <p class="fp-muted line" data-testid="balance-check">
             {m.imp_balance_diff({
               date: formatDate(b.date),
-              statement: formatBRL(b.statementBalance),
-              ledger: formatBRL(b.ledgerBalance),
-              difference: formatBRL(Math.abs(b.difference)),
+              statement: formatMoney(b.statementBalance, accountCurrency),
+              ledger: formatMoney(b.ledgerBalance, accountCurrency),
+              difference: formatMoney(Math.abs(b.difference), accountCurrency),
             })}
           </p>
         {/if}
+      {/if}
+      {#if missingCount > 0}
+        <div class="note note--warning" role="status" data-testid="missing-amounts-warning">
+          <TriangleAlert class="fp-ico" aria-hidden="true" />
+          <p>
+            {missingCount === 1
+              ? m.imp_main_amount_missing_summary_one()
+              : m.imp_main_amount_missing_summary({ count: formatCount(missingCount) })}
+          </p>
+        </div>
       {/if}
       {#if (plan.overdueForecasts ?? []).length > 0}
         <div class="note note--info" role="status" data-testid="overdue-forecasts">
@@ -905,57 +928,7 @@
     </div>
 
     {#if plan.statement.cardInvoice}
-      {@const inv = plan.statement.cardInvoice}
-      <div class="fp-card summary invoice" data-testid="invoice-summary">
-        <h2 class="fp-card-title">{m.imp_invoice_title()}</h2>
-        <dl class="facts">
-          {#if inv.closingDate}<div>
-              <dt class="fp-card-label">{m.imp_invoice_closing()}</dt>
-              <dd data-testid="invoice-closing">{formatDate(inv.closingDate)}</dd>
-            </div>{/if}
-          {#if inv.dueDate}<div>
-              <dt class="fp-card-label">{m.imp_invoice_due()}</dt>
-              <dd data-testid="invoice-due">{formatDate(inv.dueDate)}</dd>
-            </div>{/if}
-          <div>
-            <dt class="fp-card-label">{m.imp_invoice_total()}</dt>
-            <dd><Amount value={inv.total} data-testid="invoice-total" /></dd>
-          </div>
-          <div>
-            <dt class="fp-card-label">{m.imp_invoice_previous()}</dt>
-            <dd><Amount value={inv.previousTotal} data-testid="invoice-previous" /></dd>
-          </div>
-        </dl>
-        {#if inv.cards?.length}
-          <ul class="invoice-cards" aria-label={m.imp_invoice_cards()} data-testid="invoice-cards">
-            {#each inv.cards as card (card.last4)}
-              <li class="fp-muted">
-                {m.imp_invoice_card({ last4: card.last4 })}: {card.lineCount === 1
-                  ? m.imp_invoice_card_lines_one()
-                  : m.imp_invoice_card_lines({ count: formatCount(card.lineCount) })}{#if card.total !== null}, {formatBRL(
-                    card.total,
-                  )}{/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if inv.summaryOnlyCharges?.length}
-          <div class="note note--info" role="status" data-testid="invoice-summary-only">
-            <Info class="fp-ico" aria-hidden="true" />
-            <div>
-              <p><strong>{m.imp_invoice_only_title()}</strong></p>
-              <p>{m.imp_invoice_only_text()}</p>
-              <ul class="invoice-charges">
-                {#each inv.summaryOnlyCharges as charge (charge.kind)}
-                  <li data-testid="invoice-charge-{charge.kind}">
-                    {chargeLabel(charge.kind)}: {formatBRL(charge.amount)}
-                  </li>
-                {/each}
-              </ul>
-            </div>
-          </div>
-        {/if}
-      </div>
+      <ImportInvoiceSummary invoice={plan.statement.cardInvoice} currency={accountCurrency} />
     {/if}
 
     <div class="toolbar">
@@ -983,7 +956,7 @@
         <strong data-testid="batch-count"
           >{selectedCount === 1 ? m.imp_selected_one() : m.imp_selected({ count: formatCount(selectedCount) })}</strong
         >
-        <span class="fp-batchbar-total" data-testid="batch-total">{formatBRL(selTotal)}</span>
+        <span class="fp-batchbar-total" data-testid="batch-total">{formatMoney(selTotal, accountCurrency)}</span>
         <button type="button" onclick={() => includeSelected(true)}>{m.imp_batch_include()}</button>
         <button type="button" onclick={() => includeSelected(false)}>{m.imp_batch_exclude()}</button>
         <button type="button" onclick={() => (selection = emptySelection)}>{m.imp_batch_clear()}</button>
@@ -1088,8 +1061,18 @@
                       </Button>
                     {/if}
                   </span>
-                  {#if isTransfer(counterparts, line.index)}<span class="fp-muted hint">{m.imp_counterpart_hint()}</span
-                    >{/if}
+                  {#if isTransfer(counterparts, line.index)}
+                    {@const cpCur = accountCurrencyOf(counterparts[line.index])}
+                    {#if cpCur && cpCur !== accountCurrency}
+                      <ImportLineAmounts
+                        kind="counterpart"
+                        currency={cpCur}
+                        value={counterpartAmounts[line.index] ?? null}
+                        onchange={(v) => setCounterpartAmount(line.index, v)}
+                      />
+                    {/if}
+                    <span class="fp-muted hint">{m.imp_counterpart_hint()}</span>
+                  {/if}
                 {:else if action === "create"}
                   {#if line.forecast}
                     {@const f = line.forecast}
@@ -1298,6 +1281,16 @@
                     </span>
                   {/if}
                 {/if}
+                {#if action === "create" && isForeign && line.amount !== 0 && !(isTransfer(counterparts, line.index) && accountCurrencyOf(counterparts[line.index]) === mainCurrency)}
+                  <ImportLineAmounts
+                    kind="main"
+                    currency={mainCurrency}
+                    value={mainAmounts[line.index] ?? null}
+                    onchange={(v) => setMainAmount(line.index, v)}
+                    rateDate={line.rateDate}
+                    defaultMainAmount={line.mainAmount}
+                  />
+                {/if}
                 {#if line.status === "possible_duplicate"}
                   <span class="fp-muted hint">{m.imp_possible_hint()}</span>
                 {:else if line.status === "duplicate"}
@@ -1325,7 +1318,7 @@
                 {/if}
               </span>
               <span role="cell" class={["fp-num fp-amount", amountClass(line)]}
-                >{formatBRL(line.amount, { symbol: false, sign: true })}</span
+                >{formatMoney(line.amount, accountCurrency, { symbol: false, sign: true })}</span
               >
               <span role="cell" class="status">
                 {#if action === "link"}
