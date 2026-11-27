@@ -61,6 +61,14 @@ test("a dollar account in a real ledger: opening balance, spending, a transfer a
   const rates = page.getByTestId("rates");
   await expect(rates).toContainText("1 USD = R$ 6,00");
   await expect(rates).toContainText("1 USD = R$ 5,50");
+
+  // The command bar finds the rates by name and by "configurações", without taking the place of
+  // "Ir para Configurações" (covered in command-bar.spec.ts).
+  await goTo(page, "Início");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Barra de comandos" }).pressSequentially("cotacoes");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("rates")).toBeInViewport();
 });
 
 test("a ledger kept in dollars formats its totals in dollars and converts a real account", async ({ page }) => {

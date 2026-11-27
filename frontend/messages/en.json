@@ -2314,8 +2314,8 @@
   "rates_delete_text": "Delete the {rate} rate from {date}? Existing entries are not changed.",
   "rates_delete_confirm": "Delete",
   "rates_deleted_toast": "Rate deleted.",
-  "cmd_go_rates": "Settings › Currencies",
-  "cmd_go_rates_keywords": "currencies exchange rate usd",
+  "cmd_go_rates": "Go to Currencies and rates",
+  "cmd_go_rates_keywords": "settings currencies exchange rate usd dollar",
   "accounts_no_rate": "No rate",
   "reports_missing_rate_note": "Accounts in {currencies} have no exchange rate yet and were excluded from totals."
 }

@@ -2314,8 +2314,8 @@
   "rates_delete_text": "Excluir a cotação {rate} de {date}? Os lançamentos já registrados não mudam.",
   "rates_delete_confirm": "Excluir",
   "rates_deleted_toast": "Cotação excluída.",
-  "cmd_go_rates": "Configurações › Moedas",
-  "cmd_go_rates_keywords": "moedas cotacao cambio dolar",
+  "cmd_go_rates": "Ir para Moedas e cotações",
+  "cmd_go_rates_keywords": "configuracoes moedas cotacao cambio dolar",
   "accounts_no_rate": "Sem cotação",
   "reports_missing_rate_note": "Contas em {currencies} ainda não têm cotação e ficaram fora dos totais."
 }

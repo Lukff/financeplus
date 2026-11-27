@@ -169,7 +169,7 @@ manually in `frontend/src/lib/format.ts`, `frontend/src/lib/atoms.ts` (`Amount.s
   asks for both amounts ("Saiu R$ 5.500,00 · Entrou $ 1.000,00") and shows the resulting rate;
   two-foreign-currency transfers require an explicit main-currency `amount` in the core (disallowed
   in UI while only 2 currencies exist).
-- [x] **M9-S5: Rates.** Configurações › Moedas: combined `UNION ALL` list (manual rates from `prices`
+- [x] **M9-S5: Rates.** Configurações › Moedas e cotações (command "Ir para Moedas e cotações"): combined `UNION ALL` list (manual rates from `prices`
   + entry-derived rates from cross-currency splits), newest first; add and delete on manual rates
   only; the command bar finds it.
 - [x] **M9-S6: Totals in the main currency.** `Home` (`AssetsTotal`/`LiabilitiesTotal` consistent
