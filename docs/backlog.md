@@ -38,7 +38,6 @@ own unchecked boxes too.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
 - [ ] **M8-S1:** resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows).
 - [ ] **M8-S4:** on a real Linux desktop (GNOME or KDE), the window manager's snapping and window menu with the frameless window. Everything else was checked in WSLg on 27/11/2026.
-- [ ] **M9 (real window):** checked on 27/11/2026: a USD account in a BRL ledger (opening balance, spending, a cross-currency transfer, the rates and the manual rate, Contas, Início, Relatórios › Gastos and Patrimônio), a USD statement imported with no prior rate, and a ledger kept in dollars. Still to check: forecasts and contas fixas in a USD account and the cash flow, editing a saved cross-currency entry, undoing a USD import, the English UI with two currencies, and Linux.
 - [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time; protecting a ledger is not offered.
 
 ---
@@ -53,6 +52,14 @@ worth, reports, budgets) is in the ledger's main currency, without giving up dou
 **Status:** drafted 27/11/2026 from the Ideas list (the only item left in the priority order of
 26/11/2026); the decisions below were settled with the user the same day. The UI study of S2 and S3
 is approved with screenshots before they are built.
+
+**Checked in the real window** (27 and 28/11/2026, Windows; Linux in WSLg with a copy of the same
+ledger): a USD account in a BRL ledger (opening balance, spending, a cross-currency transfer and editing
+it, the rates and a manual rate, Contas, Início, Relatórios › Gastos, Patrimônio and Caixa), a USD
+statement imported with no prior rate and its import undone, a dollar conta fixa confirmed with its
+reais value, the English UI with two currencies, and a ledger kept in dollars. This check found that
+schedules of a dollar account showed their dollars as reais (Planejar, the schedule dialog and Início
+› Próximas contas); fixed on 28/11/2026.
 
 **Tests (27/11/2026):** the mock now keeps value and quantity per split, the ledger's main currency,
 and rates typed by hand plus the ones entries imply, so `e2e/currencies.spec.ts` covers an account in
