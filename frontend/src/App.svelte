@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import { keepFresh } from "$lib/ledgerActivity.svelte";
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
@@ -291,7 +290,14 @@
         keywords: () => m.cmd_go_rates_keywords(),
         run: () => {
           router.go("/configuracoes");
-          tick().then(() => document.getElementById("moedas")?.scrollIntoView({ block: "start" }));
+          // Settings loads on demand: wait (up to about a second) for the section before scrolling.
+          let tries = 60;
+          const scroll = () => {
+            const el = document.getElementById("moedas");
+            if (el) el.scrollIntoView({ block: "start" });
+            else if (tries-- > 0) requestAnimationFrame(scroll);
+          };
+          requestAnimationFrame(scroll);
         },
       }),
       ...THEME_PREFERENCES.map((preference) =>
