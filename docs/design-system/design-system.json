@@ -29,10 +29,10 @@
     "Marca"
   ],
   "lastChange": {
-    "at": "2026-11-27T14:20:00Z",
+    "at": "2026-11-28T23:45:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "M8: novo componente TitleBar, a barra de título desenhada pelo app (marca, comando central no estilo do Command Center do VS Code e botões da janela em SVG), com as regiões de arrasto do Windows e do Linux."
+    "note": "M9 e correções: valores em outra moeda (valores.md, \"Outras moedas\"), só o corpo do diálogo rola (Dialog), e a TitleBar arrasta pelas áreas com app-region."
   },
   "layout": "files",
   "libraries": [],
