@@ -121,23 +121,20 @@
     }
   }
 
+  // A schedule's amount is in its real account's currency (a dollar account bills in dollars).
   function amountText(s: ScheduleView): string {
+    const fmt = (v: number) => formatBRL(v, { currency: s.currency || undefined });
     if (s.amountState === "unknown") {
-      return s.estimate > 0
-        ? m.sched_amount_unknown_estimate({ amount: formatBRL(s.estimate) })
-        : m.sched_amount_unknown();
+      return s.estimate > 0 ? m.sched_amount_unknown_estimate({ amount: fmt(s.estimate) }) : m.sched_amount_unknown();
     }
-    return s.amountState === "estimated"
-      ? m.sched_amount_estimated({ amount: formatBRL(s.amount) })
-      : formatBRL(s.amount);
+    return s.amountState === "estimated" ? m.sched_amount_estimated({ amount: fmt(s.amount) }) : fmt(s.amount);
   }
 
   function dueAmount(d: DueView): string {
+    const fmt = (v: number) => formatBRL(v, { currency: d.currency || undefined });
     if (d.unknown)
-      return d.estimate > 0
-        ? m.sched_amount_unknown_estimate({ amount: formatBRL(d.estimate) })
-        : m.sched_amount_unknown();
-    return d.estimated ? m.sched_amount_estimated({ amount: formatBRL(d.amount) }) : formatBRL(d.amount);
+      return d.estimate > 0 ? m.sched_amount_unknown_estimate({ amount: fmt(d.estimate) }) : m.sched_amount_unknown();
+    return d.estimated ? m.sched_amount_estimated({ amount: fmt(d.amount) }) : fmt(d.amount);
   }
   const forecastActions: Record<number, ForecastActions> = {};
   const overdueDue = $derived(due.filter((d) => d.overdue));

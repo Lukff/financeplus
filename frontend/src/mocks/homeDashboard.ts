@@ -11,6 +11,7 @@ interface DueRow {
   payee: string;
   kind: string;
   amount: number;
+  currency?: string;
   unknown: boolean;
   estimated: boolean;
 }
@@ -154,6 +155,7 @@ export function createHomeDashboardBackend(deps: HomeDashboardDeps) {
           date: f.date,
           description: f.payee || f.description,
           amount: f.amount,
+          currency: f.currency ?? "",
           estimated: f.estimated,
           flow: f.kind,
           transactionId: f.transactionId,
@@ -182,6 +184,7 @@ export function createHomeDashboardBackend(deps: HomeDashboardDeps) {
             date: st.due,
             description: card.name,
             amount,
+            currency: "",
             estimated: st.state === "open" || st.forecast > 0,
             flow: "",
             transactionId: 0,

@@ -80,6 +80,10 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
 
+  // The amount is in the currency of the real account the money leaves (or, for income, enters).
+  const amountCurrency = $derived(
+    accountState.list.find((a) => a.id === (kind === "income" ? toId : fromId))?.currency || undefined,
+  );
   const usable = $derived(accountState.list.filter((a) => !a.root && !a.placeholder && !a.closed && !a.hidden));
   const real = $derived(
     usable.filter((a) => a.type === "asset" || a.type === "liability").map((a) => ({ value: a.id, label: a.name })),
@@ -195,8 +199,9 @@
   const summary = $derived.by(() => {
     if (!name.trim() || !rule) return "";
     const parts = [name.trim()];
-    if (amountState === "fixed" && amount) parts.push(formatBRL(amount));
-    else if (amountState === "estimated" && amount) parts.push(m.sched_amount_estimated({ amount: formatBRL(amount) }));
+    if (amountState === "fixed" && amount) parts.push(formatBRL(amount, { currency: amountCurrency }));
+    else if (amountState === "estimated" && amount)
+      parts.push(m.sched_amount_estimated({ amount: formatBRL(amount, { currency: amountCurrency }) }));
     parts.push(describeRule(rule as unknown as Rule, adjust));
     return parts.join(" · ");
   });
@@ -393,7 +398,7 @@
         >
       </div>
       {#if amountState !== "unknown"}
-        <MoneyInput size="lg" label={m.sched_form_amount()} bind:value={amount} />
+        <MoneyInput size="lg" label={m.sched_form_amount()} currency={amountCurrency} bind:value={amount} />
       {:else}
         <span class="fp-label">{m.sched_form_amount()}</span>
         <span class="fp-hint">{m.sched_form_amount_unknown_hint()}</span>

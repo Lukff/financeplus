@@ -55,7 +55,10 @@
 
   /** Pomar reading: income "+R$" green, expense "−R$" in ink, transfer neutral and unsigned; an estimate gets "~" and the forecast color. */
   function amountOf(row: UpcomingBill): { text: string; tone?: "income" | "transfer" | "forecast" } {
-    const body = formatBRL(row.flow === "expense" ? -row.amount : row.amount, { sign: row.flow === "income" });
+    const body = formatBRL(row.flow === "expense" ? -row.amount : row.amount, {
+      sign: row.flow === "income",
+      currency: row.currency || undefined,
+    });
     if (row.estimated) return { text: `~${body}`, tone: "forecast" };
     return { text: body, tone: row.flow === "income" ? "income" : row.flow === "transfer" ? "transfer" : undefined };
   }

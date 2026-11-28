@@ -116,6 +116,7 @@ describe("mergeUpcoming", () => {
     date,
     description: kind,
     amount: 500,
+    currency: "",
     estimated: false,
     flow: "expense",
     transactionId: 0,
@@ -186,5 +187,16 @@ describe("mergeUpcoming", () => {
       10,
     );
     expect(out.rows.map((r) => r.flow)).toEqual(["income", "transfer", "expense", "income", "expense"]);
+  });
+  it("keeps each bill's currency: a dollar account's schedule is in dollars, the rest in the main one", () => {
+    const out = mergeUpcoming(
+      [due(1, "2026-11-20", { currency: "USD" }), due(2, "2026-11-21")],
+      [
+        up("forecast", "2026-11-23", { transactionId: 3, currency: "USD" }),
+        up("statement", "2026-11-24", { accountId: 5, month: "2026-11" }),
+      ],
+      10,
+    );
+    expect(out.rows.map((r) => r.currency)).toEqual(["USD", "", "USD", ""]);
   });
 });

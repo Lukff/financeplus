@@ -34,6 +34,7 @@ type UpcomingView struct {
 	Date          string `json:"date"` // YYYY-MM-DD
 	Description   string `json:"description"`
 	Amount        int64  `json:"amount"`
+	Currency      string `json:"currency"` // Amount's currency; "" means the main one
 	Estimated     bool   `json:"estimated"`
 	Flow          string `json:"flow"` // forecast only: expense, income or transfer
 	TransactionID int64  `json:"transactionId"`
@@ -55,7 +56,7 @@ func (s *HomeService) Upcoming(limit int) ([]UpcomingView, error) {
 	}
 	out := make([]UpcomingView, len(rows))
 	for i, r := range rows {
-		out[i] = UpcomingView{Kind: r.Kind, Date: r.Date, Description: r.Description, Amount: r.Amount, Estimated: r.Estimated,
+		out[i] = UpcomingView{Kind: r.Kind, Date: r.Date, Description: r.Description, Amount: r.Amount, Currency: r.Currency, Estimated: r.Estimated,
 			Flow: r.Flow, TransactionID: r.TransactionID, ScheduleID: r.ScheduleID, AccountID: r.AccountID, Month: r.Month}
 	}
 	return out, nil

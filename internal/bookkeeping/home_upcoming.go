@@ -26,6 +26,9 @@ type HomeUpcomingItem struct {
 	Date        string // YYYY-MM-DD
 	Description string
 	Amount      int64
+	// Currency is Amount's currency: the forecast's real account's (a card statement is always in
+	// the main currency).
+	Currency string
 	// Estimated says the amount is a guess: an estimated forecast or a statement not closed yet.
 	Estimated bool
 	// Flow is the schedule kind of a forecast ("expense", "income", "transfer"); empty for a statement.
@@ -66,7 +69,7 @@ func HomeUpcoming(ctx context.Context, q db.Querier, today string, limit int) ([
 			desc = f.PayeeName
 		}
 		out = append(out, HomeUpcomingItem{
-			Kind: HomeUpcomingForecast, Date: f.Date, Description: desc, Amount: f.Amount, Estimated: f.Estimated,
+			Kind: HomeUpcomingForecast, Date: f.Date, Description: desc, Amount: f.Amount, Currency: f.Currency, Estimated: f.Estimated,
 			Flow: f.Kind, TransactionID: f.TransactionID, ScheduleID: f.ScheduleID,
 		})
 	}

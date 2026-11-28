@@ -118,6 +118,8 @@ export interface UpcomingRow {
   date: string;
   description: string;
   amount: number;
+  /** Amount's currency (a forecast's real account); "" for the main one. */
+  currency: string;
   estimated: boolean;
   flow: string;
   transactionId: number;
@@ -142,6 +144,8 @@ export interface DueRow {
   description: string;
   payee: string;
   amount: number;
+  /** Amount's currency (the real account's); "" or missing for the main one. */
+  currency?: string;
   unknown: boolean;
   estimated: boolean;
   overdue: boolean;
@@ -163,8 +167,10 @@ export interface UpcomingBill {
   kind: "forecast" | "statement";
   date: string;
   description: string;
-  /** Positive centavos; meaningless when `unknown`. */
+  /** Positive minor units of `currency`; meaningless when `unknown`. */
   amount: number;
+  /** "" for the ledger's main currency. */
+  currency: string;
   /** The amount is a guess ("~"). */
   estimated: boolean;
   /** No amount yet ("valor a definir"). */
@@ -197,6 +203,7 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
     date: d.date,
     description: d.payee || d.description,
     amount: d.amount,
+    currency: d.currency ?? "",
     estimated: d.estimated,
     unknown: d.unknown,
     overdue: d.overdue,
@@ -214,6 +221,7 @@ export function mergeUpcoming(due: readonly DueRow[], upcoming: readonly Upcomin
       date: row.date,
       description: row.description,
       amount: row.amount,
+      currency: row.currency,
       estimated: row.estimated,
       unknown: false,
       overdue: false,
