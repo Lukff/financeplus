@@ -159,13 +159,14 @@ func main() {
 		BackgroundColour: application.NewRGB(245, 243, 250),
 		URL:              "/",
 		// On Windows and Linux the app draws its own title bar (TitleBar.svelte) instead of the OS frame.
-		// On Windows WebView2 answers the bar's --wails-non-client-region areas natively, so drag,
-		// snapping and the Snap Layouts flyout over the maximize button keep working; on Linux the
-		// runtime drags (--wails-draggable) and resizes from the window edges. macOS keeps its frame.
+		// On Windows WebView2 treats the bar's `app-region: drag` areas as the caption (drag,
+		// double-click, snapping); on Linux the runtime drags (--wails-draggable) and resizes from the
+		// window edges. macOS keeps its frame. WebView2CompositionHosting stays off: it would also let
+		// the Snap Layouts flyout open over the bar's maximize button, but on some displays the window
+		// then draws nothing at all.
 		Frameless: runtime.GOOS == "windows" || runtime.GOOS == "linux",
 		Windows: application.WindowsWindow{
-			NonClientRegionSupport:     true,
-			WebView2CompositionHosting: true,
+			NonClientRegionSupport: true,
 		},
 	})
 	mainWindow = window

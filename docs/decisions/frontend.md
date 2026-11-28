@@ -253,3 +253,9 @@
   edges), and `appWindow` maximizes on a double-click there; Windows does both natively, so the
   double-click handler is not installed on Windows (it would toggle twice). Linux emits no maximise
   events, so `appWindow` also re-reads the maximized state on every `resize`.
+- **No composition hosting** *(Changed 28/11/2026)*: with `Windows.WebView2CompositionHosting` on, the
+  window drew nothing at all on the laptop's own display (it had worked on an external monitor), so it is
+  off and only `NonClientRegionSupport` stays. The drag areas also carry the standard `app-region: drag`,
+  which WebView2 then treats as the caption: drag, double-click to maximize and restore, Win+arrow
+  snapping and the Alt+Space menu work; the three buttons work through their `onclick`. What is lost is
+  the Snap Layouts flyout when hovering the bar's maximize button (Win+Z still opens it).

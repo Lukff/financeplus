@@ -361,7 +361,7 @@ select option:disabled { color: var(--ink-muted); }
 /* ---------- barra de título (TitleBar) ---------- */
 /* Desenhada pelo app no lugar da moldura do sistema. Três colunas: marca, comando centralizado na janela (como o Command Center do VS Code) e botões. `--wails-non-client-region` diz ao Windows onde arrastar e onde estão os botões (Snap Layouts no maximizar); no Linux quem arrasta é o runtime, por `--wails-draggable`. Fora do app são só propriedades sem efeito. As regiões são retângulos, então o arrasto fica nas colunas laterais e nunca cobre o comando. */
 .fp-titlebar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; height: var(--size-control); flex: none; background: var(--bg); color: var(--ink-muted); user-select: none; }
-.fp-titlebar-brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding-left: var(--space-4); font-size: 12px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; --wails-non-client-region: caption; --wails-draggable: drag; }
+.fp-titlebar-brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding-left: var(--space-4); font-size: 12px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; --wails-non-client-region: caption; --wails-draggable: drag; app-region: drag; }
 .fp-titlebar-name b { font-weight: inherit; color: var(--accent-ink); }
 .fp-titlebar-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; border-radius: var(--radius-xs); background: var(--accent); color: var(--on-accent); }
 .fp-titlebar-mark svg { width: 10px; height: 10px; }
@@ -370,7 +370,7 @@ select option:disabled { color: var(--ink-muted); }
 .fp-titlebar-cmd .fp-ico { width: 14px; height: 14px; flex: none; }
 .fp-titlebar-cmd .fp-kbd { line-height: 18px; background: transparent; padding: 0; opacity: 0.8; }
 .fp-titlebar-end { display: flex; min-width: 0; }
-.fp-titlebar-drag { flex: 1; --wails-non-client-region: caption; --wails-draggable: drag; }
+.fp-titlebar-drag { flex: 1; --wails-non-client-region: caption; --wails-draggable: drag; app-region: drag; }
 .fp-titlebar-ctl { display: flex; flex: none; }
 .fp-titlebar-ctl button { display: inline-flex; align-items: center; justify-content: center; width: 46px; border: 0; background: transparent; color: var(--ink-muted); cursor: default; transition: background var(--duration-fast) var(--easing-standard); }
 .fp-titlebar-ctl button svg { width: 10px; height: 10px; }
