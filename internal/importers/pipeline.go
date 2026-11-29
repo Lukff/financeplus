@@ -155,6 +155,10 @@ type PlannedLine struct {
 	// Suggestion is the tag suggested for the line: the rules' first tag, else the history's,
 	// computed with the proposed payee. A proposal too; Commit records it on the line.
 	Suggestion categorize.Suggestion
+	// Transfer is the other account proposed for a new line that matches no forecast, nil when none.
+	// A proposal too: the line becomes a transfer only with WithCounterparts. Rules, Payee and
+	// Suggestion are what the line gets as an ordinary entry.
+	Transfer *TransferProposal
 	// Forecast is the forecast of the account this line seems to be (a scheduled occurrence or an
 	// installment still to come); nil when none. Committing replaces the forecast only when the caller
 	// says so (WithForecasts): nothing merges silently.
@@ -254,6 +258,9 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 		return ImportPlan{}, err
 	}
 	if err := offerInstallments(ctx, q, in.AccountID, p.Lines); err != nil {
+		return ImportPlan{}, err
+	}
+	if err := proposeTransfers(ctx, q, in.AccountID, &p); err != nil {
 		return ImportPlan{}, err
 	}
 	for _, l := range p.Lines {
@@ -362,6 +369,8 @@ func ruleLine(accountID int64, l StatementLine, payeeID int64, mainAmt *int64) c
 type LineProposals struct {
 	Rules      categorize.Result
 	Suggestion categorize.Suggestion
+	// Transfer is the other account proposed for the line (CategorizeLines only).
+	Transfer *TransferProposal
 }
 
 // CategorizeLine runs the rules and the history suggestions over one statement line with a given
@@ -386,17 +395,28 @@ type LineToCategorize struct {
 }
 
 // CategorizeLines is CategorizeLine for several lines of one review, loading the rules and the
-// history once. The review calls it after a rule is created from it, to re-evaluate the lines the
-// user has not decided. The result is in the order of the input. Nothing is written.
+// history once, and also proposing the other account of a transfer. The review calls it after a
+// rule is created from it, to re-evaluate the lines the user has not decided; the review knows
+// which of them may take a transfer (new lines that match no forecast). The result is in the order
+// of the input. Nothing is written.
 func CategorizeLines(ctx context.Context, q db.Querier, accountID int64, lines []LineToCategorize) ([]LineProposals, error) {
 	cat, err := bookkeeping.LoadCategorizer(ctx, q, RuleTexts)
 	if err != nil {
 		return nil, err
 	}
+	transfers, err := loadTransferProposer(ctx, q, accountID, cat.Rules)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]LineProposals, len(lines))
 	for i, l := range lines {
-		res, sugg := cat.Categorize(ruleLine(accountID, l.Line, l.PayeeID, l.MainAmount))
-		out[i] = LineProposals{Rules: res, Suggestion: sugg}
+		line := ruleLine(accountID, l.Line, l.PayeeID, l.MainAmount)
+		res, sugg := cat.Categorize(line)
+		transfer, err := transfers.propose(line)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = LineProposals{Rules: res, Suggestion: sugg, Transfer: transfer}
 	}
 	return out, nil
 }

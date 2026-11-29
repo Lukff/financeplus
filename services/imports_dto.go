@@ -84,6 +84,7 @@ func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportP
 			},
 			Rules:            ruleProposal(l.Rules, ruleNames),
 			Suggestion:       suggestionDTO(l.Suggestion, ruleNames),
+			Transfer:         transferDTO(l.Transfer, ruleNames),
 			CleanedName:      l.Payee.Cleaned.Name,
 			Forecast:         forecastMatchDTO(l.Forecast),
 			InstallmentOffer: offerDTO(l.PlanOffer),
@@ -110,6 +111,13 @@ func suggestionDTO(s categorize.Suggestion, names map[int64]string) ImportSugges
 		TagID: s.TagID, Source: string(s.Source), Confidence: string(s.Confidence),
 		RuleID: s.RuleID, RuleName: names[s.RuleID], Support: s.Support, Total: s.Total,
 	}
+}
+
+func transferDTO(t *importers.TransferProposal, names map[int64]string) *ImportTransferProposal {
+	if t == nil {
+		return nil
+	}
+	return &ImportTransferProposal{AccountID: t.AccountID, Source: string(t.Source), RuleID: t.RuleID, RuleName: names[t.RuleID]}
 }
 
 func ruleProposal(r categorize.Result, names map[int64]string) ImportRuleProposal {

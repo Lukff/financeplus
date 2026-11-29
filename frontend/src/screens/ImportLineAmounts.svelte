@@ -19,11 +19,8 @@
   const prefilled = $derived(defaultMainAmount === null ? null : Math.abs(defaultMainAmount));
 </script>
 
-<span
-  class={kind === "main" ? "payee" : "counterpart"}
-  data-testid={kind === "main" ? "main-amount" : "counterpart-amount"}
->
-  <span class={kind === "main" ? "payeefield" : "cpfield"}>
+<span data-testid={kind === "main" ? "main-amount" : "counterpart-amount"}>
+  <span>
     <MoneyInput
       label={kind === "main" ? m.imp_main_amount_label({ currency }) : m.imp_counterpart_amount_label({ currency })}
       {currency}

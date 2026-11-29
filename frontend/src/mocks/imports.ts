@@ -7,6 +7,8 @@ import {
   POSSIBLE_DUPLICATE_DAYS,
   transferMatcher,
   type TransferSide,
+  storedTransferProposer,
+  type TransferProposal,
 } from "./importTransfers";
 import { cleanDescription, matchKey, resolveAlias } from "./payeeCleaning";
 import type { createPayeeBackend } from "./payees";
@@ -324,6 +326,7 @@ interface PlannedLine {
   payee: PayeeProposal;
   rules: RuleProposal;
   suggestion: Suggestion;
+  transfer: TransferProposal | null;
   cleanedName: string;
   forecast: ForecastProposal | null;
   installmentOffer: { no: number; count: number; base: string } | null;
@@ -459,8 +462,10 @@ interface LedgerImports {
 
 export interface ImportHost {
   payees: Pick<ReturnType<typeof createPayeeBackend>, "book" | "resolve" | "remember" | "onMerge">;
-  rules: Pick<ReturnType<typeof createRuleBackend>, "evaluate" | "ruleName">;
-  account(id: number): { id: number; type: string; subtype: string; placeholder: boolean; closed: boolean } | undefined;
+  rules: Pick<ReturnType<typeof createRuleBackend>, "evaluate" | "match" | "ruleName">;
+  account(
+    id: number,
+  ): { id: number; type: string; subtype: string; placeholder: boolean; closed: boolean; hidden: boolean } | undefined;
   /** Raw balance (debits positive) over transactions dated <= `date`. */
   balanceOn(accountId: number, date: string): number;
   /** Account id, date, and raw net amount for entries touching the account. */
@@ -621,6 +626,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         },
         rules: { tagIds: [], tagRuleIds: [], rules: [] },
         suggestion: { tagId: 0, source: "", confidence: "", ruleId: 0, ruleName: "", support: 0, total: 0 },
+        transfer: null,
         cleanedName: "",
         forecast: null,
         installmentOffer: null,
@@ -714,6 +720,22 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         return { ...s, ruleName: s.ruleId ? host.rules.ruleName(s.ruleId) : "" };
       },
     };
+  }
+
+  /** importers.transferProposer over the lines stored for the account. */
+  function proposer(accountId: number) {
+    const s = store();
+    const active = new Set(s.batches.filter((b) => !b.undoneAt).map((b) => b.id));
+    const created = s.lines.filter(
+      (l) => l.accountId === accountId && l.outcome === "created" && active.has(l.batchId),
+    );
+    return storedTransferProposer(created, accountId, host);
+  }
+
+  function proposeTransfers(accountId: number, lines: PlannedLine[]) {
+    const propose = proposer(accountId);
+    for (const l of lines)
+      l.transfer = l.status === "new" && !l.forecast ? propose(l.description, l.amount, l.payee.payeeId) : null;
   }
 
   function ruleProposal(res: RuleResult): RuleProposal {
@@ -893,6 +915,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     const lines = classify(req.accountId, st);
     const cands = matchForecasts(req.accountId, lines);
     offerInstallments(req.accountId, lines);
+    proposeTransfers(req.accountId, lines);
     const { start, end } = period(st);
     const proposed = new Set(lines.flatMap((l) => [...proposedIds(l as never)]));
     const overdueLimit = shiftIso(end, -FORECAST_WINDOW_DAYS);
@@ -1206,6 +1229,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       store();
       const cat = categorizer();
       const book = host.payees.book();
+      const propose = proposer(req.accountId);
       return ok(
         (req.lines ?? []).map((l) => {
           const res = cat.evaluate(req.accountId, l.description, l.amount, l.payeeId);
@@ -1238,6 +1262,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
             rules: ruleProposal(res),
             suggestion: cat.suggest(res, l.description, l.payeeId),
             payee,
+            transfer: propose(l.description, l.amount, l.payeeId),
           };
         }),
       );

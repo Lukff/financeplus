@@ -7,6 +7,7 @@ import type {
   ImportTransferSide,
 } from "$bindings";
 import type { LineAction } from "./importing";
+import { m } from "./paraglide/messages";
 
 // The transfers of an import review: the other account chosen for a line, and linking the line to
 // the side another account already has.
@@ -27,6 +28,24 @@ export function counterpartAccounts(accounts: readonly AccountView[], targetId: 
   );
 }
 
+/**
+ * The options of an "other account" picker: those accounts grouped by what the user has and owes,
+ * after the "choose one" entry. `keepId` stays listed even when it would not be offered (a hidden
+ * or closed account a rule already names), so the field shows what it holds.
+ */
+export function counterpartOptions(accounts: readonly AccountView[], targetId: number, keepId = 0) {
+  const offered = counterpartAccounts(accounts, targetId);
+  const kept = offered.some((a) => a.id === keepId) ? undefined : accounts.find((a) => a.id === keepId);
+  return [
+    { value: 0, label: m.imp_counterpart_choose() },
+    ...(kept ? [...offered, kept] : offered).map((a) => ({
+      value: a.id,
+      label: a.name,
+      group: a.type === "asset" ? m.accounts_have() : m.accounts_owe(),
+    })),
+  ];
+}
+
 /** Which way the money went: a positive line came from the other account ("Veio de"), any other went to it ("Foi para"). */
 export const counterpartDirection = (amount: number): "from" | "to" => (amount > 0 ? "from" : "to");
 
@@ -45,6 +64,52 @@ export function withCounterpart(
   if (accountId > 0) next[index] = accountId;
   else delete next[index];
   return next;
+}
+
+/** Only a new line that matches no forecast takes a proposed transfer (the others have something to reconcile with). */
+export const mayTakeTransfer = (line: Pick<ImportPlanLine, "status" | "forecast">) =>
+  line.status === "new" && !line.forecast;
+
+type ProposedLine = Pick<ImportPlanLine, "index" | "transfer">;
+
+/** The other account each line starts with: the ones a rule sets; a history proposal is only offered. */
+export function initialCounterparts(lines: readonly ProposedLine[]): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const l of lines) if (l.transfer?.source === "rule") out[l.index] = l.transfer.accountId;
+  return out;
+}
+
+/** The rule to name next to the line's other account: while it is the one the rule filled in. */
+export function filledByRule(line: ProposedLine, counterparts: Record<number, number>): string {
+  const p = line.transfer;
+  return p?.source === "rule" && counterparts[line.index] === p.accountId ? p.ruleName : "";
+}
+
+/** The account the history offers a line, 0 for none or once the line is a transfer. */
+export function offeredAccount(line: ProposedLine, counterparts: Record<number, number>): number {
+  return line.transfer?.source === "history" && !isTransfer(counterparts, line.index) ? line.transfer.accountId : 0;
+}
+
+/**
+ * The counterpart-currency amounts to start with: a foreign-currency line going to a main-currency
+ * account starts with the line's converted amount.
+ */
+export function prefilledCounterpartAmounts(
+  counterparts: Record<number, number>,
+  mainAmounts: Record<number, number | null>,
+  values: Record<number, number | null>,
+  accounts: readonly Pick<AccountView, "id" | "currency">[],
+  targetCurrency: string,
+  mainCurrency: string,
+): Record<number, number | null> {
+  if (targetCurrency === mainCurrency) return values;
+  const out = { ...values };
+  const main = new Set(accounts.filter((a) => a.currency === mainCurrency).map((a) => a.id));
+  for (const [index, accountId] of Object.entries(counterparts)) {
+    const i = Number(index);
+    if (main.has(accountId) && out[i] == null && mainAmounts[i] != null) out[i] = mainAmounts[i];
+  }
+  return out;
 }
 
 /** The transfer decisions to send: only for lines that will be created. */

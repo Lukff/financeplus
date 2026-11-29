@@ -152,6 +152,20 @@
   dependency stays one way). The payee condition sees the payee an alias or an existing name
   proposes. Direction: `in` is a positive amount from the account's perspective, `out` a
   negative one; zero has no direction.
+- **Transfer rules** *(Decided, M10-S2, 29/11/2026; migration `00025`)*: a rule may set **the
+  other account** (`counterpartId`) instead of tags and payee: the line becomes a transfer between
+  the imported account and that one. The three never go together
+  (`rule_counterpart_with_payee_or_tags`), it never continues (`rule_continue_not_allowed`), the
+  account must be real, open and not a group (`rule_counterpart_invalid`) and differ from the
+  account condition (`rule_counterpart_same_account`, since such a rule could never apply). Losing
+  that account later (deleted, closed, turned into a group) breaks the rule
+  (`counterpart_unavailable`). When a transfer rule wins, the result carries **only the account**:
+  tags of earlier continue rules are dropped; on a line of that same account it is passed over and
+  the next rules run. `categorize.Evaluate` applies this; `RuleBook.Evaluate` leaves transfer rules
+  out (what a line gets as an income or expense: import proposals, "A revisar", "Apply to the
+  untagged"), and `RuleBook.Match` runs them all (the transfer proposal). The dialog picks between
+  "Classificar" and "É transferência" (the other account is labelled by the direction condition:
+  "Veio de", "Foi para" or "Outra conta"), and the list reads "transferência com <conta>".
 - **Rules in the import:** `Plan` evaluates the rules for every line (`PlannedLine.Rules`); a
   rule's payee replaces the alias/name proposal (source `rule`). The tags are proposals: `Commit`
   writes only the tags it receives (`WithTags`, per line), on the counterpart split, and records
@@ -206,6 +220,14 @@
   statement over 50 000 synthetic tagged transactions (`internal/categorize/synth`) in about
   0.27 s on the dev machine (the whole `Plan`, history read from SQLite included);
   `BenchmarkSuggest500Over50k` measures the pure part (about 0.1 s). Not a CI gate.
+- **Rule from a chosen account** *(M10-S2)*: choosing the other account of a review line (picker
+  or accepted history offer) shows "Sempre marcar “nome” como transferência para <conta>?" ("de
+  <conta>" for money coming in). "Criar regra" opens the dialog with the same text as below, the
+  line's direction, the imported account as condition and the chosen account as action. It is not
+  offered on a line a rule already fills; "Agora não" or creating it stops the offer for the same
+  description and direction until the review ends. Saving re-evaluates the other lines as below:
+  a transfer rule fills only new lines that match no forecast, whose tags and payee are untouched
+  and that the user did not mark "Não é transferência".
 - **Rule from correction** *(Decided, built in M2-S8; with tags since M2-S11)*: in the review,
   choosing tags that differ from the ones the line had and from the proposed ones, or accepting a
   low suggestion,

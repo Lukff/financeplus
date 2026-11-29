@@ -5,15 +5,25 @@
   import type { Rule, RulePreview } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
+  import { counterpartOptions } from "$lib/importTransfers";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatBRL, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
-  import { emptyForm, formFromRule, hasCondition, inputFromForm, mayContinue, type RuleForm } from "$lib/rules";
+  import {
+    emptyForm,
+    formFromRule,
+    hasCondition,
+    inputFromForm,
+    mayContinue,
+    type RuleAction,
+    type RuleForm,
+  } from "$lib/rules";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
+  import Segment from "$lib/components/Segment.svelte";
   import Select from "$lib/components/Select.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import TextField from "$lib/components/TextField.svelte";
@@ -33,9 +43,11 @@
   let op = $state<string | number>("contains");
   let direction = $state<string | number>("");
   let account = $state<string | number>(0);
+  let counterpart = $state<string | number>(0);
   let nameError = $state("");
   let textError = $state("");
   let amountError = $state("");
+  let counterpartError = $state("");
   let formError = $state("");
   let preview = $state.raw<RulePreview | null>(null);
   let previewing = $state(false);
@@ -47,7 +59,8 @@
       op = form.descriptionOp;
       direction = form.direction;
       account = form.accountId;
-      nameError = textError = amountError = formError = "";
+      counterpart = form.counterpartId;
+      nameError = textError = amountError = counterpartError = formError = "";
       preview = null;
       accountState.refresh().catch(logFailure);
       tagState.refresh().catch(logFailure);
@@ -79,8 +92,22 @@
     descriptionOp: String(op) as RuleForm["descriptionOp"],
     direction: String(direction) as RuleForm["direction"],
     accountId: Number(account),
+    counterpartId: Number(counterpart),
   });
   const continueAllowed = $derived(mayContinue(current));
+
+  const actionOptions = $derived([
+    { value: "classify", label: m.rules_action_classify() },
+    { value: "transfer", label: m.rules_action_transfer() },
+  ]);
+  const counterpartLabel = $derived(
+    current.direction === "in"
+      ? m.entry_from_income()
+      : current.direction === "out"
+        ? m.entry_to()
+        : m.rules_counterpart_any(),
+  );
+  const counterpartChoices = $derived(counterpartOptions(accountState.list, current.accountId, current.counterpartId));
 
   const conditions = $derived(open ? inputFromForm(current).conditions : null);
   const conditionsKey = $derived(JSON.stringify(conditions));
@@ -113,9 +140,10 @@
 
   const NAME_CODES = ["rule_name_empty", "rule_name_too_long"];
   const TEXT_CODES = ["rule_description_empty", "rule_description_too_long", "rule_description_op_invalid"];
+  const COUNTERPART_CODES = ["rule_counterpart_invalid", "rule_counterpart_same_account"];
 
   async function save(): Promise<boolean> {
-    nameError = textError = amountError = formError = "";
+    nameError = textError = amountError = counterpartError = formError = "";
     const input = inputFromForm(current);
     try {
       if (rule) await RuleService.Update(rule.id, input);
@@ -128,6 +156,9 @@
       if (NAME_CODES.includes(code)) nameError = errorMessage(error);
       else if (TEXT_CODES.includes(code)) textError = errorMessage(error);
       else if (code === "rule_amount_range_invalid") amountError = errorMessage(error);
+      else if (COUNTERPART_CODES.includes(code)) counterpartError = errorMessage(error);
+      else if (code === "rule_no_actions" && current.action === "transfer")
+        counterpartError = m.rules_counterpart_missing();
       else formError = errorMessage(error);
       return false;
     }
@@ -183,25 +214,42 @@
 
     <fieldset>
       <legend class="fp-card-label">{m.rules_actions()}</legend>
-      <div class="grid">
-        <TagPicker
-          label={m.rules_tags()}
-          bind:selected={form.tagIds}
-          multiple
-          placeholder={m.rules_tags_placeholder()}
-          emptyText={m.imp_tags_empty()}
-          allowCreate
-        />
-        <PayeeField
-          label={m.rules_set_payee()}
-          bind:value={form.setPayee}
-          placeholder={m.rules_set_payee_placeholder()}
-        />
-      </div>
-      <label class="fp-check">
-        <input type="checkbox" bind:checked={form.continue} disabled={!continueAllowed} />{m.rules_continue()}
-      </label>
-      <span class="fp-hint">{m.rules_continue_hint()}</span>
+      <Segment
+        label={m.rules_action_label()}
+        options={actionOptions}
+        bind:value={() => form.action, (value) => (form.action = value as RuleAction)}
+      />
+      {#if form.action === "transfer"}
+        <div class="grid">
+          <Select
+            label={counterpartLabel}
+            options={counterpartChoices}
+            bind:value={counterpart}
+            error={counterpartError}
+          />
+        </div>
+        <span class="fp-hint">{m.rules_counterpart_hint()}</span>
+      {:else}
+        <div class="grid">
+          <TagPicker
+            label={m.rules_tags()}
+            bind:selected={form.tagIds}
+            multiple
+            placeholder={m.rules_tags_placeholder()}
+            emptyText={m.imp_tags_empty()}
+            allowCreate
+          />
+          <PayeeField
+            label={m.rules_set_payee()}
+            bind:value={form.setPayee}
+            placeholder={m.rules_set_payee_placeholder()}
+          />
+        </div>
+        <label class="fp-check">
+          <input type="checkbox" bind:checked={form.continue} disabled={!continueAllowed} />{m.rules_continue()}
+        </label>
+        <span class="fp-hint">{m.rules_continue_hint()}</span>
+      {/if}
       <label class="fp-check"><input type="checkbox" bind:checked={form.enabled} />{m.rules_enabled()}</label>
     </fieldset>
 

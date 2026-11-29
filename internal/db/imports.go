@@ -344,6 +344,48 @@ func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from,
 	return out, rows.Err()
 }
 
+// ImportedDescription is a line imported into an account and how its transaction stands now.
+type ImportedDescription struct {
+	Description string
+	Amount      int64
+	// OtherAccountID is the other real account when the transaction is a two-split transfer between
+	// the account and it, else 0.
+	OtherAccountID int64
+}
+
+// ListImportedDescriptions returns the lines imported into the account (outcome 'created', batches
+// not undone) whose posted transaction still exists, in import order: the last one of a description
+// says how it was last recorded.
+func ListImportedDescriptions(ctx context.Context, q Querier, accountID int64) ([]ImportedDescription, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT l.description, l.amount, COALESCE((
+		     SELECT o.account_id FROM splits mine
+		       JOIN splits o ON o.transaction_id = mine.transaction_id AND o.account_id <> mine.account_id
+		       JOIN accounts oa ON oa.id = o.account_id
+		      WHERE mine.transaction_id = l.transaction_id AND mine.account_id = b.account_id
+		        AND oa.type IN ('asset', 'liability')
+		        AND (SELECT COUNT(*) FROM splits n WHERE n.transaction_id = l.transaction_id) = 2
+		      LIMIT 1), 0)
+		 FROM import_lines l
+		 JOIN import_batches b ON b.id = l.batch_id
+		 JOIN transactions t ON t.id = l.transaction_id
+		 WHERE b.account_id = ? AND b.undone_at IS NULL AND l.outcome = 'created' AND t.status = 'posted'
+		 ORDER BY b.id, l.date, l.id`, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("list imported descriptions: %w", err)
+	}
+	defer rows.Close()
+	var out []ImportedDescription
+	for rows.Next() {
+		var d ImportedDescription
+		if err := rows.Scan(&d.Description, &d.Amount, &d.OtherAccountID); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
 // AccountBalanceOn returns the raw balance (sum of split amounts, debits positive) of one account
 // over its posted transactions dated on or before date. Forecast entries never count.
 func AccountBalanceOn(ctx context.Context, q Querier, accountID int64, date string) (int64, error) {

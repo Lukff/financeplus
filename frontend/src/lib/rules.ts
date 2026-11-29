@@ -4,6 +4,9 @@ import { firstTreeClash } from "./tags";
 export type DescriptionOp = "" | "contains" | "starts_with" | "equals";
 export type Direction = "" | "in" | "out";
 
+/** What the rule does with a line: give it tags and a payee, or make it a transfer. */
+export type RuleAction = "classify" | "transfer";
+
 /** The rule editor's state. Amounts are centavos or null (open); ids are 0 for none. */
 export interface RuleForm {
   name: string;
@@ -16,6 +19,10 @@ export interface RuleForm {
   amountMax: number | null;
   direction: Direction;
   accountId: number;
+  /** Which actions apply; the other ones are kept so switching back loses nothing. */
+  action: RuleAction;
+  /** The other account of a transfer rule, 0 while none is chosen. */
+  counterpartId: number;
   /** The tags to add, in one field like everywhere else in the app (at most one per tree). */
   tagIds: number[];
   setPayee: { id: number; name: string } | null;
@@ -33,6 +40,8 @@ export function emptyForm(): RuleForm {
     amountMax: null,
     direction: "",
     accountId: 0,
+    action: "classify",
+    counterpartId: 0,
     tagIds: [],
     setPayee: null,
   };
@@ -52,6 +61,8 @@ export function formFromRule(r: Rule): RuleForm {
     amountMax: c.amountMax ?? null,
     direction: (c.direction || "") as Direction,
     accountId: c.accountId,
+    action: a.counterpartId ? "transfer" : "classify",
+    counterpartId: a.counterpartId,
     tagIds: [...(a.tagIds ?? [])],
     setPayee: a.payeeId ? { id: a.payeeId, name: r.setPayeeName } : null,
   };
@@ -60,6 +71,7 @@ export function formFromRule(r: Rule): RuleForm {
 /** The service input of a form. A description condition without text is no condition. */
 export function inputFromForm(f: RuleForm): RuleInput {
   const text = f.description.trim();
+  const transfer = f.action === "transfer";
   return {
     name: f.name,
     enabled: f.enabled,
@@ -74,15 +86,16 @@ export function inputFromForm(f: RuleForm): RuleInput {
       accountId: f.accountId,
     },
     actions: {
-      tagIds: [...f.tagIds],
-      payeeId: f.setPayee && f.setPayee.id > 0 ? f.setPayee.id : 0,
+      tagIds: transfer ? [] : [...f.tagIds],
+      payeeId: !transfer && f.setPayee && f.setPayee.id > 0 ? f.setPayee.id : 0,
+      counterpartId: transfer ? f.counterpartId : 0,
     },
   };
 }
 
 /** Whether the rule may let later rules add more ("continue"): it only adds tags and sets no payee. Same rule as the Go core. */
-export function mayContinue(f: Pick<RuleForm, "tagIds" | "setPayee">): boolean {
-  return !f.setPayee && f.tagIds.length > 0;
+export function mayContinue(f: Pick<RuleForm, "action" | "tagIds" | "setPayee">): boolean {
+  return f.action === "classify" && !f.setPayee && f.tagIds.length > 0;
 }
 
 /** Two tags of one tree among the rule's tags (the pickers block it; this guards a stale form). */

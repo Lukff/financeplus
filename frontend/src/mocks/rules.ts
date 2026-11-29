@@ -26,6 +26,8 @@ export interface RuleConditions {
 export interface RuleActions {
   tagIds: number[] | null;
   payeeId: number;
+  /** The other account of a transfer rule (0 for none); it excludes tags and payee. */
+  counterpartId: number;
 }
 
 interface RuleInput {
@@ -64,6 +66,8 @@ export interface RuleHost {
   tag(id: number): TagFact | undefined;
   payeeName(id: number): string | undefined;
   accountType(id: number): string | undefined;
+  /** Whether a transfer can go to the account: real, open and not a placeholder. */
+  canTransfer(id: number): boolean;
   /** Newest first. */
   candidates(): RuleCandidate[];
   setPayee(txId: number, payeeId: number): void;
@@ -83,7 +87,20 @@ export interface RuleResult {
   payeeId: number;
   payeeRuleId: number;
   ruleIds: number[];
+  /** Set by a transfer rule that wins; the result then has no tags and no payee. */
+  counterpartId: number;
+  counterpartRuleId: number;
 }
+
+const emptyResult = (): RuleResult => ({
+  tagIds: [],
+  tagRuleIds: [],
+  payeeId: 0,
+  payeeRuleId: 0,
+  ruleIds: [],
+  counterpartId: 0,
+  counterpartRuleId: 0,
+});
 
 const condEmpty = (c: RuleConditions) =>
   !c.descriptionOp && !c.payeeId && c.amountMin === null && c.amountMax === null && !c.direction && !c.accountId;
@@ -140,11 +157,12 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
     if (c.payeeId && host.payeeName(c.payeeId) === undefined) out.push("payee_missing");
     if (a.payeeId && host.payeeName(a.payeeId) === undefined) out.push("set_payee_missing");
     if (c.accountId && !host.accountType(c.accountId)) out.push("account_missing");
+    if (a.counterpartId && !host.canTransfer(a.counterpartId)) out.push("counterpart_unavailable");
     return out;
   }
 
   function mayContinue(a: RuleActions): boolean {
-    if (a.payeeId || (a.tagIds ?? []).length === 0) return false;
+    if (a.payeeId || a.counterpartId || (a.tagIds ?? []).length === 0) return false;
     return (a.tagIds ?? []).every((id) => !!host.tag(id));
   }
 
@@ -172,13 +190,19 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
       fail("rule_direction_invalid", { direction: c.direction });
     if (condEmpty(c)) fail("rule_no_conditions");
     const a = { ...input.actions, tagIds: [...new Set(input.actions.tagIds ?? [])] };
-    if (a.tagIds.length === 0 && !a.payeeId) fail("rule_no_actions");
+    if (a.tagIds.length === 0 && !a.payeeId && !a.counterpartId) fail("rule_no_actions");
+    if (a.counterpartId) {
+      if (a.tagIds.length > 0 || a.payeeId) fail("rule_counterpart_with_payee_or_tags");
+      if (a.counterpartId === c.accountId) fail("rule_counterpart_same_account", { account_id: a.counterpartId });
+    }
     if (c.accountId) {
       const type = host.accountType(c.accountId);
       if (type !== "asset" && type !== "liability") fail("rule_account_invalid", { account_id: c.accountId });
     }
     for (const p of [c.payeeId, a.payeeId])
       if (p && host.payeeName(p) === undefined) fail("rule_payee_invalid", { payee_id: p });
+    if (a.counterpartId && !host.canTransfer(a.counterpartId))
+      fail("rule_counterpart_invalid", { account_id: a.counterpartId });
     const byRoot = new Map<number, number>();
     for (const id of a.tagIds) {
       const f = host.tag(id);
@@ -205,13 +229,17 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
   });
 
   /** The same evaluation as categorize.Evaluate: the earlier tag of a tree wins. */
-  function evaluate(l: RuleLine): RuleResult {
-    const res: RuleResult = { tagIds: [], tagRuleIds: [], payeeId: 0, payeeRuleId: 0, ruleIds: [] };
+  function run(rules: StoredRule[], l: RuleLine): RuleResult {
+    const res = emptyResult();
     const treeTaken = new Set<number>();
-    for (const r of store()) {
+    for (const r of rules) {
       if (!r.enabled || problems(r).length > 0 || !matches(r.conditions, l)) continue;
-      res.ruleIds.push(r.id);
       const a = r.actions;
+      if (a.counterpartId) {
+        if (a.counterpartId === l.accountId) continue;
+        return { ...emptyResult(), counterpartId: a.counterpartId, counterpartRuleId: r.id, ruleIds: [r.id] };
+      }
+      res.ruleIds.push(r.id);
       for (const id of a.tagIds ?? []) {
         const f = host.tag(id)!;
         if (treeTaken.has(f.rootId)) continue;
@@ -224,6 +252,15 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
     }
     return res;
   }
+
+  /** Tags and payee only (bookkeeping.RuleBook.Evaluate): transfer rules are left out. */
+  const evaluate = (l: RuleLine) =>
+    run(
+      store().filter((r) => !r.actions.counterpartId),
+      l,
+    );
+  /** Every rule (RuleBook.Match): carries the other account when a transfer rule wins. */
+  const match = (l: RuleLine) => run(store(), l);
 
   const candidateLine = (c: RuleCandidate): RuleLine => ({
     description: c.description,
@@ -333,5 +370,5 @@ export function createRuleBackend(ledgerId: () => string | null, host: RuleHost)
     },
   };
 
-  return { RuleService, evaluate, ruleName };
+  return { RuleService, evaluate, match, ruleName };
 }

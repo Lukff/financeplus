@@ -36,8 +36,8 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 **Goal:** money moved between the user's own accounts is recognized on import whatever the bank, a
 manual entry matched once stays matched, and more statement files can be imported.
 
-**Status:** drafted 28/11/2026 from the [GnuCash import study](gnucash-imports.md); S1 built on
-29/11/2026 (TED wording pending), the others not started. Stories are in priority order. The
+**Status:** drafted 28/11/2026 from the [GnuCash import study](gnucash-imports.md); S1 (TED wording
+pending) and S2 built on 29/11/2026, the others not started. Stories are in priority order. The
 criteria of S4 and S5 rest on assumptions about files nobody has provided yet: each is revised
 against a real sample (kept in `local/samples/`) before it is built.
 UI changes are approved with screenshots before they are built.
@@ -100,22 +100,31 @@ currencies.
 accounts, **so that** I do not choose it by hand every month.
 
 **Acceptance criteria**
-- [ ] A rule can set **the other account** instead of tags and payee (the three never go together;
+- [x] A rule can set **the other account** instead of tags and payee (the three never go together;
       not on a continue rule), with a migration; a deleted, closed or group account makes the rule
       broken, like its other references.
-- [ ] When such a rule wins, the result carries only the account: tags added by earlier continue
+- [x] When such a rule wins, the result carries only the account: tags added by earlier continue
       rules are dropped. It does not apply to a line imported into that same account.
-- [ ] The review line comes filled with "Veio de" / "Foi para" and "Regra: <name>"; "Não é
+- [x] The review line comes filled with "Veio de" / "Foi para" and "Regra: <name>"; "Não é
       transferência" brings back the line's payee and tags. An account in another currency asks for
       its amount, as today.
-- [ ] Nothing is filled on a line that is a duplicate, possible duplicate or transfer pair, or that
+- [x] Nothing is filled on a line that is a duplicate, possible duplicate or transfer pair, or that
       matches a forecast.
-- [ ] After the user chooses an account on a line, the review offers "Criar regra", prefilled with
+- [x] After the user chooses an account on a line, the review offers "Criar regra", prefilled with
       the description text, the direction and the imported account; saving it re-evaluates the
       other undecided lines.
-- [ ] Without a rule, a line whose description and direction were last imported into this account as
+- [x] Without a rule, a line whose description and direction were last imported into this account as
       a transfer to an account is **offered** that account (one click to accept).
-- [ ] The rule list and dialog show the new action; "Apply to the untagged" ignores such rules.
+- [x] The rule list and dialog show the new action; "Apply to the untagged" ignores such rules.
+
+**As built (29/11/2026):** what a line gets when it is not a transfer (tags and payee, here, in
+"Apply to the untagged" and in "A revisar") comes from the rules left once the transfer ones are set
+aside. The history is read only for a line **no** rule matches, and follows how the transaction of
+the newest import of that description stands now, so a link or an edit made later counts; a hidden
+account is not offered. No rule is offered on a line a rule already fills (a new one would never
+win). A rule created in the review fills only lines whose tags and payee are untouched and that the
+user did not mark "Não é transferência". Changing a line's payee re-runs its tags, not its transfer
+proposal. A rule cannot name its own account condition as the other account.
 
 **Out of scope:** an alias action; turning saved entries into transfers.
 
@@ -212,6 +221,10 @@ own unchecked boxes too.
   line with a TED sent or received is available (none in the local OFX and CSV samples).
 - [ ] **M10-S1:** the transfer sides of the import review in the real window, with files of two real
   banks (checked in the mock build only).
+- [ ] **M10-S2:** the filled and offered accounts, the rule dialog and the rule list in the real
+  window (checked in the mock build only).
+- [ ] **M10-S2:** E2E for a rule filling a line whose other account is in another currency (the
+  mock import does not convert, see *M9*; the prefilled amount is covered by a unit test).
 
 ---
 

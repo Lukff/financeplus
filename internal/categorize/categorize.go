@@ -11,6 +11,9 @@
 //     already has one comes along (from a later rule, or later in the same rule), the earlier tag
 //     stays and the later one is dropped.
 //   - The payee is set by the first matching rule that sets one.
+//   - A rule may set the other account instead (a transfer between the user's own accounts). When it
+//     wins, the result carries only that account, whatever earlier continue rules added. It never
+//     applies to a line of that same account.
 package categorize
 
 import (
@@ -61,10 +64,12 @@ type Actions struct {
 	// TagIDs are the tags the rule adds, in order (at most one per tree).
 	TagIDs  []int64
 	PayeeID int64
+	// CounterpartID makes the line a transfer with that account; it excludes tags and payee.
+	CounterpartID int64
 }
 
 func (a Actions) Empty() bool {
-	return len(a.TagIDs) == 0 && a.PayeeID == 0
+	return len(a.TagIDs) == 0 && a.PayeeID == 0 && a.CounterpartID == 0
 }
 
 type Rule struct {
@@ -106,6 +111,8 @@ type Refs struct {
 	Tags     map[int64]TagFact
 	Payees   map[int64]bool
 	Accounts map[int64]bool
+	// Counterparts are the accounts a transfer can go to: real, open and not placeholders.
+	Counterparts map[int64]bool
 }
 
 const (
@@ -113,10 +120,12 @@ const (
 	ProblemPayee    = "payee_missing"     // the payee condition
 	ProblemSetPayee = "set_payee_missing" // the payee action
 	ProblemAccount  = "account_missing"
+	// ProblemCounterpart: the other account was deleted, closed or turned into a group.
+	ProblemCounterpart = "counterpart_unavailable"
 )
 
-// Problems lists what is broken in the rule (deleted tag, payee or account), in a fixed order;
-// empty when the rule is sound.
+// Problems lists what is broken in the rule (a deleted tag, payee or account, or an other account
+// that takes no transfer), in a fixed order; empty when the rule is sound.
 func (r Rule) Problems(refs Refs) []string {
 	var out []string
 	for _, id := range r.TagIDs {
@@ -133,6 +142,9 @@ func (r Rule) Problems(refs Refs) []string {
 	}
 	if r.AccountID != 0 && !refs.Accounts[r.AccountID] {
 		out = append(out, ProblemAccount)
+	}
+	if r.CounterpartID != 0 && !refs.Counterparts[r.CounterpartID] {
+		out = append(out, ProblemCounterpart)
 	}
 	return out
 }
@@ -243,10 +255,25 @@ type Result struct {
 	PayeeRuleID int64
 	// RuleIDs are the rules that matched, in evaluation order.
 	RuleIDs []int64
+	// CounterpartID is the other account a transfer rule sets, 0 for none; CounterpartRuleID is
+	// that rule. With it the result has no tags and no payee.
+	CounterpartID     int64
+	CounterpartRuleID int64
 }
 
 func (r Result) Empty() bool {
-	return len(r.TagIDs) == 0 && r.PayeeID == 0
+	return len(r.TagIDs) == 0 && r.PayeeID == 0 && r.CounterpartID == 0
+}
+
+// WithoutTransfers drops the rules that set another account, for what can only take tags and a payee.
+func WithoutTransfers(rules []Rule) []Rule {
+	out := make([]Rule, 0, len(rules))
+	for _, r := range rules {
+		if r.CounterpartID == 0 {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // Evaluate runs the rules over the line; rules need not be sorted.
@@ -258,6 +285,12 @@ func Evaluate(rules []Rule, refs Refs, l Line) Result {
 	for _, r := range ordered {
 		if !r.Enabled || r.Broken(refs) || !Matches(r.Conditions, l) {
 			continue
+		}
+		if r.CounterpartID != 0 {
+			if r.CounterpartID == l.AccountID {
+				continue
+			}
+			return Result{CounterpartID: r.CounterpartID, CounterpartRuleID: r.ID, RuleIDs: []int64{r.ID}}
 		}
 		res.RuleIDs = append(res.RuleIDs, r.ID)
 		for _, id := range r.TagIDs {
@@ -279,9 +312,10 @@ func Evaluate(rules []Rule, refs Refs, l Line) Result {
 	return res
 }
 
-// MayContinue reports whether actions qualify for a "continue" rule (existing tags only, no payee).
+// MayContinue reports whether actions qualify for a "continue" rule (existing tags only, no payee
+// and no other account).
 func MayContinue(a Actions, refs Refs) bool {
-	if a.PayeeID != 0 || len(a.TagIDs) == 0 {
+	if a.PayeeID != 0 || a.CounterpartID != 0 || len(a.TagIDs) == 0 {
 		return false
 	}
 	for _, id := range a.TagIDs {

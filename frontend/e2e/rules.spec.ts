@@ -162,7 +162,7 @@ test("a rule whose tag was deleted is shown as broken and skipped", async ({ pag
 
   await openRules(page);
   await expect(page.getByTestId("rule-broken")).toHaveText("Quebrada");
-  await expect(page.getByTestId("rules")).toContainText("Algo que esta regra usa foi excluído (uma tag)");
+  await expect(page.getByTestId("rules")).toContainText("Algo que esta regra usa não está mais disponível (uma tag)");
 
   await review(page, ACCOUNT, "Nubank");
   await expect(reviewRow(page, "PEDAGIO").first().getByTestId("tags-none")).toBeVisible();

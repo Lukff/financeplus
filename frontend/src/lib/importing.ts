@@ -8,7 +8,7 @@ import type {
   ImportSource,
   TagNode,
 } from "$bindings";
-import { isTransfer } from "./importTransfers";
+import { counterpartDirection, isTransfer, mayTakeTransfer } from "./importTransfers";
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
 import { addToSelection, findTag, treeConflict } from "./tags";
@@ -385,6 +385,37 @@ export function ruleFormFromLine(
   };
 }
 
+/** The key "do not ask again" remembers for a transfer rule offer: the same description in the same direction. */
+export const transferOfferKey = (line: Pick<ImportPlanLine, "amount" | "cleanedName" | "description">) =>
+  `transfer:${counterpartDirection(line.amount)}:${offerKey(line)}`;
+
+/**
+ * Whether choosing the other account offers a rule: not when one already fills the line (a new rule
+ * would come after it and never win), nor after the offer was turned down.
+ */
+export const offersTransferRule = (
+  line: Pick<ImportPlanLine, "amount" | "cleanedName" | "description" | "transfer">,
+  declined: ReadonlySet<string>,
+) => line.transfer?.source !== "rule" && !declined.has(transferOfferKey(line));
+
+/**
+ * The rule editor prefilled after the user chose the other account of a line: its text, direction
+ * and imported account as conditions, the chosen account as the action.
+ */
+export function transferRuleForm(
+  line: Pick<ImportPlanLine, "amount" | "cleanedName" | "description">,
+  targetId: number,
+  counterpartId: number,
+): RuleForm {
+  return {
+    ...ruleFormFromLine(line, [], null),
+    direction: line.amount > 0 ? "in" : "out",
+    accountId: targetId,
+    action: "transfer",
+    counterpartId,
+  };
+}
+
 /** The tag decisions to send: only for lines that will be created, have tags and are not a transfer between the user's accounts. */
 export function tagsFor(
   lines: readonly Pick<ImportPlanLine, "index">[],
@@ -405,6 +436,7 @@ export function tagsFor(
 export interface LineAnswer extends Categorization {
   index: number;
   payee: Pick<ImportPlanLine["payee"], "source" | "payeeId" | "name" | "ruleId" | "ruleName">;
+  transfer: ImportPlanLine["transfer"];
 }
 
 /** The state of the review that decides which lines a new rule may reach. */
@@ -416,6 +448,8 @@ export interface ReviewState {
   payeeChoices: Record<number, PayeeChoice>;
   /** What SuggestLine / SuggestLines answered since the plan, by line index (the plan's own proposal otherwise). */
   categories: Record<number, Categorization>;
+  /** The lines the user said are no transfer: a rule never fills them in again. */
+  declinedTransfers: ReadonlySet<number>;
 }
 
 const proposalOf = (state: ReviewState, line: ImportPlanLine): Categorization => state.categories[line.index] ?? line;
@@ -466,7 +500,10 @@ export interface Reevaluation {
   payeeChoices: Record<number, PayeeChoice>;
   /** The payee proposal of the lines a rule gave a payee, to replace the plan's in the lines shown. */
   payees: Record<number, ImportPlanLine["payee"]>;
-  /** The lines whose tags or payee changed. */
+  counterparts: Record<number, number>;
+  /** The transfer proposal of the lines that may take one, to replace the plan's in the lines shown. */
+  transfers: Record<number, ImportPlanLine["transfer"]>;
+  /** The lines whose tags, payee or other account changed. */
   updated: number[];
 }
 
@@ -487,6 +524,8 @@ export function applyReevaluation(
     tagChoices: { ...state.tagChoices },
     payeeChoices: { ...state.payeeChoices },
     payees: {},
+    counterparts: { ...state.counterparts },
+    transfers: {},
     updated: [],
   };
   const byIndex = new Map(state.lines.map((l) => [l.index, l]));
@@ -494,6 +533,7 @@ export function applyReevaluation(
     const line = byIndex.get(a.index);
     if (!line || !reachable(state, line, exceptIndex)) continue;
     let changed = false;
+    const untouched = tagsAreAutomatic(state, line) && payeeIsAutomatic(state, line);
     if (tagsAreAutomatic(state, line)) {
       const before = state.tagChoices[line.index] ?? [];
       const next = proposedTags(a);
@@ -524,9 +564,28 @@ export function applyReevaluation(
         changed = true;
       }
     }
+    if (mayTakeTransfer(line)) {
+      out.transfers[line.index] = a.transfer;
+      if (a.transfer?.source === "rule" && untouched && !state.declinedTransfers.has(line.index)) {
+        out.counterparts[line.index] = a.transfer.accountId;
+        changed = true;
+      }
+    }
     if (changed) out.updated.push(line.index);
   }
   return out;
+}
+
+/** The lines shown, with the payee and transfer proposals a re-evaluation answered. */
+export function withProposals(
+  lines: readonly ImportPlanLine[],
+  { payees, transfers }: Pick<Reevaluation, "payees" | "transfers">,
+): ImportPlanLine[] {
+  return lines.map((l) => ({
+    ...l,
+    payee: payees[l.index] ?? l.payee,
+    transfer: l.index in transfers ? transfers[l.index] : l.transfer,
+  }));
 }
 
 export type LineOutcome = "created" | "duplicate" | "skipped";

@@ -37,6 +37,8 @@ import {
   ruleFormFromLine,
   ruleNames,
   ruleText,
+  transferOfferKey,
+  transferRuleForm,
   selectedTotal,
   summarize,
   tagsFor,
@@ -49,6 +51,10 @@ import {
   withRemember,
 } from "./importing";
 import {
+  filledByRule,
+  initialCounterparts,
+  offeredAccount,
+  prefilledCounterpartAmounts,
   linksFor,
   shownSide,
   counterpartAmountsFor,
@@ -170,6 +176,7 @@ const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => (
   payee: none,
   rules: noRules,
   suggestion: noSuggestion,
+  transfer: null,
   cleanedName: "",
   forecast: null,
   installmentOffer: null,
@@ -551,6 +558,7 @@ describe("re-evaluating the review after a rule is created from it", () => {
     payee: payee
       ? { source: "rule", payeeId: payee.id, name: payee.name, ruleId: 99, ruleName: "Nova" }
       : { source: "", payeeId: 0, name: "", ruleId: 0, ruleName: "" },
+    transfer: null,
   });
   const history = (tagId: number) => suggested({ tagId, source: "history", confidence: "high", support: 3, total: 3 });
   const state = (lines: ImportPlanLine[], over: Partial<ReviewState> = {}): ReviewState => ({
@@ -560,7 +568,33 @@ describe("re-evaluating the review after a rule is created from it", () => {
     tagChoices: initialTagChoices(lines),
     payeeChoices: initialPayeeChoices(lines),
     categories: {},
+    declinedTransfers: new Set(),
     ...over,
+  });
+
+  it("fills a transfer rule's account only on the new lines the user has not decided", () => {
+    const transfer = { accountId: 3, source: "rule", ruleId: 99, ruleName: "Nova" };
+    const forecast = { best: { transactionId: 1 } } as unknown as ImportPlanLine["forecast"];
+    const lines = [line(0, {}), line(1, {}), line(2, {}), line(3, {}), possible(4), line(5, { forecast })];
+    const s = state(lines, {
+      actions: { ...defaultActions(lines), 4: "create" },
+      tagChoices: { ...initialTagChoices(lines), 2: [7] },
+      declinedTransfers: new Set([3]),
+    });
+    const answers = lines.map((l) => ({ ...ruleAnswer(l.index, 7), rules: noRules, transfer }));
+    const r = applyReevaluation(s, answers, 0);
+    expect(r.counterparts).toEqual({ 1: 3 });
+    expect(r.updated).toEqual([1]);
+    // 4 is a possible duplicate and 5 matches a forecast: they take no proposal at all.
+    expect(Object.keys(r.transfers)).toEqual(["1", "2", "3"]);
+  });
+
+  it("follows the history offer: shown when it comes, gone when a rule takes the line", () => {
+    const offered = { accountId: 3, source: "history", ruleId: 0, ruleName: "" };
+    const lines = [line(0, {}), line(1, { transfer: offered }), line(2, {})];
+    const r = applyReevaluation(state(lines), [ruleAnswer(1, 7), { ...ruleAnswer(2, 7), transfer: offered }], 0);
+    expect(r.transfers).toEqual({ 1: null, 2: offered });
+    expect(r.counterparts).toEqual({});
   });
 
   it("picks only lines that will be created as ordinary entries and keep something automatic", () => {
@@ -752,5 +786,53 @@ describe("multi-currency review amounts", () => {
       missingAmountCount(lines, actions, { 0: null, 1: 11000 }, { 0: 2 }, { 0: null }, accounts, "USD", "BRL"),
     ).toBe(1);
     expect(missingAmountCount(lines, actions, {}, {}, {}, accounts, "BRL", "BRL")).toBe(0);
+  });
+});
+
+describe("proposed transfers", () => {
+  const rule = { accountId: 3, source: "rule", ruleId: 9, ruleName: "Reserva" };
+  const history = { accountId: 5, source: "history", ruleId: 0, ruleName: "" };
+  const lines = [line(0, { transfer: rule }), line(1, { transfer: history }), line(2, {})];
+
+  it("fills in a rule's account and only offers the history's", () => {
+    const counterparts = initialCounterparts(lines);
+    expect(counterparts).toEqual({ 0: 3 });
+    expect(filledByRule(lines[0], counterparts)).toBe("Reserva");
+    expect(filledByRule(lines[0], { 0: 5 })).toBe("");
+    expect(filledByRule(lines[1], { 1: 5 })).toBe("");
+    expect(offeredAccount(lines[1], counterparts)).toBe(5);
+    expect(offeredAccount(lines[1], { 1: 5 })).toBe(0);
+    expect(offeredAccount(lines[0], {})).toBe(0);
+    expect(offeredAccount(lines[2], {})).toBe(0);
+  });
+
+  it("starts a main-currency counterpart amount from a foreign line's conversion", () => {
+    const accounts = [
+      { id: 3, currency: "BRL" },
+      { id: 5, currency: "USD" },
+    ];
+    const main = { 0: 5500, 1: 700, 2: null };
+    const filled = { 0: 3, 1: 5, 2: 3 };
+    expect(prefilledCounterpartAmounts(filled, main, {}, accounts, "USD", "BRL")).toEqual({ 0: 5500 });
+    expect(prefilledCounterpartAmounts(filled, main, { 0: 1 }, accounts, "USD", "BRL")).toEqual({ 0: 1 });
+    expect(prefilledCounterpartAmounts(filled, main, {}, accounts, "BRL", "BRL")).toEqual({});
+  });
+
+  it("prefills the rule from the line's text, direction and imported account", () => {
+    const sent = line(0, { description: "TRANSF  RESERVA", amount: -100 });
+    expect(transferRuleForm(sent, 12, 3)).toMatchObject({
+      name: "TRANSF RESERVA",
+      descriptionOp: "contains",
+      description: "TRANSF RESERVA",
+      direction: "out",
+      accountId: 12,
+      action: "transfer",
+      counterpartId: 3,
+      tagIds: [],
+      setPayee: null,
+    });
+    expect(transferRuleForm({ ...sent, amount: 100 }, 12, 3).direction).toBe("in");
+    expect(transferOfferKey(sent)).not.toBe(transferOfferKey({ ...sent, amount: 100 }));
+    expect(transferOfferKey(sent)).not.toBe(offerKey(sent));
   });
 });

@@ -183,6 +183,7 @@
       payee_missing: m.rules_problem_payee_missing,
       set_payee_missing: m.rules_problem_set_payee_missing,
       account_missing: m.rules_problem_account_missing,
+      counterpart_unavailable: m.rules_problem_counterpart_unavailable,
     };
     return (r.problems ?? []).map((p) => label[p]?.() ?? p).join(", ");
   }
@@ -242,6 +243,9 @@
                   >{/if}
               {/each}
               {#if r.actions.payeeId}<span>{m.rules_act_payee({ name: r.setPayeeName || m.rules_missing() })}</span
+                >{/if}
+              {#if r.actions.counterpartId}<span
+                  >{m.rules_act_transfer({ name: accountName(r.actions.counterpartId) })}</span
                 >{/if}
             </p>
             {#if broken}

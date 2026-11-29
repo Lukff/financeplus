@@ -5,7 +5,6 @@
   import type { BadgeTone } from "$lib/atoms";
   import Amount from "$lib/components/Amount.svelte";
   import { onMount, tick, untrack } from "svelte";
-  import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
   import Download from "@lucide/svelte/icons/download";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Info from "@lucide/svelte/icons/info";
@@ -47,6 +46,10 @@
     matchesFilter,
     offerKey,
     offeredSuggestion,
+    offersTransferRule,
+    transferOfferKey,
+    transferRuleForm,
+    withProposals,
     offersRemember,
     payeeKind,
     payeesFor,
@@ -73,10 +76,13 @@
     type StatusFilter,
   } from "$lib/importing";
   import {
-    counterpartAccounts,
+    counterpartOptions,
     counterpartAmountsFor,
-    counterpartDirection,
     counterpartsFor,
+    filledByRule,
+    initialCounterparts,
+    offeredAccount,
+    prefilledCounterpartAmounts,
     linksFor,
     shownSide,
     isTransfer,
@@ -94,12 +100,13 @@
   import Button from "$lib/components/Button.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
-  import Select from "$lib/components/Select.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import ImportAccountStep from "./ImportAccountStep.svelte";
   import ImportInvoiceSummary from "./ImportInvoiceSummary.svelte";
   import ImportLineAmounts from "./ImportLineAmounts.svelte";
+  import ImportLineTransfer from "./ImportLineTransfer.svelte";
+  import ImportTransferOffer from "./ImportTransferOffer.svelte";
   import ImportTransferSide from "./ImportTransferSide.svelte";
   import ImportSourcesDialog from "./ImportSourcesDialog.svelte";
   import RuleDialog from "./RuleDialog.svelte";
@@ -152,8 +159,11 @@
   let categories = $state.raw<Record<number, Categorization>>({});
   /** Tracks the payee last sent to SuggestLine so stale responses are discarded. */
   let categorizedPayee = $state.raw<Record<number, number>>({});
-  let offer = $state.raw<{ index: number; tagIds: number[] } | null>(null);
+  /** The rule offered under a line: for the tags chosen, or for the other account chosen (counterpartId). */
+  let offer = $state.raw<{ index: number; tagIds: number[]; counterpartId: number } | null>(null);
   let declined = $state.raw<Set<string>>(new Set());
+  /** Lines the user said are no transfer: a rule created in the review never fills them in. */
+  let declinedTransfers = $state.raw<Set<number>>(new Set());
   let ruleOpen = $state(false);
   /** Source line index for the open rule dialog (-1 when none); preserved when re-evaluating other lines. */
   let ruleSource = -1;
@@ -292,10 +302,11 @@
       editingPayee = null;
       tagChoices = initialTagChoices(result.lines ?? []);
       editingTags = null;
-      counterparts = {};
       linkChoices = {};
       mainAmounts = initialMainAmounts(result.lines ?? []);
+      counterparts = initialCounterparts(result.lines ?? []);
       counterpartAmounts = {};
+      prefillCounterpartAmounts(counterparts);
       forecastChoices = initialForecastChoices(result.lines ?? []);
       planChoices = {};
       discountChoices = initialDiscountChoices(result.lines ?? []);
@@ -431,22 +442,8 @@
     actions = { ...actions, [line.index]: link ? "link" : "create" };
   }
 
-  const counterpartOptions = $derived([
-    { value: 0, label: m.imp_counterpart_choose() },
-    ...counterpartAccounts(accountState.list, Number(accountId)).map((a) => ({
-      value: a.id,
-      label: a.name,
-      group: a.type === "asset" ? m.accounts_have() : m.accounts_owe(),
-    })),
-  ]);
+  const transferOptions = $derived(counterpartOptions(accountState.list, Number(accountId)));
 
-  const counterpartLabel = (line: ImportPlanLine) =>
-    counterpartDirection(line.amount) === "from" ? m.entry_from_income() : m.entry_to();
-
-  /**
-   * Makes the line a transfer with the account (0 restores an ordinary line). Existing payee and
-   * tags stay hidden (not sent) so undoing restores them, and any rule offer clears.
-   */
   const accountCurrencyOf = (id: number) => accountState.list.find((x) => x.id === id)?.currency ?? "";
 
   function setMainAmount(index: number, value: number | null) {
@@ -464,18 +461,42 @@
     return line.amount < 0 ? -Math.abs(raw) : Math.abs(raw);
   }
 
+  /** Starts the amounts of lines that just got their other account; amounts already typed stay. */
+  function prefillCounterpartAmounts(filled: Record<number, number>) {
+    counterpartAmounts = prefilledCounterpartAmounts(
+      filled,
+      mainAmounts,
+      counterpartAmounts,
+      accountState.list,
+      accountCurrency,
+      mainCurrency,
+    );
+  }
+
+  /**
+   * Makes the line a transfer with the account (0 restores an ordinary line). Existing payee and
+   * tags stay hidden (not sent) so undoing restores them, and any rule offer clears.
+   */
   function setCounterpart(line: ImportPlanLine, cpId: number) {
     counterparts = withCounterpart(counterparts, line.index, cpId);
     if (cpId > 0) {
       editingCounterpart = null;
-      if (isForeign && accountCurrencyOf(cpId) === mainCurrency && counterpartAmounts[line.index] == null) {
-        const pre = mainAmounts[line.index];
-        if (pre != null) counterpartAmounts = { ...counterpartAmounts, [line.index]: pre };
-      }
+      prefillCounterpartAmounts({ [line.index]: cpId });
     }
     if (editingPayee === line.index) editingPayee = null;
     if (editingTags === line.index) editingTags = null;
     if (offer?.index === line.index) offer = null;
+  }
+
+  function chooseCounterpart(line: ImportPlanLine, cpId: number) {
+    if (cpId === 0) return removeCounterpart(line);
+    setCounterpart(line, cpId);
+    if (offersTransferRule(line, declined)) offer = { index: line.index, tagIds: [], counterpartId: cpId };
+  }
+
+  function removeCounterpart(line: ImportPlanLine) {
+    declinedTransfers = new Set([...declinedTransfers, line.index]);
+    setCounterpart(line, 0);
   }
 
   function setPayee(line: ImportPlanLine, selection: PayeeSelection) {
@@ -536,6 +557,7 @@
     categorizedPayee = {};
     offer = null;
     declined = new Set();
+    declinedTransfers = new Set();
   }
 
   function tagsBadge(line: ImportPlanLine): string {
@@ -573,19 +595,23 @@
 
   function offerRule(line: ImportPlanLine, tagIds: number[]) {
     if (tagIds.length === 0 || declined.has(offerKey(line))) return;
-    offer = { index: line.index, tagIds };
+    offer = { index: line.index, tagIds, counterpartId: 0 };
   }
 
+  /** Stops the offer for the same description until the review ends. */
   function dismissOffer(line: ImportPlanLine) {
-    declined = new Set([...declined, offerKey(line)]);
+    declined = new Set([...declined, offer?.counterpartId ? transferOfferKey(line) : offerKey(line)]);
     offer = null;
   }
 
-  function createRule(line: ImportPlanLine, tagIds: number[]) {
-    ruleInitial = ruleFormFromLine(line, tagIds, payeeChoices[line.index]?.selection);
+  function createRule(line: ImportPlanLine) {
+    if (!offer) return;
+    const { tagIds, counterpartId } = offer;
+    ruleInitial = counterpartId
+      ? transferRuleForm(line, Number(accountId), counterpartId)
+      : ruleFormFromLine(line, tagIds, payeeChoices[line.index]?.selection);
     ruleSource = line.index;
-    declined = new Set([...declined, offerKey(line)]);
-    offer = null;
+    dismissOffer(line);
     ruleOpen = true;
   }
 
@@ -613,12 +639,11 @@
       categories = result.categories;
       tagChoices = result.tagChoices;
       payeeChoices = result.payeeChoices;
+      const filled = Object.entries(result.counterparts).filter(([i]) => !(i in counterparts));
+      counterparts = result.counterparts;
+      prefillCounterpartAmounts(Object.fromEntries(filled));
+      plan = { ...plan, lines: withProposals(plan.lines ?? [], result) };
       if (result.updated.length > 0) {
-        const payees = result.payees;
-        plan = {
-          ...plan,
-          lines: (plan.lines ?? []).map((l) => (payees[l.index] ? { ...l, payee: payees[l.index] } : l)),
-        };
         const n = result.updated.length;
         toasts.push({
           title: n === 1 ? m.imp_rule_applied_one() : m.imp_rule_applied({ count: formatCount(n) }),
@@ -630,7 +655,15 @@
     }
   }
 
-  const reviewState = (): ReviewState => ({ lines, actions, counterparts, tagChoices, payeeChoices, categories });
+  const reviewState = (): ReviewState => ({
+    lines,
+    actions,
+    counterparts,
+    tagChoices,
+    payeeChoices,
+    categories,
+    declinedTransfers,
+  });
 
   function selectNew(included: boolean) {
     actions = withIncluded(
@@ -1035,56 +1068,24 @@
                   >{line.description}</span
                 >
                 {#if action === "create" && (isTransfer(counterparts, line.index) || editingCounterpart === line.index)}
-                  <span class="counterpart" data-testid="counterpart">
-                    {#if editingCounterpart === line.index}
-                      <span class="cpfield">
-                        <Select
-                          label={counterpartLabel(line)}
-                          options={counterpartOptions}
-                          bind:value={
-                            () => counterparts[line.index] ?? 0, (value) => setCounterpart(line, Number(value))
-                          }
-                        />
-                      </span>
-                      <Button variant="quiet" size="sm" onclick={() => (editingCounterpart = null)}
-                        >{m.imp_counterpart_cancel()}</Button
-                      >
-                    {:else}
-                      <span class="fp-muted">{counterpartLabel(line)}:</span>
-                      <strong class="pname" data-testid="counterpart-name"
-                        >{accountName(counterparts[line.index])}</strong
-                      >
-                      <Badge tone="info">{m.imp_counterpart_badge()}</Badge>
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        aria-label={m.imp_counterpart_change_aria({ description: line.description })}
-                        onclick={() => (editingCounterpart = line.index)}
-                      >
-                        {m.imp_counterpart_change()}
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        aria-label={m.imp_counterpart_remove_aria({ description: line.description })}
-                        onclick={() => setCounterpart(line, 0)}
-                      >
-                        {m.imp_counterpart_remove()}
-                      </Button>
-                    {/if}
-                  </span>
-                  {#if isTransfer(counterparts, line.index)}
-                    {@const cpCur = accountCurrencyOf(counterparts[line.index])}
-                    {#if cpCur && cpCur !== accountCurrency}
-                      <ImportLineAmounts
-                        kind="counterpart"
-                        currency={cpCur}
-                        value={counterpartAmounts[line.index] ?? null}
-                        onchange={(v) => setCounterpartAmount(line.index, v)}
-                      />
-                    {/if}
-                    {#if !other}<span class="fp-muted hint">{m.imp_counterpart_hint()}</span>{/if}
-                  {/if}
+                  <ImportLineTransfer
+                    {line}
+                    accountId={counterparts[line.index] ?? 0}
+                    editing={editingCounterpart === line.index}
+                    options={transferOptions}
+                    currency={accountCurrency}
+                    amount={counterpartAmounts[line.index] ?? null}
+                    ruleName={filledByRule(line, counterparts)}
+                    offering={offer?.index === line.index && offer.counterpartId > 0}
+                    hint={!other}
+                    onchoose={(id) => chooseCounterpart(line, id)}
+                    onedit={() => (editingCounterpart = line.index)}
+                    oncancel={() => (editingCounterpart = null)}
+                    onremove={() => removeCounterpart(line)}
+                    onamount={(v) => setCounterpartAmount(line.index, v)}
+                    oncreaterule={() => createRule(line)}
+                    ondismissrule={() => dismissOffer(line)}
+                  />
                 {:else if action === "create"}
                   {#if line.forecast}
                     {@const f = line.forecast}
@@ -1265,32 +1266,21 @@
                       <span class="fp-muted hint">{suggestionWhy(line)}</span>
                     </span>
                   {/if}
-                  {#if offer && offer.index === line.index}
-                    {@const offerIds = offer.tagIds}
+                  {#if offer && offer.index === line.index && !offer.counterpartId}
+                    {@const names = offer.tagIds.map((id) => tagOf(id)?.name ?? "").filter(Boolean)}
                     <RuleOffer
-                      tag={offerIds
-                        .map((id) => tagOf(id)?.name ?? "")
-                        .filter(Boolean)
-                        .join(", ")}
-                      text={ruleText(line)}
-                      oncreate={() => createRule(line, offerIds)}
+                      question={m.imp_rule_offer({ tag: names.join(", "), text: ruleText(line) })}
+                      oncreate={() => createRule(line)}
                       ondismiss={() => dismissOffer(line)}
                     />
                   {/if}
-                  {#if counterpartOptions.length > 1}
-                    <span class="linkrow">
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        icon={ArrowLeftRight}
-                        aria-label={m.imp_counterpart_open_aria({ description: line.description })}
-                        onclick={() => (editingCounterpart = line.index)}
-                      >
-                        {counterpartDirection(line.amount) === "from"
-                          ? m.imp_counterpart_open_from()
-                          : m.imp_counterpart_open_to()}
-                      </Button>
-                    </span>
+                  {#if transferOptions.length > 1}
+                    <ImportTransferOffer
+                      {line}
+                      offeredId={offeredAccount(line, counterparts)}
+                      onaccept={(id) => chooseCounterpart(line, id)}
+                      onopen={() => (editingCounterpart = line.index)}
+                    />
                   {/if}
                 {/if}
                 {#if action === "create" && isForeign && line.amount !== 0 && !(isTransfer(counterparts, line.index) && accountCurrencyOf(counterparts[line.index]) === mainCurrency)}
@@ -1499,12 +1489,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hint {
+  .desc :global(.hint) {
     font-size: 12px;
     line-height: 16px;
     font-weight: 600;
   }
-  .linkrow {
+  .desc :global(.linkrow) {
     margin: 2px 0 var(--space-1);
   }
   .payee {
@@ -1537,7 +1527,7 @@
     flex: 1 1 260px;
     min-width: 200px;
   }
-  .counterpart {
+  .desc :global(.counterpart) {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -1545,13 +1535,13 @@
     font-size: 13px;
     max-width: 100%;
   }
-  .counterpart .pname {
+  .desc :global(.counterpart .pname) {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .cpfield {
+  .desc :global(.cpfield) {
     flex: 1 1 220px;
     min-width: 180px;
   }
@@ -1559,7 +1549,7 @@
     font-size: 12px;
     line-height: 16px;
   }
-  .suggest {
+  .desc :global(.suggest) {
     display: flex;
     align-items: center;
     flex-wrap: wrap;

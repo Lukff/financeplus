@@ -1483,6 +1483,10 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
       }
     },
     accountType: (id) => store().find((a) => a.id === id)?.type,
+    canTransfer: (id) => {
+      const a = store().find((x) => x.id === id);
+      return !!a && (a.type === "asset" || a.type === "liability") && !a.placeholder && !a.closed;
+    },
     candidates: () => {
       const list = store();
       return txs()

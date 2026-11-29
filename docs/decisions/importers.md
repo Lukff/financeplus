@@ -150,7 +150,21 @@
   review lists, for the picker, the accounts of the transfer form (open, visible, non-placeholder assets and liabilities, never the
   target), labelled "Veio de" / "Foi para"; while a line has an account, its payee, tags,
   "remember", suggestion and rule offer are hidden and not sent, and removing the account brings
-  them back. Follow-up idea (not built): a rule or alias action that proposes the account.
+  them back.
+- **Proposed other account** *(Decided, M10-S2, 29/11/2026)*: `PlannedLine.Transfer`
+  (`ImportPlanLine.transfer`: `{accountId, source, ruleId, ruleName}`) is set only on a `new` line
+  with a non-zero amount that matches no forecast; the line's payee, tags and suggestion stay what
+  it gets as an ordinary entry. Source `rule`: a transfer rule wins the line
+  (`tags-categorization.md`) and the review **fills it in** ("Regra: <nome>"). Source `history`,
+  only when no rule at all matches: the newest `created` line of an active batch of the account with
+  the same description (folded) and direction, among those whose transaction still exists, whose
+  transaction is **now** a two-split transfer between the account and an open, visible,
+  non-placeholder account; the review only **offers** it ("Sugestão", "Usar"). Reading the
+  transaction as it stands covers a chosen counterpart, a link made by either bank's import and a
+  later edit, and an undone or deleted import stops counting. A proposal is never written by itself:
+  `Commit` takes only `counterparts`. `SuggestLines` answers `transfer` too, for a rule created in
+  the review; the caller applies it to eligible lines. An alias action proposing the account is not
+  built.
 - **Installment markers** ("Parcela 3/10") are kept in the raw description in M2 and parsed in
   M4-S3 (the importer is generic, so no per-source parsing).
 

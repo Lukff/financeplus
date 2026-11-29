@@ -38,8 +38,16 @@ var (
 	ErrRuleTagSameTree = errs.New("rule_tag_same_tree")
 	// ErrRulePayee (param payee_id): a payee (condition or action) that does not exist.
 	ErrRulePayee = errs.New("rule_payee_invalid")
-	// ErrRuleContinue: only rules that add tags (and set no payee) may continue.
+	// ErrRuleContinue: only rules that add tags (and set no payee or other account) may continue.
 	ErrRuleContinue = errs.New("rule_continue_not_allowed")
+	// ErrRuleCounterpart (param account_id): the other account is missing, not a real account,
+	// closed or a placeholder.
+	ErrRuleCounterpart = errs.New("rule_counterpart_invalid")
+	// ErrRuleCounterpartExclusive: the other account together with tags or a payee.
+	ErrRuleCounterpartExclusive = errs.New("rule_counterpart_with_payee_or_tags")
+	// ErrRuleCounterpartSameAccount (param account_id): the account condition is the other account
+	// itself, so the rule could never apply.
+	ErrRuleCounterpartSameAccount = errs.New("rule_counterpart_same_account")
 	// ErrRuleMove (params position, count): the new position is out of range.
 	ErrRuleMove = errs.New("rule_move_invalid")
 )
@@ -73,7 +81,14 @@ type RuleBook struct {
 	Refs  categorize.Refs
 }
 
+// Evaluate gives the line tags and a payee, leaving out the rules that set another account: what
+// the line gets as an ordinary income or expense.
 func (b RuleBook) Evaluate(l categorize.Line) categorize.Result {
+	return categorize.Evaluate(categorize.WithoutTransfers(b.Rules), b.Refs, l)
+}
+
+// Match runs every rule: the result carries the other account when a transfer rule wins the line.
+func (b RuleBook) Match(l categorize.Line) categorize.Result {
 	return categorize.Evaluate(b.Rules, b.Refs, l)
 }
 
@@ -90,7 +105,7 @@ func ruleFromRow(r db.Rule) categorize.Rule {
 			PayeeID: r.PayeeID, AmountMin: r.AmountMin, AmountMax: r.AmountMax,
 			Direction: categorize.Direction(r.Direction), AccountID: r.AccountID,
 		},
-		Actions: categorize.Actions{TagIDs: r.TagIDs, PayeeID: r.SetPayeeID},
+		Actions: categorize.Actions{TagIDs: r.TagIDs, PayeeID: r.SetPayeeID, CounterpartID: r.SetCounterpartID},
 	}
 }
 
@@ -123,6 +138,9 @@ func loadRuleRefs(ctx context.Context, q db.Querier) (categorize.Refs, error) {
 		return categorize.Refs{}, err
 	}
 	if refs.Accounts, err = db.AllIDs(ctx, q, "accounts"); err != nil {
+		return categorize.Refs{}, err
+	}
+	if refs.Counterparts, err = db.TransferAccountIDs(ctx, q); err != nil {
 		return categorize.Refs{}, err
 	}
 	return refs, nil
@@ -205,6 +223,9 @@ func checkRule(ctx context.Context, q db.Querier, in RuleInput) (RuleInput, erro
 	if a.Empty() {
 		return in, ErrRuleNoActions
 	}
+	if err := checkRuleCounterpartAlone(*a, c.AccountID); err != nil {
+		return in, err
+	}
 
 	if c.AccountID != 0 {
 		acc, err := db.GetAccount(ctx, q, c.AccountID)
@@ -224,21 +245,47 @@ func checkRule(ctx context.Context, q db.Querier, in RuleInput) (RuleInput, erro
 			return in, ErrRulePayee.With("payee_id", p)
 		}
 	}
-	byRoot := map[int64]int64{}
-	for _, id := range a.TagIDs {
-		f, ok := refs.Tags[id]
-		if !ok {
-			return in, ErrRuleTag.With("tag_id", id)
-		}
-		if other, taken := byRoot[f.RootID]; taken {
-			return in, ErrRuleTagSameTree.With("tag_id", id, "other_tag_id", other, "root_tag_id", f.RootID)
-		}
-		byRoot[f.RootID] = id
+	if err := checkRuleTargets(*a, refs); err != nil {
+		return in, err
 	}
 	if in.Continue && !categorize.MayContinue(in.Actions, refs) {
 		return in, ErrRuleContinue
 	}
 	return in, nil
+}
+
+// checkRuleCounterpartAlone refuses another account together with tags or a payee, or the same as
+// the account condition.
+func checkRuleCounterpartAlone(a categorize.Actions, conditionAccountID int64) error {
+	switch {
+	case a.CounterpartID == 0:
+		return nil
+	case len(a.TagIDs) > 0 || a.PayeeID != 0:
+		return ErrRuleCounterpartExclusive
+	case a.CounterpartID == conditionAccountID:
+		return ErrRuleCounterpartSameAccount.With("account_id", a.CounterpartID)
+	}
+	return nil
+}
+
+// checkRuleTargets validates what the actions point at: the other account takes a transfer, and
+// the tags exist with at most one per tree.
+func checkRuleTargets(a categorize.Actions, refs categorize.Refs) error {
+	if a.CounterpartID != 0 && !refs.Counterparts[a.CounterpartID] {
+		return ErrRuleCounterpart.With("account_id", a.CounterpartID)
+	}
+	byRoot := map[int64]int64{}
+	for _, id := range a.TagIDs {
+		f, ok := refs.Tags[id]
+		if !ok {
+			return ErrRuleTag.With("tag_id", id)
+		}
+		if other, taken := byRoot[f.RootID]; taken {
+			return ErrRuleTagSameTree.With("tag_id", id, "other_tag_id", other, "root_tag_id", f.RootID)
+		}
+		byRoot[f.RootID] = id
+	}
+	return nil
 }
 
 func ruleRow(id int64, priority int, in RuleInput) db.Rule {
@@ -247,7 +294,7 @@ func ruleRow(id int64, priority int, in RuleInput) db.Rule {
 		DescriptionOp: string(in.DescriptionOp), Description: in.Conditions.Description,
 		PayeeID: in.Conditions.PayeeID, AmountMin: in.AmountMin, AmountMax: in.AmountMax,
 		Direction: string(in.Direction), AccountID: in.AccountID,
-		TagIDs: in.TagIDs, SetPayeeID: in.Actions.PayeeID,
+		TagIDs: in.TagIDs, SetPayeeID: in.Actions.PayeeID, SetCounterpartID: in.CounterpartID,
 	}
 }
 

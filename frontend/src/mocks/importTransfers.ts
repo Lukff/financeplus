@@ -1,5 +1,7 @@
-// The mock side of importers' transfer pairs and links (internal/importers/pipeline.go).
+// The mock side of importers' transfer pairs, links and proposals (internal/importers/pipeline.go
+// and transfer_proposals.go).
 
+import { foldName } from "../lib/payees";
 import { cleanDescription } from "./payeeCleaning";
 
 export const POSSIBLE_DUPLICATE_DAYS = 3;
@@ -122,6 +124,74 @@ export function transferMatcher(out: Line[], elsewhere: OtherLine[], accountId: 
         l.transferSides.push(side);
       }
     },
+  };
+}
+
+export interface TransferProposal {
+  accountId: number;
+  source: "rule" | "history";
+  ruleId: number;
+  ruleName: string;
+}
+
+/** A line imported into the account with outcome "created" by a batch not undone. */
+interface CreatedLine {
+  batchId: number;
+  lineNo: number;
+  date: string;
+  amount: number;
+  description: string;
+  transactionId: number;
+}
+
+interface ProposalHost {
+  /** What the rules give a line, transfer rules included. */
+  rules: {
+    match(line: { description: string; texts: string[]; payeeId: number; amount: number; accountId: number }): {
+      counterpartId: number;
+      counterpartRuleId: number;
+      ruleIds: number[];
+    };
+    ruleName(id: number): string;
+  };
+  account(id: number): { type: string; placeholder: boolean; closed: boolean; hidden: boolean } | undefined;
+  transaction(txId: number): { splits: { accountId: number; accountType: string }[] } | undefined;
+}
+
+const isReal = (type: string | undefined) => type === "asset" || type === "liability";
+
+/** The other account proposed for a line: a rule's, else how its description was last imported here. */
+export function storedTransferProposer(created: CreatedLine[], accountId: number, host: ProposalHost) {
+  const key = (description: string, amount: number) => `${amount > 0}|${foldName(description)}`;
+  // The other account of each description's last import, 0 when it was no transfer then.
+  const last = new Map<string, number>();
+  for (const l of [...created].sort(
+    (a, b) => a.batchId - b.batchId || a.date.localeCompare(b.date) || a.lineNo - b.lineNo,
+  )) {
+    const splits = host.transaction(l.transactionId)?.splits;
+    if (!splits) continue;
+    const mine = splits.findIndex((x) => x.accountId === accountId);
+    const other = splits.length === 2 && mine >= 0 ? splits[1 - mine] : undefined;
+    last.set(key(l.description, l.amount), other && isReal(other.accountType) ? other.accountId : 0);
+  }
+  // A hidden account is not listed by the review's picker, so it is not offered either.
+  const offers = (id: number) => {
+    const a = host.account(id);
+    return !!a && isReal(a.type) && !a.placeholder && !a.closed && !a.hidden;
+  };
+  return (description: string, amount: number, payeeId: number): TransferProposal | null => {
+    if (amount === 0) return null;
+    const cleaned = cleanDescription(description).name;
+    const texts = cleaned ? [cleaned] : [];
+    const res = host.rules.match({ description, texts, payeeId, amount, accountId });
+    if (res.counterpartId) {
+      const ruleId = res.counterpartRuleId;
+      return { accountId: res.counterpartId, source: "rule", ruleId, ruleName: host.rules.ruleName(ruleId) };
+    }
+    if (res.ruleIds.length > 0) return null;
+    const other = last.get(key(description, amount)) ?? 0;
+    if (!other || other === accountId || !offers(other)) return null;
+    return { accountId: other, source: "history", ruleId: 0, ruleName: "" };
   };
 }
 

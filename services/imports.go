@@ -260,6 +260,9 @@ type ImportPlanLine struct {
 	Rules ImportRuleProposal `json:"rules"`
 	// Suggestion is the single most likely tag for the line (rules first, then the history).
 	Suggestion ImportSuggestion `json:"suggestion"`
+	// Transfer is the other account proposed for a new line that matches no forecast, null when
+	// none; rules, payee and suggestion are what the line gets as an ordinary entry.
+	Transfer *ImportTransferProposal `json:"transfer"`
 	// CleanedName is the merchant or counterparty name read from the description ("" when none):
 	// what a rule made from a correction matches.
 	CleanedName string `json:"cleanedName"`
@@ -271,6 +274,16 @@ type ImportPlanLine struct {
 	InstallmentOffer *ImportInstallmentOffer `json:"installmentOffer"`
 	// Discount is set for a "Desconto Antecipação" credit with the plans it could belong to.
 	Discount *ImportDiscountMatch `json:"discount"`
+}
+
+// ImportTransferProposal is the other account proposed for a line. Source is "rule" (filled in) or
+// "history" (only offered: the same description was last recorded as a transfer to it).
+type ImportTransferProposal struct {
+	AccountID int64  `json:"accountId"`
+	Source    string `json:"source"`
+	// RuleID and RuleName name the rule of a "rule" proposal.
+	RuleID   int64  `json:"ruleId"`
+	RuleName string `json:"ruleName"`
 }
 
 // ImportTransferSide is the other side of a transfer, already recorded in another account.
@@ -421,6 +434,9 @@ type ImportLineAnswer struct {
 	// Payee is the payee a rule sets for the line (Source "rule", the rule's id and name); its
 	// Source is "" when no rule sets one.
 	Payee ImportPayeeProposal `json:"payee"`
+	// Transfer is the other account proposed for the line, null when none. The caller applies it only
+	// to a new line that matches no forecast.
+	Transfer *ImportTransferProposal `json:"transfer"`
 }
 
 type ImportCounts struct {
@@ -679,7 +695,8 @@ func (s *ImportService) SuggestLines(req ImportSuggestLinesRequest) ([]ImportLin
 	}
 	out := make([]ImportLineAnswer, len(res))
 	for i, c := range res {
-		a := ImportLineAnswer{Index: req.Lines[i].Index, Rules: ruleProposal(c.Rules, names), Suggestion: suggestionDTO(c.Suggestion, names)}
+		a := ImportLineAnswer{Index: req.Lines[i].Index, Rules: ruleProposal(c.Rules, names),
+			Suggestion: suggestionDTO(c.Suggestion, names), Transfer: transferDTO(c.Transfer, names)}
 		if name, ok := payeeNames[c.Rules.PayeeID]; ok && c.Rules.PayeeID != 0 {
 			a.Payee = ImportPayeeProposal{Source: "rule", PayeeID: c.Rules.PayeeID, Name: name, RuleID: c.Rules.PayeeRuleID, RuleName: names[c.Rules.PayeeRuleID]}
 		}

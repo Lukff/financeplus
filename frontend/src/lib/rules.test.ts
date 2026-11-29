@@ -39,7 +39,16 @@ describe("rule form", () => {
     const input = inputFromForm(f);
     expect(input.conditions.descriptionOp).toBe("contains");
     expect(input.conditions.description).toBe("super");
-    expect(input.actions).toEqual({ tagIds: [10, 1], payeeId: 4 });
+    expect(input.actions).toEqual({ tagIds: [10, 1], payeeId: 4, counterpartId: 0 });
+  });
+
+  it("sends only the actions of the chosen kind, never continuing with a transfer", () => {
+    const f = { ...emptyForm(), name: "x", tagIds: [10], setPayee: { id: 4, name: "X" }, counterpartId: 7 };
+    expect(inputFromForm(f).actions).toEqual({ tagIds: [10], payeeId: 4, counterpartId: 0 });
+    const transfer = { ...f, action: "transfer" as const, continue: true };
+    expect(inputFromForm(transfer).actions).toEqual({ tagIds: [], payeeId: 0, counterpartId: 7 });
+    expect(inputFromForm(transfer).continue).toBe(false);
+    expect(mayContinue({ ...transfer, setPayee: null })).toBe(false);
   });
 
   it("drops a description condition without text, and continue when it would add no tags", () => {
@@ -52,10 +61,10 @@ describe("rule form", () => {
   });
 
   it("allows continue for any tags and no payee", () => {
-    expect(mayContinue({ tagIds: [10], setPayee: null })).toBe(true);
-    expect(mayContinue({ tagIds: [1, 2], setPayee: null })).toBe(true);
-    expect(mayContinue({ tagIds: [10], setPayee: { id: 1, name: "a" } })).toBe(false);
-    expect(mayContinue({ tagIds: [], setPayee: null })).toBe(false);
+    expect(mayContinue({ action: "classify", tagIds: [10], setPayee: null })).toBe(true);
+    expect(mayContinue({ action: "classify", tagIds: [1, 2], setPayee: null })).toBe(true);
+    expect(mayContinue({ action: "classify", tagIds: [10], setPayee: { id: 1, name: "a" } })).toBe(false);
+    expect(mayContinue({ action: "classify", tagIds: [], setPayee: null })).toBe(false);
   });
 
   it("spots two tags of one tree", () => {
@@ -79,7 +88,7 @@ describe("rule form", () => {
         direction: "out",
         accountId: 7,
       },
-      actions: { tagIds: [2, 10], payeeId: 0 },
+      actions: { tagIds: [2, 10], payeeId: 0, counterpartId: 0 },
       payeeName: "Via",
       setPayeeName: "",
       problems: [],
@@ -90,6 +99,9 @@ describe("rule form", () => {
     expect(inputFromForm(f).conditions).toEqual(rule.conditions);
     expect(isBroken(rule)).toBe(false);
     expect(isBroken({ problems: ["tag_missing"] })).toBe(true);
+    expect(f.action).toBe("classify");
+    const transfer = formFromRule({ ...rule, actions: { tagIds: [], payeeId: 0, counterpartId: 8 } });
+    expect([transfer.action, transfer.counterpartId]).toEqual(["transfer", 8]);
   });
 });
 

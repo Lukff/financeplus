@@ -31,10 +31,13 @@ type RuleConditions struct {
 	AccountID int64  `json:"accountId"`
 }
 
-// RuleActions are what a matching rule gives the line: tags (at most one per tree) and a payee.
+// RuleActions are what a matching rule gives the line: tags (at most one per tree) and a payee, or
+// instead of both the other account of a transfer between the user's own accounts.
 type RuleActions struct {
 	TagIDs  []int64 `json:"tagIds"`
 	PayeeID int64   `json:"payeeId"`
+	// CounterpartID is the other account, 0 for none.
+	CounterpartID int64 `json:"counterpartId"`
 }
 
 type RuleInput struct {
@@ -59,7 +62,7 @@ type Rule struct {
 	PayeeName    string `json:"payeeName"`
 	SetPayeeName string `json:"setPayeeName"`
 	// Problems lists what is broken: "tag_missing", "payee_missing",
-	// "set_payee_missing", "account_missing". A broken rule is skipped.
+	// "set_payee_missing", "account_missing", "counterpart_unavailable". A broken rule is skipped.
 	Problems []string `json:"problems"`
 }
 
@@ -102,7 +105,7 @@ func ruleInput(in RuleInput) bookkeeping.RuleInput {
 	return bookkeeping.RuleInput{
 		Name: in.Name, Enabled: in.Enabled, Continue: in.Continue,
 		Conditions: conditionsOf(c),
-		Actions:    categorize.Actions{TagIDs: a.TagIDs, PayeeID: a.PayeeID},
+		Actions:    categorize.Actions{TagIDs: a.TagIDs, PayeeID: a.PayeeID, CounterpartID: a.CounterpartID},
 	}
 }
 
@@ -126,7 +129,7 @@ func ruleDTO(r bookkeeping.RuleInfo, position int) Rule {
 			PayeeID: r.Conditions.PayeeID, AmountMin: r.AmountMin, AmountMax: r.AmountMax,
 			Direction: string(r.Direction), AccountID: r.AccountID,
 		},
-		Actions:   RuleActions{TagIDs: tags, PayeeID: r.Actions.PayeeID},
+		Actions:   RuleActions{TagIDs: tags, PayeeID: r.Actions.PayeeID, CounterpartID: r.CounterpartID},
 		PayeeName: r.PayeeName, SetPayeeName: r.SetPayeeName, Problems: r.Problems,
 	}
 }

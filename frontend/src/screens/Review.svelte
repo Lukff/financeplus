@@ -379,8 +379,7 @@
   <div class="offerarea" aria-live="polite">
     {#if offer}
       <RuleOffer
-        tag={tagNames(offer.tagIds)}
-        text={ruleText(offer.entry)}
+        question={m.imp_rule_offer({ tag: tagNames(offer.tagIds), text: ruleText(offer.entry) })}
         oncreate={createRule}
         ondismiss={dismissOffer}
       />

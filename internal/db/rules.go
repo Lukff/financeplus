@@ -23,24 +23,28 @@ type Rule struct {
 	AccountID     int64
 	TagIDs        []int64
 	SetPayeeID    int64
+	// SetCounterpartID is the other account a transfer rule sets.
+	SetCounterpartID int64
 }
 
 const ruleColumns = `id, name, priority, enabled, continue_matching, description_op, description_value,
-	payee_id, amount_min, amount_max, direction, account_id, set_payee_id`
+	payee_id, amount_min, amount_max, direction, account_id, set_payee_id, set_counterpart_id`
 
 func scanRule(s scanner) (Rule, error) {
 	var (
 		r                        Rule
 		op, desc, dir            sql.NullString
 		payee, account, setPayee sql.NullInt64
+		counterpart              sql.NullInt64
 		minAmount, maxAmount     sql.NullInt64
 	)
 	if err := s.Scan(&r.ID, &r.Name, &r.Priority, &r.Enabled, &r.Continue, &op, &desc,
-		&payee, &minAmount, &maxAmount, &dir, &account, &setPayee); err != nil {
+		&payee, &minAmount, &maxAmount, &dir, &account, &setPayee, &counterpart); err != nil {
 		return Rule{}, err
 	}
 	r.DescriptionOp, r.Description, r.Direction = op.String, desc.String, dir.String
 	r.PayeeID, r.AccountID, r.SetPayeeID = payee.Int64, account.Int64, setPayee.Int64
+	r.SetCounterpartID = counterpart.Int64
 	if minAmount.Valid {
 		v := minAmount.Int64
 		r.AmountMin = &v
@@ -137,15 +141,15 @@ func ruleArgs(r Rule) []any {
 	}
 	return []any{r.Name, r.Priority, r.Enabled, r.Continue, op, desc, nullID(r.PayeeID),
 		nullAmount(r.AmountMin), nullAmount(r.AmountMax), dir, nullID(r.AccountID),
-		nullID(r.SetPayeeID)}
+		nullID(r.SetPayeeID), nullID(r.SetCounterpartID)}
 }
 
 // InsertRule inserts a rule with its tags and returns its id. ID is ignored.
 func InsertRule(ctx context.Context, e Execer, r Rule) (int64, error) {
 	res, err := e.ExecContext(ctx,
 		`INSERT INTO categorization_rules (name, priority, enabled, continue_matching, description_op,
-		 description_value, payee_id, amount_min, amount_max, direction, account_id, set_payee_id)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ruleArgs(r)...)
+		 description_value, payee_id, amount_min, amount_max, direction, account_id, set_payee_id, set_counterpart_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, ruleArgs(r)...)
 	if err != nil {
 		return 0, fmt.Errorf("insert rule: %w", err)
 	}
@@ -162,7 +166,7 @@ func UpdateRule(ctx context.Context, e Execer, r Rule) error {
 	if _, err := e.ExecContext(ctx,
 		`UPDATE categorization_rules SET name = ?, priority = ?, enabled = ?, continue_matching = ?,
 		 description_op = ?, description_value = ?, payee_id = ?, amount_min = ?, amount_max = ?,
-		 direction = ?, account_id = ?, set_payee_id = ?,
+		 direction = ?, account_id = ?, set_payee_id = ?, set_counterpart_id = ?,
 		 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 		 WHERE id = ?`, args...); err != nil {
 		return fmt.Errorf("update rule: %w", err)
@@ -210,15 +214,26 @@ func SetRulePriorities(ctx context.Context, e Execer, ids []int64) error {
 	return nil
 }
 
+// TransferAccountIDs returns the accounts that can be the other side of a transfer: assets and
+// liabilities that are open and not placeholders.
+func TransferAccountIDs(ctx context.Context, q Querier) (map[int64]bool, error) {
+	return idSet(ctx, q, "transfer accounts",
+		`SELECT id FROM accounts WHERE type IN ('asset', 'liability') AND placeholder = 0 AND closed = 0`)
+}
+
 // AllIDs returns every id of a table of the ledger (payees or accounts), for the rules to tell
 // which references still exist.
 func AllIDs(ctx context.Context, q Querier, table string) (map[int64]bool, error) {
 	if table != "payees" && table != "accounts" && table != "tags" {
 		return nil, fmt.Errorf("all ids: unknown table %q", table)
 	}
-	rows, err := q.QueryContext(ctx, `SELECT id FROM `+table)
+	return idSet(ctx, q, "all ids of "+table, `SELECT id FROM `+table)
+}
+
+func idSet(ctx context.Context, q Querier, what, query string) (map[int64]bool, error) {
+	rows, err := q.QueryContext(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("all ids of %s: %w", table, err)
+		return nil, fmt.Errorf("%s: %w", what, err)
 	}
 	defer rows.Close()
 	out := map[int64]bool{}
