@@ -1,6 +1,6 @@
 <script lang="ts">
   import { logFailure } from "$lib/logFailure";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { RuleService } from "$bindings";
   import type { Rule, RulePreview } from "$bindings";
   import { displayName } from "$lib/accounts";
@@ -142,6 +142,16 @@
   const TEXT_CODES = ["rule_description_empty", "rule_description_too_long", "rule_description_op_invalid"];
   const COUNTERPART_CODES = ["rule_counterpart_invalid", "rule_counterpart_same_account"];
 
+  let body = $state<HTMLElement>();
+
+  // The dialog body scrolls, so the message of a refused save may be out of view.
+  async function revealError() {
+    await tick();
+    const field = body?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (field) field.focus();
+    else body?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
+  }
+
   async function save(): Promise<boolean> {
     nameError = textError = amountError = counterpartError = formError = "";
     const input = inputFromForm(current);
@@ -160,6 +170,7 @@
       else if (code === "rule_no_actions" && current.action === "transfer")
         counterpartError = m.rules_counterpart_missing();
       else formError = errorMessage(error);
+      void revealError();
       return false;
     }
   }
@@ -172,7 +183,7 @@
   confirmLabel={rule ? m.rules_save() : m.rules_create()}
   onconfirm={save}
 >
-  <div class="fp-stack">
+  <div class="fp-stack" bind:this={body}>
     <TextField
       label={m.rules_name()}
       bind:value={form.name}
@@ -224,7 +235,7 @@
           <Select
             label={counterpartLabel}
             options={counterpartChoices}
-            bind:value={counterpart}
+            bind:value={() => counterpart, (value) => ((counterpart = value), (counterpartError = ""))}
             error={counterpartError}
           />
         </div>

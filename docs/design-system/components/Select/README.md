@@ -9,3 +9,4 @@ Seletor de uma opção, fechado como botão e aberto como combobox com busca; é
 - O trecho digitado fica em `mark` (texto `accent-ink`, peso 800).
 - Digitar já abre a lista; ↑↓ navegam, Enter confirma, Esc fecha e devolve o foco.
 - Até cinco opções fixas: prefira `.fp-segment` (veja QuickEntry).
+- No seletor nativo, um nome escolhido maior que o campo termina em reticências.

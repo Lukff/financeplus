@@ -53,5 +53,6 @@
   .select {
     cursor: pointer;
     appearance: auto;
+    text-overflow: ellipsis;
   }
 </style>

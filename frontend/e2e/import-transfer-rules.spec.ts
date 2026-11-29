@@ -161,6 +161,30 @@ test("at the smallest window the transfer buttons and the direction field are no
   expect(missing).toBeLessThanOrEqual(0.5);
 });
 
+test("saving without the other account brings its field into view and choosing one clears the error", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 945, height: 600 });
+  await openLedger(page, TWO_ACCOUNTS);
+  await goTo(page, "Regras");
+  await page.getByRole("button", { name: "Nova regra" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Nova regra" });
+  await dialog.getByLabel("Nome").fill("Para a reserva");
+  await dialog.getByLabel("Texto", { exact: true }).fill(PIX);
+  await dialog.getByRole("button", { name: "É transferência" }).click();
+  const field = dialog.getByLabel("Outra conta");
+  await dialog.getByLabel("Nome").scrollIntoViewIfNeeded();
+  await expect(field).not.toBeInViewport();
+
+  await dialog.getByRole("button", { name: "Criar regra" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toBeInViewport();
+  await expect(dialog.getByText(/Escolha a outra conta/)).toBeInViewport();
+
+  await field.selectOption({ label: "Reserva" });
+  await expect(dialog.getByText(/Escolha a outra conta/)).toHaveCount(0);
+});
+
 test("the rules screen sets a transfer instead of tags, and applying to the untagged ignores it", async ({ page }) => {
   await openLedger(page, TWO_ACCOUNTS);
   await review(page, ACCOUNT, "Nubank");
