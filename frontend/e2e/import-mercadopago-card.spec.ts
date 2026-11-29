@@ -89,7 +89,8 @@ test("imports the card invoice: summary, payment paired with the bank side, paye
 
   await confirm(page, "Importar 13 lançamentos").click();
   await expect(page.getByRole("heading", { name: "Extrato de Mercado Pago cartão" })).toBeVisible();
-  await expect(page.getByText("13 lançamentos importados")).toBeVisible();
+  await expect(page.getByText("12 lançamentos importados")).toBeVisible();
+  await expect(page.getByText("1 linha virou transferência com um lançamento que você já tinha.")).toBeVisible();
 
   // The same invoice again: all duplicates.
   await reviewInvoice(page);

@@ -46,7 +46,7 @@ test("the history lists imports newest first and opens one with its lines", asyn
   await expect(batches).toHaveCount(2);
   await expect(batches.nth(0)).toContainText(CARD);
   await expect(batches.nth(0)).toContainText("Nubank cartão");
-  await expect(batches.nth(0)).toContainText("43 criados");
+  await expect(batches.nth(0)).toContainText("42 criados · 1 virou transferência");
   await expect(batches.nth(1)).toContainText(ACCOUNT);
   await expect(batches.nth(1)).toContainText("22 criados");
   await expect(batches.nth(1)).toContainText("OFX");
@@ -54,7 +54,7 @@ test("the history lists imports newest first and opens one with its lines", asyn
   // Opening a batch (a click anywhere on the row) shows its lines and what came out of them.
   await batches.nth(0).click();
   await expect(page.getByRole("heading", { name: CARD })).toBeVisible();
-  await expect(page.getByTestId("batch-counts")).toHaveText("43 criados");
+  await expect(page.getByTestId("batch-counts")).toHaveText("42 criados · 1 virou transferência");
   await expect(lineRows(page)).toHaveCount(43);
   await expect(page.locator('[data-result="created"]')).toHaveCount(42);
   await expect(page.locator('[data-result="linked"]')).toHaveCount(1);

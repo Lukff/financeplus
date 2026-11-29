@@ -121,7 +121,7 @@ func TestMercadoPagoInvoicePaymentPair(t *testing.T) {
 				}
 				return
 			}
-			if r.Created != invoiceLines || r.Linked != 1 || len(r.TransactionIDs) != invoiceLines-1 {
+			if r.Created != invoiceLines-1 || r.Linked != 1 || len(r.TransactionIDs) != invoiceLines-1 {
 				t.Fatalf("commit: %+v", r)
 			}
 			if len(splits) != 2 || splits[0].AccountID != l.checking || *splits[0].Amount != -65000 ||

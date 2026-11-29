@@ -486,7 +486,7 @@ export interface ImportHost {
     },
   ): number;
   /** Moves the Income/Expenses split to `accountId` (transfer) and clears the payee; returns how it was. */
-  link(txId: number, accountId: number, amount: number): LinkRecord;
+  link(batchId: number, txId: number, accountId: number, amount: number): LinkRecord;
   transaction(txId: number): HostTransaction | undefined;
   /** Deletes a transaction while leaving its tags and payee in the ledger. */
   remove(txId: number): void;
@@ -1125,9 +1125,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           if (l.status === "possible_duplicate") row.transactionId = l.matchTransactionId;
         } else if (actions[i] === "link") {
           const target = linkTargets.get(i)!;
-          row.link = host.link(target, req.accountId, l.amount);
+          row.link = host.link(batch.id, target, req.accountId, l.amount);
           result.linked++;
-          result.created++;
           [row.outcome, row.transactionId] = ["created", target];
         } else if (discountChoices.has(i)) {
           // A credit that is the discount of an installment plan, one of those proposed for the line.
@@ -1369,6 +1368,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       periodStart: b.periodStart,
       periodEnd: b.periodEnd,
       created: b.created,
+      linked: store().lines.filter((l) => l.batchId === b.id && l.link).length,
       duplicate: b.duplicate,
       skipped: b.skipped,
       undone: !!b.undoneAt,

@@ -25,7 +25,7 @@ type RegisterFilter struct {
 	// Reconcile keeps transactions whose splits on the account are all in this state: "none",
 	// "cleared" or "reconciled" (a mix of states counts as "cleared"). Empty means no filter.
 	Reconcile string
-	// ImportBatchID keeps transactions created by this import batch.
+	// ImportBatchID keeps transactions this import batch created or linked as a transfer.
 	ImportBatchID *int64
 	// InstallmentPlanID keeps the transactions of this installment plan (installments and discounts).
 	InstallmentPlanID *int64
@@ -247,8 +247,10 @@ func registerWhere(f RegisterFilter) (string, []any) {
 		args = append(args, f.Reconcile)
 	}
 	if f.ImportBatchID != nil {
-		conds = append(conds, "r.id IN (SELECT x.id FROM transactions x WHERE x.import_batch_id = ?)")
-		args = append(args, *f.ImportBatchID)
+		// A linked transaction keeps the batch that created it, so it is found through the line.
+		conds = append(conds, `r.id IN (SELECT x.id FROM transactions x WHERE x.import_batch_id = ?
+			UNION SELECT l.transaction_id FROM import_lines l WHERE l.batch_id = ? AND l.outcome = 'created')`)
+		args = append(args, *f.ImportBatchID, *f.ImportBatchID)
 	}
 	if f.InstallmentPlanID != nil {
 		conds = append(conds, "r.id IN (SELECT x.id FROM transactions x WHERE x.installment_plan_id = ?)")

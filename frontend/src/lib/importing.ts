@@ -8,7 +8,9 @@ import type {
   ImportSource,
   TagNode,
 } from "$bindings";
+import { formatCount } from "./format";
 import { counterpartDirection, isTransfer, mayTakeTransfer } from "./importTransfers";
+import { m } from "./paraglide/messages";
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
 import { addToSelection, findTag, treeConflict } from "./tags";
@@ -589,6 +591,19 @@ export function withProposals(
 }
 
 export type LineOutcome = "created" | "duplicate" | "skipped";
+
+/** What the notice after an import says: the new entries, and apart the lines that became transfers. */
+export function importedNotice(result: { created: number; linked: number }): { title: string; detail?: string } {
+  const { created, linked } = result;
+  const title =
+    created === 1
+      ? m.imp_done_one()
+      : created === 0 && linked > 0
+        ? m.imp_done_none()
+        : m.imp_done({ count: formatCount(created) });
+  if (linked === 0) return { title };
+  return { title, detail: linked === 1 ? m.imp_done_detail_one() : m.imp_done_detail({ linked: formatCount(linked) }) };
+}
 
 /** The hash path of the history tab, or of one batch in it. */
 export function historyPath(batchId = 0): string {

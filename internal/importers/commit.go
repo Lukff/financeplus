@@ -149,7 +149,8 @@ type Decisions map[int]Action
 // CommitResult reports a committed import.
 type CommitResult struct {
 	BatchID int64
-	// Created counts the lines recorded as created, including Linked.
+	// Created counts the lines recorded as a new entry (or a confirmed forecast); Linked the ones
+	// that turned an earlier transaction into a transfer.
 	Created   int
 	Linked    int
 	Duplicate int
@@ -204,7 +205,6 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				res.Skipped++
 			case actions[i] == ActionLink:
 				res.Linked++
-				res.Created++
 			default:
 				res.Created++
 			}
@@ -215,7 +215,7 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 		res.BatchID, err = db.InsertImportBatch(ctx, tx, db.ImportBatch{
 			Source: in.Statement.Info.SourceID, FileName: in.FileName, FileSHA256: in.FileSHA256,
 			AccountID: in.AccountID, PeriodStart: fresh.PeriodStart, PeriodEnd: fresh.PeriodEnd,
-			CreatedCount: res.Created, DuplicateCount: res.Duplicate, SkippedCount: res.Skipped,
+			CreatedCount: res.Created + res.Linked, DuplicateCount: res.Duplicate, SkippedCount: res.Skipped,
 		})
 		if err != nil {
 			return err

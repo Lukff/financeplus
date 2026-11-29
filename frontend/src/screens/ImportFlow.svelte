@@ -30,6 +30,7 @@
     extensionsLabel,
     fileToBase64,
     historyPath,
+    importedNotice,
     initialMainAmounts,
     initialPayeeChoices,
     initialTagChoices,
@@ -93,7 +94,15 @@
   import { registerPath } from "$lib/register";
   import type { RuleForm } from "$lib/rules";
   import { router } from "$lib/router.svelte";
-  import { clampIndex, clickSelection, emptySelection, modsOf, selectAll, type SelectionState } from "$lib/selection";
+  import {
+    clampIndex,
+    clickSelection,
+    emptySelection,
+    modsOf,
+    onRowControl,
+    selectAll,
+    type SelectionState,
+  } from "$lib/selection";
   import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -683,9 +692,7 @@
   }
 
   function onrowclick(event: MouseEvent, position: number) {
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    if (target?.closest("button, input, select, a, label")) return;
-    pick(position, event);
+    if (!onRowControl(event.target)) pick(position, event);
   }
 
   async function focusRow(position: number) {
@@ -771,10 +778,8 @@
         newPlans: newPlansFor(lines, actions, planChoices, forecastChoices, counterparts),
         discounts: discountsFor(lines, actions, discountChoices, counterparts),
       });
-      const n = result.created;
       toasts.push({
-        title: n === 1 ? m.imp_done_one() : m.imp_done({ count: formatCount(n) }),
-        detail: result.linked > 0 ? m.imp_done_detail({ linked: String(result.linked) }) : undefined,
+        ...importedNotice(result),
         tone: "success",
         action: { label: m.imp_done_history(), run: () => router.go(historyPath(result.batchId)) },
       });

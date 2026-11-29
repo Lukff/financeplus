@@ -826,6 +826,7 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
           untagged,
           tagIds: t.splits.flatMap((s) => s.tagIds),
           importBatchId: t.importBatchId ?? 0,
+          linkedBatchId: t.linkedBatchId,
           payee: payees.ref(t.payeeId),
           transactionId: t.id,
           date: t.date,
@@ -859,11 +860,11 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
           (!q.tagId || e.tagIds.some((id) => wanted.includes(id))) &&
           (!q.untagged || e.untagged) &&
           (!q.reconcile || e.reconcileState === q.reconcile) &&
-          (!q.importBatchId || e.importBatchId === q.importBatchId) &&
+          (!q.importBatchId || [e.importBatchId, e.linkedBatchId].includes(q.importBatchId)) &&
           (!q.installmentPlanId || e.installmentPlanId === q.installmentPlanId) &&
           (!q.scheduleId || e.scheduleId === q.scheduleId),
       )
-      .map(({ tagIds: _tagIds, importBatchId: _batch, ...entry }) => entry);
+      .map(({ tagIds: _tagIds, importBatchId: _batch, linkedBatchId: _linked, ...entry }) => entry);
     return all;
   }
 
@@ -1576,7 +1577,7 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
       txs().push(tx);
       return tx.id;
     },
-    link: (txId, accountId, amount) => {
+    link: (batchId, txId, accountId, amount) => {
       const list = store();
       const t =
         txs().find((x) => x.id === txId) ??
@@ -1592,6 +1593,7 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
         previousPayeeId: t.payeeId,
       };
       apply(t, -1);
+      t.linkedBatchId = batchId;
       t.payeeId = 0;
       split!.accountId = accountId;
       split!.tagIds = [];
@@ -1692,6 +1694,7 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
           ? account.id
           : store().find((a) => a.parentId === 0 && a.type === (split.raw < 0 ? "income" : "expense"))!.id;
       apply(t, -1);
+      t.linkedBatchId = undefined;
       split.accountId = back;
       split.tagIds = tagIds.filter((id) => {
         try {

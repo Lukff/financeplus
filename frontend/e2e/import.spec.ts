@@ -101,9 +101,10 @@ test("a card file: the payment already imported can be linked as a transfer inst
 
   await confirm(page, "Importar 43 lançamentos").click();
   await expect(page.getByRole("heading", { name: "Extrato de Nubank cartão" })).toBeVisible();
-  await expect(page.getByText("43 lançamentos importados")).toBeVisible();
-  // The linked payment belongs to the first batch; the card batch shows the 42 it created.
-  await expect(page.getByText("42 lançamentos", { exact: true })).toBeVisible();
+  await expect(page.getByText("42 lançamentos importados")).toBeVisible();
+  await expect(page.getByText("1 linha virou transferência com um lançamento que você já tinha.")).toBeVisible();
+  // The batch view shows the 42 it created and the payment it linked.
+  await expect(page.getByText("43 lançamentos", { exact: true })).toBeVisible();
 
   // The bank register still has 22 lines: the payment became a transfer, nothing was duplicated.
   await goTo(page, "Contas");
@@ -127,6 +128,27 @@ test("without linking, the payment is simply created and the user can leave line
   await expect(page.getByTestId("sum-create")).toHaveText("42");
   await confirm(page, "Importar 42 lançamentos").click();
   await expect(page.getByText("42 lançamentos importados")).toBeVisible();
+});
+
+test("a click on a button's icon or on a tag option does not select the row", async ({ page }) => {
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Banco Exemplo" }] });
+  await review(page, ACCOUNT, "Nubank");
+  const row = rows(page).filter({ hasText: "LOJA EXEMPLO DE RELOGIOS" });
+
+  await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
+  await row.getByRole("button", { name: "Tags", exact: true }).click();
+  await page.getByRole("combobox", { name: "Procurar tag" }).fill("Presentes");
+  await page.getByRole("option", { name: "Criar “Presentes”" }).click();
+  await expect(row).toContainText("Presentes");
+  await expect(row).toHaveAttribute("aria-selected", "false");
+
+  await page.keyboard.press("Escape");
+  await row
+    .getByRole("button", { name: /como transferência entre suas contas/ })
+    .locator("svg")
+    .click();
+  await expect(row.getByLabel("Foi para")).toBeVisible();
+  await expect(row).toHaveAttribute("aria-selected", "false");
 });
 
 test("selecting rows shows their total, and select all / none work on the new lines", async ({ page }) => {

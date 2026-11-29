@@ -75,9 +75,13 @@
   `import_invalid_decision`. Linking moves the Income/Expenses split to the target account and
   removes its tags and the transaction's payee, creates nothing, and records the line `created`
   pointing to the earlier transaction (a linked line is one whose transaction's `import_batch_id`
-  is another batch). In the review, the other side shows with its account, date and description:
-  for a pair while no account is chosen, and for the account chosen in "Veio de" / "Foi para",
-  where not linking creates the transfer anyway.
+  is another batch). It counts apart from the new entries: `ImportCommitResult.created` leaves it
+  out and `linked` has it, in the result as in the history summaries (there the stored
+  `created_count` minus the batch's `import_line_links` rows, so the numbers survive an undo). The
+  register filtered to a batch shows what it created and what it linked (the Review queue's batch
+  filter keeps only what it created). In the review, the other side shows with its account, date and
+  description: for a pair while no account is chosen, and for the account chosen in "Veio de" /
+  "Foi para", where not linking creates the transfer anyway.
 - **Statement currency** *(M9-S7)*: a statement is accepted when its currency (OFX `CURDEF`) is the
   target account's, or when it has none; any other is refused with `import_unsupported_currency`.
   The OFX parser reads amounts with the decimals of `CURDEF` (2 when absent). Line amounts are in

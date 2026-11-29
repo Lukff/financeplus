@@ -63,6 +63,19 @@ func GetImportLineLink(ctx context.Context, q Querier, lineID int64) (l ImportLi
 	return l, true, rows.Err()
 }
 
+// CountImportLineLinks counts the lines of a batch that were linked as a transfer. The records
+// stay after an undo; links older than the records are not counted.
+func CountImportLineLinks(ctx context.Context, q Querier, batchID int64) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM import_line_links k JOIN import_lines l ON l.id = k.line_id
+		 WHERE l.batch_id = ?`, batchID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count links of import batch %d: %w", batchID, err)
+	}
+	return n, nil
+}
+
 // ExistingTagIDs returns the given tags that still exist, in the order given.
 func ExistingTagIDs(ctx context.Context, q Querier, tagIDs []int64) ([]int64, error) {
 	var out []int64

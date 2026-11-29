@@ -23,10 +23,13 @@ type ImportBatchSummary struct {
 	PeriodStart string `json:"periodStart"`
 	PeriodEnd   string `json:"periodEnd"`
 	Created     int    `json:"created"`
-	Duplicate   int    `json:"duplicate"`
-	Skipped     int    `json:"skipped"`
-	Undone      bool   `json:"undone"`
-	UndoneAt    string `json:"undoneAt"`
+	// Linked counts the lines that turned an earlier transaction into a transfer; Created leaves
+	// them out.
+	Linked    int    `json:"linked"`
+	Duplicate int    `json:"duplicate"`
+	Skipped   int    `json:"skipped"`
+	Undone    bool   `json:"undone"`
+	UndoneAt  string `json:"undoneAt"`
 }
 
 type ImportBatchLine struct {
@@ -214,6 +217,10 @@ func (s *ImportService) summary(ctx context.Context, q db.Querier, b db.ImportBa
 	if err != nil {
 		return ImportBatchSummary{}, err
 	}
+	linked, err := db.CountImportLineLinks(ctx, q, b.ID)
+	if err != nil {
+		return ImportBatchSummary{}, err
+	}
 	sourceName := b.Source
 	if imp, err := s.registry.Get(b.Source); err == nil {
 		sourceName = imp.DisplayName()
@@ -221,7 +228,7 @@ func (s *ImportService) summary(ctx context.Context, q db.Querier, b db.ImportBa
 	return ImportBatchSummary{
 		ID: b.ID, CreatedAt: b.CreatedAt, Source: b.Source, SourceName: sourceName, FileName: b.FileName,
 		AccountID: b.AccountID, AccountName: name, PeriodStart: b.PeriodStart, PeriodEnd: b.PeriodEnd,
-		Created: b.CreatedCount, Duplicate: b.DuplicateCount, Skipped: b.SkippedCount,
+		Created: b.CreatedCount - linked, Linked: linked, Duplicate: b.DuplicateCount, Skipped: b.SkippedCount,
 		Undone: b.UndoneAt != "", UndoneAt: b.UndoneAt,
 	}, nil
 }

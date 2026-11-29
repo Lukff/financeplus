@@ -189,7 +189,11 @@ test("choosing the account that has the other side offers to link it instead of 
   // Marking all the new lines keeps it linked.
   await page.getByRole("button", { name: "Marcar todas as novas", exact: true }).click();
   await expect(row).toContainText("Vira transferência");
-  await commit(page, "Banco Exemplo");
+  // The only line is a link: nothing was created, and the batch view still shows it.
+  await page.getByRole("button", { name: "Importar 1 lançamento" }).click();
+  await expect(page.getByText("Nenhum lançamento novo")).toBeVisible();
+  await expect(page.getByTestId("import-filter")).toBeVisible();
+  await expect(registerRow(page, /3\.200,00/)).toHaveCount(1);
 
   await openRegister(page, "Nubank");
   const linked = registerRow(page, /3\.200,00/);

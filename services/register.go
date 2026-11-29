@@ -35,7 +35,8 @@ type RegisterQuery struct {
 	Untagged bool `json:"untagged"`
 	// Reconcile keeps entries in this state: "none", "cleared" or "reconciled"; empty is all.
 	Reconcile string `json:"reconcile"`
-	// ImportBatchID keeps transactions created by this import batch; null/0 means no filter.
+	// ImportBatchID keeps transactions this import batch created or linked as a transfer; null/0
+	// means no filter.
 	ImportBatchID *int64 `json:"importBatchId"`
 	// InstallmentPlanID keeps the transactions of one installment plan; null/0 means no filter.
 	InstallmentPlanID *int64 `json:"installmentPlanId"`

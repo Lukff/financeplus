@@ -91,17 +91,18 @@ func TestImportServiceEndToEnd(t *testing.T) {
 		t.Errorf("link on a plain line: %+v", p)
 	}
 	res, err = svc.Commit(ImportCommitRequest{ImportRequest: creq, Decisions: []ImportLineDecision{{Index: pair.Index, Action: "link"}}})
-	if err != nil || res.Created != 43 || res.Linked != 1 || res.Balance == nil {
+	if err != nil || res.Created != 42 || res.Linked != 1 || res.Balance == nil {
 		t.Fatalf("card commit: %v %+v", err, res)
 	}
 
-	// The card batch holds 42 lines because the linked payment belongs to the earlier batch.
+	// The card batch shows the 42 it created and the payment it linked, which stays in the earlier
+	// batch too.
 	register := NewRegisterService(session)
 	for _, c := range []struct {
 		batch int64
 		acct  int64
 		want  int
-	}{{res.BatchID, card, 42}, {1, checking, 22}} {
+	}{{res.BatchID, card, 43}, {1, checking, 22}} {
 		page, err := register.List(RegisterQuery{AccountID: c.acct, ImportBatchID: &c.batch, Limit: 100})
 		if err != nil || page.Total != c.want {
 			t.Errorf("register of batch %d: %v total %d, want %d", c.batch, err, page.Total, c.want)

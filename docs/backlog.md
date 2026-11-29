@@ -87,7 +87,9 @@ creates a new transfer beside the earlier income or expense, counting the money 
 **As built (29/11/2026):** a line that is a possible duplicate of an entry of the account stays one
 (left out by default) instead of becoming a pair by date; choosing the account still offers the
 link. An installment of a plan, and an entry moved to another account since its import, are never
-linked. The undo keeps a payee the user gave the transfer after linking it.
+linked. The undo keeps a payee the user gave the transfer after linking it. A linked line counts
+apart from the new entries, in the notice after the import and in the history, and the batch's
+register shows it too.
 
 **Out of scope:** joining two transactions already saved as income and expense; pairs between
 currencies.

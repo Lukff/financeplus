@@ -18,6 +18,16 @@ export function modsOf(event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey
   return { shift: event.shiftKey, toggle: event.ctrlKey || event.metaKey };
 }
 
+const ROW_CONTROLS = "button, input, select, textarea, a, label, .fp-popover, [data-no-select]";
+
+/**
+ * Whether a click inside a selectable row landed on something with its own action (a control, its
+ * icon, or an option of its popover), so it must not select the row.
+ */
+export function onRowControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(ROW_CONTROLS) !== null;
+}
+
 /** Inclusive, in either direction, clamped to the list. */
 export function rangeIds(ordered: readonly number[], a: number, b: number): number[] {
   if (ordered.length === 0) return [];

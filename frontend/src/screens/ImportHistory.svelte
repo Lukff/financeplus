@@ -62,7 +62,8 @@
 
   function counts(b: ImportBatchSummary): string {
     return [
-      plural(b.created, m.imp_hist_created_one, m.imp_hist_created),
+      (b.created > 0 || b.linked === 0) && plural(b.created, m.imp_hist_created_one, m.imp_hist_created),
+      b.linked > 0 && plural(b.linked, m.imp_hist_linked_one, m.imp_hist_linked),
       b.duplicate > 0 && plural(b.duplicate, m.imp_hist_duplicate_one, m.imp_hist_duplicate),
       b.skipped > 0 && plural(b.skipped, m.imp_hist_skipped_one, m.imp_hist_skipped),
     ]

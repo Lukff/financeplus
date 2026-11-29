@@ -487,7 +487,7 @@ func TestTransferPair(t *testing.T) {
 			r := l.commit(p, d)
 			splits, _ := db.ListTransactionSplits(l.ctx, l.conn, earlier)
 			if link {
-				if r.Created != 43 || r.Linked != 1 || len(r.TransactionIDs) != 42 {
+				if r.Created != 42 || r.Linked != 1 || len(r.TransactionIDs) != 42 {
 					t.Fatalf("commit: %+v", r)
 				}
 				if len(splits) != 2 || splits[0].AccountID != l.checking || *splits[0].Amount != -74230 ||

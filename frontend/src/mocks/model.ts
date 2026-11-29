@@ -33,6 +33,8 @@ export interface MockTx {
   /** Raw amounts, debits positive; sum to zero. */
   splits: MockSplit[];
   importBatchId?: number;
+  /** The batch that linked it as a transfer, which also shows it. */
+  linkedBatchId?: number;
   /** Plan id and installment number (0 for the plan's discount). */
   planId?: number;
   planNo?: number;

@@ -53,8 +53,11 @@ func TestImportHistoryAndUndo(t *testing.T) {
 	}
 	h := hist[1]
 	if h.FileName != "conta.ofx" || h.SourceName == "" || h.AccountID != checking || !strings.Contains(h.AccountName, "Nubank") ||
-		h.Created != 22 || h.Undone || h.PeriodStart == "" || h.CreatedAt == "" {
+		h.Created != 22 || h.Linked != 0 || h.Undone || h.PeriodStart == "" || h.CreatedAt == "" {
 		t.Errorf("summary: %+v", h)
+	}
+	if c := hist[0]; c.Created != 42 || c.Linked != 1 {
+		t.Errorf("summary of the batch with a link: %+v", c)
 	}
 	detail, err := svc.Batch(rc.BatchID)
 	if err != nil || len(detail.Lines) != 43 {
@@ -105,7 +108,7 @@ func TestImportHistoryAndUndo(t *testing.T) {
 		t.Errorf("twice: %v", err)
 	}
 	hist, _ = svc.History()
-	if !hist[0].Undone || hist[0].UndoneAt == "" || hist[0].Created != 43 {
+	if !hist[0].Undone || hist[0].UndoneAt == "" || hist[0].Created != 42 || hist[0].Linked != 1 {
 		t.Errorf("undone summary: %+v", hist[0])
 	}
 	detail, _ = svc.Batch(rc.BatchID)
@@ -116,6 +119,12 @@ func TestImportHistoryAndUndo(t *testing.T) {
 		if l.Outcome == "created" && l.Linked && l.Amount != 74230 {
 			t.Errorf("linked line: %+v", l)
 		}
+	}
+
+	// An undone batch shows nothing, the payment it had linked included.
+	page, err := NewRegisterService(session).List(RegisterQuery{AccountID: card, ImportBatchID: &rc.BatchID, Limit: 100})
+	if err != nil || page.Total != 0 {
+		t.Errorf("register of the undone batch: %v total %d", err, page.Total)
 	}
 
 	plan, _ = svc.Plan(creq)

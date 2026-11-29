@@ -185,7 +185,7 @@ func TestLinkTheSideOfAChosenAccount(t *testing.T) {
 	}
 
 	r, err := importers.Commit(l.ctx, l.conn, p, link, importers.WithLinks(map[int]int64{0: earlier}))
-	if err != nil || r.Linked != 1 || r.Created != 2 {
+	if err != nil || r.Linked != 1 || r.Created != 1 {
 		t.Fatalf("commit: %v %+v", err, r)
 	}
 	if s := l.splitsOf(earlier); s[l.checking] != -1000 || s[other] != 1000 {

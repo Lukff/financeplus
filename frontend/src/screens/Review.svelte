@@ -30,7 +30,15 @@
   import { reviewState } from "$lib/review.svelte";
   import type { RuleForm } from "$lib/rules";
   import { router } from "$lib/router.svelte";
-  import { clampIndex, clickSelection, emptySelection, modsOf, selectAll, type SelectionState } from "$lib/selection";
+  import {
+    clampIndex,
+    clickSelection,
+    emptySelection,
+    modsOf,
+    onRowControl,
+    selectAll,
+    type SelectionState,
+  } from "$lib/selection";
   import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -293,9 +301,7 @@
   }
 
   function onrowclick(event: MouseEvent, position: number) {
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    if (target?.closest("button, input, a, label, .fp-popover, [data-no-select]")) return;
-    pick(position, event);
+    if (!onRowControl(event.target)) pick(position, event);
   }
 
   async function focusRow(position: number) {
