@@ -62,8 +62,16 @@
   centavos (the statement's own sign for banks and cards) on `DTASOF`, projected in `Plan` and
   measured in `Commit`; information only. Target accounts must be real, open, non-placeholder;
   bank statements expect an asset of subtype `bank`/`savings`, card statements a liability of
-  subtype `credit_card`, otherwise `import_account_kind_mismatch` unless confirmed. Only `BRL`
-  statements (or no currency) are accepted.
+  subtype `credit_card`, otherwise `import_account_kind_mismatch` unless confirmed.
+- **Statement currency** *(M9-S7)*: a statement is accepted when its currency (OFX `CURDEF`) is the
+  target account's, or when it has none; any other is refused with `import_unsupported_currency`.
+  The OFX parser reads amounts with the decimals of `CURDEF` (2 when absent). Line amounts are in
+  the account's currency, so deduplication, forecast matching, the balance check and the undo
+  compare `quantity`. In a foreign-currency account, `Plan` converts each line to the main currency
+  with the newest rate on or before its date (`mainAmount`, `rateDate`), or leaves it empty;
+  `ImportCommitRequest.mainAmounts` provides or overrides it, and `Commit` refuses a created line
+  left without one (`import_missing_main_amount`). A transfer pair needs both accounts in the same
+  currency.
 - **Remembered external account** *(M2-S3, migration `00004`)*: `import_account_refs (source,
   account_id, external_account_id, updated_at)`, one row per source and account, upserted on
   every commit; the suggestion is the newest account with the file's identifier, unless closed
@@ -111,9 +119,12 @@
   a payee (an id or a non-blank name) or tags for the same line are **refused**
   (`import_counterpart_with_payee_or_tags`; `import_counterpart_with_category` before M2-S11),
   never silently dropped; all carry `line` (from 1) and
-  `account_id`. Lines that are not created ignore the choice, like payees and tags. Accounts have
-  no currency column (BRL only), so there is no currency check yet; it belongs with multi-currency.
-  The undo treats the recorded account as the import's own: another real account on that side
+  `account_id`. Lines that are not created ignore the choice, like payees and tags. A chosen
+  account in another currency also takes the amount in its currency
+  (`ImportCommitRequest.counterpartAmounts`, opposite sign to the line,
+  `import_missing_counterpart_amount` when missing); between a foreign-currency account and a
+  main-currency one, that amount is also the transfer's main amount and, when not given, comes from
+  the line's. The undo treats the recorded account as the import's own: another real account on that side
   counts as transferred, an Income/Expenses part as edited. The other bank's statement imported
   later finds the movement as a *possible duplicate* (the transfer is not an import into that
   account), skipped by default; `link` does not apply (no Income/Expenses side to move). The
