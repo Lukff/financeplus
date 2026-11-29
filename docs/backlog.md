@@ -219,10 +219,8 @@ own unchecked boxes too.
 - [ ] **Início card grid:** the new layout in the real window (checked in the mock build only).
 - [ ] **M10-S1:** TED wording in the cleaning table, with synthetic fixtures, once a real statement
   line with a TED sent or received is available (none in the local OFX and CSV samples).
-- [ ] **M10-S1:** the transfer sides of the import review in the real window, with files of two real
-  banks (checked in the mock build only).
-- [ ] **M10-S2:** the filled and offered accounts, the rule dialog and the rule list in the real
-  window (checked in the mock build only).
+- [ ] **M10-S1:** the transfer sides of the import review with files of two real banks. Checked in the
+  real window (Windows) on 29/11/2026 with synthetic files only.
 - [ ] **M10-S2:** E2E for a rule filling a line whose other account is in another currency (the
   mock import does not convert, see *M9*; the prefilled amount is covered by a unit test).
 
