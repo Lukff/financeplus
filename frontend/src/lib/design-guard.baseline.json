@@ -120,14 +120,14 @@
     "raw": 0
   },
   "screens/Home.svelte": {
-    "styleLines": 66,
+    "styleLines": 53,
     "shared": 0,
     "raw": 1
   },
   "screens/home/HomeCard.svelte": {
-    "styleLines": 31,
+    "styleLines": 3,
     "shared": 0,
-    "raw": 2
+    "raw": 0
   },
   "screens/home/HomeCashCard.svelte": {
     "styleLines": 12,
@@ -138,11 +138,6 @@
     "styleLines": 27,
     "shared": 0,
     "raw": 2
-  },
-  "screens/home/HomeNetWorthCard.svelte": {
-    "styleLines": 18,
-    "shared": 0,
-    "raw": 0
   },
   "screens/home/HomeSpendingCard.svelte": {
     "styleLines": 34,

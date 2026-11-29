@@ -167,6 +167,21 @@
 .fp-card { background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); padding: 18px 20px; }
 .fp-card-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
 .fp-card-label { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+/* Grade de cartões: duas colunas quando cada uma tem 320px, senão uma. A linha tem a altura do conteúdo mais alto (até o teto, e o que passa
+   rola no corpo), os cartões dela se igualam e um último cartão sem par ocupa a linha inteira: nunca sobra uma coluna vazia. */
+.fp-cardgrid-area { container-type: inline-size; min-width: 0; --cardgrid-max-height: 420px; }
+.fp-cardgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+@container (min-width: 656px) {
+  .fp-cardgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fp-cardgrid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.fp-cardgrid > .fp-card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; max-height: var(--cardgrid-max-height); box-sizing: border-box; }
+/* Corpo e pé de um cartão: o pé (o link do cartão) fica embaixo; a folga de 2px deixa inteiros o anel de foco e a barra de rolagem. */
+.fp-card-body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; margin: -2px; padding: 2px; }
+.fp-cardgrid > .fp-card > .fp-card-body { flex: 1 1 auto; overflow-y: auto; }
+.fp-card-body > .fp-empty { align-self: center; margin-block: auto; }
+.fp-card-foot { flex: none; margin-top: auto; }
+.fp-card-foot > a { text-decoration: none; }
 .fp-metric { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
 .fp-metric-value { font-size: 32px; line-height: 38px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .fp-metric-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-muted); }

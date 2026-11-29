@@ -46,6 +46,11 @@
   stroke: var(--viz-axis);
 }
 
+/* Air between the baseline and the labels under it (the charts reserve the room in their bottom padding). */
+.fp-chart .lc-axis.placement-bottom .lc-axis-tick-label {
+  transform: translateY(4px);
+}
+
 /* Bars: flat, no outline, also while hovered, pressed or highlighted. */
 .fp-chart .lc-bars-bar,
 .fp-chart .lc-bar,

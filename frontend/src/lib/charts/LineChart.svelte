@@ -30,6 +30,8 @@
     format?: (centavos: number) => string;
     ariaLabel: string;
     height?: number;
+    /** `height` is the least: the chart takes the room left in its card. */
+    fill?: boolean;
     /** The y axis always includes zero (default). False: it follows the data with some padding. */
     zeroBased?: boolean;
   }
@@ -45,6 +47,7 @@
     format = (c) => formatBRL(c),
     ariaLabel,
     height = 260,
+    fill = false,
     zeroBased = true,
   }: Props = $props();
 
@@ -101,7 +104,7 @@
     series: lcSeries,
     yDomain,
     yNice: true,
-    padding: { left: 44, bottom: 24, top: 12, right: 12 },
+    padding: { left: 44, bottom: 28, top: 12, right: 12 },
     legend: false,
     annotations,
     props: {
@@ -158,7 +161,7 @@
   }
 </script>
 
-<ChartFrame {ariaLabel} {height} hint={m.chart_keyboard_hint()} {readout} {onkeydown} onblur={() => show(null)}>
+<ChartFrame {ariaLabel} {height} {fill} hint={m.chart_keyboard_hint()} {readout} {onkeydown} onblur={() => show(null)}>
   {#if area}
     <AreaChart bind:context {...common} onPointClick={pointClick}>
       {#snippet tooltip({ context: tooltipContext })}

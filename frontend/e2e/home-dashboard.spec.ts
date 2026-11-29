@@ -54,6 +54,42 @@ test("a fresh ledger shows every card with its empty state, and no cash card", a
   await expect(page.getByTestId("home-scheduled")).toHaveCount(0);
 });
 
+/** Every row of cards spans the dashboard, and its cards share one height. */
+async function expectFilledRows(page: Page, label: string) {
+  const { area, cards } = await page.getByTestId("home-dashboard").evaluate((el) => {
+    const box = (e: Element) => {
+      const { left, right, top, height } = e.getBoundingClientRect();
+      return { left, right, top, height };
+    };
+    return { area: box(el), cards: [...el.querySelectorAll('[data-testid^="home-card-"]')].map(box) };
+  });
+  for (const top of new Set(cards.map((c) => c.top))) {
+    const row = cards.filter((c) => c.top === top);
+    expect(Math.min(...row.map((c) => c.left)), `${label}: row starts at the left`).toBeCloseTo(area.left, 0);
+    expect(Math.max(...row.map((c) => c.right)), `${label}: row ends at the right`).toBeCloseTo(area.right, 0);
+    expect(new Set(row.map((c) => Math.round(c.height))).size, `${label}: one height per row`).toBe(1);
+  }
+  return cards;
+}
+
+test("no card sits beside an empty column or is stretched past its content", async ({ page }) => {
+  await open(page);
+  await goTo(page, "Início");
+  await expect(card(page, "networth").getByRole("link", { name: "Ver patrimônio" })).toBeVisible();
+  await expect(card(page, "upcoming").getByRole("heading", { name: "Nada a vencer por enquanto" })).toBeVisible();
+  for (const [width, height] of [
+    [960, 600],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // Three cards: a pair and one alone on its row.
+    const cards = await expectFilledRows(page, `empty at ${width}px`);
+    expect(cards).toHaveLength(3);
+    // Nothing here comes near the 420 px cap: a card that tall is padding itself.
+    for (const c of cards) expect(c.height, `empty at ${width}px`).toBeLessThan(380);
+  }
+});
+
 /** Two tags with spending and budgets (one within, one over), a rent that sinks the 3-month projection. */
 async function seed(page: Page) {
   await openLedger(page, {
@@ -90,6 +126,7 @@ test("the dashboard fits the window at the common widths (the app's minimum is 9
       const box = await card(page, name).boundingBox();
       expect(box!.x + box!.width, `${name} at ${width}px (${scheme})`).toBeLessThanOrEqual(width + 0.5);
     }
+    await expectFilledRows(page, `${scheme} at ${width}px`);
   }
 });
 

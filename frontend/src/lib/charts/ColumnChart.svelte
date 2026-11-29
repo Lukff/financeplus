@@ -117,7 +117,7 @@
     {yDomain}
     bandPadding={0.35}
     groupPadding={0.08}
-    padding={{ left: 44, bottom: 24, top: 8, right: 8 }}
+    padding={{ left: 44, bottom: 28, top: 8, right: 8 }}
     legend={false}
     grid={{ x: false }}
     props={{

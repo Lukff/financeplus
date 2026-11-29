@@ -22,6 +22,7 @@
   import { reviewPath } from "$lib/review";
   import { router } from "$lib/router.svelte";
   import Button from "$lib/components/Button.svelte";
+  import CardGrid from "$lib/components/CardGrid.svelte";
   import CardHeader from "$lib/components/CardHeader.svelte";
   import Metric from "$lib/components/Metric.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
@@ -220,9 +221,9 @@
       </div>
     </div>
 
-    <section class="dash" aria-label={m.home_dash_section()} data-testid="home-dashboard">
+    <section aria-label={m.home_dash_section()} data-testid="home-dashboard">
       {#if layout.length > 0}
-        <div class="dash-grid">
+        <CardGrid>
           {#each layout as id (id)}
             {#if id === "spending"}<HomeSpendingCard />
             {:else if id === "networth"}<HomeNetWorthCard />
@@ -230,7 +231,7 @@
             {:else if id === "cashflow"}<HomeCashCard />
             {/if}
           {/each}
-        </div>
+        </CardGrid>
       {/if}
     </section>
 
@@ -255,19 +256,6 @@
   }
   .start p {
     margin: 0;
-  }
-  .dash {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-  .dash-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-    gap: var(--space-4);
-    /* Every card has the same height: a longer content scrolls inside its card. */
-    --home-card-height: 420px;
-    align-items: start;
   }
   .top,
   .lists {

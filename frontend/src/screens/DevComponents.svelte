@@ -12,6 +12,7 @@
   import Badge from "$lib/components/Badge.svelte";
   import ScheduleBadge from "$lib/components/ScheduleBadge.svelte";
   import Card from "$lib/components/Card.svelte";
+  import CardGrid from "$lib/components/CardGrid.svelte";
   import CardHeader from "$lib/components/CardHeader.svelte";
   import Section from "$lib/components/Section.svelte";
   import Button from "$lib/components/Button.svelte";
@@ -142,6 +143,19 @@
             label={m.action_close()}
           />{/snippet}
       </CardHeader>
+    </div>
+    <div data-testid="dev-card-grid">
+      <CardGrid>
+        {#each [m.nav_home(), m.nav_accounts(), m.nav_plan()] as title (title)}
+          <section class="fp-card">
+            <CardHeader {title} />
+            <div class="fp-card-body"><p class="fp-muted">{m.placeholder_text()}</p></div>
+            <div class="fp-card-foot">
+              <a class="fp-btn fp-btn--soft" href="#/dev/componentes">{m.nav_reports()}</a>
+            </div>
+          </section>
+        {/each}
+      </CardGrid>
     </div>
     <div class="fp-row" data-testid="dev-metrics">
       <Metric label={m.nav_home()} value={1234567} size="display" />

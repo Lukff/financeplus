@@ -41,39 +41,19 @@
 {#if loader.error}
   <HomeCard title={m.home_dash_card_networth()} testid="home-card-networth" error={loader.error} />
 {:else}
-  <div class="wrap" data-testid="home-card-networth">
-    <ChartCard
-      title={m.home_dash_card_networth()}
-      period={m.home_dash_networth_period()}
-      table={columnsTable(tableCategories, series)}
-      loading={loader.loading}
-      {empty}
-      emptyTitle={m.reports_networth_empty_title()}
-      emptyText={m.reports_networth_empty_text()}
-    >
-      <LineChart {categories} {series} area height={170} ariaLabel={m.home_dash_card_networth()} />
-      <a class="fp-btn fp-btn--soft link" href={`#${netWorthLink(today)}`}>{m.home_dash_networth_link()}</a>
-    </ChartCard>
-  </div>
+  <ChartCard
+    title={m.home_dash_card_networth()}
+    testid="home-card-networth"
+    period={m.home_dash_networth_period()}
+    table={columnsTable(tableCategories, series)}
+    loading={loader.loading}
+    {empty}
+    emptyTitle={m.reports_networth_empty_title()}
+    emptyText={m.reports_networth_empty_text()}
+  >
+    <LineChart {categories} {series} area fill height={170} ariaLabel={m.home_dash_card_networth()} />
+    {#snippet footer()}
+      <a class="fp-btn fp-btn--soft" href={`#${netWorthLink(today)}`}>{m.home_dash_networth_link()}</a>
+    {/snippet}
+  </ChartCard>
 {/if}
-
-<style>
-  /* Same height as the other dashboard cards (HomeCard), with the link at the bottom. */
-  .wrap {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    height: var(--home-card-height, 420px);
-  }
-  .wrap > :global(section) {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
-  .link {
-    margin-top: auto;
-    align-self: flex-start;
-    display: inline-flex;
-    text-decoration: none;
-  }
-</style>

@@ -24,6 +24,9 @@
     emptyText?: string;
     /** Picking a row of the table (when it is shown) reports its key like the chart does. */
     onselect?: (key: string) => void;
+    testid?: string;
+    /** The card's own link, kept at the bottom; shown with the data only. */
+    footer?: Snippet;
     children: Snippet;
   }
 
@@ -37,6 +40,8 @@
     emptyTitle,
     emptyText,
     onselect,
+    testid,
+    footer,
     children,
   }: Props = $props();
 
@@ -46,7 +51,7 @@
   const canToggle = $derived(!loading && !empty);
 </script>
 
-<section class="fp-card card" aria-labelledby={titleId} aria-busy={loading}>
+<section class="fp-card card" aria-labelledby={titleId} aria-busy={loading} data-testid={testid}>
   <CardHeader level={3} {title} {titleId} subtitle={period}>
     {#snippet aside()}
       {#if canToggle}
@@ -70,31 +75,36 @@
     {/snippet}
   </CardHeader>
 
-  {#if loading}
-    <div class="loading" role="status">
-      <span class="fp-sr">{m.chart_loading()}</span>
-      <div class="skeleton" aria-hidden="true"></div>
-    </div>
-  {:else if empty}
-    <EmptyState
-      icon={ChartColumn}
-      tone="neutral"
-      title={emptyTitle ?? m.chart_empty_title()}
-      text={emptyText ?? m.chart_empty_text()}
-    />
-  {:else}
-    {#if showTable}
-      <ChartTable {table} label={title} {onselect} />
+  <div class="fp-card-body">
+    {#if loading}
+      <div class="loading" role="status">
+        <span class="fp-sr">{m.chart_loading()}</span>
+        <div class="skeleton" aria-hidden="true"></div>
+      </div>
+    {:else if empty}
+      <EmptyState
+        icon={ChartColumn}
+        tone="neutral"
+        title={emptyTitle ?? m.chart_empty_title()}
+        text={emptyText ?? m.chart_empty_text()}
+      />
     {:else}
-      {@render children()}
-      {#if legend.length}
-        <ul class="legend" aria-label={m.chart_legend()}>
-          {#each legend as item (item.key)}
-            <li><span class="swatch" style:background={item.color} aria-hidden="true"></span>{item.label}</li>
-          {/each}
-        </ul>
+      {#if showTable}
+        <ChartTable {table} label={title} {onselect} />
+      {:else}
+        {@render children()}
+        {#if legend.length}
+          <ul class="legend" aria-label={m.chart_legend()}>
+            {#each legend as item (item.key)}
+              <li><span class="swatch" style:background={item.color} aria-hidden="true"></span>{item.label}</li>
+            {/each}
+          </ul>
+        {/if}
       {/if}
     {/if}
+  </div>
+  {#if footer && !loading && !empty}
+    <div class="fp-card-foot">{@render footer()}</div>
   {/if}
 </section>
 

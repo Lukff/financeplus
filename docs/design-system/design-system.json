@@ -29,10 +29,10 @@
     "Marca"
   ],
   "lastChange": {
-    "at": "2026-11-28T23:45:00Z",
+    "at": "2026-11-29T00:40:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "M9 e correções: valores em outra moeda (valores.md, \"Outras moedas\"), só o corpo do diálogo rola (Dialog), e a TitleBar arrasta pelas áreas com app-region."
+    "note": "Início: novo componente CardGrid, a grade dos cartões de resumo (altura pelo conteúdo até 420px, sem cartão sozinho ao lado de uma coluna vazia, estado vazio centralizado e gráfico preenchendo o cartão)."
   },
   "layout": "files",
   "libraries": [],

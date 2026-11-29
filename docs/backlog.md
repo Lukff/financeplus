@@ -43,6 +43,7 @@ own unchecked boxes too.
 - [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time; protecting a ledger is not offered.
 - [ ] **M9:** E2E for importing a statement in another currency (S7), forecasts in such an account and
   reports; the mock import and reports do not convert yet.
+- [ ] **Início card grid:** the new layout in the real window (checked in the mock build only).
 
 ---
 

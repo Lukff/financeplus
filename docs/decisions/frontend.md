@@ -119,6 +119,12 @@
   is an `fp-screen` column with one gap; stacks, action rows and plain lists use `fp-stack`, `fp-actions` and
   `fp-plain` from the Pomar bundle instead of local CSS. "Nothing here" inside a section is a compact
   EmptyState.
+- **Card grid** *(Decided 28/11/2026; replaces the one fixed 420 px height of the Início cards)*: cards laid
+  side by side go in `CardGrid` (`.fp-cardgrid` in the Pomar bundle), which owns their width and height; a card
+  sets neither. Two columns from 656 px of room, else one; an unpaired last card takes the whole row. A row is
+  as tall as its tallest content, up to 420 px, with the scroll in `.fp-card-body` and the link in
+  `.fp-card-foot`; a `LineChart` with `fill` grows into the room left. `CardGrid.browser.test.ts` guards the
+  rule and `e2e/home-dashboard.spec.ts` that the Início cards follow it.
 - **Buttons and links** *(Decided 14/11/2026, UX4-S7)*: buttons are `md` except inside a card head, a row, a
   filter bar or a popover (`sm`) and the main action of a creation dialog (`lg`). A link inside text is a
   `TextLink` (`action` or `name`), never the browser's default link; going back is a `BackLink`. Rare actions of
