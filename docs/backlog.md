@@ -152,10 +152,11 @@ own title bar became M8, and other currencies became M9): nothing left in the or
   the default Wails one, in the Pomar identity, with the sizes each platform needs.
 - A dark theme pass over every screen (left out of the UX4 census, see `docs/ux4-findings.md`): capture each
   screen in the dark theme and turn what breaks a Pomar rule into stories.
-- Study GnuCash's statement import (asked by the user on 13/11/2026): which formats it reads (OFX/QFX,
-  QIF, CSV with column mapping, MT940/MT942, aqbanking sources), how it matches imported lines to
-  existing transactions and accounts (Bayesian matching, duplicate detection), and list the features
-  worth bringing here for wider compatibility, as candidate stories for the importers.
+- Study GnuCash's statement import (asked by the user on 13/11/2026; completed 28/11/2026, see
+  [`docs/gnucash-imports.md`](gnucash-imports.md)): candidate stories are a generic CSV importer with
+  column mapping and saved profiles, OFX `NAME`+`MEMO` and multi-statement support, a match action on
+  `possible_duplicate` + opposite-amount transfer-pair suggestions, counterpart-account rules/suggestions,
+  and an optional one-time GnuCash book migration (if a real book is migrated).
 - AI features, off by default (drafted and set aside on 26/11/2026): an assistant that answers
   questions about the open ledger in plain Portuguese, and later an agent that suggests tags for the
   lines the current suggester leaves empty or low. Settled so far: the user enables it per ledger and
