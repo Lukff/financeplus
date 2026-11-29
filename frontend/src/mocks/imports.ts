@@ -1,6 +1,13 @@
 // The file arrives as base64 (matching Go []byte) and is re-parsed on every call.
 
 import { discountMerchant, parseInstallmentMarker, sameMerchant } from "../lib/installments";
+import {
+  chosenLinks,
+  daysBetween,
+  POSSIBLE_DUPLICATE_DAYS,
+  transferMatcher,
+  type TransferSide,
+} from "./importTransfers";
 import { cleanDescription, matchKey, resolveAlias } from "./payeeCleaning";
 import type { createPayeeBackend } from "./payees";
 import type { createRuleBackend, RuleResult } from "./rules";
@@ -16,7 +23,6 @@ function fail(code: string, params?: Record<string, unknown>): never {
 
 const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
 
-const POSSIBLE_DUPLICATE_DAYS = 3;
 const OFX = { source: "ofx", sourceName: "OFX" };
 const MERCADO_PAGO = { source: "mercadopago", sourceName: "Mercado Pago" };
 const MERCADO_PAGO_CARD = { source: "mercadopago-card", sourceName: "Mercado Pago" };
@@ -313,6 +319,7 @@ interface PlannedLine {
   allowedActions: Action[];
   matchTransactionId: number;
   matchAccountId: number;
+  transferSides: TransferSide[];
   fingerprint: string;
   payee: PayeeProposal;
   rules: RuleProposal;
@@ -427,6 +434,7 @@ export interface LinkRecord {
   splitId: number;
   previousAccountId: number;
   previousTagIds: number[];
+  previousPayeeId: number;
 }
 
 export interface HostTransaction {
@@ -457,7 +465,8 @@ export interface ImportHost {
   balanceOn(accountId: number, date: string): number;
   /** Account id, date, and raw net amount for entries touching the account. */
   entriesOf(accountId: number): { id: number; date: string; amount: number }[];
-  linkable(txId: number, accountId: number, amount: number): boolean;
+  /** The real account on the other side when the transaction can become a transfer to `accountId`, else 0. */
+  transferSide(txId: number, accountId: number, amount: number): number;
   /** Posts against Income/Expenses, or `counterpartId` (transfer: no payee/tags); returns id. */
   post(
     batchId: number,
@@ -471,13 +480,13 @@ export interface ImportHost {
       counterpartId?: number;
     },
   ): number;
-  /** Moves the Income/Expenses split to `accountId` (transfer); returns original split state. */
+  /** Moves the Income/Expenses split to `accountId` (transfer) and clears the payee; returns how it was. */
   link(txId: number, accountId: number, amount: number): LinkRecord;
   transaction(txId: number): HostTransaction | undefined;
   /** Deletes a transaction while leaving its tags and payee in the ledger. */
   remove(txId: number): void;
-  /** Restores a linked split to its previous account and tags. */
-  unlink(txId: number, splitId: number, accountId: number, tagIds: number[]): void;
+  /** Restores a linked split to its previous account and tags, and the payee while there is none. */
+  unlink(txId: number, link: LinkRecord): void;
   rootId(type: "income" | "expense"): number;
   accountName(id: number): string;
   checkTags(tagIds: number[]): void;
@@ -511,10 +520,6 @@ const hash = async (bytes: Uint8Array): Promise<string> => {
 
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 
-function daysBetween(a: string, b: string): number {
-  return Math.abs(Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000));
-}
-
 interface PayeeDecision {
   index: number;
   payeeId: number;
@@ -534,9 +539,13 @@ interface ReqBase {
 export function createImportBackend(ledgerId: () => string | null, host: ImportHost) {
   const stores = new Map<string, LedgerImports>();
   let batchSeq = 1;
-  // Merging payees makes the lines that assigned the old one say the surviving one.
+  // Merging payees makes the lines that assigned or removed the old one say the surviving one.
   host.payees.onMerge((from, into) => {
-    for (const s of stores.values()) for (const l of s.lines) if (l.assignedPayeeId === from) l.assignedPayeeId = into;
+    for (const s of stores.values())
+      for (const l of s.lines) {
+        if (l.assignedPayeeId === from) l.assignedPayeeId = into;
+        if (l.link?.previousPayeeId === from) l.link.previousPayeeId = into;
+      }
   });
 
   function store(): LedgerImports {
@@ -597,6 +606,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         allowedActions: [],
         matchTransactionId: 0,
         matchAccountId: 0,
+        transferSides: [],
         fingerprint: `${accountId}|${key}|${occ}`,
         payee: {
           source: "",
@@ -633,53 +643,15 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       }
     }
 
-    // Transfer pairs: same FITID, opposite amount, imported into another account.
-    const claimed = new Set<number>();
-    for (const l of out) {
-      if (l.status !== "new" || !l.externalId || l.amount === 0) continue;
-      const others = stored.filter(
-        (c) =>
-          c.accountId !== accountId &&
-          c.outcome === "created" &&
-          active.has(c.batchId) &&
-          c.transactionId !== 0 &&
-          c.externalId === l.externalId &&
-          c.amount === -l.amount,
-      );
-      for (const c of others.sort((x, y) => x.transactionId - y.transactionId)) {
-        if (claimed.has(c.transactionId) || !host.linkable(c.transactionId, accountId, l.amount)) continue;
-        claimed.add(c.transactionId);
-        [l.status, l.matchTransactionId, l.matchAccountId] = ["transfer_pair", c.transactionId, c.accountId];
-        break;
-      }
-    }
+    // Transfer pairs with a common FITID come first, whatever the dates and descriptions.
+    const elsewhere = stored.filter(
+      (c) => c.accountId !== accountId && c.outcome === "created" && active.has(c.batchId) && c.transactionId !== 0,
+    );
+    const transfers = transferMatcher(out, elsewhere, accountId, host);
+    transfers.pairBySharedId();
 
-    // The card invoice's payment has no FITID in common with the bank side: an own-money ("internal")
-    // line pairs with the opposite-amount internal line imported elsewhere within three days.
-    for (const l of out) {
-      if (l.status !== "new" || l.externalId || l.amount === 0 || cleanDescription(l.description).kind !== "internal")
-        continue;
-      const others = stored
-        .filter(
-          (c) =>
-            c.accountId !== accountId &&
-            c.outcome === "created" &&
-            active.has(c.batchId) &&
-            c.transactionId !== 0 &&
-            c.amount === -l.amount &&
-            cleanDescription(c.description).kind === "internal" &&
-            daysBetween(c.date, l.date) <= POSSIBLE_DUPLICATE_DAYS,
-        )
-        .sort((x, y) => daysBetween(x.date, l.date) - daysBetween(y.date, l.date) || x.transactionId - y.transactionId);
-      for (const c of others) {
-        if (claimed.has(c.transactionId) || !host.linkable(c.transactionId, accountId, l.amount)) continue;
-        claimed.add(c.transactionId);
-        [l.status, l.matchTransactionId, l.matchAccountId] = ["transfer_pair", c.transactionId, c.accountId];
-        break;
-      }
-    }
-
-    // Possible duplicates of manual entries: same amount, date within three days.
+    // Possible duplicates of manual entries: same amount, date within three days. They come before
+    // the pairs by date, whose default would create a second record of such an entry.
     const importedHere = new Set(created.map((c) => c.transactionId));
     const manual = host.entriesOf(accountId).filter((e) => !importedHere.has(e.id));
     for (const l of out) {
@@ -687,21 +659,24 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       let best = 0;
       let bestDiff = POSSIBLE_DUPLICATE_DAYS + 1;
       for (const e of manual) {
-        if (e.amount !== l.amount || claimed.has(e.id)) continue;
+        if (e.amount !== l.amount || transfers.claimed.has(e.id)) continue;
         const diff = daysBetween(l.date, e.date);
         if (diff <= POSSIBLE_DUPLICATE_DAYS && (diff < bestDiff || (diff === bestDiff && e.id < best)))
           [best, bestDiff] = [e.id, diff];
       }
       if (best) {
-        claimed.add(best);
+        transfers.claimed.add(best);
         [l.status, l.matchTransactionId] = ["possible_duplicate", best];
       }
     }
 
+    transfers.pairByDateAndOffer();
+
     const book = host.payees.book();
     const cat = categorizer();
     for (const l of out) {
-      l.allowedActions = l.status === "duplicate" ? ["skip"] : [...allowed[l.status]];
+      l.allowedActions = [...allowed[l.status]];
+      if (l.transferSides.length > 0 && !l.allowedActions.includes("link")) l.allowedActions.push("link");
       l.defaultAction = l.status === "duplicate" ? "" : allowed[l.status][0];
       l.payee = propose(book, l.description);
       l.cleanedName = cleanDescription(l.description).name;
@@ -983,6 +958,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         forecasts?: { index: number; transactionId: number }[] | null;
         newPlans?: number[] | null;
         discounts?: { index: number; planId: number }[] | null;
+        links?: { index: number; transactionId: number }[] | null;
       },
     ) => {
       const st = parseStatement(req.data);
@@ -1068,6 +1044,14 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         if (a!.closed) fail("import_counterpart_closed", { line, account_id: cp });
       });
 
+      const linkChoices = new Map<number, number>();
+      for (const c of req.links ?? []) {
+        if (c.index < 0 || c.index >= planned.length)
+          fail("import_invalid_decision", { line: c.index + 1, status: "", action: "link" });
+        linkChoices.set(c.index, c.transactionId);
+      }
+      const linkTargets = chosenLinks(planned, actions, linkChoices, fail);
+
       const s = store();
       const { start, end } = period(st);
       const batch: StoredBatch = {
@@ -1117,10 +1101,11 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
           result.skipped++;
           if (l.status === "possible_duplicate") row.transactionId = l.matchTransactionId;
         } else if (actions[i] === "link") {
-          row.link = host.link(l.matchTransactionId, req.accountId, l.amount);
+          const target = linkTargets.get(i)!;
+          row.link = host.link(target, req.accountId, l.amount);
           result.linked++;
           result.created++;
-          [row.outcome, row.transactionId] = ["created", l.matchTransactionId];
+          [row.outcome, row.transactionId] = ["created", target];
         } else if (discountChoices.has(i)) {
           // A credit that is the discount of an installment plan, one of those proposed for the line.
           const pid = discountChoices.get(i)!;
@@ -1327,7 +1312,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       let plansRemoved = 0;
       for (const pid of p.batch.createdPlans ?? []) if (host.dropPlan(pid)) plansRemoved++;
       const s = store();
-      for (const r of p.revert) host.unlink(r.txId, r.splitId, r.accountId, r.tagIds);
+      for (const r of p.revert) host.unlink(r.txId, r.link);
       // The batch's lines drop their links; others pointing to a deleted transaction too (ON DELETE SET NULL).
       for (const l of s.lines) {
         if (l.batchId === req.batchId || (l.transactionId && !host.transaction(l.transactionId))) l.transactionId = 0;
@@ -1399,7 +1384,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       retagged: 0,
       transferred: 0,
       linkChanged: 0,
-      revert: [] as { txId: number; splitId: number; accountId: number; tagIds: number[] }[],
+      revert: [] as { txId: number; link: LinkRecord }[],
     };
     for (const l of lines) {
       if (l.outcome !== "created" || !l.transactionId) continue;
@@ -1449,9 +1434,12 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       const back = l.link?.previousAccountId || host.rootId(l.amount < 0 ? "income" : "expense");
       p.revert.push({
         txId: l.transactionId,
-        splitId: moved.id,
-        accountId: back,
-        tagIds: l.link?.previousTagIds ?? [],
+        link: {
+          splitId: moved.id,
+          previousAccountId: back,
+          previousTagIds: l.link?.previousTagIds ?? [],
+          previousPayeeId: l.link?.previousPayeeId ?? 0,
+        },
       });
     }
     return p;

@@ -6,7 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M9 and UX1 to UX5 are archived in [`backlog/`](backlog/) (one file each); M10 is detailed
 > below.
-> Last updated: 28/11/2026
+> Last updated: 29/11/2026
 
 ---
 
@@ -36,9 +36,10 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 **Goal:** money moved between the user's own accounts is recognized on import whatever the bank, a
 manual entry matched once stays matched, and more statement files can be imported.
 
-**Status:** drafted 28/11/2026 from the [GnuCash import study](gnucash-imports.md); nothing built.
-Stories are in priority order. The criteria of S4 and S5 rest on assumptions about files nobody has
-provided yet: each is revised against a real sample (kept in `local/samples/`) before it is built.
+**Status:** drafted 28/11/2026 from the [GnuCash import study](gnucash-imports.md); S1 built on
+29/11/2026 (TED wording pending), the others not started. Stories are in priority order. The
+criteria of S4 and S5 rest on assumptions about files nobody has provided yet: each is revised
+against a real sample (kept in `local/samples/`) before it is built.
 UI changes are approved with screenshots before they are built.
 
 **Decided with the user (28/11/2026):**
@@ -63,24 +64,30 @@ import the second bank, **so that** it counts as one transfer and not as an expe
 creates a new transfer beside the earlier income or expense, counting the money twice.
 
 **Acceptance criteria**
-- [ ] A line is `transfer_pair` when another account has an imported line with the exact opposite
+- [x] A line is `transfer_pair` when another account has an imported line with the exact opposite
       amount, dated within 3 days, whose transaction is still a plain posted income or expense in
       the same currency, and both descriptions read as a movement: the outgoing one as `pix_out`,
       TED sent or `internal`, the incoming one as `pix_in`, TED received or `internal`. Pix refunds,
       purchases and boletos never qualify.
 - [ ] TED wording is added to the cleaning table only for banks whose real text is known, with
-      synthetic fixtures.
-- [ ] The same-`FITID` pair is still tried first; the closest date wins, then the oldest line; one
+      synthetic fixtures. No real TED text is known yet, so no TED line reads as a movement (see
+      *Open checks*).
+- [x] The same-`FITID` pair is still tried first; the closest date wins, then the oldest line; one
       transaction is claimed by one line.
-- [ ] The default stays **create**. The review line shows the other side (account, date,
+- [x] The default stays **create**. The review line shows the other side (account, date,
       description) next to "Vincular".
-- [ ] Choosing in "Veio de" / "Foi para" an account that has an eligible other side (same amount,
+- [x] Choosing in "Veio de" / "Foi para" an account that has an eligible other side (same amount,
       date, currency and transaction conditions, any description) offers to link to it instead of
       creating a second movement; the user can still create it.
-- [ ] A linked transfer has no tags and no payee; undoing the import restores both on the earlier
+- [x] A linked transfer has no tags and no payee; undoing the import restores both on the earlier
       transaction.
-- [ ] The mock import follows the same rules; tests cover both import orders, same-direction lines,
+- [x] The mock import follows the same rules; tests cover both import orders, same-direction lines,
       two candidates, a different currency, the undo, and an E2E with two banks.
+
+**As built (29/11/2026):** a line that is a possible duplicate of an entry of the account stays one
+(left out by default) instead of becoming a pair by date; choosing the account still offers the
+link. An installment of a plan, and an entry moved to another account since its import, are never
+linked. The undo keeps a payee the user gave the transfer after linking it.
 
 **Out of scope:** joining two transactions already saved as income and expense; pairs between
 currencies.
@@ -201,6 +208,10 @@ own unchecked boxes too.
 - [ ] **M9:** E2E for importing a statement in another currency (S7), forecasts in such an account and
   reports; the mock import and reports do not convert yet.
 - [ ] **Início card grid:** the new layout in the real window (checked in the mock build only).
+- [ ] **M10-S1:** TED wording in the cleaning table, with synthetic fixtures, once a real statement
+  line with a TED sent or received is available (none in the local OFX and CSV samples).
+- [ ] **M10-S1:** the transfer sides of the import review in the real window, with files of two real
+  banks (checked in the mock build only).
 
 ---
 

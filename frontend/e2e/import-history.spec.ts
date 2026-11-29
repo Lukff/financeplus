@@ -179,12 +179,10 @@ test("a payment linked as a transfer goes back to how it was, and the earlier im
   await page.getByRole("button", { name: "Desfazer importação" }).click();
   dialog = undoDialog(page);
   await expect(dialog.getByTestId("undo-delete")).toHaveText("42 lançamentos criados por ela serão excluídos.");
-  await expect(dialog.getByTestId("undo-unlink")).toHaveText(
-    "1 pagamento ligado como transferência volta a ser como era antes.",
-  );
+  await expect(dialog.getByTestId("undo-unlink")).toHaveText("1 transferência vinculada volta a ser como era antes.");
   await dialog.getByRole("button", { name: "Desfazer importação" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("1 pagamento voltou a ser como era.")).toBeVisible();
+  await expect(page.getByText("1 transferência voltou a ser como era.")).toBeVisible();
   await expect(page.getByTestId("batch-undone")).toBeVisible();
 
   // The payment is back in the account as a plain expense; the card is empty.

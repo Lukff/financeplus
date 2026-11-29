@@ -105,6 +105,8 @@ type linkRevert struct {
 	amount  int64 // the split's amount, unchanged by link and revert
 	account int64 // where it goes back to
 	tags    []int64
+	txID    int64
+	payee   int64 // restored only while the transaction has none
 }
 
 // PreviewUndo says what undoing the batch would do, without writing anything. It fails with
@@ -130,7 +132,7 @@ func CheckUndo(ctx context.Context, q db.Querier, batchID int64, confirm bool) e
 
 // UndoImport undoes a whole import batch in one database transaction: it deletes the
 // transactions the batch created, returns the transactions it linked as transfers to their
-// previous form (account and tags of the moved split), drops those lines' links, marks the batch
+// previous form (account and tags of the moved split, and the payee), drops those lines' links, marks the batch
 // undone (its lines and outcomes stay, and deduplication ignores them from now on) and bumps
 // meta.change_counter once. Payees and tags are never removed. The integrity check runs before
 // committing; any failure, or a new integrity issue, leaves the ledger untouched.
@@ -169,20 +171,7 @@ func UndoImport(ctx context.Context, conn TxBeginner, batchID int64, confirm boo
 			return err
 		}
 		for _, r := range p.revert {
-			if err := db.UpdateSplitAccountAmount(ctx, tx, r.splitID, r.account, r.amount, r.amount, true); err != nil {
-				return err
-			}
-			tags, err := db.ExistingTagIDs(ctx, tx, r.tags)
-			if err != nil {
-				return err
-			}
-			// A tag moved into another tag's tree since the link could make two of one tree: the
-			// first (lowest id) stays.
-			meta, err := loadTagMeta(ctx, tx)
-			if err != nil {
-				return err
-			}
-			if err := db.ReplaceSplitTags(ctx, tx, r.splitID, firstPerTree(tags, meta)); err != nil {
+			if err := revertLink(ctx, tx, r); err != nil {
 				return err
 			}
 		}
@@ -408,9 +397,45 @@ func (p *undoPlan) inspectLink(ctx context.Context, q db.Querier, l db.ImportLin
 	}
 	p.revert = append(p.revert, linkRevert{
 		lineID: l.ID, splitID: moved.ID, amount: *moved.Amount, account: back, tags: link.PreviousTagIDs,
+		txID: l.TransactionID, payee: link.PreviousPayeeID,
 	})
 	p.Unlink++
 	return nil
+}
+
+// revertLink returns a linked transaction's moved split to its previous account and tags, and the
+// transaction to its previous payee.
+func revertLink(ctx context.Context, tx *sql.Tx, r linkRevert) error {
+	if err := db.UpdateSplitAccountAmount(ctx, tx, r.splitID, r.account, r.amount, r.amount, true); err != nil {
+		return err
+	}
+	tags, err := db.ExistingTagIDs(ctx, tx, r.tags)
+	if err != nil {
+		return err
+	}
+	// A tag moved into another tag's tree since the link could make two of one tree: the first
+	// (lowest id) stays.
+	meta, err := loadTagMeta(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if err := db.ReplaceSplitTags(ctx, tx, r.splitID, firstPerTree(tags, meta)); err != nil {
+		return err
+	}
+	return restorePayee(ctx, tx, r.txID, r.payee)
+}
+
+// restorePayee gives a transaction back the payee a link removed, keeping any the user gave it
+// since.
+func restorePayee(ctx context.Context, tx db.Tx, transactionID, payeeID int64) error {
+	if payeeID == 0 {
+		return nil
+	}
+	t, err := db.GetTransaction(ctx, tx, transactionID)
+	if err != nil || t.PayeeID != nil {
+		return err
+	}
+	return db.SetTransactionPayee(ctx, tx, transactionID, &payeeID)
 }
 
 func derefID(id *int64) int64 {

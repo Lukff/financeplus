@@ -1531,22 +1531,26 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
           date: t.date,
           amount: t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0),
         })),
-    linkable: (txId, accountId, amount) => {
+    transferSide: (txId, accountId, amount) => {
       const t = txs().find((x) => x.id === txId);
-      if (!t || t.splits.length !== 2) return false;
+      if (!t || t.planId || t.splits.length !== 2) return 0;
       const list = store();
-      return t.splits.some((s, i) => {
+      const target = byId(list, accountId);
+      for (const [i, s] of t.splits.entries()) {
         const other = t.splits[1 - i];
         const own = byId(list, s.accountId);
         const real = byId(list, other.accountId);
-        return (
+        if (
           s.raw === amount &&
           other.raw === -amount &&
           (own.type === "income" || own.type === "expense") &&
           (real.type === "asset" || real.type === "liability") &&
-          real.id !== accountId
-        );
-      });
+          real.id !== accountId &&
+          real.currency === target.currency
+        )
+          return real.id;
+      }
+      return 0;
     },
     post: (batchId, accountId, line) => {
       const list = store();
@@ -1577,8 +1581,14 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
         (s) => s.raw === amount && ["income", "expense"].includes(byId(list, s.accountId).type),
       );
       if (!split) fail("import_transfer_not_eligible", { transaction_id: txId, account_id: accountId });
-      const before = { splitId: split!.id, previousAccountId: split!.accountId, previousTagIds: [...split!.tagIds] };
+      const before = {
+        splitId: split!.id,
+        previousAccountId: split!.accountId,
+        previousTagIds: [...split!.tagIds],
+        previousPayeeId: t.payeeId,
+      };
       apply(t, -1);
+      t.payeeId = 0;
       split!.accountId = accountId;
       split!.tagIds = [];
       split!.reconcile = "none";
@@ -1668,7 +1678,7 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
         forecasts().push(t);
       };
     },
-    unlink: (txId, splitId, accountId, tagIds) => {
+    unlink: (txId, { splitId, previousAccountId: accountId, previousTagIds: tagIds, previousPayeeId }) => {
       const t = txs().find((x) => x.id === txId);
       const split = t?.splits.find((s) => s.id === splitId);
       if (!t || !split) return;
@@ -1687,6 +1697,9 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
         }
       });
       split.reconcile = "none";
+      // A payee deleted since the link is not restored, and one given since stays.
+      if (!t.payeeId && previousPayeeId && payees.book().payees.some((x) => x.id === previousPayeeId))
+        t.payeeId = previousPayeeId;
       apply(t, 1);
     },
     rootId: (type) => store().find((a) => a.parentId === 0 && a.type === type)!.id,

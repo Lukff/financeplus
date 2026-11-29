@@ -38,6 +38,7 @@ type commitOptions struct {
 	counterparts       CounterpartChoices
 	mainAmounts        map[int]int64
 	counterpartAmounts map[int]int64
+	links              map[int]int64
 }
 
 // check refuses a decision for a line the plan does not have, and one forecast taken by two lines.
@@ -49,6 +50,7 @@ func (o commitOptions) check(lines int) error {
 		{"payee", keys(o.payees)}, {"tags", keys(o.tags)}, {"counterpart", keys(o.counterparts)},
 		{"forecast", keys(o.forecasts)}, {"plan", keys(o.newPlans)}, {"discount", keys(o.discounts)},
 		{"main_amount", keys(o.mainAmounts)}, {"counterpart_amount", keys(o.counterpartAmounts)},
+		{"link", keys(o.links)},
 	} {
 		for _, idx := range c.lines {
 			if idx < 0 || idx >= lines {
@@ -117,6 +119,28 @@ func WithMainAmounts(c map[int]int64) CommitOption {
 // cross-currency own-account transfers by PlannedLine.Index.
 func WithCounterpartAmounts(c map[int]int64) CommitOption {
 	return func(o *commitOptions) { o.counterpartAmounts = c }
+}
+
+// WithLinks names, by PlannedLine.Index, the transaction a linked line turns into a transfer: one
+// of its TransferSides. A transfer pair linked without an entry takes its match. Lines that are not
+// linked ignore their entry.
+func WithLinks(c map[int]int64) CommitOption {
+	return func(o *commitOptions) { o.links = c }
+}
+
+// linkTarget is the transaction a linked line turns into a transfer.
+func (o commitOptions) linkTarget(i int, l PlannedLine) (int64, error) {
+	id := o.links[i]
+	if id == 0 {
+		id = l.MatchTransactionID
+		if l.Status != StatusTransferPair {
+			return 0, ErrInvalidDecision.With("line", i+1, "status", string(l.Status), "action", string(ActionLink))
+		}
+	}
+	if _, ok := l.side(id); !ok {
+		return 0, bookkeeping.ErrTransferNotEligible.With("line", i+1, "transaction_id", id)
+	}
+	return id, nil
 }
 
 // Decisions overrides the default action of lines, by PlannedLine.Index.
@@ -214,11 +238,15 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 					row.TransactionID = l.MatchTransactionID // the manual entry it looked like
 				}
 			case actions[i] == ActionLink:
-				link, err := w.LinkTransfer(l.MatchTransactionID, in.AccountID, l.Line.Amount)
+				target, err := o.linkTarget(i, l)
 				if err != nil {
 					return err
 				}
-				row.Outcome, row.TransactionID = db.ImportCreated, l.MatchTransactionID
+				link, err := w.LinkTransfer(target, in.AccountID, l.Line.Amount)
+				if err != nil {
+					return err
+				}
+				row.Outcome, row.TransactionID = db.ImportCreated, target
 				if link.LineID, err = db.InsertImportLine(ctx, tx, row); err != nil {
 					return err
 				}
@@ -369,7 +397,7 @@ func resolve(plan ImportPlan, d Decisions) ([]Action, error) {
 		}
 		l := plan.Lines[idx]
 		ok := false
-		for _, x := range allowed[l.Status] {
+		for _, x := range l.AllowedActions() {
 			ok = ok || x == a
 		}
 		if !ok {

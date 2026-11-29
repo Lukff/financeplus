@@ -86,16 +86,17 @@ test("a card file: the payment already imported can be linked as a transfer inst
   await expect(page.getByTestId("sum-create")).toHaveText("43");
   await expect(page.locator('[data-status="transfer_pair"]')).toHaveCount(1);
   await expect(page.locator('[data-status="new"]')).toHaveCount(42);
-  await expect(page.getByRole("tab", { name: /Pagamentos já importados/ })).toContainText("1");
+  await expect(page.getByRole("tab", { name: /Transferências prováveis/ })).toContainText("1");
 
   const pair = page.locator('[data-status="transfer_pair"]');
-  await expect(pair).toContainText("Pagamento já importado");
-  await expect(pair).toContainText("Nubank");
+  await expect(pair).toContainText("Transferência provável");
+  await expect(pair.getByTestId("transfer-side")).toContainText("Outro lado em Nubank:");
+  await expect(pair.getByTestId("transfer-side")).toContainText("Pagamento de fatura");
   await pair.getByRole("button", { name: "Vincular como transferência" }).click();
   await expect(pair.getByRole("button", { name: "Não vincular" })).toBeVisible();
   await expect(pair).toContainText("Vira transferência");
   await expect(page.getByTestId("sum-create")).toHaveText("42");
-  await expect(page.getByTestId("sum-linked")).toContainText("1 pagamento");
+  await expect(page.getByTestId("sum-linked")).toContainText("1 linha vira transferência");
   await expect(page.getByTestId("sum-in")).toContainText("98,36");
 
   await confirm(page, "Importar 43 lançamentos").click();

@@ -185,10 +185,10 @@ func TestMercadoPagoInvoicePaymentPair(t *testing.T) {
 
 		l = newLedger(t)
 		acc = mercadoPagoStatement(t)
-		acc.Lines[csvPaymentIndex].Description = "Pix enviado Loja Exemplo"
+		acc.Lines[csvPaymentIndex].Description = "Pagamento de boleto efetuado - Loja Exemplo"
 		l.importAll(l.checking, acc)
 		if p := l.plan(l.card, inv); p.Counts.TransferPair != 0 {
-			t.Fatalf("paired with a Pix: %+v", p.Counts)
+			t.Fatalf("paired with a boleto: %+v", p.Counts)
 		}
 	})
 }

@@ -46,23 +46,38 @@
   n+1 of them); lines without `FITID` by fingerprint. "Manual" for possible duplicates means *not
   created by an import into this account* (posted only, net amount on the account, closest date
   then oldest, each transaction claimed by one line), so a payment that another account's import
-  created and the user already turned into a transfer here is caught too. A transfer pair is a
-  line whose `FITID` and opposite amount match a `created` line of another account whose
-  transaction is still a plain two-split posted transaction against Income/Expenses; when no
-  `FITID` pair is found (files with no common `FITID`, such as the Mercado Pago invoice PDF, M2-S13),
-  a line whose description cleans to the `internal` kind (S6; the card statement payment) pairs
-  with a `created` line of another account with the opposite amount, dated within
-  `PossibleDuplicateDays` (3), whose description also cleans to `internal`, under the same
-  two-split condition (closest date, then oldest line); linking
-  moves that split to the target account (tags dropped), and the line is recorded `created`
-  pointing to the earlier transaction (a linked line is one whose transaction's
-  `import_batch_id` is another batch; the undo reverts the link instead of deleting it, see
-  *Import undo*). Skipped
+  created and the user already turned into a transfer here is caught too. A line is classified in
+  this order: exact duplicate, transfer pair by `FITID`, possible duplicate, transfer pair by date,
+  new. Transfer pairs and links are in *Transfer pairs and links* below. Skipped
   possible duplicates keep a link to the entry they looked like. The balance check is raw
   centavos (the statement's own sign for banks and cards) on `DTASOF`, projected in `Plan` and
   measured in `Commit`; information only. Target accounts must be real, open, non-placeholder;
   bank statements expect an asset of subtype `bank`/`savings`, card statements a liability of
   subtype `credit_card`, otherwise `import_account_kind_mismatch` unless confirmed.
+- **Transfer pairs and links** *(Decided, M2-S3; widened by M10-S1, 29/11/2026)*: the **other
+  side** of a line is a transaction of a `created` line of an active batch of another account, with
+  the opposite amount, that `bookkeeping.TransferCounterpart` still accepts: posted, exactly two
+  splits (one on that same account with the opposite quantity, one on Income/Expenses), the target
+  account's currency, and not part of an installment plan. A line is `transfer_pair` when the other
+  side has the same `FITID` (any date and description), or is dated within `PossibleDuplicateDays`
+  (3) and **both** descriptions read as a money movement (`readsAsMovement` over the cleaning
+  table): kind `internal`, `pix_out` on a negative amount or `pix_in` on a positive one. Refunds,
+  purchases and boletos never do; there is no TED kind yet, since no real TED wording is known. A
+  possible duplicate wins over a pair by date, whose default (create) would record again what the
+  account already has. `PlannedLine.TransferSides` lists what a line can be linked to
+  (`{transactionId, accountId, date, description}`, at most one per account): the pair's match
+  first, then, whatever the descriptions, one per other account with an eligible side within the 3
+  days, for any line that is not a duplicate. Pairs are assigned before these offers; both go by
+  closest date, then oldest imported line, then file order, and a transaction belongs to one line.
+  A line with a side also allows `link`; `ImportCommitRequest.links` is `[{index, transactionId}]`
+  (`importers.WithLinks`) and names one of the line's sides (`import_transfer_not_eligible`
+  otherwise). A pair linked without an entry takes its match; any other line without one is
+  `import_invalid_decision`. Linking moves the Income/Expenses split to the target account and
+  removes its tags and the transaction's payee, creates nothing, and records the line `created`
+  pointing to the earlier transaction (a linked line is one whose transaction's `import_batch_id`
+  is another batch). In the review, the other side shows with its account, date and description:
+  for a pair while no account is chosen, and for the account chosen in "Veio de" / "Foi para",
+  where not linking creates the transfer anyway.
 - **Statement currency** *(M9-S7)*: a statement is accepted when its currency (OFX `CURDEF`) is the
   target account's, or when it has none; any other is refused with `import_unsupported_currency`.
   The OFX parser reads amounts with the decimals of `CURDEF` (2 when absent). Line amounts are in
@@ -89,7 +104,10 @@
   `bookkeeping.UndoImport` (one write transaction, one `change_counter` bump): the transactions
   with its `import_batch_id` are deleted, the transfer links it made are reverted (the moved split
   goes back to the account and tags recorded in `import_line_links` / `import_line_link_tags` at
-  link time, or to the Income/Expenses root without tags when there is no record), its lines stay
+  link time, or to the Income/Expenses root without tags when there is no record; the payee in
+  `import_line_links.previous_payee_id` (migration `00024`) is restored only while the transaction
+  has none, a merge repoints it and a deleted payee leaves it empty; older links kept their payee
+  on the transaction), its lines stay
   with their outcomes and lose their transaction link, and `import_batches.undone_at` is set.
   Deduplication, transfer pairs, manual candidates and the same-file note ignore lines of undone
   batches, so the same file imports again. Refused when a split of the batch (or the moved split
@@ -127,9 +145,9 @@
   the line's. The undo treats the recorded account as the import's own: another real account on that side
   counts as transferred, an Income/Expenses part as edited. The other bank's statement imported
   later finds the movement as a *possible duplicate* (the transfer is not an import into that
-  account), skipped by default; `link` does not apply (no Income/Expenses side to move). The
-  reverse order (the other bank first) is not detected. The review lists, for the picker, the
-  accounts of the transfer form (open, visible, non-placeholder assets and liabilities, never the
+  account), skipped by default; `link` does not apply (no Income/Expenses side to move). When the
+  other bank was imported first, its entry is linked instead (*Transfer pairs and links*). The
+  review lists, for the picker, the accounts of the transfer form (open, visible, non-placeholder assets and liabilities, never the
   target), labelled "Veio de" / "Foi para"; while a line has an account, its payee, tags,
   "remember", suggestion and rule offer are hidden and not sent, and removing the account brings
   them back. Follow-up idea (not built): a rule or alias action that proposes the account.
@@ -255,7 +273,7 @@ blocks `*.csv`, `*.xlsx` and `*.pdf` outside `testdata/`); fixtures are syntheti
 - **PDF library** *(Decided 23/10/2026 by the M2-S13 spike)*: `github.com/ledongthuc/pdf`, see
   *Backend stack* (choice, version, license, rejected candidates).
 - The invoice payment line is linked to the bank-side payment (M2-S12 fixture) with the transfer-pair
-  logic of M2-S3, extended for files with no common `FITID` (see *Import pipeline*).
+  logic of M2-S3, extended for files with no common `FITID` (see *Transfer pairs and links*).
 
 **Card invoice importer as built (M2-S13, 23/10/2026)**
 - Source `mercadopago-card` (display name "Mercado Pago", same package as the CSV importer), account

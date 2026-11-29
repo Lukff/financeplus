@@ -121,6 +121,22 @@ func CleanDescription(raw string) Cleaned {
 	return out
 }
 
+// readsAsMovement says whether a line's description can be one side of a transfer between the
+// user's own accounts: an own-money movement, or a Pix in the direction of the signed amount.
+// Refunds, purchases and boletos never do. A TED reads as one only for a bank whose wording is in
+// cleaningRules.
+func readsAsMovement(description string, amount int64) bool {
+	switch CleanDescription(description).Kind {
+	case KindInternal:
+		return true
+	case KindPixOut:
+		return amount < 0
+	case KindPixIn:
+		return amount > 0
+	}
+	return false
+}
+
 func group(re *regexp.Regexp, match []string, name string) string {
 	if i := re.SubexpIndex(name); i >= 0 && i < len(match) {
 		return strings.TrimSpace(match[i])

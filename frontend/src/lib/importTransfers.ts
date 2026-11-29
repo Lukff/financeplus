@@ -1,0 +1,125 @@
+import type {
+  AccountView,
+  ImportLineAmount,
+  ImportLineCounterpart,
+  ImportLineLink,
+  ImportPlanLine,
+  ImportTransferSide,
+} from "$bindings";
+import type { LineAction } from "./importing";
+
+// The transfers of an import review: the other account chosen for a line, and linking the line to
+// the side another account already has.
+
+/**
+ * The accounts a line can be a transfer with: the user's own accounts as the transfer form lists
+ * them (open, visible, non-placeholder assets and liabilities), never the target account itself.
+ */
+export function counterpartAccounts(accounts: readonly AccountView[], targetId: number): AccountView[] {
+  return accounts.filter(
+    (a) =>
+      !a.root &&
+      !a.placeholder &&
+      !a.closed &&
+      !a.hidden &&
+      (a.type === "asset" || a.type === "liability") &&
+      a.id !== targetId,
+  );
+}
+
+/** Which way the money went: a positive line came from the other account ("Veio de"), any other went to it ("Foi para"). */
+export const counterpartDirection = (amount: number): "from" | "to" => (amount > 0 ? "from" : "to");
+
+export const isTransfer = (counterparts: Record<number, number>, index: number) => (counterparts[index] ?? 0) > 0;
+
+/**
+ * Sets the other account of a line (0 clears it). The line's payee and tags choices are left as
+ * they were: they are hidden and not sent while the line is a transfer, and come back when it is not.
+ */
+export function withCounterpart(
+  counterparts: Record<number, number>,
+  index: number,
+  accountId: number,
+): Record<number, number> {
+  const next = { ...counterparts };
+  if (accountId > 0) next[index] = accountId;
+  else delete next[index];
+  return next;
+}
+
+/** The transfer decisions to send: only for lines that will be created. */
+export function counterpartsFor(
+  lines: readonly Pick<ImportPlanLine, "index">[],
+  actions: Record<number, LineAction>,
+  counterparts: Record<number, number>,
+): ImportLineCounterpart[] {
+  const out: ImportLineCounterpart[] = [];
+  for (const { index } of lines) {
+    if (actions[index] === "create" && isTransfer(counterparts, index))
+      out.push({ index, accountId: counterparts[index] });
+  }
+  return out;
+}
+
+/** Signed counterpart-currency amounts to send on Commit for cross-currency transfers. */
+export function counterpartAmountsFor(
+  lines: readonly Pick<ImportPlanLine, "index" | "amount">[],
+  actions: Record<number, LineAction>,
+  counterparts: Record<number, number>,
+  values: Record<number, number | null>,
+  accounts: readonly Pick<AccountView, "id" | "currency">[],
+  targetCurrency: string,
+): ImportLineAmount[] {
+  const byId = new Map(accounts.map((a) => [a.id, a.currency]));
+  const out: ImportLineAmount[] = [];
+  for (const l of lines) {
+    if (actions[l.index] !== "create") continue;
+    const cpId = counterparts[l.index] ?? 0;
+    const cpCur = byId.get(cpId);
+    if (!cpId || !cpCur || cpCur === targetCurrency) continue;
+    const raw = values[l.index];
+    if (raw === null || raw === undefined || (l.amount !== 0 && raw <= 0)) continue;
+    out.push({ index: l.index, amount: l.amount < 0 ? Math.abs(raw) : -Math.abs(raw) });
+  }
+  return out;
+}
+
+/** The transaction each linked line turns into a transfer, to send with the commit. */
+export function linksFor(
+  lines: readonly Pick<ImportPlanLine, "index">[],
+  actions: Record<number, LineAction>,
+  choices: Record<number, number>,
+): ImportLineLink[] {
+  return lines
+    .filter(({ index }) => actions[index] === "link" && choices[index])
+    .map(({ index }) => ({ index, transactionId: choices[index] }));
+}
+
+/** How a line's transfer side is shown: a suggested pair, one offered for the chosen account, or linked. */
+export type SideState = "suggested" | "offered" | "linked";
+
+type SidedLine = Pick<ImportPlanLine, "index" | "status" | "matchTransactionId" | "transferSides">;
+
+/**
+ * The transfer side a line shows, or null: the linked one; else, once an account is chosen for the
+ * line, that account's; else the match of a transfer pair. Nothing while the account is being picked.
+ */
+export function shownSide(
+  line: SidedLine,
+  action: LineAction | undefined,
+  counterparts: Record<number, number>,
+  links: Record<number, number>,
+  picking: boolean,
+): { state: SideState; side: ImportTransferSide } | null {
+  const sides = line.transferSides ?? [];
+  const of = (state: SideState, side: ImportTransferSide | undefined) => (side ? { state, side } : null);
+  const match = (id: number) => sides.find((s) => s.transactionId === id);
+  if (action === "link") return of("linked", match(links[line.index] ?? line.matchTransactionId));
+  if (picking) return null;
+  if (action === "create" && isTransfer(counterparts, line.index))
+    return of(
+      "offered",
+      sides.find((s) => s.accountId === counterparts[line.index]),
+    );
+  return line.status === "transfer_pair" ? of("suggested", match(line.matchTransactionId)) : null;
+}

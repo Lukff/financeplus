@@ -163,6 +163,16 @@ type ImportCommitRequest struct {
 	NewPlans []int `json:"newPlans"`
 	// Discounts make credit lines the discount of an installment plan, one of those proposed for them.
 	Discounts []ImportLineDiscount `json:"discounts"`
+	// Links name the transaction a "link" line turns into a transfer, one of its transferSides. A
+	// transfer pair linked without an entry takes its match.
+	Links []ImportLineLink `json:"links"`
+}
+
+// ImportLineLink is the transfer side chosen for one linked line.
+type ImportLineLink struct {
+	// Index is the line's position in the file, from 0.
+	Index         int   `json:"index"`
+	TransactionID int64 `json:"transactionId"`
 }
 
 // ImportLineDiscount makes one line that is created the anticipation discount of an installment plan.
@@ -241,6 +251,9 @@ type ImportPlanLine struct {
 	MatchTransactionID int64 `json:"matchTransactionId"`
 	// MatchAccountID is the other account of a transfer pair, 0 otherwise.
 	MatchAccountID int64 `json:"matchAccountId"`
+	// TransferSides are the transactions the line can be linked to ("link"), at most one per
+	// account: a transfer pair's match first.
+	TransferSides []ImportTransferSide `json:"transferSides"`
 	// Payee is the payee proposed for the line.
 	Payee ImportPayeeProposal `json:"payee"`
 	// Rules is what the categorization rules propose for the line.
@@ -258,6 +271,14 @@ type ImportPlanLine struct {
 	InstallmentOffer *ImportInstallmentOffer `json:"installmentOffer"`
 	// Discount is set for a "Desconto Antecipação" credit with the plans it could belong to.
 	Discount *ImportDiscountMatch `json:"discount"`
+}
+
+// ImportTransferSide is the other side of a transfer, already recorded in another account.
+type ImportTransferSide struct {
+	TransactionID int64  `json:"transactionId"`
+	AccountID     int64  `json:"accountId"`
+	Date          string `json:"date"`
+	Description   string `json:"description"`
 }
 
 type ImportInstallmentOffer struct {
@@ -555,6 +576,10 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 	for _, x := range req.Tags {
 		tags[x.Index] = x.TagIDs
 	}
+	links := map[int]int64{}
+	for _, x := range req.Links {
+		links[x.Index] = x.TransactionID
+	}
 	counterparts := importers.CounterpartChoices{}
 	for _, x := range req.Counterparts {
 		counterparts[x.Index] = x.AccountID
@@ -582,7 +607,8 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 	r, err := importers.Commit(ctx, conn, p, d, importers.WithPayees(choices), importers.WithTags(tags),
 		importers.WithCounterparts(counterparts), importers.WithForecasts(forecasts),
 		importers.WithNewPlans(newPlans), importers.WithDiscounts(discounts),
-		importers.WithMainAmounts(mainAmounts), importers.WithCounterpartAmounts(cpAmounts))
+		importers.WithMainAmounts(mainAmounts), importers.WithCounterpartAmounts(cpAmounts),
+		importers.WithLinks(links))
 	if err != nil {
 		return ImportResult{}, err
 	}

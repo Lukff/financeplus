@@ -1,10 +1,11 @@
 package importers
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
-	"sort"
+	"slices"
 	"time"
 
 	"financeplus/internal/bookkeeping"
@@ -58,11 +59,10 @@ const (
 	// come from an import into it has the same amount within PossibleDuplicateDays; skipped by
 	// default, the user may force it in.
 	StatusPossibleDuplicate LineStatus = "possible_duplicate"
-	// StatusTransferPair: the same FITID with the opposite amount was imported into another account
-	// (the card payment in both the account and the card file), or, for files without a common
-	// FITID, an own-money line (cleaning kind internal) with the opposite amount was imported into
-	// another account within PossibleDuplicateDays. Created as usual by default; the user may link
-	// it as a transfer instead.
+	// StatusTransferPair: the opposite amount was imported into another account as an income or
+	// expense, either with the same FITID (the card payment in both the account and the card file)
+	// or within PossibleDuplicateDays with both descriptions reading as a money movement. Created as
+	// usual by default; the user may link it as a transfer instead.
 	StatusTransferPair LineStatus = "transfer_pair"
 )
 
@@ -71,11 +71,12 @@ type Action string
 const (
 	ActionCreate Action = "create"
 	ActionSkip   Action = "skip"
-	// ActionLink turns the matched transaction of another account into a transfer (transfer pairs only).
+	// ActionLink turns a transaction of another account into a transfer (lines with TransferSides).
 	ActionLink Action = "link"
 )
 
-// allowed lists the actions each status accepts; the first is the default.
+// allowed lists the actions each status accepts; the first is the default. A line with a transfer
+// side also accepts ActionLink.
 var allowed = map[LineStatus][]Action{
 	StatusNew:               {ActionCreate, ActionSkip},
 	StatusDuplicate:         {ActionSkip},
@@ -83,8 +84,32 @@ var allowed = map[LineStatus][]Action{
 	StatusTransferPair:      {ActionCreate, ActionLink, ActionSkip},
 }
 
-func AllowedActions(s LineStatus) []Action {
-	return append([]Action(nil), allowed[s]...)
+// AllowedActions are the actions a decision may pick for the line.
+func (l PlannedLine) AllowedActions() []Action {
+	out := append([]Action(nil), allowed[l.Status]...)
+	if len(l.TransferSides) > 0 && !slices.Contains(out, ActionLink) {
+		out = append(out, ActionLink)
+	}
+	return out
+}
+
+// TransferSide is a transaction of another account that a line can be linked to, instead of
+// recording the same movement twice.
+type TransferSide struct {
+	TransactionID int64
+	AccountID     int64
+	Date          string
+	Description   string
+}
+
+// side returns the line's transfer side with that transaction.
+func (l PlannedLine) side(transactionID int64) (TransferSide, bool) {
+	for _, s := range l.TransferSides {
+		if s.TransactionID == transactionID {
+			return s, true
+		}
+	}
+	return TransferSide{}, false
 }
 
 type PlanInput struct {
@@ -115,6 +140,10 @@ type PlannedLine struct {
 	MatchTransactionID int64
 	// MatchAccountID is the other account of a transfer pair, else 0.
 	MatchAccountID int64
+	// TransferSides are the transactions the line can be linked to, at most one per account: a
+	// transfer pair's match first, then what the user may pick by choosing the other account,
+	// whatever the description. A transaction is offered to one line only.
+	TransferSides []TransferSide
 	// Default is the action Commit takes without a decision.
 	Default Action
 	// Payee is the payee proposed for the line: a rule, else an alias, else the cleaned name, else
@@ -475,8 +504,9 @@ type fitKey struct {
 }
 
 // classify fills out with the status of each line, in this order: exact duplicate, transfer
-// pair, possible duplicate of a manual entry, new. A matched transaction is claimed by one line
-// only, so two lookalike lines never point to the same transaction.
+// pair by FITID, possible duplicate of a manual entry, transfer pair by date and description, new;
+// then the transfer sides. A matched transaction is claimed by one line only, so two lookalike
+// lines never point to the same transaction.
 func classify(ctx context.Context, q db.Querier, accountID int64, lines []StatementLine, minD, maxD string, out []PlannedLine) error {
 	fps := Fingerprints(accountID, lines)
 	created, err := db.ListCreatedImportLines(ctx, q, accountID, minD, maxD)
@@ -510,9 +540,19 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 		}
 	}
 
-	// Transfer pairs: same FITID, opposite amount, imported into another account, and still a plain
-	// two-split transaction against Income or Expenses.
-	claimed := map[int64]bool{}
+	elsewhere, err := db.ListCreatedImportLinesElsewhere(ctx, q, accountID,
+		shiftDate(minD, -PossibleDuplicateDays), shiftDate(maxD, PossibleDuplicateDays))
+	if err != nil {
+		return err
+	}
+	byAmount := map[int64][]db.ImportedElsewhere{}
+	for _, c := range elsewhere {
+		byAmount[c.Line.Amount] = append(byAmount[c.Line.Amount], c)
+	}
+	t := transfers{ctx: ctx, q: q, accountID: accountID, lines: lines, out: out, claimed: map[int64]bool{}}
+
+	// Transfer pairs with a common FITID come first, whatever the dates and descriptions.
+	var sameFIT []lineMatch
 	for i, l := range lines {
 		if out[i].Status != StatusNew || l.ExternalID == "" || l.Amount == 0 {
 			continue
@@ -522,57 +562,16 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 			return err
 		}
 		for _, c := range cands {
-			txID := c.Line.TransactionID
-			if claimed[txID] {
-				continue
-			}
-			_, ok, err := bookkeeping.TransferCounterpart(ctx, q, txID, accountID, l.Amount)
-			if err != nil {
-				return err
-			}
-			if ok {
-				claimed[txID] = true
-				out[i].Status, out[i].MatchTransactionID, out[i].MatchAccountID = StatusTransferPair, txID, c.AccountID
-				break
-			}
+			sameFIT = append(sameFIT, lineMatch{i, daysBetween(l.Date, c.Line.Date), c})
 		}
 	}
-
-	// Transfer pairs without a common FITID (a card invoice has none): an own-money line (cleaning
-	// kind internal, such as the card statement payment) whose opposite amount was imported into
-	// another account within PossibleDuplicateDays, also as an own-money line. The closest date
-	// wins, then the oldest line.
-	for i, l := range lines {
-		if out[i].Status != StatusNew || l.Amount == 0 || CleanDescription(l.Description).Kind != KindInternal {
-			continue
-		}
-		cands, err := db.FindCreatedImportLinesElsewhereByDate(ctx, q, accountID, -l.Amount,
-			shiftDate(l.Date, -PossibleDuplicateDays), shiftDate(l.Date, PossibleDuplicateDays))
-		if err != nil {
-			return err
-		}
-		sort.SliceStable(cands, func(a, b int) bool {
-			return daysBetween(l.Date, cands[a].Line.Date) < daysBetween(l.Date, cands[b].Line.Date)
-		})
-		for _, c := range cands {
-			txID := c.Line.TransactionID
-			if claimed[txID] || CleanDescription(c.Line.Description).Kind != KindInternal {
-				continue
-			}
-			_, ok, err := bookkeeping.TransferCounterpart(ctx, q, txID, accountID, l.Amount)
-			if err != nil {
-				return err
-			}
-			if ok {
-				claimed[txID] = true
-				out[i].Status, out[i].MatchTransactionID, out[i].MatchAccountID = StatusTransferPair, txID, c.AccountID
-				break
-			}
-		}
+	if err := t.pair(sameFIT); err != nil {
+		return err
 	}
 
 	// Possible duplicates of entries that did not come from an import into this account: same
-	// amount, date within PossibleDuplicateDays; the closest date wins, then the oldest entry.
+	// amount, date within PossibleDuplicateDays; the closest date wins, then the oldest entry. They
+	// come before the pairs by date, whose default would create a second record of such an entry.
 	from, to := shiftDate(minD, -PossibleDuplicateDays), shiftDate(maxD, PossibleDuplicateDays)
 	manual, err := db.ListManualCandidates(ctx, q, accountID, from, to)
 	if err != nil {
@@ -584,7 +583,7 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 		}
 		best, bestDiff := int64(0), PossibleDuplicateDays+1
 		for _, m := range manual {
-			if m.Amount != l.Amount || claimed[m.TransactionID] {
+			if m.Amount != l.Amount || t.claimed[m.TransactionID] {
 				continue
 			}
 			diff := daysBetween(l.Date, m.Date)
@@ -593,9 +592,35 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 			}
 		}
 		if best != 0 {
-			claimed[best] = true
+			t.claimed[best] = true
 			out[i].Status, out[i].MatchTransactionID = StatusPossibleDuplicate, best
 		}
+	}
+
+	// Candidates within PossibleDuplicateDays: the pairs without a common FITID (both descriptions
+	// read as a movement), then what the user may pick by account, whatever the descriptions.
+	var movements, offers []lineMatch
+	for i, l := range lines {
+		if out[i].Status == StatusDuplicate || l.Amount == 0 {
+			continue
+		}
+		moves := readsAsMovement(l.Description, l.Amount)
+		for _, c := range byAmount[-l.Amount] {
+			m := lineMatch{i, daysBetween(l.Date, c.Line.Date), c}
+			if m.days > PossibleDuplicateDays {
+				continue
+			}
+			offers = append(offers, m)
+			if moves && readsAsMovement(c.Line.Description, c.Line.Amount) {
+				movements = append(movements, m)
+			}
+		}
+	}
+	if err := t.pair(movements); err != nil {
+		return err
+	}
+	if err := t.offer(offers); err != nil {
+		return err
 	}
 
 	for i := range out {
@@ -604,6 +629,90 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 		}
 	}
 	return nil
+}
+
+// lineMatch is a statement line (by index) and a line of another account it could be paired with.
+type lineMatch struct {
+	line, days int
+	other      db.ImportedElsewhere
+}
+
+// rank orders matches by preference: the closest date, then the oldest imported line, then file
+// order.
+func rank(matches []lineMatch) {
+	slices.SortFunc(matches, func(a, b lineMatch) int {
+		return cmp.Or(cmp.Compare(a.days, b.days), cmp.Compare(a.other.Line.ID, b.other.Line.ID),
+			cmp.Compare(a.line, b.line))
+	})
+}
+
+// transfers assigns the transactions of other accounts to the lines of one statement.
+type transfers struct {
+	ctx       context.Context
+	q         db.Querier
+	accountID int64
+	lines     []StatementLine
+	out       []PlannedLine
+	claimed   map[int64]bool // transactions already assigned to a line
+}
+
+// pair marks the still new lines of the matches as transfer pairs.
+func (t *transfers) pair(matches []lineMatch) error {
+	rank(matches)
+	for _, m := range matches {
+		l := &t.out[m.line]
+		if l.Status != StatusNew {
+			continue
+		}
+		side, ok, err := t.side(m)
+		if err != nil {
+			return err
+		}
+		if ok {
+			t.claimed[side.TransactionID] = true
+			l.Status, l.MatchTransactionID, l.MatchAccountID = StatusTransferPair, side.TransactionID, side.AccountID
+			l.TransferSides = []TransferSide{side}
+		}
+	}
+	return nil
+}
+
+// offer adds to each line, for every account that has none yet, a side it could be linked to.
+func (t *transfers) offer(matches []lineMatch) error {
+	rank(matches)
+	for _, m := range matches {
+		l := &t.out[m.line]
+		if slices.ContainsFunc(l.TransferSides, func(s TransferSide) bool { return s.AccountID == m.other.AccountID }) {
+			continue
+		}
+		side, ok, err := t.side(m)
+		if err != nil {
+			return err
+		}
+		if ok {
+			t.claimed[side.TransactionID] = true
+			l.TransferSides = append(l.TransferSides, side)
+		}
+	}
+	return nil
+}
+
+// side reports whether the other line's transaction is unclaimed and still an income or expense of
+// the account it was imported into.
+func (t *transfers) side(m lineMatch) (TransferSide, bool, error) {
+	id := m.other.Line.TransactionID
+	if t.claimed[id] {
+		return TransferSide{}, false, nil
+	}
+	c, ok, err := bookkeeping.TransferCounterpart(t.ctx, t.q, id, t.accountID, t.lines[m.line].Amount)
+	if err != nil || !ok || c.AccountID != m.other.AccountID {
+		return TransferSide{}, false, err
+	}
+	tx, err := db.GetTransaction(t.ctx, t.q, id)
+	if err != nil {
+		return TransferSide{}, false, err
+	}
+	return TransferSide{TransactionID: id, AccountID: c.AccountID, Date: tx.Date, Description: tx.Description}, true, nil
 }
 
 func balanceCheck(date string, statement, ledger int64) *BalanceCheck {

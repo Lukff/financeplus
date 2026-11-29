@@ -1,7 +1,6 @@
 import type {
   AccountView,
   ImportLineAmount,
-  ImportLineCounterpart,
   ImportLineDecision,
   ImportLinePayee,
   ImportLineTags,
@@ -9,6 +8,7 @@ import type {
   ImportSource,
   TagNode,
 } from "$bindings";
+import { isTransfer } from "./importTransfers";
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
 import { addToSelection, findTag, treeConflict } from "./tags";
@@ -94,7 +94,6 @@ export function defaultActions(lines: readonly ImportPlanLine[]): Record<number,
 }
 
 export const canInclude = (line: ImportPlanLine) => (line.allowedActions ?? []).includes("create");
-export const canLink = (line: ImportPlanLine) => (line.allowedActions ?? []).includes("link");
 
 /** Sets the lines to "create" (included) or "skip", leaving alone those that cannot take it. */
 export function withIncluded(
@@ -108,6 +107,8 @@ export function withIncluded(
   for (const i of indexes) {
     const line = byIndex.get(i);
     if (!line || !canInclude(line)) continue;
+    // A linked line is included already: including it again must not turn it back into a new entry.
+    if (included && next[i] === "link") continue;
     next[i] = included ? "create" : "skip";
   }
   return next;
@@ -528,56 +529,6 @@ export function applyReevaluation(
   return out;
 }
 
-/**
- * The accounts a line can be a transfer with: the user's own accounts as the transfer form lists
- * them (open, visible, non-placeholder assets and liabilities), never the target account itself.
- */
-export function counterpartAccounts(accounts: readonly AccountView[], targetId: number): AccountView[] {
-  return accounts.filter(
-    (a) =>
-      !a.root &&
-      !a.placeholder &&
-      !a.closed &&
-      !a.hidden &&
-      (a.type === "asset" || a.type === "liability") &&
-      a.id !== targetId,
-  );
-}
-
-/** Which way the money went: a positive line came from the other account ("Veio de"), any other went to it ("Foi para"). */
-export const counterpartDirection = (amount: number): "from" | "to" => (amount > 0 ? "from" : "to");
-
-export const isTransfer = (counterparts: Record<number, number>, index: number) => (counterparts[index] ?? 0) > 0;
-
-/**
- * Sets the other account of a line (0 clears it). The line's payee and tags choices are left as
- * they were: they are hidden and not sent while the line is a transfer, and come back when it is not.
- */
-export function withCounterpart(
-  counterparts: Record<number, number>,
-  index: number,
-  accountId: number,
-): Record<number, number> {
-  const next = { ...counterparts };
-  if (accountId > 0) next[index] = accountId;
-  else delete next[index];
-  return next;
-}
-
-/** The transfer decisions to send: only for lines that will be created. */
-export function counterpartsFor(
-  lines: readonly Pick<ImportPlanLine, "index">[],
-  actions: Record<number, LineAction>,
-  counterparts: Record<number, number>,
-): ImportLineCounterpart[] {
-  const out: ImportLineCounterpart[] = [];
-  for (const { index } of lines) {
-    if (actions[index] === "create" && isTransfer(counterparts, index))
-      out.push({ index, accountId: counterparts[index] });
-  }
-  return out;
-}
-
 export type LineOutcome = "created" | "duplicate" | "skipped";
 
 /** The hash path of the history tab, or of one batch in it. */
@@ -735,29 +686,6 @@ export function mainAmountsFor(
     const raw = values[l.index];
     if (raw === null || raw === undefined || (l.amount !== 0 && raw <= 0)) continue;
     out.push({ index: l.index, amount: l.amount < 0 ? -Math.abs(raw) : Math.abs(raw) });
-  }
-  return out;
-}
-
-/** Signed counterpart-currency amounts to send on Commit for cross-currency transfers. */
-export function counterpartAmountsFor(
-  lines: readonly Pick<ImportPlanLine, "index" | "amount">[],
-  actions: Record<number, LineAction>,
-  counterparts: Record<number, number>,
-  values: Record<number, number | null>,
-  accounts: readonly Pick<AccountView, "id" | "currency">[],
-  targetCurrency: string,
-): ImportLineAmount[] {
-  const byId = new Map(accounts.map((a) => [a.id, a.currency]));
-  const out: ImportLineAmount[] = [];
-  for (const l of lines) {
-    if (actions[l.index] !== "create") continue;
-    const cpId = counterparts[l.index] ?? 0;
-    const cpCur = byId.get(cpId);
-    if (!cpId || !cpCur || cpCur === targetCurrency) continue;
-    const raw = values[l.index];
-    if (raw === null || raw === undefined || (l.amount !== 0 && raw <= 0)) continue;
-    out.push({ index: l.index, amount: l.amount < 0 ? Math.abs(raw) : -Math.abs(raw) });
   }
   return out;
 }

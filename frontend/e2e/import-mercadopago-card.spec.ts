@@ -74,12 +74,12 @@ test("imports the card invoice: summary, payment paired with the bank side, paye
   await expect(pair).toHaveCount(1);
   await expect(page.locator('[data-status="new"]')).toHaveCount(12);
   await expect(pair).toContainText("Pagamento da fatura de fevereiro/2026");
-  await expect(pair).toContainText("Pagamento já importado");
+  await expect(pair).toContainText("Transferência provável");
   await expect(pair).toContainText("Mercado Pago");
   await pair.getByRole("button", { name: "Vincular como transferência" }).click();
   await expect(pair).toContainText("Vira transferência");
   await expect(page.getByTestId("sum-create")).toHaveText("12");
-  await expect(page.getByTestId("sum-linked")).toContainText("1 pagamento");
+  await expect(page.getByTestId("sum-linked")).toContainText("1 linha vira transferência");
 
   // Payees: merchants without the installment text, refunds with the merchant, charges without payee.
   await expect(payeeName(rowOf(page, "Loja Teste Eletro Parcela 2 de 6"))).toHaveText("Loja Teste Eletro");

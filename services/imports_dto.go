@@ -61,8 +61,13 @@ func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportP
 	}
 	for _, l := range p.Lines {
 		acts := []string{}
-		for _, a := range importers.AllowedActions(l.Status) {
+		for _, a := range l.AllowedActions() {
 			acts = append(acts, string(a))
+		}
+		sides := make([]ImportTransferSide, len(l.TransferSides))
+		for i, s := range l.TransferSides {
+			sides[i] = ImportTransferSide{TransactionID: s.TransactionID, AccountID: s.AccountID, Date: s.Date,
+				Description: s.Description}
 		}
 		out.Lines = append(out.Lines, ImportPlanLine{
 			Index: l.Index, Date: l.Line.Date, Time: l.Line.Time, Amount: l.Line.Amount,
@@ -70,6 +75,7 @@ func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportP
 			Description: l.Line.Description, ExternalID: l.Line.ExternalID, Status: string(l.Status),
 			DefaultAction: string(l.Default), AllowedActions: acts,
 			MatchTransactionID: l.MatchTransactionID, MatchAccountID: l.MatchAccountID,
+			TransferSides: sides,
 			Payee: ImportPayeeProposal{
 				Source: string(l.Payee.Source), PayeeID: l.Payee.PayeeID, Name: l.Payee.Name,
 				AliasID: l.Payee.AliasID, RuleID: l.Payee.RuleID, RuleName: ruleNames[l.Payee.RuleID],

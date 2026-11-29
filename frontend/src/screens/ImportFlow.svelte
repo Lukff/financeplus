@@ -9,7 +9,6 @@
   import Download from "@lucide/svelte/icons/download";
   import FileUp from "@lucide/svelte/icons/file-up";
   import Info from "@lucide/svelte/icons/info";
-  import Link2 from "@lucide/svelte/icons/link-2";
   import Search from "@lucide/svelte/icons/search";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
@@ -25,12 +24,7 @@
     acceptedExtensions,
     applyReevaluation,
     canInclude,
-    canLink,
     correctsTags,
-    counterpartAccounts,
-    counterpartAmountsFor,
-    counterpartDirection,
-    counterpartsFor,
     decisionsFor,
     defaultActions,
     displayOrder,
@@ -48,7 +42,6 @@
     missingAmountCount,
     newPlansFor,
     isIncluded,
-    isTransfer,
     kindMatches,
     linesToReevaluate,
     matchesFilter,
@@ -70,7 +63,6 @@
     tagsKind,
     targetAccounts,
     withSuggested,
-    withCounterpart,
     withIncluded,
     withPayee,
     withRemember,
@@ -80,6 +72,16 @@
     type ReviewState,
     type StatusFilter,
   } from "$lib/importing";
+  import {
+    counterpartAccounts,
+    counterpartAmountsFor,
+    counterpartDirection,
+    counterpartsFor,
+    linksFor,
+    shownSide,
+    isTransfer,
+    withCounterpart,
+  } from "$lib/importTransfers";
   import { m } from "$lib/paraglide/messages";
   import type { PayeeSelection } from "$lib/payees";
   import { registerPath } from "$lib/register";
@@ -98,6 +100,7 @@
   import ImportAccountStep from "./ImportAccountStep.svelte";
   import ImportInvoiceSummary from "./ImportInvoiceSummary.svelte";
   import ImportLineAmounts from "./ImportLineAmounts.svelte";
+  import ImportTransferSide from "./ImportTransferSide.svelte";
   import ImportSourcesDialog from "./ImportSourcesDialog.svelte";
   import RuleDialog from "./RuleDialog.svelte";
   import RuleOffer from "./RuleOffer.svelte";
@@ -138,6 +141,8 @@
   let tagChoices = $state.raw<Record<number, number[]>>({});
   let editingTags = $state<number | null>(null);
   let counterparts = $state.raw<Record<number, number>>({});
+  /** The transaction each linked line turns into a transfer. */
+  let linkChoices = $state.raw<Record<number, number>>({});
   let mainAmounts = $state.raw<Record<number, number | null>>({});
   let counterpartAmounts = $state.raw<Record<number, number | null>>({});
   let forecastChoices = $state.raw<Record<number, number>>({});
@@ -172,6 +177,7 @@
     tagChoices = {};
     editingTags = null;
     counterparts = {};
+    linkChoices = {};
     mainAmounts = {};
     counterpartAmounts = {};
     forecastChoices = {};
@@ -287,6 +293,7 @@
       tagChoices = initialTagChoices(result.lines ?? []);
       editingTags = null;
       counterparts = {};
+      linkChoices = {};
       mainAmounts = initialMainAmounts(result.lines ?? []);
       counterpartAmounts = {};
       forecastChoices = initialForecastChoices(result.lines ?? []);
@@ -417,8 +424,11 @@
     actions = withIncluded(actions, lines, [line.index], !isIncluded(actions[line.index]));
   }
 
-  function toggleLink(line: ImportPlanLine) {
-    actions = { ...actions, [line.index]: actions[line.index] === "link" ? "create" : "link" };
+  /** Links the line to the side shown, or brings it back to a line that is created. */
+  function toggleLink(line: ImportPlanLine, transactionId: number) {
+    const link = actions[line.index] !== "link";
+    if (link) linkChoices = { ...linkChoices, [line.index]: transactionId };
+    actions = { ...actions, [line.index]: link ? "link" : "create" };
   }
 
   const counterpartOptions = $derived([
@@ -714,6 +724,7 @@
         payees: payeesFor(lines, actions, payeeChoices, counterparts),
         tags: tagsFor(lines, actions, tagChoices, counterparts),
         counterparts: counterpartsFor(lines, actions, counterparts),
+        links: linksFor(lines, actions, linkChoices),
         mainAmounts: mainAmountsFor(lines, actions, mainAmounts, isForeign),
         counterpartAmounts: counterpartAmountsFor(
           lines,
@@ -996,6 +1007,7 @@
             {@const line = byIndex.get(lineIndex)!}
             {@const action = actions[line.index]}
             {@const selected = selection.ids.has(line.index)}
+            {@const other = shownSide(line, action, counterparts, linkChoices, editingCounterpart === line.index)}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div
               class={["fp-tr fp-tr--body row", selected && "fp-tr--selected"]}
@@ -1071,7 +1083,7 @@
                         onchange={(v) => setCounterpartAmount(line.index, v)}
                       />
                     {/if}
-                    <span class="fp-muted hint">{m.imp_counterpart_hint()}</span>
+                    {#if !other}<span class="fp-muted hint">{m.imp_counterpart_hint()}</span>{/if}
                   {/if}
                 {:else if action === "create"}
                   {#if line.forecast}
@@ -1295,26 +1307,17 @@
                   <span class="fp-muted hint">{m.imp_possible_hint()}</span>
                 {:else if line.status === "duplicate"}
                   <span class="fp-muted hint">{m.imp_locked()}</span>
-                {:else if line.status === "transfer_pair"}
-                  <span class="fp-muted hint">
-                    {line.matchAccountId
-                      ? m.imp_pair_hint({ account: accountName(line.matchAccountId) })
-                      : m.imp_pair_hint_unknown()}
-                    {#if action === "link"}{m.imp_link_hint({ account: accountName(line.matchAccountId) })}{/if}
+                {/if}
+                {#if other}
+                  <span class="counterpart">
+                    <ImportTransferSide
+                      state={other.state}
+                      account={accountName(other.side.accountId)}
+                      date={other.side.date}
+                      description={other.side.description}
+                      ontoggle={isIncluded(action) ? () => toggleLink(line, other.side.transactionId) : undefined}
+                    />
                   </span>
-                  {#if canLink(line) && isIncluded(action)}
-                    <span class="linkrow">
-                      <Button
-                        variant={action === "link" ? "soft" : "secondary"}
-                        size="sm"
-                        icon={Link2}
-                        aria-pressed={action === "link"}
-                        onclick={() => toggleLink(line)}
-                      >
-                        {action === "link" ? m.imp_unlink() : m.imp_link()}
-                      </Button>
-                    </span>
-                  {/if}
                 {/if}
               </span>
               <span role="cell" class={["fp-num fp-amount", amountClass(line)]}

@@ -7,22 +7,21 @@ import (
 	"fmt"
 )
 
-// ImportLineLink holds the pre-link split account and tags of a transfer-linked import line.
+// ImportLineLink holds what a transfer-linked import line changed on the earlier transaction: the
+// split's account and tags, and the payee.
 type ImportLineLink struct {
 	LineID            int64
 	SplitID           int64 // 0 when the split no longer exists
 	PreviousAccountID int64 // 0 when unknown or the account no longer exists
 	PreviousTagIDs    []int64
+	PreviousPayeeID   int64 // 0 when none, deleted since, or not recorded
 }
 
 func InsertImportLineLink(ctx context.Context, tx Tx, l ImportLineLink) error {
-	var prev any
-	if l.PreviousAccountID != 0 {
-		prev = l.PreviousAccountID
-	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO import_line_links (line_id, split_id, previous_account_id) VALUES (?, ?, ?)`,
-		l.LineID, l.SplitID, prev); err != nil {
+		`INSERT INTO import_line_links (line_id, split_id, previous_account_id, previous_payee_id)
+		 VALUES (?, ?, ?, ?)`,
+		l.LineID, l.SplitID, nullID(l.PreviousAccountID), nullID(l.PreviousPayeeID)); err != nil {
 		return fmt.Errorf("insert import line link: %w", err)
 	}
 	for _, id := range l.PreviousTagIDs {
@@ -36,17 +35,18 @@ func InsertImportLineLink(ctx context.Context, tx Tx, l ImportLineLink) error {
 
 // GetImportLineLink returns ok == false when no pre-link state was recorded for lineID.
 func GetImportLineLink(ctx context.Context, q Querier, lineID int64) (l ImportLineLink, ok bool, err error) {
-	var split, prev sql.NullInt64
+	var split, prev, payee sql.NullInt64
 	err = q.QueryRowContext(ctx,
-		`SELECT line_id, split_id, previous_account_id FROM import_line_links WHERE line_id = ?`, lineID).
-		Scan(&l.LineID, &split, &prev)
+		`SELECT line_id, split_id, previous_account_id, previous_payee_id FROM import_line_links
+		 WHERE line_id = ?`, lineID).
+		Scan(&l.LineID, &split, &prev, &payee)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ImportLineLink{}, false, nil
 	}
 	if err != nil {
 		return ImportLineLink{}, false, fmt.Errorf("get import line link: %w", err)
 	}
-	l.SplitID, l.PreviousAccountID = split.Int64, prev.Int64
+	l.SplitID, l.PreviousAccountID, l.PreviousPayeeID = split.Int64, prev.Int64, payee.Int64
 	rows, err := q.QueryContext(ctx,
 		`SELECT tag_id FROM import_line_link_tags WHERE line_id = ? ORDER BY tag_id`, lineID)
 	if err != nil {

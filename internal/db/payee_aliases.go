@@ -120,10 +120,14 @@ func MovePayeeAliases(ctx context.Context, e Execer, from, into int64) error {
 	return DeletePayeeAliasesOf(ctx, e, from)
 }
 
-// RepointImportPayees makes the import lines that assigned payee from say payee into (a merge).
+// RepointImportPayees makes the import lines that assigned payee from, and the transfer links that
+// removed it, say payee into (a merge).
 func RepointImportPayees(ctx context.Context, e Execer, from, into int64) error {
 	if _, err := e.ExecContext(ctx, `UPDATE import_lines SET assigned_payee_id = ? WHERE assigned_payee_id = ?`, into, from); err != nil {
 		return fmt.Errorf("repoint import payees: %w", err)
+	}
+	if _, err := e.ExecContext(ctx, `UPDATE import_line_links SET previous_payee_id = ? WHERE previous_payee_id = ?`, into, from); err != nil {
+		return fmt.Errorf("repoint link payees: %w", err)
 	}
 	return nil
 }

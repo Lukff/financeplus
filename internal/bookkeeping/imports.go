@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	// ErrTransferNotEligible: the transaction cannot be turned into a transfer to the account (it
-	// is not a two-split posted transaction whose other side is an Income or Expenses account).
+	// ErrTransferNotEligible: the transaction cannot be turned into a transfer to the account (see
+	// TransferCounterpart).
 	ErrTransferNotEligible = errs.New("import_transfer_not_eligible")
 
 	// Refusals of the other account chosen for an imported line (a transfer between the user's own
@@ -183,34 +183,29 @@ func CheckCounterpart(ctx context.Context, q db.Querier, targetID, accountID int
 	return nil
 }
 
-// TransferCounterpart returns the split of a transaction that LinkTransfer would move to the
-// account receiving amount: the transaction must be posted and have exactly two splits, one
-// carrying -amount on a real account other than accountID and the other carrying amount on an
-// Income or Expenses account. ok is false when the transaction is not eligible.
-func TransferCounterpart(ctx context.Context, q db.Querier, transactionID, accountID, amount int64) (splitID int64, ok bool, err error) {
+// TransferSide is a transaction that can become a transfer: SplitID is the Income/Expenses split
+// that would move, AccountID the real account already on the other side.
+type TransferSide struct {
+	SplitID   int64
+	AccountID int64
+}
+
+// TransferCounterpart returns what LinkTransfer would change for the account receiving amount: the
+// transaction must be posted, not part of an installment plan, and have exactly two splits, one
+// carrying -amount on a real account other than accountID, in the same currency, and the other on
+// an Income or Expenses account. ok is false when the transaction is not eligible.
+func TransferCounterpart(ctx context.Context, q db.Querier, transactionID, accountID, amount int64) (side TransferSide, ok bool, err error) {
+	none := TransferSide{}
 	targetAcc, err := db.GetAccount(ctx, q, accountID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
+		return none, false, nil
 	}
 	if err != nil {
-		return 0, false, err
+		return none, false, err
 	}
-	t, err := db.GetTransaction(ctx, q, transactionID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
-	}
+	splits, err := plainSplits(ctx, q, transactionID)
 	if err != nil {
-		return 0, false, err
-	}
-	if t.Status != StatusPosted {
-		return 0, false, nil
-	}
-	splits, err := db.ListSplitDetails(ctx, q, transactionID)
-	if err != nil {
-		return 0, false, err
-	}
-	if len(splits) != 2 {
-		return 0, false, nil
+		return none, false, err
 	}
 	for i, s := range splits {
 		other := splits[1-i]
@@ -222,30 +217,52 @@ func TransferCounterpart(ctx context.Context, q db.Querier, transactionID, accou
 			isReal(other.AccountType) && other.AccountID != accountID {
 			otherAcc, err := db.GetAccount(ctx, q, other.AccountID)
 			if err != nil {
-				return 0, false, err
+				return none, false, err
 			}
 			if otherAcc.Currency != targetAcc.Currency {
-				return 0, false, nil
+				return none, false, nil
 			}
-			return s.ID, true, nil
+			return TransferSide{SplitID: s.ID, AccountID: other.AccountID}, true, nil
 		}
 	}
-	return 0, false, nil
+	return none, false, nil
+}
+
+// plainSplits returns the two splits of a posted transaction that is not part of an installment
+// plan, or none when it is missing or anything else.
+func plainSplits(ctx context.Context, q db.Querier, transactionID int64) ([]db.SplitDetailRow, error) {
+	t, err := db.GetTransaction(ctx, q, transactionID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil || t.Status != StatusPosted {
+		return nil, err
+	}
+	planID, _, err := db.TransactionPlan(ctx, q, transactionID)
+	if err != nil || planID != 0 {
+		return nil, err
+	}
+	splits, err := db.ListSplitDetails(ctx, q, transactionID)
+	if err != nil || len(splits) != 2 {
+		return nil, err
+	}
+	return splits, nil
 }
 
 // LinkTransfer turns an earlier transaction (imported into another account) into a transfer to
 // accountID: its Income/Expenses split moves to accountID, keeping its main-currency amount and
-// setting quantity to amount in accountID's currency, and loses its tags (transfers carry no tags).
-// The transaction stays balanced; nothing new is created. It returns where the split was before
-// (LineID unset), for the import to record so an undo can put it back.
+// setting quantity to amount in accountID's currency, and the transaction loses its tags and payee
+// (transfers have none). The transaction stays balanced; nothing new is created. It returns how the
+// transaction was before (LineID unset), for the import to record so an undo can put it back.
 func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.ImportLineLink, error) {
-	splitID, ok, err := TransferCounterpart(w.ctx, w.tx, transactionID, accountID, amount)
+	side, ok, err := TransferCounterpart(w.ctx, w.tx, transactionID, accountID, amount)
 	if err != nil {
 		return db.ImportLineLink{}, err
 	}
 	if !ok {
 		return db.ImportLineLink{}, ErrTransferNotEligible.With("transaction_id", transactionID, "account_id", accountID)
 	}
+	splitID := side.SplitID
 	if err := checkAccounts(w.ctx, w.tx, []SplitInput{{AccountID: accountID}}); err != nil {
 		return db.ImportLineLink{}, err
 	}
@@ -260,7 +277,11 @@ func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.
 			break
 		}
 	}
-	link := db.ImportLineLink{SplitID: splitID}
+	t, err := db.GetTransaction(w.ctx, w.tx, transactionID)
+	if err != nil {
+		return db.ImportLineLink{}, err
+	}
+	link := db.ImportLineLink{SplitID: splitID, PreviousPayeeID: derefID(t.PayeeID)}
 	if link.PreviousAccountID, err = db.SplitAccountID(w.ctx, w.tx, splitID); err != nil {
 		return db.ImportLineLink{}, err
 	}
@@ -269,6 +290,11 @@ func (w *ImportWriter) LinkTransfer(transactionID, accountID, amount int64) (db.
 	}
 	if err := db.UpdateSplitAccountAmount(w.ctx, w.tx, splitID, accountID, mainAmount, amount, true); err != nil {
 		return db.ImportLineLink{}, err
+	}
+	if t.PayeeID != nil {
+		if err := db.SetTransactionPayee(w.ctx, w.tx, transactionID, nil); err != nil {
+			return db.ImportLineLink{}, err
+		}
 	}
 	return link, db.ReplaceSplitTags(w.ctx, w.tx, splitID, nil)
 }

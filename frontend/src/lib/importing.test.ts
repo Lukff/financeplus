@@ -19,12 +19,8 @@ import {
   initialPayeeChoices,
   initialMainAmounts,
   mainAmountsFor,
-  counterpartAmountsFor,
   missingAmountCount,
   correctsTags,
-  counterpartAccounts,
-  counterpartDirection,
-  counterpartsFor,
   initialTagChoices,
   kindMatches,
   lineRegisterPath,
@@ -48,11 +44,19 @@ import {
   targetAccounts,
   undoState,
   withSuggested,
-  withCounterpart,
   withIncluded,
   withPayee,
   withRemember,
 } from "./importing";
+import {
+  linksFor,
+  shownSide,
+  counterpartAmountsFor,
+  counterpartAccounts,
+  counterpartDirection,
+  counterpartsFor,
+  withCounterpart,
+} from "./importTransfers";
 import { registerPath } from "./register";
 
 describe("import history helpers", () => {
@@ -162,6 +166,7 @@ const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => (
   allowedActions: ["create", "skip"],
   matchTransactionId: 0,
   matchAccountId: 0,
+  transferSides: [],
   payee: none,
   rules: noRules,
   suggestion: noSuggestion,
@@ -259,6 +264,47 @@ describe("review actions", () => {
     expect(lines.filter((l) => matchesFilter(l, "duplicate")).map((l) => l.index)).toEqual([1]);
     expect(lines.filter((l) => matchesFilter(l, "all"))).toHaveLength(5);
     expect(selectedTotal(lines, new Set([0, 4]))).toBe(-500);
+  });
+});
+
+describe("transfer sides in the review", () => {
+  it("sends the picked transaction of the linked lines only", () => {
+    const lines = [line(0, {}), line(1, {}), line(2, {})];
+    const actions = { 0: "link", 1: "create", 2: "link" } as const;
+    expect(linksFor(lines, actions, { 0: 7, 1: 8 })).toEqual([{ index: 0, transactionId: 7 }]);
+  });
+
+  const side = (transactionId: number, accountId: number) => ({
+    transactionId,
+    accountId,
+    date: "2026-03-09",
+    description: "Pix enviado",
+  });
+  const pair = line(0, { status: "transfer_pair", matchTransactionId: 7, transferSides: [side(7, 1), side(8, 2)] });
+  const plain = line(1, { transferSides: [side(9, 2)] });
+
+  it("shows a pair's match while no account is chosen, also when the line is left out", () => {
+    for (const action of ["create", "skip"] as const)
+      expect(shownSide(pair, action, {}, {}, false)).toEqual({ state: "suggested", side: side(7, 1) });
+    expect(shownSide(plain, "create", {}, {}, false)).toBeNull();
+  });
+
+  it("offers the side of the chosen account, and nothing for an account without one", () => {
+    expect(shownSide(plain, "create", { 1: 2 }, {}, false)).toEqual({ state: "offered", side: side(9, 2) });
+    expect(shownSide(pair, "create", { 0: 2 }, {}, false)).toEqual({ state: "offered", side: side(8, 2) });
+    expect(shownSide(pair, "create", { 0: 3 }, {}, false)).toBeNull();
+    expect(shownSide(plain, "create", { 1: 2 }, {}, true)).toBeNull();
+    expect(shownSide(plain, "skip", { 1: 2 }, {}, false)).toBeNull();
+  });
+
+  it("shows the linked side", () => {
+    expect(shownSide(plain, "link", { 1: 2 }, { 1: 9 }, false)).toEqual({ state: "linked", side: side(9, 2) });
+    expect(shownSide(pair, "link", {}, {}, false)).toEqual({ state: "linked", side: side(7, 1) });
+  });
+
+  it("keeps a linked line linked when it is included again", () => {
+    const actions = { 0: "link", 1: "skip" } as const;
+    expect(withIncluded(actions, [pair, plain], [0, 1], true)).toEqual({ 0: "link", 1: "create" });
   });
 });
 
