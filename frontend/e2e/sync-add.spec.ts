@@ -90,6 +90,27 @@ test("cancelling the folder dialog changes nothing", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("with no livro the only visible action is creating one; the sync folder stays in the menu", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Pessoal", "Família"]) {
+    await page.getByRole("button", { name: `Mais ações: ${name}` }).click();
+    await page.getByRole("menuitem", { name: `Excluir o livro ${name}` }).click();
+    const dialog = page.getByRole("dialog", { name: new RegExp(name) });
+    await dialog.getByLabel("Para confirmar, digite o nome do livro").fill(name);
+    await dialog.getByRole("button", { name: "Excluir livro" }).click();
+    await expect(page.getByRole("button", { name: `Abrir o livro ${name}` })).toHaveCount(0);
+  }
+
+  await expect(page.getByRole("heading", { name: "Nenhum livro ainda" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Novo livro" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Adicionar de uma pasta de sincronização" })).toHaveCount(0);
+
+  await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/nuvem/sem-senha"));
+  await page.getByRole("button", { name: "Outras formas de adicionar um livro" }).click();
+  await page.getByRole("menuitem", { name: "Adicionar de uma pasta de sincronização" }).click();
+  await expect(nav(page)).toContainText("Livro da pasta");
+});
+
 test("a name already used here gets a number", async ({ page }) => {
   await pickAndAdd(page, "/nuvem/livro");
   let dialog = page.getByRole("dialog", { name: "Adicionar o livro da pasta" });

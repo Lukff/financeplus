@@ -292,9 +292,11 @@
       <h1 class="text-title-1">{m.picker_title()}</h1>
       <p class="fp-muted">{m.picker_text()}</p>
     </div>
-    {#if !loadError && ledgerState.ledgers.length > 0}
+    {#if !loadError}
       <div class="actions">
-        <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
+        {#if ledgerState.ledgers.length > 0}
+          <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
+        {/if}
         <!-- Adding a ledger from a sync folder is a once-per-machine step: it stays in this menu. -->
         <RowActions
           label={m.ledger_more_add()}
@@ -312,10 +314,7 @@
         icon={BookOpen}
         title={m.ledger_empty_title()}
         text={m.ledger_empty_text()}
-        actions={[
-          { label: m.ledger_new(), variant: "primary", onclick: startCreate },
-          { label: m.sync_add_button(), variant: "secondary", onclick: () => addFlow?.start() },
-        ]}
+        actions={[{ label: m.ledger_new(), variant: "primary", onclick: startCreate }]}
       />
     </div>
   {:else}
