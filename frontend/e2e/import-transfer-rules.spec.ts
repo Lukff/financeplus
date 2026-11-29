@@ -137,6 +137,30 @@ test("without a rule, the account of the last import is offered and accepted wit
   await expect(offer).toBeVisible();
 });
 
+test("at the smallest window the transfer buttons and the direction field are not cut off", async ({ page }) => {
+  // 960 wide less the 15px the table's scrollbar takes in the app, which headless Chromium hides.
+  await page.setViewportSize({ width: 945, height: 600 });
+  await openLedger(page, TWO_ACCOUNTS);
+  await review(page, ACCOUNT, "Nubank");
+  const buttons = page.getByRole("button", { name: /como transferência entre suas contas/ });
+  await expect(buttons.first()).toBeVisible();
+  const past = await buttons.evaluateAll((all) =>
+    all.map((b) => b.getBoundingClientRect().right - b.closest("[role=cell]")!.getBoundingClientRect().right),
+  );
+  expect(Math.max(...past)).toBeLessThanOrEqual(0);
+
+  await chooseAccount(pixRows(page).nth(0));
+  await pixRows(page).nth(0).getByTestId("rule-offer").getByRole("button", { name: "Criar regra" }).click();
+  const direction = page.getByRole("dialog", { name: "Nova regra" }).getByLabel("Sentido");
+  // A select as wide as its content needs is wide enough for its longest option.
+  const missing = await direction.evaluate((select: HTMLSelectElement) => {
+    const width = select.getBoundingClientRect().width;
+    select.style.cssText = "flex: none; width: max-content";
+    return select.getBoundingClientRect().width - width;
+  });
+  expect(missing).toBeLessThanOrEqual(0.5);
+});
+
 test("the rules screen sets a transfer instead of tags, and applying to the untagged ignores it", async ({ page }) => {
   await openLedger(page, TWO_ACCOUNTS);
   await review(page, ACCOUNT, "Nubank");

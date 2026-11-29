@@ -315,7 +315,7 @@
     align-items: start;
   }
   .grid.three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
   }
   .preview {
     padding: var(--space-3);

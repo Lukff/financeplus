@@ -1564,7 +1564,7 @@
   }
   @container imp (max-width: 859px) {
     .list {
-      --cols: 28px 84px minmax(0, 1fr) 100px 150px;
+      --cols: 28px 76px minmax(0, 1fr) 96px 144px;
     }
   }
   @container imp (max-width: 639px) {
