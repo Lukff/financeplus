@@ -294,6 +294,7 @@ own:
 | **M7: One-off forecasts** | Forecast entries that happen once, created from Novo lançamento or Planejar › Avulsos, with fixed, estimated or unknown amount, grouped by tag, counted in every projection and kept apart from recurring bills; archived tags | An event's costs planned, followed and confirmed in the app |
 | **M8: The app's own title bar** | A frameless window with a title bar drawn by the app in the Pomar look (ledger name, drag area, window controls with Snap Layouts), Windows first; macOS and Linux per platform | The window looks like FinancePlus, not like a native frame around it |
 | **M9: Other currencies** | A main currency per ledger (BRL or USD) and accounts in the other one (value and quantity per split, rates recorded from entries or typed by hand, never fetched), spending and transfers with the real rate, every total in the ledger's main currency; statements in another currency imported | A dollar account in the same ledger as everything else, or a whole ledger kept in dollars |
+| **M10: Import: transfers and more formats** | Pairing the two sides of a Pix or TED between own accounts, rules and history that propose the other account, matching a statement line to a recorded entry, a CSV importer with column mapping, more OFX files | A month of statements from every bank imported with no transfer counted twice |
 
 Sync (M3) can be brought forward if real use on two machines starts before M2 ends.
 
@@ -308,7 +309,7 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 - **Rename "livro" to something friendlier (12/11/2026):** a ledger works as a person's profile (it holds
   their accounts and their preferences). Decide whether the UI should call it "perfil" or another word,
   and update the Pomar vocabulary with it.
-- **Importing history from GnuCash:** not planned. Decide whether a one-time import is worth it.
+- ~~Importing history from GnuCash~~: resolved on 28/11/2026: dropped, no one-time import.
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).
 
@@ -353,3 +354,4 @@ No sync question is open.
 | 24/10/2026 | **M4 detailed** in `backlog.md` (S1 to S8). Installment accounting decided by the user: one transaction per installment, in its fatura. |
 | 28/10/2026 | **M4 walked through by the user in the real Wails window** on a test livro with synthetic files; all S1 to S8 behave as built, holidays were dropped for a weekend-only adjustment, and the definition of done (real livro, real statements, real recurring items) is still open. Details in the `backlog.md` progress log. |
 | 28/10/2026 | **M5 detailed** in `backlog.md` (S1 to S9, reordered so the shared report filters come second). Decisions are proposals to confirm per story: budgets by tag with a repeating default, realized from posted `Expenses` splits only, state thresholds 80% and 100%, drill-down ending in the register, projected cash flow counting a card statement once. | 
+| 28/11/2026 | **M10 detailed** in `backlog.md` (S1 to S5: transfer pairs, rules that propose the other account, matching a possible duplicate, CSV with column mapping, more OFX files), from the GnuCash import study. **Importing a GnuCash book is dropped** (open question closed). |

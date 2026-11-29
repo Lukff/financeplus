@@ -2,7 +2,8 @@
 
 > Reference study from the item in [backlog.md](backlog.md) (requested 13/11/2026), completed 28/11/2026
 > and revised the same day against the GnuCash source (see *Sources and verification*).
-> This document records findings and candidate stories for future prioritization; it is not committed scope.
+> This document records findings. Candidates 1 to 4 were detailed as M10 in [backlog.md](backlog.md) on
+> 28/11/2026, where the stories and their decisions now live; candidate 5 was dropped.
 
 ## 1. GnuCash 5.x import architecture and supported formats
 
@@ -58,7 +59,8 @@ The file formats the `aqb` module reads are not listed in the GnuCash sources: i
 
 ## 3. Candidate stories for FinancePlus
 
-Ordered by practical value and fit with the current architecture:
+As studied, ordered by practical value and fit with the current architecture. M10 reorders them
+(transfer pairs first):
 
 1. **Generic CSV importer with column mapping and saved per-ledger profiles:**
    Fallback for any `.csv` file not claimed by a dedicated importer (`mercadopago`, etc.). Presents a short preview and column-mapping step (`Date`, `Description` from 1–2 columns, signed/negated `Amount` or paired `Deposit` / `Withdrawal`, optional `Time`, `ExternalID`, `Balance`), delimiter/encoding/header-footer skip settings, and saved named profiles in SQLite auto-suggested by header signature + remembered account. Outputs standard `StatementLine`s into `importers.Plan` / `Commit` / `Undo`.
@@ -73,11 +75,10 @@ Ordered by practical value and fit with the current architecture:
    - Extend `StatusTransferPair` (as an opt-in `link` suggestion) when another account has an imported line with the exact opposite amount within ±3 days still posted against `Income`/`Expenses`, even without `KindInternal`.
 4. **Counterpart-account action in rules and history suggestions (follow-up to `M2-S10`):**
    Add an optional `counterpart_account_id` action (mutually exclusive with tags/payee) to `categorization_rules`, surface a "Create rule" offer when the user sets "Veio de / Foi para" in the import review, and suggest recurring counterpart accounts from `import_lines.assigned_counterpart_account_id` history.
-5. **One-time GnuCash history migration (re: open question in [project.md](project.md)):**
-   Not a statement importer; only worth building if migrating a real GnuCash book. The cleanest offline pure-Go path is reading `.gnucash` gzipped XML (`compress/gzip` + `encoding/xml`) or multi-split CSV export during a one-time *"Import GnuCash book"* flow: real accounts (`BANK`, `CASH`, `ASSET`, `CREDIT`, `LIABILITY`, `EQUITY`) map to FinancePlus accounts (preserving `value` and `quantity` currencies directly), while `EXPENSE` and `INCOME` hierarchies collapse to `Expenses`/`Income` splits tagged with tag trees mirroring the GnuCash account path. `RECEIVABLE`, `PAYABLE`, `STOCK`, `MUTUAL` and `TRADING` accounts still need a decision (securities are not modelled).
 
 ## 4. Not recommended (leave out of scope)
 
+- **One-time GnuCash book migration** (dropped by the user on 28/11/2026): not a statement importer.
 - **AqBanking and online banking protocols (FinTS/HBCI, EBICS, OFX DirectConnect):** Heavy C dependency, online, and region-specific.
 - **MT940 / MT942 and CAMT.053 for now:** Corporate/European formats with little relevance to personal banking in Brazil or retail USD accounts. If an EU/SEPA account without OFX/CSV is ever needed, CAMT.053 can be added later as a small pure-Go `encoding/xml` package without AqBanking.
 - **QIF for ongoing statement imports:** Strictly inferior to OFX and CSV (no IDs, ambiguous dates, no currency).
