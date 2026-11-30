@@ -6,7 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M9 and UX1 to UX5 are archived in [`backlog/`](backlog/) (one file each); M10 is detailed
 > below.
-> Last updated: 29/11/2026
+> Last updated: 30/11/2026
 
 ---
 
@@ -303,9 +303,15 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 ## Ideas (not committed)
 
-Priority set by the user on 26/11/2026 (the rest stays unordered; one password per ledger became M6,
-one-off forecast entries became M7, English UI translation shipped on 27/11/2026, the app's
-own title bar became M8, and other currencies became M9): nothing left in the order.
+Upcoming priorities recorded on 30/11/2026 (the 26/11/2026 priorities all shipped or became
+M6–M9; the rest below stays unordered):
+
+1. **Release pipeline (`develop` → `main` with version tags):** move day-to-day development to
+   `develop` and add a pipeline driven by version tags to build the executables and publish them as
+   releases on merges/MRs into `main`.
+2. **Evaluate an installer:** assess packaging the app with an installer.
+3. **Application update path:** prepare the path for updating the app to new versions (whether
+   distributed as an executable or via an installer).
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
