@@ -37,9 +37,11 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 manual entry matched once stays matched, and more statement files can be imported.
 
 **Status:** drafted 28/11/2026 from the [GnuCash import study](gnucash-imports.md); S1 (TED wording
-pending) and S2 built on 29/11/2026, S3 on 01/12/2026, the others not started. Stories are in priority order. The
-criteria of S4 and S5 rest on assumptions about files nobody has provided yet: each is revised
-against a real sample (kept in `local/samples/`) before it is built.
+pending) and S2 built on 29/11/2026, S3 on 01/12/2026, S4 not started, S5 on hold. Stories are in
+priority order. The criteria of S4 and S5 rest on assumptions about files: each is revised against
+a real sample (kept in `local/`) before it is built. S5 is on hold since 01/12/2026: the user cannot
+get an OFX with `NAME` and `MEMO` or with several statements, and the Nubank OFX files (one
+statement, no `NAME` per line) do not exercise it.
 UI changes are approved with screenshots before they are built.
 
 **Decided with the user (28/11/2026):**
@@ -190,7 +192,7 @@ statements from banks without OFX or a dedicated importer.
 **Dependencies:** M10-S3 (so a cross-source possible duplicate can be matched). The importer
 interface gains parse settings: record it in `technical-decisions.md`.
 
-### M10-S5: Read more OFX files
+### M10-S5: Read more OFX files *(on hold until a real OFX with `NAME` and `MEMO`, or with several statements, is available)*
 
 **As** the user, **I want** OFX files from other banks to import with useful descriptions, **so
 that** the Nubank export is not the only shape that works well.
