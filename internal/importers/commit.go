@@ -218,7 +218,7 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 		}
 		res.BatchID, err = db.InsertImportBatch(ctx, tx, db.ImportBatch{
 			Source: in.Statement.Info.SourceID, FileName: in.FileName, FileSHA256: in.FileSHA256,
-			AccountID: in.AccountID, PeriodStart: fresh.PeriodStart, PeriodEnd: fresh.PeriodEnd,
+			AccountID: in.AccountID, PeriodStart: fresh.PeriodStart, PeriodEnd: fresh.PeriodEnd, ProfileID: in.Statement.Info.ProfileID,
 			CreatedCount: res.Created + res.Linked, DuplicateCount: res.Duplicate, SkippedCount: res.Skipped, MatchedCount: res.Matched,
 		})
 		if err != nil {
@@ -365,6 +365,11 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 		}
 
 		info := in.Statement.Info
+		if info.ProfileID != 0 {
+			if err := db.SetImportProfileAccount(ctx, tx, info.ProfileID, in.AccountID); err != nil {
+				return err
+			}
+		}
 		if info.ExternalAccountID != "" {
 			if err := db.RememberImportAccount(ctx, tx, info.SourceID, in.AccountID, info.ExternalAccountID); err != nil {
 				return err

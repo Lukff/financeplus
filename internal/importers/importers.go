@@ -55,6 +55,10 @@ type StatementInfo struct {
 	BankID            string // bank code as in the file, empty when absent
 	BranchID          string // branch code as in the file, empty when absent
 	AccountType       string // account type as in the file (for example CHECKING), empty when absent
+	// ProfileID is the saved mapping profile a generic CSV was read with, 0 for a mapping that was
+	// not saved and for every other source. A batch records it, so two profiles of the same source
+	// count as different sources when looking for a possible duplicate.
+	ProfileID int64
 	// CardInvoice is the summary of a card invoice whose file has one (the Mercado Pago invoice
 	// PDF); nil for every other statement. It is information for the review, already validated
 	// against the lines by the importer.
@@ -126,6 +130,17 @@ type Importer interface {
 	Extensions() []string
 	Detect(data []byte) Confidence
 	Parse(data []byte) (Statement, error)
+}
+
+// Configurable is an Importer that cannot read a file without settings from the user (the generic
+// CSV importer's column mapping). Its Parse answers with the error that says a mapping is needed;
+// callers with settings use ParseWith. Settings are the source's own JSON document.
+type Configurable interface {
+	Importer
+	// ParseWith reads the file with settings (the JSON the source defines).
+	ParseWith(data []byte, settings []byte) (Statement, error)
+	// Sniff proposes settings for the file as JSON, or nil when it cannot tell.
+	Sniff(data []byte) []byte
 }
 
 // Registry holds importers by ID. The zero value is not usable; use NewRegistry.

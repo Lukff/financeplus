@@ -12,6 +12,7 @@
   let { open = $bindable(), sources }: Props = $props();
 
   const TEXTS: Record<string, { name: () => string; tip: () => string }> = {
+    csv: { name: () => m.imp_source_csv_name(), tip: () => m.imp_source_csv_tip() },
     ofx: { name: () => m.imp_source_ofx_name(), tip: () => m.imp_source_ofx_tip() },
     mercadopago: { name: () => m.imp_source_mercadopago_name(), tip: () => m.imp_source_mercadopago_tip() },
     "mercadopago-card": {

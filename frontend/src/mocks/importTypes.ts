@@ -15,6 +15,8 @@ export interface Statement<TCardInvoice = unknown> {
   balance: number | null;
   balanceDate: string;
   externalAccountId: string;
+  /** The CSV mapping profile the file was read with, 0 for none and for every other source. */
+  profileId?: number;
   lines: StatementLine[];
   /** Set only by the card invoice importer (StatementInfo.CardInvoice). */
   cardInvoice?: TCardInvoice;

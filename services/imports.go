@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 
 	"financeplus/internal/db"
 	"financeplus/internal/errs"
 	"financeplus/internal/importers"
+	"financeplus/internal/importers/csvmap"
 	"financeplus/internal/ledgers"
 
 	// Sources register themselves in importers.Default from init.
@@ -87,8 +89,14 @@ type ImportFile struct {
 	FileName   string        `json:"fileName"`
 	FileSHA256 string        `json:"fileSha256"`
 	Statement  StatementInfo `json:"statement"`
-	// SuggestedAccountID is the account remembered for the file's external account identifier, or 0.
+	// SuggestedAccountID is the account remembered for the file's external account identifier, or
+	// the last one a matching CSV profile imported into, or 0.
 	SuggestedAccountID int64 `json:"suggestedAccountId"`
+	// NeedsMapping says the file is a CSV no dedicated source recognizes: the review waits for the
+	// mapping step (Mapping), and Statement only names the source.
+	NeedsMapping bool `json:"needsMapping"`
+	// Mapping is set with NeedsMapping.
+	Mapping *ImportMapping `json:"mapping"`
 }
 
 type ImportRequest struct {
@@ -98,6 +106,10 @@ type ImportRequest struct {
 	AccountID int64  `json:"accountId"`
 	// ConfirmKind accepts a target account of another kind than the statement's.
 	ConfirmKind bool `json:"confirmKind"`
+	// Settings is the column mapping of a generic CSV file (after the mapping step); null for every
+	// other file. ProfileID is the saved profile it comes from, 0 when not saved.
+	Settings  *ImportCSVSettings `json:"settings"`
+	ProfileID int64              `json:"profileId"`
 }
 
 type ImportLineDecision struct {
@@ -526,7 +538,10 @@ func (s *ImportService) Read(data []byte, fileName string) (ImportFile, error) {
 	if err != nil {
 		return ImportFile{}, err
 	}
-	imp, st, err := s.parse(data)
+	imp, st, err := s.parse(context.Background(), conn, data, nil, 0, 0)
+	if errors.Is(err, csvmap.ErrNeedsMapping) {
+		return s.needsMapping(conn, data, fileName)
+	}
 	if err != nil {
 		return ImportFile{}, err
 	}
@@ -549,11 +564,11 @@ func (s *ImportService) Plan(req ImportRequest) (ImportPlan, error) {
 	if err != nil {
 		return ImportPlan{}, err
 	}
-	imp, st, err := s.parse(req.Data)
+	ctx := context.Background()
+	imp, st, err := s.parse(ctx, conn, req.Data, req.Settings, req.ProfileID, req.AccountID)
 	if err != nil {
 		return ImportPlan{}, err
 	}
-	ctx := context.Background()
 	p, err := importers.Plan(ctx, conn, planInput(req, st))
 	if err != nil {
 		return ImportPlan{}, err
@@ -577,11 +592,11 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 	if err != nil {
 		return ImportResult{}, err
 	}
-	_, st, err := s.parse(req.Data)
+	ctx := context.Background()
+	_, st, err := s.parse(ctx, conn, req.Data, req.Settings, req.ProfileID, req.AccountID)
 	if err != nil {
 		return ImportResult{}, err
 	}
-	ctx := context.Background()
 	p, err := importers.Plan(ctx, conn, planInput(req.ImportRequest, st))
 	if err != nil {
 		return ImportResult{}, err
@@ -711,7 +726,40 @@ func (s *ImportService) SuggestLines(req ImportSuggestLinesRequest) ([]ImportLin
 	return out, nil
 }
 
-func (s *ImportService) parse(data []byte) (importers.Importer, importers.Statement, error) {
+// needsMapping answers Read for a CSV file no dedicated source recognizes.
+func (s *ImportService) needsMapping(conn db.Querier, data []byte, fileName string) (ImportFile, error) {
+	imp, err := s.csvImporter()
+	if err != nil {
+		return ImportFile{}, err
+	}
+	mapping, last, err := s.mappingFor(context.Background(), conn, imp, data)
+	if err != nil {
+		return ImportFile{}, err
+	}
+	file := ImportFile{
+		FileName: fileName, FileSHA256: fileHash(data), NeedsMapping: true, Mapping: mapping,
+		Statement: StatementInfo{Source: imp.ID(), SourceName: imp.DisplayName(), AccountKind: mapping.Settings.Kind},
+	}
+	if last != 0 {
+		if a, err := db.GetAccount(context.Background(), conn, last); err == nil && !a.Closed && !a.Placeholder {
+			file.SuggestedAccountID = a.ID
+		}
+	}
+	return file, nil
+}
+
+// parse reads the file with the source that recognizes it, or with the CSV mapping when there is one.
+func (s *ImportService) parse(ctx context.Context, conn db.Querier, data []byte, set *ImportCSVSettings, profileID, accountID int64) (importers.Importer, importers.Statement, error) {
+	if set != nil {
+		if err := checkProfile(ctx, conn, profileID); err != nil {
+			return nil, importers.Statement{}, err
+		}
+		cur, err := s.currencyOf(ctx, conn, accountID)
+		if err != nil {
+			return nil, importers.Statement{}, err
+		}
+		return s.parseMapped(data, *set, profileID, cur)
+	}
 	matches := s.registry.Detect(data)
 	if len(matches) == 0 {
 		return nil, importers.Statement{}, ErrUnknownFormat

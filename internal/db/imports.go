@@ -36,8 +36,10 @@ type ImportBatch struct {
 	DuplicateCount int
 	SkippedCount   int
 	MatchedCount   int
-	CreatedAt      string
-	UndoneAt       string // empty while the batch is active
+	// ProfileID is the CSV mapping profile the batch was read with, 0 for none.
+	ProfileID int64
+	CreatedAt string
+	UndoneAt  string // empty while the batch is active
 }
 
 type ImportLine struct {
@@ -67,11 +69,24 @@ type ImportLine struct {
 }
 
 const batchColumns = `id, source, file_name, file_sha256, account_id, period_start, period_end,
-	created_count, duplicate_count, skipped_count, matched_count, created_at, undone_at`
+	created_count, duplicate_count, skipped_count, matched_count, created_at, undone_at, profile_id`
 
 const lineColumns = `l.id, l.batch_id, l.line_no, l.date, l.time, l.amount, l.description,
 	l.external_id, l.balance, l.fingerprint, l.outcome, l.transaction_id, l.assigned_payee_id,
 	l.suggested_tag_id, l.suggestion_source, l.suggestion_confidence, l.assigned_counterpart_account_id`
+
+func nullIfZero(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
+}
+
+// SourceKey identifies where a batch came from: the source, and for a generic CSV its profile. A
+// line looks like an earlier one "from another source" when their keys differ.
+func SourceKey(source string, profileID int64) string {
+	return fmt.Sprintf("%s:%d", source, profileID)
+}
 
 func nullIfEmpty(s string) any {
 	if s == "" {
@@ -93,9 +108,10 @@ func (x lineAndAccount) Scan(dest ...any) error { return x.s.Scan(append(dest, x
 func scanBatch(s scanner) (ImportBatch, error) {
 	var b ImportBatch
 	var ps, pe, undone sql.NullString
+	var profile sql.NullInt64
 	err := s.Scan(&b.ID, &b.Source, &b.FileName, &b.FileSHA256, &b.AccountID, &ps, &pe,
-		&b.CreatedCount, &b.DuplicateCount, &b.SkippedCount, &b.MatchedCount, &b.CreatedAt, &undone)
-	b.PeriodStart, b.PeriodEnd, b.UndoneAt = ps.String, pe.String, undone.String
+		&b.CreatedCount, &b.DuplicateCount, &b.SkippedCount, &b.MatchedCount, &b.CreatedAt, &undone, &profile)
+	b.PeriodStart, b.PeriodEnd, b.UndoneAt, b.ProfileID = ps.String, pe.String, undone.String, profile.Int64
 	return b, err
 }
 
@@ -120,10 +136,10 @@ func InsertImportBatch(ctx context.Context, tx Tx, b ImportBatch) (int64, error)
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO import_batches
 			(source, file_name, file_sha256, account_id, period_start, period_end,
-			 created_count, duplicate_count, skipped_count, matched_count)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 created_count, duplicate_count, skipped_count, matched_count, profile_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.Source, b.FileName, b.FileSHA256, b.AccountID, nullIfEmpty(b.PeriodStart), nullIfEmpty(b.PeriodEnd),
-		b.CreatedCount, b.DuplicateCount, b.SkippedCount, b.MatchedCount)
+		b.CreatedCount, b.DuplicateCount, b.SkippedCount, b.MatchedCount, nullIfZero(b.ProfileID))
 	if err != nil {
 		return 0, fmt.Errorf("insert import batch: %w", err)
 	}
@@ -315,11 +331,12 @@ type ManualCandidate struct {
 }
 
 // ListManualCandidates returns the posted transactions with a split on the account, dated in
-// [from, to], that no 'created' line of an import into that account points to, with their net
-// amount on the account, ordered by date and id. Forecast entries are left out, and so are
-// opening balances (transactions touching the opening balances account): no statement line is
-// one.
-func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from, to string) ([]ManualCandidate, error) {
+// [from, to], that no 'created' or 'matched' line of an import into that account from the source
+// with the given SourceKey points to, with their net amount on the account, ordered by date and
+// id. An entry another source or another CSV profile imported is a candidate: the same period in
+// two formats must not count twice. Forecast entries are left out, and so are opening balances
+// (transactions touching the opening balances account): no statement line is one.
+func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from, to, sourceKey string) ([]ManualCandidate, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT t.id, t.date, SUM(s.quantity), t.description
 		 FROM transactions t JOIN splits s ON s.transaction_id = t.id
@@ -327,12 +344,12 @@ func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from,
 		   AND NOT EXISTS (
 		       SELECT 1 FROM import_lines l JOIN import_batches b ON b.id = l.batch_id
 		       WHERE l.transaction_id = t.id AND l.outcome IN ('created', 'matched') AND b.account_id = ?
-		         AND b.undone_at IS NULL)
+		         AND b.undone_at IS NULL AND b.source || ':' || COALESCE(b.profile_id, 0) = ?)
 		   AND NOT EXISTS (
 		       SELECT 1 FROM splits o JOIN accounts oa ON oa.id = o.account_id
 		       WHERE o.transaction_id = t.id AND oa.type = 'equity' AND oa.subtype = '`+OpeningBalancesSubtype+`')
 		 GROUP BY t.id
-		 ORDER BY t.date, t.id`, accountID, from, to, accountID)
+		 ORDER BY t.date, t.id`, accountID, from, to, accountID, sourceKey)
 	if err != nil {
 		return nil, fmt.Errorf("list manual candidates: %w", err)
 	}

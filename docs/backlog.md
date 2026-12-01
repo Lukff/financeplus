@@ -6,7 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M9 and UX1 to UX5 are archived in [`backlog/`](backlog/) (one file each); M10 is detailed
 > below.
-> Last updated: 30/11/2026
+> Last updated: 01/12/2026
 
 ---
 
@@ -37,7 +37,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 manual entry matched once stays matched, and more statement files can be imported.
 
 **Status:** drafted 28/11/2026 from the [GnuCash import study](gnucash-imports.md); S1 (TED wording
-pending) and S2 built on 29/11/2026, S3 on 01/12/2026, S4 not started, S5 on hold. Stories are in
+pending) and S2 built on 29/11/2026, S3 and S4 on 01/12/2026, S5 on hold. Stories are in
 priority order. The criteria of S4 and S5 rest on assumptions about files: each is revised against
 a real sample (kept in `local/`) before it is built. S5 is on hold since 01/12/2026: the user cannot
 get an OFX with `NAME` and `MEMO` or with several statements, and the Nubank OFX files (one
@@ -173,28 +173,41 @@ mark kept).
 statements from banks without OFX or a dedicated importer.
 
 **Acceptance criteria**
-- [ ] A `.csv` no dedicated importer recognizes opens a mapping step with a preview: delimiter,
+- [x] A `.csv` no dedicated importer recognizes opens a mapping step with a preview: delimiter,
       encoding (UTF-8 or Windows-1252), rows to skip at start and end, date column and format,
       number format, description (one or two columns), amount (one signed column, optionally
       inverted, or separate in and out columns), and optionally time, identifier and balance.
-- [ ] The mapping handles the two layouts of the Nubank CSV (real samples in `local/`, 01/12/2026):
+- [x] The mapping handles the two layouts of the Nubank CSV (real samples in `local/`, 01/12/2026):
       the account's `Data,Valor,Identificador,Descrição` (`DD/MM/AAAA`, signed amount with a decimal
       point, a UUID identifier equal to the OFX `FITID`) and the card's `date,title,amount`
       (`AAAA-MM-DD`, decimal comma with `.` for thousands, purchases **positive**, credits written
       `- 9,99` with a space, no identifier). The preview shows the sign inverted for the card.
-- [ ] Amounts are parsed to minor units of the account's currency without floats; a line that cannot
+- [x] Amounts are parsed to minor units of the account's currency without floats; a line that cannot
       be read blocks the import, naming the line.
-- [ ] The mapping is saved in the ledger as a named profile and suggested for a file with the same
+- [x] The mapping is saved in the ledger as a named profile and suggested for a file with the same
       header, with its last target account; profiles can be renamed and deleted.
-- [ ] The result goes through the same plan, review, commit and undo as every source.
-- [ ] A line with the same amount, dated within 3 days of one imported into the account **from
+- [x] The result goes through the same plan, review, commit and undo as every source.
+- [x] A line with the same amount, dated within 3 days of one imported into the account **from
       another source or profile**, is a possible duplicate (so the same period in two formats does
       not double).
-- [ ] The Nubank CSV of a period imported after (or before) its OFX gives the lines as duplicates:
+- [x] The Nubank CSV of a period imported after (or before) its OFX gives the lines as duplicates:
       the account's by the identifier, the card's by the fingerprint. A line whose text differs
       between the two files is shown as a possible duplicate, not created twice.
-- [ ] Synthetic fixtures cover the delimiters, encodings, amount layouts and refusals, and
+- [x] Synthetic fixtures cover the delimiters, encodings, amount layouts and refusals, and
       reproduce the two Nubank layouts with invented data (the real files never enter the repository).
+
+**As built (01/12/2026):** package `internal/importers/csvmap` (source `csv`, `Detect` 10). The
+mapping step comes between choosing the file and choosing the account and starts from what the file
+suggests (delimiter, encoding, header, rows above the table, columns, date and number formats; never the
+kind or the inversion, which stay the user's choice) or from the saved profile with the same header. A
+saved profile keeps the mapping and the last account; it can be renamed and deleted in the step. A
+line that cannot be read blocks the mapping with the file line, in the preview. A line of another
+source or profile is a possible duplicate (a line of its own source and profile never is). The Nubank
+CSVs of a period dedupe against their OFX in both orders (tests with synthetic fixtures built from the
+OFX ones; also checked locally, counts only, with the real CSV and OFX of 01/12/2026: the account's 28 lines
+are all duplicates in both orders; the card's CSV after its OFX gives 71 duplicates and 1 possible duplicate
+(a text that differs), and the OFX after the CSV is covered by the identifier fallback). Migration `00027`. Fixtures in
+`testdata/importers/csv/`.
 
 **Out of scope:** XLSX, QIF, multi-line transactions, a column naming the other account or tags.
 
@@ -243,6 +256,9 @@ own unchecked boxes too.
   real window (Windows) on 29/11/2026 with synthetic files only.
 - [ ] **M10-S2:** E2E for a rule filling a line whose other account is in another currency (the
   mock import does not convert, see *M9*; the prefilled amount is covered by a unit test).
+- [ ] **M10-S4:** the mapping step and a saved profile in the real window (Windows) with a real bank CSV
+  other than the two Nubank layouts, and a Windows-1252 file from a real bank (checked on mocks and
+  synthetic fixtures; the real Nubank files were only compared in a throwaway test, never imported).
 - [ ] **M10-S3:** the match toggle and the "Já lançada" badge in the real window at 960 px (checked
   in the mock build only).
 

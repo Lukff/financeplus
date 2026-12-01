@@ -254,7 +254,8 @@ func Plan(ctx context.Context, q db.Querier, in PlanInput) (ImportPlan, error) {
 		Input: in, KindMismatch: mismatch, AccountCurrency: acc.Currency, MainCurrency: mainCur,
 		Lines: make([]PlannedLine, len(lines)),
 	}
-	if err := classify(ctx, q, in.AccountID, lines, minD, maxD, p.Lines); err != nil {
+	sourceKey := db.SourceKey(in.Statement.Info.SourceID, in.Statement.Info.ProfileID)
+	if err := classify(ctx, q, in.AccountID, sourceKey, lines, minD, maxD, p.Lines); err != nil {
 		return ImportPlan{}, err
 	}
 	if err := planProposals(ctx, q, in.AccountID, acc.Currency, mainCur, &p); err != nil {
@@ -529,20 +530,19 @@ type fitKey struct {
 	amount int64
 }
 
-// classify fills out with the status of each line, in this order: exact duplicate, transfer
-// pair by FITID, possible duplicate of a manual entry, transfer pair by date and description, new;
-// then the transfer sides. A matched transaction is claimed by one line only, so two lookalike
-// lines never point to the same transaction.
-func classify(ctx context.Context, q db.Querier, accountID int64, lines []StatementLine, minD, maxD string, out []PlannedLine) error {
-	fps := Fingerprints(accountID, lines)
-	created, err := db.ListCreatedImportLines(ctx, q, accountID, minD, maxD)
-	if err != nil {
-		return err
-	}
+// markExactDuplicates fills out with every line of the statement and marks the exact duplicates of
+// lines imported before (the account's created lines).
+func markExactDuplicates(lines []StatementLine, fps []string, created []db.ImportLine, out []PlannedLine) {
 	byFP := map[string][]db.ImportLine{}
 	byFIT := map[fitKey][]db.ImportLine{}
+	// byFPNoID are the earlier lines that carried no identifier (a CSV without an ID column): a line
+	// that has one and matches no identifier is still a duplicate when the text, date and amount agree.
+	byFPNoID := map[string][]db.ImportLine{}
 	for _, c := range created {
 		byFP[c.Fingerprint] = append(byFP[c.Fingerprint], c)
+		if c.ExternalID == "" {
+			byFPNoID[c.Fingerprint] = append(byFPNoID[c.Fingerprint], c)
+		}
 		if c.ExternalID != "" {
 			k := fitKey{c.ExternalID, c.Date, c.Amount}
 			byFIT[k] = append(byFIT[k], c)
@@ -554,17 +554,37 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 	seenFIT := map[fitKey]int{}
 	for i, l := range lines {
 		out[i] = PlannedLine{Index: i, Line: l, Fingerprint: fps[i], Status: StatusNew}
-		if l.ExternalID != "" {
+		var prev []db.ImportLine
+		switch {
+		case l.ExternalID == "":
+			prev = byFP[fps[i]]
+		default:
 			k := fitKey{l.ExternalID, l.Date, l.Amount}
 			occ := seenFIT[k]
 			seenFIT[k]++
-			if prev := byFIT[k]; occ < len(prev) {
-				out[i].Status, out[i].MatchTransactionID = StatusDuplicate, prev[occ].TransactionID
+			if byFIT[k] != nil && occ < len(byFIT[k]) {
+				prev = byFIT[k][occ : occ+1]
+			} else {
+				prev = byFPNoID[fps[i]]
 			}
-		} else if prev := byFP[fps[i]]; len(prev) > 0 {
+		}
+		if len(prev) > 0 {
 			out[i].Status, out[i].MatchTransactionID = StatusDuplicate, prev[0].TransactionID
 		}
 	}
+}
+
+// classify fills out with the status of each line, in this order: exact duplicate, transfer
+// pair by FITID, possible duplicate of a manual entry, transfer pair by date and description, new;
+// then the transfer sides. A matched transaction is claimed by one line only, so two lookalike
+// lines never point to the same transaction.
+func classify(ctx context.Context, q db.Querier, accountID int64, sourceKey string, lines []StatementLine, minD, maxD string, out []PlannedLine) error {
+	fps := Fingerprints(accountID, lines)
+	created, err := db.ListCreatedImportLines(ctx, q, accountID, minD, maxD)
+	if err != nil {
+		return err
+	}
+	markExactDuplicates(lines, fps, created, out)
 
 	elsewhere, err := db.ListCreatedImportLinesElsewhere(ctx, q, accountID,
 		shiftDate(minD, -PossibleDuplicateDays), shiftDate(maxD, PossibleDuplicateDays))
@@ -595,11 +615,13 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 		return err
 	}
 
-	// Possible duplicates of entries that did not come from an import into this account: same
-	// amount, date within PossibleDuplicateDays; the closest date wins, then the oldest entry. They
-	// come before the pairs by date, whose default would create a second record of such an entry.
+	// Possible duplicates of entries that did not come from an import of this source (and, for a
+	// CSV, this profile) into this account: same amount, date within PossibleDuplicateDays; the
+	// closest date wins, then the oldest entry. That includes what another source or profile
+	// imported, so one period in two formats does not count twice. They come before the pairs by
+	// date, whose default would create a second record of such an entry.
 	from, to := shiftDate(minD, -PossibleDuplicateDays), shiftDate(maxD, PossibleDuplicateDays)
-	manual, err := db.ListManualCandidates(ctx, q, accountID, from, to)
+	manual, err := db.ListManualCandidates(ctx, q, accountID, from, to, sourceKey)
 	if err != nil {
 		return err
 	}

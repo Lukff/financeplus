@@ -16,6 +16,9 @@ import type { createRuleBackend, RuleResult } from "./rules";
 import { createSuggester, type HistoryEntry, type Suggestion } from "./suggestions";
 import { needsConfirmation, planImportUndo } from "./importUndo";
 import type { Statement as RawStatement, StatementLine } from "./importTypes";
+import { sniff, type CsvSettings } from "./csvImport";
+import { parseOfx } from "./ofxParse";
+import { createCsvBackend, parseMappedCsv, type StoredProfile } from "./csvBackend";
 
 type Statement = RawStatement<CardInvoice>;
 
@@ -26,7 +29,6 @@ function fail(code: string, params?: Record<string, unknown>): never {
 
 const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
 
-const OFX = { source: "ofx", sourceName: "OFX" };
 const MERCADO_PAGO = { source: "mercadopago", sourceName: "Mercado Pago" };
 const MERCADO_PAGO_CARD = { source: "mercadopago-card", sourceName: "Mercado Pago" };
 
@@ -64,22 +66,6 @@ function decode(bytes: Uint8Array): string {
 function toBytes(data: string | null): Uint8Array {
   const binary = atob(data ?? "");
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
-}
-
-function parseDate(tag: string, line: number, value: string): string {
-  const match = /^(\d{4})(\d{2})(\d{2})/.exec(value);
-  const iso = match ? `${match[1]}-${match[2]}-${match[3]}` : "";
-  const d = new Date(`${iso}T00:00:00Z`);
-  if (!match || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso)
-    fail("ofx_invalid_date", { tag, line, value });
-  return iso;
-}
-
-function parseAmount(tag: string, line: number, value: string): number {
-  const match = /^([+-]?)(\d+)(?:[.,](\d{1,2}))?$/.exec(value.trim());
-  if (!match) fail("ofx_invalid_amount", { tag, line, value });
-  const centavos = Number(match![2]) * 100 + Number((match![3] ?? "").padEnd(2, "0") || 0);
-  return match![1] === "-" ? -centavos : centavos;
 }
 
 const MP_SUMMARY = "INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE";
@@ -226,8 +212,9 @@ function parseMercadoPagoCard(bytes: Uint8Array): Statement {
 }
 
 /** Parses supported OFX 1.x SGML, Mercado Pago CSV, or card invoice PDF; rejects unknown formats. */
-function parseStatement(data: string | null): Statement {
+function parseStatement(data: string | null, csv: CsvSettings | null = null, profileId = 0): Statement {
   const bytes = toBytes(data);
+  if (csv) return parseMappedCsv(bytes, csv, profileId);
   if (String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-") return parseMercadoPagoCard(bytes);
   const text = decode(bytes);
   if (
@@ -237,63 +224,12 @@ function parseStatement(data: string | null): Statement {
       .startsWith(MP_SUMMARY)
   )
     return parseMercadoPago(text);
-  if (!/^\s*(OFXHEADER:|<\?xml|<\?OFX|<OFX>)/i.test(text) || !/<OFX>/i.test(text)) fail("import_unknown_format");
+  if (!/^\s*(OFXHEADER:|<\?xml|<\?OFX|<OFX>)/i.test(text) || !/<OFX>/i.test(text)) {
+    if (sniff(bytes)) fail("csv_needs_mapping");
+    fail("import_unknown_format");
+  }
 
-  const st: Statement = {
-    ...OFX,
-    kind: "bank",
-    currency: "",
-    periodStart: "",
-    periodEnd: "",
-    balance: null,
-    balanceDate: "",
-    externalAccountId: "",
-    lines: [],
-  };
-  let statements = 0;
-  let current: (Partial<StatementLine> & { open: boolean }) | null = null;
-  let ledgerBal = false;
-  const rows = text.split(/\r\n|\r|\n/);
-  rows.forEach((row, i) => {
-    const lineNo = i + 1;
-    for (const m of row.matchAll(/<(\/?)([A-Za-z0-9.]+)>([^<]*)/g)) {
-      const closing = m[1] === "/";
-      const tag = m[2].toUpperCase();
-      const value = m[3].trim();
-      if (tag === "STMTRS" || tag === "CCSTMTRS") {
-        if (!closing && ++statements > 1) fail("ofx_multiple_statements", { tag, line: lineNo });
-        if (!closing) st.kind = tag === "CCSTMTRS" ? "credit_card" : "bank";
-      } else if (tag === "STMTTRN") {
-        if (closing) {
-          if (current) {
-            st.lines.push({
-              date: current.date ?? "",
-              amount: current.amount ?? 0,
-              description: current.description ?? "",
-              externalId: current.externalId ?? "",
-            });
-          }
-          current = null;
-        } else current = { open: true };
-      } else if (tag === "LEDGERBAL") ledgerBal = !closing;
-      else if (closing || value === "") continue;
-      else if (current) {
-        if (tag === "DTPOSTED") current.date = parseDate(tag, lineNo, value);
-        else if (tag === "TRNAMT") current.amount = parseAmount(tag, lineNo, value);
-        else if (tag === "FITID") current.externalId = value;
-        else if (tag === "MEMO") current.description = value;
-        else if (tag === "NAME" && !current.description) current.description = value;
-      } else if (ledgerBal) {
-        if (tag === "BALAMT") st.balance = parseAmount(tag, lineNo, value);
-        else if (tag === "DTASOF") st.balanceDate = parseDate(tag, lineNo, value);
-      } else if (tag === "CURDEF") st.currency = value;
-      else if (tag === "ACCTID") st.externalAccountId = value;
-      else if (tag === "DTSTART") st.periodStart = parseDate(tag, lineNo, value);
-      else if (tag === "DTEND") st.periodEnd = parseDate(tag, lineNo, value);
-    }
-  });
-  if (statements === 0) fail("ofx_no_statement");
-  return st;
+  return parseOfx(text);
 }
 
 // ---------- pipeline ----------
@@ -430,6 +366,8 @@ interface StoredBatch {
   duplicate: number;
   skipped: number;
   matched: number;
+  /** The CSV mapping profile it was read with, 0 for none. */
+  profileId: number;
   /** Empty while the batch is active. */
   undoneAt: string;
   /** Replaced forecasts by transaction id; invoking restores the forecast. */
@@ -462,6 +400,7 @@ interface LedgerImports {
   lines: StoredLine[];
   /** "source|external id" -> account id. */
   remembered: Map<string, number>;
+  profiles: StoredProfile[];
 }
 
 export interface ImportHost {
@@ -543,6 +482,8 @@ interface ReqBase {
   fileName: string;
   accountId: number;
   confirmKind: boolean;
+  settings?: CsvSettings | null;
+  profileId?: number;
 }
 
 export function createImportBackend(ledgerId: () => string | null, host: ImportHost) {
@@ -561,9 +502,20 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     const id = ledgerId();
     if (!id) fail("no_ledger_open");
     let s = stores.get(id);
-    if (!s) stores.set(id, (s = { batches: [], lines: [], remembered: new Map() }));
+    if (!s) stores.set(id, (s = { batches: [], lines: [], remembered: new Map(), profiles: [] }));
     return s;
   }
+
+  const csv = createCsvBackend<Statement, ReturnType<typeof statementInfo>>({
+    profiles: () => store().profiles,
+    setProfiles: (list) => (store().profiles = list),
+    batches: () => store().batches,
+    account: (id) => host.account(id),
+    statementInfo: (st) => statementInfo(st),
+    parseStatement,
+    hash: async (data) => hash(toBytes(data)),
+    toBytes,
+  });
 
   function checkTarget(st: Statement, req: ReqBase): boolean {
     const a = host.account(req.accountId);
@@ -593,7 +545,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     l.outcome === "created" || (l.outcome === "matched" && !!l.transactionId && !!host.transaction(l.transactionId));
 
   function classify(accountId: number, st: Statement): PlannedLine[] {
-    const { lines: stored } = store();
+    const { lines: stored, batches: storedBatches } = store();
     const active = new Set(
       store()
         .batches.filter((b) => !b.undoneAt)
@@ -653,6 +605,11 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         seenFit.set(k, occ + 1);
         const prev = created.filter((c) => c.externalId === l.externalId && c.date === l.date && c.amount === l.amount);
         if (occ < prev.length) [l.status, l.matchTransactionId] = ["duplicate", prev[occ].transactionId];
+        else {
+          // A line with an identifier is still a duplicate of an earlier one that had none (a CSV) when the text agrees.
+          const bare = created.find((c) => !c.externalId && c.fingerprint === l.fingerprint);
+          if (bare) [l.status, l.matchTransactionId] = ["duplicate", bare.transactionId];
+        }
       } else {
         const prev = created.find((c) => c.fingerprint === l.fingerprint);
         if (prev) [l.status, l.matchTransactionId] = ["duplicate", prev.transactionId];
@@ -668,7 +625,13 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
 
     // Possible duplicates of manual entries: same amount, date within three days. They come before
     // the pairs by date, whose default would create a second record of such an entry.
-    const importedHere = new Set(created.map((c) => c.transactionId));
+    // Entries another source or CSV profile imported count as manual: one period in two formats must not double.
+    const sourceKey = `${st.source}:${st.profileId ?? 0}`;
+    const batchKey = (id: number) => {
+      const b = storedBatches.find((x) => x.id === id);
+      return `${b?.source}:${b?.profileId ?? 0}`;
+    };
+    const importedHere = new Set(created.filter((c) => batchKey(c.batchId) === sourceKey).map((c) => c.transactionId));
     const manual = host.entriesOf(accountId).filter((e) => !importedHere.has(e.id));
     const entries = new Map(manual.map((e) => [e.id, e]));
     for (const l of out) {
@@ -958,13 +921,20 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     // Ordered by ID.
     Sources: async () =>
       ok([
+        { id: "csv", name: "CSV", extensions: ["csv"], accountKinds: ["bank", "credit_card"] },
         { id: "mercadopago", name: "Mercado Pago", extensions: ["csv"], accountKinds: ["bank"] },
         { id: "mercadopago-card", name: "Mercado Pago", extensions: ["pdf"], accountKinds: ["credit_card"] },
         { id: "ofx", name: "OFX", extensions: ["ofx", "qfx"], accountKinds: ["bank", "credit_card"] },
       ]),
 
     Read: async (data: string | null, fileName: string) => {
-      const st = parseStatement(data);
+      let st: Statement;
+      try {
+        st = parseStatement(data);
+      } catch (e) {
+        if ((e as { cause?: { code?: string } }).cause?.code !== "csv_needs_mapping") throw e;
+        return structuredClone(csv.needsMapping(data, fileName, await hash(toBytes(data))));
+      }
       const sha = await hash(toBytes(data));
       const remembered = st.externalAccountId
         ? (store().remembered.get(`${st.source}|${st.externalAccountId}`) ?? 0)
@@ -975,11 +945,15 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         fileSha256: sha,
         statement: statementInfo(st),
         suggestedAccountId: a && !a.closed && !a.placeholder ? remembered : 0,
+        needsMapping: false,
+        mapping: null,
       });
     },
 
+    ...csv.service,
+
     Plan: async (req: ReqBase) => {
-      const st = parseStatement(req.data);
+      const st = parseStatement(req.data, req.settings, req.profileId);
       const { _lines, ...out } = plan(req, st, await hash(toBytes(req.data)));
       return ok(out);
     },
@@ -996,7 +970,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         links?: { index: number; transactionId: number }[] | null;
       },
     ) => {
-      const st = parseStatement(req.data);
+      const st = parseStatement(req.data, req.settings, req.profileId);
       const sha = await hash(toBytes(req.data));
       const planned = plan(req, st, sha)._lines;
       const actions = planned.map((l) => l.defaultAction as Action);
@@ -1103,9 +1077,12 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         duplicate: 0,
         skipped: 0,
         matched: 0,
+        profileId: st.profileId ?? 0,
         undoneAt: "",
       };
       s.batches.push(batch);
+      const profile = s.profiles.find((p) => p.id === batch.profileId);
+      if (profile) profile.lastAccountId = req.accountId;
       const result = {
         batchId: batch.id,
         created: 0,

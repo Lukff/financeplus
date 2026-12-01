@@ -1,0 +1,23 @@
+Data,Valor,Identificador,Descrição
+02/03/2026,3.21,89ef0da3-9570-5c21-a77d-bef134e4446f,Crédito em conta
+04/03/2026,5000.00,a50027e1-5a1b-5297-959b-2758ae905799,Resgate RDB
+04/03/2026,-4850.00,edd0ae27-6142-56d3-9d8e-bce52f2fab79,Transferência enviada pelo Pix - COMERCIAL EXEMPLO DE ELETRONICOS LTDA - 11.111.111/0001-11 - BANCO EXEMPLO S.A. (0999) Agência: 1 Conta: 1234567-8
+04/03/2026,3200.00,f43b6294-776e-5c1c-8f84-615046ac3214,Transferência recebida pelo Pix - MARIA TESTE DA SILVA - •••.111.111-•• - BANCO EXEMPLO S.A. (0999) Agência: 10 Conta: 12345-6
+04/03/2026,-900.00,fafd8396-7d57-5257-a354-9a6dd0f67f49,Pagamento de fatura
+04/03/2026,-1000.00,5df77cf2-117d-5cbb-8ed2-c5e533de4463,Aplicação RDB
+05/03/2026,-5.40,1f8d44ca-a95a-583f-a9e3-40adaded05da,Compra no débito - EXEMPLO PEDAGIO S.A*ATM TMOB
+05/03/2026,-500.00,87243ed4-8987-58e1-9d95-82ea58eb5e4a,Aplicação RDB
+07/03/2026,-5.40,ade95557-713c-5815-b867-9c46c68ec7df,Compra no débito - EXEMPLO PEDAGIO S.A*ATM TMOB
+07/03/2026,-5.40,382e8808-efd4-507b-81cc-1115c7ada820,Compra no débito - EXEMPLO PEDAGIO S.A*ATM TMOB
+10/03/2026,-450.00,a27a7005-20e7-59d9-83c0-c5e5b7d65d71,Pagamento de boleto efetuado - ASSOCIACAO EXEMPLO DE ENSINO
+10/03/2026,450.00,644aba82-6762-50b2-a740-494952d0f3d0,Resgate RDB
+11/03/2026,-120.00,bc15b6f0-3e35-5de3-be67-79463f9f00a8,Transferência enviada pelo Pix - JOAO EXEMPLO PEREIRA - •••.222.222-•• - NU PAGAMENTOS - IP (0260) Agência: 1 Conta: 1111111-1
+14/03/2026,-50.00,9f9986b9-ef2c-5253-9d01-4a14bcc0f210,Transferência enviada pelo Pix - JOAO EXEMPLO PEREIRA - •••.222.222-•• - NU PAGAMENTOS - IP (0260) Agência: 1 Conta: 1111111-1
+16/03/2026,-980.15,1e617441-e858-5ec8-ad45-9e39dc78332e,Pagamento de boleto efetuado - INSTITUICAO DE PAGAMENTO EXEMPLO LTDA
+17/03/2026,-742.30,147a4b66-8611-5a6b-a94f-8720d305efbd,Pagamento de fatura
+19/03/2026,2100.00,6244e6c7-cc74-5b9a-bf08-9f06a01a47df,Transferência recebida pelo Pix - MARIA TESTE DA SILVA - •••.111.111-•• - BANCO EXEMPLO S.A. (0999) Agência: 10 Conta: 12345-6
+21/03/2026,22.84,562b91e9-50ca-5f18-800d-07fb1aafea7f,Crédito em conta
+21/03/2026,-200.00,402fe197-7ab4-5976-865e-76fdfb9d0135,Transferência enviada pelo Pix - ANA EXEMPLO COSTA - •••.333.333-•• - NU PAGAMENTOS - IP (0260) Agência: 1 Conta: 2222222-2
+21/03/2026,-200.00,5af89fe1-f586-5752-988c-ca1a8dc9d513,Transferência enviada pelo Pix - JOAO EXEMPLO PEREIRA - •••.222.222-•• - NU PAGAMENTOS - IP (0260) Agência: 1 Conta: 1111111-1
+23/03/2026,3000.00,07b1c324-7fce-5ec2-a95e-96291a9e43f7,Resgate RDB
+23/03/2026,-3120.00,bf892c2c-e434-508a-bd5e-95324f9e0670,Transferência enviada pelo Pix - LOJA EXEMPLO DE RELOGIOS LTDA                       - 22.222.222/0001-22 - BANCO EXEMPLO S.A. (0999) Agência: 184 Conta: 10397-6

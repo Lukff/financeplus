@@ -2,7 +2,6 @@
   import { logFailure } from "$lib/logFailure";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import Badge from "$lib/components/Badge.svelte";
-  import type { BadgeTone } from "$lib/atoms";
   import Amount from "$lib/components/Amount.svelte";
   import { onMount, tick, untrack } from "svelte";
   import Download from "@lucide/svelte/icons/download";
@@ -13,11 +12,12 @@
   import { FileService, ImportService } from "$bindings";
   import { pendingDrop } from "$lib/pendingDrop.svelte";
   import { suggestionState } from "$lib/suggestions.svelte";
-  import type { ImportFile, ImportForecastCandidate, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
+  import type { ImportCSVSettings, ImportFile, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatMoney, formatDate, formatCount } from "$lib/format";
+  import { badgeTone, forecastLabel, statusLabel } from "$lib/importLabels";
   import { importedNotice, summaryNotes, toggleMatch } from "$lib/importSummary";
   import { ledgerState } from "$lib/ledger.svelte";
   import {
@@ -112,6 +112,7 @@
   import TagChip from "$lib/components/TagChip.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
   import ImportAccountStep from "./ImportAccountStep.svelte";
+  import ImportMapStep from "./ImportMapStep.svelte";
   import ImportInvoiceSummary from "./ImportInvoiceSummary.svelte";
   import ImportLineAmounts from "./ImportLineAmounts.svelte";
   import ImportLineTransfer from "./ImportLineTransfer.svelte";
@@ -122,7 +123,7 @@
   import RuleDialog from "./RuleDialog.svelte";
   import RuleOffer from "./RuleOffer.svelte";
 
-  type Step = "pick" | "account" | "review";
+  type Step = "pick" | "map" | "account" | "review";
 
   interface Props {
     /** Preselected target account ID; 0 for none. */
@@ -147,8 +148,17 @@
   let dragging = $state(false);
 
   /** Base64 file payload kept on the client because every Go call re-reads it. */
-  let file = $state.raw<{ name: string; data: string; info: ImportFile } | null>(null);
+  let file = $state.raw<{
+    name: string;
+    data: string;
+    info: ImportFile;
+    /** The column mapping of a CSV file, null for any other; ProfileID is its saved profile, 0 when none. */
+    settings: ImportCSVSettings | null;
+    profileId: number;
+  } | null>(null);
   let accountId = $state<number | string>(0);
+  /** The account asked for when the file was opened, kept while the mapping step runs. */
+  let preferred = 0;
   let confirmKind = $state(false);
   let planning = $state(false);
   let plan = $state.raw<ImportPlan | null>(null);
@@ -218,18 +228,28 @@
     try {
       const info = await ImportService.Read(data, name);
       await accountState.refresh().catch(logFailure);
-      file = { name, data, info };
+      file = { name, data, info, settings: null, profileId: 0 };
       plan = null;
       confirmKind = false;
-      const { matching, other } = targetAccounts(accountState.list, info.statement.accountKind);
-      const listed = (id: number) => id > 0 && [...matching, ...other].some((a) => a.id === id);
-      accountId = listed(prefer) ? prefer : listed(info.suggestedAccountId) ? info.suggestedAccountId : 0;
-      step = "account";
+      preferred = prefer;
+      if (info.needsMapping && info.mapping) {
+        step = "map";
+        return;
+      }
+      chooseAccount(info, prefer);
     } catch (error) {
       readError = { file: name, message: errorMessage(error) };
     } finally {
       reading = false;
     }
+  }
+
+  /** The account the review starts on: the one asked for, else the one remembered for the file. */
+  function chooseAccount(info: ImportFile, prefer: number) {
+    const { matching, other } = targetAccounts(accountState.list, info.statement.accountKind);
+    const listed = (id: number) => id > 0 && [...matching, ...other].some((a) => a.id === id);
+    accountId = listed(prefer) ? prefer : listed(info.suggestedAccountId) ? info.suggestedAccountId : 0;
+    step = "account";
   }
 
   async function chooseWithDialog() {
@@ -292,12 +312,14 @@
   );
   const noAccount = $derived(accountState.loaded && targets.matching.length === 0 && targets.other.length === 0);
 
-  function request(): { data: string; fileName: string; accountId: number; confirmKind: boolean } {
+  function request() {
     return {
       data: file!.data,
       fileName: file!.name,
       accountId: Number(accountId),
       confirmKind: mismatch && confirmKind,
+      settings: file!.settings,
+      profileId: file!.profileId,
     };
   }
 
@@ -357,21 +379,6 @@
   );
   const replacing = $derived(forecastsFor(lines, actions, forecastChoices, counterparts).length);
 
-  function forecastName(c: { payee: string; description: string }): string {
-    return c.payee || c.description;
-  }
-
-  function forecastLabel(c: ImportForecastCandidate): string {
-    const amount =
-      c.amount === null
-        ? m.imp_forecast_unknown_amount()
-        : (c.estimated ? "~" : "") + formatMoney(c.amount, accountCurrency);
-    const base = m.imp_forecast_label({ name: forecastName(c), date: formatDate(c.date), amount });
-    return c.installmentNo > 0
-      ? `${base} · ${m.imp_forecast_installment({ no: String(c.installmentNo), count: String(c.installmentCount) })}`
-      : base;
-  }
-
   const newPlans = $derived(newPlansFor(lines, actions, planChoices, forecastChoices, counterparts).length);
   const discounting = $derived(discountsFor(lines, actions, discountChoices, counterparts).length);
 
@@ -402,32 +409,6 @@
   function setFilter(next: StatusFilter) {
     filter = next;
     selection = emptySelection;
-  }
-
-  function statusLabel(line: ImportPlanLine): string {
-    switch (line.status) {
-      case "duplicate":
-        return m.imp_status_duplicate();
-      case "possible_duplicate":
-        return m.imp_status_possible_duplicate();
-      case "transfer_pair":
-        return m.imp_status_transfer_pair();
-      default:
-        return m.imp_status_new();
-    }
-  }
-
-  function badgeTone(line: ImportPlanLine): BadgeTone | undefined {
-    switch (line.status) {
-      case "duplicate":
-        return undefined;
-      case "possible_duplicate":
-        return "warning";
-      case "transfer_pair":
-        return "info";
-      default:
-        return "accent";
-    }
   }
 
   const accountName = (id: number) => {
@@ -842,6 +823,17 @@
         </div>
       </div>
     {/if}
+  {:else if step === "map" && file?.info.mapping}
+    <ImportMapStep
+      fileName={file.name}
+      data={file.data}
+      mapping={file.info.mapping}
+      oncancel={reset}
+      oncontinue={(info, settings, profileId) => {
+        file = { ...file!, info, settings, profileId };
+        chooseAccount(info, preferred);
+      }}
+    />
   {:else if step === "account" && file}
     <ImportAccountStep
       fileName={file.name}
@@ -937,7 +929,7 @@
             <ul>
               {#each plan.overdueForecasts ?? [] as c (c.transactionId)}
                 <li data-testid="overdue-forecast">
-                  {forecastLabel(c)}
+                  {forecastLabel(c, accountCurrency)}
                   <Badge tone="negative">{m.sched_overdue()}</Badge>
                 </li>
               {/each}
@@ -1086,7 +1078,7 @@
                             checked={forecastChoices[line.index] === c.transactionId}
                             onchange={() => chooseForecast(line.index, c.transactionId)}
                           />
-                          {m.imp_forecast_use()}: {forecastLabel(c)}
+                          {m.imp_forecast_use()}: {forecastLabel(c, accountCurrency)}
                         </label>
                       {/each}
                       <label class="fp-check">

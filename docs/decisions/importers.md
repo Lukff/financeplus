@@ -12,6 +12,12 @@
   - `StatementLine`: date, amount (minor units, signed from the account's perspective), raw
     description, optional external ID (OFX `FITID`), optional installment info ("3/10"),
     optional balance.
+- **Settings-driven importers** *(Decided, M10-S4, 01/12/2026)*: `Parse(data)` has no settings, which a
+  generic CSV needs (the user's column mapping). An importer that needs them also implements
+  `importers.Configurable`: `ParseWith(data, settings JSON)` and `Sniff(data)` (a guess of the settings, as
+  JSON). Its plain `Parse` answers `csv_needs_mapping`. The service sends the settings with the file on
+  every call (`ImportRequest.settings`, `profileId`), so the contract stays stateless. `StatementInfo` gains
+  `ProfileID` (the saved mapping profile, 0 when none).
 - **Registry**: each source registers itself; the UI lists registered sources. Adding a bank =
   one subpackage + fixtures in `testdata/importers/<source>/` + tests. Nothing else changes.
 - **Sources in M2** *(Decided 22/10/2026; extended 23/10/2026)*: `ofx` (generic), with the Nubank
@@ -35,7 +41,9 @@
   identical legitimate charges, and the fingerprint is stored on every `import_lines` row. A line
   with no exact match but a manual transaction in the same account (same amount, date within 3
   days) is a *possible duplicate*, skipped by default; the user may also **match** it to that entry
-  (*Matching a possible duplicate*).
+  (*Matching a possible duplicate*). An entry that another **source or CSV profile** imported into the
+  account counts as such a candidate too (*Generic CSV importer*), so one period in two formats does not
+  double.
 - **Import pipeline** *(Decided, M2-S3)*: `importers.Plan` only reads; `importers.Commit` writes
   through `bookkeeping.WriteImport` (one DB transaction, one `change_counter` bump; transactions
   only via `PostImported` / `LinkTransfer`) and re-plans inside it, refusing with
@@ -45,7 +53,8 @@
   account's `import_lines` whose outcome is `created`: lines sharing a (`FITID`, date, amount) key
   are matched by their occurrence in the file (the n-th is a duplicate only if the account has
   n+1 of them); lines without `FITID` by fingerprint. "Manual" for possible duplicates means *not
-  created by an import into this account* (posted only, net amount on the account, closest date
+  created by an import of this same source (and, for a CSV, this same profile) into this account*
+  (`db.SourceKey` = source and profile id; `db.ListManualCandidates` takes it) (posted only, net amount on the account, closest date
   then oldest, each transaction claimed by one line), so a payment that another account's import
   created and the user already turned into a transfer here is caught too. A line is classified in
   this order: exact duplicate, transfer pair by `FITID`, possible duplicate, transfer pair by date,
@@ -85,6 +94,50 @@
   | The batch that created E undone after the match | E deleted, link cleared, L comes back; the matching batch can still be undone (nothing to remove) |
   | E created by another account's import (a transfer) and matched from X | same rules; undo works in either order |
 
+- **Generic CSV importer** *(Decided, M10-S4, 01/12/2026; migration `00027`)*: package
+  `internal/importers/csvmap`, source `csv`, kinds bank and credit card, `Detect` confidence **10** for any
+  text that reads as a table (two or more columns in at least 60% of the rows), so every dedicated importer
+  (60 or more) wins a file it knows. The user confirms a **mapping** (`csvmap.Settings`, JSON): kind
+  (`bank` / `credit_card`), delimiter (`,` `;` tab `|`), encoding (UTF-8 or Windows-1252, no BOM issue),
+  rows to skip at the start and at the end, header or not, date column and format (`DD/MM/YYYY`,
+  `DD-MM-YYYY`, `DD.MM.YYYY`, `DD/MM/YY`, `YYYY-MM-DD`, `YYYY/MM/DD`, `MM/DD/YYYY`), decimal and
+  thousands separators, one or two description columns (joined with ` - `), the amount as one signed
+  column (optionally inverted: a card statement writes purchases positive) or as separate in and out
+  columns, and optionally time, identifier (kept as the line's external ID) and balance. Columns are
+  0-based, `-1` is none. Amounts are read **without floats** into the minor units of the target account's
+  currency (`currency.ParseMinor` after the separators are normalized; a sign before or after, after a space
+  (`- 9,99`), in parentheses; `R$`/`$` dropped; more decimals than the currency only if zeros). A line that
+  cannot be read **blocks** the import, naming it: `csv_invalid_line` (too few columns), `csv_invalid_date`,
+  `csv_invalid_time`, `csv_invalid_amount` (param `field`: `amount`, `in`, `out`, `in_out`),
+  `csv_invalid_balance` (all with `line`, the file line from 1, and `value`); `csv_invalid_settings`
+  (`field`) for an incomplete mapping, `import_no_lines` for no rows. `Sniff` proposes the mapping (encoding by
+  UTF-8 validity, the delimiter splitting most rows into the same number of columns, a title above the table
+  skipped, the header by the absence of date- or number-like cells, columns by header words and by value
+  shape, date format by parsing every sample, number format from the separators seen); it never guesses
+  the kind or the inversion. **Profiles** (`import_profiles`: name unique ignoring case, mapping JSON,
+  `layout_key`, `last_account_id` with `ON DELETE SET NULL`): `layout_key` is the header cells trimmed and
+  lower-cased (or the column count when there is no header); `Read` suggests the first profile whose
+  layout, read with the profile's own delimiter, encoding and skips, equals the file's, with its last
+  target account, which `Commit` updates. `import_batches.profile_id` (`ON DELETE SET NULL`) records the
+  profile; deleting one leaves the lines. Service: `Read` answers `needsMapping` + `mapping` (settings,
+  matching profile id, profiles) for such a file; `ReadMapped({data, fileName, settings, profileId})`,
+  `CSVPreview({data, settings})` (raw cells after the skips, the first lines read, or the `problem`
+  as `{code, params}`: it never fails for a bad mapping), `Profiles`, `SaveProfile` (create with id 0 or
+  replace; the header of `data` becomes the layout), `RenameProfile`, `DeleteProfile`; errors
+  `import_profile_not_found`, `import_profile_name_empty`, `import_profile_name_taken`. `Plan` and
+  `Commit` receive the settings in the request; the target account's currency sets the minor units.
+  **Cross-source duplicates**: besides exact deduplication (the identifier equals the OFX `FITID` for
+  the Nubank account CSV; the fingerprint for the card CSV, which has no identifier) a line with the same
+  amount within 3 days of an entry another source or profile imported into the account is a
+  *possible duplicate* (skip by default, matchable), so the same period in OFX and CSV, or in two CSV
+  layouts, is not counted twice while a line of the same source and profile never flags its neighbours.
+  Exact deduplication gained one fallback for this: a line **with** an identifier that matches no
+  earlier identifier is a duplicate of an earlier line **without** one (a CSV with no ID column) when its
+  fingerprint agrees, so the card's OFX after its CSV gives duplicates too (a line with an identifier never
+  falls back onto another line that has a different one). The Nubank layouts are covered by synthetic fixtures in `testdata/importers/csv/` (account: `Data,
+  Valor,Identificador,Descrição`, `DD/MM/YYYY`, decimal point, UUID identifier; card: `date,title,amount`,
+  `YYYY-MM-DD`, decimal comma, purchases positive, credits as `- 9,99`). Out of scope: XLSX, QIF,
+  multi-line transactions, a column naming the other account or tags.
 - **Transfer pairs and links** *(Decided, M2-S3; widened by M10-S1, 29/11/2026)*: the **other
   side** of a line is a transaction of a `created` line of an active batch of another account, with
   the opposite amount, that `bookkeeping.TransferCounterpart` still accepts: posted, exactly two
