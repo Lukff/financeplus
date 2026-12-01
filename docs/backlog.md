@@ -256,11 +256,10 @@ own unchecked boxes too.
   real window (Windows) on 29/11/2026 with synthetic files only.
 - [ ] **M10-S2:** E2E for a rule filling a line whose other account is in another currency (the
   mock import does not convert, see *M9*; the prefilled amount is covered by a unit test).
-- [ ] **M10-S4:** the mapping step and a saved profile in the real window (Windows) with a real bank CSV
-  other than the two Nubank layouts, and a Windows-1252 file from a real bank (checked on mocks and
-  synthetic fixtures; the real Nubank files were only compared in a throwaway test, never imported).
-- [ ] **M10-S3:** the match toggle and the "Já lançada" badge in the real window at 960 px (checked
-  in the mock build only).
+- [ ] **M10-S4:** the mapping step and a saved profile with a real bank CSV other than the two Nubank
+  layouts, and a Windows-1252 file from a real bank. Checked in the real window (Windows) on
+  01/12/2026 with synthetic files only (mapping controls, inversion, error naming the line, profile
+  save/suggest/rename/delete, review, commit and undo, at 960 and 1280 px, dialogs at 1024 × 500).
 
 ---
 
