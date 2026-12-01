@@ -177,6 +177,11 @@ statements from banks without OFX or a dedicated importer.
       encoding (UTF-8 or Windows-1252), rows to skip at start and end, date column and format,
       number format, description (one or two columns), amount (one signed column, optionally
       inverted, or separate in and out columns), and optionally time, identifier and balance.
+- [ ] The mapping handles the two layouts of the Nubank CSV (real samples in `local/`, 01/12/2026):
+      the account's `Data,Valor,Identificador,Descrição` (`DD/MM/AAAA`, signed amount with a decimal
+      point, a UUID identifier equal to the OFX `FITID`) and the card's `date,title,amount`
+      (`AAAA-MM-DD`, decimal comma with `.` for thousands, purchases **positive**, credits written
+      `- 9,99` with a space, no identifier). The preview shows the sign inverted for the card.
 - [ ] Amounts are parsed to minor units of the account's currency without floats; a line that cannot
       be read blocks the import, naming the line.
 - [ ] The mapping is saved in the ledger as a named profile and suggested for a file with the same
@@ -185,7 +190,11 @@ statements from banks without OFX or a dedicated importer.
 - [ ] A line with the same amount, dated within 3 days of one imported into the account **from
       another source or profile**, is a possible duplicate (so the same period in two formats does
       not double).
-- [ ] Synthetic fixtures cover the delimiters, encodings, amount layouts and refusals.
+- [ ] The Nubank CSV of a period imported after (or before) its OFX gives the lines as duplicates:
+      the account's by the identifier, the card's by the fingerprint. A line whose text differs
+      between the two files is shown as a possible duplicate, not created twice.
+- [ ] Synthetic fixtures cover the delimiters, encodings, amount layouts and refusals, and
+      reproduce the two Nubank layouts with invented data (the real files never enter the repository).
 
 **Out of scope:** XLSX, QIF, multi-line transactions, a column naming the other account or tags.
 
