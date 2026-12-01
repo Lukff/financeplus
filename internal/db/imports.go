@@ -19,6 +19,9 @@ const (
 	ImportCreated   = "created"
 	ImportDuplicate = "duplicate"
 	ImportSkipped   = "skipped"
+	// ImportMatched records a possible duplicate the user matched to the entry it repeats; the
+	// entry is untouched.
+	ImportMatched = "matched"
 )
 
 type ImportBatch struct {
@@ -32,6 +35,7 @@ type ImportBatch struct {
 	CreatedCount   int
 	DuplicateCount int
 	SkippedCount   int
+	MatchedCount   int
 	CreatedAt      string
 	UndoneAt       string // empty while the batch is active
 }
@@ -63,7 +67,7 @@ type ImportLine struct {
 }
 
 const batchColumns = `id, source, file_name, file_sha256, account_id, period_start, period_end,
-	created_count, duplicate_count, skipped_count, created_at, undone_at`
+	created_count, duplicate_count, skipped_count, matched_count, created_at, undone_at`
 
 const lineColumns = `l.id, l.batch_id, l.line_no, l.date, l.time, l.amount, l.description,
 	l.external_id, l.balance, l.fingerprint, l.outcome, l.transaction_id, l.assigned_payee_id,
@@ -90,7 +94,7 @@ func scanBatch(s scanner) (ImportBatch, error) {
 	var b ImportBatch
 	var ps, pe, undone sql.NullString
 	err := s.Scan(&b.ID, &b.Source, &b.FileName, &b.FileSHA256, &b.AccountID, &ps, &pe,
-		&b.CreatedCount, &b.DuplicateCount, &b.SkippedCount, &b.CreatedAt, &undone)
+		&b.CreatedCount, &b.DuplicateCount, &b.SkippedCount, &b.MatchedCount, &b.CreatedAt, &undone)
 	b.PeriodStart, b.PeriodEnd, b.UndoneAt = ps.String, pe.String, undone.String
 	return b, err
 }
@@ -116,10 +120,10 @@ func InsertImportBatch(ctx context.Context, tx Tx, b ImportBatch) (int64, error)
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO import_batches
 			(source, file_name, file_sha256, account_id, period_start, period_end,
-			 created_count, duplicate_count, skipped_count)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 created_count, duplicate_count, skipped_count, matched_count)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		b.Source, b.FileName, b.FileSHA256, b.AccountID, nullIfEmpty(b.PeriodStart), nullIfEmpty(b.PeriodEnd),
-		b.CreatedCount, b.DuplicateCount, b.SkippedCount)
+		b.CreatedCount, b.DuplicateCount, b.SkippedCount, b.MatchedCount)
 	if err != nil {
 		return 0, fmt.Errorf("insert import batch: %w", err)
 	}
@@ -240,14 +244,14 @@ func FindImportLinesByFingerprint(ctx context.Context, q Querier, accountID int6
 		 WHERE b.account_id = ? AND l.fingerprint = ? ORDER BY l.id`, accountID, fingerprint)
 }
 
-// ListCreatedImportLines returns the lines imported into the account with outcome 'created' and a
-// date in [from, to] by batches that were not undone, oldest first (by line id). Exact
-// deduplication compares against them.
+// ListCreatedImportLines returns the lines imported into the account with outcome 'created', or
+// 'matched' while their transaction exists, and a date in [from, to] by batches that were not
+// undone, oldest first (by line id). Exact deduplication compares against them.
 func ListCreatedImportLines(ctx context.Context, q Querier, accountID int64, from, to string) ([]ImportLine, error) {
 	return queryLines(ctx, q, "list created import lines",
 		`SELECT `+lineColumns+` FROM import_lines l JOIN import_batches b ON b.id = l.batch_id
-		 WHERE b.account_id = ? AND l.outcome = 'created' AND l.date BETWEEN ? AND ?
-		   AND b.undone_at IS NULL
+		 WHERE b.account_id = ? AND l.date BETWEEN ? AND ? AND b.undone_at IS NULL
+		   AND (l.outcome = 'created' OR (l.outcome = 'matched' AND l.transaction_id IS NOT NULL))
 		 ORDER BY l.id`, accountID, from, to)
 }
 
@@ -322,7 +326,7 @@ func ListManualCandidates(ctx context.Context, q Querier, accountID int64, from,
 		 WHERE s.account_id = ? AND t.status = 'posted' AND t.date BETWEEN ? AND ?
 		   AND NOT EXISTS (
 		       SELECT 1 FROM import_lines l JOIN import_batches b ON b.id = l.batch_id
-		       WHERE l.transaction_id = t.id AND l.outcome = 'created' AND b.account_id = ?
+		       WHERE l.transaction_id = t.id AND l.outcome IN ('created', 'matched') AND b.account_id = ?
 		         AND b.undone_at IS NULL)
 		   AND NOT EXISTS (
 		       SELECT 1 FROM splits o JOIN accounts oa ON oa.id = o.account_id

@@ -14,6 +14,7 @@ import { cleanDescription, matchKey, resolveAlias } from "./payeeCleaning";
 import type { createPayeeBackend } from "./payees";
 import type { createRuleBackend, RuleResult } from "./rules";
 import { createSuggester, type HistoryEntry, type Suggestion } from "./suggestions";
+import { needsConfirmation, planImportUndo } from "./importUndo";
 import type { Statement as RawStatement, StatementLine } from "./importTypes";
 
 type Statement = RawStatement<CardInvoice>;
@@ -298,12 +299,12 @@ function parseStatement(data: string | null): Statement {
 // ---------- pipeline ----------
 
 type Status = "new" | "duplicate" | "possible_duplicate" | "transfer_pair";
-type Action = "create" | "skip" | "link";
+type Action = "create" | "skip" | "link" | "match";
 
 const allowed: Record<Status, Action[]> = {
   new: ["create", "skip"],
   duplicate: ["skip"],
-  possible_duplicate: ["skip", "create"],
+  possible_duplicate: ["skip", "create", "match"],
   transfer_pair: ["create", "link", "skip"],
 };
 
@@ -320,6 +321,8 @@ interface PlannedLine {
   defaultAction: string;
   allowedActions: Action[];
   matchTransactionId: number;
+  matchDate: string;
+  matchDescription: string;
   matchAccountId: number;
   transferSides: TransferSide[];
   fingerprint: string;
@@ -386,7 +389,7 @@ interface StoredLine {
   description: string;
   externalId: string;
   fingerprint: string;
-  outcome: "created" | "duplicate" | "skipped";
+  outcome: "created" | "duplicate" | "skipped" | "matched";
   transactionId: number;
   /** The payee the import gave the transaction (0 when none); the undo does not count it as an edit. */
   assignedPayeeId: number;
@@ -426,6 +429,7 @@ interface StoredBatch {
   created: number;
   duplicate: number;
   skipped: number;
+  matched: number;
   /** Empty while the batch is active. */
   undoneAt: string;
   /** Replaced forecasts by transaction id; invoking restores the forecast. */
@@ -469,7 +473,7 @@ export interface ImportHost {
   /** Raw balance (debits positive) over transactions dated <= `date`. */
   balanceOn(accountId: number, date: string): number;
   /** Account id, date, and raw net amount for entries touching the account. */
-  entriesOf(accountId: number): { id: number; date: string; amount: number }[];
+  entriesOf(accountId: number): { id: number; date: string; amount: number; description: string }[];
   /** The real account on the other side when the transaction can become a transfer to `accountId`, else 0. */
   transferSide(txId: number, accountId: number, amount: number): number;
   /** Posts against Income/Expenses, or `counterpartId` (transfer: no payee/tags); returns id. */
@@ -584,6 +588,10 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     return true;
   }
 
+  /** Lines a statement line repeats: created ones, and matched ones while their entry exists. */
+  const repeats = (l: StoredLine) =>
+    l.outcome === "created" || (l.outcome === "matched" && !!l.transactionId && !!host.transaction(l.transactionId));
+
   function classify(accountId: number, st: Statement): PlannedLine[] {
     const { lines: stored } = store();
     const active = new Set(
@@ -591,7 +599,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         .batches.filter((b) => !b.undoneAt)
         .map((b) => b.id),
     );
-    const created = stored.filter((l) => l.accountId === accountId && l.outcome === "created" && active.has(l.batchId));
+    const created = stored.filter((l) => l.accountId === accountId && repeats(l) && active.has(l.batchId));
     const seenFp = new Map<string, number>();
     const out: PlannedLine[] = st.lines.map((l, index) => {
       const key = `${l.date}|${l.amount}|${normalize(l.description)}`;
@@ -610,6 +618,8 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         defaultAction: "",
         allowedActions: [],
         matchTransactionId: 0,
+        matchDate: "",
+        matchDescription: "",
         matchAccountId: 0,
         transferSides: [],
         fingerprint: `${accountId}|${key}|${occ}`,
@@ -660,6 +670,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     // the pairs by date, whose default would create a second record of such an entry.
     const importedHere = new Set(created.map((c) => c.transactionId));
     const manual = host.entriesOf(accountId).filter((e) => !importedHere.has(e.id));
+    const entries = new Map(manual.map((e) => [e.id, e]));
     for (const l of out) {
       if (l.status !== "new") continue;
       let best = 0;
@@ -673,6 +684,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       if (best) {
         transfers.claimed.add(best);
         [l.status, l.matchTransactionId] = ["possible_duplicate", best];
+        [l.matchDate, l.matchDescription] = [entries.get(best)!.date, entries.get(best)!.description];
       }
     }
 
@@ -1090,6 +1102,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         created: 0,
         duplicate: 0,
         skipped: 0,
+        matched: 0,
         undoneAt: "",
       };
       s.batches.push(batch);
@@ -1097,6 +1110,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         batchId: batch.id,
         created: 0,
         linked: 0,
+        matched: 0,
         duplicate: 0,
         skipped: 0,
         transactionIds: [] as number[],
@@ -1123,6 +1137,9 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         } else if (actions[i] === "skip") {
           result.skipped++;
           if (l.status === "possible_duplicate") row.transactionId = l.matchTransactionId;
+        } else if (actions[i] === "match") {
+          result.matched++;
+          [row.outcome, row.transactionId] = ["matched", l.matchTransactionId];
         } else if (actions[i] === "link") {
           const target = linkTargets.get(i)!;
           row.link = host.link(batch.id, target, req.accountId, l.amount);
@@ -1208,7 +1225,12 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         }
         s.lines.push(row);
       });
-      [batch.created, batch.duplicate, batch.skipped] = [result.created, result.duplicate, result.skipped];
+      [batch.created, batch.duplicate, batch.skipped, batch.matched] = [
+        result.created,
+        result.duplicate,
+        result.skipped,
+        result.matched,
+      ];
       if (st.externalAccountId) s.remembered.set(`${st.source}|${st.externalAccountId}`, req.accountId);
       const balanceDate = st.balanceDate || period(st).end;
       return ok({ ...result, balance: balanceOf(st, req.accountId, balanceDate, null) });
@@ -1369,6 +1391,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
       periodEnd: b.periodEnd,
       created: b.created,
       linked: store().lines.filter((l) => l.batchId === b.id && l.link).length,
+      matched: b.matched,
       duplicate: b.duplicate,
       skipped: b.skipped,
       undone: !!b.undoneAt,
@@ -1376,98 +1399,10 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
     };
   }
 
-  type UndoPlan = ReturnType<typeof planUndo>;
-  const needsConfirmation = (p: UndoPlan) => p.edited + p.retagged + p.transferred + p.linkChanged > 0;
-
   function planUndo(id: number) {
     const b = batch(id);
     if (b.undoneAt) fail("import_batch_already_undone", { batch_id: id });
-    const s = store();
-    const active = new Set(s.batches.filter((x) => !x.undoneAt).map((x) => x.id));
-    const lines = s.lines.filter((l) => l.batchId === id);
-    const created = lines
-      .filter(
-        (l) => l.outcome === "created" && l.transactionId && host.transaction(l.transactionId)?.importBatchId === id,
-      )
-      .map((l) => l.transactionId);
-    const later = [
-      ...new Set(
-        s.lines
-          .filter(
-            (l) =>
-              l.batchId !== id && active.has(l.batchId) && l.outcome === "created" && created.includes(l.transactionId),
-          )
-          .map((l) => l.batchId),
-      ),
-    ].sort((x, y) => x - y);
-    const p = {
-      batch: b,
-      created,
-      later,
-      reconciled: 0,
-      edited: 0,
-      retagged: 0,
-      transferred: 0,
-      linkChanged: 0,
-      revert: [] as { txId: number; link: LinkRecord }[],
-    };
-    for (const l of lines) {
-      if (l.outcome !== "created" || !l.transactionId) continue;
-      const t = host.transaction(l.transactionId);
-      if (!t) continue;
-      if (t.importBatchId === id) {
-        const real = (x: { accountType: string }) => x.accountType === "asset" || x.accountType === "liability";
-        // The other account the import itself chose is not a later transfer.
-        const cp = l.assignedCounterpartId;
-        if (t.splits.some((x) => x.reconciled)) p.reconciled++;
-        if (t.splits.some((x) => x.accountId !== b.accountId && real(x) && x.accountId !== cp)) p.transferred++;
-        const tagsNow = [...new Set(t.splits.flatMap((x) => x.tagIds))].sort((x, y) => x - y);
-        const given = [...l.assignedTagIds].sort((x, y) => x - y);
-        if (tagsNow.length !== given.length || tagsNow.some((x, i) => x !== given[i])) p.retagged++;
-        const root = host.rootId(l.amount > 0 ? "income" : "expense");
-        // A discount recorded for a plan has the plan's own Expenses account, not the root.
-        const own = t.planId !== 0 && t.planNo === 0;
-        const edited =
-          t.date !== l.date ||
-          t.time !== "" ||
-          t.description !== l.description ||
-          t.payeeId !== l.assignedPayeeId ||
-          t.notes !== "" ||
-          t.splits.length !== 2 ||
-          t.splits.some((x) =>
-            x.accountId === b.accountId
-              ? x.raw !== l.amount
-              : cp && x.accountId === cp
-                ? x.raw !== -l.amount
-                : !real(x) && (cp !== 0 || (!own && x.accountId !== root)),
-          );
-        if (edited) p.edited++;
-        continue;
-      }
-      // A transfer link: put the moved split back unless it changed since.
-      const moved = t.splits.find(
-        (x) => x.accountId === b.accountId && x.raw === l.amount && (!l.link || x.id === l.link.splitId),
-      );
-      if (!moved || t.splits.length !== 2) {
-        p.linkChanged++;
-        continue;
-      }
-      if (moved.reconciled) {
-        p.reconciled++;
-        continue;
-      }
-      const back = l.link?.previousAccountId || host.rootId(l.amount < 0 ? "income" : "expense");
-      p.revert.push({
-        txId: l.transactionId,
-        link: {
-          splitId: moved.id,
-          previousAccountId: back,
-          previousTagIds: l.link?.previousTagIds ?? [],
-          previousPayeeId: l.link?.previousPayeeId ?? 0,
-        },
-      });
-    }
-    return p;
+    return planImportUndo(b, store().batches, store().lines, host);
   }
 
   /** The suggestion the import recorded for the line that created the transaction (import_lines.suggested_tag_id), if any. */

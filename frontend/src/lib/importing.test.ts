@@ -79,6 +79,8 @@ describe("import history helpers", () => {
     expect(lineResult({ outcome: "created", linked: true })).toBe("linked");
     expect(lineResult({ outcome: "duplicate", linked: false })).toBe("duplicate");
     expect(lineResult({ outcome: "skipped", linked: false })).toBe("skipped");
+    expect(lineResult({ outcome: "matched", linked: false })).toBe("matched");
+    expect(resultBadgeTone("matched")).toBe("info");
     expect(resultBadgeTone("created")).toBe("accent");
     expect(resultBadgeTone("linked")).toBe("info");
     expect(resultBadgeTone("skipped")).toBeUndefined();
@@ -171,6 +173,8 @@ const line = (index: number, over: Partial<ImportPlanLine>): ImportPlanLine => (
   defaultAction: "create",
   allowedActions: ["create", "skip"],
   matchTransactionId: 0,
+  matchDate: "",
+  matchDescription: "",
   matchAccountId: 0,
   transferSides: [],
   payee: none,
@@ -261,10 +265,24 @@ describe("review actions", () => {
       create: 2,
       transfer: 0,
       link: 1,
+      match: 0,
       skip: 2,
       inflow: 500,
       outflow: -1000,
     });
+  });
+
+  it("counts a matched possible duplicate apart from the lines left out", () => {
+    const withMatch = [
+      ...lines,
+      line(5, { status: "possible_duplicate", defaultAction: "skip", allowedActions: ["skip", "create", "match"] }),
+    ];
+    const actions = { ...defaultActions(withMatch), 5: "match" as const };
+    expect(summarize(withMatch, actions)).toMatchObject({ create: 3, match: 1, skip: 2 });
+    expect(decisionsFor(withMatch, actions)).toContainEqual({ index: 5, action: "match" });
+    // Including a matched line turns it into a new entry; leaving it out skips it.
+    expect(withIncluded(actions, withMatch, [5], true)[5]).toBe("create");
+    expect(withIncluded(actions, withMatch, [5], false)[5]).toBe("skip");
   });
 
   it("filters by status and totals a selection", () => {

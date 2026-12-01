@@ -73,6 +73,9 @@ const (
 	ActionSkip   Action = "skip"
 	// ActionLink turns a transaction of another account into a transfer (lines with TransferSides).
 	ActionLink Action = "link"
+	// ActionMatch records a possible duplicate as the entry it repeats (MatchTransactionID),
+	// changing nothing on it.
+	ActionMatch Action = "match"
 )
 
 // allowed lists the actions each status accepts; the first is the default. A line with a transfer
@@ -80,7 +83,7 @@ const (
 var allowed = map[LineStatus][]Action{
 	StatusNew:               {ActionCreate, ActionSkip},
 	StatusDuplicate:         {ActionSkip},
-	StatusPossibleDuplicate: {ActionSkip, ActionCreate},
+	StatusPossibleDuplicate: {ActionSkip, ActionCreate, ActionMatch},
 	StatusTransferPair:      {ActionCreate, ActionLink, ActionSkip},
 }
 
@@ -138,6 +141,9 @@ type PlannedLine struct {
 	// (duplicate; 0 when it was deleted since), the manual entry (possible duplicate) or the
 	// other account's transaction (transfer pair).
 	MatchTransactionID int64
+	// MatchDate and MatchDescription are the date and description of the manual entry a possible
+	// duplicate looks like, for the review to show it; empty for any other status.
+	MatchDate, MatchDescription string
 	// MatchAccountID is the other account of a transfer pair, else 0.
 	MatchAccountID int64
 	// TransferSides are the transactions the line can be linked to, at most one per account: a
@@ -601,19 +607,21 @@ func classify(ctx context.Context, q db.Querier, accountID int64, lines []Statem
 		if out[i].Status != StatusNew {
 			continue
 		}
-		best, bestDiff := int64(0), PossibleDuplicateDays+1
+		var best db.ManualCandidate
+		bestDiff := PossibleDuplicateDays + 1
 		for _, m := range manual {
 			if m.Amount != l.Amount || t.claimed[m.TransactionID] {
 				continue
 			}
 			diff := daysBetween(l.Date, m.Date)
-			if diff <= PossibleDuplicateDays && (diff < bestDiff || (diff == bestDiff && m.TransactionID < best)) {
-				best, bestDiff = m.TransactionID, diff
+			if diff <= PossibleDuplicateDays && (diff < bestDiff || (diff == bestDiff && m.TransactionID < best.TransactionID)) {
+				best, bestDiff = m, diff
 			}
 		}
-		if best != 0 {
-			t.claimed[best] = true
-			out[i].Status, out[i].MatchTransactionID = StatusPossibleDuplicate, best
+		if best.TransactionID != 0 {
+			t.claimed[best.TransactionID] = true
+			out[i].Status, out[i].MatchTransactionID = StatusPossibleDuplicate, best.TransactionID
+			out[i].MatchDate, out[i].MatchDescription = best.Date, best.Description
 		}
 	}
 

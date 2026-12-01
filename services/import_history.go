@@ -25,7 +25,9 @@ type ImportBatchSummary struct {
 	Created     int    `json:"created"`
 	// Linked counts the lines that turned an earlier transaction into a transfer; Created leaves
 	// them out.
-	Linked    int    `json:"linked"`
+	Linked int `json:"linked"`
+	// Matched counts the possible duplicates recorded as the entry they repeat.
+	Matched   int    `json:"matched"`
 	Duplicate int    `json:"duplicate"`
 	Skipped   int    `json:"skipped"`
 	Undone    bool   `json:"undone"`
@@ -38,7 +40,7 @@ type ImportBatchLine struct {
 	Time        string `json:"time"`
 	Amount      int64  `json:"amount"`
 	Description string `json:"description"`
-	// Outcome is "created", "duplicate" or "skipped".
+	// Outcome is "created", "duplicate", "skipped" or "matched".
 	Outcome string `json:"outcome"`
 	// TransactionID is the created (or matched) transaction, 0 when none or no longer there.
 	TransactionID int64 `json:"transactionId"`
@@ -228,7 +230,7 @@ func (s *ImportService) summary(ctx context.Context, q db.Querier, b db.ImportBa
 	return ImportBatchSummary{
 		ID: b.ID, CreatedAt: b.CreatedAt, Source: b.Source, SourceName: sourceName, FileName: b.FileName,
 		AccountID: b.AccountID, AccountName: name, PeriodStart: b.PeriodStart, PeriodEnd: b.PeriodEnd,
-		Created: b.CreatedCount - linked, Linked: linked, Duplicate: b.DuplicateCount, Skipped: b.SkippedCount,
+		Created: b.CreatedCount - linked, Linked: linked, Matched: b.MatchedCount, Duplicate: b.DuplicateCount, Skipped: b.SkippedCount,
 		Undone: b.UndoneAt != "", UndoneAt: b.UndoneAt,
 	}, nil
 }

@@ -151,8 +151,10 @@ type CommitResult struct {
 	BatchID int64
 	// Created counts the lines recorded as a new entry (or a confirmed forecast); Linked the ones
 	// that turned an earlier transaction into a transfer.
-	Created   int
-	Linked    int
+	Created int
+	Linked  int
+	// Matched counts the possible duplicates recorded as the entry they repeat.
+	Matched   int
 	Duplicate int
 	Skipped   int
 	// TransactionIDs are the transactions created, in file order (linked ones are not new).
@@ -205,6 +207,8 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				res.Skipped++
 			case actions[i] == ActionLink:
 				res.Linked++
+			case actions[i] == ActionMatch:
+				res.Matched++
 			default:
 				res.Created++
 			}
@@ -215,7 +219,7 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 		res.BatchID, err = db.InsertImportBatch(ctx, tx, db.ImportBatch{
 			Source: in.Statement.Info.SourceID, FileName: in.FileName, FileSHA256: in.FileSHA256,
 			AccountID: in.AccountID, PeriodStart: fresh.PeriodStart, PeriodEnd: fresh.PeriodEnd,
-			CreatedCount: res.Created + res.Linked, DuplicateCount: res.Duplicate, SkippedCount: res.Skipped,
+			CreatedCount: res.Created + res.Linked, DuplicateCount: res.Duplicate, SkippedCount: res.Skipped, MatchedCount: res.Matched,
 		})
 		if err != nil {
 			return err
@@ -237,6 +241,9 @@ func Commit(ctx context.Context, conn bookkeeping.TxBeginner, plan ImportPlan, d
 				if l.Status == StatusPossibleDuplicate {
 					row.TransactionID = l.MatchTransactionID // the manual entry it looked like
 				}
+			case actions[i] == ActionMatch:
+				// The entry itself is not touched: only the line records which one it repeats.
+				row.Outcome, row.TransactionID = db.ImportMatched, l.MatchTransactionID
 			case actions[i] == ActionLink:
 				target, err := o.linkTarget(i, l)
 				if err != nil {

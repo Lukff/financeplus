@@ -8,9 +8,7 @@ import type {
   ImportSource,
   TagNode,
 } from "$bindings";
-import { formatCount } from "./format";
 import { counterpartDirection, isTransfer, mayTakeTransfer } from "./importTransfers";
-import { m } from "./paraglide/messages";
 import { cleanPayeeName, foldName, type PayeeSelection } from "./payees";
 import { emptyForm, type RuleForm } from "./rules";
 import { addToSelection, findTag, treeConflict } from "./tags";
@@ -18,7 +16,7 @@ import { parseLocale, type AppLocale } from "./locale";
 import { getLocale } from "./paraglide/runtime";
 
 export type LineStatus = "new" | "duplicate" | "possible_duplicate" | "transfer_pair";
-export type LineAction = "create" | "skip" | "link";
+export type LineAction = "create" | "skip" | "link" | "match";
 export type StatusFilter = "all" | LineStatus;
 export type AccountKind = "bank" | "credit_card";
 
@@ -143,6 +141,8 @@ export interface ReviewSummary {
   transfer: number;
   /** Lines that turn an earlier transaction into a transfer. */
   link: number;
+  /** Possible duplicates recorded as the entry they repeat. */
+  match: number;
   /** Lines left out (duplicates included). */
   skip: number;
   /** Sum of the positive and of the negative amounts of the lines that will be created (negative as is). */
@@ -155,7 +155,7 @@ export function summarize(
   actions: Record<number, LineAction>,
   counterparts: Record<number, number> = {},
 ): ReviewSummary {
-  const s: ReviewSummary = { create: 0, transfer: 0, link: 0, skip: 0, inflow: 0, outflow: 0 };
+  const s: ReviewSummary = { create: 0, transfer: 0, link: 0, match: 0, skip: 0, inflow: 0, outflow: 0 };
   for (const l of lines) {
     const action = l.status === "duplicate" ? "skip" : actions[l.index];
     if (action === "create") {
@@ -164,6 +164,7 @@ export function summarize(
       if (l.amount > 0) s.inflow += l.amount;
       else s.outflow += l.amount;
     } else if (action === "link") s.link++;
+    else if (action === "match") s.match++;
     else s.skip++;
   }
   return s;
@@ -592,19 +593,6 @@ export function withProposals(
 
 export type LineOutcome = "created" | "duplicate" | "skipped";
 
-/** What the notice after an import says: the new entries, and apart the lines that became transfers. */
-export function importedNotice(result: { created: number; linked: number }): { title: string; detail?: string } {
-  const { created, linked } = result;
-  const title =
-    created === 1
-      ? m.imp_done_one()
-      : created === 0 && linked > 0
-        ? m.imp_done_none()
-        : m.imp_done({ count: formatCount(created) });
-  if (linked === 0) return { title };
-  return { title, detail: linked === 1 ? m.imp_done_detail_one() : m.imp_done_detail({ linked: formatCount(linked) }) };
-}
-
 /** The hash path of the history tab, or of one batch in it. */
 export function historyPath(batchId = 0): string {
   return batchId > 0 ? `/importar?aba=historico&lote=${batchId}` : "/importar?aba=historico";
@@ -617,15 +605,19 @@ export function batchIdFromPath(path: string): number {
 }
 
 /** What a past line turned into, for its badge: a linked line is a transfer rather than a new entry. */
-export function lineResult(line: { outcome: string; linked: boolean }): "created" | "linked" | "duplicate" | "skipped" {
+export function lineResult(line: {
+  outcome: string;
+  linked: boolean;
+}): "created" | "linked" | "matched" | "duplicate" | "skipped" {
   if (line.outcome === "created") return line.linked ? "linked" : "created";
+  if (line.outcome === "matched") return "matched";
   return line.outcome === "duplicate" ? "duplicate" : "skipped";
 }
 
-/** Existing badge variants only: created = accent, linked = info, duplicate and skipped = default. */
+/** Existing badge variants only: created = accent, linked and matched = info, duplicate and skipped = default. */
 export function resultBadgeTone(result: ReturnType<typeof lineResult>): "accent" | "info" | undefined {
   if (result === "created") return "accent";
-  if (result === "linked") return "info";
+  if (result === "linked" || result === "matched") return "info";
   return undefined;
 }
 
@@ -635,8 +627,10 @@ export function lineRegisterPath(
   line: { outcome: string; linked: boolean; transactionId: number },
   registerPath: (accountId: number, link?: { batchId?: number }) => string,
 ): string {
-  if (batch.undone || line.outcome !== "created" || !line.transactionId) return "";
-  return line.linked ? registerPath(batch.accountId) : registerPath(batch.accountId, { batchId: batch.id });
+  if (batch.undone || (line.outcome !== "created" && line.outcome !== "matched") || !line.transactionId) return "";
+  return line.linked || line.outcome === "matched"
+    ? registerPath(batch.accountId)
+    : registerPath(batch.accountId, { batchId: batch.id });
 }
 
 /** Whether an undo preview lets the user go ahead, and whether the extra confirmation is required. */

@@ -103,7 +103,7 @@ type ImportRequest struct {
 type ImportLineDecision struct {
 	// Index is the line's position in the file, from 0 (ImportPlanLine.index).
 	Index int `json:"index"`
-	// Action is "create", "skip" or "link".
+	// Action is "create", "skip", "link" or "match".
 	Action string `json:"action"`
 }
 
@@ -249,6 +249,10 @@ type ImportPlanLine struct {
 	// MatchTransactionID is the matching transaction (earlier import, manual entry, or the other
 	// account's transaction of a transfer pair), 0 when none.
 	MatchTransactionID int64 `json:"matchTransactionId"`
+	// MatchDate and MatchDescription are the date and description of the entry a possible duplicate
+	// looks like; empty for any other status.
+	MatchDate        string `json:"matchDate"`
+	MatchDescription string `json:"matchDescription"`
 	// MatchAccountID is the other account of a transfer pair, 0 otherwise.
 	MatchAccountID int64 `json:"matchAccountId"`
 	// TransferSides are the transactions the line can be linked to ("link"), at most one per
@@ -478,8 +482,10 @@ type ImportPlan struct {
 type ImportResult struct {
 	BatchID int64 `json:"batchId"`
 	// Created includes Linked.
-	Created        int     `json:"created"`
-	Linked         int     `json:"linked"`
+	Created int `json:"created"`
+	Linked  int `json:"linked"`
+	// Matched counts the possible duplicates recorded as the entry they repeat.
+	Matched        int     `json:"matched"`
 	Duplicate      int     `json:"duplicate"`
 	Skipped        int     `json:"skipped"`
 	TransactionIDs []int64 `json:"transactionIds"`
@@ -629,7 +635,7 @@ func (s *ImportService) Commit(req ImportCommitRequest) (ImportResult, error) {
 		return ImportResult{}, err
 	}
 	out := ImportResult{
-		BatchID: r.BatchID, Created: r.Created, Linked: r.Linked, Duplicate: r.Duplicate,
+		BatchID: r.BatchID, Created: r.Created, Linked: r.Linked, Matched: r.Matched, Duplicate: r.Duplicate,
 		Skipped: r.Skipped, TransactionIDs: r.TransactionIDs, Balance: balanceDTO(r.Balance),
 	}
 	if out.TransactionIDs == nil {

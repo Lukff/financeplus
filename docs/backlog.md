@@ -37,7 +37,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 manual entry matched once stays matched, and more statement files can be imported.
 
 **Status:** drafted 28/11/2026 from the [GnuCash import study](gnucash-imports.md); S1 (TED wording
-pending) and S2 built on 29/11/2026, the others not started. Stories are in priority order. The
+pending) and S2 built on 29/11/2026, S3 on 01/12/2026, the others not started. Stories are in priority order. The
 criteria of S4 and S5 rest on assumptions about files nobody has provided yet: each is revised
 against a real sample (kept in `local/samples/`) before it is built.
 UI changes are approved with screenshots before they are built.
@@ -141,18 +141,25 @@ that** later imports stop asking about it.
 new once the entry's date or amount changes.
 
 **Acceptance criteria**
-- [ ] A possible duplicate offers **skip** (default), **create** and **match**.
-- [ ] Matching changes nothing on the transaction (date, description, tags, payee, reconcile state);
+- [x] A possible duplicate offers **skip** (default), **create** and **match**.
+- [x] Matching changes nothing on the transaction (date, description, tags, payee, reconcile state);
       it records the line as `matched` to it (migration for the new outcome), in the batch's write
       transaction. A reconciled entry can be matched.
-- [ ] Importing the line again into the account shows **duplicate**, even if the entry was edited,
+- [x] Importing the line again into the account shows **duplicate**, even if the entry was edited,
       and the entry is no longer offered as a possible duplicate of another line there.
-- [ ] A matched line counts only while its transaction exists: deleting the entry, or undoing the
+- [x] A matched line counts only while its transaction exists: deleting the entry, or undoing the
       batch that created it, lets the line come back.
-- [ ] Undoing the matching batch removes the link only and never deletes the entry.
-- [ ] The review summary and the import history count matched lines.
-- [ ] Tests cover re-import, edit, delete, both undo orders, a transfer entry matched from the
+- [x] Undoing the matching batch removes the link only and never deletes the entry.
+- [x] The review summary and the import history count matched lines.
+- [x] Tests cover re-import, edit, delete, both undo orders, a transfer entry matched from the
       second account, and the integrity check.
+
+**As built (01/12/2026):** the review shows the entry a possible duplicate looks like (date and
+description) with a toggle "Já é este lançamento"; the checkbox still means create. A matched line
+has the badge "Já lançada" and counts in the summary, the notice after the import and the history. The
+register filtered to a batch also lists the entries it matched. Migration `00026` rebuilt
+`import_lines` (tested on a populated version 25 ledger, with its children and the AUTOINCREMENT
+mark kept).
 
 **Out of scope:** marking `cleared`; copying the bank's date or description to the entry.
 
@@ -225,6 +232,8 @@ own unchecked boxes too.
   real window (Windows) on 29/11/2026 with synthetic files only.
 - [ ] **M10-S2:** E2E for a rule filling a line whose other account is in another currency (the
   mock import does not convert, see *M9*; the prefilled amount is covered by a unit test).
+- [ ] **M10-S3:** the match toggle and the "Já lançada" badge in the real window at 960 px (checked
+  in the mock build only).
 
 ---
 

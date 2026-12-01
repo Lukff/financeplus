@@ -140,7 +140,7 @@ func TestImportConstraints(t *testing.T) {
 		{"invalid period", `INSERT INTO import_batches (source, file_sha256, account_id, period_start) VALUES ('ofx', '` + sha + `', 1, '2026-02-30')`},
 		{"negative count", `INSERT INTO import_batches (source, file_sha256, account_id, created_count) VALUES ('ofx', '` + sha + `', 1, -1)`},
 		{"line in missing batch", line + `) VALUES (9, 1, '2026-09-05', 1, '` + fpr1 + `', 'created')`},
-		{"bad outcome", line + `) VALUES (1, 2, '2026-09-05', 1, '` + fpr1 + `', 'matched')`},
+		{"bad outcome", line + `) VALUES (1, 2, '2026-09-05', 1, '` + fpr1 + `', 'merged')`},
 		{"duplicate line number", line + `) VALUES (1, 1, '2026-09-05', 1, '` + fpr1 + `', 'created')`},
 		{"line number zero", line + `) VALUES (1, 0, '2026-09-05', 1, '` + fpr1 + `', 'created')`},
 		{"invalid line date", line + `) VALUES (1, 3, 'x', 1, '` + fpr1 + `', 'created')`},

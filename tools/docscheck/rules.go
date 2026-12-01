@@ -236,9 +236,9 @@ const maxFileLines = 800
 
 var oversizedFiles = map[string]int{
 	"frontend/src/mocks/accounts.ts":         2050,
-	"frontend/src/screens/ImportFlow.svelte": 1625,
+	"frontend/src/screens/ImportFlow.svelte": 1594,
 	"frontend/src/screens/Register.svelte":   1510,
-	"frontend/src/mocks/imports.ts":          1492,
+	"frontend/src/mocks/imports.ts":          1429,
 	"internal/bookkeeping/installments.go":   1019,
 }
 

@@ -62,8 +62,9 @@
 
   function counts(b: ImportBatchSummary): string {
     return [
-      (b.created > 0 || b.linked === 0) && plural(b.created, m.imp_hist_created_one, m.imp_hist_created),
+      (b.created > 0 || b.linked + b.matched === 0) && plural(b.created, m.imp_hist_created_one, m.imp_hist_created),
       b.linked > 0 && plural(b.linked, m.imp_hist_linked_one, m.imp_hist_linked),
+      b.matched > 0 && plural(b.matched, m.imp_hist_matched_one, m.imp_hist_matched),
       b.duplicate > 0 && plural(b.duplicate, m.imp_hist_duplicate_one, m.imp_hist_duplicate),
       b.skipped > 0 && plural(b.skipped, m.imp_hist_skipped_one, m.imp_hist_skipped),
     ]
@@ -74,6 +75,7 @@
   const resultLabel: Record<ReturnType<typeof lineResult>, () => string> = {
     created: m.imp_outcome_created,
     linked: m.imp_outcome_linked,
+    matched: m.imp_outcome_matched,
     duplicate: m.imp_outcome_duplicate,
     skipped: m.imp_outcome_skipped,
   };
@@ -84,7 +86,8 @@
 
   function amountTone(b: ImportBatchSummary, line: ImportBatchLine): "income" | "transfer" | undefined {
     const result = lineResult(line);
-    if (b.undone || result === "duplicate" || result === "skipped" || result === "linked") return "transfer";
+    if (b.undone || result === "duplicate" || result === "skipped" || result === "linked" || result === "matched")
+      return "transfer";
     return line.amount > 0 ? "income" : undefined;
   }
 

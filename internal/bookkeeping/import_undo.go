@@ -94,7 +94,7 @@ type undoPlan struct {
 	batch   db.ImportBatch
 	created []int64
 	revert  []linkRevert
-	lines   []db.ImportLine // linked lines whose transaction link is dropped
+	lines   []db.ImportLine // linked and matched lines whose transaction link is dropped
 	// promoted are the forecasts the batch replaced, by transaction id: the undo demotes them.
 	promoted map[int64]db.Promotion
 }
@@ -255,6 +255,7 @@ func planUndo(ctx context.Context, q db.Querier, batchID int64) (undoPlan, error
 		}
 		delete(byTx, id)
 	}
+	p.dropMatchedLinks(lines)
 	// What is left points to transactions of other batches (or none): transfer links.
 	for _, l := range lines {
 		if _, ok := byTx[l.TransactionID]; !ok || l.Outcome != db.ImportCreated {
@@ -265,6 +266,16 @@ func planUndo(ctx context.Context, q db.Querier, batchID int64) (undoPlan, error
 		}
 	}
 	return p, nil
+}
+
+// dropMatchedLinks queues the matched lines: they only lose their link, and the entry each repeats is
+// never touched.
+func (p *undoPlan) dropMatchedLinks(lines []db.ImportLine) {
+	for _, l := range lines {
+		if l.Outcome == db.ImportMatched && l.TransactionID != 0 {
+			p.lines = append(p.lines, l)
+		}
+	}
 }
 
 // inspectCreated counts what happened to a transaction the batch created.

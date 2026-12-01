@@ -1535,6 +1535,7 @@ export function createAccountBackend(ledgerId: () => string | null, mainCurrency
           id: t.id,
           date: t.date,
           amount: t.splits.filter((s) => s.accountId === accountId).reduce((n, s) => n + s.raw, 0),
+          description: t.description,
         })),
     transferSide: (txId, accountId, amount) => {
       const t = txs().find((x) => x.id === txId);

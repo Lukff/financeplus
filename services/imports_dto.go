@@ -75,6 +75,7 @@ func planDTO(imp importers.Importer, st importers.Statement, p importers.ImportP
 			Description: l.Line.Description, ExternalID: l.Line.ExternalID, Status: string(l.Status),
 			DefaultAction: string(l.Default), AllowedActions: acts,
 			MatchTransactionID: l.MatchTransactionID, MatchAccountID: l.MatchAccountID,
+			MatchDate: l.MatchDate, MatchDescription: l.MatchDescription,
 			TransferSides: sides,
 			Payee: ImportPayeeProposal{
 				Source: string(l.Payee.Source), PayeeID: l.Payee.PayeeID, Name: l.Payee.Name,

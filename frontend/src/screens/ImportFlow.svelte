@@ -18,6 +18,7 @@
   import { accountState } from "$lib/accounts.svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatMoney, formatDate, formatCount } from "$lib/format";
+  import { importedNotice, summaryNotes, toggleMatch } from "$lib/importSummary";
   import { ledgerState } from "$lib/ledger.svelte";
   import {
     acceptedExtensions,
@@ -30,7 +31,6 @@
     extensionsLabel,
     fileToBase64,
     historyPath,
-    importedNotice,
     initialMainAmounts,
     initialPayeeChoices,
     initialTagChoices,
@@ -116,6 +116,7 @@
   import ImportLineAmounts from "./ImportLineAmounts.svelte";
   import ImportLineTransfer from "./ImportLineTransfer.svelte";
   import ImportTransferOffer from "./ImportTransferOffer.svelte";
+  import ImportMatchEntry from "./ImportMatchEntry.svelte";
   import ImportTransferSide from "./ImportTransferSide.svelte";
   import ImportSourcesDialog from "./ImportSourcesDialog.svelte";
   import RuleDialog from "./RuleDialog.svelte";
@@ -894,33 +895,9 @@
           <dd>{periodText(plan.periodStart, plan.periodEnd)}</dd>
         </div>
       </dl>
-      {#if summary.transfer > 0}
-        <p class="fp-muted line" data-testid="sum-transfer">
-          {summary.transfer === 1
-            ? m.imp_sum_transfer_one()
-            : m.imp_sum_transfer({ count: formatCount(summary.transfer) })}
-        </p>
-      {/if}
-      {#if replacing > 0}
-        <p class="fp-muted line" data-testid="sum-forecast">
-          {replacing === 1 ? m.imp_sum_forecast_one() : m.imp_sum_forecast({ count: String(replacing) })}
-        </p>
-      {/if}
-      {#if newPlans > 0}
-        <p class="fp-muted line" data-testid="sum-plans">
-          {newPlans === 1 ? m.imp_sum_plans_one() : m.imp_sum_plans({ count: String(newPlans) })}
-        </p>
-      {/if}
-      {#if discounting > 0}
-        <p class="fp-muted line" data-testid="sum-discounts">
-          {discounting === 1 ? m.imp_sum_discount_one() : m.imp_sum_discounts({ count: String(discounting) })}
-        </p>
-      {/if}
-      {#if summary.link > 0}
-        <p class="fp-muted line" data-testid="sum-linked">
-          {summary.link === 1 ? m.imp_sum_linked_one() : m.imp_sum_linked({ count: String(summary.link) })}
-        </p>
-      {/if}
+      {#each summaryNotes(summary, { forecasts: replacing, plans: newPlans, discounts: discounting }) as note (note.id)}
+        <p class="fp-muted line" data-testid="sum-{note.id}">{note.text}</p>
+      {/each}
       {#if plan.balance}
         {@const b = plan.balance}
         {#if b.difference === 0}
@@ -1299,7 +1276,12 @@
                   />
                 {/if}
                 {#if line.status === "possible_duplicate"}
-                  <span class="fp-muted hint">{m.imp_possible_hint()}</span>
+                  <ImportMatchEntry
+                    date={line.matchDate}
+                    description={line.matchDescription}
+                    matched={action === "match"}
+                    ontoggle={() => (actions = toggleMatch(actions, line.index))}
+                  />
                 {:else if line.status === "duplicate"}
                   <span class="fp-muted hint">{m.imp_locked()}</span>
                 {/if}
@@ -1319,8 +1301,8 @@
                 >{formatMoney(line.amount, accountCurrency, { symbol: false, sign: true })}</span
               >
               <span role="cell" class="status">
-                {#if action === "link"}
-                  <Badge tone="info">{m.imp_status_linked()}</Badge>
+                {#if action === "link" || action === "match"}
+                  <Badge tone="info">{action === "link" ? m.imp_status_linked() : m.imp_status_matched()}</Badge>
                 {:else}
                   <Badge tone={badgeTone(line)}>{statusLabel(line)}</Badge>
                 {/if}

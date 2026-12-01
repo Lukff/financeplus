@@ -34,12 +34,13 @@
   index (position among otherwise identical lines in the file, in file order) distinguishes
   identical legitimate charges, and the fingerprint is stored on every `import_lines` row. A line
   with no exact match but a manual transaction in the same account (same amount, date within 3
-  days) is a *possible duplicate*, skipped by default.
+  days) is a *possible duplicate*, skipped by default; the user may also **match** it to that entry
+  (*Matching a possible duplicate*).
 - **Import pipeline** *(Decided, M2-S3)*: `importers.Plan` only reads; `importers.Commit` writes
   through `bookkeeping.WriteImport` (one DB transaction, one `change_counter` bump; transactions
   only via `PostImported` / `LinkTransfer`) and re-plans inside it, refusing with
   `import_plan_stale` if any line's classification changed. Line statuses: `new` (default
-  create), `duplicate` (never created), `possible_duplicate` (default skip, may be forced),
+  create), `duplicate` (never created), `possible_duplicate` (default skip, may be forced or matched),
   `transfer_pair` (default create, may be linked or skipped). Exact duplicates compare with the
   account's `import_lines` whose outcome is `created`: lines sharing a (`FITID`, date, amount) key
   are matched by their occurrence in the file (the n-th is a duplicate only if the account has
@@ -54,6 +55,36 @@
   measured in `Commit`; information only. Target accounts must be real, open, non-placeholder;
   bank statements expect an asset of subtype `bank`/`savings`, card statements a liability of
   subtype `credit_card`, otherwise `import_account_kind_mismatch` unless confirmed.
+- **Matching a possible duplicate** *(Decided, M10-S3, 01/12/2026; migration `00026`)*: a
+  `possible_duplicate` line also allows `match` (`importers.ActionMatch`; `ImportLineDecision.action`
+  `"match"`), after `skip` (the default) and `create`. `Commit` records it with the outcome `matched`
+  and `transaction_id` = the entry the line looked like (`MatchTransactionID`; the plan's
+  `matchDate` / `matchDescription` show it in the review), counted in `import_batches.matched_count`
+  and `ImportCommitResult.matched`. It writes nothing else: the entry keeps its date, description,
+  payee, tags and reconcile state (a reconciled entry can be matched), and no split is marked
+  `cleared`. Matching is atomic with the batch, and `Plan` is re-run inside the write transaction as
+  for any decision, so an entry that stopped being the match makes the commit `import_plan_stale`.
+  A `matched` line counts like a `created` one **while its transaction exists**: exact
+  deduplication (`ListCreatedImportLines`) and the manual candidates (`ListManualCandidates`)
+  include it, so the same file again is `duplicate` whatever happened to the entry (the line's own
+  date, amount and fingerprint are compared, never the entry's), and the entry is no longer offered
+  as a possible duplicate of another line of that account. Deleting the entry (`ON DELETE SET NULL`)
+  or undoing the batch that created it clears the line's `transaction_id`, so the line comes back as
+  new or as a possible duplicate. Transfer pairs and sides read only `created` lines, so a matched
+  one is never the other side of a pair. The history counts `matched` apart from the created,
+  linked, duplicate and skipped lines (summary `matched`, line outcome `matched`), and the register
+  filtered to a batch also lists the entries it matched. State matrix (account X, line L, entry E):
+
+  | Situation | Plan of L afterwards |
+  |---|---|
+  | L matched to E, the same file again | `duplicate` (match = E) |
+  | E edited (date, amount, description, tags, payee) | `duplicate`, unchanged |
+  | E deleted | `new`, or `possible_duplicate` of another entry |
+  | Another line L2 with the amount of E, near its date | E is not offered to L2 |
+  | The matching batch undone | line keeps outcome `matched` without a transaction; L is a `possible_duplicate` of E again; E untouched |
+  | The batch that created E undone after the match | E deleted, link cleared, L comes back; the matching batch can still be undone (nothing to remove) |
+  | E created by another account's import (a transfer) and matched from X | same rules; undo works in either order |
+
 - **Transfer pairs and links** *(Decided, M2-S3; widened by M10-S1, 29/11/2026)*: the **other
   side** of a line is a transaction of a `created` line of an active batch of another account, with
   the opposite amount, that `bookkeeping.TransferCounterpart` still accepts: posted, exactly two
@@ -112,7 +143,8 @@
   `import_line_links.previous_payee_id` (migration `00024`) is restored only while the transaction
   has none, a merge repoints it and a deleted payee leaves it empty; older links kept their payee
   on the transaction), its lines stay
-  with their outcomes and lose their transaction link, and `import_batches.undone_at` is set.
+  with their outcomes and lose their transaction link (a `matched` line too: the entry it matched
+  is never deleted or edited by the undo), and `import_batches.undone_at` is set.
   Deduplication, transfer pairs, manual candidates and the same-file note ignore lines of undone
   batches, so the same file imports again. Refused when a split of the batch (or the moved split
   of a link) is reconciled (`import_undo_reconciled`), or while a later active batch linked one of

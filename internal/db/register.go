@@ -247,9 +247,10 @@ func registerWhere(f RegisterFilter) (string, []any) {
 		args = append(args, f.Reconcile)
 	}
 	if f.ImportBatchID != nil {
-		// A linked transaction keeps the batch that created it, so it is found through the line.
+		// A linked or matched transaction keeps the batch that created it (or none), so it is found
+		// through the line.
 		conds = append(conds, `r.id IN (SELECT x.id FROM transactions x WHERE x.import_batch_id = ?
-			UNION SELECT l.transaction_id FROM import_lines l WHERE l.batch_id = ? AND l.outcome = 'created')`)
+			UNION SELECT l.transaction_id FROM import_lines l WHERE l.batch_id = ? AND l.outcome IN ('created', 'matched'))`)
 		args = append(args, *f.ImportBatchID, *f.ImportBatchID)
 	}
 	if f.InstallmentPlanID != nil {
