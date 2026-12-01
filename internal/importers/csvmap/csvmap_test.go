@@ -115,6 +115,18 @@ func TestSemicolonWindows1252SplitColumns(t *testing.T) {
 	}
 }
 
+// Without a header, a column whose values are all times is the time, and the description is the
+// text column, not the time.
+func TestSniffTimeColumnWithoutHeader(t *testing.T) {
+	s, ok := Sniff(fixture(t, "tab-no-header.csv"))
+	if !ok {
+		t.Fatal("not sniffed")
+	}
+	if s.TimeColumn != 1 || len(s.DescriptionColumns) != 1 || s.DescriptionColumns[0] != 3 || s.AmountColumn != 4 {
+		t.Fatalf("time %d description %v amount %d", s.TimeColumn, s.DescriptionColumns, s.AmountColumn)
+	}
+}
+
 func TestTabNoHeaderWithTime(t *testing.T) {
 	data := fixture(t, "tab-no-header.csv")
 	s, ok := Sniff(data)

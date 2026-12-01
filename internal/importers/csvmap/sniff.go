@@ -13,6 +13,7 @@ import (
 const sniffRows = 40
 
 var valueLike = regexp.MustCompile(`^[-+(]?\s*(?:R\$|US\$|\$)?\s*[\d.,\s]+\)?-?$`)
+var timeLike = regexp.MustCompile(`^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$`)
 var dateLike = regexp.MustCompile(`^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}$`)
 
 // Sniff guesses the mapping of a delimited file: encoding, delimiter, header, the column of each
@@ -180,6 +181,9 @@ func guessByValues(s *Settings, body []Row, cols int) {
 			s.DateFormat = f
 		}
 	}
+	if s.TimeColumn < 0 {
+		s.TimeColumn = timeColumnOf(s.DateColumn, cols, column)
+	}
 	used := []int{s.DateColumn, s.TimeColumn, s.IDColumn, s.BalanceColumn, s.InColumn, s.OutColumn}
 	if s.AmountMode == AmountSigned && s.AmountColumn < 0 {
 		for c := 0; c < cols; c++ {
@@ -204,13 +208,40 @@ func guessByValues(s *Settings, body []Row, cols int) {
 	s.Decimal, s.Thousands = numberFormatOf(amounts)
 	if len(s.DescriptionColumns) == 0 {
 		used = append(used, s.AmountColumn)
-		for c := 0; c < cols; c++ {
-			if !containsInt(used, c) {
-				s.DescriptionColumns = []int{c}
-				break
-			}
+		if c := textColumnOf(used, cols, column); c >= 0 {
+			s.DescriptionColumns = []int{c}
 		}
 	}
+}
+
+// timeColumnOf is the first column other than the date whose values are all times of day, or -1.
+func timeColumnOf(dateColumn, cols int, column func(int) []string) int {
+	for c := 0; c < cols; c++ {
+		if vals := column(c); c != dateColumn && len(vals) > 0 && allMatch(vals, timeLike) {
+			return c
+		}
+	}
+	return -1
+}
+
+// textColumnOf is the column not in used with the longest values on average: codes and references
+// are short. -1 when every column is used.
+func textColumnOf(used []int, cols int, column func(int) []string) int {
+	best, bestLen := -1, 0
+	for c := 0; c < cols; c++ {
+		if containsInt(used, c) {
+			continue
+		}
+		total := 0
+		vals := column(c)
+		for _, v := range vals {
+			total += len([]rune(v))
+		}
+		if avg := total * 100 / max(len(vals), 1); best < 0 || avg > bestLen {
+			best, bestLen = c, avg
+		}
+	}
+	return best
 }
 
 func allMatch(vals []string, re *regexp.Regexp) bool {

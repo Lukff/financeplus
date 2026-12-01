@@ -117,6 +117,7 @@ export function layoutKey(bytes: Uint8Array, s: CsvSettings): string {
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const timeLike = /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
 const valueLike = /^[-+(]?\s*(?:R\$|US\$|\$)?\s*[\d.,\s]+\)?-?$/;
 const dateLike = /^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}$/;
 
@@ -252,6 +253,12 @@ export function sniff(bytes: Uint8Array): CsvSettings | null {
   if (s.dateColumn < 0)
     s.dateColumn = Array.from({ length: cols }, (_, c) => c).find((c) => dateFormatOf(column(c))) ?? -1;
   if (s.dateColumn >= 0) s.dateFormat = dateFormatOf(column(s.dateColumn)) || s.dateFormat;
+  if (s.timeColumn < 0) {
+    s.timeColumn =
+      Array.from({ length: cols }, (_, c) => c).find(
+        (c) => c !== s.dateColumn && column(c).length > 0 && column(c).every((v) => timeLike.test(v)),
+      ) ?? -1;
+  }
   const used = [s.dateColumn, s.timeColumn, s.idColumn, s.balanceColumn, s.inColumn, s.outColumn];
   if (s.amountMode === "signed" && s.amountColumn < 0) {
     s.amountColumn =
@@ -267,8 +274,14 @@ export function sniff(bytes: Uint8Array): CsvSettings | null {
       : [...column(s.inColumn), ...column(s.outColumn)];
   Object.assign(s, numberFormatOf(amounts));
   if (s.descriptionColumns.length === 0) {
-    const c = Array.from({ length: cols }, (_, i) => i).find((i) => ![...used, s.amountColumn].includes(i));
-    if (c !== undefined) s.descriptionColumns = [c];
+    // The text column is the one with the longest values: codes and references are short.
+    const avg = (i: number) => column(i).reduce((n, v) => n + [...v].length, 0) / Math.max(column(i).length, 1);
+    let best = -1;
+    for (let i = 0; i < cols; i++) {
+      if ([...used, s.amountColumn].includes(i)) continue;
+      if (best < 0 || avg(i) > avg(best)) best = i;
+    }
+    if (best >= 0) s.descriptionColumns = [best];
   }
   return s;
 }
