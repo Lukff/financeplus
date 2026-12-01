@@ -33,6 +33,8 @@ export interface UndoPlan {
   retagged: number;
   transferred: number;
   linkChanged: number;
+  /** Lines matched to an entry that still exists; the undo only drops those links. */
+  matched: number;
   revert: { txId: number; link: LinkRecord }[];
 }
 
@@ -71,6 +73,7 @@ export function planImportUndo<B extends UndoBatch>(
     retagged: 0,
     transferred: 0,
     linkChanged: 0,
+    matched: lines.filter((l) => l.outcome === "matched" && l.transactionId && host.transaction(l.transactionId)).length,
     revert: [] as { txId: number; link: LinkRecord }[],
   };
   for (const l of lines) {

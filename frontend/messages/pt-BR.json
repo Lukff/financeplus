@@ -885,6 +885,8 @@
   "imp_undo_checking": "Conferindo o que muda…",
   "imp_undo_delete_one": "1 lançamento criado por ela será excluído.",
   "imp_undo_delete": "{count} lançamentos criados por ela serão excluídos.",
+  "imp_undo_matched_one": "1 linha casada com um lançamento seu só perde o vínculo: o lançamento fica.",
+  "imp_undo_matched": "{count} linhas casadas com lançamentos seus só perdem o vínculo: os lançamentos ficam.",
   "imp_undo_unlink_one": "1 transferência vinculada volta a ser como era antes.",
   "imp_undo_unlink": "{count} transferências vinculadas voltam a ser como eram antes.",
   "imp_undo_nothing": "Ela não criou lançamentos; só será marcada como desfeita.",

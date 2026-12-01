@@ -82,7 +82,8 @@
   new or as a possible duplicate. Transfer pairs and sides read only `created` lines, so a matched
   one is never the other side of a pair. The history counts `matched` apart from the created,
   linked, duplicate and skipped lines (summary `matched`, line outcome `matched`), and the register
-  filtered to a batch also lists the entries it matched. State matrix (account X, line L, entry E):
+  filtered to a batch also lists the entries it matched. The undo preview has `matched` (lines whose entry
+  still exists) and the dialog says they only lose the link. State matrix (account X, line L, entry E):
 
   | Situation | Plan of L afterwards |
   |---|---|

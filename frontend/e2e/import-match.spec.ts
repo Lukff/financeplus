@@ -43,6 +43,16 @@ test("a possible duplicate matched to the entry stays a duplicate on the next im
   await expect(page.getByText("21 lançamentos importados")).toBeVisible();
   await expect(page.getByText("1 linha foi anotada como um lançamento que você já tinha.")).toBeVisible();
 
+  // Undoing this batch says the matched line only loses its link.
+  await page.getByRole("button", { name: "Ver histórico" }).click();
+  await page.getByRole("button", { name: "Desfazer importação" }).click();
+  const undo = page.getByRole("dialog");
+  await expect(undo.getByTestId("undo-matched")).toHaveText(
+    "1 linha casada com um lançamento seu só perde o vínculo: o lançamento fica.",
+  );
+  await undo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(undo).toBeHidden();
+
   // The same file again: the matched line is a duplicate now, like the 21 created ones.
   await goTo(page, "Importar");
   await review(page, ACCOUNT, "Nubank");

@@ -885,6 +885,8 @@
   "imp_undo_checking": "Checking what will change…",
   "imp_undo_delete_one": "1 entry created by it will be deleted.",
   "imp_undo_delete": "{count} entries created by it will be deleted.",
+  "imp_undo_matched_one": "1 line matched to one of your entries only loses the link: the entry stays.",
+  "imp_undo_matched": "{count} lines matched to your entries only lose the link: the entries stay.",
   "imp_undo_unlink_one": "1 linked transfer goes back to how it was.",
   "imp_undo_unlink": "{count} linked transfers go back to how they were.",
   "imp_undo_nothing": "It created no entries; it will simply be marked as undone.",

@@ -1300,6 +1300,7 @@ export function createImportBackend(ledgerId: () => string | null, host: ImportH
         demote,
         plansRemoved,
         unlink: p.revert.length,
+        matched: p.matched,
         reconciled: p.reconciled,
         edited: p.edited,
         retagged: p.retagged,

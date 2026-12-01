@@ -116,6 +116,9 @@
           {#if preview.unlink > 0}
             <li data-testid="undo-unlink">{plural(preview.unlink, m.imp_undo_unlink_one, m.imp_undo_unlink)}</li>
           {/if}
+          {#if preview.matched > 0}
+            <li data-testid="undo-matched">{plural(preview.matched, m.imp_undo_matched_one, m.imp_undo_matched)}</li>
+          {/if}
         </ul>
         {#if changes.length}
           <div class="box warning" role="alert" data-testid="undo-changes">

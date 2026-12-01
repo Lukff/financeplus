@@ -155,7 +155,7 @@ func TestUndoOfTheMatchingBatchKeepsTheEntry(t *testing.T) {
 	st := matchLine("m1")
 	r := l.matchIt(st)
 	p, err := bookkeeping.PreviewUndo(l.ctx, l.conn, r.BatchID)
-	if err != nil || p.Delete != 0 || p.NeedsConfirmation() {
+	if err != nil || p.Delete != 0 || p.Matched != 1 || p.NeedsConfirmation() {
 		t.Fatalf("preview: %v %+v", err, p)
 	}
 	res, err := bookkeeping.UndoImport(l.ctx, l.conn, r.BatchID, false)

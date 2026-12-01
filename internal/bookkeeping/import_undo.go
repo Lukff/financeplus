@@ -42,6 +42,9 @@ type UndoPreview struct {
 	// Unlink is the number of earlier transactions the batch linked as a transfer, which the undo
 	// returns to their previous form.
 	Unlink int
+	// Matched is the number of lines the batch matched to an entry that still exists; the undo only
+	// drops those links, and the entries stay.
+	Matched int
 	// Reconciled transactions block the undo.
 	Reconciled int
 	// Edited (date, time, description, payee, notes, amount or parts changed), Retagged (tags
@@ -274,6 +277,7 @@ func (p *undoPlan) dropMatchedLinks(lines []db.ImportLine) {
 	for _, l := range lines {
 		if l.Outcome == db.ImportMatched && l.TransactionID != 0 {
 			p.lines = append(p.lines, l)
+			p.Matched++
 		}
 	}
 }

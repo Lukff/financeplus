@@ -63,11 +63,13 @@ type ImportUndoPreview struct {
 	// PlansRemoved is how many installment plans the import created that the undo removes again.
 	PlansRemoved int `json:"plansRemoved"`
 	Unlink       int `json:"unlink"`
-	Reconciled   int `json:"reconciled"`
-	Edited       int `json:"edited"`
-	Retagged     int `json:"retagged"`
-	Transferred  int `json:"transferred"`
-	LinkChanged  int `json:"linkChanged"`
+	// Matched is how many lines were matched to an entry; the undo only drops those links.
+	Matched     int `json:"matched"`
+	Reconciled  int `json:"reconciled"`
+	Edited      int `json:"edited"`
+	Retagged    int `json:"retagged"`
+	Transferred int `json:"transferred"`
+	LinkChanged int `json:"linkChanged"`
 	// LaterBatchIDs are imports that linked one of this batch's transactions; undo them first.
 	LaterBatchIDs []int64 `json:"laterBatchIds"`
 	// Blocked is true when the undo is refused (reconciled or linked later).
@@ -169,7 +171,7 @@ func (s *ImportService) UndoPreview(id int64) (ImportUndoPreview, error) {
 		later = []int64{}
 	}
 	return ImportUndoPreview{
-		BatchID: p.BatchID, Delete: p.Delete, Demote: p.Demote, PlansRemoved: p.PlansRemoved, Unlink: p.Unlink, Reconciled: p.Reconciled,
+		BatchID: p.BatchID, Delete: p.Delete, Demote: p.Demote, PlansRemoved: p.PlansRemoved, Unlink: p.Unlink, Matched: p.Matched, Reconciled: p.Reconciled,
 		Edited: p.Edited, Retagged: p.Retagged, Transferred: p.Transferred,
 		LinkChanged: p.LinkChanged, LaterBatchIDs: later,
 		Blocked: p.Reconciled > 0 || len(p.LaterBatchIDs) > 0, NeedsConfirmation: p.NeedsConfirmation(),
