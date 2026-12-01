@@ -791,7 +791,7 @@
   "imp_list_label": "Lançamentos do arquivo",
   "imp_include_aria": "Incluir {description}",
   "imp_locked": "Já foi importada antes e não entra de novo.",
-  "imp_possible_hint": "Parece um lançamento que você já fez à mão. Fica de fora, a não ser que você inclua.",
+  "imp_possible_hint": "Parece um lançamento que você já tem. Fica de fora, a não ser que você inclua.",
   "imp_match_offer": "Parece o lançamento de",
   "imp_match": "Já é este lançamento",
   "imp_match_undo": "Desfazer vínculo",
