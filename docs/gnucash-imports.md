@@ -2,7 +2,7 @@
 
 > Reference study from the item in [backlog.md](backlog.md) (requested 13/11/2026), completed 28/11/2026
 > and revised the same day against the GnuCash source (see *Sources and verification*).
-> This document records findings. Candidates 1 to 4 were detailed as M10 in [backlog.md](backlog.md) on
+> This document records findings. Candidates 1 to 4 were detailed as M10 in [backlog/M10-statement-import.md](backlog/M10-statement-import.md) on
 > 28/11/2026, where the stories and their decisions now live; candidate 5 was dropped.
 
 ## 1. GnuCash 5.x import architecture and supported formats
