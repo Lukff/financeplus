@@ -85,14 +85,14 @@ requests" of the idea are **pull requests**.
 **Acceptance criteria**
 - [ ] `develop` exists on the remote and is the branch daily work and commits go to (the user pushes
       it; see the decision on pushing).
-- [ ] `AGENTS.md`, the hooks and the docs say where work goes: the unpushed-work rule
+- [x] `AGENTS.md`, the hooks and the docs say where work goes: the unpushed-work rule
       (`origin/main..HEAD`) becomes `origin/develop..HEAD`, and "merge into `main`" is one pull
       request from `develop`.
-- [ ] The merge rules are written in `docs/decisions/testing.md` or a new section of
+- [x] The merge rules are written in `docs/decisions/testing.md` or a new section of
       `technical-decisions.md` (with a row in `decisions/changelog.md`): merge method (a merge commit
       keeps the per-story commits), when to tag, and that a fix for a released version is a commit on
       `develop` merged again (no long-lived release branches).
-- [ ] **Before the repository goes public:** an audit of the whole history (not only the tip) for
+- [x] **Before the repository goes public:** an audit of the whole history (not only the tip) for
       real statements, ledger files, account numbers, names, keys and tokens (a secret scanner such
       as gitleaks plus a search of the paths ever committed under `local/`, `*.db`, `*.ofx`, `*.csv`,
       `*.pdf`). Anything found is handled first (rewriting history is the user's call, since it
@@ -100,6 +100,16 @@ requests" of the idea are **pull requests**.
       repository public.
 - [ ] Once public: branch protection on `main` (pull request required, checks of S3 required) is
       set up, and the user confirms the Actions and release permissions in the repository settings.
+
+**As built (01/12/2026):** `develop` exists locally (same commit as `main`); the user still has to
+push it. The rules are in `docs/decisions/testing.md`, *Branches and releases*; the hooks never named
+`main`. **History audit** (403 commits, one author): no secret patterns (cloud and GitHub tokens,
+private key headers, passwords); no database, `local/` or `.env` path ever committed; the only
+statement-like files are the synthetic ones in `testdata/importers/` (invented merchants such as
+"EXEMPLO", placeholder CNPJs and account ids); no real CPF or e-mail in any added line. The
+pattern search over `git log -p` was confirmed by gitleaks (`gitleaks git --redact -v`, 403 commits,
+about 9 MB): no leaks found, 01/12/2026. **Noted for the user:** every commit
+carries the author e-mail from the git config, which becomes public with the history.
 
 **Out of scope:** changing the commit rules (one commit per story, semantic messages, no
 co-author lines, hooks); the commit-time window.

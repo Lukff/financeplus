@@ -113,3 +113,18 @@
   is `go run ./tools/docscheck <hook>`, about a second with the build cache.
   `DOCSCHECK_SKIP_CHANGELOG=1` lets a typo-level decisions fix through without a row, only with the
   user's agreement; hooks are never skipped with `--no-verify`.
+
+### Branches and releases *(Decided 01/12/2026, M11-S1)*
+
+- **`develop`** is where daily work and commits go. **`main`** only receives merges from `develop`
+  through a pull request on GitHub, and every commit on it is releasable (the checks of M11-S3 pass).
+- **Merge method:** a merge commit, so the per-story commits (one per backlog story) stay visible.
+  Squash and rebase merges are not used.
+- **Release:** an annotated tag `vMAJOR.MINOR.PATCH` (SemVer, `0.x` until the user calls the app
+  stable) on a commit of `main`, equal to the version file (M11-S2). A fix for a released version is a
+  commit on `develop` merged into `main` again: no long-lived release branches.
+- **Pushing is the user's act**, always (Windows Hello prompt on each push): the agent never pushes
+  `develop`, `main` or a tag, and nothing in the pipeline pushes.
+- **Public repository** (decided 01/12/2026): before the visibility changes, the whole history was
+  audited (see the M11-S1 story). Fixtures stay synthetic, and the pre-commit hook keeps refusing
+  private keys and real statement files.

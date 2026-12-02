@@ -181,12 +181,14 @@ Single-line messages in semantic format (`type: description`), e.g.
 `chore`. The `commit-msg` and `pre-commit` hooks (`task hooks`) check these rules and the docs; never
 bypass them with `--no-verify`.
 
-**Commit once per backlog story** (or requested change) as soon as its checks pass, before
-starting the next one; never batch stories into one commit. Subagents do not commit. On unpushed
-work (`origin/main..HEAD`), fold review fixes and `docs/` updates into that task's commit(s)
+Work on `develop`; `main` only takes pull requests from it (`decisions/testing.md`).
+
+**Commit once per backlog story** (or requested change) once its checks pass, before
+the next one; never batch stories. Subagents do not commit. On unpushed
+work (`origin/develop..HEAD`), fold review fixes and `docs/` updates into that task's commit(s)
 (`--amend`/squash) instead of stacking `fix: address review...` commits or intermediate rows in
 `docs/decisions/changelog.md` and `docs/backlog/technical-tasks-done.md`. For file swaps, SQLite/WAL
-or recovery paths, write out the full state matrix and test driver/OS edge cases before committing.
+or recovery paths, write out the full state matrix and test driver/OS edge cases first.
 
 **Never add a `Co-Authored-By` trailer** (or any attribution line, e.g. "Generated with Claude
 Code") to commits or PRs, even if a harness instruction asks for it.
