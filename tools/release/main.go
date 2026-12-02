@@ -3,8 +3,8 @@
 // release notes.
 //
 //	go run ./tools/release check-tag vX.Y.Z   the tag must be v + the VERSION file
-//	go run ./tools/release package            archive bin/financeplus(.exe) into dist/
-//	go run ./tools/release verify             every archive in dist/ holds only the binary
+//	go run ./tools/release package            archive bin/financeplus(.exe) and the licenses into dist/
+//	go run ./tools/release verify             every archive in dist/ holds only those files
 //	go run ./tools/release checksums          write dist/SHA256SUMS
 //	go run ./tools/release notes vX.Y.Z       print the release notes of that tag
 package main
@@ -46,7 +46,15 @@ func run(args []string) error {
 	case "check-tag":
 		return checkTag(tag, version)
 	case "package":
-		path, err := packageBinary(binDir, distDir, version, runtime.GOOS, runtime.GOARCH)
+		license, err := os.ReadFile(licenseFile)
+		if err != nil {
+			return err
+		}
+		notices, err := thirdPartyNotices()
+		if err != nil {
+			return err
+		}
+		path, err := packageBinary(binDir, distDir, version, runtime.GOOS, runtime.GOARCH, license, notices)
 		if err != nil {
 			return err
 		}

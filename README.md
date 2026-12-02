@@ -48,6 +48,8 @@ version has been released yet; until then, build from source.
 - **The executables are not code-signed.** Windows SmartScreen warns before running them ("More
   info", then "Run anyway"). Compare the download with the release's `SHA256SUMS` first
   (`Get-FileHash <file>` on Windows, `sha256sum -c SHA256SUMS --ignore-missing` on Linux).
+- Each archive holds the executable, the app's license and `THIRD_PARTY_NOTICES.txt`, with the
+  licenses of what the executable includes.
 - Development builds made before the first release used another database format: their ledgers
   cannot be opened.
 

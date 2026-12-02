@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -16,7 +17,7 @@ func TestCheckTag(t *testing.T) {
 	}
 }
 
-func TestPackageHoldsOnlyTheBinary(t *testing.T) {
+func TestPackageHoldsTheBinaryAndTheLicenses(t *testing.T) {
 	for _, goos := range []string{"windows", "linux"} {
 		t.Run(goos, func(t *testing.T) {
 			bin, dist := t.TempDir(), t.TempDir()
@@ -25,7 +26,7 @@ func TestPackageHoldsOnlyTheBinary(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			path, err := packageBinary(bin, dist, "1.2.3", goos, "amd64")
+			path, err := packageBinary(bin, dist, "1.2.3", goos, "amd64", []byte("license"), "notices")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -33,7 +34,7 @@ func TestPackageHoldsOnlyTheBinary(t *testing.T) {
 				t.Errorf("archive = %s", got)
 			}
 			got, err := entries(path)
-			if err != nil || len(got) != 1 || got[0] != binaryName(goos) {
+			if err != nil || !slices.Equal(got, []string{binaryName(goos), licenseFile, noticesFile}) {
 				t.Errorf("entries = %v, %v", got, err)
 			}
 			if err := writeChecksums(dist); err != nil {
@@ -70,6 +71,63 @@ func TestVerifyRefusesAnythingElse(t *testing.T) {
 	}
 	if err := verifyDir(dist); err == nil || !strings.Contains(err.Error(), "local/ledger.db") {
 		t.Errorf("verifyDir = %v, want a refusal naming the extra file", err)
+	}
+}
+
+func TestVerifyRefusesABinaryWithoutNotices(t *testing.T) {
+	dist := t.TempDir()
+	f, err := os.Create(filepath.Join(dist, "financeplus-1.0.0-windows-amd64.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeZip(f, []archiveEntry{{"financeplus.exe", 0o755, nil}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyDir(dist); err == nil || !strings.Contains(err.Error(), noticesFile) {
+		t.Errorf("verifyDir = %v, want a refusal naming the missing notices", err)
+	}
+}
+
+func put(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Code a module copied from elsewhere keeps its license next to it, below the module root.
+func TestGoComponentsTakeNestedLicenses(t *testing.T) {
+	root, bare := t.TempDir(), t.TempDir()
+	put(t, filepath.Join(root, "LICENSE"), "root license")
+	put(t, filepath.Join(root, "internal", "copied", "LICENSE.txt"), "copied license")
+	put(t, filepath.Join(root, "internal", "copied", "code.go"), "package copied")
+	put(t, filepath.Join(root, "unused", "LICENSE"), "not linked")
+	line := "v1.0.0|example.com/m|" + filepath.Join(root, "internal", "copied") + "|" + root
+	got, err := goComponents(line + "\n")
+	if err != nil || len(got) != 1 || !slices.Equal(got[0].texts, []string{"copied license", "root license"}) {
+		t.Errorf("components = %+v, %v", got, err)
+	}
+	if _, err := goComponents("v1.0.0|example.com/bare|" + bare + "|" + bare); err == nil {
+		t.Error("a module without a license passed")
+	}
+}
+
+func TestNpmComponentWithoutALicenseFile(t *testing.T) {
+	dir := t.TempDir()
+	c, err := npmComponent("tiny", "1.0.0", dir, "MIT", "Some Author")
+	if err != nil || !strings.Contains(c.texts[0], "Copyright (c) Some Author") {
+		t.Errorf("component = %+v, %v", c, err)
+	}
+	for _, bad := range [][2]string{{"MIT", ""}, {"ISC", "Some Author"}} {
+		if _, err := npmComponent("tiny", "1.0.0", dir, bad[0], bad[1]); err == nil {
+			t.Errorf("%v passed without a license file", bad)
+		}
 	}
 }
 

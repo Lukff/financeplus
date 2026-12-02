@@ -223,7 +223,8 @@ build a release on my own machine.
 - [x] No artifact contains a ledger, a sample or `local/`; a test or a workflow step lists the files
       of the package and fails on any path outside an allowed list.
 
-**As built (02/12/2026):** `.github/workflows/release.yml`, `task release:artifacts` and
+**As built (02/12/2026; the archives gained the license files the same day, S6):**
+`.github/workflows/release.yml`, `task release:artifacts` and
 `tools/release` (tag check, packaging, verification, checksums, notes) with tests. Only the binary is
 packaged: AppImage and `.deb` are not shipped (nothing here could prove them), so the stock
 `.desktop` file is left for the installer work. Checked locally on Windows: the task builds the zip
@@ -282,8 +283,16 @@ installers, which M11 does not ship.
 - [ ] The *Open checks* about Linux (single instance, M6-S5, M8-S4) are run on the Linux artifact of
       S4 where they can be, and the ones that cannot are stated in the release notes as known
       limits.
+- [x] Each archive carries the app's `LICENSE` and the notices the licenses of what the binary
+      includes ask for (added 02/12/2026, from the README review).
 - [ ] The `0.1.0` placeholder is replaced by the real first version, the release notes are read by
       the user, and the draft is published by the user.
+
+**As built (02/12/2026), license notices:** `tools/release package` generates
+`THIRD_PARTY_NOTICES.txt` and archives it with `LICENSE` (*Testing*, Releases from a tag). Checked on
+Windows: the zip holds the three files, with 104 third-party components. On that day no GPL, LGPL,
+AGPL or MPL code was linked into the app. The Linux archive has not been built yet (*Open checks*,
+M11-S4).
 
 **As built (02/12/2026), migrations:** `internal/db/migrations/00100_baseline.sql` replaces the 27
 earlier files; its schema and seed rows were compared with those of a ledger built by them and

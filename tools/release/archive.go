@@ -11,13 +11,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
 
 const checksumsFile = "SHA256SUMS"
 
-// binaryName is the only file an archive of goos may hold.
+// binaryName is the executable inside an archive of goos.
 func binaryName(goos string) string {
 	if goos == "windows" {
 		return appName + ".exe"
@@ -35,8 +36,20 @@ func archiveName(version, goos, goarch string) string {
 	return fmt.Sprintf("%s-%s-%s-%s%s", appName, version, goos, goarch, ext)
 }
 
-// packageBinary puts the built binary, and nothing else, into its archive under dist.
-func packageBinary(bin, dist, version, goos, goarch string) (string, error) {
+type archiveEntry struct {
+	name string
+	mode int64
+	data []byte
+}
+
+// allowed is everything an archive of goos holds.
+func allowed(goos string) []string {
+	return []string{licenseFile, noticesFile, binaryName(goos)}
+}
+
+// packageBinary archives the built binary under dist with the license of the app and the notices of
+// what it carries, and nothing else.
+func packageBinary(bin, dist, version, goos, goarch string, license []byte, notices string) (string, error) {
 	name := binaryName(goos)
 	data, err := os.ReadFile(filepath.Join(bin, name))
 	if err != nil {
@@ -54,32 +67,38 @@ func packageBinary(bin, dist, version, goos, goarch string) (string, error) {
 	if goos == "windows" {
 		write = writeZip
 	}
-	if err := errors.Join(write(f, name, data), f.Close()); err != nil {
+	files := []archiveEntry{{name, 0o755, data}, {licenseFile, 0o644, license}, {noticesFile, 0o644, []byte(notices)}}
+	if err := errors.Join(write(f, files), f.Close()); err != nil {
 		return "", err
 	}
 	return path, nil
 }
 
-func writeZip(w io.Writer, name string, data []byte) error {
+func writeZip(w io.Writer, files []archiveEntry) error {
 	z := zip.NewWriter(w)
-	entry, err := z.Create(name)
-	if err != nil {
-		return err
-	}
-	if _, err := entry.Write(data); err != nil {
-		return err
+	for _, file := range files {
+		entry, err := z.Create(file.name)
+		if err != nil {
+			return err
+		}
+		if _, err := entry.Write(file.data); err != nil {
+			return err
+		}
 	}
 	return z.Close()
 }
 
-func writeTarGz(w io.Writer, name string, data []byte) error {
+func writeTarGz(w io.Writer, files []archiveEntry) error {
 	gz := gzip.NewWriter(w)
 	t := tar.NewWriter(gz)
-	if err := t.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(data)), Typeflag: tar.TypeReg}); err != nil {
-		return err
-	}
-	if _, err := t.Write(data); err != nil {
-		return err
+	for _, file := range files {
+		header := &tar.Header{Name: file.name, Mode: file.mode, Size: int64(len(file.data)), Typeflag: tar.TypeReg}
+		if err := t.WriteHeader(header); err != nil {
+			return err
+		}
+		if _, err := t.Write(file.data); err != nil {
+			return err
+		}
 	}
 	return errors.Join(t.Close(), gz.Close())
 }
@@ -140,8 +159,8 @@ func entries(path string) ([]string, error) {
 	}
 }
 
-// verifyDir refuses any archive that holds something other than its one binary, so no ledger,
-// sample or local file can ride along in a release.
+// verifyDir refuses any archive that holds anything but the binary and its license files, so no
+// ledger, sample or local file can ride along in a release, and none ships without the notices.
 func verifyDir(dist string) error {
 	names, err := archives(dist)
 	if err != nil {
@@ -156,8 +175,11 @@ func verifyDir(dist string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		if len(got) != 1 || got[0] != binaryName(goos) {
-			return fmt.Errorf("%s: holds %q, only %q is allowed", name, got, binaryName(goos))
+		slices.Sort(got)
+		want := allowed(goos)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			return fmt.Errorf("%s: holds %q, want exactly %q", name, got, want)
 		}
 	}
 	return nil

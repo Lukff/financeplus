@@ -190,9 +190,14 @@
   build generates is git-ignored, and `go.mod` and `go.sum` keep LF (`.gitattributes`), because the
   `go mod tidy` of every build rewrote a CRLF checkout.
 - `task release:artifacts` is `task build` plus `tools/release package`; `task package` is not used
-  (installers). Each archive holds the binary and nothing else (`zip` on Windows, `tar.gz` on Linux),
-  which `tools/release verify` enforces before anything is published. AppImage, `.deb` and the other
-  stock packages are left to the installer work.
+  (installers). Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
+  `THIRD_PARTY_NOTICES.txt` and nothing else, which `tools/release verify` enforces before anything is
+  published. AppImage, `.deb` and the other stock packages are left to the installer work.
+- The notices are generated while packaging, from what that build carries: the license files of the
+  Go modules linked into it (nested ones included) and of the Go runtime, the frontend production
+  packages (`pnpm licenses list`) plus Paraglide, and the Manrope font. A module without a license
+  file, or a package without one that is not MIT with a declared author, fails the packaging. A new
+  dependency still has its license judged by whoever adds it: nothing refuses a copyleft one.
 - Notes list the `feat:` and `fix:` subjects since the previous tag (the first release lists none),
   after the unsigned-executable warning and the system requirements.
 - Only the publish job has `contents: write`, with the automatic token, and it checks out and runs

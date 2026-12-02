@@ -80,7 +80,7 @@ tasks:
       - go run ./tools/docscheck set-version {{.CLI_ARGS}}
 
   release:artifacts:
-    summary: Builds the app for this OS and packages only the binary into dist/ (not `task package`, which makes installers)
+    summary: Builds the app for this OS and packages the binary with its license files into dist/ (not `task package`, which makes installers)
     cmds:
       - task: build
       - go run ./tools/release package
