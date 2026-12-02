@@ -34,9 +34,10 @@ func (s *Session) Snapshot(ctx context.Context, kind string) (string, error) {
 		return "", ErrNoLedgerOpen
 	}
 	dir := s.manager.backupDir(s.current.ID)
-	stamp := s.manager.now().UTC().Format("20060102T150405.000Z")
-	path := filepath.Join(dir, stamp+"-"+kind+".db")
-	if err := db.Backup(ctx, s.conn, path); err != nil {
+	path, err := s.manager.nameBackup(dir, kind, ".db", func(path string) error {
+		return db.Backup(ctx, s.conn, path)
+	})
+	if err != nil {
 		return "", err
 	}
 	if err := pruneSnapshots(dir, kind, SnapshotKeep); err != nil {

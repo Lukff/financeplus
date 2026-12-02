@@ -4,11 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"financeplus/internal/db"
 )
@@ -26,13 +29,11 @@ func (m *Manager) StoreBackup(ledgerID, kind, ext string, src io.Reader) (string
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("create backup dir: %w", err)
 	}
-	stamp := m.now().UTC().Format(backupStamp)
-	path := filepath.Join(dir, stamp+"-"+kind+ext)
 	var b [4]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", err
 	}
-	tmp := path + "." + hex.EncodeToString(b[:]) + ".tmp"
+	tmp := filepath.Join(dir, kind+ext+"."+hex.EncodeToString(b[:])+".tmp")
 	out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return "", fmt.Errorf("create backup: %w", err)
@@ -51,7 +52,8 @@ func (m *Manager) StoreBackup(ledgerID, kind, ext string, src io.Reader) (string
 		os.Remove(tmp)
 		return "", fmt.Errorf("close backup: %w", err)
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	path, err := m.nameBackup(dir, kind, ext, func(path string) error { return os.Rename(tmp, path) })
+	if err != nil {
 		os.Remove(tmp)
 		return "", fmt.Errorf("name backup: %w", err)
 	}
@@ -63,6 +65,23 @@ func (m *Manager) StoreBackup(ledgerID, kind, ext string, src io.Reader) (string
 
 // backupStamp is the sortable UTC timestamp that starts every backup name.
 const backupStamp = "20060102T150405.000Z"
+
+// nameBackup calls write with the first free <dir>/<timestamp>-<kind><ext>, advancing the
+// timestamp a millisecond while the name is taken: two backups of one instant never share a file,
+// and the later one sorts after the earlier.
+func (m *Manager) nameBackup(dir, kind, ext string, write func(path string) error) (string, error) {
+	m.backupMu.Lock()
+	defer m.backupMu.Unlock()
+	for at := m.now().UTC(); ; at = at.Add(time.Millisecond) {
+		path := filepath.Join(dir, at.Format(backupStamp)+"-"+kind+ext)
+		switch _, err := os.Lstat(path); {
+		case errors.Is(err, fs.ErrNotExist):
+			return path, write(path)
+		case err != nil:
+			return "", err
+		}
+	}
+}
 
 // backupBeforeMigration writes a before-migration copy of a ledger whose schema is older than this
 // app's, from a read-only connection, before db.Open migrates it. A file that cannot be inspected
@@ -79,8 +98,9 @@ func (m *Manager) backupBeforeMigration(ctx context.Context, id string) error {
 		return nil
 	}
 	dir := m.backupDir(id)
-	dest := filepath.Join(dir, m.now().UTC().Format(backupStamp)+"-"+SnapshotBeforeMigrate+".db")
-	if err := db.BackupFile(ctx, path, dest); err != nil {
+	if _, err := m.nameBackup(dir, SnapshotBeforeMigrate, ".db", func(dest string) error {
+		return db.BackupFile(ctx, path, dest)
+	}); err != nil {
 		return err
 	}
 	slog.Info("ledger backed up before migration", "ledger_id", id, "from_version", info.SchemaVersion, "to_version", supported)

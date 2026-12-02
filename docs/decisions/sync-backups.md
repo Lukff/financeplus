@@ -303,6 +303,9 @@ backup (`-deleted.db`), are not listed and are never pruned; the import undo use
 | `before-restore` | before a restore replaces the local database | `.db` |
 | `before-migration` | before `db.Open` migrates an older schema (from a connection that does not migrate; today the migration runs without one) | `.db` |
 
+A backup never replaces another: when two fall on the same millisecond, the later one takes the
+next free one.
+
 Retention: the newest **30 per kind**, `.db` and `.fpl.age` of a kind counted together. Restore,
 from Configurações, verifies the backup like a received copy (same `ledger_id`, schema not newer,
 integrity), writes `before-restore`, replaces the open database in place the same way a receive
