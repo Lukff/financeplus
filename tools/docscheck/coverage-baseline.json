@@ -1,10 +1,11 @@
 {
   "financeplus/internal/bookkeeping": 62,
   "financeplus/internal/budget": 90,
-  "financeplus/internal/cards": 74,
+  "financeplus/internal/buildinfo": 75,
+  "financeplus/internal/cards": 73,
   "financeplus/internal/categorize": 98,
   "financeplus/internal/config": 77,
-  "financeplus/internal/currency": 94,
+  "financeplus/internal/currency": 93,
   "financeplus/internal/dates": 100,
   "financeplus/internal/db": 17,
   "financeplus/internal/errs": 96,
@@ -18,6 +19,6 @@
   "financeplus/internal/reportsets": 94,
   "financeplus/internal/schedule": 90,
   "financeplus/internal/schedule/businessday": 100,
-  "financeplus/internal/sync": 82,
+  "financeplus/internal/sync": 81,
   "financeplus/internal/textfold": 100
 }

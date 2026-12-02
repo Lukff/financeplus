@@ -135,7 +135,10 @@
   reusable workflow (`workflow_call`, for the release). Two jobs call the Taskfile tasks, never their
   own copy of the commands: **linux** (Ubuntu with GTK 4 and WebKitGTK 6.0, Wails' default Linux stack: `task lint`,
   `task test`, `task audit`, `task e2e`, with Playwright's bundled Chromium installed `--with-deps`)
-  and **windows** (`go vet`, `go test ./...` and the coverage floor).
+  and **windows** (`go vet`, the coverage floor, which runs the `internal/` tests, and the tests of the
+  other packages, so none runs twice; `TMP` points at the workspace drive, the default temp disk being
+  slow for the SQLite tests). The docs path rule ignores git-ignored generated outputs, which a clean
+  checkout lacks.
 - **The coverage floor is checked on Windows only**: `coverage-baseline.json` was measured there, and
   `_windows.go` and `_linux.go` files change the figures on another OS.
 - Go is the latest stable release (`go-version: stable`), so `govulncheck` judges our code and not an

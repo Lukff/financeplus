@@ -143,7 +143,7 @@ or an update check can name it.
 screen used), `build_dev.go` and `build_production.go`. The old "dev build" test was `version ==
 "dev"`, true of every build since nothing set it; it is now the missing `production` tag. A real
 `task build` produced a `.exe` stamped with the commit and `vcs.modified=true` for the dirty tree.
-Writing it also found that the docscheck read `frontend/messages/pt-br.json` while the file is
+Writing it also found that the docscheck read the PT-BR messages file as pt-br.json while it is
 `pt-BR.json`: fine on Windows, a failure on Linux (CI), fixed.
 
 **Out of scope:** checking for a newer version (the update milestone).

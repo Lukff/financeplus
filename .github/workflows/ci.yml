@@ -92,9 +92,15 @@ jobs:
           # Latest stable Go, not the go.mod floor: the audit must measure our code, not an unpatched stdlib.
           go-version: stable
 
-      - name: Go tests and the coverage floor
+      # The coverage step runs the internal/ tests, so only the other packages are tested apart.
+      # TMP on the workspace drive: the default one is on a much slower disk and the ledger tests
+      # write many SQLite files.
+      - name: Go vet, tests and the coverage floor
         shell: bash
+        env:
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
         run: |
           go vet ./...
-          go test ./...
           go run ./tools/docscheck coverage
+          go test . ./services/... ./tools/...
