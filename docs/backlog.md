@@ -160,15 +160,15 @@ request into `main` proves what "works on my machine" only suggests.
       frontend tests, the coverage floor, the security audit and the E2E, by calling `task lint`,
       `task test`, `go run ./tools/docscheck coverage`, `task audit` and `task e2e` (or `task verify`
       as one job, if the time allows).
-- [ ] It runs on Linux; whether a Windows job is worth its time is decided when building it, since
+- [x] It runs on Linux; whether a Windows job is worth its time is decided when building it, since
       the app is developed on Windows (line endings, paths, the keyring and WebView2 are the
       differences that matter).
-- [ ] The job installs the pinned tool versions (Go from `go.mod`, pnpm from `packageManager`, Node
+- [x] The job installs the pinned tool versions (latest stable Go, `go.mod` staying the minimum, pnpm from `packageManager`, Node
       from a new `.node-version` file, since nothing pins it today, Task, the Wails CLI at the
       version of `go.mod`, Playwright's **bundled** Chromium with `install --with-deps chromium`
       on Linux (E2E and Vitest browser mode), never `channel: "chrome"`), generates
       `frontend/bindings/` and the i18n messages, and caches modules and the pnpm store.
-- [ ] `pnpm install` runs with `--frozen-lockfile`; `task lint` runs before any build, because
+- [x] `pnpm install` runs with `--frozen-lockfile`; `task lint` runs before any build, because
       `build:native` runs `go mod tidy`, and its `go mod tidy -diff` catches the drift first.
 - [x] The coverage floor (`tools/docscheck/coverage-baseline.json`) was measured on Windows, and
       `_windows.go` and `_linux.go` files change the figures on Linux: it is checked on Windows only
@@ -176,17 +176,21 @@ request into `main` proves what "works on my machine" only suggests.
 - [x] It runs without secrets, with read-only `GITHUB_TOKEN` permissions and actions pinned by
       commit hash; the staticcheck and govulncheck versions stay the ones in the Taskfile.
 - [x] Test reports and E2E traces are uploaded as artifacts only when a run fails.
-- [ ] Whatever fails on the first clean run (a path, a missing generated file, a flaky E2E, the
+- [x] Whatever fails on the first clean run (a path, a missing generated file, a flaky E2E, the
       `reports.spec.ts` keyboard test noted in T2) is fixed in the repository or recorded in *Open
       checks*, never skipped in the workflow.
 
 **As built (02/12/2026):** `.github/workflows/ci.yml` (jobs `lint`, `test`, `e2e` and
-`windows`; the first three were one `linux` job until the same day) and
-`.node-version` are written; none of it has run on GitHub yet, so the other boxes stay open until the
-first run (*Open checks*). Writing it found one real failure the pipeline would have hit: the coverage
-baseline had no floor for `internal/importers/csvmap` (M10-S4), and regenerating it with
-`COVERAGE_WRITE=1` also raised the floors of packages that had improved. The Windows commands
-(`go vet`, the coverage floor) were run locally; the Linux ones were not.
+`windows`; the first three were one `linux` job until the same day), the shared
+`.github/actions/setup-linux` and `.node-version`. First fully green run on GitHub: pull request 1,
+commit `fcecd27`, about 5 minutes, with the Go and pnpm caches restored. The four jobs are required
+checks of the "Protect main" ruleset. The runs before it failed on, and the repository fixed: docs
+paths absent from a clean checkout and coverage floors (Go 1.27.4 measures lower), backups of the same
+millisecond overwriting each other (an app bug), two E2E specs that raced the page, and a
+`govulncheck` too old for Go 1.27; fixing the second E2E also showed the installment plan dialog
+flashing the plan opened before. The `reports.spec.ts` keyboard test noted in T2 did not fail. One
+green run does not prove the two E2E races are gone for good. The manual run needs the workflow on
+`main` (*Open checks*).
 
 **Out of scope:** a matrix of Go or Node versions; running the validation for forks.
 
@@ -282,9 +286,7 @@ how to get and run it.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M11-S3:** the first run of `ci.yml` on GitHub (the first pull request from `develop` into `main`): Linux packages and the Wails
-  bindings step on a clean Ubuntu, Playwright with `--with-deps`, E2E and the Windows job; then
-  require its checks in the "Protect main" ruleset.
+- [ ] **M11-S3:** the manual run (`workflow_dispatch`) of `ci.yml`, possible once the file is on `main`.
 - [ ] **M11-S4:** a dry run of `release.yml` (manual run, once the file is on `main`), then a real tag:
   both builds, the draft release with `SHA256SUMS` and notes, and the artifacts started on clean
   Windows and Linux machines.

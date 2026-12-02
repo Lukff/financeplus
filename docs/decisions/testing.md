@@ -118,6 +118,9 @@
 
 - **`develop`** is where daily work and commits go. **`main`** only receives merges from `develop`
   through a pull request on GitHub, and every commit on it is releasable (the checks of M11-S3 pass).
+- **Required checks:** the "Protect main" ruleset asks for `lint`, `test`, `e2e` and `windows`
+  (the jobs of `ci.yml`, from GitHub Actions) to pass before the merge; renaming a job means updating
+  the ruleset.
 - **Merge method:** a merge commit, so the per-story commits (one per backlog story) stay visible.
   Squash and rebase merges are not used.
 - **Release:** an annotated tag `vMAJOR.MINOR.PATCH` (SemVer, `0.x` until the user calls the app
