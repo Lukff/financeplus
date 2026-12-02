@@ -128,3 +128,19 @@
 - **Public repository** (decided 01/12/2026): before the visibility changes, the whole history was
   audited (see the M11-S1 story). Fixtures stay synthetic, and the pre-commit hook keeps refusing
   private keys and real statement files.
+
+### Continuous integration *(Decided 02/12/2026, M11-S3)*
+
+- `.github/workflows/ci.yml` runs on pull requests into `main` (each push to the PR branch), by hand and as a
+  reusable workflow (`workflow_call`, for the release). Two jobs call the Taskfile tasks, never their
+  own copy of the commands: **linux** (Ubuntu with the GTK and WebKitGTK packages: `task lint`,
+  `task test`, `task audit`, `task e2e`, with Playwright's bundled Chromium installed `--with-deps`)
+  and **windows** (`go vet`, `go test ./...` and the coverage floor).
+- **The coverage floor is checked on Windows only**: `coverage-baseline.json` was measured there, and
+  `_windows.go` and `_linux.go` files change the figures on another OS.
+- Go is the latest stable release (`go-version: stable`), so `govulncheck` judges our code and not an
+  unpatched standard library (`go.mod` stays the minimum); the other tool versions come from the repository: pnpm from `packageManager`, Node from
+  `.node-version`, the Wails CLI from the `go.mod` version, Task and staticcheck/govulncheck from the
+  Taskfile. `pnpm install` is `--frozen-lockfile`. The workflow has read-only permissions, no secrets,
+  and every action pinned by commit hash; E2E output is kept as an artifact only when a run fails.
+

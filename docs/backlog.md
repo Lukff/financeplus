@@ -83,7 +83,7 @@ requests" of the idea are **pull requests**.
 `main` is always something I can tag.
 
 **Acceptance criteria**
-- [ ] `develop` exists on the remote and is the branch daily work and commits go to (the user pushes
+- [x] `develop` exists on the remote and is the branch daily work and commits go to (the user pushes
       it; see the decision on pushing).
 - [x] `AGENTS.md`, the hooks and the docs say where work goes: the unpushed-work rule
       (`origin/main..HEAD`) becomes `origin/develop..HEAD`, and "merge into `main`" is one pull
@@ -98,11 +98,12 @@ requests" of the idea are **pull requests**.
       `*.pdf`). Anything found is handled first (rewriting history is the user's call, since it
       changes every hash); the result is written in the story. Only then does the user make the
       repository public.
-- [ ] Once public: branch protection on `main` (pull request required, checks of S3 required) is
-      set up, and the user confirms the Actions and release permissions in the repository settings.
+- [x] Once public: branch protection on `main` is set up (ruleset "Protect main", 02/12/2026: pull
+      request required with merge commits only, no force push, no deletion, no bypass). Still to do:
+      require the checks of S3 once they exist, and confirm the Actions and release permissions in the
+      repository settings.
 
-**As built (01/12/2026):** `develop` exists locally (same commit as `main`); the user still has to
-push it. The rules are in `docs/decisions/testing.md`, *Branches and releases*; the hooks never named
+**As built (01/12/2026):** `develop` was pushed on 02/12/2026 and the repository is public. The rules are in `docs/decisions/testing.md`, *Branches and releases*; the hooks never named
 `main`. **History audit** (403 commits, one author): no secret patterns (cloud and GitHub tokens,
 private key headers, passwords); no database, `local/` or `.env` path ever committed; the only
 statement-like files are the synthetic ones in `testdata/importers/` (invented merchants such as
@@ -146,7 +147,7 @@ or an update check can name it.
 request into `main` proves what "works on my machine" only suggests.
 
 **Acceptance criteria**
-- [ ] A workflow runs on pushes to `develop`, on pull requests into `main` and manually: lint, Go and
+- [ ] A workflow runs on pull requests into `main` (not on every push, to spare the runners) and manually: lint, Go and
       frontend tests, the coverage floor, the security audit and the E2E, by calling `task lint`,
       `task test`, `go run ./tools/docscheck coverage`, `task audit` and `task e2e` (or `task verify`
       as one job, if the time allows).
@@ -160,15 +161,22 @@ request into `main` proves what "works on my machine" only suggests.
       `frontend/bindings/` and the i18n messages, and caches modules and the pnpm store.
 - [ ] `pnpm install` runs with `--frozen-lockfile`; `task lint` runs before any build, because
       `build:native` runs `go mod tidy`, and its `go mod tidy -diff` catches the drift first.
-- [ ] The coverage floor (`tools/docscheck/coverage-baseline.json`) was measured on Windows, and
-      `_windows.go` and `_linux.go` files change the figures on Linux: decide on which OS the floor
-      is checked (or one baseline per OS) and write it in `docs/decisions/testing.md`.
-- [ ] It runs without secrets, with read-only `GITHUB_TOKEN` permissions and actions pinned by
+- [x] The coverage floor (`tools/docscheck/coverage-baseline.json`) was measured on Windows, and
+      `_windows.go` and `_linux.go` files change the figures on Linux: it is checked on Windows only
+      (`docs/decisions/testing.md`, *Continuous integration*).
+- [x] It runs without secrets, with read-only `GITHUB_TOKEN` permissions and actions pinned by
       commit hash; the staticcheck and govulncheck versions stay the ones in the Taskfile.
-- [ ] Test reports and E2E traces are uploaded as artifacts only when a run fails.
+- [x] Test reports and E2E traces are uploaded as artifacts only when a run fails.
 - [ ] Whatever fails on the first clean run (a path, a missing generated file, a flaky E2E, the
       `reports.spec.ts` keyboard test noted in T2) is fixed in the repository or recorded in *Open
       checks*, never skipped in the workflow.
+
+**As built (02/12/2026):** `.github/workflows/ci.yml` (jobs `linux` and `windows`) and
+`.node-version` are written; none of it has run on GitHub yet, so the other boxes stay open until the
+first run (*Open checks*). Writing it found one real failure the pipeline would have hit: the coverage
+baseline had no floor for `internal/importers/csvmap` (M10-S4), and regenerating it with
+`COVERAGE_WRITE=1` also raised the floors of packages that had improved. The Windows commands
+(`go vet`, the coverage floor) were run locally; the Linux ones were not.
 
 **Out of scope:** a matrix of Go or Node versions; running the validation for forks.
 
@@ -233,8 +241,8 @@ the release page and the repository front page say the same true thing.
 - [ ] **Migrations:** decided and done, or postponed with the reason written down. The idea (T2,
       risk 2) is to squash the migrations into one baseline before the first version for real use,
       with the data test written against it. This breaks ledgers created by the current development
-      build, so detailing this item starts by asking whether the user's own ledgers must survive (a
-      one-time convert) or may be recreated.
+      build; **decided 02/12/2026: the user's own ledgers may be recreated**, so no converter is
+      written and the baseline replaces the migrations outright.
 - [ ] The *Open checks* about Linux (single instance, M6-S5, M8-S4) are run on the Linux artifact of
       S4 where they can be, and the ones that cannot are stated in the release notes as known
       limits.
@@ -256,6 +264,9 @@ how to get and run it.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M11-S3:** the first run of `ci.yml` on GitHub (the first pull request from `develop` into `main`): Linux packages and the Wails
+  bindings step on a clean Ubuntu, Playwright with `--with-deps`, E2E and the Windows job; then
+  require its checks in the "Protect main" ruleset.
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
