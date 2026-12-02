@@ -3,3 +3,7 @@
 # Fixtures are compared byte for byte: never convert their line endings (a fresh worktree must pass).
 testdata/** -text
 *.pdf binary
+# go mod tidy, run by every build, writes LF: a CRLF checkout would then count as modified and stamp
+# the released binary so.
+go.mod text eol=lf
+go.sum text eol=lf

@@ -152,7 +152,9 @@
   unpatched standard library (`go.mod` stays the minimum); the other tool versions come from the repository: pnpm from `packageManager`, Node from
   `.node-version`, the Wails CLI from the `go.mod` version, Task and staticcheck/govulncheck from the
   Taskfile. `pnpm install` is `--frozen-lockfile`. The workflow has read-only permissions, no secrets,
-  and every action pinned by commit hash; E2E output is kept as an artifact only when a run fails.
+  and every action pinned by commit hash; no checkout leaves the token in `.git/config`. In CI
+  Playwright refuses `test.only`, so the required check cannot pass on a single test. E2E output is
+  kept as an artifact only when a run fails.
 
 ### Versions and the build stamp *(Decided 02/12/2026, M11-S2)*
 
@@ -178,12 +180,20 @@
 
 - `.github/workflows/release.yml` runs on `v*.*.*` tags: **guard** (the tag is `v` + `VERSION` and its
   commit is on `main`), **checks** (`ci.yml` as a reusable workflow), **build** (Windows and Linux,
-  `task release:artifacts`) and **publish** (`SHA256SUMS`, notes, a **draft** release; the user
-  publishes it). A manual run is the dry run: everything but publish.
+  `task release:artifacts`), **assemble** (the archives verified, `SHA256SUMS` and the notes) and
+  **publish** (a **draft** release; the user publishes it). A manual run is the dry run: everything
+  but publish, the notes rehearsed on a tag that stays in the runner.
+- It also runs on pull requests into `main` that touch what the build depends on (workflows, `build/`,
+  the Taskfile, module and package manifests, the entry point), without the checks `ci.yml` already
+  runs, so the production build is not first tried by a release.
+- The build restores no cache, and fails unless the binary is stamped `vcs.modified=false`: what the
+  build generates is git-ignored, and `go.mod` and `go.sum` keep LF (`.gitattributes`), because the
+  `go mod tidy` of every build rewrote a CRLF checkout.
 - `task release:artifacts` is `task build` plus `tools/release package`; `task package` is not used
   (installers). Each archive holds the binary and nothing else (`zip` on Windows, `tar.gz` on Linux),
   which `tools/release verify` enforces before anything is published. AppImage, `.deb` and the other
   stock packages are left to the installer work.
 - Notes list the `feat:` and `fix:` subjects since the previous tag (the first release lists none),
   after the unsigned-executable warning and the system requirements.
-- Only the publish job has `contents: write`, with the automatic token.
+- Only the publish job has `contents: write`, with the automatic token, and it checks out and runs
+  no code of the repository.

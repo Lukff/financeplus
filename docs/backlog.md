@@ -230,6 +230,10 @@ packaged: AppImage and `.deb` are not shipped (nothing here could prove them), s
 with only the `.exe`, `SHA256SUMS` is written, a wrong tag is refused, and actionlint passes. Nothing
 has run on GitHub. Writing it found that `ci.yml` installed the GTK 3 packages while Wails builds
 with GTK 4 and WebKitGTK 6.0 by default (the stack checked in WSLg for M8); fixed.
+After a review of the pipeline (02/12/2026): the production build also runs on pull requests that
+touch it, the release files are made on every run, the build restores no cache and requires a clean
+VCS stamp, and CI refuses `test.only`. A fresh CRLF clone built on Windows with a clean stamp (it did
+not before the `go.mod` line-ending rule); actionlint passes. The new triggers have not run on GitHub.
 
 **Out of scope:** an installer, signing, macOS, update checks, publishing the release (the user does
 it from the draft).
@@ -308,7 +312,9 @@ own unchecked boxes too.
 - [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
   real window.
 - [ ] **M11-S5:** the README's Linux requirements and checksum command, tried on a Linux machine.
-- [ ] **M11-S4:** a dry run of `release.yml` (manual run, once the file is on `main`), then a real tag:
+- [ ] **M11-S4:** the build and assemble jobs of `release.yml` on the pull request (first run of the
+  Linux production build); then a manual dry run once the file is on `main`.
+- [ ] **M11-S4:** a real tag:
   both builds, the draft release with `SHA256SUMS` and notes, and the artifacts started on clean
   Windows and Linux machines.
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
