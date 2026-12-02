@@ -189,3 +189,4 @@
 | 02/12/2026 | **CI first run:** the Windows job tests `internal/` only through the coverage step and uses the workspace drive for temp files; the docs path rule ignores generated outputs a clean checkout lacks; floors follow Go 1.27.4's measurement (`docs/decisions/testing.md`, *Continuous integration*). |
 | 02/12/2026 | **Backup names:** a backup never replaces another of the same millisecond (the later one takes the next free name); a byte-for-byte copy used to overwrite it silently, found by the CI. `sync-backups.md`, Backups. |
 | 02/12/2026 | **govulncheck v1.10.0:** v1.1.4 could panic on the Linux packages with Go 1.27 (its old `x/tools` cannot build them), failing the audit in some CI runs. *Testing*, validation pipeline. |
+| 02/12/2026 | **CI split by stage:** the Linux job became the lint (with the audit), test and e2e jobs, sharing a local setup action, so failures show by name and sooner. *Testing*, Continuous integration. |

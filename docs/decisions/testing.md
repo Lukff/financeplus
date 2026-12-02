@@ -132,13 +132,17 @@
 ### Continuous integration *(Decided 02/12/2026, M11-S3)*
 
 - `.github/workflows/ci.yml` runs on pull requests into `main` (each push to the PR branch), by hand and as a
-  reusable workflow (`workflow_call`, for the release). Two jobs call the Taskfile tasks, never their
-  own copy of the commands: **linux** (Ubuntu with GTK 4 and WebKitGTK 6.0, Wails' default Linux stack: `task lint`,
-  `task test`, `task audit`, `task e2e`, with Playwright's bundled Chromium installed `--with-deps`)
-  and **windows** (`go vet`, the coverage floor, which runs the `internal/` tests, and the tests of the
-  other packages, so none runs twice; `TMP` points at the workspace drive, the default temp disk being
-  slow for the SQLite tests). The docs path rule ignores git-ignored generated outputs, which a clean
-  checkout lacks.
+  reusable workflow (`workflow_call`, for the release). Its jobs call the Taskfile tasks, never their
+  own copy of the commands. Three run on Linux, so each failure shows by name, none hides the other
+  stages and a short stage answers first: **lint** (`task lint`, then `task audit` even when the lint
+  failed: it takes seconds, less than the preparation of a job of its own), **test** (`task test`)
+  and **e2e** (`task common:generate:bindings`, then `task e2e`). What they share (Ubuntu's GTK 4 and WebKitGTK 6.0, Wails' default Linux stack, the
+  tools and the frontend dependencies) is the local action `.github/actions/setup-linux`; test and
+  e2e add Playwright's bundled Chromium `--with-deps`. The preparation is repeated in each job, a cost
+  accepted for a public repository. **windows** runs `go vet`, the coverage floor, which runs the
+  `internal/` tests, and the tests of the other packages, so none runs twice; `TMP` points at the
+  workspace drive, the default temp disk being slow for the SQLite tests. The docs path rule ignores
+  git-ignored generated outputs, which a clean checkout lacks.
 - **The coverage floor is checked on Windows only**: `coverage-baseline.json` was measured there, and
   `_windows.go` and `_linux.go` files change the figures on another OS.
 - Go is the latest stable release (`go-version: stable`), so `govulncheck` judges our code and not an

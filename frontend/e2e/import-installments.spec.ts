@@ -220,9 +220,16 @@ test("two plans of one merchant are left to the user, who is never guessed for",
   await buy(page, "Mercado Exemplo Sul", "10000", "4x");
   await buy(page, "Mercado Exemplo Sul", "9000", "3x");
   await openRegister(page, "Visa");
-  for (const first of [0, 1]) {
-    await page.getByTestId("plan-badge").filter({ hasText: "1 de" }).nth(first).click();
+  for (const count of [3, 4]) {
+    // By plan and by keyboard: the list is still reloading after an anticipation, and a click aimed
+    // at a row that moves lands on its neighbour.
+    await page
+      .getByTestId("plan-badge")
+      .filter({ hasText: `1 de ${count}` })
+      .press("Enter");
     const dlg = page.getByRole("dialog", { name: /^Compra parcelada: Mercado Exemplo Sul/ });
+    // The dialog shows the plan opened before until this one loads.
+    await expect(dlg.getByTestId("plan-summary")).toContainText(`${count} parcelas`);
     await dlg.getByRole("button", { name: "Antecipar parcelas" }).click();
     const ant = page.getByRole("dialog", { name: "Antecipar parcelas" });
     await ant.getByLabel(/2\/\d ·/).check();

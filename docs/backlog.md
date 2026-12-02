@@ -180,7 +180,8 @@ request into `main` proves what "works on my machine" only suggests.
       `reports.spec.ts` keyboard test noted in T2) is fixed in the repository or recorded in *Open
       checks*, never skipped in the workflow.
 
-**As built (02/12/2026):** `.github/workflows/ci.yml` (jobs `linux` and `windows`) and
+**As built (02/12/2026):** `.github/workflows/ci.yml` (jobs `lint`, `test`, `e2e` and
+`windows`; the first three were one `linux` job until the same day) and
 `.node-version` are written; none of it has run on GitHub yet, so the other boxes stay open until the
 first run (*Open checks*). Writing it found one real failure the pipeline would have hit: the coverage
 baseline had no floor for `internal/importers/csvmap` (M10-S4), and regenerating it with

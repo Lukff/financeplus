@@ -19,52 +19,52 @@ env:
   CI: "true"
 
 jobs:
-  # Linux: lint, tests, audit and E2E. The coverage floor is not checked here (see the windows job).
-  linux:
+  # The Linux checks are separate jobs, so each failure shows by name and none hides the others.
+  # The coverage floor is not checked on Linux (see the windows job).
+  lint:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Linux packages for Wails (GTK 4 and WebKitGTK 6.0)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          # Latest stable Go, not the go.mod floor: the audit must measure our code, not an unpatched stdlib.
-          go-version: stable
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: frontend/package.json
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Task and the Wails CLI (versions from the Taskfile and go.mod)
-        run: |
-          go install github.com/go-task/task/v3/cmd/task@v3.53.1
-          go install github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
-
-      - name: Frontend dependencies
-        run: pnpm --dir frontend install --frozen-lockfile
-
-      - name: Playwright's bundled Chromium (E2E and component tests)
-        run: pnpm --dir frontend exec playwright install --with-deps chromium
+      - uses: ./.github/actions/setup-linux
 
       - name: Lint (go vet, go mod tidy -diff, staticcheck, type check, ESLint, Prettier)
         run: task lint
 
+      # Seconds long, so it does not pay for a job of its own; it runs even when the lint failed.
+      - name: Security audit
+        if: ${{ !cancelled() }}
+        run: task audit
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-linux
+
+      - name: Playwright's bundled Chromium
+        run: pnpm --dir frontend exec playwright install --with-deps chromium
+
       - name: Tests (Go, Vitest unit and browser mode)
         run: task test
 
-      - name: Security audit
-        run: task audit
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-linux
+
+      # The mock build still reads the generated bindings (their types and the Wails Vite plugin).
+      - name: Wails bindings
+        run: task common:generate:bindings
+
+      - name: Playwright's bundled Chromium
+        run: pnpm --dir frontend exec playwright install --with-deps chromium
 
       - name: E2E (mock build)
         run: task e2e
