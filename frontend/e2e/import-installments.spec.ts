@@ -228,8 +228,6 @@ test("two plans of one merchant are left to the user, who is never guessed for",
       .filter({ hasText: `1 de ${count}` })
       .press("Enter");
     const dlg = page.getByRole("dialog", { name: /^Compra parcelada: Mercado Exemplo Sul/ });
-    // The dialog shows the plan opened before until this one loads.
-    await expect(dlg.getByTestId("plan-summary")).toContainText(`${count} parcelas`);
     await dlg.getByRole("button", { name: "Antecipar parcelas" }).click();
     const ant = page.getByRole("dialog", { name: "Antecipar parcelas" });
     await ant.getByLabel(/2\/\d ·/).check();
@@ -251,4 +249,31 @@ test("two plans of one merchant are left to the user, who is never guessed for",
   await expect(page.getByTestId("sum-discounts")).toHaveCount(0);
   await offer.getByLabel(/\(3 parcelas\)/).check();
   await expect(page.getByTestId("sum-discounts")).toBeVisible();
+});
+
+test("opening another plan never shows the one opened before", async ({ page }) => {
+  await openLedger(page);
+  await createCard(page, "Visa");
+  await buy(page, "Mercado Exemplo Sul", "10000", "4x");
+  await buy(page, "Mercado Exemplo Sul", "9000", "3x");
+  await openRegister(page, "Visa");
+  const badge = (count: number) => page.getByTestId("plan-badge").filter({ hasText: `1 de ${count}` });
+  const summary = page.getByRole("dialog", { name: /^Compra parcelada/ }).getByTestId("plan-summary");
+  await badge(3).press("Enter");
+  await expect(summary).toContainText("3 parcelas");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  // The mock answers at once, so the old plan would only flash: keep every text the page ever held.
+  await page.evaluate(() => {
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    new MutationObserver((records) => {
+      for (const r of records) seen.push(r.oldValue ?? "", r.target.textContent ?? "");
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, characterDataOldValue: true });
+  });
+  await badge(4).press("Enter");
+  await expect(summary).toContainText("4 parcelas");
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen.join("\n"));
+  expect(seen).toContain("4 parcelas");
+  expect(seen).not.toContain("3 parcelas");
 });

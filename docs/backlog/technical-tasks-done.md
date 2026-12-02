@@ -475,3 +475,4 @@
 - **Backups of the same instant** (02/12/2026, found by the first CI runs): two folder-file copies written in one millisecond shared a name and the second replaced the first without an error; every backup now takes the next free name, and a snapshot no longer fails in that case.
 - **Report E2E reading the address too early** (02/12/2026, a CI run on Linux): some report specs compared the address right after an action; they now wait for it.
 - **Two-plans E2E clicking the wrong badge** (02/12/2026, a CI run on Linux): the register was still reloading after an anticipation and the click landed on the other plan; the spec now picks the plan by its badge, by keyboard, and waits for the dialog to show it.
+- **Installment plan dialog showing the previous plan** (02/12/2026, noticed while fixing the two-plans E2E): opening another plan showed the one opened before, with its buttons, until the new one loaded; it now shows nothing of a plan other than the one asked for.
