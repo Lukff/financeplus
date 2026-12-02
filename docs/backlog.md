@@ -215,8 +215,16 @@ build a release on my own machine.
 - [ ] A release artifact is started once on a clean Windows machine and a Linux one: it opens,
       creates a ledger, imports a synthetic OFX and closes, leaving no file beside the user's data
       folder (checked by the user; the result goes in the story and the failures in *Open checks*).
-- [ ] No artifact contains a ledger, a sample or `local/`; a test or a workflow step lists the files
+- [x] No artifact contains a ledger, a sample or `local/`; a test or a workflow step lists the files
       of the package and fails on any path outside an allowed list.
+
+**As built (02/12/2026):** `.github/workflows/release.yml`, `task release:artifacts` and
+`tools/release` (tag check, packaging, verification, checksums, notes) with tests. Only the binary is
+packaged: AppImage and `.deb` are not shipped (nothing here could prove them), so the stock
+`.desktop` file is left for the installer work. Checked locally on Windows: the task builds the zip
+with only the `.exe`, `SHA256SUMS` is written, a wrong tag is refused, and actionlint passes. Nothing
+has run on GitHub. Writing it found that `ci.yml` installed the GTK 3 packages while Wails builds
+with GTK 4 and WebKitGTK 6.0 by default (the stack checked in WSLg for M8); fixed.
 
 **Out of scope:** an installer, signing, macOS, update checks, publishing the release (the user does
 it from the draft).
@@ -276,6 +284,9 @@ own unchecked boxes too.
 - [ ] **M11-S3:** the first run of `ci.yml` on GitHub (the first pull request from `develop` into `main`): Linux packages and the Wails
   bindings step on a clean Ubuntu, Playwright with `--with-deps`, E2E and the Windows job; then
   require its checks in the "Protect main" ruleset.
+- [ ] **M11-S4:** a dry run of `release.yml` (manual run, once the file is on `main`), then a real tag:
+  both builds, the draft release with `SHA256SUMS` and notes, and the artifacts started on clean
+  Windows and Linux machines.
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.

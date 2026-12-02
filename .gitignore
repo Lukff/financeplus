@@ -19,6 +19,7 @@ local/
 
 # Build output and dependencies
 build/bin/
+dist/
 frontend/dist/*
 !frontend/dist/.gitkeep
 frontend/node_modules/

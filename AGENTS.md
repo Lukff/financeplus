@@ -166,13 +166,14 @@ task test           # Go tests + frontend Vitest (unit in Node + components in b
 task check          # frontend type check (compiles i18n messages first)
 task lint           # go vet, go mod tidy -diff, staticcheck, check, ESLint, Prettier
 task audit          # govulncheck and pnpm audit --prod
-task verify         # full pipeline: lint, test, coverage floor, audit, e2e
+task verify         # lint, test, coverage floor, audit, e2e
 task e2e            # Playwright on mock build (E2E_DEV=1: dev server)
+task release:artifacts  # build and zip the binary
 task design:tokens  # regenerate tokens.css from tokens.json
 task hooks          # once per clone: enable the git hooks
 ```
 
-(Update this list as the `Taskfile.yml` evolves.)
+(Keep in step with `Taskfile.yml`.)
 
 ## Commits
 

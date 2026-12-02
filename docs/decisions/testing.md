@@ -133,7 +133,7 @@
 
 - `.github/workflows/ci.yml` runs on pull requests into `main` (each push to the PR branch), by hand and as a
   reusable workflow (`workflow_call`, for the release). Two jobs call the Taskfile tasks, never their
-  own copy of the commands: **linux** (Ubuntu with the GTK and WebKitGTK packages: `task lint`,
+  own copy of the commands: **linux** (Ubuntu with GTK 4 and WebKitGTK 6.0, Wails' default Linux stack: `task lint`,
   `task test`, `task audit`, `task e2e`, with Playwright's bundled Chromium installed `--with-deps`)
   and **windows** (`go vet`, `go test ./...` and the coverage floor).
 - **The coverage floor is checked on Windows only**: `coverage-baseline.json` was measured there, and
@@ -163,3 +163,17 @@
 - A build is a **dev build** (own single-instance id, so it runs next to an installed copy) unless it
   is made with `-tags production`, which the Taskfiles do (`devBuild` in `build_dev.go` and
   `build_production.go`). It used to be "version is `dev`", which was true of every build.
+
+### Releases from a tag *(Decided 02/12/2026, M11-S4)*
+
+- `.github/workflows/release.yml` runs on `v*.*.*` tags: **guard** (the tag is `v` + `VERSION` and its
+  commit is on `main`), **checks** (`ci.yml` as a reusable workflow), **build** (Windows and Linux,
+  `task release:artifacts`) and **publish** (`SHA256SUMS`, notes, a **draft** release; the user
+  publishes it). A manual run is the dry run: everything but publish.
+- `task release:artifacts` is `task build` plus `tools/release package`; `task package` is not used
+  (installers). Each archive holds the binary and nothing else (`zip` on Windows, `tar.gz` on Linux),
+  which `tools/release verify` enforces before anything is published. AppImage, `.deb` and the other
+  stock packages are left to the installer work.
+- Notes list the `feat:` and `fix:` subjects since the previous tag (the first release lists none),
+  after the unsigned-executable warning and the system requirements.
+- Only the publish job has `contents: write`, with the automatic token.

@@ -79,6 +79,12 @@ tasks:
     cmds:
       - go run ./tools/docscheck set-version {{.CLI_ARGS}}
 
+  release:artifacts:
+    summary: Builds the app for this OS and packages only the binary into dist/ (not `task package`, which makes installers)
+    cmds:
+      - task: build
+      - go run ./tools/release package
+
   hooks:
     summary: Enables the repository git hooks in .githooks (T14), once per clone - commit message rules and docs consistency
     cmds:
