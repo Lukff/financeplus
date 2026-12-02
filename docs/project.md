@@ -18,8 +18,8 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
   themselves, on the same machine or on their own through sync). No user accounts or roles:
   separation happens at ledger level.
 - Used on more than one machine (Windows, Linux, macOS), **one machine at a time per ledger**.
-- Initially private/personal. Opening the source later is possible, so avoid decisions that
-  would make that hard (no committed secrets, no personal data in fixtures).
+- Built for personal use; the source repository is public (M11-S1) under the MIT license (M11-S5):
+  no committed secrets, no personal data in fixtures or screenshots.
 
 ## Goals
 
@@ -271,8 +271,8 @@ upcoming bills/statements) with a selection of these charts.
 
 ### 8. Cross-cutting
 
-- **UI language:** PT-BR, with all strings externalized (i18n ready). Dates and amounts use
-  Brazilian formatting.
+- **UI language:** PT-BR (default) and English, chosen in the app, with all strings externalized.
+  Dates and amounts are formatted for the chosen language.
 - Local automatic backups per ledger (before an import undo, a receive, a restore and a
   migration, and the version set aside in a both-changed choice), the newest 30 of each kind,
   restorable from settings.

@@ -242,13 +242,23 @@ it from the draft).
 the release page and the repository front page say the same true thing.
 
 **Acceptance criteria**
-- [ ] The scope of *T8* below is done as written (what it is, how to run and build with the real
-      commands, a repository map, privacy), plus a "Downloads" paragraph pointing to the releases
-      page, what the unsigned warning means and the Windows and Linux requirements.
-- [ ] Every command in it was run on the day; the commands added by M11 (`task package`, the
-      version task) are included.
-- [ ] To decide when detailing: screenshots (synthetic data only), a license line, and the status
-      badge now that S3 exists.
+- [x] The scope of *T8* (`backlog/technical-tasks-done.md`) is done as written (what it is, how to run
+      and build with the real commands, a repository map, privacy), plus a "Downloads" paragraph
+      pointing to the releases page, what the unsigned warning means and the Windows and Linux
+      requirements.
+- [x] Every Windows command in it was run on the day; the commands added by M11
+      (`task release:artifacts`, the version task) are included.
+- [ ] The Linux checksum command and packages are tried on Linux.
+- [x] Decided 02/12/2026: two screenshots of the app in English with invented data
+      (`docs/images/`), the supported languages stated, the MIT license (`LICENSE`) and the CI badge.
+
+**As built (02/12/2026):** `README.md` rewritten and `LICENSE` added. Run on Windows that day:
+`wails3 doctor`, the pinned `go install` of the Wails CLI, `pnpm --dir frontend install`, the Playwright browser
+install, `task dev` (the app process started and the dev server answered), `task build`, `task
+verify` (lint, tests, coverage floor, audit, e2e), `task hooks`, `task design:tokens`, `task
+version:set`, `task release:artifacts` and the Windows checksum command. The Linux checksum command
+and packages were not run on Linux (*Open checks*). `task package` is left out: it makes the stock
+installers, which M11 does not ship.
 
 **Out of scope:** a contribution guide; rewriting `docs/`.
 
@@ -297,6 +307,7 @@ own unchecked boxes too.
 - [ ] **M11-S3:** the manual run (`workflow_dispatch`) of `ci.yml`, possible once the file is on `main`.
 - [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
   real window.
+- [ ] **M11-S5:** the README's Linux requirements and checksum command, tried on a Linux machine.
 - [ ] **M11-S4:** a dry run of `release.yml` (manual run, once the file is on `main`), then a real tag:
   both builds, the draft release with `SHA256SUMS` and notes, and the artifacts started on clean
   Windows and Linux machines.
@@ -366,32 +377,6 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   reports have no tests of their own (the core beneath is tested); services use
   `context.Background()` throughout.
 
-- **T8: Update the README (requested 28/10/2026; to be detailed before it starts).** `README.md`
-  (25 lines) still describes the project as it was at M1-S1: it only lists dev, build, test, vet
-  and check, says "the first build generates the bindings", and points to the dev page
-  `#/dev/componentes`. It says nothing about what the app does today (multiple ledgers, import,
-  tags, sync, cards and recurrences), the e2e task, the privacy rules or the layout of the repo.
-  Wanted: a README that a person opening the repository for the first time can use to understand
-  and run the project. Scope for whoever picks it up:
-  - **What it is:** a short description and the current feature list, taken from `docs/project.md`
-    and the milestones actually done (M1 to M4 built; M5 outline), not from plans.
-  - **Run it:** requirements and versions (Go, Node, Task, Wails v3 CLI, Playwright's bundled
-    Chromium with `pnpm exec playwright install chromium`), and the commands of `AGENTS.md` and the
-    `Taskfile.yml` as they are today (`task e2e`, `task design:tokens`, `wails3 build`), checked by
-    running them, not copied.
-  - **Where things are:** a short map of the repo (`internal/`, `services/`, `frontend/`, `docs/`,
-    `testdata/`) and links to `AGENTS.md`, `docs/project.md`, `docs/technical-decisions.md`,
-    `docs/backlog.md` and the design system.
-  - **Privacy and data:** that real statements and ledger databases never go in the repo, where
-    local samples live (`local/`), and that the app keeps its data outside any sync folder.
-  - **Language:** English, like the rest of the documentation; the app itself is PT-BR.
-  - **To decide when detailing:** whether to add screenshots (they must use synthetic data only),
-    a license line (the repository may open later, see Ideas), and a status badge section once T1
-    brings a CI.
-  - **Keep it current:** the README is not a source of truth; it points to `docs/`. It only needs
-    a change when the commands or requirements change.
-  - **Out of scope:** application behavior, rewriting `docs/`, a contribution guide.
-
 ---
 
 ## Ideas (not committed)
@@ -412,7 +397,7 @@ Upcoming priorities recorded on 30/11/2026: item 1 became M11 (01/12/2026); the 
   control move to Vitest browser mode if they become components that take plain props.
 - Envelope / zero-based budgets with rollover.
 - Investments with securities, quantities and prices.
-- Opening the source (license choice, contribution guide for importers).
+- A contribution guide for importers (the source is public, under the MIT license).
 - Adjust the opening balance from the import review's balance warning: when the statement balance
   and the account balance differ, offer to set the opening balance so they match (follow-up of
   M2-S14; the dialog and `AccountService.SetOpeningBalance` already exist).
