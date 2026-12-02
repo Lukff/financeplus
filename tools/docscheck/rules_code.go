@@ -489,14 +489,14 @@ func checkSvelteRunes(code map[string]string) []Issue {
 	return out
 }
 
-// checkI18nUnused reports keys in frontend/messages/pt-br.json that are never referenced in frontend/src/.
+// checkI18nUnused reports keys in frontend/messages/pt-BR.json that are never referenced in frontend/src/.
 func checkI18nUnused(messagesJSON string, code map[string]string) []Issue {
 	if strings.TrimSpace(messagesJSON) == "" {
 		return nil
 	}
 	var raw map[string]any
 	if err := json.Unmarshal([]byte(messagesJSON), &raw); err != nil {
-		return []Issue{{"i18n-unused", "frontend/messages/pt-br.json", "json", err.Error()}}
+		return []Issue{{"i18n-unused", "frontend/messages/pt-BR.json", "json", err.Error()}}
 	}
 	var corpus strings.Builder
 	for _, name := range sortedKeys(code) {
@@ -512,7 +512,7 @@ func checkI18nUnused(messagesJSON string, code map[string]string) []Issue {
 			continue
 		}
 		if !strings.Contains(allSrc, "m."+k) && !strings.Contains(allSrc, `m["`+k+`"]`) && !strings.Contains(allSrc, `m['`+k+`']`) {
-			out = append(out, Issue{"i18n-unused", "frontend/messages/pt-br.json", k, fmt.Sprintf("unused message key %q", k)})
+			out = append(out, Issue{"i18n-unused", "frontend/messages/pt-BR.json", k, fmt.Sprintf("unused message key %q", k)})
 		}
 	}
 	return out

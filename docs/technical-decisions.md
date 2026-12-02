@@ -132,6 +132,7 @@ internal/categorize/  # rules engine + history-based suggestions
 internal/schedule/    # scheduled transactions, recurrence detection, forecast matching
 internal/cards/       # statement cycles, installments
 internal/budget/      # budgets and realized-vs-planned computation
+internal/buildinfo/   # binary version, commit and build date
 internal/reports/     # report queries feeding dashboards (series, aggregates)
 internal/sync/        # send/receive of the encrypted file, change detection, both-changed choice
 internal/ledgers/     # ledger registry: create/open/rename/delete, ledger password (keyring), add from sync folder

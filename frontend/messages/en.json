@@ -2443,5 +2443,8 @@
   "error_import_profile_name_empty": "Give the mapping a name.",
   "error_import_profile_name_taken": "A mapping with this name already exists.",
   "imp_source_csv_name": "CSV from any bank",
-  "imp_source_csv_tip": "You say which column is the date, the description and the amount; the mapping is saved for the next files from the same bank."
+  "imp_source_csv_tip": "You say which column is the date, the description and the amount; the mapping is saved for the next files from the same bank.",
+  "settings_about_title": "About FinancePlus",
+  "settings_about_version": "Version {version}",
+  "settings_about_version_date": "Version {version} · {date}"
 }

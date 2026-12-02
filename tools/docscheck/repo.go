@@ -243,7 +243,7 @@ func checkRepository(r repo) ([]Issue, error) {
 	}
 	issues = append(issues, checkNoLedgerMixing(code, migrations)...)
 
-	ptBR, err := r.read("frontend/messages/pt-br.json")
+	ptBR, err := r.read("frontend/messages/pt-BR.json")
 	if err != nil {
 		return nil, err
 	}
@@ -256,6 +256,8 @@ func checkRepository(r repo) ([]Issue, error) {
 		}
 	}
 	issues = append(issues, checkPlaywrightChannel(configs)...)
+	issues = append(issues, checkVersionFiles(r.read)...)
+	issues = append(issues, checkVCSStamp(r.read)...)
 
 	return applyAllowlist(issues, parseAllowlist(allowlistText)), nil
 }

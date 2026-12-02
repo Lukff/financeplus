@@ -306,7 +306,7 @@ export const {
 (globalThis as { __mocks?: unknown }).__mocks = { AccountService, EntryService };
 
 export const AppService = {
-  Version: () => ok("mock"),
+  Build: () => ok({ version: "0.0.0-mock", date: "2026-12-02T15:04:05Z" }),
   /** Counts the quits so a test can tell the app was asked to end. */
   Quit: () => {
     const g = globalThis as { __mockQuits?: number };

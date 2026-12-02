@@ -74,6 +74,11 @@ tasks:
       - task: audit
       - task: e2e
 
+  version:set:
+    summary: Writes the release version (task version:set -- 0.2.0) into VERSION and every build file that repeats it
+    cmds:
+      - go run ./tools/docscheck set-version {{.CLI_ARGS}}
+
   hooks:
     summary: Enables the repository git hooks in .githooks (T14), once per clone - commit message rules and docs consistency
     cmds:

@@ -92,7 +92,7 @@
   `Err()` (directly or via a verified scan helper); `complexity` caps cyclomatic complexity at 20 with a
   ratchet map for existing functions; `svelte-runes` bans legacy Svelte 3/4 syntax (`export let`, `$:`,
   `createEventDispatcher`, `svelte/store`); `i18n-unused` requires every key in
-  `frontend/messages/pt-br.json` to be referenced in `frontend/src/`; `playwright-channel` forbids hardcoded
+  `frontend/messages/pt-BR.json` to be referenced in `frontend/src/`; `playwright-channel` forbids hardcoded
   browser channels in `frontend/playwright.config.ts` and `frontend/vitest.config.ts`.
 - **Pipeline, static analysis, security & coverage floor** *(Decided 16/11/2026, T1)*: `task lint` runs
   `go vet ./...`, `go mod tidy -diff`, `go mod verify`, `staticcheck@v0.8.2`
@@ -144,3 +144,22 @@
   Taskfile. `pnpm install` is `--frozen-lockfile`. The workflow has read-only permissions, no secrets,
   and every action pinned by commit hash; E2E output is kept as an artifact only when a run fails.
 
+### Versions and the build stamp *(Decided 02/12/2026, M11-S2)*
+
+- **`VERSION`** (repository root, `MAJOR.MINOR.PATCH`, no pre-release suffix because Windows and macOS
+  version resources cannot carry one) is the one source. `main.go` embeds it (`go:embed`), and
+  `internal/buildinfo` joins it with the commit, commit time and dirty flag that Go stamps into a
+  binary (`vcs.*` build settings); `AppService.Build()` exposes the version and the date, and Configurações
+  shows them in its last card, "Sobre o FinancePlus" ("Versão 0.1.0 · 02/12/2026"); the commit goes
+  to the log only. A build without a VCS stamp (`go run`, `wails3 dev`, a source archive) shows the
+  version alone.
+- **`task version:set -- X.Y.Z`** (`docscheck set-version`) writes `VERSION` and the copies the tools
+  need: `build/config.yml`, `build/windows/info.json`, `build/linux/nfpm/nfpm.yaml`,
+  `build/darwin/Info.plist` and the two MSIX manifests (four numbers, `.0` added). The rule
+  `version-files` fails when a copy disagrees with `VERSION`.
+- **No linker flags.** The stamp comes from Go itself, so the stock Taskfiles only lose
+  `-buildvcs=false` in their production flags (dev flags keep it). `wails3 update build-assets` can
+  bring it back; the rule `vcs-stamp` fails when it does.
+- A build is a **dev build** (own single-instance id, so it runs next to an installed copy) unless it
+  is made with `-tags production`, which the Taskfiles do (`devBuild` in `build_dev.go` and
+  `build_production.go`). It used to be "version is `dev`", which was true of every build.

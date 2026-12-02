@@ -123,19 +123,28 @@ co-author lines, hooks); the commit-time window.
 or an update check can name it.
 
 **Acceptance criteria**
-- [ ] One file is the source of the version; `build/config.yml`, `build/windows/info.json`, the
-      NSIS, nfpm and AppImage files and the Go binary all take it from there (a task sets it, no
-      hand-editing of five places).
-- [ ] The binary carries the version, the commit and the build date (linker flags, `dev` when built
-      without them); the core stays free of Wails imports and the services only expose the values.
-      The flags are fixed inside Wails' stock Taskfiles (`BUILD_FLAGS`), so adding `-X` edits those
-      files and `wails3 update build-assets` can overwrite them: a test fails when the flags are
-      gone, and the choice is recorded in `docs/decisions/`.
-- [ ] The app shows the version in one place (to decide when detailing, with a screenshot first:
-      Configurações, or the window's menu), through i18n, in the Pomar look.
-- [ ] A docscheck rule fails when the version files disagree, and the release workflow (S4)
-      refuses a tag that differs from the version file.
-- [ ] Tests: version parsing and the mismatch rule; the mock build shows a fixed value.
+- [x] One file (`VERSION`) is the source of the version; `build/config.yml`, `build/windows/info.json`,
+      the nfpm, Info.plist and MSIX files and the Go binary all take it from there (`task
+      version:set -- X.Y.Z` writes them all).
+- [x] The binary carries the version, the commit and the build date; the core stays free of Wails
+      imports and the services only expose the values. Instead of linker flags (fixed inside Wails'
+      stock Taskfiles, which `wails3 update build-assets` can overwrite) the version is embedded from
+      `VERSION` and the commit and time are Go's own VCS stamp, so the production flags only lose
+      `-buildvcs=false`; a docscheck rule fails if it comes back. Recorded in `docs/decisions/testing.md`.
+- [x] The app shows the version and its date in one place, through i18n, in the Pomar look: built as
+      a last card "Sobre o FinancePlus" in Configurações, with no commit or dirty flag (the user asked
+      for the version and the date only); approved by the user on 02/12/2026.
+- [x] A docscheck rule fails when the version files disagree.
+- [ ] The release workflow (S4) refuses a tag that differs from `VERSION`.
+- [x] Tests: version parsing, the stamp, the mismatch rule, `set-version` on a copy of the files, the
+      service, and an E2E of the card (the mock build shows a fixed value).
+
+**As built (02/12/2026):** `internal/buildinfo`, `AppService.Build()` (replaces `Version()`, which no
+screen used), `build_dev.go` and `build_production.go`. The old "dev build" test was `version ==
+"dev"`, true of every build since nothing set it; it is now the missing `production` tag. A real
+`task build` produced a `.exe` stamped with the commit and `vcs.modified=true` for the dirty tree.
+Writing it also found that the docscheck read `frontend/messages/pt-br.json` while the file is
+`pt-BR.json`: fine on Windows, a failure on Linux (CI), fixed.
 
 **Out of scope:** checking for a newer version (the update milestone).
 

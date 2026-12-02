@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"financeplus/internal/buildinfo"
 	"financeplus/internal/config"
 	"financeplus/internal/db"
 	"financeplus/internal/ledgers"
@@ -27,8 +28,10 @@ const ledgerChangedEvent = "financeplus:ledger-changed"
 // closeRetryWindow is how soon a second close request closes the window without asking.
 const closeRetryWindow = 3 * time.Second
 
-// Set at build time with -ldflags "-X main.version=...".
-var version = "dev"
+// The release version, from the one VERSION file (see docs/decisions/testing.md, versions).
+//
+//go:embed VERSION
+var versionFile string
 
 //go:embed all:frontend/dist
 var assets embed.FS
@@ -72,7 +75,8 @@ func main() {
 	}
 	defer closeLog.Close()
 	slog.SetDefault(logger)
-	logger.Info("starting", "version", version, "data_dir", dataDir)
+	build := buildinfo.Read(versionFile)
+	logger.Info("starting", "version", build.Version, "commit", build.Commit, "data_dir", dataDir)
 
 	// One session holds the open ledger; services never keep a database handle of their own.
 	manager := ledgers.NewManager(dataDir)
@@ -94,7 +98,7 @@ func main() {
 	// it can run next to an installed copy.
 	var mainWindow *application.WebviewWindow
 	instanceID := "app.financeplus"
-	if version == "dev" {
+	if devBuild {
 		instanceID += ".dev"
 	}
 
@@ -115,7 +119,7 @@ func main() {
 		Logger:       logger,
 		MarshalError: services.MarshalError,
 		Services: []application.Service{
-			application.NewServiceWithOptions(services.NewAppService(version, func() { application.Get().Quit() }), svcOpts),
+			application.NewServiceWithOptions(services.NewAppService(build, func() { application.Get().Quit() }), svcOpts),
 			application.NewServiceWithOptions(services.NewHomeService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewPreferenceService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewLedgerService(session), svcOpts),

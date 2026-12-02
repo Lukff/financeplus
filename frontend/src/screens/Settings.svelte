@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { AppService } from "$bindings";
+  import type { BuildInfo } from "$bindings";
   import PageHead from "$lib/components/PageHead.svelte";
+  import { formatTimestampDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
   import { theme } from "$lib/theme.svelte";
   import { THEME_PREFERENCES, type ThemePreference } from "$lib/theme";
@@ -50,6 +53,12 @@
     centered: () => m.settings_width_centered(),
     full: () => m.settings_width_full(),
   };
+
+  // The build the app is running; the card shows nothing until the shell answers.
+  let build = $state<BuildInfo | null>(null);
+  $effect(() => {
+    void AppService.Build().then((b) => (build = b));
+  });
 
   const localeLabels: Record<AppLocale, string> = {
     "pt-BR": "Português (Brasil)",
@@ -143,6 +152,19 @@
   <RateList />
 
   <BackupList />
+
+  {#if build}
+    <div class="fp-card fp-stack" data-testid="settings-about">
+      <div class="head">
+        <h2 class="text-title-3">{m.settings_about_title()}</h2>
+        <p class="hint">
+          {build.date
+            ? m.settings_about_version_date({ version: build.version, date: formatTimestampDate(build.date) })
+            : m.settings_about_version({ version: build.version })}
+        </p>
+      </div>
+    </div>
+  {/if}
 </section>
 
 <style>

@@ -91,6 +91,7 @@ internal/schedule/    # recurrence rules, forecasts, detection; businessday/ (we
 internal/cards/       # statement cycles, payments, installment dates
 internal/installment/ # "Parcela n/N" marker parser
 internal/budget/      # budgets, realized vs. planned
+internal/buildinfo/   # binary version, commit and build date
 internal/reports/     # report queries for dashboards
 internal/reportsets/  # saved report filters
 internal/sync/        # send/receive of one encrypted file, state, encryption, both-changed choice
@@ -160,15 +161,15 @@ wails3 dev          # app in dev mode (frontend hot reload)
 wails3 build        # build the app
 go test ./...       # Go tests
 go vet ./...        # before committing
+task version:set -- X.Y.Z  # release version, in every file that repeats it
 task test           # Go tests + frontend Vitest (unit in Node + components in browser mode)
-task test:components  # Vitest browser-mode component tests (bundled Chromium, headless)
 task check          # frontend type check (compiles i18n messages first)
 task lint           # go vet, go mod tidy -diff, staticcheck, check, ESLint, Prettier
 task audit          # govulncheck and pnpm audit --prod
 task verify         # full pipeline: lint, test, coverage floor, audit, e2e
-task e2e            # Playwright on mock build via vite preview (E2E_DEV=1: dev server)
-task design:tokens  # regenerate tokens.css from the design system tokens.json
-task hooks          # once per clone: enable the git hooks (commit message, docs consistency)
+task e2e            # Playwright on mock build (E2E_DEV=1: dev server)
+task design:tokens  # regenerate tokens.css from tokens.json
+task hooks          # once per clone: enable the git hooks
 ```
 
 (Update this list as the `Taskfile.yml` evolves.)

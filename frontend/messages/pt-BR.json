@@ -2443,5 +2443,8 @@
   "error_import_profile_name_empty": "Dê um nome ao mapeamento.",
   "error_import_profile_name_taken": "Já existe um mapeamento com este nome.",
   "imp_source_csv_name": "CSV de qualquer banco",
-  "imp_source_csv_tip": "Você diz qual coluna é a data, a descrição e o valor; o mapeamento fica salvo para os próximos arquivos do mesmo banco."
+  "imp_source_csv_tip": "Você diz qual coluna é a data, a descrição e o valor; o mapeamento fica salvo para os próximos arquivos do mesmo banco.",
+  "settings_about_title": "Sobre o FinancePlus",
+  "settings_about_version": "Versão {version}",
+  "settings_about_version_date": "Versão {version} · {date}"
 }
