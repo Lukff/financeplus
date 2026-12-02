@@ -97,7 +97,7 @@
 - **Pipeline, static analysis, security & coverage floor** *(Decided 16/11/2026, T1)*: `task lint` runs
   `go vet ./...`, `go mod tidy -diff`, `go mod verify`, `staticcheck@v0.8.2`
   (`./internal/... ./services/... ./tools/... .`),
-  `task check`, ESLint and Prettier (`format:check`); `task audit` runs `govulncheck@v1.1.4 ./...` and
+  `task check`, ESLint and Prettier (`format:check`); `task audit` runs `govulncheck@v1.10.0 ./...` and
   `pnpm --dir frontend audit --prod`; `go run ./tools/docscheck coverage` enforces a per-package statement
   coverage floor on `internal/` (`tools/docscheck/coverage-baseline.json`, updated with `COVERAGE_WRITE=1`);
   `task verify` runs `lint`, `test`, `coverage`, `audit` and `e2e` in order, stopping at the first failure.

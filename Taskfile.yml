@@ -62,7 +62,7 @@ tasks:
   audit:
     summary: Checks Go and frontend production dependencies for known vulnerabilities
     cmds:
-      - go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - pnpm --dir frontend audit --prod
 
   verify:
