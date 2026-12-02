@@ -101,8 +101,8 @@ func (m *Manager) BackupPath(ledgerID, name string) (string, error) {
 func fillFromFile(ctx context.Context, path string, info *BackupInfo) {
 	meta, err := db.Inspect(ctx, path)
 	if err != nil {
-		// A newer schema is still a ledger worth listing; the restore will say why it refuses.
-		if errors.Is(err, db.ErrSchemaTooNew) {
+		// A schema this app refuses is still a ledger worth listing; the restore will say why.
+		if errors.Is(err, db.ErrSchemaTooNew) || errors.Is(err, db.ErrPreReleaseLedger) {
 			info.Readable = true
 		}
 		return

@@ -196,15 +196,12 @@
   Svelte snippets lives in `src/test/*.svelte` as a harness. `pnpm test` / `task test` run both.
 - **Go data layer** *(Decided, M1-S2)*: `pressly/goose/v3` and `modernc.org/sqlite`. Migrations
   go forward only (`Down` is a no-op: a ledger holds real data). `db.Open` refuses a file
-  whose schema is newer than the app (`schema_too_new`) before touching it; `db.Create` makes
+  whose schema is newer than the app (`schema_too_new`) or from a development build
+  (`pre_release_ledger`) before touching it; `db.Create` makes
   a new file with a UUID `ledger_id` and name; `db.Inspect` reads identity read-only.
   `bookkeeping.PostTransaction` is the single write path for transactions;
-  `bookkeeping.CheckIntegrity` returns the issues found. Schema v1 additions to the sketch:
-  `tag_groups.kind` (`category` | `custom`, the seeded group is found by kind, so renaming it
-  is safe), `tags` carry `UNIQUE (id, group_id)` plus a composite foreign key so a child tag
-  is in its parent's group *(both removed by migration `00010`, M2-S11: there are no groups)*,
-  and the `Assets`, `Liabilities` and `Equity` roots are placeholders. Tables for later milestones (import, schedules, cards, budgets, rules) and
-  their `transactions` columns arrive in their own migrations.
+  `bookkeeping.CheckIntegrity` returns the issues found. The schema is described in
+  [`technical-decisions.md`](../technical-decisions.md) (core data model).
 - **Mock bindings for browser runs** *(M1-S3)*: the frontend imports the Wails services through the
   `$bindings` alias. `VITE_MOCK_BINDINGS=1` points it at `frontend/src/mocks/services.ts`
   (in-memory, same `{code, params}` errors), so the UI runs in a plain browser. M1-S5 builds the

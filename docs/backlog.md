@@ -260,7 +260,7 @@ the release page and the repository front page say the same true thing.
 **so that** later versions do not carry them.
 
 **Acceptance criteria**
-- [ ] **Migrations:** decided and done, or postponed with the reason written down. The idea (T2,
+- [x] **Migrations:** decided and done, or postponed with the reason written down. The idea (T2,
       risk 2) is to squash the migrations into one baseline before the first version for real use,
       with the data test written against it. This breaks ledgers created by the current development
       build; **decided 02/12/2026: the user's own ledgers may be recreated**, so no converter is
@@ -270,6 +270,14 @@ the release page and the repository front page say the same true thing.
       limits.
 - [ ] The `0.1.0` placeholder is replaced by the real first version, the release notes are read by
       the user, and the draft is published by the user.
+
+**As built (02/12/2026), migrations:** `internal/db/migrations/00100_baseline.sql` replaces the 27
+earlier files; its schema and seed rows were compared with those of a ledger built by them and
+match. A ledger, backup or folder file of a development build is refused with `pre_release_ledger`
+and left unchanged (*Technical decisions*, Migrations). The tests of the old data rewrites went with
+the migrations; a synthetic ledger with rows in every table
+(`internal/db/testdata/baseline_data.sql`) is opened through the shipped migrations and a simulated
+later one (`internal/db/dbtest`). The message was not seen in the real window (*Open checks*).
 
 **Out of scope:** the installer and the update path.
 
@@ -287,6 +295,8 @@ Built but not verified yet, one line each. Tick and remove a line once it is che
 own unchecked boxes too.
 
 - [ ] **M11-S3:** the manual run (`workflow_dispatch`) of `ci.yml`, possible once the file is on `main`.
+- [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
+  real window.
 - [ ] **M11-S4:** a dry run of `release.yml` (manual run, once the file is on `main`), then a real tag:
   both builds, the draft release with `SHA256SUMS` and notes, and the artifacts started on clean
   Windows and Linux machines.
@@ -336,11 +346,8 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
      the bindings (`src/mocks/contract.ts`, checked by `task check`), but nothing compares
      behaviour. To decide: a few smoke tests on the real services (import, post, sync) or accepting
      the drift explicitly.
-  2. **Migration coverage (M; on hold).** 3 of 21 migrations have a data test (00010, 00019, schema v2);
-     those are the only data rewrites today. Action: one table-driven test that builds a
-     populated ledger at each old version (`MigrateUpTo`), opens it and runs `CheckIntegrity`.
-     On hold (14/11/2026): the migrations will be squashed once the app reaches its first version
-     for real use; the test is written against the squashed set.
+  2. **Migration coverage:** done in M11-S6: the migrations were squashed into one baseline, and a
+     populated baseline ledger is the data test every later migration runs against.
   3. **Large screens (M each).** The docscheck rule `file-size` keeps every source file under 800
      lines and the ones above it from growing: `ImportFlow.svelte` (1,405), `Register.svelte` (1,230,
      8 dialogs), `bookkeeping/installments.go` (1,019) and two mock files. `Register.svelte` shares

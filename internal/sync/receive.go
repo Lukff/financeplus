@@ -314,6 +314,9 @@ func verifyReceived(ctx context.Context, path, ledgerID string) (int64, error) {
 				return 0, ErrSchemaTooNew.With("found", e.Params["found"], "supported", e.Params["supported"])
 			}
 		}
+		if errors.Is(err, db.ErrPreReleaseLedger) {
+			return 0, err // a sound file this app cannot use, not a corrupt one
+		}
 		return 0, ErrRemoteCorrupt
 	}
 	if info.LedgerID != ledgerID {

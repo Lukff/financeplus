@@ -191,3 +191,4 @@
 | 02/12/2026 | **govulncheck v1.10.0:** v1.1.4 could panic on the Linux packages with Go 1.27 (its old `x/tools` cannot build them), failing the audit in some CI runs. *Testing*, validation pipeline. |
 | 02/12/2026 | **CI split by stage:** the Linux job became the lint (with the audit), test and e2e jobs, sharing a local setup action, so failures show by name and sooner. *Testing*, Continuous integration. |
 | 02/12/2026 | **Required checks on `main`:** after the first green CI run, the ruleset requires the four jobs of `ci.yml`. *Testing*, Branches and releases. |
+| 02/12/2026 | **One baseline migration:** the 27 migrations of the development builds became `00100_baseline.sql` before the first version for real use; their ledgers are refused (`pre_release_ledger`), and a populated baseline ledger is the data test for later migrations. *Technical decisions*, Migrations (M11-S6). |

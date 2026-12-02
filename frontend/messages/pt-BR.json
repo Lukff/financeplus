@@ -43,6 +43,7 @@
   "dev_toast_undo": "Desfazer",
   "error_internal_error": "Algo inesperado aconteceu. Seus dados continuam salvos. Se acontecer de novo, veja o arquivo de registro do app.",
   "error_unknown": "Não foi possível concluir. Seus dados continuam salvos.",
+  "error_pre_release_ledger": "Este livro foi criado por uma versão de testes do FinancePlus, anterior à primeira versão, e não pode ser aberto. O arquivo não foi alterado.",
   "error_schema_too_new": "Este livro foi criado por uma versão mais nova do FinancePlus (formato {found}; este app entende até o {supported}). Atualize o app para abri-lo. O arquivo não foi alterado.",
   "error_not_a_ledger": "Este arquivo não é um livro do FinancePlus.",
   "error_ledger_file_exists": "Já existe um livro nesse lugar. Escolha outro nome ou pasta.",

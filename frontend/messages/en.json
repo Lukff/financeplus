@@ -43,6 +43,7 @@
   "dev_toast_undo": "Undo",
   "error_internal_error": "Something unexpected happened. Your data is still saved. If it happens again, check the app's log file.",
   "error_unknown": "Could not complete that action. Your data is still saved.",
+  "error_pre_release_ledger": "This ledger was created by a development build of FinancePlus, from before the first release, and cannot be opened. The file was not changed.",
   "error_schema_too_new": "This ledger was created by a newer version of FinancePlus (format {found}; this app supports up to {supported}). Update the app to open it. The file was not changed.",
   "error_not_a_ledger": "This file is not a FinancePlus ledger.",
   "error_ledger_file_exists": "A ledger already exists in that location. Choose another name or folder.",

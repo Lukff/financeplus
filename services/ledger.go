@@ -108,7 +108,8 @@ type LedgerFileInfo struct {
 }
 
 // InspectLedgerFile reads a ledger file's identity read-only. A file written by a newer app
-// version fails with code schema_too_new, a file that is not a ledger with not_a_ledger.
+// version fails with code schema_too_new, one from a development build with pre_release_ledger, a
+// file that is not a ledger with not_a_ledger.
 func (s *LedgerService) InspectLedgerFile(path string) (LedgerFileInfo, error) {
 	info, err := db.Inspect(context.Background(), path)
 	if err != nil {

@@ -399,34 +399,6 @@ func TestDeleteForgetsThePassword(t *testing.T) {
 	}
 }
 
-// Old ledgers kept the Argon2id hash in meta; opening one drops it and does not ask for it.
-func TestOldOpenPasswordHashIsDropped(t *testing.T) {
-	m, s, _, _ := lockedSetup(t)
-	a := mustCreate(t, m, "Ana")
-	os.Remove(m.ledgerPath(a.ID))
-	conn, err := db.MigrateUpTo(ctx, m.ledgerPath(a.ID), 21)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.SetMeta(ctx, conn, db.MetaLedgerID, a.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.SetMeta(ctx, conn, db.MetaDisplayName, "Ana"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO meta(key, value) VALUES ('open_password_hash', '$argon2id$old')`); err != nil {
-		t.Fatal(err)
-	}
-	conn.Close()
-	if _, err := s.Open(ctx, a.ID, ""); err != nil {
-		t.Fatalf("open = %v", err)
-	}
-	s.Close()
-	if _, ok, _ := db.ReadMetaReadOnly(ctx, m.ledgerPath(a.ID), "open_password_hash"); ok {
-		t.Error("the old hash is still in meta")
-	}
-}
-
 func TestNoPlaintextInLedgerRegistryOrLogs(t *testing.T) {
 	var logs bytes.Buffer
 	prev := slog.Default()

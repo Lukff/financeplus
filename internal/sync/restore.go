@@ -73,7 +73,7 @@ func (s *Syncer) Restore(ctx context.Context, name, passphrase string) (ReceiveR
 
 	meta, err := db.Inspect(ctx, plain)
 	switch {
-	case errors.Is(err, db.ErrSchemaTooNew), errors.Is(err, db.ErrNotALedger):
+	case errors.Is(err, db.ErrSchemaTooNew), errors.Is(err, db.ErrPreReleaseLedger), errors.Is(err, db.ErrNotALedger):
 		return ReceiveResult{}, err
 	case err != nil:
 		return ReceiveResult{}, ledgers.ErrBackupUnreadable

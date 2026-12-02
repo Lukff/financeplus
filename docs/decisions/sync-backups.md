@@ -119,7 +119,8 @@ sync folder; only ciphertext is written there.
    `sync_remote_incomplete` ("the folder is probably still syncing, try again shortly"); no
    matching passphrase is `sync_passphrase_wrong`.
 3. `db.Inspect` the decrypted copy **before replacing anything**: `schema_too_new` refuses
-   (`sync_schema_too_new`), `not_a_ledger` and integrity issues refuse (`sync_remote_corrupt`), a
+   (`sync_schema_too_new`), `pre_release_ledger` (a file from a
+   development build, said as such), `not_a_ledger` and integrity issues refuse (`sync_remote_corrupt`), a
    different `ledger_id` refuses (`sync_ledger_mismatch`). An older schema is migrated on the copy,
    then the integrity check runs on it.
 4. Back up the current database (`before-pull`, or `discarded-local` from the choice) and

@@ -12,6 +12,7 @@ type Translator = (params: Record<string, unknown>) => string;
 // One entry per domain error code. Codes are stable; the text lives in messages/pt-BR.json.
 const translators: Record<string, Translator> = {
   internal_error: () => m.error_internal_error(),
+  pre_release_ledger: () => m.error_pre_release_ledger(),
   schema_too_new: (p) => m.error_schema_too_new({ found: String(p.found), supported: String(p.supported) }),
   not_a_ledger: () => m.error_not_a_ledger(),
   ledger_file_exists: () => m.error_ledger_file_exists(),
