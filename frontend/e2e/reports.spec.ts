@@ -45,7 +45,7 @@ test("the shell has the four tabs; Caixa has its own controls instead of the sha
   expect(new Set(controls).size).toBe(1);
 
   await tab(page, "Caixa").click();
-  expect(hash(page)).toBe("#/relatorios?aba=caixa");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?aba=caixa");
   await expect(tab(page, "Caixa")).toHaveAttribute("aria-selected", "true");
   // Caixa ignores the shared period and has its own accounts control.
   await expect(filters(page)).toHaveCount(0);
@@ -71,10 +71,10 @@ test("tab and filters live in the URL, survive a reload and clear in one action"
   await expect(tab(page, "Gastos")).toHaveAttribute("aria-selected", "true");
   await expect(filters(page).getByLabel("Período")).toHaveValue("este-mes");
   await expect(page.getByRole("button", { name: "Tirar o filtro Incluir lançamentos sem tags" })).toBeVisible();
-  expect(hash(page)).toBe(before);
+  await expect.poll(() => hash(page)).toBe(before);
 
   await page.getByRole("button", { name: "Limpar filtros" }).click();
-  expect(hash(page)).toBe("#/relatorios");
+  await expect.poll(() => hash(page)).toBe("#/relatorios");
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
   await expect(page.getByRole("button", { name: "Tirar o filtro Incluir lançamentos sem tags" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Limpar filtros" })).toHaveCount(0);
@@ -85,15 +85,15 @@ test("a custom period takes two dates and rejects a reversed range", async ({ pa
   await filters(page).getByLabel("Período").selectOption("personalizado");
   await filters(page).getByLabel("De", { exact: true }).fill("2026-01-05");
   await filters(page).getByLabel("Até", { exact: true }).fill("2026-02-10");
-  expect(hash(page)).toBe("#/relatorios?periodo=personalizado&de=2026-01-05&ate=2026-02-10");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?periodo=personalizado&de=2026-01-05&ate=2026-02-10");
 
   await filters(page).getByLabel("De", { exact: true }).fill("2026-03-01");
   await expect(page.getByRole("alert")).toContainText("A data final precisa ser igual ou depois da inicial.");
-  expect(hash(page)).toBe("#/relatorios?periodo=personalizado&de=2026-01-05&ate=2026-02-10");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?periodo=personalizado&de=2026-01-05&ate=2026-02-10");
 
   await filters(page).getByLabel("Período").selectOption("mes-passado");
   await expect(filters(page).getByLabel("De", { exact: true })).toHaveCount(0);
-  expect(hash(page)).toBe("#/relatorios?periodo=mes-passado");
+  await expect.poll(() => hash(page)).toBe("#/relatorios?periodo=mes-passado");
 });
 
 test("the net worth tab ignores tags: the tag filter and the switch are hidden", async ({ page }) => {
@@ -115,7 +115,7 @@ test("everything works from the keyboard", async ({ page }) => {
   await expect(tab(page, "Comparar tags")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowLeft");
   await expect(tab(page, "Gastos")).toBeFocused();
-  expect(hash(page)).toBe("#/relatorios");
+  await expect.poll(() => hash(page)).toBe("#/relatorios");
 
   await filters(page).getByLabel("Período").focus();
   await page.keyboard.press("ArrowUp");
@@ -146,7 +146,7 @@ test("everything works from the keyboard", async ({ page }) => {
 
   await page.getByRole("button", { name: "Limpar filtros" }).focus();
   await page.keyboard.press("Enter");
-  expect(hash(page)).toBe("#/relatorios");
+  await expect.poll(() => hash(page)).toBe("#/relatorios");
 });
 
 // Clicking label text briefly moves focus outside before click completes; closing mid-press

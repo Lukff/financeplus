@@ -112,7 +112,7 @@ test("the default opens with the tab, but never overrides filters already in the
   await goTo(page, "Tags");
   await goTo(page, "Relatórios");
   await expect(filters(page).getByLabel("Período")).toHaveValue("12-meses");
-  expect(hash(page)).toBe("#/relatorios");
+  await expect.poll(() => hash(page)).toBe("#/relatorios");
 });
 
 test("update overwrites a set with the current filters; delete asks first", async ({ page }) => {
