@@ -186,6 +186,9 @@ decryption stream (no whole plaintext in memory). No cryptography of our own.
 - **First send** of a ledger without a password: the password is typed twice (8 to 256 characters)
   and becomes the ledger password here once the send worked (`Manager.AdoptPassword`: keyring entry,
   `hasPassword`, asked to open). A ledger that already has one sends its first file with it.
+- **Without a vault** (`SyncService.VaultAvailable` false) nothing is kept: the ledger keeps opening
+  without a password there. The dialogs of the first send, set, change and add from folder, and the closing question when it asks for a new password, say so
+  instead of promising the password to this computer (`keyringText` in the frontend; 03/12/2026).
 - **Asked only when needed:** `sync_passphrase_required` when the keyring holds nothing (entry lost,
   or no keyring), `sync_passphrase_wrong` when it no longer opens the folder file (changed on the
   other computer). A typed password that worked replaces the entry; a wrong one changes nothing.

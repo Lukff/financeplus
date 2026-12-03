@@ -388,15 +388,13 @@ own unchecked boxes too.
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
 
-- **Linux findings (03/12/2026,** from the checks on GNOME 50 / Wayland; none fixed yet):
+- **Linux findings (03/12/2026,** from the checks on GNOME 50 / Wayland; still open):
   - A second launch exits and leaves one process, but does not raise or unminimize the window: GNOME
     only notifies that "financeplus" is ready, under the id `org.wails.financeplus`.
   - Side snapping needs a screen at least 1920 logical pixels wide, since half of a narrower one is
     below the 960 px minimum window.
   - The window menu opens with Alt+Space, not with a right click on the app's bar.
   - The native file and folder dialogs label the confirm button "Open" in English.
-  - Without a keyring, the first send of a ledger without password says the chosen password "becomes
-    the ledger password on this computer", but the ledger keeps opening without one there.
 
 - **T2: Code quality debt (reviews of 26/10 and 14/11/2026; consolidated 14/11/2026).** The hard
   rules of `AGENTS.md` hold: no Wails imports in the core, int64 money, no ledger mixing, runes

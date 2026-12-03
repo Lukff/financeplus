@@ -86,6 +86,9 @@
   {#if reask}
     <p class="fp-hint" data-testid="sync-reask">{m.sync_passphrase_reask()}</p>
   {/if}
+  {#if needsPassphrase && creating && !syncStatus.hasVault}
+    <p class="fp-hint">{m.sync_no_keyring_note()}</p>
+  {/if}
   {#if needsPassphrase}
     <PasswordField
       label={m.sync_passphrase_label()}

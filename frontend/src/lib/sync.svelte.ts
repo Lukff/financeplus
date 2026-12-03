@@ -17,6 +17,11 @@ class SyncStatusStore {
   requested = $state<"send" | "receive" | null>(null);
   #seq = 0;
 
+  /** False only once this computer is known to have no password vault. */
+  get hasVault(): boolean {
+    return this.vault?.available ?? true;
+  }
+
   /** Forgets everything: called when the open ledger changes. */
   reset() {
     this.#seq++;

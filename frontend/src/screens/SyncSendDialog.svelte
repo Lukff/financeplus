@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "$lib/ledgerPassword";
+  import { keyringText } from "$lib/keyringText";
   import { m } from "$lib/paraglide/messages";
   import { isPasswordRemoved, runReceive, runSend, runSendUnencrypted } from "$lib/syncActions";
   import { syncStatus } from "$lib/sync.svelte";
@@ -104,7 +105,7 @@
     : missing
       ? m.sync_send_missing_text()
       : twice
-        ? m.sync_send_first_text()
+        ? keyringText(syncStatus.hasVault, m.sync_send_first_text, m.sync_send_first_text_no_keyring)
         : m.sync_send_text()}
   confirmLabel={mode === "receive" ? (incomplete ? m.sync_receive_retry() : m.sync_receive()) : m.sync_send()}
   confirmDisabled={(ask && passphrase === "") || (twice && repeat === "")}
