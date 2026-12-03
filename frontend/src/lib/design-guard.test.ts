@@ -251,3 +251,25 @@ describe("design guard: classes exist", () => {
     expect(problems).toEqual([]);
   });
 });
+
+// A selector or a panel built by hand takes the system's look or misses the shared keyboard handling.
+describe("design guard: selectors and panels come from components", () => {
+  const sourceRoot = __dirname + "/..";
+  const using = (tag: RegExp) =>
+    svelteFiles(sourceRoot)
+      .filter((f) => tag.test(readFileSync(f, "utf8").replace(/<!--[\s\S]*?-->|\/\/.*$/gm, "")))
+      .map((f) => relative(sourceRoot, f).split(sep).join("/"))
+      .sort();
+
+  it("only Select writes a <select>", () => {
+    expect(using(/<select[\s>]/)).toEqual(["lib/components/Select.svelte"]);
+  });
+
+  it("a <details> is a Popover or a listed disclosure", () => {
+    expect(using(/<details[\s>]/)).toEqual([
+      "lib/components/Popover.svelte",
+      "lib/components/ReportFilterBar.svelte", // saved filters: a panel with its own dialogs
+      "screens/QuickEntryDialog.svelte", // "Mais opções" disclosure
+    ]);
+  });
+});

@@ -59,6 +59,9 @@
 .fp-control > .fp-ico { color: var(--ink-muted); }
 .fp-input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; }
 .fp-input::placeholder { color: var(--ink-muted); font-weight: 500; opacity: 1; }
+.fp-control > select.fp-input { appearance: none; -webkit-appearance: none; padding: 0 24px 0 0; cursor: pointer; text-overflow: ellipsis; }
+.fp-control > select.fp-input + .fp-ico { margin-left: -24px; pointer-events: none; }
+.fp-control--trigger { justify-content: space-between; min-width: 220px; cursor: pointer; } /* a button that opens a panel and looks like a selector */
 .fp-input--num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; }
 .fp-affix { font-size: 13px; font-weight: 700; color: var(--ink-muted); }
 
@@ -322,7 +325,7 @@
 
 /* ---------- single focus inside the field ---------- */
 /* The ring belongs to .fp-control (:focus-within); the control inside does not add the generic ".fp :focus-visible" outline. */
-.fp .fp-control input:focus-visible, .fp .fp-control select:focus-visible, .fp .fp-control textarea:focus-visible { outline: none; }
+.fp .fp-control--trigger:focus-visible, .fp .fp-control input:focus-visible, .fp .fp-control select:focus-visible, .fp .fp-control textarea:focus-visible { outline: none; }
 
 /* ---------- native lists (select) and widgets in the active theme ---------- */
 :root { color-scheme: light; }

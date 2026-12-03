@@ -235,8 +235,8 @@
     "raw": 4
   },
   "screens/ReportsCashFlow.svelte": {
-    "styleLines": 102,
-    "shared": 2,
+    "styleLines": 75,
+    "shared": 0,
     "raw": 2
   },
   "screens/ReportsCompare.svelte": {
@@ -280,7 +280,7 @@
     "raw": 4
   },
   "screens/ScheduleDialog.svelte": {
-    "styleLines": 118,
+    "styleLines": 115,
     "shared": 0,
     "raw": 14
   },

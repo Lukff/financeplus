@@ -90,7 +90,10 @@
   hint or error (`Field`), every control one `size-control` high with `radius-md`. Dates use `DateInput`
   (dd/mm/aaaa, short forms, arrow keys, calendar), never the browser's date input; a typed date is not clamped
   to `min`/`max`, so a screen can report a reversed range. An option that applies at once is a `Switch`; a
-  checkbox selects items or sits in a form with Salvar. Filters above a list use `FilterBar`: the frequent ones
+  checkbox selects items or sits in a form with Salvar. Only `Select` writes a `<select>` *(03/12/2026)*: closed,
+  it takes the app's look and a chevron on every system, and the open list stays the system's (the Pomar's
+  searchable combobox is not built); a hand-built `<details>` panel is a `Popover` (both held by the design
+  guard). Filters above a list use `FilterBar`: the frequent ones
   in the row, the rest in a "Filtros" panel whose active filters show as pills with ×, and "Limpar filtros".
   A few short options are a `Segment` as wide as its buttons; many options that each need a word, an
   `OptionGrid`.

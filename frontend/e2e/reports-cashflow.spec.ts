@@ -49,7 +49,7 @@ test("segmented buttons do not wrap at 960 px and the accounts control looks lik
     expect((await button.boundingBox())!.height).toBeLessThan(44);
   }
   const accounts = page.getByTestId("cashflow-accounts-button");
-  await expect(accounts).toHaveClass(/fp-input/);
+  await expect(accounts).toHaveClass(/fp-control/);
   await expect(accounts).toContainText("Contas: Todas as contas de caixa");
 });
 

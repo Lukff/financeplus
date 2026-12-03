@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "./Select.svelte";
   import Bookmark from "@lucide/svelte/icons/bookmark";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Pencil from "@lucide/svelte/icons/pencil";
@@ -107,9 +108,9 @@
 
   const filtered = $derived(isFiltered(filter, today));
 
-  function pickPeriod(event: Event & { currentTarget: HTMLSelectElement }) {
+  function pickPeriod(value: number | string) {
     rangeError = false;
-    onchange(withPeriod(filter, event.currentTarget.value as ReportPeriod, today));
+    onchange(withPeriod(filter, value as ReportPeriod, today));
   }
 
   function changeRange(from: string, to: string) {
@@ -303,16 +304,12 @@
 
 <FilterBar label={m.reports_filters_label()} {pills} {filtered} onclear={clear} testid="report-filters">
   {#snippet main()}
-    <div class="fp-field">
-      <label class="fp-label" for={periodId}>{m.reports_period_label()}</label>
-      <div class="fp-control">
-        <select id={periodId} class="fp-input select" value={filter.period} onchange={pickPeriod}>
-          {#each shownPeriods as p (p.value)}
-            <option value={p.value} selected={p.value === filter.period}>{p.label()}</option>
-          {/each}
-        </select>
-      </div>
-    </div>
+    <Select
+      label={m.reports_period_label()}
+      id={periodId}
+      options={shownPeriods.map((p) => ({ value: p.value, label: p.label() }))}
+      bind:value={() => filter.period, pickPeriod}
+    />
 
     {#if filter.period === "personalizado"}
       <DateInput
@@ -504,10 +501,6 @@
 />
 
 <style>
-  .select {
-    cursor: pointer;
-    appearance: auto;
-  }
   .picker {
     position: relative;
   }

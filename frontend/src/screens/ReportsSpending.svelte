@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Select from "$lib/components/Select.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import { BudgetService, ReportService } from "$bindings";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -245,8 +246,8 @@
     router.replace(pathFor({ trees }));
   }
 
-  function setMonths(event: Event & { currentTarget: HTMLSelectElement }) {
-    router.replace(pathFor({ months: Number(event.currentTarget.value) as SpendingMonths }));
+  function setMonths(value: number | string) {
+    router.replace(pathFor({ months: Number(value) as SpendingMonths }));
   }
 
   // The all-accounts list, so its total matches the report: the tag, the period and a single picked account travel.
@@ -272,8 +273,6 @@
       ),
   );
   const nodeHref = $derived(node > 0 ? registerHref({ tagId: node }) : null);
-  const monthsValue = $derived(String(view.months));
-  const uid = $props.id();
 </script>
 
 <div class="spending" data-testid="spending">
@@ -322,20 +321,16 @@
       testid="spending-limits-switch"
     />
 
-    <div class="fp-field months">
-      <label class="fp-label" for="spending-months-{uid}">{m.reports_spending_months_label()}</label>
-      <div class="fp-control fp-control--sm">
-        <select id="spending-months-{uid}" class="fp-input" value={monthsValue} onchange={setMonths}>
-          {#each spendingMonthOptions as option (option)}
-            <option value={String(option)} selected={String(option) === monthsValue}>
-              {option === 0
-                ? m.reports_spending_months_period()
-                : m.reports_spending_months_n({ count: String(option) })}
-            </option>
-          {/each}
-        </select>
-      </div>
-    </div>
+    <Select
+      label={m.reports_spending_months_label()}
+      class="months"
+      size="sm"
+      options={spendingMonthOptions.map((n) => ({
+        value: n,
+        label: n === 0 ? m.reports_spending_months_period() : m.reports_spending_months_n({ count: String(n) }),
+      }))}
+      bind:value={() => view.months, setMonths}
+    />
   </div>
 
   {#if failure}
@@ -546,7 +541,7 @@
     outline: 2px solid var(--focus-ring, currentColor);
     font-weight: 700;
   }
-  .months {
+  .controls :global(.months) {
     margin-left: auto;
     min-width: 180px;
   }

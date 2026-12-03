@@ -9,4 +9,4 @@ Single-option selector, closed as a button and open as a combobox with search; i
 - The typed part is in `mark` (text `accent-ink`, weight 800).
 - Typing already opens the list; ↑↓ navigate, Enter confirms, Esc closes and returns focus.
 - Up to five fixed options: prefer `.fp-segment` (see QuickEntry).
-- In the native selector, a chosen name longer than the field ends in an ellipsis.
+- **Native form (what the app builds today):** `.fp-control` > `select.fp-input` + a `chevron-down` icon. The closed field takes the app's look on every system, never the system's own; the open list is still the system's. A chosen name longer than the field ends in an ellipsis. Svelte `Select`: `size="sm"` and `hideLabel` for a selector inside a sentence or a row. A panel of checkboxes that reads as a selector is a Popover whose trigger is `.fp-control.fp-control--trigger`.

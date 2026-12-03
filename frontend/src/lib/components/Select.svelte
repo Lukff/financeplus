@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Field from "./Field.svelte";
 
   interface Props {
@@ -17,9 +18,22 @@
     hint?: string;
     error?: string;
     id?: string;
+    hideLabel?: boolean;
+    size?: "sm" | "md";
+    class?: string;
   }
 
-  let { label, options, value = $bindable(), hint, error, id: idProp }: Props = $props();
+  let {
+    label,
+    options,
+    value = $bindable(),
+    hint,
+    error,
+    id: idProp,
+    hideLabel = false,
+    size = "md",
+    class: className,
+  }: Props = $props();
 
   const ungrouped = $derived(options.filter((o) => !o.group));
   const groups = $derived([...new Set(options.filter((o) => o.group).map((o) => o.group as string))]);
@@ -30,10 +44,10 @@
   }
 </script>
 
-<Field {label} {hint} {error} id={idProp}>
+<Field {label} {hint} {error} id={idProp} {hideLabel} class={className}>
   {#snippet children(c)}
-    <div class={["fp-control", error && "fp-control--error"]}>
-      <select id={c.id} class="fp-input select" {onchange} aria-invalid={c.invalid} aria-describedby={c.describedBy}>
+    <div class={["fp-control", size === "sm" && "fp-control--sm", error && "fp-control--error"]}>
+      <select id={c.id} class="fp-input" {onchange} aria-invalid={c.invalid} aria-describedby={c.describedBy}>
         {#each ungrouped as option (option.value)}
           <option value={String(option.value)} selected={option.value === value}>{option.label}</option>
         {/each}
@@ -45,14 +59,7 @@
           </optgroup>
         {/each}
       </select>
+      <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
     </div>
   {/snippet}
 </Field>
-
-<style>
-  .select {
-    cursor: pointer;
-    appearance: auto;
-    text-overflow: ellipsis;
-  }
-</style>
