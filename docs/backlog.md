@@ -241,7 +241,16 @@ On 03/12/2026 the Windows archive of that pull request run was started on the de
 the app's data moved away (not a clean Windows machine): first run, a ledger without password, the
 synthetic `nubank-account.ofx` imported (22 entries), home, spending report and version shown, closed
 and reopened with the data there. In the places compared (Downloads, the extracted folder and both
-AppData roots) only the data folder and the WebView2 folder appeared. Linux was not started.
+AppData roots) only the data folder and the WebView2 folder appeared.
+The Linux archive of the pull request run for `b03fa96` (stamped with the merge commit `47f7c95`) was
+run the same day in WSLg (Ubuntu 26.04.1, GTK 4.14.5, WebKitGTK 2.52.6) with `HOME` and the XDG
+folders pointed at an empty temporary folder, so not on a clean machine or a desktop session: the
+archive holds the three files, first run, a ledger without password, the synthetic
+`nubank-account.ofx` chosen in the native file dialog and imported into an account created during the
+import (22 entries), spending report, version, maximize and restore, a second start leaving one
+process, close and reopen with the data there. The app wrote its data folder, its WebKit data and
+cache folders and the graphics caches; nothing beside the executable. Without a D-Bus session bus it
+exits with status 1 and writes no message. The checksum was not compared.
 
 **Out of scope:** an installer, signing, macOS, update checks, publishing the release (the user does
 it from the draft).
@@ -331,13 +340,13 @@ own unchecked boxes too.
 - [ ] **M11-S4:** a manual dry run of `release.yml`, once the file is on `main`.
 - [ ] **M11-S4:** a real tag: both builds, the draft release with `SHA256SUMS` and notes, and the
   artifacts started on clean Windows and Linux machines.
-- [ ] **Single instance** on macOS and Linux (checked on Windows only).
+- [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
 - [ ] **M8-S1:** resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows).
 - [ ] **M8-S4:** on a real Linux desktop (GNOME or KDE), the window manager's snapping and window menu with the frameless window. Everything else was checked in WSLg on 27/11/2026.
-- [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time; protecting a ledger is not offered.
+- [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time (that creating a ledger does not offer a password was seen in WSLg).
 - [ ] **M9:** E2E for importing a statement in another currency (S7), forecasts in such an account and
   reports; the mock import and reports do not convert yet.
 - [ ] **Início card grid:** the new layout in the real window (checked in the mock build only).
