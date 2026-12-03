@@ -20,7 +20,16 @@
   import Select from "$lib/components/Select.svelte";
   import TextField from "$lib/components/TextField.svelte";
 
-  let { open = $bindable() }: { open: boolean } = $props();
+  interface Props {
+    open: boolean;
+    /** Kind chosen when it opens; the first of the list without it. */
+    initialKind?: string;
+    /** Currency chosen when it opens, when the app offers it; the ledger's without it. */
+    initialCurrency?: string;
+    oncreated?: (id: number) => void;
+  }
+
+  let { open = $bindable(), initialKind = kinds[0].id, initialCurrency = "", oncreated }: Props = $props();
 
   const SUGGESTED = 0;
 
@@ -47,9 +56,9 @@
 
   $effect(() => {
     if (!open) return;
-    kind = kinds[0].id;
+    kind = initialKind;
     name = "";
-    currency = ledgerState.currency;
+    currency = UI_CURRENCIES.find((c) => c === initialCurrency) ?? ledgerState.currency;
     parentId = SUGGESTED;
     changingPlace = false;
     closingDay = 0;
@@ -114,7 +123,7 @@
     nameError = "";
     formError = "";
     try {
-      await AccountService.Create({
+      const id = await AccountService.Create({
         name,
         kind,
         parentId,
@@ -131,6 +140,7 @@
       });
       await accountState.refresh();
       toasts.push({ title: m.toast_account_created({ name: name.trim() }), tone: "success" });
+      oncreated?.(id);
     } catch (error) {
       const message = errorMessage(error);
       if (payloadOf(error)?.code.startsWith("account_name_")) nameError = message;

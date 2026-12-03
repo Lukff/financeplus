@@ -422,12 +422,11 @@ Upcoming priorities recorded on 30/11/2026: item 1 became M11 (01/12/2026); the 
   it is a blocking error or a dismissible warning, which flows it covers (quick entry, edit, import
   review, batch edit), and whether it offers to move the opening balance earlier (follow-up of
   M2-S14).
-- Create accounts without leaving the import: from the target-account picker before the review
-  (when no account of the right kind exists, or none fits) and from the own-account transfer picker
-  on a review line (M2-S10). To decide: reuse the guided account-creation dialog with the kind
-  preselected from the file (bank or card) and, if the source gives one, the external account
-  identifier remembered for the new account; where the new account lands in the tree; and how the
-  review keeps its state while the dialog is open (follow-up of M2-S4 and M2-S10).
+- Create accounts without leaving the import also when other accounts exist: from the target-account
+  picker (none of the listed ones fits) and from the own-account transfer picker on a review line
+  (M2-S10). With no account to pick at all, the account step already opens the new account dialog in
+  place. To decide: where the action sits in each picker and how the review keeps its state while the
+  dialog is open (follow-up of M2-S4 and M2-S10).
 
 - A custom app icon: design FinancePlus's own icon (taskbar, window, installer, shortcut) in place of
   the default Wails one, in the Pomar identity, with the sizes each platform needs.

@@ -287,11 +287,53 @@ test("a file that cannot be read shows the translated reason, never a blank scre
   await expect(page.getByTestId("read-error")).toBeHidden();
 });
 
-test("with no account of the right kind the screen offers to create one", async ({ page }) => {
+test("with no bank account, creating one in place keeps the file and selects the account", async ({ page }) => {
+  await openLedger(page);
+  await goTo(page, "Importar");
+  await dropFile(page, ACCOUNT, sample(ACCOUNT));
+  await expect(page.getByText("Você ainda não tem uma conta de banco")).toBeVisible();
+  await page.getByRole("button", { name: "Criar conta" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });
+  await expect(dialog.getByRole("button", { name: "Conta corrente", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await dialog.getByLabel("Nome", { exact: true }).fill("Nubank");
+  await dialog.getByRole("button", { name: "Criar conta" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("file-name")).toHaveText(ACCOUNT);
+  await expect(page.getByLabel("Em qual conta entra?").locator("option:checked")).toHaveText("Nubank");
+  await page.getByRole("button", { name: "Revisar lançamentos" }).click();
+  await expect(page.getByRole("heading", { name: "Revisar antes de importar" })).toBeVisible();
+});
+
+test("with no card the account form opens on card, and cancelling keeps the file", async ({ page }) => {
   await openLedger(page);
   await goTo(page, "Importar");
   await dropFile(page, CARD, sample(CARD));
   await expect(page.getByText("Você ainda não tem um cartão de crédito")).toBeVisible();
   await page.getByRole("button", { name: "Criar conta" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Contas" })).toBeVisible();
+
+  const dialog = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });
+  await expect(dialog.getByRole("button", { name: "Cartão de crédito", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("file-name")).toHaveText(CARD);
+  await expect(page.getByRole("button", { name: "Criar conta" })).toBeVisible();
+});
+
+test("a dollar statement opens the account form in dollars", async ({ page }) => {
+  await openLedger(page);
+  await goTo(page, "Importar");
+  const dollars = sample(ACCOUNT).toString("latin1").replace("<CURDEF>BRL", "<CURDEF>USD");
+  await dropFile(page, ACCOUNT, dollars);
+  await page.getByRole("button", { name: "Criar conta" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });
+  await expect(dialog.getByRole("button", { name: /Dólar/ })).toHaveAttribute("aria-pressed", "true");
 });
