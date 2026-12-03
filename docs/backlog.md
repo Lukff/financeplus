@@ -228,13 +228,20 @@ build a release on my own machine.
 `tools/release` (tag check, packaging, verification, checksums, notes) with tests. Only the binary is
 packaged: AppImage and `.deb` are not shipped (nothing here could prove them), so the stock
 `.desktop` file is left for the installer work. Checked locally on Windows: the task builds the zip
-with only the `.exe`, `SHA256SUMS` is written, a wrong tag is refused, and actionlint passes. Nothing
-has run on GitHub. Writing it found that `ci.yml` installed the GTK 3 packages while Wails builds
-with GTK 4 and WebKitGTK 6.0 by default (the stack checked in WSLg for M8); fixed.
+with only the `.exe`, `SHA256SUMS` is written, a wrong tag is refused, and actionlint passes. Writing
+it found that `ci.yml` installed the GTK 3 packages while Wails builds with GTK 4 and WebKitGTK 6.0
+by default (the stack checked in WSLg for M8); fixed.
 After a review of the pipeline (02/12/2026): the production build also runs on pull requests that
 touch it, the release files are made on every run, the build restores no cache and requires a clean
 VCS stamp, and CI refuses `test.only`. A fresh CRLF clone built on Windows with a clean stamp (it did
-not before the `go.mod` line-ending rule); actionlint passes. The new triggers have not run on GitHub.
+not before the `go.mod` line-ending rule); actionlint passes. On the pull request, the same day, guard,
+both builds (clean stamp) and assemble passed, the first Linux production build among them; the manual
+run and a tag have not happened (*Open checks*).
+On 03/12/2026 the Windows archive of that pull request run was started on the developer's machine with
+the app's data moved away (not a clean Windows machine): first run, a ledger without password, the
+synthetic `nubank-account.ofx` imported (22 entries), home, spending report and version shown, closed
+and reopened with the data there. In the places compared (Downloads, the extracted folder and both
+AppData roots) only the data folder and the WebView2 folder appeared. Linux was not started.
 
 **Out of scope:** an installer, signing, macOS, update checks, publishing the release (the user does
 it from the draft).
@@ -291,8 +298,8 @@ installers, which M11 does not ship.
 **As built (02/12/2026), license notices:** `tools/release package` generates
 `THIRD_PARTY_NOTICES.txt` and archives it with `LICENSE` (*Testing*, Releases from a tag). Checked on
 Windows: the zip holds the three files, with 104 third-party components. On that day no GPL, LGPL,
-AGPL or MPL code was linked into the app. The Linux archive has not been built yet (*Open checks*,
-M11-S4).
+AGPL or MPL code was linked into the app. The Linux archive was built on the pull request and passed
+the same three-file verification; its notices were not read.
 
 **As built (02/12/2026), migrations:** `internal/db/migrations/00100_baseline.sql` replaces the 27
 earlier files; its schema and seed rows were compared with those of a ledger built by them and
@@ -321,11 +328,9 @@ own unchecked boxes too.
 - [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
   real window.
 - [ ] **M11-S5:** the README's Linux requirements and checksum command, tried on a Linux machine.
-- [ ] **M11-S4:** the build and assemble jobs of `release.yml` on the pull request (first run of the
-  Linux production build); then a manual dry run once the file is on `main`.
-- [ ] **M11-S4:** a real tag:
-  both builds, the draft release with `SHA256SUMS` and notes, and the artifacts started on clean
-  Windows and Linux machines.
+- [ ] **M11-S4:** a manual dry run of `release.yml`, once the file is on `main`.
+- [ ] **M11-S4:** a real tag: both builds, the draft release with `SHA256SUMS` and notes, and the
+  artifacts started on clean Windows and Linux machines.
 - [ ] **Single instance** on macOS and Linux (checked on Windows only).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
