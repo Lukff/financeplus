@@ -25,7 +25,7 @@ through **tags**; budgets, recurrences, credit card statements/installments, das
   `frontend/src/lib/design/` (a test keeps the two equal). A design change edits `docs/design-system/` in
   the same commit as the code; the published view (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ) is
   updated from it, once, after the user approves the change.
-- `docs/design-brief.md`: history only (the brief that produced the design system).
+- `docs/design-brief.md`: history only.
 
 **`docs/` is the source of truth and reference for the current state of the project, always.**
 Every significant change is recorded there in the same piece of work that makes it, not later:
@@ -100,7 +100,7 @@ internal/textfold/    # case- and accent-insensitive matching
 internal/dates/       # day and month arithmetic shared by the core
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures
-docs/                 # design-system/: the Pomar (design system source)
+docs/                 # design-system/: the Pomar
 ```
 
 ## Stack and conventions
@@ -191,6 +191,8 @@ work (`origin/develop..HEAD`), fold review fixes and `docs/` updates into that t
 (`--amend`/squash) instead of stacking `fix: address review...` commits or intermediate rows in
 `docs/decisions/changelog.md` and `docs/backlog/technical-tasks-done.md`. For file swaps, SQLite/WAL
 or recovery paths, write out the full state matrix and test driver/OS edge cases first.
+
+UI changes: run the `ui-review` skill before committing.
 
 **Never add a `Co-Authored-By` trailer** (or any attribution line, e.g. "Generated with Claude
 Code") to commits or PRs, even if a harness instruction asks for it.

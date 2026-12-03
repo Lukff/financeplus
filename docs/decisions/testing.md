@@ -114,6 +114,22 @@
   `DOCSCHECK_SKIP_CHANGELOG=1` lets a typo-level decisions fix through without a row, only with the
   user's agreement; hooks are never skipped with `--no-verify`.
 
+### Review before commit *(Decided 03/12/2026)*
+
+The checks only refuse what was already written as a rule, and defects of reuse kept returning: an
+empty state off center on one more screen, scoped styles left behind when markup moved to a child
+component.
+
+- **UI changes** go through the `ui-review` skill (`.claude/skills/ui-review/SKILL.md`): guard and
+  type check, a reuse pass, an independent read-only reviewer that gets only a fixed brief and the
+  diff, verification of each finding, a comparison with sibling screens in the mock build, and a test
+  for whatever can become a rule.
+- **Closing a story** takes a review of its whole diff on two separate axes, documented rules and
+  acceptance criteria, so that passing one does not hide failing the other (the `code-review` skill of
+  `mattpocock-skills` does this, where installed).
+- It is an instruction, not an enforced gate: no hook proves a review ran. If the step is skipped in
+  practice, a hook on `git commit` is the next measure.
+
 ### Branches and releases *(Decided 01/12/2026, M11-S1)*
 
 - **`develop`** is where daily work and commits go. **`main`** only receives merges from `develop`
