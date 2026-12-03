@@ -443,7 +443,8 @@ Upcoming priorities recorded on 30/11/2026: item 1 became M11 (01/12/2026); the 
   dialog is open (follow-up of M2-S4 and M2-S10).
 
 - A custom app icon: design FinancePlus's own icon (taskbar, window, installer, shortcut) in place of
-  the default Wails one, in the Pomar identity, with the sizes each platform needs.
+  the provisional one (the Pomar mark, in use since 03/12/2026), in the Pomar identity, with the sizes
+  each platform needs, macOS included.
 - A dark theme pass over every screen (left out of the UX4 census, see `docs/ux4-findings.md`): capture each
   screen in the dark theme and turn what breaks a Pomar rule into stories.
 - AI features, off by default (drafted and set aside on 26/11/2026): an assistant that answers

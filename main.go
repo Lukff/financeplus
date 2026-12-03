@@ -36,6 +36,9 @@ var versionFile string
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed build/appicon.png
+var appIcon []byte
+
 // pickFile returns "" when the user cancels.
 func pickFile(title, filterName, filterPattern string) (string, error) {
 	app := application.Get()
@@ -105,6 +108,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        "FinancePlus",
 		Description: "Personal finance with double-entry bookkeeping",
+		Icon:        appIcon,
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: instanceID,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
