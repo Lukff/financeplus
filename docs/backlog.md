@@ -301,8 +301,8 @@ installers, which M11 does not ship.
       limits.
 - [x] Each archive carries the app's `LICENSE` and the notices the licenses of what the binary
       includes ask for (added 02/12/2026, from the README review).
-- [ ] The `0.1.0` placeholder is replaced by the real first version, the release notes are read by
-      the user, and the draft is published by the user.
+- [ ] The first version is `0.1.0` (decided 03/12/2026: the placeholder stays as the real number),
+      the release notes are read by the user, and the draft is published by the user.
 
 **As built (02/12/2026), license notices:** `tools/release package` generates
 `THIRD_PARTY_NOTICES.txt` and archives it with `LICENSE` (*Testing*, Releases from a tag). Checked on
