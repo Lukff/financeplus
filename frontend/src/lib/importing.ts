@@ -777,11 +777,10 @@ export function missingAmountCount(
     const cpId = counterparts[l.index] ?? 0;
     const cpCur = cpId ? byId.get(cpId) : undefined;
     if (cpId && cpCur && cpCur !== targetCurrency) {
-      if (isForeign && cpCur === mainCurrency) {
-        if ((cpValues[l.index] ?? mainValues[l.index] ?? 0) <= 0) missing++;
-      } else {
-        if ((isForeign && (mainValues[l.index] ?? 0) <= 0) || (cpValues[l.index] ?? 0) <= 0) missing++;
-      }
+      // To a main-currency account the main field is hidden and its value must not stand in for an
+      // emptied counterpart field: the commit would record an amount the review does not show.
+      const needsMain = isForeign && cpCur !== mainCurrency;
+      if ((needsMain && (mainValues[l.index] ?? 0) <= 0) || (cpValues[l.index] ?? 0) <= 0) missing++;
       continue;
     }
     if (isForeign && (mainValues[l.index] ?? 0) <= 0) missing++;

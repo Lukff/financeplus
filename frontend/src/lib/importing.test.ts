@@ -797,13 +797,23 @@ describe("multi-currency review amounts", () => {
 
   it("counts created lines missing a required main or counterpart amount", () => {
     expect(missingAmountCount(lines, actions, { 0: 5500, 1: null }, {}, {}, accounts, "USD", "BRL")).toBe(1);
+    // To a main-currency account the main field is hidden: only the counterpart one is required.
     expect(
-      missingAmountCount(lines, actions, { 0: 5500, 1: 11000 }, { 0: 2 }, { 0: null }, accounts, "USD", "BRL"),
+      missingAmountCount(lines, actions, { 0: null, 1: 11000 }, { 0: 2 }, { 0: 5600 }, accounts, "USD", "BRL"),
     ).toBe(0);
-    expect(
-      missingAmountCount(lines, actions, { 0: null, 1: 11000 }, { 0: 2 }, { 0: null }, accounts, "USD", "BRL"),
-    ).toBe(1);
+    // To another foreign-currency account both fields show, so both are required.
+    expect(missingAmountCount(lines, actions, { 0: 5500, 1: 11000 }, { 0: 2 }, {}, accounts, "USD", "EUR")).toBe(1);
     expect(missingAmountCount(lines, actions, {}, {}, {}, accounts, "BRL", "BRL")).toBe(0);
+  });
+
+  it("counts a main-currency counterpart amount the user cleared, even with the line's conversion known", () => {
+    const main = initialMainAmounts(lines);
+    const counterparts = { 0: 2 };
+    const filled = prefilledCounterpartAmounts(counterparts, main, {}, accounts, "USD", "BRL");
+    const missing = (values: Record<number, number | null>) =>
+      missingAmountCount(lines.slice(0, 1), actions, main, counterparts, values, accounts, "USD", "BRL");
+    expect(missing(filled)).toBe(0);
+    expect(missing({ ...filled, 0: null })).toBe(1);
   });
 });
 

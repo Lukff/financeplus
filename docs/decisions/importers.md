@@ -232,7 +232,9 @@
   (`ImportCommitRequest.counterpartAmounts`, opposite sign to the line,
   `import_missing_counterpart_amount` when missing); between a foreign-currency account and a
   main-currency one, that amount is also the transfer's main amount and, when not given, comes from
-  the line's. The undo treats the recorded account as the import's own: another real account on that side
+  the line's. The review does not rely on that default: it starts the field with the line's converted
+  value and, once the user empties it, counts the line as missing an amount and blocks "Importar",
+  since the main-currency field is hidden there. The undo treats the recorded account as the import's own: another real account on that side
   counts as transferred, an Income/Expenses part as edited. The other bank's statement imported
   later finds the movement as a *possible duplicate* (the transfer is not an import into that
   account), skipped by default; `link` does not apply (no Income/Expenses side to move). When the
