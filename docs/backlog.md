@@ -41,7 +41,7 @@ a GitHub release, after the same checks the developer runs locally, so the app c
 someone else (or reinstalled on another machine) without building it by hand.
 
 **Status:** detailed 01/12/2026 from the priorities recorded on 30/11/2026 (item 1 of *Ideas*).
-The installer and the update path (items 2 and 3) stay in *Ideas* and follow M11: they need a first
+The installer and the update path (items 2 and 3) follow it as M12: they need a first
 release to build on. A review by Opus on 01/12/2026 adjusted S1 to S4.
 
 **Suggested order:** S1, then the migrations question of S6 (it decides what the S4 smoke test
@@ -135,7 +135,7 @@ or an update check can name it.
       a last card "Sobre o FinancePlus" in Configurações, with no commit or dirty flag (the user asked
       for the version and the date only); approved by the user on 02/12/2026.
 - [x] A docscheck rule fails when the version files disagree.
-- [ ] The release workflow (S4) refuses a tag that differs from `VERSION`.
+- [x] The release workflow (S4) refuses a tag that differs from `VERSION`.
 - [x] Tests: version parsing, the stamp, the mismatch rule, `set-version` on a copy of the files, the
       service, and an E2E of the card (the mock build shows a fixed value).
 
@@ -156,7 +156,7 @@ Writing it also found that the docscheck read the PT-BR messages file as pt-br.j
 request into `main` proves what "works on my machine" only suggests.
 
 **Acceptance criteria**
-- [ ] A workflow runs on pull requests into `main` (not on every push, to spare the runners) and manually: lint, Go and
+- [x] A workflow runs on pull requests into `main` (not on every push, to spare the runners) and manually: lint, Go and
       frontend tests, the coverage floor, the security audit and the E2E, by calling `task lint`,
       `task test`, `go run ./tools/docscheck coverage`, `task audit` and `task e2e` (or `task verify`
       as one job, if the time allows).
@@ -189,8 +189,8 @@ paths absent from a clean checkout and coverage floors (Go 1.27.4 measures lower
 millisecond overwriting each other (an app bug), two E2E specs that raced the page, and a
 `govulncheck` too old for Go 1.27; fixing the second E2E also showed the installment plan dialog
 flashing the plan opened before. The `reports.spec.ts` keyboard test noted in T2 did not fail. One
-green run does not prove the two E2E races are gone for good. The manual run needs the workflow on
-`main` (*Open checks*).
+green run does not prove the two E2E races are gone for good. The manual run passed on `main` on 03/12/2026 (commit
+`1a43247`, the four jobs).
 
 **Out of scope:** a matrix of Go or Node versions; running the validation for forks.
 
@@ -203,19 +203,19 @@ push.
 build a release on my own machine.
 
 **Acceptance criteria**
-- [ ] A workflow runs on tags `v*.*.*`: it refuses a tag that is not on `main` (full checkout and
+- [x] A workflow runs on tags `v*.*.*`: it refuses a tag that is not on `main` (full checkout and
       `git merge-base --is-ancestor`) or that differs from the version file (S2), and it runs the
       checks of S3 as a reusable workflow (`workflow_call`) instead of looking at an earlier run.
-- [ ] A new task (for example `task release:artifacts`) builds the artifacts; `task package` is
+- [x] A new task (for example `task release:artifacts`) builds the artifacts; `task package` is
       **not** used: on Windows it makes the NSIS installer (out of scope) and on Linux it runs
       AppImage, deb, rpm and AUR together, so one failure breaks all. Windows: `task build` and a
       zip of the `.exe`. Linux: the binary and, if the stock AppImage or `.deb` prove to work, those
       (the stock `.desktop` category `Development;` is wrong and is fixed first). The version,
       commit and date are embedded.
-- [ ] It creates a **draft** GitHub release with the artifacts, a `SHA256SUMS` file and notes taken
+- [x] It creates a **draft** GitHub release with the artifacts, a `SHA256SUMS` file and notes taken
       from `git log` since the previous tag (semantic commit types make it readable); the notes name
       the unsigned-executable warning.
-- [ ] A dry run (manual trigger, no tag) builds the same artifacts without creating a release, so
+- [x] A dry run (manual trigger, no tag) builds the same artifacts without creating a release, so
       the workflow is testable before the first real tag.
 - [x] A release artifact is started once on a Windows machine and a Linux one: it opens,
       creates a ledger, imports a synthetic OFX and closes, leaving no file beside the user's data
@@ -235,8 +235,22 @@ After a review of the pipeline (02/12/2026): the production build also runs on p
 touch it, the release files are made on every run, the build restores no cache and requires a clean
 VCS stamp, and CI refuses `test.only`. A fresh CRLF clone built on Windows with a clean stamp (it did
 not before the `go.mod` line-ending rule); actionlint passes. On the pull request, the same day, guard,
-both builds (clean stamp) and assemble passed, the first Linux production build among them; the manual
-run and a tag have not happened (*Open checks*).
+both builds (clean stamp) and assemble passed, the first Linux production build among them. The dry
+run passed on `main` on 03/12/2026 (commit `1a43247`): guard, the CI jobs, both builds and assemble,
+with publishing skipped and no release created. The tag `v0.1.0` (`1a43247`) passed the same day:
+the tag check, the CI jobs, both builds, assemble and publish, leaving a draft release with the
+Windows zip, the Linux tar.gz and `SHA256SUMS`; with no earlier tag the notes say "First release."
+after the unsigned warning and the requirements. The draft's Windows zip was downloaded and started
+on 03/12/2026 with `LOCALAPPDATA` and `APPDATA` pointed at an empty temporary folder: `SHA256SUMS`
+matched, the archive holds the three files, first run, a ledger without password, the synthetic
+`nubank-account.ofx` imported (22 entries), home, spending report, version, close and reopen with the
+data there, no process left after closing and nothing written beside the executable. The same day
+the known Linux limits (second launch, side snapping, window menu, no D-Bus) were added to the draft
+notes, and the draft's Linux archive passed the same steps, plus maximize, restore and a second
+launch leaving one process, on Ubuntu 26.04.1 (GNOME Shell 50.1, GTK 4.22.4, WebKitGTK 2.52.6) in a
+headless GNOME Shell with temporary `HOME` and XDG folders, at 1920 × 1080 and 2458 × 1382. What it
+found is under *Linux findings* (the snapping line of the notes was corrected after it); minimize, edge resize, double-click, a ledger with password, sync
+and CSV or PDF import were not tried there.
 On 03/12/2026 the Windows archive of that pull request run was started on the developer's machine with
 the app's data moved away: first run, a ledger without password, the
 synthetic `nubank-account.ofx` imported (22 entries), home, spending report and version shown, closed
@@ -347,17 +361,115 @@ how to get and run it.
 
 ---
 
+## Next milestone
+
+### M12: Installer and update path
+
+**Goal:** someone who has FinancePlus installs it without unpacking an archive, learns that a newer
+version exists, and moves to it without putting a ledger at risk.
+
+**Status:** detailed 03/12/2026 from items 2 and 3 of the priorities of 30/11/2026. The decisions
+below are proposals; none is confirmed yet. `0.1.0` does not wait for S1 (decided 03/12/2026), so
+copies of it cannot check for a newer version from inside the app.
+
+**What already exists:** `build/` holds Wails' stock NSIS, MSIX, nfpm and AppImage files, never run
+(the NSIS script has a per-user scope; the stock `.desktop` category is wrong). A newer app writes a
+`before-migration` backup before migrating an older ledger, and an older one refuses a newer ledger
+(`schema_too_new`). The pinned Wails ships `pkg/updater` with a GitHub provider that can check a
+download against `SHA256SUMS`; nothing here has tried it.
+
+**Decisions (proposals to confirm per story):**
+- **No paid code signing:** the SmartScreen warning stays and the release notes keep saying so.
+- **Per-user install on Windows** (no administrator prompt). Uninstalling never removes ledgers,
+  backups or settings.
+- **The check is manual:** the app contacts GitHub only when asked, sends nothing about the user or
+  the ledgers, and never downloads or installs by itself.
+- **Notify first, replace later:** S1 tells and opens the release page; replacing the program from
+  inside the app (S4) is only built if the Wails updater proves reliable.
+
+**Suggested order:** S1, S2, S3, S5; S4 last.
+
+#### M12-S1: Check for a newer version
+
+**As** a person using FinancePlus, **I want** to ask whether there is a newer version, **so that** I
+do not have to remember to look.
+
+**Acceptance criteria**
+- [ ] "Sobre o FinancePlus" (Configurações) has an action that compares the app's version with the
+      latest published release; drafts and prereleases do not count.
+- [ ] It says one of: up to date, a newer version (with its number and a way to open the release
+      page), or that it could not check (offline, GitHub unavailable), with no raw error.
+- [ ] No request happens without that action; the request carries no personal or ledger data.
+- [ ] Version comparison and the reading of the answer are pure Go with tests; no test reaches the
+      network.
+- [ ] *Technical decisions* records that the app now makes this one network request.
+
+#### M12-S2: A Windows installer
+
+**As** a Windows user, **I want** to install the app, **so that** it has a shortcut and an entry to
+remove it.
+
+**Acceptance criteria**
+- [ ] NSIS (the stock script) and MSIX are compared and one is chosen, with the reason written down;
+      unsigned MSIX is expected to be ruled out.
+- [ ] The release carries the installer beside the zip, listed in `SHA256SUMS`, with the license
+      and the notices.
+- [ ] Installing over an older version keeps ledgers, backups, settings and passwords; uninstalling
+      keeps them too. Both are tried on a real Windows.
+- [ ] A missing WebView2 runtime is handled by the installer.
+
+#### M12-S3: A Linux package
+
+**As** a Linux user, **I want** a package for my system, **so that** the app shows in the menu with
+its icon.
+
+**Acceptance criteria**
+- [ ] `.deb` and AppImage are tried and what ships is decided; the `tar.gz` stays.
+- [ ] The menu entry has the right name, category and icon, and the package states its GTK 4 and
+      WebKitGTK 6.0 dependencies.
+- [ ] Install, upgrade and removal are tried on a real Linux and keep the user's data.
+
+#### M12-S4: Update from inside the app
+
+**As** a person using FinancePlus, **I want** the app to fetch and apply the new version, **so that**
+updating is one action.
+
+**Acceptance criteria**
+- [ ] A spike tries `pkg/updater` with a real release on Windows and Linux, installed and unpacked,
+      and ends in a decision to build or to drop this story.
+- [ ] If built: the download is checked against `SHA256SUMS` before anything is replaced, a failure
+      leaves the running version intact, and unsaved or unsent work is handled before restarting.
+- [ ] If built: the state matrix of the file swap is written and tested first (`AGENTS.md`,
+      *Commits*).
+
+#### M12-S5: Moving a ledger across versions
+
+**As** a person with data in `0.1.0`, **I want** the next version to open it safely, **so that**
+updating never costs me the ledger.
+
+**Acceptance criteria**
+- [ ] A synthetic ledger created by `0.1.0` is kept as a fixture and opened by every later build in
+      a test, with the integrity check.
+- [ ] The first release with a new migration is tried on a copy of that ledger: the
+      `before-migration` backup is written and restores.
+- [ ] A synced folder file used by two computers on different versions is explained on both, with
+      neither file damaged.
+- [ ] The README says how to update and how to go back.
+
+**Out of scope:** paid signing, macOS, silent or automatic updates, app stores.
+
+**Open questions**
+- Where releases are announced beyond the releases page, if anywhere.
+
+---
+
 ## Open checks
 
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M11-S3:** the manual run (`workflow_dispatch`) of `ci.yml`, possible once the file is on `main`.
 - [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
   real window.
-- [ ] **M11-S4:** a manual dry run of `release.yml`, once the file is on `main`.
-- [ ] **M11-S4:** a real tag: both builds, the draft release with `SHA256SUMS` and notes, and the
-  artifacts started on Windows and Linux.
 - [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg and GNOME).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
@@ -391,10 +503,20 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 - **Linux findings (03/12/2026,** from the checks on GNOME 50 / Wayland; still open):
   - A second launch exits and leaves one process, but does not raise or unminimize the window: GNOME
     only notifies that "financeplus" is ready, under the id `org.wails.financeplus`.
-  - Side snapping needs a screen at least 1920 logical pixels wide, since half of a narrower one is
-    below the 960 px minimum window.
+  - Side snapping needs half of the free desktop width to hold the 960 px minimum window. On a
+    1920 px screen with Ubuntu's side dock 1853 px are free: with the tiling assistant, Super+Left
+    leaves the window 960 wide without moving it to the side, and dragging to the left edge puts part
+    of it under the dock, hiding the app menu; without the assistant it does not snap. With the
+    assistant and no dock, and on a 2458 px screen with both, it snaps.
   - The window menu opens with Alt+Space, not with a right click on the app's bar.
-  - The native file and folder dialogs label the confirm button "Open" in English.
+  - The native file and folder dialogs label the confirm button "Open" in English, and the dialog
+    title is cut off.
+  - `free(): corrupted unsorted chunks` printed once, apparently as the first instance was closed,
+    after creating a ledger, importing through the native dialog, window operations and a second
+    launch. Exit code and backtrace were not captured; no process was left and the database passed
+    `integrity_check`. Five full repetitions (two under gdb) did not show it; cause unknown.
+  - Without a D-Bus session bus the terminal shows nothing, but `financeplus.log` records a fatal
+    error.
 
 - **T2: Code quality debt (reviews of 26/10 and 14/11/2026; consolidated 14/11/2026).** The hard
   rules of `AGENTS.md` hold: no Wails imports in the core, int64 money, no ledger mixing, runes
@@ -438,17 +560,7 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 ## Ideas (not committed)
 
-Upcoming priorities recorded on 30/11/2026: item 1 became M11 (01/12/2026); the other two follow it
-(the rest below stays unordered):
-
-1. **Evaluate an installer:** assess packaging the app with an installer. Wails' stock NSIS, MSIX,
-   AppImage and nfpm files already sit in `build/` unchecked; M11 only builds plain executables. To
-   decide there: code signing (SmartScreen), per-user or per-machine install, where the data lives
-   on uninstall.
-2. **Application update path:** prepare the path for updating the app to new versions (whether
-   distributed as an executable or via an installer): how the app learns a newer release exists (a
-   manual "check" against the GitHub release, never silent), how the file is replaced, and how a
-   ledger from an older version is migrated (backup first).
+The priorities recorded on 30/11/2026 became M11 and M12; what follows is unordered.
 
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
