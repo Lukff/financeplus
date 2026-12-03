@@ -135,7 +135,7 @@
   {/if}
 
   {#if !ready}
-    <div class="fp-card pick">
+    <div class="fp-card fp-card--center">
       <EmptyState
         icon={GitCompare}
         tone="neutral"
@@ -245,10 +245,6 @@
   }
   .controls {
     max-width: 520px;
-  }
-  .pick {
-    display: flex;
-    justify-content: center;
   }
   .grid {
     display: grid;

@@ -82,7 +82,8 @@
   layout names (`.screen`, `.list`, `.center`, `.head`, `.actions`, `.form`) and the declarations of color,
   background, font size and weight, radius, gap, padding and margin that are not a token, 0 or a keyword may
   only go down from `design-guard.baseline.json` (a new file gets 30 style lines and none of the others;
-  typography comes from the `text-*` classes); and every component is shown in `DevComponents`
+  typography comes from the `text-*` classes); every `fp-*` class in markup is defined in a stylesheet
+  *(03/12/2026)*; and every component is shown in `DevComponents`
   (`#/dev/componentes`), except a short list that only shrinks. The baseline is rewritten with
   `GUARD_WRITE=1` only after lowering it on purpose.
 - **Fields, dates, switches and filters** *(Decided 13/11/2026, UX4-S4)*: a field is label, one control and a
@@ -119,7 +120,8 @@
   (`wide` 20 px, `work` 12 px) or none (a table card), never its own; a titled block is a `Section`. A screen
   is an `fp-screen` column with one gap; stacks, action rows and plain lists use `fp-stack`, `fp-actions` and
   `fp-plain` from the Pomar bundle instead of local CSS. "Nothing here" inside a section is a compact
-  EmptyState.
+  EmptyState. The block EmptyState centers itself horizontally in whatever holds it, so no screen wraps it or
+  adds CSS for that; a card holding only one uses `Card center` *(03/12/2026)*.
 - **Card grid** *(Decided 28/11/2026; replaces the one fixed 420 px height of the Início cards)*: cards laid
   side by side go in `CardGrid` (`.fp-cardgrid` in the Pomar bundle), which owns their width and height; a card
   sets neither. Two columns from 656 px of room, else one; an unpaired last card takes the whole row. A row is

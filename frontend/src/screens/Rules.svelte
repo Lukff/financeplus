@@ -249,10 +249,10 @@
                 >{/if}
             </p>
             {#if broken}
-              <p class="fp-hint broken">
-                <TriangleAlert class="fp-ico fp-ico--sm" aria-hidden="true" />{m.rules_broken_hint({
-                  what: problemsText(r),
-                })}
+              <p class="fp-hint fp-hint--warning broken">
+                <TriangleAlert class="fp-ico fp-ico--sm" aria-hidden="true" /><span
+                  >{m.rules_broken_hint({ what: problemsText(r) })}</span
+                >
               </p>
             {/if}
           </div>
@@ -392,11 +392,7 @@
     gap: var(--space-1) var(--space-2);
   }
   .broken {
-    display: flex;
-    gap: var(--space-1);
-    align-items: center;
     margin: 0;
-    color: var(--warning);
   }
   .controls {
     display: flex;

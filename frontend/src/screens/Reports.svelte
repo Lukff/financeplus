@@ -149,7 +149,7 @@
   {:else}
     <div
       id="reports-panel"
-      class={["body", tab !== "gastos" && tab !== "comparar" && "fp-card"]}
+      class={tab !== "gastos" && tab !== "comparar" ? "fp-card fp-card--center" : undefined}
       role="tabpanel"
       aria-labelledby="reports-tab-{tab}"
       data-testid="report-panel"
@@ -164,10 +164,3 @@
     </div>
   {/if}
 </section>
-
-<style>
-  .body {
-    display: flex;
-    justify-content: center;
-  }
-</style>

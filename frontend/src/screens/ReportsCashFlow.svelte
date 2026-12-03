@@ -17,6 +17,7 @@
   import { tagColor } from "$lib/charts/chartColors";
   import type { ChartSeries } from "$lib/charts/chartData";
   import { columnsTable } from "$lib/charts/tables";
+  import Card from "$lib/components/Card.svelte";
   import CardHeader from "$lib/components/CardHeader.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import Metric from "$lib/components/Metric.svelte";
@@ -178,11 +179,13 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.reports_cashflow_load_failed()} {loadError}</p>
   {:else if result && result.accounts.length === 0 && !loading}
-    <EmptyState
-      icon={Banknote}
-      title={m.reports_cashflow_no_accounts_title()}
-      text={m.reports_cashflow_no_accounts_text()}
-    />
+    <Card center>
+      <EmptyState
+        icon={Banknote}
+        title={m.reports_cashflow_no_accounts_title()}
+        text={m.reports_cashflow_no_accounts_text()}
+      />
+    </Card>
   {:else}
     {#if result && !loading && result.firstNegativeDate}
       <div class="warning" role="alert" data-testid="cashflow-warning">

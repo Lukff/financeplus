@@ -49,7 +49,8 @@
 .fp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .fp-label { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
 .fp-hint { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
-.fp-hint--error { color: var(--negative); display: flex; align-items: center; gap: 5px; }
+.fp-hint--error, .fp-hint--warning { color: var(--negative); display: flex; align-items: center; gap: 5px; }
+.fp-hint--warning { color: var(--warning); }
 .fp-control { display: flex; align-items: center; gap: 8px; height: var(--size-control); padding: 0 12px; border: 1.5px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); transition: border-color var(--duration-fast) var(--easing-standard), box-shadow var(--duration-fast) var(--easing-standard); }
 .fp-control:focus-within, .fp-control--focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fp-control--error { border-color: var(--negative); }
@@ -179,7 +180,7 @@
 /* Body and foot of a card: the foot (the card's link) stays at the bottom; the 2px slack keeps the focus ring and the scrollbar whole. */
 .fp-card-body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; margin: -2px; padding: 2px; }
 .fp-cardgrid > .fp-card > .fp-card-body { flex: 1 1 auto; overflow-y: auto; }
-.fp-card-body > .fp-empty { align-self: center; margin-block: auto; }
+.fp-card-body > .fp-empty { margin-block: auto; }
 .fp-card-foot { flex: none; margin-top: auto; }
 .fp-card-foot > a { text-decoration: none; }
 .fp-metric { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
@@ -314,7 +315,7 @@
 .fp-segment--sm button { min-height: 22px; padding: 2px 8px; font-size: 12px; border-radius: var(--radius-sm); }
 
 /* empty state */
-.fp-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 24px; text-align: center; max-width: 360px; }
+.fp-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 24px; text-align: center; max-width: 360px; margin-inline: auto; }
 .fp-empty-ico { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
 .fp-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 800; }
 .fp-empty p { margin: 0; font-size: 13.5px; color: var(--ink-muted); }
@@ -369,7 +370,7 @@ select option:disabled { color: var(--ink-muted); }
 .fp-section-head > h2, .fp-section-head > h3 { margin: 0; }
 .fp-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .fp-plain { list-style: none; margin: 0; padding: 0; }
-.fp-empty--compact { flex-direction: row; max-width: none; gap: var(--space-3); padding: var(--space-3) var(--space-4); text-align: left; }
+.fp-empty--compact { flex-direction: row; max-width: none; margin-inline: 0; gap: var(--space-3); padding: var(--space-3) var(--space-4); text-align: left; }
 .fp-empty--compact .fp-empty-ico { width: 32px; height: 32px; }
 .fp-empty--compact p { font-size: 13px; }
 

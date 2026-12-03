@@ -9,14 +9,7 @@
 
 <section class="fp-screen">
   <PageHead title={route.label()} />
-  <div class="fp-card body">
+  <div class="fp-card fp-card--center">
     <EmptyState icon={route.icon} title={m.placeholder_title()} text={m.placeholder_text()} />
   </div>
 </section>
-
-<style>
-  .body {
-    display: flex;
-    justify-content: center;
-  }
-</style>
