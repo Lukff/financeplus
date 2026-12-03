@@ -19,7 +19,7 @@ through **tags**; budgets, recurrences, credit card statements/installments, das
   milestones and tracks are archived one file each in `docs/backlog/` (skill `archive-milestone`),
   finished technical tasks and changes without a story in `docs/backlog/technical-tasks-done.md`.
 - **Design system "FinancePlus Pomar"**: its source is `docs/design-system/` (start at its `README.md`, then
-  the component READMEs and `densidade.md`, `dados.md`, `valores.md`, `status.md`, `dialogos.md`): tokens,
+  the component READMEs and `density.md`, `data-viz.md`, `amounts.md`, `status.md`, `dialogs.md`): tokens,
   components, and content rules for amounts, statuses, density, and data viz. UI work follows it; do not
   invent colors, sizes, or badge variants. The app imports a copy of its CSS and tokens from
   `frontend/src/lib/design/` (a test keeps the two equal). A design change edits `docs/design-system/` in

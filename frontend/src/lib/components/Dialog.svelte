@@ -165,7 +165,7 @@
           <IconButton icon={X} size="sm" label={m.action_close()} shortcut="Esc" onclick={cancel} />
         {/if}
       </div>
-      <!-- Only the body scrolls (dialogos.md): the title and the buttons stay put and the scrollbar never
+      <!-- Only the body scrolls (dialogs.md): the title and the buttons stay put and the scrollbar never
            runs past the rounded corners. -->
       <div class="fp-dialog-scroll">
         {#if description}<p class="fp-dialog-body" id={descriptionId}>{description}</p>{/if}

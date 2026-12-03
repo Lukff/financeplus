@@ -1,12 +1,12 @@
 # TagPicker
 
-Campo de tags com busca na árvore, resultados agrupados por grupo de tags e criação na hora; respeita grupos exclusivos como Categoria.
+Tag field with tree search, results grouped by tag group and creation on the spot; respects exclusive groups such as "Categoria".
 
-**Marcação:** `.fp-control` multilinha com TagChips removíveis e um `input[role=combobox]`; `.fp-popover[role=listbox]` com um `.fp-listhead` por grupo, `.fp-option` com o chip dentro e `.fp-option--create` no fim. Svelte: props `value` (lista de ids, bind), `groups` (`{id, name, exclusive}`), `tags` (árvore `{id, name, parentId, groupId, slot}`), `allowCreate` (padrão `true`), `autofocus`.
+**Markup:** multiline `.fp-control` with removable TagChips and an `input[role=combobox]`; `.fp-popover[role=listbox]` with a `.fp-listhead` per group, `.fp-option` with the chip inside and `.fp-option--create` at the end. Svelte: props `value` (list of ids, bind), `groups` (`{id, name, exclusive}`), `tags` (tree `{id, name, parentId, groupId, slot}`), `allowCreate` (default `true`), `autofocus`.
 
-- Busca casa qualquer nível: "merc" acha `alimentação › mercado`. O trecho casado fica em `mark`.
-- Grupo exclusivo (Categoria): o título diz "uma por lançamento"; escolher outra troca a anterior.
-- Tags de grupos livres (Projeto, Pessoa) aparecem como chip vazado (`fp-chip--free`); a Categoria é o chip preenchido.
-- Criar: Ctrl+Enter cria a tag com o texto digitado no grupo do resultado em foco; para subtag, digite `pai › filha` ou `pai/filha`.
-- → entra nas subtags, ← volta; Backspace com o campo vazio remove o último chip.
-- Uma tag nova recebe o próximo slot de cor livre (veja Visualização de dados).
+- Search matches any level: "merc" finds `alimentação › mercado`. The matched part is in `mark`.
+- Exclusive group ("Categoria"): the title says "uma por lançamento"; choosing another replaces the previous one.
+- Tags of free groups ("Projeto", "Pessoa") appear as a hollow chip (`fp-chip--free`); the "Categoria" is the filled chip.
+- Create: Ctrl+Enter creates the tag with the typed text in the group of the focused result; for a subtag, type `pai › filha` or `pai/filha`.
+- → enters the subtags, ← goes back; Backspace with the field empty removes the last chip.
+- A new tag gets the next free color slot (see Data visualization).

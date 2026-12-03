@@ -51,7 +51,7 @@
     gap: var(--space-2);
     white-space: nowrap;
   }
-  /* Pomar row actions ("Tabelas e densidade", Ações da linha): the row's actions, text button included
+  /* Pomar row actions ("Tables and density", Row actions): the row's actions, text button included
      ("Marcar como realizado"), appear on hover and on keyboard focus, never only on hover. At rest they
      take no room, so the amount sits at the row's edge; when they appear the amount moves left to make
      room because the amount is not an action, so it gives way instead of being covered.

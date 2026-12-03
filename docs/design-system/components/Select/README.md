@@ -1,12 +1,12 @@
 # Select
 
-Seletor de uma opção, fechado como botão e aberto como combobox com busca; é o campo de conta (Saiu de, Foi para) e de qualquer lista com mais de cinco itens.
+Single-option selector, closed as a button and open as a combobox with search; it is the account field ("Saiu de", "Foi para") and that of any list with more than five items.
 
-**Marcação:** fechado, `button.fp-control` com `aria-haspopup="listbox"`; aberto, `.fp-control` com `input[role=combobox]` e `.fp-popover[role=listbox]` com `.fp-listhead`, `.fp-option[role=option]`, `.fp-option-end` e `.fp-listfoot`. Svelte: props `label`, `options` (`{value, label, group?, icon?, end?}`), `value` (bind), `searchable` (padrão: mais de 5 opções), `placeholder`.
+**Markup:** closed, `button.fp-control` with `aria-haspopup="listbox"`; open, `.fp-control` with `input[role=combobox]` and `.fp-popover[role=listbox]` with `.fp-listhead`, `.fp-option[role=option]`, `.fp-option-end` and `.fp-listfoot`. Svelte: props `label`, `options` (`{value, label, group?, icon?, end?}`), `value` (bind), `searchable` (default: more than 5 options), `placeholder`.
 
-- Contas aparecem agrupadas em linguagem simples: "O que eu tenho", "O que eu devo". Nunca Ativos e Passivos na interface comum.
-- O saldo vai em `.fp-option-end` com algarismos tabulares.
-- O trecho digitado fica em `mark` (texto `accent-ink`, peso 800).
-- Digitar já abre a lista; ↑↓ navegam, Enter confirma, Esc fecha e devolve o foco.
-- Até cinco opções fixas: prefira `.fp-segment` (veja QuickEntry).
-- No seletor nativo, um nome escolhido maior que o campo termina em reticências.
+- Accounts appear grouped in plain language: "O que eu tenho", "O que eu devo". Never "Ativos" and "Passivos" in the ordinary interface.
+- The balance goes in `.fp-option-end` with tabular figures.
+- The typed part is in `mark` (text `accent-ink`, weight 800).
+- Typing already opens the list; ↑↓ navigate, Enter confirms, Esc closes and returns focus.
+- Up to five fixed options: prefer `.fp-segment` (see QuickEntry).
+- In the native selector, a chosen name longer than the field ends in an ellipsis.

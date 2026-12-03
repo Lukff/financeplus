@@ -1,10 +1,10 @@
 # TextLink
 
-Link de texto: leva a outro lugar ou faz uma ação pequena dentro de uma frase ("Regras", "Informar saldo inicial", "Ver só essas contas").
+Text link: leads somewhere else or does a small action inside a sentence ("Regras", "Informar saldo inicial", "Ver só essas contas").
 
-**Marcação:** `a` (ou `button` quando não navega) sem borda nem fundo, sublinhado só no hover e no foco (`text-underline-offset: 2px`). Svelte: `TextLink.svelte` com props `href` ou `onclick`, `tone` (`action` | `name`) e `truncate`.
+**Markup:** `a` (or `button` when it does not navigate) with no border or background, underlined only on hover and focus (`text-underline-offset: 2px`). Svelte: `TextLink.svelte` with props `href` or `onclick`, `tone` (`action` | `name`) and `truncate`.
 
-- `action`: cor `accent-ink`. Uma ação ou um destino escrito na frase.
-- `name`: cor do texto ao redor. O nome de algo que abre o seu lugar (uma conta, um arquivo de importação, um lançamento); `truncate` corta com "…" numa linha.
-- Nunca a cor e o sublinhado padrões do navegador.
-- Voltar para a tela anterior é BackLink: "← Contas" em `ink-muted`, acima do título (veja Page).
+- `action`: color `accent-ink`. An action or a destination written in the sentence.
+- `name`: color of the surrounding text. The name of something that opens its place (an account, an import file, an entry); `truncate` cuts with "…" on one line.
+- Never the browser's default color and underline.
+- Going back to the previous screen is BackLink: "← Contas" in `ink-muted`, above the title (see Page).

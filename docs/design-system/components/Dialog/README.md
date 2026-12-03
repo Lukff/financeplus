@@ -1,16 +1,16 @@
 # Dialog
 
-Janela modal para decisões que interrompem: confirmar algo irreversível, resolver divergência de sincronização, criar um livro.
+Modal window for decisions that interrupt: confirming something irreversible, resolving a sync divergence, creating a ledger.
 
-**Marcação:** `.fp-scrim` (véu, `z-dialog`) > `.fp-dialog[role=dialog][aria-modal=true]` com `aria-labelledby` e `aria-describedby` > cabeçalho com `h2.fp-dialog-title` e botão `×` (`IconButton` `sm`, `Esc`) quando dispensável, `p.fp-dialog-body`, conteúdo e `.fp-dialog-actions`. `--wide` para 560px. Svelte: props `open` (bind), `title`, `tone` (`default` | `danger`), `confirmLabel`, `cancelLabel`; eventos `confirm`, `cancel`.
+**Markup:** `.fp-scrim` (veil, `z-dialog`) > `.fp-dialog[role=dialog][aria-modal=true]` with `aria-labelledby` and `aria-describedby` > header with `h2.fp-dialog-title` and a `×` button (`IconButton` `sm`, `Esc`) when dismissible, `p.fp-dialog-body`, content and `.fp-dialog-actions`. `--wide` for 560px. Svelte: props `open` (bind), `title`, `tone` (`default` | `danger`), `confirmLabel`, `cancelLabel`; events `confirm`, `cancel`.
 
-- O título é a pergunta, com o nome do objeto ("Excluir o livro “Testes de importação”?").
-- O texto diz a consequência e a saída ("Uma cópia fica em Backups por 30 dias").
-- Cabeçalho e rodapé: todo diálogo dispensável traz `×` no topo à direita. Com uma ação pendente, o rodapé tem `Cancelar` (`quiet`) à esquerda da ação, que vai à direita com verbo e objeto; em exclusões usa `danger`, e o foco inicial vai para `Cancelar`.
-- Diálogo que só mostra algo (atalhos, formatos, detalhes de uma compra, um aviso de que não dá para excluir) não tem rodapé: `×` e Esc fecham. Se ele oferece outras ações (Editar partes, Alterar senha), o botão de sair delas é `Fechar` (`quiet`), nunca `Cancelar`: não há nada a cancelar.
-- Esc, clique no véu e `×` percorrem o mesmo caminho de cancelamento (`beforeCancel` e fechar), exceto na divergência, que exige escolha (`dismissible={false}` esconde `×` e `Cancelar`).
-- Quando o conteúdo não cabe, só o corpo rola (`.fp-dialog-scroll`, entre o cabeçalho e os botões): o título e o rodapé ficam no lugar, a barra de rolagem nunca passa pelo cabeçalho nem pelos cantos arredondados, e botões que o próprio conteúdo desenha (`.fp-dialog-actions` dentro do corpo) ficam colados ao pé.
-- Foco preso dentro do diálogo e devolvido ao elemento que o abriu.
-- O véu é renderizado no fim do `<body>`, com a classe base `fp`, mesmo quando o diálogo é declarado dentro de uma linha de tabela ou de um menu: nada da linha (texto sem quebra, cor de previsto, opacidade) chega ao diálogo. O `.fp-dialog` define a própria cor, o alinhamento e a quebra de texto; títulos longos quebram em linhas, nunca rolam para o lado.
+- The title is the question, with the name of the object ("Excluir o livro “Testes de importação”?").
+- The text says the consequence and the way out ("Uma cópia fica em Backups por 30 dias").
+- Header and footer: every dismissible dialog has `×` at the top right. With a pending action, the footer has `Cancelar` (`quiet`) to the left of the action, which goes on the right with verb and object; deletions use `danger`, and the initial focus goes to `Cancelar`.
+- A dialog that only shows something (shortcuts, formats, details of a purchase, a notice that something cannot be deleted) has no footer: `×` and Esc close it. If it offers other actions ("Editar partes", "Alterar senha"), the button to leave them is `Fechar` (`quiet`), never `Cancelar`: there is nothing to cancel.
+- Esc, a click on the veil and `×` go through the same cancel path (`beforeCancel` and close), except in the divergence, which demands a choice (`dismissible={false}` hides `×` and `Cancelar`).
+- When the content does not fit, only the body scrolls (`.fp-dialog-scroll`, between the header and the buttons): title and footer stay in place, the scrollbar never runs past the header or the rounded corners, and buttons the content itself draws (`.fp-dialog-actions` inside the body) stick to the foot.
+- Focus trapped inside the dialog and returned to the element that opened it.
+- The veil is rendered at the end of `<body>`, with the base class `fp`, even when the dialog is declared inside a table row or a menu: nothing from the row (unwrapped text, forecast color, opacity) reaches the dialog. `.fp-dialog` sets its own color, alignment and text wrapping; long titles wrap into lines, they never scroll sideways.
 
-Diálogos que **criam** algo (lançamento, agendamento, conta, limite) seguem também o padrão de Diálogos de criação: poucos controles ao abrir, "Mais opções", valor principal em `lg`, um anel de foco. O rodapé aceita uma nota ("Falta: nome e valor").
+Dialogs that **create** something (entry, schedule, account, limit) also follow the Creation dialogs pattern: few controls on opening, "Mais opções", main amount in `lg`, one focus ring. The footer accepts a note ("Falta: nome e valor").

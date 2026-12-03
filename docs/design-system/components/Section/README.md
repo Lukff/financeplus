@@ -1,17 +1,17 @@
 # Section
 
-Um bloco com título dentro da página: o título em `text-title-3` e, à direita, no máximo uma ação ou uma nota curta.
+A block with a title inside the page: the title in `text-title-3` and, on the right, at most one action or a short note.
 
-**Marcação:** `section.fp-section` (coluna com gap `space-3`) > `div.fp-section-head` (título e ação, altura de um controle) + conteúdo. Svelte: `Section.svelte` com `title`, `level` (2 | 3) e o snippet `aside`.
+**Markup:** `section.fp-section` (column with gap `space-3`) > `div.fp-section-head` (title and action, the height of a control) + content. Svelte: `Section.svelte` with `title`, `level` (2 | 3) and the `aside` snippet.
 
-- `h2` logo abaixo do título da página; `h3` dentro de um cartão ou de um diálogo. O nível segue a ordem dos títulos, nunca o tamanho.
-- "Nada aqui" dentro de uma seção é o EmptyState compacto, numa linha, não um texto solto.
+- `h2` right below the page title; `h3` inside a card or a dialog. The level follows the order of the titles, never the size.
+- "Nothing here" inside a section is the compact EmptyState, on one line, not loose text.
 
-## Layout da tela
+## Screen layout
 
-- `fp-screen`: a tela é uma coluna de blocos com um só gap, `space-4`.
-- `fp-stack`: pilha de `space-3` (formulários, blocos de um cartão).
-- `fp-actions`: fileira de botões alinhada à direita, gap `space-2` (rodapé e barra de ações). Num cartão que explica uma ação, o botão fica à esquerda, sob o texto (`fp-row`).
-- `fp-plain`: lista sem marcadores nem recuo.
+- `fp-screen`: the screen is a column of blocks with a single gap, `space-4`.
+- `fp-stack`: `space-3` stack (forms, blocks of a card).
+- `fp-actions`: row of buttons aligned to the right, gap `space-2` (footer and action bar). In a card that explains an action, the button stays on the left, under the text (`fp-row`).
+- `fp-plain`: list without markers or indent.
 
-Uma tela não declara esses nomes de novo no próprio CSS; usa as classes.
+A screen does not declare these names again in its own CSS; it uses the classes.

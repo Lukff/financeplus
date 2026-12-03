@@ -61,7 +61,8 @@
   Claude Code. The artifact is a published view: it is updated from that folder (each file published at
   `project/<path>`) once a change is approved, never edited on its own. `frontend/src/lib/design/` keeps the
   copy the app imports; `src/lib/pomar-copy.test.ts` fails if its `bundle.css` or `tokens.json` differs
-  from `docs/design-system/`.
+  from `docs/design-system/`. It is written in English, like the rest of the repository; interface wording,
+  screen names and example labels are quoted in PT-BR as the app shows them.
 - **Frontend tooling** *(Decided, M1-S1)*: Vite with a hash router (a desktop webview has no
   server to resolve paths); shared state in rune-based classes in `*.svelte.ts` modules;
   **Vitest** for pure-TS unit tests (formatters, key matching), with its own

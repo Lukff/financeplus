@@ -1,29 +1,29 @@
-# Selos e status
+# Badges and status
 
-Cada status do produto tem um selo fixo: tom, ícone e palavra. Use o Badge com o status pronto; não invente variações por tela.
+Every product status has a fixed badge: tone, icon and word. Use Badge with the ready-made status; do not invent per-screen variations.
 
-| Status | Tom | Ícone (Lucide) | Texto | Onde aparece |
+| Status | Tone | Icon (Lucide) | Text | Where it appears |
 |---|---|---|---|---|
-| Sem categoria | warning, tracejado | `tag` | Sem categoria | registro, importação, lista Para revisar |
-| Previsto | forecast, contorno | `clock` tracejado | Previsto | registro, próximos vencimentos, fluxo de caixa |
-| Conciliado | positive | `circle-check` | Conciliado | coluna de situação, painel |
-| Compensado | neutro | `check` | Compensado | coluna de situação, painel |
-| Não conciliado | — | nenhum | (célula vazia) | coluna de situação |
-| Duplicada | neutro, linha esmaecida | `copy` | Duplicada · fica de fora | importação |
-| Sugestão | neutro; warning abaixo de 80% | `lightbulb` | Sugestão 92% | importação, lançamento rápido |
-| Regra | neutro | `zap` | Regra | importação |
-| Corrigida | accent | `pencil` | Você corrigiu | importação (dispara o prompt de regra) |
-| Casa com previsto | forecast, tracejado | `link` | Parcela prevista da geladeira | importação |
-| Parcela | neutro | nenhum | **3/10** parcela | registro, faturas, importação |
-| Atrasada | negative | `triangle-alert` | Atrasada | próximos vencimentos, Início |
-| Acima do orçamento | negative | `arrow-up-right` | Acima do orçamento | orçamentos, Início |
-| Fatura fechada / aberta | neutro | nenhum | Fatura fechada | contas, próximos vencimentos |
+| Uncategorized | warning, dashed | `tag` | "Sem categoria" | register, import, review list |
+| Forecast | forecast, outline | dashed `clock` | "Previsto" | register, upcoming due dates, cash flow |
+| Reconciled | positive | `circle-check` | "Conciliado" | status column, panel |
+| Cleared | neutral | `check` | "Compensado" | status column, panel |
+| Not reconciled | — | none | (empty cell) | status column |
+| Duplicate | neutral, faded row | `copy` | "Duplicada · fica de fora" | import |
+| Suggestion | neutral; warning below 80% | `lightbulb` | "Sugestão 92%" | import, quick entry |
+| Rule | neutral | `zap` | "Regra" | import |
+| Corrected | accent | `pencil` | "Você corrigiu" | import (triggers the rule prompt) |
+| Matches a forecast | forecast, dashed | `link` | "Parcela prevista da geladeira" | import |
+| Installment | neutral | none | **3/10** "parcela" | register, card statements, import |
+| Overdue | negative | `triangle-alert` | "Atrasada" | upcoming due dates, Home |
+| Over budget | negative | `arrow-up-right` | "Acima do orçamento" | budgets, Home |
+| Card statement closed / open | neutral | none | "Fatura fechada" | accounts, upcoming due dates |
 
-## Regras
+## Rules
 
-- Ícone e palavra sempre juntos. Na coluna de situação da tabela (18px), o ícone fica sozinho, mas com `aria-label` e `title`.
-- Tracejado quer dizer "ainda não definido": falta categoria, ainda não aconteceu, ainda vai casar.
-- Vermelho (`negative`) só para o que pede ação agora. Se nada precisa ser feito, não é vermelho.
-- Um selo por célula em tabelas; os demais vão para o painel de detalhes.
-- Confiança da sugestão: 80% ou mais em tom neutro; abaixo de 80% em `warning` e entra no filtro "Baixa confiança".
-- Contadores (`fp-count`, abas de filtro) herdam o tom do status que contam: Sem categoria em `warning`, Previstas em `forecast`.
+- Icon and word always together. In the table's status column (18px), the icon stands alone, but with `aria-label` and `title`.
+- Dashed means "not yet defined": missing a category, has not happened yet, is still to be matched.
+- Red (`negative`) only for what asks for action now. If nothing needs to be done, it is not red.
+- One badge per cell in tables; the others go to the details panel.
+- Suggestion confidence: 80% or more in a neutral tone; below 80% in `warning`, and it enters the "Baixa confiança" filter.
+- Counters (`fp-count`, filter tabs) inherit the tone of the status they count: uncategorized in `warning`, forecasts in `forecast`.

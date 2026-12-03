@@ -1,6 +1,6 @@
-/* FinancePlus Pomar · componentes em CSS puro.
-   Tudo lê os tokens (tokens.css). Prefixo fp-. Sem dependência de framework:
-   cada bloco vira um componente Svelte com a mesma marcação. */
+/* FinancePlus Pomar · components in plain CSS.
+   Everything reads the tokens (tokens.css). Prefix fp-. No framework dependency:
+   each block becomes a Svelte component with the same markup. */
 
 /* ---------- base ---------- */
 .fp { font-family: var(--font-sans); font-size: 14px; line-height: 1.45; font-weight: 500; color: var(--ink); font-feature-settings: 'tnum' 1, 'lnum' 1; -webkit-font-smoothing: antialiased; }
@@ -21,7 +21,7 @@
 .fp-kbd { font-family: inherit; font-size: 11px; font-weight: 700; line-height: 20px; padding: 0 6px; border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--ink-muted); white-space: nowrap; }
 .fp-btn--primary .fp-kbd, .fp-btn--danger .fp-kbd, .fp-batchbar .fp-kbd { background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; }
 
-/* ---------- botões ---------- */
+/* ---------- buttons ---------- */
 .fp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--size-control); padding: 0 16px; border: 0; border-radius: var(--radius-md); font: inherit; font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; text-decoration: none; transition: background var(--duration-fast) var(--easing-standard), box-shadow var(--duration-fast) var(--easing-standard); }
 .fp-btn--primary { background: var(--accent); color: var(--on-accent); }
 .fp-btn--primary:hover { background: var(--accent-hover); }
@@ -45,7 +45,7 @@
 .fp-iconbtn--soft { background: var(--accent-soft); color: var(--accent-ink); }
 .fp-iconbtn--accent { background: var(--accent); color: var(--on-accent); border-radius: 50%; }
 
-/* ---------- campos ---------- */
+/* ---------- fields ---------- */
 .fp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .fp-label { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
 .fp-hint { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
@@ -61,7 +61,7 @@
 .fp-input--num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; }
 .fp-affix { font-size: 13px; font-weight: 700; color: var(--ink-muted); }
 
-/* valor em dinheiro */
+/* money amount */
 .fp-money { height: 52px; padding: 0 8px 0 6px; border-radius: var(--radius-lg); }
 .fp-money .fp-input { font-size: 30px; line-height: 36px; letter-spacing: -0.02em; } /* text-amount-lg */
 .fp-money .fp-affix { font-size: 15px; }
@@ -71,11 +71,11 @@
 .fp-sign .fp-sign-out[aria-pressed="true"] .fp-ico { color: var(--negative); }
 .fp-sign .fp-sign-in[aria-pressed="true"] .fp-ico { color: var(--positive); }
 
-/* chips rápidos de data e outros atalhos */
+/* quick date chips and other shortcuts */
 .fp-quick { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border: 1.5px solid var(--line); border-radius: var(--radius-pill); background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .fp-quick[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent-ink); }
 
-/* popover, listas e calendário */
+/* popover, lists and calendar */
 .fp-popover { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); padding: 6px; min-width: 240px; }
 .fp-listhead { padding: 8px 10px 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-muted); }
 .fp-option { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -93,7 +93,7 @@
 .fp-cal .is-today { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .fp-cal [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 800; }
 
-/* checkbox e chave */
+/* checkbox and switch */
 .fp-check { display: inline-flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .fp-check input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .fp-switch { appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 22px; margin: 0; border-radius: var(--radius-pill); background: var(--line-strong); cursor: pointer; transition: background var(--duration-fast) var(--easing-standard); flex: 0 0 auto; }
@@ -101,7 +101,7 @@
 .fp-switch:checked { background: var(--accent); }
 .fp-switch:checked::before { transform: translateX(14px); background: var(--on-accent); }
 
-/* ---------- chips de tag ---------- */
+/* ---------- tag chips ---------- */
 .fp-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 24px; padding: 0 10px 0 8px; border: 0; border-radius: var(--radius-pill); background: var(--surface-sunken); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .fp-chip > span { overflow: hidden; text-overflow: ellipsis; }
 .fp-chip::before { content: ""; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--chip-dot, currentColor); }
@@ -124,7 +124,7 @@
 .fp-chip-x { display: inline-flex; margin-right: -4px; padding: 2px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .fp-chip--lg { height: 28px; font-size: 12.5px; padding: 0 12px 0 10px; }
 
-/* ---------- selos de status ---------- */
+/* ---------- status badges ---------- */
 .fp-badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 7px; border-radius: var(--radius-pill); font-size: 11.5px; font-weight: 700; white-space: nowrap; background: var(--surface-sunken); color: var(--ink-muted); }
 .fp-badge .fp-ico { width: 12px; height: 12px; stroke-width: 2.2; }
 .fp-badge--positive { background: var(--positive-soft); color: var(--positive); }
@@ -138,7 +138,7 @@
 .fp-badge strong { font-weight: 800; }
 .fp-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; }
 
-/* ---------- valores ---------- */
+/* ---------- amounts ---------- */
 .fp-amount { font-variant-numeric: tabular-nums; font-weight: 800; white-space: nowrap; color: var(--ink); }
 .fp-amount--income { color: var(--positive); }
 .fp-amount--transfer { color: var(--ink-muted); }
@@ -151,7 +151,7 @@
 .fp-delta--up-good { background: var(--positive-soft); color: var(--positive); }
 .fp-delta--bad { background: var(--negative-soft); color: var(--negative); }
 
-/* ---------- barra de orçamento ---------- */
+/* ---------- budget bar ---------- */
 .fp-budget { display: flex; flex-direction: column; gap: 6px; }
 .fp-budget-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .fp-budget-status { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--ink-muted); }
@@ -163,12 +163,12 @@
 .fp-budget--near { --bar-color: var(--warning); }
 .fp-budget--over { --bar-color: var(--negative); }
 
-/* ---------- cartões ---------- */
+/* ---------- cards ---------- */
 .fp-card { background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); padding: 18px 20px; }
 .fp-card-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
 .fp-card-label { font-size: 13px; font-weight: 600; color: var(--ink-muted); }
-/* Grade de cartões: duas colunas quando cada uma tem 320px, senão uma. A linha tem a altura do conteúdo mais alto (até o teto, e o que passa
-   rola no corpo), os cartões dela se igualam e um último cartão sem par ocupa a linha inteira: nunca sobra uma coluna vazia. */
+/* Card grid: two columns when each has 320px, otherwise one. A line has the height of the tallest content (up to the cap, and what goes beyond
+   scrolls in the body), its cards match each other and a last card without a pair takes the whole line: there is never an empty column. */
 .fp-cardgrid-area { container-type: inline-size; min-width: 0; --cardgrid-max-height: 420px; }
 .fp-cardgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 @container (min-width: 656px) {
@@ -176,7 +176,7 @@
   .fp-cardgrid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 .fp-cardgrid > .fp-card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; max-height: var(--cardgrid-max-height); box-sizing: border-box; }
-/* Corpo e pé de um cartão: o pé (o link do cartão) fica embaixo; a folga de 2px deixa inteiros o anel de foco e a barra de rolagem. */
+/* Body and foot of a card: the foot (the card's link) stays at the bottom; the 2px slack keeps the focus ring and the scrollbar whole. */
 .fp-card-body { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; margin: -2px; padding: 2px; }
 .fp-cardgrid > .fp-card > .fp-card-body { flex: 1 1 auto; overflow-y: auto; }
 .fp-card-body > .fp-empty { align-self: center; margin-block: auto; }
@@ -193,7 +193,7 @@
 .fp-acc-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; font-weight: 600; }
 .fp-acc-name small { font-size: 11.5px; font-weight: 500; color: var(--ink-muted); }
 
-/* ---------- tabela ---------- */
+/* ---------- table ---------- */
 .fp-table { display: flex; flex-direction: column; gap: 1px; font-size: 13px; min-width: 0; }
 .fp-tr { display: grid; grid-template-columns: var(--cols); column-gap: 10px; align-items: center; height: var(--size-row); padding: 0 10px; border-radius: var(--radius-md); }
 .fp-tr > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -210,9 +210,9 @@
 .fp-num { text-align: right; font-variant-numeric: tabular-nums; }
 .fp-raw { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
 .fp-tr input[type="checkbox"] { margin: 0; accent-color: var(--accent); }
-/* tabela num cartão: a faixa do cabeçalho (em `line`, mais escura que o fundo da página) vai de ponta a ponta */
+/* table in a card: the header band (in `line`, darker than the page background) goes edge to edge */
 .fp-table-card { padding: 0; overflow: hidden; }
-/* tabela que rola dentro do cartão: o cabeçalho fica fora da rolagem (a faixa chega à borda) e reserva o mesmo espaço da barra, para as colunas alinharem; a barra é fina e recuada, longe dos cantos */
+/* table that scrolls inside the card: the header stays outside the scroll (the band reaches the edge) and reserves the same space as the scrollbar, so the columns line up; the scrollbar is thin and inset, away from the corners */
 .fp-table-head { overflow: hidden; scrollbar-gutter: stable; background: var(--line); }
 .fp-table-head .fp-tr--head { background: transparent; }
 .fp-table-scroll { position: relative; overflow: auto; scrollbar-gutter: stable; }
@@ -221,7 +221,7 @@
 .fp-table-scroll::-webkit-scrollbar-thumb { background: var(--line-strong); border: 4px solid transparent; border-radius: var(--radius-pill); background-clip: padding-box; }
 .fp-table-card .fp-table { gap: 0; }
 .fp-table-card .fp-tr, .fp-table-card .fp-group { padding: 0 var(--space-4); border-radius: 0; }
-/* tabela HTML (relatórios, parcelas): a mesma faixa no cabeçalho, de cantos arredondados */
+/* HTML table (reports, installments): the same header band, with rounded corners */
 .fp-htable { width: 100%; border-collapse: collapse; font-size: 13px; }
 .fp-htable thead th { height: var(--size-control); padding: 0 10px; background: var(--line); color: var(--ink-muted); font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; }
 .fp-htable thead th:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
@@ -230,14 +230,14 @@
 .fp-htable .fp-num { text-align: right; }
 .fp-htable td, .fp-htable tbody th { height: var(--size-row); padding: 0 10px; }
 
-/* barra de edição em lote */
+/* batch edit bar */
 .fp-batchbar { display: inline-flex; align-items: center; gap: 2px; padding: 6px 6px 6px 16px; border-radius: var(--radius-lg); background: var(--accent); color: var(--on-accent); font-size: 13px; white-space: nowrap; box-shadow: var(--shadow-float); }
 .fp-batchbar strong { font-weight: 800; }
 .fp-batchbar-total { font-weight: 800; margin: 0 12px 0 10px; padding: 1px 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, currentColor 18%, transparent); font-variant-numeric: tabular-nums; }
 .fp-batchbar button { display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .fp-batchbar button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 
-/* ---------- navegação ---------- */
+/* ---------- navigation ---------- */
 .fp-nav { display: flex; flex-direction: column; gap: 4px; width: var(--size-sidebar); padding: 14px; }
 .fp-navitem { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: var(--radius-md); color: var(--ink-muted); font-size: 14px; font-weight: 600; text-decoration: none; transition: background var(--duration-fast) var(--easing-standard); }
 .fp-navitem:hover { background: var(--surface-hover); color: var(--ink); }
@@ -248,7 +248,7 @@
 .fp-ledger { display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .fp-avatar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 15px; }
 
-/* abas */
+/* tabs */
 .fp-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .fp-tab { height: 34px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .fp-tab:hover { background: var(--surface-hover); color: var(--ink); }
@@ -261,7 +261,7 @@
 .fp-ftab--forecast { border-style: dashed; border-color: var(--forecast); }
 .fp-ftab--forecast .fp-ftab-n { background: var(--forecast-soft); color: var(--forecast); }
 
-/* sincronização */
+/* sync */
 .fp-sync { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); min-width: 208px; }
 .fp-sync-ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; background: var(--sync-soft); color: var(--sync-ink); }
 .fp-sync-text { display: flex; flex-direction: column; min-width: 0; }
@@ -274,16 +274,16 @@
 .fp-sync--locked { --sync-soft: var(--warning-soft); --sync-ink: var(--warning); }
 .fp-sync--off { --sync-soft: var(--surface-sunken); --sync-ink: var(--ink-muted); }
 
-/* ---------- sobreposições ---------- */
+/* ---------- overlays ---------- */
 .fp-scrim { background: var(--scrim); padding: 28px; display: flex; align-items: center; justify-content: center; }
 .fp-dialog { width: 100%; max-width: 440px; background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-pop); padding: 22px; display: flex; flex-direction: column; gap: 14px; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: break-word; }
 .fp-dialog--wide { max-width: 560px; }
 .fp-dialog-title { margin: 0; font-size: 19px; line-height: 26px; font-weight: 800; letter-spacing: -0.01em; }
 .fp-dialog-body { margin: 0; font-size: 14px; color: var(--ink-muted); }
-/* Só o corpo rola (dialogos.md): título e botões ficam no lugar e a barra de rolagem não passa pelos cantos arredondados. A folga de 4px em cima e embaixo deixa inteiro o anel de foco de quem encosta na borda. */
+/* Only the body scrolls (dialogs.md): title and buttons stay in place and the scrollbar does not run past the rounded corners. The 4px slack above and below keeps whole the focus ring of whatever touches the edge. */
 .fp-dialog:has(> .fp-dialog-scroll) { overflow: hidden; }
 .fp-dialog-scroll { display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; min-height: 0; overflow: auto; margin: -4px -22px; padding: 4px 22px; scrollbar-width: thin; }
-/* Botões que o próprio conteúdo desenha (lançamento rápido) ficam colados ao pé enquanto o corpo rola. */
+/* Buttons the content itself draws (quick entry) stick to the foot while the body scrolls. */
 .fp-dialog-scroll .fp-dialog-actions { position: sticky; bottom: 0; z-index: 2; margin-top: 0; padding-top: 10px; background: var(--surface); }
 .fp-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .fp-panel { width: var(--size-panel); background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); padding: 18px; display: flex; flex-direction: column; gap: 16px; }
@@ -313,38 +313,38 @@
 .fp-segment--sm { padding: 2px; gap: 2px; border-radius: var(--radius-md); }
 .fp-segment--sm button { min-height: 22px; padding: 2px 8px; font-size: 12px; border-radius: var(--radius-sm); }
 
-/* estado vazio */
+/* empty state */
 .fp-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 24px; text-align: center; max-width: 360px; }
 .fp-empty-ico { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
 .fp-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 800; }
 .fp-empty p { margin: 0; font-size: 13.5px; color: var(--ink-muted); }
 
-/* ---------- foco único dentro do campo ---------- */
-/* O anel é do .fp-control (:focus-within); o controle de dentro não soma o contorno genérico de ".fp :focus-visible". */
+/* ---------- single focus inside the field ---------- */
+/* The ring belongs to .fp-control (:focus-within); the control inside does not add the generic ".fp :focus-visible" outline. */
 .fp .fp-control input:focus-visible, .fp .fp-control select:focus-visible, .fp .fp-control textarea:focus-visible { outline: none; }
 
-/* ---------- listas nativas (select) e widgets no tema ativo ---------- */
+/* ---------- native lists (select) and widgets in the active theme ---------- */
 :root { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { color-scheme: dark; } }
 select option, select optgroup { background-color: var(--surface); color: var(--ink); }
 select option:disabled { color: var(--ink-muted); }
 
-/* ---------- página (Page) ---------- */
-/* A margem de space-8 em volta é da área que contém a página (o <main> do app). */
+/* ---------- page (Page) ---------- */
+/* The space-8 margin around it belongs to the area that holds the page (the app's <main>). */
 .fp-page { width: 100%; max-width: var(--size-content); margin-inline: auto; }
 .fp-page-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); }
-.fp-page-title { margin: 0; line-height: var(--size-control); } /* da altura de um controle, para alinhar com os botões ao lado */
+.fp-page-title { margin: 0; line-height: var(--size-control); } /* the height of a control, to line up with the buttons beside it */
 
-/* ---------- faixa de aviso da página (Strip) ---------- */
+/* ---------- page notice strip (Strip) ---------- */
 .fp-strip { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-lg); font-size: 12.5px; font-weight: 600; color: var(--ink); }
 .fp-strip--info { background: var(--info-soft); }
 .fp-strip--warning { background: var(--warning-soft); }
 .fp-strip--negative { background: var(--negative-soft); }
 .fp-strip--forecast { background: var(--forecast-soft); }
 
-/* ---------- menu "⋯" e ações da linha (Menu) ---------- */
-/* A lista é um .fp-popover (popover="manual", camada de cima) e cada item um .fp-option. */
+/* ---------- "⋯" menu and row actions (Menu) ---------- */
+/* The list is a .fp-popover (popover="manual", top layer) and each item a .fp-option. */
 .fp-row-actions { display: inline-flex; align-items: center; gap: var(--space-1); }
 .fp-menu { display: inline-flex; }
 .fp-menu-pop { position: fixed; inset: auto; margin: 0; border: 0; min-width: 200px; width: max-content; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 2px; overflow: visible; color: var(--ink); }
@@ -355,8 +355,8 @@ select option:disabled { color: var(--ink-muted); }
 .fp-menu-pop .fp-option--negative:hover, .fp-menu-pop .fp-option--negative:focus-visible { background: var(--negative-soft); }
 .fp-menu-sep { height: 1px; margin: 4px 2px; border: 0; background: var(--line); }
 
-/* ---------- dica do gráfico (LayerChart) ---------- */
-/* O contêiner padrão da dica pinta uma caixa escura em volta do cartão: a única superfície é o cartão. */
+/* ---------- chart tooltip (LayerChart) ---------- */
+/* The tooltip's default container paints a dark box around the card: the only surface is the card. */
 .fp-chart .lc-tooltip-container, .lc-tooltip-container[data-variant] { background: transparent !important; box-shadow: none !important; padding: 0 !important; backdrop-filter: none !important; }
 /* Page layout: a screen is a column of blocks; a card has one of two paddings; a section is a titled block. */
 .fp-screen { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
@@ -373,8 +373,8 @@ select option:disabled { color: var(--ink-muted); }
 .fp-empty--compact .fp-empty-ico { width: 32px; height: 32px; }
 .fp-empty--compact p { font-size: 13px; }
 
-/* ---------- barra de título (TitleBar) ---------- */
-/* Desenhada pelo app no lugar da moldura do sistema. Três colunas: marca, comando centralizado na janela (como o Command Center do VS Code) e botões. `--wails-non-client-region` diz ao Windows onde arrastar e onde estão os botões (Snap Layouts no maximizar); no Linux quem arrasta é o runtime, por `--wails-draggable`. Fora do app são só propriedades sem efeito. As regiões são retângulos, então o arrasto fica nas colunas laterais e nunca cobre o comando. */
+/* ---------- title bar (TitleBar) ---------- */
+/* Drawn by the app in place of the system frame. Three columns: brand, command centered in the window (like VS Code's Command Center) and buttons. `--wails-non-client-region` tells Windows where to drag and where the buttons are (Snap Layouts on maximize); on Linux the runtime does the dragging, through `--wails-draggable`. Outside the app they are just properties with no effect. The regions are rectangles, so the drag area stays in the side columns and never covers the command. */
 .fp-titlebar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; height: var(--size-control); flex: none; background: var(--bg); color: var(--ink-muted); user-select: none; }
 .fp-titlebar-brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding-left: var(--space-4); font-size: 12px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; --wails-non-client-region: caption; --wails-draggable: drag; app-region: drag; }
 .fp-titlebar-name b { font-weight: inherit; color: var(--accent-ink); }

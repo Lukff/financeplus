@@ -1,11 +1,11 @@
 # EmptyState
 
-Estado vazio com ícone num círculo suave, um título curto, uma frase e a próxima ação; sem ilustração.
+Empty state with an icon in a soft circle, a short title, one sentence and the next action; no illustration.
 
-**Marcação:** `.fp-empty` > `.fp-empty-ico` (ícone Lucide 18px) + `h3` + `p` + ações. Para "nada encontrado", o círculo fica neutro (`surface-sunken` e `ink-muted`). Svelte: props `icon`, `title`, `text`, `actions` (`{label, variant, onClick, shortcut?}`), `tone` (`invite` | `neutral`).
+**Markup:** `.fp-empty` > `.fp-empty-ico` (18px Lucide icon) + `h3` + `p` + actions. For "nothing found", the circle is neutral (`surface-sunken` and `ink-muted`). Svelte: props `icon`, `title`, `text`, `actions` (`{label, variant, onClick, shortcut?}`), `tone` (`invite` | `neutral`).
 
-- Título diz o que está vazio no vocabulário do usuário ("Nada em novembro ainda"), não "Sem dados".
-- A frase diz o que fazer ou por que está vazio (um filtro ligado).
-- Primeira vez de um livro novo: convite para criar a primeira conta, com o mesmo componente.
-- No máximo duas ações; a principal é Button `primary`.
-- Compacto (`fp-empty--compact`, Svelte `compact`): uma linha com o ícone pequeno à esquerda, para "nada aqui" dentro de uma seção ou de um cartão que tem mais coisas ("Nada previsto para os próximos 30 dias"). Sem ações.
+- The title says what is empty in the user's vocabulary ("Nada em novembro ainda"), not "Sem dados".
+- The sentence says what to do or why it is empty (a filter that is on).
+- First time in a new ledger: an invitation to create the first account, with the same component.
+- At most two actions; the main one is a `primary` Button.
+- Compact (`fp-empty--compact`, Svelte `compact`): one line with the small icon on the left, for "nothing here" inside a section or a card that has other things ("Nada previsto para os próximos 30 dias"). No actions.

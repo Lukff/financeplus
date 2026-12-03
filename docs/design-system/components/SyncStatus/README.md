@@ -1,17 +1,17 @@
 # SyncStatus
 
-Indicador do estado de sincronização do livro aberto, no rodapé da barra lateral; é um botão que abre os detalhes e a ação certa para o estado.
+Indicator of the sync state of the open ledger, at the foot of the sidebar; it is a button that opens the details and the right action for the state.
 
-**Marcação:** `button.fp-sync.fp-sync--<estado>` > `.fp-sync-ico` (ícone Lucide) + `.fp-sync-text` (`strong` e `span`). Na barra recolhida, só `.fp-sync-ico` dentro de um IconButton redondo com o texto no `aria-label`. Svelte: props `state` (`ok` | `local` | `newer` | `diverged` | `locked` | `off`), `detail`, `collapsed`; evento `click`.
+**Markup:** `button.fp-sync.fp-sync--<state>` > `.fp-sync-ico` (Lucide icon) + `.fp-sync-text` (`strong` and `span`). In the collapsed bar, only `.fp-sync-ico` inside a round IconButton with the text in `aria-label`. Svelte: props `state` (`ok` | `local` | `newer` | `diverged` | `locked` | `off`), `detail`, `collapsed`; event `click`.
 
-| Estado | Tom | Texto | Ao clicar |
+| State | Tone | Text | On click |
 |---|---|---|---|
-| `ok` | positive | Sincronizado · pasta e hora | Mostra a última sincronização |
-| `local` | warning | Alterações locais · N mudanças | Enviar agora |
-| `newer` | forecast | Versão mais nova na nuvem | Baixar agora (faz backup antes) |
-| `diverged` | negative, contorno | Versões divergentes | Abre a escolha lado a lado (bloqueia edição) |
-| `locked` | warning | Em uso em outro computador · nome e hora | Explica e oferece assumir com confirmação |
-| `off` | neutro | Só neste computador | Configurar sincronização |
+| `ok` | positive | "Sincronizado" · folder and time | Shows the last sync |
+| `local` | warning | "Alterações locais" · "N mudanças" | Sends now |
+| `newer` | forecast | "Versão mais nova na nuvem" | Downloads now (backs up first) |
+| `diverged` | negative, outline | "Versões divergentes" | Opens the side-by-side choice (blocks editing) |
+| `locked` | warning | "Em uso em outro computador" · name and time | Explains and offers to take over with confirmation |
+| `off` | neutral | "Só neste computador" | Sets up sync |
 
-- Ícone e texto sempre juntos; a cor nunca é a única pista.
-- Divergência é o único estado que interrompe: além do indicador, abre um Dialog.
+- Icon and text always together; color is never the only clue.
+- Divergence is the only state that interrupts: besides the indicator, it opens a Dialog.

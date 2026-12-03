@@ -185,7 +185,7 @@ for (const theme of ["light", "dark"]) {
       check(d >= MIN_DELTA, `tag-${i + 1}/tag-${j + 1} ${theme} distance ${d.toFixed(1)}`);
     }
 }
-// Pomar ("Visualização de dados"): each pair of neighbouring slots passes ΔE ≥ 19 in normal vision
+// Pomar ("Data visualization"): each pair of neighbouring slots passes ΔE ≥ 19 in normal vision
 // and ΔE ≥ 8.4 under colour-vision deficiency. Machado et al. (2009) full-severity matrices, in
 // linear RGB.
 const CVD = {

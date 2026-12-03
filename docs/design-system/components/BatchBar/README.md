@@ -1,12 +1,12 @@
 # BatchBar
 
-Barra flutuante que aparece com duas ou mais linhas selecionadas, mostra a contagem e o total da seleção e oferece a edição em lote.
+Floating bar that appears with two or more rows selected, shows the count and the total of the selection and offers batch editing.
 
-**Marcação:** `<div role="toolbar" aria-label="Edição em lote" class="fp-batchbar">`, centralizada na base do cartão da tabela (`position: absolute; bottom: 16px`, `z-batchbar`). Svelte: props `count`, `total` (número; formatado como valor com sinal), `actions` (lista de `{label, shortcut?, onClick}`) e evento `clear`.
+**Markup:** `<div role="toolbar" aria-label="Edição em lote" class="fp-batchbar">`, centered at the bottom of the table card (`position: absolute; bottom: 16px`, `z-batchbar`). Svelte: props `count`, `total` (number; formatted as a signed amount), `actions` (list of `{label, shortcut?, onClick}`) and event `clear`.
 
-- No registro: Categoria, Tags, Data, Favorecido, Conta.
-- Na importação: Definir categoria, Adicionar tag, Favorecido, Não importar.
-- O total segue as regras de valores (sinal e algarismos tabulares) e atualiza a cada seleção.
-- Esc limpa a seleção; a barra some com `duration-base`.
+- In the register: "Categoria", "Tags", "Data", "Favorecido", "Conta".
+- In the import: "Definir categoria", "Adicionar tag", "Favorecido", "Não importar".
+- The total follows the amount rules (sign and tabular figures) and updates with each selection.
+- Esc clears the selection; the bar goes away with `duration-base`.
 
-Não esconda ações destrutivas aqui sem confirmação. Com uma linha selecionada, mostre o painel de detalhes no lugar da barra.
+Do not hide destructive actions here without confirmation. With one row selected, show the details panel instead of the bar.

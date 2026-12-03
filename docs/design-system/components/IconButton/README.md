@@ -1,12 +1,12 @@
 # IconButton
 
-Botão só com ícone para ações repetidas e óbvias (fechar, mais opções, navegar mês); sempre com `aria-label` e `title`.
+Icon-only button for repeated and obvious actions (close, more options, navigate month); always with `aria-label` and `title`.
 
-**Marcação:** `<button class="fp-iconbtn" aria-label="Fechar painel" title="Fechar painel · Esc">` com um ícone Lucide de 16px. Svelte: props `icon`, `label` (obrigatória: vira `aria-label` e `title`, com o atalho no fim), `variant` (`default` | `filled` | `soft` | `accent`), `size` (`sm` | `md`).
+**Markup:** `<button class="fp-iconbtn" aria-label="Fechar painel" title="Fechar painel · Esc">` with a 16px Lucide icon. Svelte: props `icon`, `label` (required: becomes `aria-label` and `title`, with the shortcut at the end), `variant` (`default` | `filled` | `soft` | `accent`), `size` (`sm` | `md`).
 
-- `default`: fechar, voltar, paginação, ações de linha.
-- `filled`: menu de três pontos e ações sobre `surface` que precisam de alvo visível.
-- `soft`: a ação principal na barra lateral recolhida (Novo lançamento).
-- `accent`: o avatar do livro aberto na barra recolhida.
+- `default`: close, back, pagination, row actions.
+- `filled`: three-dot menu and actions on `surface` that need a visible target.
+- `soft`: the main action in the collapsed sidebar (new entry).
+- `accent`: the avatar of the open ledger in the collapsed bar.
 
-Alvo mínimo de 30px (`size-control-sm`). Se a ação não é universal, use Button com texto.
+Minimum target of 30px (`size-control-sm`). If the action is not universal, use a Button with text.

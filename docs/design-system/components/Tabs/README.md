@@ -1,11 +1,11 @@
 # Tabs
 
-Abas para trocar de vista dentro de uma tela: em pílula para vistas diferentes, e abas de filtro com contagem para recortes de uma mesma lista.
+Tabs to switch view within a screen: pill tabs for different views, and filter tabs with a count for slices of the same list.
 
-**Marcação:** `div.fp-tabs[role=tablist]` com `button.fp-tab[role=tab]` e `aria-selected`; filtros com `button.fp-ftab` + `.fp-ftab-n` (contagem), tons `--warning` e `--forecast`. Svelte: props `tabs` (`{id, label, count?, tone?}`), `value` (bind), `variant` (`pill` | `filter`).
+**Markup:** `div.fp-tabs[role=tablist]` with `button.fp-tab[role=tab]` and `aria-selected`; filters with `button.fp-ftab` + `.fp-ftab-n` (count), tones `--warning` and `--forecast`. Svelte: props `tabs` (`{id, label, count?, tone?}`), `value` (bind), `variant` (`pill` | `filter`).
 
-- Pílula (Relatórios): a ativa fica em `ink` com texto `bg`, forte de propósito, porque troca a tela inteira.
-- Filtro (Importação, Para revisar): a ativa em `accent-soft`; a contagem atualiza ao vivo e zero não esconde a aba.
-- ← e → movem entre abas, Home e End vão às pontas. A aba ativa recebe o foco ao entrar no grupo.
-- Até seis abas. Mais que isso vira Select.
-- Abas que trocam de página (Planejar: Contas fixas, Orçamento, Sugestões; Organizar: Tags, Favorecidos, Regras) são **navegações**: cada aba é um link com `?aba=`, a ativa leva `aria-current="page"` e o voltar do app funciona. É o mesmo visual de pílula.
+- Pill (reports): the active one is in `ink` with `bg` text, strong on purpose, because it swaps the whole screen.
+- Filter (import, review list): the active one in `accent-soft`; the count updates live and zero does not hide the tab.
+- ← and → move between tabs, Home and End go to the ends. The active tab receives focus when entering the group.
+- Up to six tabs. More than that becomes a Select.
+- Tabs that change page ("Planejar": "Contas fixas", "Orçamento", "Sugestões"; "Organizar": "Tags", "Favorecidos", "Regras") are **navigations**: each tab is a link with `?aba=`, the active one carries `aria-current="page"` and the app's back works. It is the same pill look.
