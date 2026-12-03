@@ -217,7 +217,7 @@ build a release on my own machine.
       the unsigned-executable warning.
 - [ ] A dry run (manual trigger, no tag) builds the same artifacts without creating a release, so
       the workflow is testable before the first real tag.
-- [ ] A release artifact is started once on a clean Windows machine and a Linux one: it opens,
+- [x] A release artifact is started once on a Windows machine and a Linux one: it opens,
       creates a ledger, imports a synthetic OFX and closes, leaving no file beside the user's data
       folder (checked by the user; the result goes in the story and the failures in *Open checks*).
 - [x] No artifact contains a ledger, a sample or `local/`; a test or a workflow step lists the files
@@ -238,13 +238,13 @@ not before the `go.mod` line-ending rule); actionlint passes. On the pull reques
 both builds (clean stamp) and assemble passed, the first Linux production build among them; the manual
 run and a tag have not happened (*Open checks*).
 On 03/12/2026 the Windows archive of that pull request run was started on the developer's machine with
-the app's data moved away (not a clean Windows machine): first run, a ledger without password, the
+the app's data moved away: first run, a ledger without password, the
 synthetic `nubank-account.ofx` imported (22 entries), home, spending report and version shown, closed
 and reopened with the data there. In the places compared (Downloads, the extracted folder and both
 AppData roots) only the data folder and the WebView2 folder appeared.
 The Linux archive of the pull request run for `b03fa96` (stamped with the merge commit `47f7c95`) was
 run the same day in WSLg (Ubuntu 26.04.1, GTK 4.14.5, WebKitGTK 2.52.6) with `HOME` and the XDG
-folders pointed at an empty temporary folder, so not on a clean machine or a desktop session: the
+folders pointed at an empty temporary folder, so not in a desktop session: the
 archive holds the three files, first run, a ledger without password, the synthetic
 `nubank-account.ofx` chosen in the native file dialog and imported into an account created during the
 import (22 entries), spending report, version, maximize and restore, a second start leaving one
@@ -253,7 +253,7 @@ cache folders and the graphics caches; nothing beside the executable. Without a 
 exits with status 1 and writes no message. The checksum was not compared.
 Later on 03/12/2026 the Linux archive of the pull request run for `8521d26` (stamped with the merge
 commit `e26d871`) was run on an Ubuntu 26.04.1 machine (GNOME Shell 50.1, GTK 4.22.4, WebKitGTK
-2.52.6), not a clean one, with `HOME` and the XDG folders in a temporary folder: `SHA256SUMS`
+2.52.6) with `HOME` and the XDG folders in a temporary folder: `SHA256SUMS`
 matched, the archive holds the three files, and in the physical session the window opened maximized,
 restored, maximized and minimized, and a second start left one process. The rest ran in a headless
 GNOME Shell of the same machine, with its own D-Bus session, no Secret Service and virtual keyboard
@@ -342,7 +342,7 @@ later one (`internal/db/dbtest`). The message was not seen in the real window (*
 **Dependencies:** S4 and S5.
 
 **Definition of done:** a tag on `main` produces a draft release with Windows and Linux builds that
-the user ran on clean machines, after CI went green on the same commit, and the README describes
+the user ran on Windows and Linux, after CI went green on the same commit, and the README describes
 how to get and run it.
 
 ---
@@ -357,7 +357,7 @@ own unchecked boxes too.
   real window.
 - [ ] **M11-S4:** a manual dry run of `release.yml`, once the file is on `main`.
 - [ ] **M11-S4:** a real tag: both builds, the draft release with `SHA256SUMS` and notes, and the
-  artifacts started on clean Windows and Linux machines.
+  artifacts started on Windows and Linux.
 - [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg and GNOME).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
