@@ -19,7 +19,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 - [M3: Sync](backlog/M3-sync.md): stories M3-S1 to M3-S8. Checked by the user on Windows and Linux; the detailed vault checks and a half-synced file from a real cloud folder were dropped by the user on 14/11/2026.
 - [M4: Cards + recurrences](backlog/M4-cards-recurrences.md): stories M4-S1 to M4-S8. Built and walked through by the user on a test livro; validated by the user on 12/11/2026.
 - [M5: Budgets + dashboards](backlog/M5-budgets-dashboards.md): stories M5-S1 to M5-S10. Validated by the user on 12/11/2026.
-- [M6: One password per ledger](backlog/M6-one-password.md): stories M6-S1 to M6-S5. Approved by the user on 27/11/2026; the manual Linux check without a keyring is in *Open checks*.
+- [M6: One password per ledger](backlog/M6-one-password.md): stories M6-S1 to M6-S5. Approved by the user on 27/11/2026; the manual Linux check without a keyring was run on 03/12/2026.
 - [M7: One-off forecasts](backlog/M7-one-off-forecasts.md): stories M7-S1 to M7-S5. Approved by the user and checked in the real window on 27/11/2026.
 - [M8: The app's own title bar](backlog/M8-title-bar.md): stories M8-S1 to M8-S4. Built and checked on 27/11/2026 (Windows window, Linux in WSLg); three window checks in *Open checks*.
 - [M9: Other currencies (USD first)](backlog/M9-other-currencies.md): stories M9-S1 to M9-S7. Checked in the real window (Windows; Linux in WSLg) and approved by the user on 28/11/2026; the missing E2E coverage is in *Open checks*.
@@ -251,6 +251,15 @@ import (22 entries), spending report, version, maximize and restore, a second st
 process, close and reopen with the data there. The app wrote its data folder, its WebKit data and
 cache folders and the graphics caches; nothing beside the executable. Without a D-Bus session bus it
 exits with status 1 and writes no message. The checksum was not compared.
+Later on 03/12/2026 the Linux archive of the pull request run for `8521d26` (stamped with the merge
+commit `e26d871`) was run on an Ubuntu 26.04.1 machine (GNOME Shell 50.1, GTK 4.22.4, WebKitGTK
+2.52.6), not a clean one, with `HOME` and the XDG folders in a temporary folder: `SHA256SUMS`
+matched, the archive holds the three files, and in the physical session the window opened maximized,
+restored, maximized and minimized, and a second start left one process. The rest ran in a headless
+GNOME Shell of the same machine, with its own D-Bus session, no Secret Service and virtual keyboard
+and pointer: first run, a ledger without password, the synthetic `nubank-account.ofx` imported
+through the native dialog (22 entries), home, spending report, version, close, reopen, and nothing
+written beside the executable.
 
 **Out of scope:** an installer, signing, macOS, update checks, publishing the release (the user does
 it from the draft).
@@ -269,7 +278,7 @@ the release page and the repository front page say the same true thing.
       requirements.
 - [x] Every Windows command in it was run on the day; the commands added by M11
       (`task release:artifacts`, the version task) are included.
-- [ ] The Linux checksum command and packages are tried on Linux.
+- [x] The Linux checksum command and packages are tried on Linux.
 - [x] Decided 02/12/2026: two screenshots of the app in English with invented data
       (`docs/images/`), the supported languages stated, the MIT license (`LICENSE`) and the CI badge.
 
@@ -278,8 +287,13 @@ the release page and the repository front page say the same true thing.
 install, `task dev` (the app process started and the dev server answered), `task build`, `task
 verify` (lint, tests, coverage floor, audit, e2e), `task hooks`, `task design:tokens`, `task
 version:set`, `task release:artifacts` and the Windows checksum command. The Linux checksum command
-and packages were not run on Linux (*Open checks*). `task package` is left out: it makes the stock
+and packages were not run on Linux that day. `task package` is left out: it makes the stock
 installers, which M11 does not ship.
+On Linux (03/12/2026, Ubuntu 26.04.1): `sha256sum -c SHA256SUMS --ignore-missing` passed on the
+release files, `wails3 doctor` found nothing missing with the two development packages, and `task
+release:artifacts` (through `wails3 task`, from a fresh clone) built a clean-stamped archive with Go
+1.27.4. With Ubuntu's Go 1.26.8 package it failed (no license file in `GOROOT`) and the build
+rewrote the two committed icon files; the README says so. Ubuntu 24.04 and Debian 13 were not tried.
 
 **Out of scope:** a contribution guide; rewriting `docs/`.
 
@@ -310,6 +324,11 @@ Windows: the zip holds the three files, with 104 third-party components. On that
 AGPL or MPL code was linked into the app. The Linux archive was built on the pull request and passed
 the same three-file verification; its notices were not read.
 
+**Linux checks (03/12/2026):** single instance and M6-S5 were run (the password flows of M6-S5 on a
+local build of `8521d26`, the rest on the CI archive), and M8-S4 in a headless GNOME Shell; what is
+left of M8-S4 is in *Open checks*. The limits found are under *Linux findings*; the release notes do
+not state them yet.
+
 **As built (02/12/2026), migrations:** `internal/db/migrations/00100_baseline.sql` replaces the 27
 earlier files; its schema and seed rows were compared with those of a ledger built by them and
 match. A ledger, backup or folder file of a development build is refused with `pre_release_ledger`
@@ -336,17 +355,18 @@ own unchecked boxes too.
 - [ ] **M11-S3:** the manual run (`workflow_dispatch`) of `ci.yml`, possible once the file is on `main`.
 - [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
   real window.
-- [ ] **M11-S5:** the README's Linux requirements and checksum command, tried on a Linux machine.
 - [ ] **M11-S4:** a manual dry run of `release.yml`, once the file is on `main`.
 - [ ] **M11-S4:** a real tag: both builds, the draft release with `SHA256SUMS` and notes, and the
   artifacts started on clean Windows and Linux machines.
-- [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg).
+- [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg and GNOME).
 - [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
 - [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
 - [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
-- [ ] **M8-S1:** resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows).
-- [ ] **M8-S4:** on a real Linux desktop (GNOME or KDE), the window manager's snapping and window menu with the frameless window. Everything else was checked in WSLg on 27/11/2026.
-- [ ] **M6-S5:** a ledger with a password on Linux without a Secret Service: add from folder, send and receive ask for the password each time (that creating a ledger does not offer a password was seen in WSLg).
+- [ ] **M8-S1:** on Windows, resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows); both passed on Linux on 03/12/2026.
+- [ ] **M8-S4:** by hand in a physical Linux session (Ubuntu's tiling assistant included), snapping and
+  the window menu with the frameless window. On 03/12/2026 a headless GNOME Shell 50.1 passed:
+  Super+arrows and dragging to the side edges (2560 px wide screen), dragging to the top,
+  double-click, resize by every edge and corner down to 960 × 600, and the menu on Alt+Space.
 - [ ] **M9:** E2E for importing a statement in another currency (S7), forecasts in such an account and
   reports; the mock import and reports do not convert yet.
 - [ ] **Início card grid:** the new layout in the real window (checked in the mock build only).
@@ -367,6 +387,16 @@ own unchecked boxes too.
 ## Technical tasks (not tied to a milestone)
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
+
+- **Linux findings (03/12/2026,** from the checks on GNOME 50 / Wayland; none fixed yet):
+  - A second launch exits and leaves one process, but does not raise or unminimize the window: GNOME
+    only notifies that "financeplus" is ready, under the id `org.wails.financeplus`.
+  - Side snapping needs a screen at least 1920 logical pixels wide, since half of a narrower one is
+    below the 960 px minimum window.
+  - The window menu opens with Alt+Space, not with a right click on the app's bar.
+  - The native file and folder dialogs label the confirm button "Open" in English.
+  - Without a keyring, the first send of a ledger without password says the chosen password "becomes
+    the ledger password on this computer", but the ledger keeps opening without one there.
 
 - **T2: Code quality debt (reviews of 26/10 and 14/11/2026; consolidated 14/11/2026).** The hard
   rules of `AGENTS.md` hold: no Wails imports in the core, int64 money, no ledger mixing, runes

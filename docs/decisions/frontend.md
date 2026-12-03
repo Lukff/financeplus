@@ -262,6 +262,10 @@
   edges), and `appWindow` maximizes on a double-click there; Windows does both natively, so the
   double-click handler is not installed on Windows (it would toggle twice). Linux emits no maximise
   events, so `appWindow` also re-reads the maximized state on every `resize`.
+  On GNOME 50 / Wayland (03/12/2026): the window manager snaps the frameless window to a side only
+  when half the screen holds the 960 px minimum; its window menu opens with Alt+Space, not with a
+  right click on the bar; and a second launch does not raise or unminimize the window (Wayland keeps
+  focus where it is), GNOME only notifies.
 - **No composition hosting** *(Changed 28/11/2026)*: with `Windows.WebView2CompositionHosting` on, the
   window drew nothing at all on the laptop's own display (it had worked on an external monitor), so it is
   off and only `NonClientRegionSupport` stays. The drag areas also carry the standard `app-region: drag`,

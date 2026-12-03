@@ -57,7 +57,9 @@ version has been released yet; until then, build from source.
 
 You need:
 
-- [Go](https://go.dev/dl/) (the latest stable release; `go.mod` states the minimum);
+- [Go](https://go.dev/dl/) (the latest stable release; `go.mod` states the minimum). On Linux take
+  it from that page: with Ubuntu 26.04's own Go 1.26 package the build rewrites the committed icon
+  files and `task release:artifacts` fails;
 - [Node.js](https://nodejs.org) at the version in [`.node-version`](.node-version), and
   [pnpm](https://pnpm.io) at the version in `frontend/package.json`;
 - [Task](https://taskfile.dev);
