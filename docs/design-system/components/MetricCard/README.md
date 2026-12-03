@@ -1,11 +1,11 @@
 # MetricCard
 
-Cartão de resumo das telas amplas: um rótulo, um número grande e uma linha de contexto; também serve para pequenas listas de pendências.
+Summary card for wide screens: a label, a big number and a context line; it also serves for small lists of pending items.
 
-**Marcação:** `section.fp-card.fp-metric` com `aria-label` > `.fp-card-label` + `.fp-metric-value` + `.fp-metric-sub` (com `.fp-delta`). Svelte: props `label`, `value` (centavos ou texto), `delta` (`{value, tone: 'up-good' | 'bad' | 'neutral', caption}`), slot para conteúdo extra.
+**Markup:** `section.fp-card.fp-metric` with `aria-label` > `.fp-card-label` + `.fp-metric-value` + `.fp-metric-sub` (with `.fp-delta`). Svelte: props `label`, `value` (centavos or text), `delta` (`{value, tone: 'up-good' | 'bad' | 'neutral', caption}`), slot for extra content.
 
-- Um número por cartão. Se precisar de dois (Entrou e Saiu), use linhas com ícone de seta e valor alinhado à direita.
-- Delta diz a direção com seta e sinal e o período em texto ("desde 30/09"). Verde só quando a direção é boa para o usuário; gasto subindo é neutro ou `bad`.
-- O patrimônio líquido no Início usa `text-display`. Os números dos demais cartões são de **22px** (linha de 28px, 800, tracking -0.01em): três números do mesmo tamanho lado a lado em "Neste mês" (com seta em Sobrou e Faltou), que se empilham juntos quando o cartão fica estreito.
-- Cartões de pendências levam contadores com o tom do status e levam direto à lista filtrada.
-- Só em telas amplas (Início, relatórios). Telas de trabalho mostram números no cabeçalho, sem cartão.
+- One number per card. If you need two ("Entrou" and "Saiu"), use rows with an arrow icon and the amount right-aligned.
+- The delta says the direction with arrow and sign and the period in text ("desde 30/09"). Green only when the direction is good for the user; spending going up is neutral or `bad`.
+- Net worth on Home uses `text-display`. The numbers of the other cards are **22px** (28px line, 800, tracking -0.01em): three numbers of the same size side by side in "Neste mês" (with an arrow on "Sobrou" and "Faltou"), which stack together when the card gets narrow.
+- Pending-item cards carry counters with the status tone and lead straight to the filtered list.
+- Only on wide screens (Home, reports). Work screens show numbers in the header, without a card.

@@ -17,8 +17,11 @@
   import { tagColor } from "$lib/charts/chartColors";
   import type { ChartSeries } from "$lib/charts/chartData";
   import { columnsTable } from "$lib/charts/tables";
+  import Card from "$lib/components/Card.svelte";
   import CardHeader from "$lib/components/CardHeader.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import Popover from "$lib/components/Popover.svelte";
+  import Select from "$lib/components/Select.svelte";
   import Metric from "$lib/components/Metric.svelte";
   import {
     cardsNeedingPayer,
@@ -150,21 +153,23 @@
       {/each}
     </div>
     {#if result && result.accounts.length}
-      <details class="accounts" data-testid="cashflow-accounts">
-        <summary class="fp-input fp-control--sm summary" data-testid="cashflow-accounts-button">
+      <Popover
+        label={m.reports_cashflow_accounts_label()}
+        triggerClass="fp-control fp-control--sm fp-control--trigger"
+        testid="cashflow-accounts-button"
+      >
+        {#snippet trigger()}
           <span class="value">{m.reports_cashflow_accounts()}: {accountsSummary}</span>
           <ChevronDown class="fp-ico fp-ico--sm" aria-hidden="true" />
-        </summary>
-        <div class="fp-card list" role="group" aria-label={m.reports_cashflow_accounts_label()}>
-          {#each result.accounts as account (account.id)}
-            <label class="fp-check">
-              <input type="checkbox" checked={account.selected} onchange={() => toggle(account.id)} />
-              <span>{account.name}</span>
-              <span class="fp-muted">{formatBRL(account.balance)}</span>
-            </label>
-          {/each}
-        </div>
-      </details>
+        {/snippet}
+        {#each result.accounts as account (account.id)}
+          <label class="fp-check account">
+            <input type="checkbox" checked={account.selected} onchange={() => toggle(account.id)} />
+            <span>{account.name}</span>
+            <span class="fp-muted">{formatBRL(account.balance)}</span>
+          </label>
+        {/each}
+      </Popover>
     {/if}
   </div>
   <div class="fp-strip fp-strip--info" role="note" data-testid="cashflow-strip">
@@ -178,11 +183,13 @@
   {#if loadError}
     <p class="fp-hint fp-hint--error" role="alert">{m.reports_cashflow_load_failed()} {loadError}</p>
   {:else if result && result.accounts.length === 0 && !loading}
-    <EmptyState
-      icon={Banknote}
-      title={m.reports_cashflow_no_accounts_title()}
-      text={m.reports_cashflow_no_accounts_text()}
-    />
+    <Card center>
+      <EmptyState
+        icon={Banknote}
+        title={m.reports_cashflow_no_accounts_title()}
+        text={m.reports_cashflow_no_accounts_text()}
+      />
+    </Card>
   {:else}
     {#if result && !loading && result.firstNegativeDate}
       <div class="warning" role="alert" data-testid="cashflow-warning">
@@ -256,16 +263,17 @@
               <Badge tone="info">{m.reports_cashflow_pending_badge_question()}</Badge>
               <span class="what">{card.name}</span>
               <span class="fp-muted grow">{m.reports_cashflow_payer_text()}</span>
-              <select
-                class="fp-input fp-control--sm payer-select"
-                aria-label={m.reports_cashflow_payer_label({ card: card.name })}
-                onchange={(e) => choosePayer(card.accountId, Number(e.currentTarget.value))}
-              >
-                <option value="0">{m.reports_cashflow_payer_choose()}</option>
-                {#each result?.accounts ?? [] as account (account.id)}
-                  <option value={account.id}>{account.name}</option>
-                {/each}
-              </select>
+              <Select
+                label={m.reports_cashflow_payer_label({ card: card.name })}
+                hideLabel
+                size="sm"
+                class="payer-select"
+                options={[
+                  { value: 0, label: m.reports_cashflow_payer_choose() },
+                  ...(result?.accounts ?? []).map((a) => ({ value: a.id, label: a.name })),
+                ]}
+                bind:value={() => 0, (v) => choosePayer(card.accountId, Number(v))}
+              />
             </li>
           {/each}
         </ul>
@@ -367,42 +375,15 @@
     justify-content: space-between;
     gap: var(--space-3);
   }
-  .accounts {
-    position: relative;
-  }
-  .accounts summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    min-width: 220px;
-    cursor: pointer;
-    list-style: none;
-  }
-  .accounts summary::-webkit-details-marker {
-    display: none;
-  }
-  .accounts summary:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   .value {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .list {
-    position: absolute;
-    right: 0;
-    z-index: 5;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-width: 260px;
+  .account {
     white-space: nowrap;
-    margin-top: var(--space-1);
   }
-  .list label .fp-muted {
+  .account .fp-muted {
     margin-left: auto;
   }
   .warning {
@@ -432,7 +413,7 @@
   .grow {
     flex: 1 1 240px;
   }
-  .payer-select {
+  .pending :global(.payer-select) {
     min-width: 190px;
   }
   .pending a.fp-btn {

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -63,9 +64,23 @@ func findRoot() (string, error) {
 	}
 }
 
+// exists matches every name exactly, case included, so a path that only resolves on a
+// case-insensitive disk (Windows) fails here too and not first on Linux.
 func (r repo) exists(slash string) bool {
-	_, err := os.Stat(filepath.Join(r.root, filepath.FromSlash(slash)))
-	return err == nil
+	clean := path.Clean(slash)
+	if clean == "." || strings.HasPrefix(clean, "..") {
+		_, err := os.Stat(filepath.Join(r.root, filepath.FromSlash(clean)))
+		return err == nil
+	}
+	dir := r.root
+	for _, name := range strings.Split(clean, "/") {
+		entries, err := os.ReadDir(dir)
+		if err != nil || !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == name }) {
+			return false
+		}
+		dir = filepath.Join(dir, name)
+	}
+	return true
 }
 
 func (r repo) read(slash string) (string, error) {
@@ -243,7 +258,7 @@ func checkRepository(r repo) ([]Issue, error) {
 	}
 	issues = append(issues, checkNoLedgerMixing(code, migrations)...)
 
-	ptBR, err := r.read("frontend/messages/pt-br.json")
+	ptBR, err := r.read("frontend/messages/pt-BR.json")
 	if err != nil {
 		return nil, err
 	}
@@ -256,6 +271,8 @@ func checkRepository(r repo) ([]Issue, error) {
 		}
 	}
 	issues = append(issues, checkPlaywrightChannel(configs)...)
+	issues = append(issues, checkVersionFiles(r.read)...)
+	issues = append(issues, checkVCSStamp(r.read)...)
 
 	return applyAllowlist(issues, parseAllowlist(allowlistText)), nil
 }

@@ -5,9 +5,9 @@
 > move to `docs/decisions/frontend.md` and the Pomar as each wave lands, and this file keeps the plan.
 
 Many findings were already decided by the Pomar and the app had drifted from it: the back button and the
-actions sit on the title row (*Page*), filters are one row above the table (*Tabelas e densidade*), a row shows
-one visible action plus "⋯" (*Ações da linha*), tags in a row are one chip plus "+N" (*Table*), work screens use
-one card with the table (*Tabelas e densidade*). Those patterns are restated below; what was new was decided
+actions sit on the title row (*Page*), filters are one row above the table (*Tables and density*), a row shows
+one visible action plus "⋯" (*Row actions*), tags in a row are one chip plus "+N" (*Table*), work screens use
+one card with the table (*Tables and density*). Those patterns are restated below; what was new was decided
 with the user on 13/11/2026 (marked **decided**).
 
 ## Atomic map
@@ -100,7 +100,7 @@ Screens compose; components style (`docs/decisions/frontend.md`). **New** compon
 | PageHead, HelpTip, Field, DateInput, FilterBar, Switch, Table, Section, Card, TextLink, OptionGrid | **New** |
 
 **Pomar changes** (made and re-vendored in each wave): new cards for the new components; Page gets the
-action order, HelpTip and the empty-screen rule; Dialog gets the × rule; Button gets the size rule; densidade
+action order, HelpTip and the empty-screen rule; Dialog gets the × rule; Button gets the size rule; density
 gets Field heights, FilterBar and Switch vs checkbox.
 
 ## Waves (ranked by severity × screens; one story each)

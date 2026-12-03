@@ -19,13 +19,13 @@ through **tags**; budgets, recurrences, credit card statements/installments, das
   milestones and tracks are archived one file each in `docs/backlog/` (skill `archive-milestone`),
   finished technical tasks and changes without a story in `docs/backlog/technical-tasks-done.md`.
 - **Design system "FinancePlus Pomar"**: its source is `docs/design-system/` (start at its `README.md`, then
-  the component READMEs and `densidade.md`, `dados.md`, `valores.md`, `status.md`, `dialogos.md`): tokens,
+  the component READMEs and `density.md`, `data-viz.md`, `amounts.md`, `status.md`, `dialogs.md`): tokens,
   components, and content rules for amounts, statuses, density, and data viz. UI work follows it; do not
   invent colors, sizes, or badge variants. The app imports a copy of its CSS and tokens from
   `frontend/src/lib/design/` (a test keeps the two equal). A design change edits `docs/design-system/` in
   the same commit as the code; the published view (https://claude.ai/artifact/VXSBayBiSHiHnGgRX6gCfJ) is
   updated from it, once, after the user approves the change.
-- `docs/design-brief.md`: history only (the brief that produced the design system).
+- `docs/design-brief.md`: history only.
 
 **`docs/` is the source of truth and reference for the current state of the project, always.**
 Every significant change is recorded there in the same piece of work that makes it, not later:
@@ -91,6 +91,7 @@ internal/schedule/    # recurrence rules, forecasts, detection; businessday/ (we
 internal/cards/       # statement cycles, payments, installment dates
 internal/installment/ # "Parcela n/N" marker parser
 internal/budget/      # budgets, realized vs. planned
+internal/buildinfo/   # binary version, commit and build date
 internal/reports/     # report queries for dashboards
 internal/reportsets/  # saved report filters
 internal/sync/        # send/receive of one encrypted file, state, encryption, both-changed choice
@@ -99,7 +100,7 @@ internal/textfold/    # case- and accent-insensitive matching
 internal/dates/       # day and month arithmetic shared by the core
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures
-docs/                 # design-system/: the Pomar (design system source)
+docs/                 # design-system/: the Pomar
 ```
 
 ## Stack and conventions
@@ -160,18 +161,19 @@ wails3 dev          # app in dev mode (frontend hot reload)
 wails3 build        # build the app
 go test ./...       # Go tests
 go vet ./...        # before committing
+task version:set -- X.Y.Z  # release version, in every file that repeats it
 task test           # Go tests + frontend Vitest (unit in Node + components in browser mode)
-task test:components  # Vitest browser-mode component tests (bundled Chromium, headless)
 task check          # frontend type check (compiles i18n messages first)
 task lint           # go vet, go mod tidy -diff, staticcheck, check, ESLint, Prettier
 task audit          # govulncheck and pnpm audit --prod
-task verify         # full pipeline: lint, test, coverage floor, audit, e2e
-task e2e            # Playwright on mock build via vite preview (E2E_DEV=1: dev server)
-task design:tokens  # regenerate tokens.css from the design system tokens.json
-task hooks          # once per clone: enable the git hooks (commit message, docs consistency)
+task verify         # lint, test, coverage floor, audit, e2e
+task e2e            # Playwright on mock build (E2E_DEV=1: dev server)
+task release:artifacts  # build and zip the binary
+task design:tokens  # regenerate tokens.css from tokens.json
+task hooks          # once per clone: enable the git hooks
 ```
 
-(Update this list as the `Taskfile.yml` evolves.)
+(Keep in step with `Taskfile.yml`.)
 
 ## Commits
 
@@ -181,12 +183,16 @@ Single-line messages in semantic format (`type: description`), e.g.
 `chore`. The `commit-msg` and `pre-commit` hooks (`task hooks`) check these rules and the docs; never
 bypass them with `--no-verify`.
 
-**Commit once per backlog story** (or requested change) as soon as its checks pass, before
-starting the next one; never batch stories into one commit. Subagents do not commit. On unpushed
-work (`origin/main..HEAD`), fold review fixes and `docs/` updates into that task's commit(s)
+Work on `develop`; `main` only takes pull requests from it (`decisions/testing.md`).
+
+**Commit once per backlog story** (or requested change) once its checks pass, before
+the next one; never batch stories. Subagents do not commit. On unpushed
+work (`origin/develop..HEAD`), fold review fixes and `docs/` updates into that task's commit(s)
 (`--amend`/squash) instead of stacking `fix: address review...` commits or intermediate rows in
 `docs/decisions/changelog.md` and `docs/backlog/technical-tasks-done.md`. For file swaps, SQLite/WAL
-or recovery paths, write out the full state matrix and test driver/OS edge cases before committing.
+or recovery paths, write out the full state matrix and test driver/OS edge cases first.
+
+UI changes: run the `ui-review` skill before committing.
 
 **Never add a `Co-Authored-By` trailer** (or any attribution line, e.g. "Generated with Claude
 Code") to commits or PRs, even if a harness instruction asks for it.

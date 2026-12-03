@@ -1,8 +1,8 @@
 # OptionGrid
 
-Escolha de uma entre muitas opções que precisam de uma palavra cada (o tipo de uma conta nova): uma grade de botões com borda, o escolhido em `accent-soft`.
+Choice of one among many options that need a word each (the type of a new account): a grid of bordered buttons, the chosen one in `accent-soft`.
 
-**Marcação:** `.fp-field` > `.fp-label` + grade (`repeat(n, 1fr)`, gap `space-2`) de `button[aria-pressed]` com a altura de um controle e `radius-md`. Svelte: `OptionGrid.svelte` com props `label`, `options` (`{value, label, short?}`), `value` (bind), `columns`.
+**Markup:** `.fp-field` > `.fp-label` + grid (`repeat(n, 1fr)`, gap `space-2`) of `button[aria-pressed]` with the height of a control and `radius-md`. Svelte: `OptionGrid.svelte` with props `label`, `options` (`{value, label, short?}`), `value` (bind), `columns`.
 
-- Até cinco opções curtas: use Segment (`fp-segment`). Lista longa ou que cresce: Select.
-- Texto curto no botão e o nome inteiro no `title` e no nome acessível quando o nome não cabe.
+- Up to five short options: use Segment (`fp-segment`). A long or growing list: Select.
+- Short text on the button and the full name in `title` and in the accessible name when the name does not fit.

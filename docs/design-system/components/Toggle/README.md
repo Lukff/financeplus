@@ -1,10 +1,10 @@
 # Toggle
 
-Chave liga e desliga para preferências que valem na hora, sem botão de salvar.
+On and off switch for preferences that take effect immediately, with no save button.
 
-**Marcação:** `<label class="fp-check"><input type="checkbox" role="switch" class="fp-switch">Texto</label>`. Svelte: props `checked` (bind), `label`, `description` (texto abaixo, opcional), `disabled`.
+**Markup:** `<label class="fp-check"><input type="checkbox" role="switch" class="fp-switch">Texto</label>`. Svelte: props `checked` (bind), `label`, `description` (text below, optional), `disabled`.
 
-- O rótulo descreve o estado ligado ("Mostrar previstos"), nunca uma pergunta.
-- Use para filtros persistentes (previstos no registro) e configurações (sincronizar ao fechar, senha do livro).
-- Se a mudança tem consequência que o usuário precisa entender, ponha a explicação logo abaixo. Exemplo: ao ligar a senha do livro, diga que ela só bloqueia a abertura pelo app e não criptografa o arquivo.
-- Em formulários com Salvar, use Checkbox.
+- The label describes the on state ("Mostrar previstos"), never a question.
+- Use it for persistent filters (forecasts in the register) and settings (sync on close, ledger password).
+- If the change has a consequence the user needs to understand, put the explanation right below. Example: when turning on the ledger password, say that it only blocks opening through the app and does not encrypt the file.
+- In forms with "Salvar", use Checkbox.

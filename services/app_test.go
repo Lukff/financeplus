@@ -1,19 +1,25 @@
 package services
 
-import "testing"
+import (
+	"testing"
+
+	"financeplus/internal/buildinfo"
+)
 
 func TestAppServiceQuitCallsTheShell(t *testing.T) {
 	quit := 0
-	s := NewAppService("1", func() { quit++ })
+	s := NewAppService(buildinfo.Info{}, func() { quit++ })
 	s.Quit()
-	NewAppService("1", nil).Quit()
+	NewAppService(buildinfo.Info{}, nil).Quit()
 	if quit != 1 {
 		t.Errorf("quit called %d times", quit)
 	}
 }
 
-func TestAppServiceVersion(t *testing.T) {
-	if got := NewAppService("1.2.3", nil).Version(); got != "1.2.3" {
-		t.Errorf("Version() = %q, want 1.2.3", got)
+func TestAppServiceBuild(t *testing.T) {
+	in := buildinfo.Info{Version: "1.2.3", Commit: "abc1234", Date: "2026-12-02T15:04:05Z", Modified: true}
+	want := BuildInfo{Version: "1.2.3", Date: "2026-12-02T15:04:05Z"}
+	if got := NewAppService(in, nil).Build(); got != want {
+		t.Errorf("Build() = %+v, want %+v", got, want)
 	}
 }

@@ -1,12 +1,12 @@
 # Amount
 
-Exibição de valor em reais com sinal, cor e estilo que dizem o tipo do movimento; as regras completas estão na seção Valores e números.
+Display of an amount in reais with sign, color and style that say the type of movement; the full rules are in the section Amounts and numbers.
 
-**Marcação:** `<span class="fp-amount">−287,43</span>` com o modificador do tipo (`--income`, `--transfer`, `--forecast`, `--void`) e do tamanho (`--display`, `--lg`, `--md`). Em colunas, junte `fp-num`. Svelte: `Amount.svelte` com props `value` (centavos, com sinal do ponto de vista da conta), `kind` (`expense` | `income` | `transfer` | `forecast`), `estimated`, `void`, `currency` (mostrar "R$", padrão só fora de tabelas), `size`. Formate sempre com `Intl.NumberFormat('pt-BR')`.
+**Markup:** `<span class="fp-amount">−287,43</span>` with the type modifier (`--income`, `--transfer`, `--forecast`, `--void`) and size modifier (`--display`, `--lg`, `--md`). In columns, add `fp-num`. Svelte: `Amount.svelte` with props `value` (centavos, signed from the account's point of view), `kind` (`expense` | `income` | `transfer` | `forecast`), `estimated`, `void`, `currency` (show "R$", default only outside tables), `size`. Always format with `Intl.NumberFormat('pt-BR')`.
 
-- Sinal sempre visível em registros: `−` (U+2212, nunca hífen) e `+`. Saldos e totais de contas não levam sinal quando positivos.
-- Só receita tem cor (`positive`). Despesa fica em `ink`: a lista de gastos não vira um mar vermelho.
-- Transferência em `ink-muted` e com o chip de setas na linha.
-- Previsto em `forecast`; estimado ganha "≈ " antes do sinal; sem valor ainda, mostre "valor a definir".
-- Duplicada ou ignorada: riscada e esmaecida.
-- Algarismos tabulares sempre (`fp-tnum` já está em `.fp-amount`).
+- Sign always visible in registers: `−` (U+2212, never a hyphen) and `+`. Account balances and totals carry no sign when positive.
+- Only income has color (`positive`). Expense stays in `ink`: the list of expenses does not become a red sea.
+- Transfer in `ink-muted` and with the arrow chip on the row.
+- Forecast in `forecast`; estimated gets "≈ " before the sign; with no amount yet, show "valor a definir".
+- Duplicate or ignored: struck through and faded.
+- Tabular figures always (`fp-tnum` is already in `.fp-amount`).

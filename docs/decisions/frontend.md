@@ -61,7 +61,8 @@
   Claude Code. The artifact is a published view: it is updated from that folder (each file published at
   `project/<path>`) once a change is approved, never edited on its own. `frontend/src/lib/design/` keeps the
   copy the app imports; `src/lib/pomar-copy.test.ts` fails if its `bundle.css` or `tokens.json` differs
-  from `docs/design-system/`.
+  from `docs/design-system/`. It is written in English, like the rest of the repository; interface wording,
+  screen names and example labels are quoted in PT-BR as the app shows them.
 - **Frontend tooling** *(Decided, M1-S1)*: Vite with a hash router (a desktop webview has no
   server to resolve paths); shared state in rune-based classes in `*.svelte.ts` modules;
   **Vitest** for pure-TS unit tests (formatters, key matching), with its own
@@ -81,14 +82,18 @@
   layout names (`.screen`, `.list`, `.center`, `.head`, `.actions`, `.form`) and the declarations of color,
   background, font size and weight, radius, gap, padding and margin that are not a token, 0 or a keyword may
   only go down from `design-guard.baseline.json` (a new file gets 30 style lines and none of the others;
-  typography comes from the `text-*` classes); and every component is shown in `DevComponents`
+  typography comes from the `text-*` classes); every `fp-*` class in markup is defined in a stylesheet
+  *(03/12/2026)*; and every component is shown in `DevComponents`
   (`#/dev/componentes`), except a short list that only shrinks. The baseline is rewritten with
   `GUARD_WRITE=1` only after lowering it on purpose.
 - **Fields, dates, switches and filters** *(Decided 13/11/2026, UX4-S4)*: a field is label, one control and a
   hint or error (`Field`), every control one `size-control` high with `radius-md`. Dates use `DateInput`
   (dd/mm/aaaa, short forms, arrow keys, calendar), never the browser's date input; a typed date is not clamped
   to `min`/`max`, so a screen can report a reversed range. An option that applies at once is a `Switch`; a
-  checkbox selects items or sits in a form with Salvar. Filters above a list use `FilterBar`: the frequent ones
+  checkbox selects items or sits in a form with Salvar. Only `Select` writes a `<select>` *(03/12/2026)*: closed,
+  it takes the app's look and a chevron on every system, and the open list stays the system's (the Pomar's
+  searchable combobox is not built); a hand-built `<details>` panel is a `Popover` (both held by the design
+  guard). Filters above a list use `FilterBar`: the frequent ones
   in the row, the rest in a "Filtros" panel whose active filters show as pills with ×, and "Limpar filtros".
   A few short options are a `Segment` as wide as its buttons; many options that each need a word, an
   `OptionGrid`.
@@ -118,7 +123,8 @@
   (`wide` 20 px, `work` 12 px) or none (a table card), never its own; a titled block is a `Section`. A screen
   is an `fp-screen` column with one gap; stacks, action rows and plain lists use `fp-stack`, `fp-actions` and
   `fp-plain` from the Pomar bundle instead of local CSS. "Nothing here" inside a section is a compact
-  EmptyState.
+  EmptyState. The block EmptyState centers itself horizontally in whatever holds it, so no screen wraps it or
+  adds CSS for that; a card holding only one uses `Card center` *(03/12/2026)*.
 - **Card grid** *(Decided 28/11/2026; replaces the one fixed 420 px height of the Início cards)*: cards laid
   side by side go in `CardGrid` (`.fp-cardgrid` in the Pomar bundle), which owns their width and height; a card
   sets neither. Two columns from 656 px of room, else one; an unpaired last card takes the whole row. A row is
@@ -196,15 +202,12 @@
   Svelte snippets lives in `src/test/*.svelte` as a harness. `pnpm test` / `task test` run both.
 - **Go data layer** *(Decided, M1-S2)*: `pressly/goose/v3` and `modernc.org/sqlite`. Migrations
   go forward only (`Down` is a no-op: a ledger holds real data). `db.Open` refuses a file
-  whose schema is newer than the app (`schema_too_new`) before touching it; `db.Create` makes
+  whose schema is newer than the app (`schema_too_new`) or from a development build
+  (`pre_release_ledger`) before touching it; `db.Create` makes
   a new file with a UUID `ledger_id` and name; `db.Inspect` reads identity read-only.
   `bookkeeping.PostTransaction` is the single write path for transactions;
-  `bookkeeping.CheckIntegrity` returns the issues found. Schema v1 additions to the sketch:
-  `tag_groups.kind` (`category` | `custom`, the seeded group is found by kind, so renaming it
-  is safe), `tags` carry `UNIQUE (id, group_id)` plus a composite foreign key so a child tag
-  is in its parent's group *(both removed by migration `00010`, M2-S11: there are no groups)*,
-  and the `Assets`, `Liabilities` and `Equity` roots are placeholders. Tables for later milestones (import, schedules, cards, budgets, rules) and
-  their `transactions` columns arrive in their own migrations.
+  `bookkeeping.CheckIntegrity` returns the issues found. The schema is described in
+  [`technical-decisions.md`](../technical-decisions.md) (core data model).
 - **Mock bindings for browser runs** *(M1-S3)*: the frontend imports the Wails services through the
   `$bindings` alias. `VITE_MOCK_BINDINGS=1` points it at `frontend/src/mocks/services.ts`
   (in-memory, same `{code, params}` errors), so the UI runs in a plain browser. M1-S5 builds the
@@ -259,6 +262,10 @@
   edges), and `appWindow` maximizes on a double-click there; Windows does both natively, so the
   double-click handler is not installed on Windows (it would toggle twice). Linux emits no maximise
   events, so `appWindow` also re-reads the maximized state on every `resize`.
+  On GNOME 50 / Wayland (03/12/2026): the window manager snaps the frameless window to a side only
+  when half the screen holds the 960 px minimum; its window menu opens with Alt+Space, not with a
+  right click on the bar; and a second launch does not raise or unminimize the window (Wayland keeps
+  focus where it is), GNOME only notifies.
 - **No composition hosting** *(Changed 28/11/2026)*: with `Windows.WebView2CompositionHosting` on, the
   window drew nothing at all on the laptop's own display (it had worked on an external monitor), so it is
   off and only `NonClientRegionSupport` stays. The drag areas also carry the standard `app-region: drag`,

@@ -52,7 +52,7 @@ badges, chips, the empty state component, dialog shell and title, tag colors.
 
 | Id | Screens | What differs | Rule | Sev | Screens |
 |---|---|---|---|---|---|
-| B1 | All | Card padding and gap have 8 combinations; the drop zone, the ledger picker and the review table each have their own. | Pomar density (`densidade.md`) | M | 12 |
+| B1 | All | Card padding and gap have 8 combinations; the drop zone, the ledger picker and the review table each have their own. | Pomar density (`density.md`) | M | 12 |
 | B2 | Contas, Tags vs Faturas, Configurações | A list is one card with rows (Contas, Tags) or one card per item (Faturas, Configurações). | Q | M | 4 |
 | B3 | Faturas | The open statement is the only card in the app with an accent border. | Q | L | 1 |
 

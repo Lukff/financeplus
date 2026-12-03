@@ -1,11 +1,11 @@
 # Toast
 
-Aviso curto e passageiro no canto inferior direito, que confirma uma ação ou relata um erro e oferece no máximo uma ação.
+Short, passing notice in the bottom right corner, which confirms an action or reports an error and offers at most one action.
 
-**Marcação:** `.fp-toast` (`--success` ou `--error`) com `role="status"` (ou `role="alert"` para erro) > `.fp-toast-ico` + `.fp-toast-text` (linha principal e `small`) + um `button`. Fundo invertido (`ink` com texto `bg`) nos dois temas. Svelte: um `toasts` store com `push({title, detail?, tone?, action?, timeout?})`; `ToastHost.svelte` empilha até três, `z-toast`.
+**Markup:** `.fp-toast` (`--success` or `--error`) with `role="status"` (or `role="alert"` for an error) > `.fp-toast-ico` + `.fp-toast-text` (main line and `small`) + one `button`. Inverted background (`ink` with `bg` text) in both themes. Svelte: a `toasts` store with `push({title, detail?, tone?, action?, timeout?})`; `ToastHost.svelte` stacks up to three, `z-toast`.
 
-- Sucesso some em 6 s; erro fica até ser fechado.
-- Toda ação que altera dados em lote (importar, editar em lote, excluir) mostra Desfazer.
-- Erro diz o que aconteceu e o que continua seguro, sem pedir desculpas.
-- Não use para informação que o usuário precisa guardar; para isso, há o painel ou um Dialog.
-- Ctrl+Z desfaz a última ação enquanto o toast estiver visível.
+- Success goes away in 6 s; an error stays until closed.
+- Every action that changes data in batch (import, batch edit, delete) shows "Desfazer".
+- An error says what happened and what is still safe, without apologizing.
+- Do not use it for information the user needs to keep; there is the panel or a Dialog for that.
+- Ctrl+Z undoes the last action while the toast is visible.

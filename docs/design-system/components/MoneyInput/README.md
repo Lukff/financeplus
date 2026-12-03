@@ -1,15 +1,15 @@
 # MoneyInput
 
-Campo de valor em reais com o sentido (Saída ou Entrada) explícito ao lado, entrada por centavos e algarismos tabulares alinhados à direita.
+Amount field in reais with the direction ("Saída" or "Entrada") explicit next to it, entry by centavos and tabular figures right-aligned.
 
-**Marcação:** `.fp-control.fp-money` > `.fp-sign` (dois botões com `aria-pressed`) + `.fp-affix` "R$" + `input.fp-input.fp-input--num` com `inputmode="decimal"`. Em tabelas e no lote, a versão compacta é `.fp-control` sem `.fp-money` e sem `.fp-sign`. Svelte: props `value` (número em centavos, bind), `direction` (`out` | `in`, bind), `showDirection` (bool), `label`, `error`, `size` (`md` | `lg`).
+**Markup:** `.fp-control.fp-money` > `.fp-sign` (two buttons with `aria-pressed`) + `.fp-affix` "R$" + `input.fp-input.fp-input--num` with `inputmode="decimal"`. In tables and in batch editing, the compact version is `.fp-control` without `.fp-money` and without `.fp-sign`. Svelte: props `value` (number in centavos, bind), `direction` (`out` | `in`, bind), `showDirection` (bool), `label`, `error`, `size` (`md` | `lg`).
 
-- O usuário digita só algarismos; o campo forma `287,43` da direita para a esquerda e põe o ponto de milhar sozinho (`9.200,00`).
-- `−` e `+` trocam o sentido sem tirar o foco; colar "R$ 1.234,56" ou "1234.56" funciona.
-- Nos formulários simples (Gastei, Recebi) o sentido já vem marcado e o seletor pode ficar oculto; ele aparece no lançamento genérico e na edição de partidas.
-- Entrada mostra o número em `positive`; saída em `ink`. O sinal nunca depende só da cor: o seletor diz "Saída" ou "Entrada".
-- Zero, vazio e mais de duas casas decimais são erros com mensagem.
+- The user types digits only; the field forms `287,43` from right to left and places the thousands separator by itself (`9.200,00`).
+- `−` and `+` switch the direction without taking focus away; pasting "R$ 1.234,56" or "1234.56" works.
+- In the simple forms ("Gastei", "Recebi") the direction comes already set and the selector can be hidden; it appears in the generic entry and when editing splits.
+- Inflow shows the number in `positive`; outflow in `ink`. The sign never depends on color alone: the selector says "Saída" or "Entrada".
+- Zero, empty and more than two decimal places are errors with a message.
 
-Nunca peça ao usuário para digitar o sinal ou escolher débito e crédito.
+Never ask the user to type the sign or to choose debit and credit.
 
-**Tamanhos.** `lg` é o valor principal de um diálogo (Quanto, Valor, Limite do mês): a caixa `.fp-money` de 52px com o número em `text-amount-lg` (30/36, 800). O CSS já traz esse tamanho em `.fp-money .fp-input`. `md` é o campo comum, para valores secundários como o saldo inicial da Nova conta. Um `lg` por diálogo; veja Diálogos de criação.
+**Sizes.** `lg` is the main amount of a dialog ("Quanto", "Valor", "Limite do mês"): the 52px `.fp-money` box with the number in `text-amount-lg` (30/36, 800). The CSS already provides that size in `.fp-money .fp-input`. `md` is the ordinary field, for secondary amounts such as the opening balance in the new account dialog. One `lg` per dialog; see Creation dialogs.

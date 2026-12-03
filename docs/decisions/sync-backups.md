@@ -119,7 +119,8 @@ sync folder; only ciphertext is written there.
    `sync_remote_incomplete` ("the folder is probably still syncing, try again shortly"); no
    matching passphrase is `sync_passphrase_wrong`.
 3. `db.Inspect` the decrypted copy **before replacing anything**: `schema_too_new` refuses
-   (`sync_schema_too_new`), `not_a_ledger` and integrity issues refuse (`sync_remote_corrupt`), a
+   (`sync_schema_too_new`), `pre_release_ledger` (a file from a
+   development build, said as such), `not_a_ledger` and integrity issues refuse (`sync_remote_corrupt`), a
    different `ledger_id` refuses (`sync_ledger_mismatch`). An older schema is migrated on the copy,
    then the integrity check runs on it.
 4. Back up the current database (`before-pull`, or `discarded-local` from the choice) and
@@ -185,6 +186,9 @@ decryption stream (no whole plaintext in memory). No cryptography of our own.
 - **First send** of a ledger without a password: the password is typed twice (8 to 256 characters)
   and becomes the ledger password here once the send worked (`Manager.AdoptPassword`: keyring entry,
   `hasPassword`, asked to open). A ledger that already has one sends its first file with it.
+- **Without a vault** (`SyncService.VaultAvailable` false) nothing is kept: the ledger keeps opening
+  without a password there. The dialogs of the first send, set, change and add from folder, and the closing question when it asks for a new password, say so
+  instead of promising the password to this computer (`keyringText` in the frontend; 03/12/2026).
 - **Asked only when needed:** `sync_passphrase_required` when the keyring holds nothing (entry lost,
   or no keyring), `sync_passphrase_wrong` when it no longer opens the folder file (changed on the
   other computer). A typed password that worked replaces the entry; a wrong one changes nothing.
@@ -302,6 +306,9 @@ backup (`-deleted.db`), are not listed and are never pruned; the import undo use
 | `discarded-remote` | "Manter a minha", or the old form after a rewrite in the other form: the folder file as it was, byte for byte | `.fpl.age`, or `.db` (unencrypted form) |
 | `before-restore` | before a restore replaces the local database | `.db` |
 | `before-migration` | before `db.Open` migrates an older schema (from a connection that does not migrate; today the migration runs without one) | `.db` |
+
+A backup never replaces another: when two fall on the same millisecond, the later one takes the
+next free one.
 
 Retention: the newest **30 per kind**, `.db` and `.fpl.age` of a kind counted together. Restore,
 from Configurações, verifies the backup like a received copy (same `ledger_id`, schema not newer,

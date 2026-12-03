@@ -1,74 +1,76 @@
-Pomar é o sistema visual do FinancePlus, um app desktop de finanças pessoais (Svelte 5 + Wails) com partidas dobradas por baixo e uma interface feita para quem não é contador. A ideia que guia tudo: **macio por fora, denso por dentro**. Início, seletor de livros, diálogos e cartões de resumo são arejados e amigáveis; registro, revisão de importação e gestão de tags são compactos e sóbrios. Os dois lados usam a mesma paleta, os mesmos raios e a mesma fonte, para o app parecer uma coisa só.
+Pomar is the visual system of FinancePlus, a personal finance desktop app (Svelte 5 + Wails) with double-entry bookkeeping underneath and an interface made for people who are not accountants. The idea that guides everything: **soft outside, dense inside**. Home, the ledger picker, dialogs and summary cards are airy and friendly; the register, import review and tag management are compact and sober. Both sides use the same palette, the same radii and the same font, so the app feels like one thing.
 
-## Princípios
+These documents are in English. Interface wording is quoted as the app shows it in PT-BR, and so are screen names and example labels.
 
-1. **Os números são o assunto.** Algarismos tabulares, alinhados à direita, com sinal explícito. Em cada tela existe um número que salta primeiro (patrimônio no Início, saldo no registro, total na importação).
-2. **Densidade com calma.** Hierarquia por peso, tamanho e texto secundário em `ink-muted`, não por caixas e linhas. Tabelas sem zebra e sem grade.
-3. **Status num relance.** Cada estado tem selo com ícone e palavra (seção Selos e status). A cor ajuda, nunca decide sozinha.
-4. **Amigável, sem ser infantil.** Cantos redondos, cores suaves, texto direto. Sem mascote, sem ilustração, sem emoji.
-5. **A contabilidade existe, mas fica um nível abaixo.** Débito, crédito e os nomes das contas raiz aparecem só no modo avançado, dentro do bloco tracejado do painel.
-6. **Teclado primeiro.** Toda ação frequente tem atalho visível em `fp-kbd`, e Ctrl+K encontra o resto.
+## Principles
 
-## Voz e texto
+1. **Numbers are the subject.** Tabular figures, right-aligned, with an explicit sign. Each screen has one number that stands out first (net worth on Home, the balance in the register, the total in the import).
+2. **Calm density.** Hierarchy through weight, size and secondary text in `ink-muted`, not through boxes and lines. Tables without zebra stripes and without a grid.
+3. **Status at a glance.** Each state has a badge with icon and word (section Badges and status). Color helps, it never decides alone.
+4. **Friendly, without being childish.** Round corners, soft colors, direct text. No mascot, no illustration, no emoji.
+5. **The accounting exists, but one level down.** Debit, credit and the root account names appear only in advanced mode, inside the dashed block of the panel.
+6. **Keyboard first.** Every frequent action has a visible shortcut in `fp-kbd`, and Ctrl+K finds the rest.
 
-- Português do Brasil, segunda pessoa implícita, frases curtas. "Qual livro vamos abrir?", "Lembrar dessa escolha?".
-- Rótulos de ação no vocabulário do usuário: **Gastei, Recebi, Transferi, Comprei no cartão**. Contas agrupadas como **O que eu tenho** e **O que eu devo**. "Saiu de" e "Foi para" no lugar de origem e destino.
-- Nunca na interface comum: débito, crédito, conta de despesa, lançamento contábil, ativo, passivo.
-- Botões dizem o que acontece e quantas coisas ("Importar 13 lançamentos"). Mensagens de erro dizem o que houve e o que continua seguro, sem desculpas.
-- Formatos: `R$ 1.234,56`; `20/10/2026`; mês curto `out/2026`, longo `outubro de 2026`; horas `08:12`. Sinal de menos é `−` (U+2212).
-- Caixa de frase em tudo (títulos, botões, abas). Nomes de tags em minúsculas, como o usuário digitou.
+## Voice and text
 
-## Cor
+- Interface text is Brazilian Portuguese, implicit second person, short sentences. "Qual livro vamos abrir?", "Lembrar dessa escolha?".
+- Action labels in the user's vocabulary: **Gastei, Recebi, Transferi, Comprei no cartão**. Accounts grouped as **O que eu tenho** and **O que eu devo**. "Saiu de" and "Foi para" instead of source and destination.
+- Never in the ordinary interface: "débito", "crédito", "conta de despesa", "lançamento contábil", "ativo", "passivo".
+- Buttons say what happens and to how many things ("Importar 13 lançamentos"). Error messages say what happened and what is still safe, without apologies.
+- Formats: `R$ 1.234,56`; `20/10/2026`; short month `out/2026`, long `outubro de 2026`; times `08:12`. The minus sign is `−` (U+2212).
+- Sentence case everywhere (titles, buttons, tabs). Tag names in lower case, as the user typed them.
 
-- Fundo da janela `bg` (lilás muito claro, ou quase preto arroxeado no escuro). Cartões, painéis e campos em `surface`; áreas rebaixadas dentro deles em `surface-sunken`; hover em `surface-hover`.
-- Texto principal `ink`, secundário `ink-muted`. Os dois passam de 5,8:1 em todos os fundos dos dois temas.
-- **Acento violeta** (`accent`, texto `on-accent`): ação principal, seleção, item ativo, foco. Para texto e ícones de destaque use `accent-ink`; fundos de seleção, `accent-soft`. O acento nunca pinta valores nem status.
-- **Semânticas** (cada uma com `-soft` para fundo): `positive` receitas e conciliado; `negative` atrasado, estouro, divergência e exclusão; `warning` sem categoria, baixa confiança, perto do limite, alterações locais; `info` pendências neutras; `forecast` tudo que é previsto e ainda não aconteceu.
-- Despesa comum não é vermelha: fica em `ink`. Vermelho é reservado ao que pede atenção.
-- **Tags**: oito slots (`tag-1` a `tag-8`) com fundo e texto de chip derivados (`tag-N-bg`, `tag-N-ink`). Detalhes em Visualização de dados.
-- Temas claro e escuro têm o mesmo peso. O app segue o sistema operacional e põe `data-theme="light"` ou `"dark"` em `<html>`; os tokens trocam sozinhos.
+## Color
 
-## Tipografia
+- Window background `bg` (very light lilac, or purplish near-black in dark). Cards, panels and fields in `surface`; recessed areas inside them in `surface-sunken`; hover in `surface-hover`.
+- Main text `ink`, secondary `ink-muted`. Both are above 5.8:1 on every background of both themes.
+- **Violet accent** (`accent`, text `on-accent`): main action, selection, active item, focus. For highlighted text and icons use `accent-ink`; selection backgrounds, `accent-soft`. The accent never paints amounts or statuses.
+- **Semantic colors** (each with `-soft` for backgrounds): `positive` income and reconciled; `negative` overdue, over budget, divergence and deletion; `warning` uncategorized, low confidence, near the limit, local changes; `info` neutral pending items; `forecast` everything that is expected and has not happened yet.
+- An ordinary expense is not red: it stays in `ink`. Red is reserved for what asks for attention.
+- **Tags**: eight slots (`tag-1` to `tag-8`) with derived chip background and text (`tag-N-bg`, `tag-N-ink`). Details in Data visualization.
+- Light and dark themes carry the same weight. The app follows the operating system and sets `data-theme="light"` or `"dark"` on `<html>`; the tokens switch on their own.
 
-- Uma família: **Manrope** (OFL), variável de 200 a 800, servida do arquivo em `fonts/` (o app roda offline; nada de CDN). Os algarismos tabulares vêm da própria fonte: `.fp` liga `tnum` e `lnum` em tudo.
-- Escala: `text-display` 32 (o número principal), `text-title-1` 28 (saudação), `text-title-2` 21 (título de tela de trabalho), `text-title-3` 15 (título de cartão), `text-body` 14/500, `text-body-strong` 14/700, `text-label` 13/700, `text-caption` 12/600, `text-micro` 11/700, `text-amount-lg` 30/800, `text-amount` 13/800.
-- Títulos e números em 800, rótulos em 700, texto corrido em 500. Não use 400 abaixo de 14px: a Manrope fica fina demais em telas comuns.
-- Monoespaçada (`font-mono`, fontes do sistema) só para o texto bruto do extrato e regras (`text-statement`).
+## Typography
 
-## Espaço, forma e profundidade
+- One family: **Manrope** (OFL), variable from 200 to 800, served from the file in `fonts/` (the app runs offline; no CDN). Tabular figures come from the font itself: `.fp` turns on `tnum` and `lnum` everywhere.
+- Scale: `text-display` 32 (the main number), `text-title-1` 28 (greeting), `text-title-2` 21 (work screen title), `text-title-3` 15 (card title), `text-body` 14/500, `text-body-strong` 14/700, `text-label` 13/700, `text-caption` 12/600, `text-micro` 11/700, `text-amount-lg` 30/800, `text-amount` 13/800.
+- Titles and numbers in 800, labels in 700, running text in 500. Do not use 400 below 14px: Manrope gets too thin on ordinary screens.
+- Monospace (`font-mono`, system fonts) only for the raw bank statement text and rules (`text-statement`).
 
-- Escala de 4px: `space-1` a `space-12`, mais `space-0-5` (2px) para vãos entre marcas de gráfico.
-- Raios: `radius-md` 10 para controles e linhas, `radius-lg` 14 para cartões de lista, popovers e barra de lote, `radius-xl` 20 para cartões e painéis, `radius-pill` para chips, selos e filtros.
-- Telas amplas: margens `space-8`, cartões `shadow-card` com `space-5` de padding, gap `space-4`. Telas de trabalho: tabela num único cartão, linhas de `size-row` (32px). A barra lateral não depende da tela: fica completa (`size-sidebar`) ou recolhida (`size-rail`) conforme o usuário escolheu, pelo botão do pé da barra ou por Ctrl+B.
-- Sombra só para separar objetos de `bg`: `shadow-card` em cartões (no escuro vira contorno de 1px), `shadow-pop` em popovers e diálogos, `shadow-float` na barra de lote. Nunca sombra dentro de cartão.
-- Bordas: `line` para divisores; `line-strong` para contornos de controles (3:1). Tracejado tem significado: algo ainda não definido ou opcional (previsto, sem categoria, adicionar, modo avançado).
+## Space, shape and depth
 
-## Iconografia
+- 4px scale: `space-1` to `space-12`, plus `space-0-5` (2px) for gaps between chart marks.
+- Radii: `radius-md` 10 for controls and rows, `radius-lg` 14 for list cards, popovers and the batch bar, `radius-xl` 20 for cards and panels, `radius-pill` for chips, badges and filters.
+- Wide screens: margins `space-8`, cards `shadow-card` with `space-5` padding, gap `space-4`. Work screens: a table in a single card, rows of `size-row` (32px). The sidebar does not depend on the screen: it is full (`size-sidebar`) or collapsed (`size-rail`) as the user chose, with the button at the foot of the bar or with Ctrl+B.
+- Shadow only to separate objects from `bg`: `shadow-card` on cards (in dark it becomes a 1px outline), `shadow-pop` on popovers and dialogs, `shadow-float` on the batch bar. Never a shadow inside a card.
+- Borders: `line` for dividers; `line-strong` for control outlines (3:1). Dashed has a meaning: something not yet defined or optional (forecast, uncategorized, add, advanced mode).
 
-- **Lucide** (ISC), traço 2px, cantos redondos, 16px em controles, 18px na navegação, 12–13px em selos. Instale `lucide-svelte` ou copie os SVGs; sempre `currentColor`.
-- Ícones de referência: início `house`, contas `wallet`, planejar `calendar-clock`, organizar (tags, favorecidos, regras) `tags`, importar `download`, orçamentos `target`, relatórios `bar-chart-3` (`chart-column` nas versões novas do Lucide), configurações `sliders-horizontal`, mais ações da linha `ellipsis`, ajustar saldo inicial `scale`, escolher mês ou data `calendar-days`, trocar de livro `chevrons-up-down` (no botão do livro aberto, no topo da barra), sincronização `cloud-check` / `cloud-upload` / `cloud-download` / `git-branch` / `lock`, gastei `minus`, recebi `plus`, transferência `arrow-left-right`, cartão `credit-card`, regra `zap`, sugestão `lightbulb`, corrigida `pencil`, duplicada `copy`, previsto `clock` com traço tracejado, conciliado `circle-check`, compensado `check`, atrasada `triangle-alert`.
-- Ícone sozinho só em botões universais (fechar, mais, navegar) e sempre com `aria-label`.
+## Iconography
 
-## Telas
+- **Lucide** (ISC), 2px stroke, round corners, 16px in controls, 18px in navigation, 12–13px in badges. Install `lucide-svelte` or copy the SVGs; always `currentColor`.
+- Reference icons: home `house`, accounts `wallet`, planning `calendar-clock`, organizing (tags, payees, rules) `tags`, import `download`, budgets `target`, reports `bar-chart-3` (`chart-column` in newer Lucide versions), settings `sliders-horizontal`, more row actions `ellipsis`, adjust opening balance `scale`, pick month or date `calendar-days`, switch ledger `chevrons-up-down` (on the open ledger button, at the top of the bar), sync `cloud-check` / `cloud-upload` / `cloud-download` / `git-branch` / `lock`, spent `minus`, received `plus`, transfer `arrow-left-right`, card `credit-card`, rule `zap`, suggestion `lightbulb`, corrected `pencil`, duplicate `copy`, forecast `clock` with a dashed stroke, reconciled `circle-check`, cleared `check`, overdue `triangle-alert`.
+- An icon alone only on universal buttons (close, more, navigate) and always with `aria-label`.
 
-Seis destinos na barra, nesta ordem (Ctrl+1…6): **Início**, **Contas**, **Planejar** (contas fixas, orçamento, sugestões) e **Relatórios**; no pé da barra, **Organizar** (tags, favorecidos, regras) e **Configurações**. As abas de Planejar e Organizar são navegações (`?aba=`), então o botão voltar e os links funcionam. Fora da barra: **Importar extrato** (abre de Contas, do registro, do Início ou ao soltar um arquivo; Contas fica marcada), Sincronização e a escolha de versão.
+## Screens
 
-Todas as telas ficam numa coluna centralizada de até `size-content` (1280px), com margem `space-8` (veja Page). Avisos da página usam uma faixa (Strip). Diálogos de criação seguem Diálogos de criação.
+Six destinations on the bar, in this order (Ctrl+1…6): **Início**, **Contas**, **Planejar** (recurring bills, budget, suggestions) and **Relatórios**; at the foot of the bar, **Organizar** (tags, payees, rules) and **Configurações**. The tabs of Planejar and Organizar are navigations (`?aba=`), so the back button and links work. Off the bar: **Importar extrato** (opens from Contas, from the register, from Início or by dropping a file; Contas stays marked), sync and the version choice.
 
-## Foco, teclado e movimento
+Every screen sits in a centered column of up to `size-content` (1280px), with a `space-8` margin (see Page). Page notices use a strip (Strip). Creation dialogs follow Creation dialogs.
 
-- Foco visível em todo elemento interativo: `outline: 2px solid var(--focus-ring)` com 2px de afastamento, só em `:focus-visible`. Em linhas de tabela, `inset 0 0 0 2px`.
-- Atalhos globais que existem no app: **N** novo lançamento; **G**, **R**, **T** e **C** abrem o novo lançamento já no tipo (Gastei, Recebi, Transferi, Comprei no cartão); **I** importar extrato; **Ctrl+1…6** as seis telas da barra, na ordem em que aparecem; **Ctrl+B** recolhe e expande a barra; **Ctrl+F** vai para o filtro de texto (só nas telas de lançamentos, que mostram o atalho no campo; fora delas o Ctrl+F não faz nada); **?** a lista de atalhos. A lista é gerada do mesmo registro da barra, então as duas nunca divergem. Todas as teclas, menos a do **?**, podem ser trocadas em Configurações › Atalhos do teclado; toda dica de tecla (`fp-kbd` em botões e campos) mostra a tecla em vigor, e some quando o atalho fica sem tecla.
-- **Ctrl+K** abre a barra de comandos; **/** abre a mesma barra no modo pesquisa.
-- Movimento curto e funcional: `duration-fast` para hover, `duration-base` para popovers, `duration-slow` para painéis, curva `easing-standard`. Com `prefers-reduced-motion`, nada anima.
+## Focus, keyboard and motion
 
-## Marca
+- Visible focus on every interactive element: `outline: 2px solid var(--focus-ring)` with a 2px offset, only on `:focus-visible`. On table rows, `inset 0 0 0 2px`.
+- Global shortcuts that exist in the app: **N** new entry; **G**, **R**, **T** and **C** open the new entry already on its type (Gastei, Recebi, Transferi, Comprei no cartão); **I** import a statement; **Ctrl+1…6** the six screens of the bar, in the order they appear; **Ctrl+B** collapses and expands the bar; **Ctrl+F** goes to the text filter (only on entry screens, which show the shortcut in the field; elsewhere Ctrl+F does nothing); **?** the shortcut list. The list is generated from the same registry as the bar, so the two never diverge. Every key except **?** can be changed in Configurações › Atalhos do teclado; every key hint (`fp-kbd` on buttons and fields) shows the key in force, and disappears when the shortcut has no key.
+- **Ctrl+K** opens the command bar; **/** opens the same bar in search mode.
+- Short, functional motion: `duration-fast` for hover, `duration-base` for popovers, `duration-slow` for panels, curve `easing-standard`. With `prefers-reduced-motion`, nothing animates.
 
-- Nome escrito "FinancePlus", em Manrope 800, com "Plus" em `accent-ink`. Ícone do app: quadrado arredondado em `accent` com um sinal de mais em `on-accent` (grupo Marca).
+## Brand
 
-## Consumindo no app
+- Name written "FinancePlus", in Manrope 800, with "Plus" in `accent-ink`. App icon: a rounded square in `accent` with a plus sign in `on-accent` (group Brand).
 
-1. Copie `fonts/manrope-latin-wght-normal.woff2` para os assets do frontend e use o `tokens.css` gerado por este sistema (variáveis `--<token>`, com `[data-theme="dark"]`).
-2. Importe `components/bundle.css` uma vez. Cada componente é marcação semântica com classes `fp-*`; transforme em `.svelte` com as props descritas no README de cada um.
-3. Ponha a classe `fp` no elemento raiz do app e `data-theme` no `<html>`.
-4. Siga as seções Valores e números, Selos e status, Tabelas e densidade, Visualização de dados e Diálogos de criação para as regras de conteúdo.
+## Consuming it in the app
+
+1. Copy `fonts/manrope-latin-wght-normal.woff2` into the frontend assets and use the `tokens.css` generated by this system (variables `--<token>`, with `[data-theme="dark"]`).
+2. Import `components/bundle.css` once. Each component is semantic markup with `fp-*` classes; turn it into `.svelte` with the props described in each README.
+3. Put the class `fp` on the app's root element and `data-theme` on `<html>`.
+4. Follow the sections Amounts and numbers, Badges and status, Tables and density, Data visualization and Creation dialogs for the content rules.

@@ -25,11 +25,20 @@ import (
 )
 
 //go:embed migrations/*.sql
-var migrationFiles embed.FS
+var embeddedMigrations embed.FS
+
+// migrationFiles is what the app applies; only tests replace it (SetMigrations).
+var migrationFiles fs.FS = embeddedMigrations
+
+// baselineVersion is the first migration of the released schema. The development builds before
+// it numbered theirs from 1, and their ledgers cannot be brought forward.
+const baselineVersion = 100
 
 var (
 	// ErrSchemaTooNew: params found, supported.
 	ErrSchemaTooNew = errs.New("schema_too_new")
+	// ErrPreReleaseLedger: params found. A ledger left by a development build, before the baseline.
+	ErrPreReleaseLedger = errs.New("pre_release_ledger")
 	// ErrLedgerExists: param path.
 	ErrLedgerExists = errs.New("ledger_file_exists")
 	// ErrNotALedger: param path.
@@ -183,8 +192,8 @@ func Inspect(ctx context.Context, path string) (LedgerInfo, error) {
 	if err != nil {
 		return LedgerInfo{}, err
 	}
-	if version > supported {
-		return LedgerInfo{}, ErrSchemaTooNew.With("found", version, "supported", supported)
+	if err := checkVersion(version, supported); err != nil {
+		return LedgerInfo{}, err
 	}
 	info := LedgerInfo{SchemaVersion: version}
 	if info.LedgerID, err = GetMeta(ctx, conn, MetaLedgerID); err != nil {
@@ -234,11 +243,23 @@ func migrate(ctx context.Context, conn *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("migrations: %w", err)
 	}
-	if current > latest {
-		return ErrSchemaTooNew.With("found", current, "supported", latest)
+	if err := checkVersion(current, latest); err != nil {
+		return err
 	}
 	if _, err := provider.Up(ctx); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)
+	}
+	return nil
+}
+
+// checkVersion refuses a schema this app cannot work with: newer than it knows, or from before the
+// baseline. Zero is a file with no migrations yet.
+func checkVersion(version, supported int64) error {
+	switch {
+	case version > supported:
+		return ErrSchemaTooNew.With("found", version, "supported", supported)
+	case version > 0 && version < baselineVersion:
+		return ErrPreReleaseLedger.With("found", version)
 	}
 	return nil
 }

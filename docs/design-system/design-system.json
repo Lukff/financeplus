@@ -1,18 +1,18 @@
 {
   "v": 3,
   "assetGroups": {
-    "Marca": {
+    "Brand": {
       "files": {
-        "financeplus-icone.svg": {
+        "financeplus-icon.svg": {
           "blob": "80cea158ca01df582709f942167ce327",
-          "name": "financeplus-icone.svg",
+          "name": "financeplus-icon.svg",
           "size": 255,
           "type": "image/svg+xml"
         }
       },
-      "name": "Marca",
+      "name": "Brand",
       "order": [
-        "financeplus-icone.svg"
+        "financeplus-icon.svg"
       ],
       "tile": "m"
     }
@@ -26,13 +26,13 @@
     "sections": []
   },
   "groups": [
-    "Marca"
+    "Brand"
   ],
   "lastChange": {
     "at": "2026-11-29T00:40:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "Início: novo componente CardGrid, a grade dos cartões de resumo (altura pelo conteúdo até 420px, sem cartão sozinho ao lado de uma coluna vazia, estado vazio centralizado e gráfico preenchendo o cartão)."
+    "note": "Home: new CardGrid component, the grid of summary cards (height set by the content up to 420px, no card alone next to an empty column, centered empty state and a chart that fills the card)."
   },
   "layout": "files",
   "libraries": [],

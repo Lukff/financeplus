@@ -73,7 +73,13 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   interface satisfied by both `*sql.DB` and `*sql.Tx`, so operations compose inside one
   transaction. No ORM, no code generation.
 - **Migrations: `pressly/goose`** *(Decided)*, SQL files embedded
-  with `embed.FS`, applied on open.
+  with `embed.FS`, applied on open. The released schema starts at one **baseline**,
+  `00100_baseline.sql` (M11-S6, 02/12/2026): the 27 migrations of the development builds were
+  folded into it. It is numbered above all of them, so their ledgers (versions 1 to 99) are told
+  apart and refused untouched (`pre_release_ledger`) instead of read as current or too new; no
+  converter exists. Migration numbers below `00100` cited in `docs/decisions/` are those folded
+  ones. New migrations are numbered from `00101`; each must carry over the rows of
+  `internal/db/testdata/baseline_data.sql` (`TestBaselineDataSurvivesLaterMigrations`).
 - **Logging:** stdlib `log/slog`, to a file in the local app data folder.
 - **Hashing:** stdlib `crypto/sha256` (identity of the encrypted sync file, import fingerprints).
 - **Credentials / secrets:** `zalando/go-keyring` for the optional remembered sync passphrase,
@@ -132,6 +138,7 @@ internal/categorize/  # rules engine + history-based suggestions
 internal/schedule/    # scheduled transactions, recurrence detection, forecast matching
 internal/cards/       # statement cycles, installments
 internal/budget/      # budgets and realized-vs-planned computation
+internal/buildinfo/   # binary version, commit and build date
 internal/reports/     # report queries feeding dashboards (series, aggregates)
 internal/sync/        # send/receive of the encrypted file, change detection, both-changed choice
 internal/ledgers/     # ledger registry: create/open/rename/delete, ledger password (keyring), add from sync folder
@@ -211,13 +218,13 @@ frontend, which renders the PT-BR message through i18n. Wrapping with `%w` keeps
 | `accounts` | Tree (`parent_id`), `type` (asset/liability/income/expense/equity), `subtype` (bank, cash, credit_card, investment, loan, receivable...), placeholder, hidden, closed, card settings (closing/due day) |
 | `transactions` | Date, description, `payee_id`, notes, `status` (posted / forecast), `import_batch_id`, `schedule_id`, `installment_plan_id` (at most one of the two); statement membership of a card transaction is derived from its date and the card's cycle, so there is no `statement_id` (M4-S1) |
 | `splits` | `transaction_id`, `account_id`, `amount`, `currency`, memo, reconcile state + date |
-| `tags` | `parent_id` (trees; `RESTRICT`), name (unique among siblings, top level included, ignoring case), `color_slot` (1 to 8, top-level tags only; children inherit), icon, hidden. No groups since migration `00010` |
+| `tags` | `parent_id` (trees; `RESTRICT`), name (unique among siblings, top level included, ignoring case), `color_slot` (1 to 8, top-level tags only; children inherit), icon, hidden. No tag groups |
 | `split_tags` | `split_id` (`CASCADE`), `tag_id` (`RESTRICT`); at most one tag per tree per split, enforced in the domain and reported by the integrity check |
 | `payees` | Normalized counterparties, with aliases from raw statement descriptions. Names are unique ignoring case and accents; the check runs in Go (`internal/textfold`) because SQLite's `NOCASE` and `LIKE` fold only ASCII, so the unique `NOCASE` index is only the second line of defense |
-| `import_batches`, `import_lines` | Each import, the raw normalized lines, fingerprint, outcome (created / duplicate / skipped); `import_lines.assigned_payee_id` is the payee and `import_line_tags` the tags the import gave the created transaction (the undo compares against them, so neither counts as a later edit); `suggested_tag_id` (`ON DELETE SET NULL`), `suggestion_source` (`rule` / `payee` / `history`) and `suggestion_confidence` (`high` / `low`) record the tag suggested for a created line (migration `00008`, for the to-review list); `assigned_counterpart_account_id` (`ON DELETE SET NULL`, migration `00009`) is the other account of a line the review made a transfer between the user's own accounts |
+| `import_batches`, `import_lines` | Each import, the raw normalized lines, fingerprint, outcome (created / duplicate / skipped); `import_lines.assigned_payee_id` is the payee and `import_line_tags` the tags the import gave the created transaction (the undo compares against them, so neither counts as a later edit); `suggested_tag_id` (`ON DELETE SET NULL`), `suggestion_source` (`rule` / `payee` / `history`) and `suggestion_confidence` (`high` / `low`) record the tag suggested for a created line (for the to-review list); `assigned_counterpart_account_id` (`ON DELETE SET NULL`) is the other account of a line the review made a transfer between the user's own accounts |
 | `payee_aliases` | Text pattern (stored normalized), `match_type` (`equals` / `starts_with` / `contains`), `payee_id` (`RESTRICT`), optional `created_from_batch_id`; unique on (pattern, match type) |
-| `import_profiles` | A saved column mapping of the generic CSV importer (migration `00027`): unique name (ignoring case), `settings` (JSON), `layout_key` (the header it was made for), `last_account_id` (`ON DELETE SET NULL`); `import_batches.profile_id` (`ON DELETE SET NULL`) says which profile read a batch |
-| `categorization_rules`, `categorization_rule_tags` | One row per rule (migration `00007`): name, `priority` (1 first, kept dense), `enabled`, `continue_matching`; optional conditions as columns, ANDed: `description_op` (`contains` / `starts_with` / `equals`) + `description_value`, `payee_id`, `amount_min` / `amount_max` (absolute centavos, inclusive), `direction` (`in` / `out`), `account_id` (the line's real account); actions: the tags in `categorization_rule_tags` (at most one per tree) and `set_payee_id` (`category_tag_id` was dropped by migration `00010`, its value moved into the rule's tags), or instead of both `set_counterpart_id` (migration `00025`, the other account of a transfer; a `CHECK` refuses it with a payee or on a continue rule). The tag, payee and account references have **no foreign key** on purpose: deleting them is never blocked by a rule and never drops it; the rule is shown as broken and skipped (ids are `AUTOINCREMENT`, never reused). |
+| `import_profiles` | A saved column mapping of the generic CSV importer: unique name (ignoring case), `settings` (JSON), `layout_key` (the header it was made for), `last_account_id` (`ON DELETE SET NULL`); `import_batches.profile_id` (`ON DELETE SET NULL`) says which profile read a batch |
+| `categorization_rules`, `categorization_rule_tags` | One row per rule: name, `priority` (1 first, kept dense), `enabled`, `continue_matching`; optional conditions as columns, ANDed: `description_op` (`contains` / `starts_with` / `equals`) + `description_value`, `payee_id`, `amount_min` / `amount_max` (absolute centavos, inclusive), `direction` (`in` / `out`), `account_id` (the line's real account); actions: the tags in `categorization_rule_tags` (at most one per tree) and `set_payee_id`, or instead of both `set_counterpart_id` (the other account of a transfer; a `CHECK` refuses it with a payee or on a continue rule). The tag, payee and account references have **no foreign key** on purpose: deleting them is never blocked by a rule and never drops it; the rule is shown as broken and skipped (ids are `AUTOINCREMENT`, never reused). |
 | `scheduled_transactions` | Template splits + recurrence rule, next due date, end condition |
 | `card_statements` | Created lazily (M4-S1): card account, actual closing and due dates when an imported invoice states them, and the payment links (one row per linked payment transaction, M4-S2); period and status are derived |
 | `installment_plans` | Original purchase, total, count, first statement |

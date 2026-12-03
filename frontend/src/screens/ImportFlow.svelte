@@ -1317,10 +1317,6 @@
     /* The columns adapt to the room the screen has (it depends on the sidebar form), not to the window. */
     container: imp / inline-size;
   }
-  .intro {
-    margin: 0;
-    max-width: 70ch;
-  }
   .drop {
     display: flex;
     justify-content: center;
@@ -1328,37 +1324,38 @@
     outline: 2px dashed var(--line);
     outline-offset: -8px;
   }
+  /* :global under .flow: these are also (or only) on the markup of the account step and the invoice summary. */
   .drop.dragging,
-  .file.dragging {
+  .flow :global(.file.dragging) {
     outline: 2px dashed var(--accent);
     outline-offset: -8px;
     background: var(--accent-soft);
   }
-  .problem {
+  .flow :global(.problem) {
     align-items: flex-start;
     max-width: 70ch;
   }
-  .facts {
+  .flow :global(.facts) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-8);
     margin: var(--space-2) 0 0;
   }
-  .facts > div {
+  .flow :global(.facts > div) {
     min-width: 0;
   }
-  .facts dd {
+  .flow :global(.facts dd) {
     margin: 0;
     font-weight: 700;
     overflow-wrap: anywhere;
   }
-  .pickaccount {
+  .flow :global(.pickaccount) {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
     max-width: 520px;
   }
-  .note {
+  .flow :global(.note) {
     display: flex;
     gap: var(--space-2);
     align-items: flex-start;
@@ -1367,17 +1364,17 @@
     font-size: 13px;
     font-weight: 600;
   }
-  .note p {
+  .flow :global(.note p) {
     margin: 0 0 var(--space-2);
   }
-  .note p:last-child {
+  .flow :global(.note p:last-child) {
     margin: 0;
   }
-  .note--warning {
+  .flow :global(.note--warning) {
     background: var(--warning-soft);
     color: var(--warning);
   }
-  .note--info {
+  .flow :global(.note--info) {
     background: var(--info-soft);
     color: var(--info);
     margin-top: var(--space-2);
@@ -1394,18 +1391,18 @@
     padding: var(--space-2) 0;
     background: var(--bg);
   }
-  .invoice {
+  .flow :global(.invoice) {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
   }
-  .invoice-cards,
-  .invoice-charges {
+  .flow :global(.invoice-cards),
+  .flow :global(.invoice-charges) {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .invoice-charges {
+  .flow :global(.invoice-charges) {
     font-weight: 700;
   }
   .summary .line {

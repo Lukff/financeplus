@@ -92,12 +92,12 @@
   `Err()` (directly or via a verified scan helper); `complexity` caps cyclomatic complexity at 20 with a
   ratchet map for existing functions; `svelte-runes` bans legacy Svelte 3/4 syntax (`export let`, `$:`,
   `createEventDispatcher`, `svelte/store`); `i18n-unused` requires every key in
-  `frontend/messages/pt-br.json` to be referenced in `frontend/src/`; `playwright-channel` forbids hardcoded
+  `frontend/messages/pt-BR.json` to be referenced in `frontend/src/`; `playwright-channel` forbids hardcoded
   browser channels in `frontend/playwright.config.ts` and `frontend/vitest.config.ts`.
 - **Pipeline, static analysis, security & coverage floor** *(Decided 16/11/2026, T1)*: `task lint` runs
   `go vet ./...`, `go mod tidy -diff`, `go mod verify`, `staticcheck@v0.8.2`
   (`./internal/... ./services/... ./tools/... .`),
-  `task check`, ESLint and Prettier (`format:check`); `task audit` runs `govulncheck@v1.1.4 ./...` and
+  `task check`, ESLint and Prettier (`format:check`); `task audit` runs `govulncheck@v1.10.0 ./...` and
   `pnpm --dir frontend audit --prod`; `go run ./tools/docscheck coverage` enforces a per-package statement
   coverage floor on `internal/` (`tools/docscheck/coverage-baseline.json`, updated with `COVERAGE_WRITE=1`);
   `task verify` runs `lint`, `test`, `coverage`, `audit` and `e2e` in order, stopping at the first failure.
@@ -113,3 +113,108 @@
   is `go run ./tools/docscheck <hook>`, about a second with the build cache.
   `DOCSCHECK_SKIP_CHANGELOG=1` lets a typo-level decisions fix through without a row, only with the
   user's agreement; hooks are never skipped with `--no-verify`.
+
+### Review before commit *(Decided 03/12/2026)*
+
+The checks only refuse what was already written as a rule, and defects of reuse kept returning: an
+empty state off center on one more screen, scoped styles left behind when markup moved to a child
+component.
+
+- **UI changes** go through the `ui-review` skill (`.claude/skills/ui-review/SKILL.md`): guard and
+  type check, a reuse pass, an independent read-only reviewer that gets only a fixed brief and the
+  diff, verification of each finding, a comparison with sibling screens in the mock build, and a test
+  for whatever can become a rule.
+- **Closing a story** takes a review of its whole diff on two separate axes, documented rules and
+  acceptance criteria, so that passing one does not hide failing the other (the `code-review` skill of
+  `mattpocock-skills` does this, where installed).
+- It is an instruction, not an enforced gate: no hook proves a review ran. If the step is skipped in
+  practice, a hook on `git commit` is the next measure.
+
+### Branches and releases *(Decided 01/12/2026, M11-S1)*
+
+- **`develop`** is where daily work and commits go. **`main`** only receives merges from `develop`
+  through a pull request on GitHub, and every commit on it is releasable (the checks of M11-S3 pass).
+- **Required checks:** the "Protect main" ruleset asks for `lint`, `test`, `e2e` and `windows`
+  (the jobs of `ci.yml`, from GitHub Actions) to pass before the merge; renaming a job means updating
+  the ruleset.
+- **Merge method:** a merge commit, so the per-story commits (one per backlog story) stay visible.
+  Squash and rebase merges are not used.
+- **Release:** an annotated tag `vMAJOR.MINOR.PATCH` (SemVer, `0.x` until the user calls the app
+  stable) on a commit of `main`, equal to the version file (M11-S2). A fix for a released version is a
+  commit on `develop` merged into `main` again: no long-lived release branches.
+- **Pushing is the user's act**, always (Windows Hello prompt on each push): the agent never pushes
+  `develop`, `main` or a tag, and nothing in the pipeline pushes.
+- **Public repository** (decided 01/12/2026): before the visibility changes, the whole history was
+  audited (see the M11-S1 story). Fixtures stay synthetic, and the pre-commit hook keeps refusing
+  private keys and real statement files.
+
+### Continuous integration *(Decided 02/12/2026, M11-S3)*
+
+- `.github/workflows/ci.yml` runs on pull requests into `main` (each push to the PR branch), by hand and as a
+  reusable workflow (`workflow_call`, for the release). Its jobs call the Taskfile tasks, never their
+  own copy of the commands. Three run on Linux, so each failure shows by name, none hides the other
+  stages and a short stage answers first: **lint** (`task lint`, then `task audit` even when the lint
+  failed: it takes seconds, less than the preparation of a job of its own), **test** (`task test`)
+  and **e2e** (`task common:generate:bindings`, then `task e2e`). What they share (Ubuntu's GTK 4 and WebKitGTK 6.0, Wails' default Linux stack, the
+  tools and the frontend dependencies) is the local action `.github/actions/setup-linux`; test and
+  e2e add Playwright's bundled Chromium `--with-deps`. The preparation is repeated in each job, a cost
+  accepted for a public repository. **windows** runs `go vet`, the coverage floor, which runs the
+  `internal/` tests, and the tests of the other packages, so none runs twice; `TMP` points at the
+  workspace drive, the default temp disk being slow for the SQLite tests. The docs path rule ignores
+  git-ignored generated outputs, which a clean checkout lacks.
+- **The coverage floor is checked on Windows only**: `coverage-baseline.json` was measured there, and
+  `_windows.go` and `_linux.go` files change the figures on another OS.
+- Go is the latest stable release (`go-version: stable`), so `govulncheck` judges our code and not an
+  unpatched standard library (`go.mod` stays the minimum); the other tool versions come from the repository: pnpm from `packageManager`, Node from
+  `.node-version`, the Wails CLI from the `go.mod` version, Task and staticcheck/govulncheck from the
+  Taskfile. `pnpm install` is `--frozen-lockfile`. The workflow has read-only permissions, no secrets,
+  and every action pinned by commit hash; no checkout leaves the token in `.git/config`. In CI
+  Playwright refuses `test.only`, so the required check cannot pass on a single test. E2E output is
+  kept as an artifact only when a run fails.
+
+### Versions and the build stamp *(Decided 02/12/2026, M11-S2)*
+
+- **`VERSION`** (repository root, `MAJOR.MINOR.PATCH`, no pre-release suffix because Windows and macOS
+  version resources cannot carry one) is the one source. `main.go` embeds it (`go:embed`), and
+  `internal/buildinfo` joins it with the commit, commit time and dirty flag that Go stamps into a
+  binary (`vcs.*` build settings); `AppService.Build()` exposes the version and the date, and Configurações
+  shows them in its last card, "Sobre o FinancePlus" ("Versão 0.1.0 · 02/12/2026"); the commit goes
+  to the log only. A build without a VCS stamp (`go run`, `wails3 dev`, a source archive) shows the
+  version alone.
+- **`task version:set -- X.Y.Z`** (`docscheck set-version`) writes `VERSION` and the copies the tools
+  need: `build/config.yml`, `build/windows/info.json`, `build/linux/nfpm/nfpm.yaml`,
+  `build/darwin/Info.plist` and the two MSIX manifests (four numbers, `.0` added). The rule
+  `version-files` fails when a copy disagrees with `VERSION`.
+- **No linker flags.** The stamp comes from Go itself, so the stock Taskfiles only lose
+  `-buildvcs=false` in their production flags (dev flags keep it). `wails3 update build-assets` can
+  bring it back; the rule `vcs-stamp` fails when it does.
+- A build is a **dev build** (own single-instance id, so it runs next to an installed copy) unless it
+  is made with `-tags production`, which the Taskfiles do (`devBuild` in `build_dev.go` and
+  `build_production.go`). It used to be "version is `dev`", which was true of every build.
+
+### Releases from a tag *(Decided 02/12/2026, M11-S4)*
+
+- `.github/workflows/release.yml` runs on `v*.*.*` tags: **guard** (the tag is `v` + `VERSION` and its
+  commit is on `main`), **checks** (`ci.yml` as a reusable workflow), **build** (Windows and Linux,
+  `task release:artifacts`), **assemble** (the archives verified, `SHA256SUMS` and the notes) and
+  **publish** (a **draft** release; the user publishes it). A manual run is the dry run: everything
+  but publish, the notes rehearsed on a tag that stays in the runner.
+- It also runs on pull requests into `main` that touch what the build depends on (workflows, `build/`,
+  the Taskfile, module and package manifests, the entry point), without the checks `ci.yml` already
+  runs, so the production build is not first tried by a release.
+- The build restores no cache, and fails unless the binary is stamped `vcs.modified=false`: what the
+  build generates is git-ignored, and `go.mod` and `go.sum` keep LF (`.gitattributes`), because the
+  `go mod tidy` of every build rewrote a CRLF checkout.
+- `task release:artifacts` is `task build` plus `tools/release package`; `task package` is not used
+  (installers). Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
+  `THIRD_PARTY_NOTICES.txt` and nothing else, which `tools/release verify` enforces before anything is
+  published. AppImage, `.deb` and the other stock packages are left to the installer work.
+- The notices are generated while packaging, from what that build carries: the license files of the
+  Go modules linked into it (nested ones included) and of the Go runtime, the frontend production
+  packages (`pnpm licenses list`) plus Paraglide, and the Manrope font. A module without a license
+  file, or a package without one that is not MIT with a declared author, fails the packaging. A new
+  dependency still has its license judged by whoever adds it: nothing refuses a copyleft one.
+- Notes list the `feat:` and `fix:` subjects since the previous tag (the first release lists none),
+  after the unsigned-executable warning and the system requirements.
+- Only the publish job has `contents: write`, with the automatic token, and it checks out and runs
+  no code of the repository.

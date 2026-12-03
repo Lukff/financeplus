@@ -9,6 +9,7 @@
   import { findTag } from "$lib/tags";
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Dialog from "$lib/components/Dialog.svelte";
   import MoneyInput from "$lib/components/MoneyInput.svelte";
   import TagPicker from "$lib/components/TagPicker.svelte";
@@ -131,7 +132,8 @@
       </label>
     {:else if editingDefault}
       <p class="fp-hint fp-hint--warning" role="note" data-testid="budget-default-warning">
-        {m.budget_default_warning({ month: monthLabel(month) })}
+        <TriangleAlert class="fp-ico fp-ico--sm" aria-hidden="true" />
+        <span>{m.budget_default_warning({ month: monthLabel(month) })}</span>
       </p>
     {/if}
 

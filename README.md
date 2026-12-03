@@ -1,25 +1,141 @@
 # FinancePlus
 
-Personal finance desktop app with double-entry bookkeeping underneath and an interface made for
-people who are not accountants. Go + Wails v3 shell, Svelte 5 + TypeScript frontend.
+[![CI](https://github.com/Lukff/financeplus/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Lukff/financeplus/actions/workflows/ci.yml)
 
-Read `AGENTS.md` first, then `docs/project.md`, `docs/technical-decisions.md` and
-`docs/backlog.md`.
+A personal finance desktop app with double-entry bookkeeping underneath and an interface made for
+people who are not accountants. It runs locally, has no server, and keeps each set of books
+("ledger") in its own SQLite file on your machine.
 
-## Requirements
+![Home screen](docs/images/home.png)
 
-Go, Node.js, [Task](https://taskfile.dev), and the Wails v3 CLI (`wails3`). On Linux the Wails
-system libraries are also needed (`wails3 doctor` lists what is missing).
+![Spending report](docs/images/reports.png)
 
-## Commands
+*Screenshots show invented data.*
+
+## Languages
+
+The interface is available in **Brazilian Portuguese** (the default) and **English**. Switch in
+Settings or in the command bar (`Ctrl K`); dates and numbers follow the chosen language. A ledger
+keeps its books in Brazilian reais or US dollars, and can hold accounts in the other currency.
+
+## What it does
+
+- **Ledgers:** several independent ones, each with an optional password. The password locks opening
+  the ledger on this machine and encrypts its sync file; the local database and backups are not
+  encrypted.
+- **Entries:** "spent / received / transferred" for daily use, balanced splits underneath, and
+  classification by tags organized in trees.
+- **Accounts:** bank accounts, wallets, credit cards, investments and loans.
+- **Import:** OFX statements, Mercado Pago account CSV and card invoice PDF, and any other CSV
+  through a column mapping; deduplication, rules and suggestions that learn from your history.
+- **Cards and planning:** statements and installments, recurring and one-off forecasts, monthly
+  limits by tag.
+- **Reports:** spending, tag comparison, net worth and cash flow.
+- **Sync and backups:** each ledger can be sent to and received from a cloud-synced folder as one
+  file, encrypted with the ledger password (a ledger without a password is sent unencrypted only if
+  you choose that explicitly). Backups are made before anything replaces your data.
+
+Open banking, mobile apps and automatic background sync are not part of it. The full scope is in
+[`docs/project.md`](docs/project.md).
+
+## Download
+
+Builds are published on the [releases page](https://github.com/Lukff/financeplus/releases). No
+version has been released yet; until then, build from source.
+
+- **Requirements:** Windows 10 or 11 (tried on 11 only) with the WebView2 runtime, or Linux x86-64 with GTK 4 and
+  WebKitGTK 6.0 (Ubuntu 24.04, Debian 13 or later). macOS is not built.
+- **The executables are not code-signed.** Windows SmartScreen warns before running them ("More
+  info", then "Run anyway"). Compare the download with the release's `SHA256SUMS` first
+  (`Get-FileHash <file>` on Windows, `sha256sum -c SHA256SUMS --ignore-missing` on Linux).
+- Each archive holds the executable, the app's license and `THIRD_PARTY_NOTICES.txt`, with the
+  licenses of what the executable includes.
+- Development builds made before the first release used another database format: their ledgers
+  cannot be opened.
+
+## Build from source
+
+You need:
+
+- [Go](https://go.dev/dl/) (the latest stable release; `go.mod` states the minimum). On Linux take
+  it from that page: with Ubuntu 26.04's own Go 1.26 package the build rewrites the committed icon
+  files and `task release:artifacts` fails;
+- [Node.js](https://nodejs.org) at the version in [`.node-version`](.node-version), and
+  [pnpm](https://pnpm.io) at the version in `frontend/package.json`;
+- [Task](https://taskfile.dev);
+- the Wails v3 CLI, at the version pinned in `go.mod`:
+
+  ```bash
+  go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-alpha2.117
+  ```
+
+- on Linux, a C toolchain, `pkg-config` and the GTK 4 and WebKitGTK 6.0 development packages
+  (`libgtk-4-dev` and `libwebkitgtk-6.0-dev` on Debian and Ubuntu).
+
+Then:
 
 ```bash
-task dev     # app in dev mode (frontend hot reload)
-task build   # production build into bin/
-task test    # Go + frontend unit tests
-task vet     # go vet
-task check   # frontend type check
+wails3 doctor                    # lists what is missing on this machine
+pnpm --dir frontend install      # frontend dependencies
+task dev                         # the app in dev mode, with frontend hot reload
+task build                       # production build into bin/
 ```
 
-The first `task build` or `task dev` generates the Wails bindings and builds the frontend.
-In dev mode, `#/dev/componentes` shows the base components.
+## Development
+
+```bash
+pnpm --dir frontend exec playwright install chromium   # once, for the browser tests
+task hooks          # once per clone: commit message and docs checks
+task test           # Go tests and frontend tests (unit and component)
+task e2e            # end-to-end tests on a mock build (no Go, no window)
+task lint           # vet, staticcheck, type check, ESLint, Prettier
+task verify         # lint, tests, coverage floor, vulnerability audit and e2e (Windows)
+task design:tokens  # regenerates the design tokens CSS
+```
+
+The coverage floor was measured on Windows and only holds there: on Linux run `task lint`,
+`task test`, `task audit` and `task e2e` instead of `task verify`. Browser tests use Playwright's
+bundled Chromium; do not point them at an installed Edge or Chrome.
+In dev mode, `#/dev/componentes` shows the component catalog.
+
+Releases:
+
+```bash
+task version:set -- 0.1.0   # writes the version into every file that repeats it
+task release:artifacts      # builds this OS's binary and archives it into dist/
+```
+
+Work happens on `develop`; `main` only takes pull requests from it, and a version tag on `main`
+produces a draft release.
+
+## Where things are
+
+| Path | Content |
+|---|---|
+| `main.go`, `services/` | Wails shell and the thin adapters it binds |
+| `internal/` | the core in plain Go: bookkeeping, database, importers, schedules, budgets, reports, sync |
+| `frontend/` | Svelte 5 and TypeScript interface; messages in `frontend/messages/` |
+| `testdata/` | synthetic fixtures |
+| `build/` | Wails configuration and the per-OS build tasks |
+| `tools/`, `.githooks/`, `.github/` | docs checks, release helpers, git hooks and CI |
+| `docs/` | the source of truth |
+
+Start with [`AGENTS.md`](AGENTS.md) (rules and architecture), then
+[`docs/project.md`](docs/project.md), [`docs/technical-decisions.md`](docs/technical-decisions.md),
+[`docs/backlog.md`](docs/backlog.md) and the
+[design system](docs/design-system/README.md).
+
+## Privacy and data
+
+The app keeps ledgers, backups and logs in the local application data folder
+(`%LOCALAPPDATA%\FinancePlus` on Windows, `~/.local/share/FinancePlus` on Linux), never inside a
+sync folder, and none of those files is encrypted. The ledger password is kept only in the operating
+system keyring; where there is none, it is typed each time.
+
+Real statements, ledger databases and backups never go into this repository. Samples used to study
+a format stay in `local/`, which git ignores; fixtures in `testdata/` are synthetic.
+
+## License
+
+[MIT](LICENSE). The bundled Manrope font has its own license
+([SIL Open Font License](docs/design-system/fonts/OFL.txt)).

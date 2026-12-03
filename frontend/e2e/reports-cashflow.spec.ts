@@ -49,7 +49,7 @@ test("segmented buttons do not wrap at 960 px and the accounts control looks lik
     expect((await button.boundingBox())!.height).toBeLessThan(44);
   }
   const accounts = page.getByTestId("cashflow-accounts-button");
-  await expect(accounts).toHaveClass(/fp-input/);
+  await expect(accounts).toHaveClass(/fp-control/);
   await expect(accounts).toContainText("Contas: Todas as contas de caixa");
 });
 
@@ -109,10 +109,10 @@ test("changing the horizon rewrites the URL and shows more of the future", async
   await expect(rows).toHaveCount(6);
   await page.getByTestId("cashflow-horizon").getByRole("button", { name: "12 meses" }).click();
   await expect(rows).toHaveCount(12);
-  expect(hash(page)).toContain("horizonte=12");
+  await expect.poll(() => hash(page)).toContain("horizonte=12");
   await page.getByTestId("cashflow-horizon").getByRole("button", { name: "3 meses" }).click();
   await expect(rows).toHaveCount(3);
-  expect(hash(page)).toContain("horizonte=3");
+  await expect.poll(() => hash(page)).toContain("horizonte=3");
 });
 
 test("a forecast without an amount is listed apart and links to the schedule", async ({ page }) => {

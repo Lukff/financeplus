@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -58,6 +60,8 @@ func TestCheckPaths(t *testing.T) {
 		{"existing file, dir and line suffix", "`internal/db/` `docs/x.md` `internal/db/db.go:12`", 0},
 		{"globs and placeholders skipped", "`docs/decisions/*.md` `internal/importers/<source>/` `frontend/…`", 0},
 		{"missing path", "`docs/progress-log.md`", 1},
+		{"generated outputs may be absent", "`frontend/bindings/` `frontend/.e2e-dist` `frontend/src/lib/paraglide/messages.js`", 0},
+		{"a name that only starts like one is checked", "`frontend/bindings-old/`", 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -280,5 +284,24 @@ func TestApplyAllowlist(t *testing.T) {
 	got := applyAllowlist(issues, allow)
 	if len(got) != 2 || got[0].Value != "y.md" || got[1].Rule != "allowlist" {
 		t.Fatalf("want y.md kept and the unused entry reported, got %v", got)
+	}
+}
+
+func TestExistsMatchesCase(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "docs", "messages"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "messages", "pt-BR.json"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := repo{root}
+	for p, want := range map[string]bool{
+		"docs/messages/pt-BR.json": true, "docs/messages": true, "docs/messages/": true,
+		"docs/messages/pt-br.json": false, "Docs/messages": false, "docs/missing": false,
+	} {
+		if got := r.exists(p); got != want {
+			t.Errorf("exists(%q) = %v, want %v", p, got, want)
+		}
 	}
 }

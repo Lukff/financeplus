@@ -3,11 +3,12 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import type { ImportFile } from "$bindings";
   import Button from "$lib/components/Button.svelte";
+  import Card from "$lib/components/Card.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import Select from "$lib/components/Select.svelte";
   import { formatCount, formatDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
-  import { router } from "$lib/router.svelte";
+  import NewAccountDialog from "./NewAccountDialog.svelte";
 
   interface Props {
     fileName: string;
@@ -45,6 +46,13 @@
     onstart,
   }: Props = $props();
 
+  let creating = $state(false);
+
+  /** A new account that cannot take a statement (an income source) is not selected. */
+  function choose(id: number) {
+    if (accountOptions.some((o) => o.value === id)) accountId = id;
+  }
+
   const periodText = (from: string, to: string) =>
     from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "";
 </script>
@@ -75,14 +83,16 @@
   </dl>
 </div>
 
-<div class="fp-card pickaccount">
-  {#if noAccount}
+{#if noAccount}
+  <Card center>
     <EmptyState
       icon={Landmark}
       title={kind === "credit_card" ? m.imp_no_account_card() : m.imp_no_account_bank()}
-      actions={[{ label: m.imp_create_account(), variant: "primary", onclick: () => router.go("/contas") }]}
+      actions={[{ label: m.imp_create_account(), variant: "primary", onclick: () => (creating = true) }]}
     />
-  {:else}
+  </Card>
+{:else}
+  <div class="fp-card pickaccount">
     <Select
       label={m.imp_account_label()}
       options={accountOptions}
@@ -98,14 +108,20 @@
         </div>
       </div>
     {/if}
-  {/if}
-</div>
+  </div>
+{/if}
 {#if readError}
   <div class="fp-hint fp-hint--error problem" role="alert" data-testid="read-error">
     <TriangleAlert class="fp-ico" aria-hidden="true" />
     <div><strong>{m.imp_read_error_title({ file: readError.file })}</strong><br />{readError.message}</div>
   </div>
 {/if}
+<NewAccountDialog
+  bind:open={creating}
+  initialKind={kind === "credit_card" ? "credit_card" : "checking"}
+  initialCurrency={info.currency}
+  oncreated={choose}
+/>
 <div class="fp-actions">
   <Button variant="ghost" onclick={oncancel}>{m.imp_cancel()}</Button>
   <Button variant="primary" disabled={!Number(accountId) || (mismatch && !confirmKind) || planning} onclick={onstart}>

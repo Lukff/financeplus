@@ -17,6 +17,8 @@ const workers = Number(process.env.PW_WORKERS) || 4;
 
 export default defineConfig({
   testDir: "./e2e",
+  // A forgotten test.only would turn the required check green after running a single test.
+  forbidOnly: !!process.env.CI,
   fullyParallel: true,
   workers,
   reporter: process.env.CI ? "github" : "list",

@@ -1,8 +1,8 @@
 # HelpTip
 
-Ícone de ajuda ao lado do título de uma tela ou aba; abre a explicação num popover. Substitui o parágrafo de introdução.
+Help icon next to the title of a screen or tab; opens the explanation in a popover. Replaces the introduction paragraph.
 
-**Marcação:** `details` > `summary.fp-iconbtn.fp-iconbtn--sm` com `circle-help` e `aria-label` "Sobre {título}" + `.fp-popover[role=note]` (320px) com o texto. Svelte: `HelpTip.svelte` com props `title` e `text`.
+**Markup:** `details` > `summary.fp-iconbtn.fp-iconbtn--sm` with `circle-help` and `aria-label` "Sobre {título}" + `.fp-popover[role=note]` (320px) with the text. Svelte: `HelpTip.svelte` with props `title` and `text`.
 
-- Uma frase ou duas: o que a tela é e onde fica o que não está nela ("O acompanhamento fica em Relatórios › Gastos").
-- Fecha com Esc ou clique fora; não esconde nada de que o usuário precise para agir.
+- A sentence or two: what the screen is and where to find what is not on it ("O acompanhamento fica em Relatórios › Gastos").
+- Closes with Esc or a click outside; hides nothing the user needs in order to act.

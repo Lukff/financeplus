@@ -1,10 +1,10 @@
 # AccountCard
 
-Cartão com os saldos das contas, agrupados em "O que eu tenho" e "O que eu devo", cada linha com ícone do tipo, nome, situação curta e saldo.
+Card with the account balances, grouped into "O que eu tenho" and "O que eu devo", each row with the type icon, name, short status and balance.
 
-**Marcação:** `section.fp-card` > `h2.fp-card-title` + `.fp-acc-group` (rótulo e total) + `a.fp-acc` (`.fp-tile` com ícone, `.fp-acc-name` com `small` opcional, `.fp-amount`). Svelte: props `groups` (`{label, total, accounts: [{id, name, kind, balance, note?}]}`), evento `open(accountId)`.
+**Markup:** `section.fp-card` > `h2.fp-card-title` + `.fp-acc-group` (label and total) + `a.fp-acc` (`.fp-tile` with icon, `.fp-acc-name` with an optional `small`, `.fp-amount`). Svelte: props `groups` (`{label, total, accounts: [{id, name, kind, balance, note?}]}`), event `open(accountId)`.
 
-- Ícones por tipo (Lucide): banco `landmark`, dinheiro `banknote`, investimento `trending-up`, cartão `credit-card`, empréstimo `car` ou `hand-coins`.
-- Passivos mostram o valor devido sem sinal; a linha de baixo diz a situação (fatura fechada, vence 27/10; parcelas restantes).
-- Nunca use Ativos, Passivos, Despesas ou Receitas como rótulo aqui. A árvore contábil aparece só em Contas › modo avançado.
-- Cada linha abre o registro da conta. Contas fechadas e ocultas não aparecem.
+- Icons by type (Lucide): bank `landmark`, cash `banknote`, investment `trending-up`, card `credit-card`, loan `car` or `hand-coins`.
+- Liabilities show the amount owed without a sign; the line below says the status (card statement closed, "vence 27/10"; installments remaining).
+- Never use "Ativos", "Passivos", "Despesas" or "Receitas" as a label here. The accounting tree appears only in Contas › advanced mode.
+- Each row opens the account register. Closed and hidden accounts do not appear.

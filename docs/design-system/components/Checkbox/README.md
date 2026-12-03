@@ -1,10 +1,10 @@
 # Checkbox
 
-Caixa de seleção nativa tingida com `accent`, para seleção de linhas e opções independentes.
+Native checkbox tinted with `accent`, for row selection and independent options.
 
-**Marcação:** `<label class="fp-check"><input type="checkbox">Texto</label>`; nas tabelas, o `input` vai direto na célula com `aria-label` ("Selecionar Compra do mês"). Svelte: props `checked` (bind), `indeterminate`, `label`, `disabled`.
+**Markup:** `<label class="fp-check"><input type="checkbox">Texto</label>`; in tables, the `input` goes directly in the cell with `aria-label` ("Selecionar Compra do mês"). Svelte: props `checked` (bind), `indeterminate`, `label`, `disabled`.
 
-- Usamos o controle nativo com `accent-color`: mantém foco, teclado e leitores de tela sem trabalho extra.
-- Cabeçalho de tabela: estado misto (`indeterminate`) quando parte das linhas está marcada.
-- Espaço marca a linha em foco; Shift+clique seleciona um intervalo; Ctrl+A seleciona tudo que está filtrado.
-- Para ligar e desligar uma configuração que vale na hora, use Toggle.
+- We use the native control with `accent-color`: it keeps focus, keyboard and screen readers with no extra work.
+- Table header: mixed state (`indeterminate`) when some of the rows are checked.
+- Space checks the focused row; Shift+click selects a range; Ctrl+A selects everything filtered.
+- To turn a setting on and off that takes effect immediately, use Toggle.

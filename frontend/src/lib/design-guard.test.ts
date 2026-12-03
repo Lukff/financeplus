@@ -224,3 +224,52 @@ describe("design guard: colours and numbers come from the system", () => {
     expect(problems.map((f) => relative(screensDir, f))).toEqual([]);
   });
 });
+
+// A class that no stylesheet defines renders as plain text, and nothing else reports it. A component's
+// scoped <style> only counts for its own file, unless the selector is :global.
+describe("design guard: classes exist", () => {
+  const sourceRoot = __dirname + "/..";
+  const classes = (css: string) =>
+    [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.(fp-[\w-]+)/g)].map((m) => m[1]);
+  const files = svelteFiles(sourceRoot).map((path) => ({ path, src: readFileSync(path, "utf8") }));
+  const global = [
+    ...readdirSync(sourceRoot, { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".css"))
+      .flatMap((f) => classes(readFileSync(join(sourceRoot, f), "utf8"))),
+    ...files.flatMap((f) =>
+      styleBlocks(f.src).flatMap((b) => [...b.matchAll(/:global\(([^)]*)\)/g)].flatMap((m) => classes(m[1]))),
+    ),
+  ];
+
+  it("every fp-* class in markup is defined in a stylesheet", () => {
+    const problems = files.flatMap(({ path, src }) => {
+      const defined = new Set([...global, ...styleBlocks(src).flatMap(classes)]);
+      const markup = src.replace(/<style[^>]*>[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, "");
+      const used = markup.matchAll(/(?<![\w.#/-])fp-[a-z0-9]+(?:(?:-|--|__)[a-z0-9]+)*(?![\w-])/g);
+      return [...used].filter((m) => !defined.has(m[0])).map((m) => `${relative(sourceRoot, path)}: ${m[0]}`);
+    });
+    expect(problems).toEqual([]);
+  });
+});
+
+// A selector or a panel built by hand takes the system's look or misses the shared keyboard handling.
+describe("design guard: selectors and panels come from components", () => {
+  const sourceRoot = __dirname + "/..";
+  const using = (tag: RegExp) =>
+    svelteFiles(sourceRoot)
+      .filter((f) => tag.test(readFileSync(f, "utf8").replace(/<!--[\s\S]*?-->|\/\/.*$/gm, "")))
+      .map((f) => relative(sourceRoot, f).split(sep).join("/"))
+      .sort();
+
+  it("only Select writes a <select>", () => {
+    expect(using(/<select[\s>]/)).toEqual(["lib/components/Select.svelte"]);
+  });
+
+  it("a <details> is a Popover or a listed disclosure", () => {
+    expect(using(/<details[\s>]/)).toEqual([
+      "lib/components/Popover.svelte",
+      "lib/components/ReportFilterBar.svelte", // saved filters: a panel with its own dialogs
+      "screens/QuickEntryDialog.svelte", // "Mais opções" disclosure
+    ]);
+  });
+});

@@ -3,6 +3,7 @@
   import { SyncService } from "$bindings";
   import { errorMessage } from "$lib/errors";
   import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "$lib/ledgerPassword";
+  import { keyringText } from "$lib/keyringText";
   import { m } from "$lib/paraglide/messages";
   import { syncStatus } from "$lib/sync.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -49,7 +50,7 @@
 <Dialog
   bind:open
   title={m.sync_change_title()}
-  description={m.sync_change_text()}
+  description={keyringText(syncStatus.hasVault, m.sync_change_text, m.sync_change_text_no_keyring)}
   confirmLabel={m.sync_change_confirm()}
   confirmDisabled={current === "" || next === "" || repeat === ""}
   onconfirm={change}

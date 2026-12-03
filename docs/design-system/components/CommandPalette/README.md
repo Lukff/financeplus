@@ -1,12 +1,12 @@
 # CommandPalette
 
-Uma barra só para comandos e pesquisa, aberta de qualquer tela: Ctrl+K abre no modo comandos (o padrão, campo vazio), "/" abre no modo pesquisa (com `/` no campo). Digitar ou apagar a `/` troca de modo sem fechar.
+A single bar for commands and search, opened from any screen: Ctrl+K opens it in command mode (the default, empty field), "/" opens it in search mode (with `/` in the field). Typing or erasing the `/` switches mode without closing.
 
-**Marcação:** `.fp-scrim` (alinhado ao topo, `z-palette`) > `.fp-palette[role=dialog]` > `.fp-palette-input` (ícone, `input[role=combobox]`, kbd Esc) + `.fp-palette-list[role=listbox]` com `.fp-listhead` por grupo, `.fp-option` e `.fp-listfoot`. O campo não desenha anel de foco: a barra inteira é o controle. Svelte: props `open` e `value` (bind), `sections` (grupos com itens `{id, label, shortcut?, end?}`), `term` (o que destacar), `placeholder`, `empty`, callback `onpick`.
+**Markup:** `.fp-scrim` (aligned to the top, `z-palette`) > `.fp-palette[role=dialog]` > `.fp-palette-input` (icon, `input[role=combobox]`, kbd Esc) + `.fp-palette-list[role=listbox]` with a `.fp-listhead` per group, `.fp-option` and `.fp-listfoot`. The field draws no focus ring: the whole bar is the control. Svelte: props `open` and `value` (bind), `sections` (groups with items `{id, label, shortcut?, end?}`), `term` (what to highlight), `placeholder`, `empty`, callback `onpick`.
 
-- **Modo comandos:** grupos Ações, Telas, Configurações. Toda tecla de atalho é também um comando, com o atalho à direita para o usuário aprender a pular a barra. Configuração liga/desliga mostra "Ligado"/"Desligado" e alterna na hora; uma escolha entre poucos valores (tema) marca a atual com "Atual".
-- **Modo pesquisa:** grupos Contas (com o saldo à direita), Tags (pelo caminho, "Casa > Mercado"), Favorecidos e Lançamentos (data e valor à direita), no máximo cinco por grupo, com "Ver todos (n)" no fim. Um texto que se lê como valor ("45,90", "R$ 45") também acha o lançamento desse valor. Lançamentos e "Ver todos" não entram nos recentes.
-- Antes de digitar, cada modo lista os itens escolhidos por último nele (ou sugestões, sem histórico).
-- Cada palavra digitada precisa começar uma palavra do rótulo, sem diferenciar maiúsculas nem acentos; o trecho achado fica em `mark`.
-- ↑↓ navega, Enter executa, Esc fecha e devolve o foco. Ctrl+K não abre por cima de outro diálogo.
-- Busca local e instantânea, sem espera visível.
+- **Command mode:** groups "Ações", "Telas", "Configurações". Every shortcut key is also a command, with the shortcut on the right so the user learns to skip the bar. An on/off setting shows "Ligado"/"Desligado" and toggles immediately; a choice among a few values (theme) marks the current one with "Atual".
+- **Search mode:** groups "Contas" (with the balance on the right), "Tags" (by path, "Casa > Mercado"), "Favorecidos" and "Lançamentos" (date and amount on the right), at most five per group, with "Ver todos (n)" at the end. A text that reads as an amount ("45,90", "R$ 45") also finds the entry of that amount. Entries and "Ver todos" do not go into the recents.
+- Before typing, each mode lists the items last picked in it (or suggestions, with no history).
+- Each typed word has to start a word of the label, ignoring case and accents; the matched part is in `mark`.
+- ↑↓ navigates, Enter runs, Esc closes and returns focus. Ctrl+K does not open on top of another dialog.
+- Local, instant search, with no visible wait.

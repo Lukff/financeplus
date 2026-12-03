@@ -19,6 +19,7 @@ local/
 
 # Build output and dependencies
 build/bin/
+dist/
 frontend/dist/*
 !frontend/dist/.gitkeep
 frontend/node_modules/
@@ -44,6 +45,8 @@ bin/
 frontend/bindings/
 frontend/src/lib/paraglide/
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+*.syso
+build/linux/financeplus.desktop
 build/linux/appimage/build
 frontend/.e2e-dist/
 frontend/.vitest/

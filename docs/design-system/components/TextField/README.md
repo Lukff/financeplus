@@ -1,13 +1,14 @@
 # TextField
 
-Campo de texto de uma linha com rótulo acima, dica ou erro abaixo e borda `line-strong` que vira `accent` no foco.
+Single-line text field with the label above, hint or error below and a `line-strong` border that turns `accent` on focus.
 
-**Marcação:** `.fp-field` > `label.fp-label` + `.fp-control` (borda e foco) > `input.fp-input`, e `.fp-hint` ou `.fp-hint--error`. Ícones e `fp-kbd` entram dentro de `.fp-control`. Svelte: props `label`, `value` (bind), `placeholder`, `hint`, `error`, `icon`, `shortcut`, `size` (`sm` | `md`).
+**Markup:** `.fp-field` > `label.fp-label` + `.fp-control` (border and focus) > `input.fp-input`, and `.fp-hint` or `.fp-hint--error`. Icons and `fp-kbd` go inside `.fp-control`. Svelte: props `label`, `value` (bind), `placeholder`, `hint`, `error`, `icon`, `shortcut`, `size` (`sm` | `md`).
 
-- O rótulo é sempre visível; o placeholder dá um exemplo, nunca substitui o rótulo.
-- Erro: borda `negative`, mensagem com ícone que diz o que fazer, `aria-invalid` e `aria-describedby`.
-- Busca: ícone de lupa e o atalho `/` à direita.
-- Todo campo de um formulário ou de uma barra de filtros tem a mesma altura (`size-control`) e o mesmo raio, para campos lado a lado alinharem; `fp-control--sm` só dentro de uma célula de tabela.
-- Data: sempre DateInput, nunca o campo de data do navegador.
+- The label is always visible; the placeholder gives an example, it never replaces the label.
+- Warning (`.fp-hint--warning`): a consequence the user should know before saving, in `warning` with a `triangle-alert` icon; it does not mark the field invalid.
+- Error: `negative` border, a message with an icon that says what to do, `aria-invalid` and `aria-describedby`.
+- Search: magnifier icon and the `/` shortcut on the right.
+- Every field of a form or a filter bar has the same height (`size-control`) and the same radius, so fields side by side line up; `fp-control--sm` only inside a table cell.
+- Date: always DateInput, never the browser's date field.
 
-A borda `line-strong` existe para o campo ser visível sobre `surface` e `bg` (3:1). Não troque por um campo só preenchido.
+The `line-strong` border exists so the field is visible on `surface` and `bg` (3:1). Do not swap it for a filled-only field.

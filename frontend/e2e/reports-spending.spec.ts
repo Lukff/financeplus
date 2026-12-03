@@ -65,7 +65,7 @@ test("drilling down shows the children and what is direct on the node; the bread
     .getByRole("navigation", { name: "Caminho até este grupo" })
     .getByRole("button", { name: "Todas as tags" })
     .click();
-  expect(hash(page)).toBe("#/relatorios");
+  await expect.poll(() => hash(page)).toBe("#/relatorios");
   await expect(bars(page).getByRole("button")).toHaveCount(4);
 });
 
@@ -89,7 +89,7 @@ test("the trees picker narrows the top and the overlap notice goes away with a s
 
   await trees.getByRole("button", { name: "Lazer", exact: true }).click();
   await trees.getByRole("button", { name: "Casa", exact: true }).click();
-  expect(hash(page)).toBe("#/relatorios");
+  await expect.poll(() => hash(page)).toBe("#/relatorios");
   await expect(bars(page).getByRole("button")).toHaveCount(4);
 
   await bar(page, "Casa").click();

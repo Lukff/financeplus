@@ -33,3 +33,12 @@ test("the theme setting overrides and then follows the system", async ({ page })
   await page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => theme(page)).toBe("light");
 });
+
+test("Configurações names the version and its date", async ({ page }) => {
+  await openLedger(page);
+  await goTo(page, "Configurações");
+
+  const about = page.getByTestId("settings-about");
+  await expect(about.getByRole("heading", { name: "Sobre o FinancePlus" })).toBeVisible();
+  await expect(about).toContainText("Versão 0.0.0-mock · 02/12/2026");
+});

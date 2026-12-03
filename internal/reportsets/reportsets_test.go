@@ -467,22 +467,3 @@ func TestSetsSurviveACopyOfTheLedgerAndTheSchemaCheck(t *testing.T) {
 		t.Fatalf("integrity of the copy: %v %v", issues, err)
 	}
 }
-
-func TestMigrationFromVersion19(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "m4.db")
-	conn, err := db.MigrateUpTo(ctx, path, 19)
-	if err != nil {
-		t.Fatal(err)
-	}
-	conn.Close()
-	conn, err = db.Open(ctx, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	var n int
-	if err := conn.QueryRow(`SELECT COUNT(*) FROM report_filter_sets`).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("the table should exist and be empty: %d %v", n, err)
-	}
-}

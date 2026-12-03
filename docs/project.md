@@ -18,8 +18,8 @@ between machines through a cloud-synced folder (Google Drive Desktop or similar)
   themselves, on the same machine or on their own through sync). No user accounts or roles:
   separation happens at ledger level.
 - Used on more than one machine (Windows, Linux, macOS), **one machine at a time per ledger**.
-- Initially private/personal. Opening the source later is possible, so avoid decisions that
-  would make that hard (no committed secrets, no personal data in fixtures).
+- Built for personal use; the source repository is public (M11-S1) under the MIT license (M11-S5):
+  no committed secrets, no personal data in fixtures or screenshots.
 
 ## Goals
 
@@ -271,8 +271,8 @@ upcoming bills/statements) with a selection of these charts.
 
 ### 8. Cross-cutting
 
-- **UI language:** PT-BR, with all strings externalized (i18n ready). Dates and amounts use
-  Brazilian formatting.
+- **UI language:** PT-BR (default) and English, chosen in the app, with all strings externalized.
+  Dates and amounts are formatted for the chosen language.
 - Local automatic backups per ledger (before an import undo, a receive, a restore and a
   migration, and the version set aside in a both-changed choice), the newest 30 of each kind,
   restorable from settings.
@@ -295,7 +295,7 @@ own:
 | **M8: The app's own title bar** | A frameless window with a title bar drawn by the app in the Pomar look (ledger name, drag area, window controls with Snap Layouts), Windows first; macOS and Linux per platform | The window looks like FinancePlus, not like a native frame around it |
 | **M9: Other currencies** | A main currency per ledger (BRL or USD) and accounts in the other one (value and quantity per split, rates recorded from entries or typed by hand, never fetched), spending and transfers with the real rate, every total in the ledger's main currency; statements in another currency imported | A dollar account in the same ledger as everything else, or a whole ledger kept in dollars |
 | **M10: Import: transfers and more formats** | Pairing the two sides of a Pix or TED between own accounts, rules and history that propose the other account, matching a statement line to a recorded entry, a CSV importer with column mapping, more OFX files | A month of statements from every bank imported with no transfer counted twice |
-| **M11: First release** | A `develop` to `main` branch flow, one version shown in the app, CI that runs the full validation on a clean machine, a version tag that builds the Windows and Linux executables into a draft GitHub release, and a README for newcomers | A tag on `main` gives a draft release the user ran on clean machines |
+| **M11: First release** | A `develop` to `main` branch flow, one version shown in the app, CI that runs the full validation on a clean machine, a version tag that builds the Windows and Linux executables into a draft GitHub release, and a README for newcomers | A tag on `main` gives a draft release the user ran on Windows and Linux |
 
 Sync (M3) can be brought forward if real use on two machines starts before M2 ends.
 

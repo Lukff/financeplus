@@ -1,11 +1,11 @@
 # TagChip
 
-Pílula que mostra uma tag com a cor do seu slot; preenchida para a Categoria, vazada para tags de grupos livres.
+Pill that shows a tag with the color of its slot; filled for the "Categoria", hollow for tags of free groups.
 
-**Marcação:** `<span class="fp-chip fp-chip--t2"><span>alimentação › mercado</span></span>`; o ponto de cor é desenhado pelo próprio chip. Variantes: `--t1` a `--t8` (slot), `--free` (Projeto, Pessoa e outros grupos não exclusivos), `--transfer`, `--empty` (Sem categoria), `--add`, `--more` (+N), `--lg` (formulários, com `.fp-chip-x` para remover). Svelte: props `tag` (`{name, path, slot, exclusive}`), `size`, `removable`, evento `remove`.
+**Markup:** `<span class="fp-chip fp-chip--t2"><span>alimentação › mercado</span></span>`; the color dot is drawn by the chip itself. Variants: `--t1` to `--t8` (slot), `--free` ("Projeto", "Pessoa" and other non-exclusive groups), `--transfer`, `--empty` ("Sem categoria"), `--add`, `--more` (+N), `--lg` (forms, with `.fp-chip-x` to remove). Svelte: props `tag` (`{name, path, slot, exclusive}`), `size`, `removable`, event `remove`.
 
-- A cor vem do slot da tag de nível superior; subtags herdam (`alimentação › mercado` usa o slot de alimentação).
-- Mostre o caminho completo onde houver espaço; o pai fica em `.fp-chip-parent` (mais leve). Em colunas estreitas, só o último nível e o caminho no `title`.
-- Em tabelas, mostre a primeira tag e, se houver outras, um chip `+N` (`--more`) com os caminhos das demais separados por vírgula no `title` e no `aria-label`. Só aparece quando há outras; não mostre "+0".
-- Sem categoria é um aviso: tracejado `warning`, sempre clicável para escolher.
-- O texto do chip usa `tag-N-ink` sobre `tag-N-bg` (6:1 ou mais nos dois temas); a cor nunca é a única pista, o nome está sempre escrito.
+- The color comes from the slot of the top-level tag; subtags inherit it (`alimentação › mercado` uses the slot of "alimentação").
+- Show the full path where there is room; the parent goes in `.fp-chip-parent` (lighter). In narrow columns, only the last level, with the path in `title`.
+- In tables, show the first tag and, if there are others, a `+N` chip (`--more`) with the paths of the others separated by commas in `title` and `aria-label`. It only appears when there are others; do not show "+0".
+- "Sem categoria" is a warning: dashed `warning`, always clickable to choose.
+- The chip text uses `tag-N-ink` on `tag-N-bg` (6:1 or more in both themes); color is never the only clue, the name is always written.

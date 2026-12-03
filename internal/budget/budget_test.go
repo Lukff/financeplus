@@ -496,24 +496,13 @@ func TestBudgetsSurviveACopyOfTheLedgerAndTheSchemaCheck(t *testing.T) {
 	}
 }
 
-func TestMigrationFromVersion20(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "m5.db")
-	conn, err := db.MigrateUpTo(ctx, path, 20)
-	if err != nil {
-		t.Fatal(err)
-	}
-	conn.Close()
-	conn, err = db.Open(ctx, path)
+// The CHECK constraints are the second line of defense.
+func TestBudgetsTableConstraints(t *testing.T) {
+	conn, err := db.Create(context.Background(), filepath.Join(t.TempDir(), "b.db"), "Teste")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	var n int
-	if err := conn.QueryRow(`SELECT COUNT(*) FROM budgets`).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("the table should exist and be empty: %d %v", n, err)
-	}
-	// The CHECK constraints are the second line of defense.
 	if _, err := conn.Exec(`INSERT INTO budgets (month, tag_id, amount) VALUES (NULL, 1, 0)`); err == nil {
 		t.Fatal("amount 0 must be refused by the table")
 	}

@@ -4,6 +4,7 @@
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
   import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "$lib/ledgerPassword";
+  import { keyringText } from "$lib/keyringText";
   import { m } from "$lib/paraglide/messages";
   import { syncStatus } from "$lib/sync.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -50,7 +51,7 @@
 <Dialog
   bind:open
   title={m.sync_set_title()}
-  description={m.sync_set_text()}
+  description={keyringText(syncStatus.hasVault, m.sync_set_text, m.sync_set_text_no_keyring)}
   confirmLabel={m.sync_set_confirm()}
   confirmDisabled={next === "" || repeat === ""}
   onconfirm={set}

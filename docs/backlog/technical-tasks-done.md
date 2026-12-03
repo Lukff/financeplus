@@ -223,6 +223,33 @@
     `internal/cards/installment_descriptions_test.go`; Vitest on `refreshedDescription`; the "Tirar da compra"
     E2E checks the register text.
 
+- **T8: Update the README (requested 28/10/2026; done 02/12/2026 as M11-S5, which records what shipped; the text below is the
+  request).** `README.md`
+  (25 lines) still describes the project as it was at M1-S1: it only lists dev, build, test, vet
+  and check, says "the first build generates the bindings", and points to the dev page
+  `#/dev/componentes`. It says nothing about what the app does today (multiple ledgers, import,
+  tags, sync, cards and recurrences), the e2e task, the privacy rules or the layout of the repo.
+  Wanted: a README that a person opening the repository for the first time can use to understand
+  and run the project. Scope for whoever picks it up:
+  - **What it is:** a short description and the current feature list, taken from `docs/project.md`
+    and the milestones actually done (M1 to M4 built; M5 outline), not from plans.
+  - **Run it:** requirements and versions (Go, Node, Task, Wails v3 CLI, Playwright's bundled
+    Chromium with `pnpm exec playwright install chromium`), and the commands of `AGENTS.md` and the
+    `Taskfile.yml` as they are today (`task e2e`, `task design:tokens`, `wails3 build`), checked by
+    running them, not copied.
+  - **Where things are:** a short map of the repo (`internal/`, `services/`, `frontend/`, `docs/`,
+    `testdata/`) and links to `AGENTS.md`, `docs/project.md`, `docs/technical-decisions.md`,
+    `docs/backlog.md` and the design system.
+  - **Privacy and data:** that real statements and ledger databases never go in the repo, where
+    local samples live (`local/`), and that the app keeps its data outside any sync folder.
+  - **Language:** English, like the rest of the documentation; the app itself is PT-BR.
+  - **To decide when detailing:** whether to add screenshots (they must use synthetic data only),
+    a license line (the repository may open later, see Ideas), and a status badge section once T1
+    brings a CI.
+  - **Keep it current:** the README is not a source of truth; it points to `docs/`. It only needs
+    a change when the commands or requirements change.
+  - **Out of scope:** application behavior, rewriting `docs/`, a contribution guide.
+
 - **T9: Follow-ups of M5 (found 29/10/2026; reviewed in the app 14/11/2026; done 14/11/2026).** Small items left by the M5 build, none of which blocks the milestone. Reviewed in the real
   window on a test livro: the Caixa filter bar item (the tab now has its own 3/6/12 months control) and
   the repeated "Próximos agendados" Home card (only "Próximas contas" is left) are already solved.
@@ -472,3 +499,16 @@
 - **Início card layout** (28/11/2026, reported by the user): the cards were 420 px high whatever they held, the third one wrapped beside an empty column and empty states sat left of center. A shared `CardGrid` replaces the screen's grid and the two copies of the height (`docs/decisions/frontend.md`); guards in Vitest browser mode and E2E.
 - **Empty picker with one action** (29/11/2026, asked by the user): with no livro, "Adicionar de uma pasta de sincronização" is no longer a second button in the empty state; it stays in the "⋯" next to the title, the same place as when there are livros. "Novo livro" is the only visible action.
 - **Possible-duplicate hint wording** (01/12/2026, M10-S3/S4 real-window review): the hint said the entry was made "à mão" even when it came from another import; it now says "você já tem". The match toggle, "Já lançada" badge, mapping step and profiles were checked in the real window with synthetic files (960 and 1280 px, dialogs at 1024 × 500): no layout defects.
+- **Backups of the same instant** (02/12/2026, found by the first CI runs): two folder-file copies written in one millisecond shared a name and the second replaced the first without an error; every backup now takes the next free name, and a snapshot no longer fails in that case.
+- **Report E2E reading the address too early** (02/12/2026, a CI run on Linux): some report specs compared the address right after an action; they now wait for it.
+- **Two-plans E2E clicking the wrong badge** (02/12/2026, a CI run on Linux): the register was still reloading after an anticipation and the click landed on the other plan; the spec now picks the plan by its badge, by keyboard, and waits for the dialog to show it.
+- **Installment plan dialog showing the previous plan** (02/12/2026, noticed while fixing the two-plans E2E): opening another plan showed the one opened before, with its buttons, until the new one loaded; it now shows nothing of a plan other than the one asked for.
+- **Creating the account without losing the imported file** (03/12/2026, noticed on a first run with an empty ledger): with no account to import into, "Criar conta" left for Contas with no form open and the chosen file was gone. It now opens the new account dialog over the account step, on checking or card and in the statement's currency when the app offers it; the new account comes back selected. E2E `import.spec.ts`; checked in the mock build, not in the real window.
+- **Import account step and invoice summary without their styles** (03/12/2026, reported by the user on a Windows build): the "no account" card was not centered, and the file facts, the account card, the notes and the card invoice summary showed browser defaults, because their rules stayed scoped in `ImportFlow.svelte` when the markup moved to child components. The rules now reach them, and the empty state sits in a centered `Card` like every other. E2E `import.spec.ts` and `import-mercadopago-card.spec.ts`; checked in the mock build, not in the real window.
+- **Import committing an emptied transfer amount** (03/12/2026, found by reading the code in a UI review trial): in a foreign-currency statement, clearing the amount in a main-currency other account still enabled "Importar", which recorded the converted value no longer shown. The line now counts as missing an amount. Unit tests in `importing.test.ts`; not checked on screen (the mock build imports `BRL` statements only).
+- **Design system in English** (03/12/2026, asked by the user): `docs/design-system/` (prose, token descriptions, CSS comments, preview metadata) translated; PT-BR interface wording stays quoted; four files and the brand asset group renamed. The published artifact is not updated yet (waits for the user's approval).
+- **Review step for UI changes** (03/12/2026, asked by the user after another empty state off center): the `ui-review` skill and a two-axis review when a story closes (`decisions/testing.md`, Review before commit).
+- **Empty state off center and unstyled budget warning** (03/12/2026, found by the review of unused components): the block `EmptyState` centers itself, local centering left Placeholder, Reports and Compare, the cash flow "no account" state sits in a centered card, and the budget's default-limit warning has its style and icon, as does the broken-rule hint in Regras; the published Pomar view waits for approval.
+- **Selectors and cash flow accounts panel** (03/12/2026, seen on the Linux artifact and in the review of unused components): the closed selector draws the app's look instead of the system's, the five hand-written `<select>` use `Select`, and the Caixa account picker is a `Popover` (closes with Esc and a click outside). Fixed the same day after CI: `Select` follows a value changed from outside once the user has chosen by hand (applying a saved filter left the old period showing).
+- **Provisional app icon** (03/12/2026, asked by the user): the Pomar mark (white plus on the accent square) in `docs/design-system/assets/Brand/financeplus-icon.svg`, replacing the Wails icon in the Windows executable, the icns and the running app; the drawn icon stays in *Ideas*.
+- **Sync dialogs without a password vault** (03/12/2026, found by the Linux checks): the first send, set, change and add-from-folder dialogs no longer say the password becomes the ledger's on this computer there; they say it is asked at each send or receive and the ledger opens without one, as does the closing question on a first send.

@@ -418,13 +418,13 @@
     <div class="fp-field">
       <span class="fp-label">{m.sched_form_repeat()}</span>
       <div class="sent">
-        <div class="fp-control fp-control--sm">
-          <select class="fp-input" aria-label={m.sched_form_repeat()} bind:value={form.pattern}>
-            {#each RECURRENCE_MODES as mode (mode)}
-              <option value={mode}>{modeLabels[mode]()}</option>
-            {/each}
-          </select>
-        </div>
+        <Select
+          label={m.sched_form_repeat()}
+          hideLabel
+          size="sm"
+          options={RECURRENCE_MODES.map((mode) => ({ value: mode, label: modeLabels[mode]() }))}
+          bind:value={() => form.pattern, (v) => (form.pattern = v as Pattern)}
+        />
         {#if form.pattern === "monthday"}
           <span>{m.sched_form_day_prefix()}</span>
           <div class="fp-control fp-control--sm days">
@@ -448,17 +448,21 @@
               bind:value={form.every}
             />
           </div>
-          <div class="fp-control fp-control--sm">
-            <select class="fp-input" aria-label={m.sched_form_unit()} bind:value={form.unit}>
-              {#each unitOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
-            </select>
-          </div>
+          <Select
+            label={m.sched_form_unit()}
+            hideLabel
+            size="sm"
+            options={unitOptions}
+            bind:value={() => form.unit, (v) => (form.unit = v as typeof form.unit)}
+          />
         {:else if form.pattern === "nth"}
-          <div class="fp-control fp-control--sm">
-            <select class="fp-input" aria-label={m.sched_form_nth()} bind:value={form.nth}>
-              {#each nthOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
-            </select>
-          </div>
+          <Select
+            label={m.sched_form_nth()}
+            hideLabel
+            size="sm"
+            options={nthOptions}
+            bind:value={() => form.nth, (v) => (form.nth = v as number)}
+          />
         {/if}
       </div>
 
@@ -647,9 +651,6 @@
   }
   .sent .count {
     width: 72px;
-  }
-  .sent select.fp-input {
-    cursor: pointer;
   }
   .preview {
     display: flex;

@@ -1,0 +1,114 @@
+# Validation on a clean machine. Calls the same Taskfile tasks as `task verify`.
+# Also reusable (workflow_call) so the release workflow runs the same checks.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+
+jobs:
+  # The Linux checks are separate jobs, so each failure shows by name and none hides the others.
+  # The coverage floor is not checked on Linux (see the windows job).
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-linux
+
+      - name: Lint (go vet, go mod tidy -diff, staticcheck, type check, ESLint, Prettier)
+        run: task lint
+
+      # Seconds long, so it does not pay for a job of its own; it runs even when the lint failed.
+      - name: Security audit
+        if: ${{ !cancelled() }}
+        run: task audit
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-linux
+
+      - name: Playwright's bundled Chromium
+        run: pnpm --dir frontend exec playwright install --with-deps chromium
+
+      - name: Tests (Go, Vitest unit and browser mode)
+        run: task test
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-linux
+
+      # The mock build still reads the generated bindings (their types and the Wails Vite plugin).
+      - name: Wails bindings
+        run: task common:generate:bindings
+
+      - name: Playwright's bundled Chromium
+        run: pnpm --dir frontend exec playwright install --with-deps chromium
+
+      - name: E2E (mock build)
+        run: task e2e
+
+      - name: Keep E2E output when something failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-output
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Windows: where the app is developed and where the coverage baseline was measured.
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # Latest stable Go, not the go.mod floor: the audit must measure our code, not an unpatched stdlib.
+          go-version: stable
+
+      # The coverage step runs the internal/ tests, so only the other packages are tested apart.
+      # TMP on the workspace drive: the default one is on a much slower disk and the ledger tests
+      # write many SQLite files.
+      - name: Go vet, tests and the coverage floor
+        shell: bash
+        env:
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+        run: |
+          go vet ./...
+          go run ./tools/docscheck coverage
+          go test . ./services/... ./tools/...

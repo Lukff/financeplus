@@ -1,13 +1,13 @@
 # ProgressBar
 
-> **Substituído pelo SpendRow (UX3, 13/11/2026).** O app não usa mais este componente para orçamento; fica aqui como referência histórica.
+> **Replaced by SpendRow (UX3, 13/11/2026).** The app no longer uses this component for budgets; it stays here as a historical reference.
 
-Barra de uso de orçamento por tag, com estados normal, perto do limite (90% ou mais) e acima, e uma projeção opcional até o fim do mês.
+Budget usage bar per tag, with normal, near the limit (90% or more) and over states, and an optional projection to the end of the month.
 
-**Marcação:** `.fp-budget` (+ `--near` ou `--over`) > `.fp-budget-head` (TagChip + `.fp-budget-status`) + `.fp-bar[role=progressbar]` > `.fp-bar-projection` (opcional) e `.fp-bar-fill`. Svelte: props `tag`, `spent`, `limit` (centavos), `projected` (opcional), `period` ("out/2026").
+**Markup:** `.fp-budget` (+ `--near` or `--over`) > `.fp-budget-head` (TagChip + `.fp-budget-status`) + `.fp-bar[role=progressbar]` > `.fp-bar-projection` (optional) and `.fp-bar-fill`. Svelte: props `tag`, `spent`, `limit` (centavos), `projected` (optional), `period` ("out/2026").
 
-- Normal: preenchimento `accent`, texto "Sobram R$ 319,80 · 82%" em `ink-muted`.
-- Perto (90% a 100%): `warning`, texto em `warning` e peso 700.
-- Acima: barra cheia em `negative`, selo "Acima" e "Passou R$ 112,40 · 122%". O texto sempre diz o estado, a cor só reforça.
-- Projeção: listras em 45° da mesma cor com 45% de opacidade, mais uma dica em texto ("No ritmo atual, termina o mês em 96%").
-- A barra tem 8px e ponta arredondada; não ponha números dentro dela.
+- Normal: `accent` fill, text "Sobram R$ 319,80 · 82%" in `ink-muted`.
+- Near (90% to 100%): `warning`, text in `warning` and weight 700.
+- Over: full bar in `negative`, "Acima" badge and "Passou R$ 112,40 · 122%". The text always says the state, color only reinforces.
+- Projection: 45° stripes of the same color at 45% opacity, plus a text hint ("No ritmo atual, termina o mês em 96%").
+- The bar is 8px with a rounded end; do not put numbers inside it.

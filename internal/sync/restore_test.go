@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"financeplus/internal/db"
+	"financeplus/internal/db/dbtest"
 	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
 )
@@ -144,18 +145,19 @@ func TestBeforeMigrationOnlyForAnOlderSchema(t *testing.T) {
 	}
 
 	// An older schema: one copy of the old file, then the ledger opens migrated.
-	supported, _ := db.SupportedSchemaVersion()
+	current, _ := db.SupportedSchemaVersion()
 	older := filepath.Join(dir, "ledgers", e.ID+".db")
 	os.Remove(older)
 	os.Remove(older + "-wal")
 	os.Remove(older + "-shm")
-	conn, err := db.MigrateUpTo(ctx, older, supported-1)
+	conn, err := db.MigrateUpTo(ctx, older, current)
 	if err != nil {
-		t.Skip("cannot build an older ledger:", err)
+		t.Fatal(err)
 	}
 	db.SetMeta(ctx, conn, db.MetaLedgerID, e.ID)
 	db.SetMeta(ctx, conn, db.MetaDisplayName, "Ana")
 	conn.Close()
+	dbtest.NewerApp(t)
 	if _, err := s.Open(ctx, e.ID, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -163,8 +165,8 @@ func TestBeforeMigrationOnlyForAnOlderSchema(t *testing.T) {
 	if len(files) != 1 {
 		t.Fatalf("before-migration backups = %v", files)
 	}
-	if info, err := db.Inspect(ctx, files[0]); err != nil || info.SchemaVersion != supported-1 {
-		t.Errorf("the backup is at version %d (%v), want %d", info.SchemaVersion, err, supported-1)
+	if info, err := db.Inspect(ctx, files[0]); err != nil || info.SchemaVersion != current {
+		t.Errorf("the backup is at version %d (%v), want %d", info.SchemaVersion, err, current)
 	}
 }
 

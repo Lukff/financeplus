@@ -73,6 +73,8 @@ type Manager struct {
 	now     func() time.Time
 	mu      sync.Mutex // serializes registry reads and writes
 
+	backupMu sync.Mutex // held from picking a backup name until its file exists
+
 	vault Vault // ledger passwords; see SetVault
 
 	// failDelay is how long a failed password check waits before answering (slows guessing).

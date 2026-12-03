@@ -3,6 +3,8 @@
   import type { LedgerSummary } from "$bindings";
   import { errorMessage, payloadOf } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
+  import { keyringText } from "$lib/keyringText";
+  import { logFailure } from "$lib/logFailure";
   import { m } from "$lib/paraglide/messages";
   import { toasts } from "$lib/toasts.svelte";
   import Dialog from "$lib/components/Dialog.svelte";
@@ -20,6 +22,7 @@
   let folder = $state("");
   let passphrase = $state("");
   let error = $state("");
+  let vault = $state(true);
 
   /** For an error that carries no code (so the generic message hides it): what the call actually said. */
   function rawDetail(cause: unknown): string | undefined {
@@ -53,6 +56,10 @@
     } catch (cause) {
       const payload = payloadOf(cause);
       if (payload?.code === "sync_passphrase_required") {
+        vault = await SyncService.VaultAvailable().catch((error) => {
+          logFailure(error);
+          return true;
+        });
         folder = picked;
         passphrase = error = "";
         open = true;
@@ -88,7 +95,7 @@
 <Dialog
   bind:open
   title={m.sync_add_title()}
-  description={m.sync_add_text()}
+  description={keyringText(vault, m.sync_add_text, m.sync_add_text_no_keyring)}
   confirmLabel={m.sync_add_confirm()}
   confirmDisabled={passphrase === ""}
   onconfirm={add}

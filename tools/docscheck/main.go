@@ -4,6 +4,7 @@
 //	go run ./tools/docscheck check             every docs and layout rule on the repository
 //	go run ./tools/docscheck commit-msg <file> the commit message rules of AGENTS.md
 //	go run ./tools/docscheck pre-commit        the docs rules on the staged files, then check
+//	go run ./tools/docscheck set-version X.Y.Z  write the release version into VERSION and the build files
 //
 // DOCSCHECK_SKIP_CHANGELOG=1 lets a typo-level fix of a decisions file through without a
 // changelog row; use it only when the user agrees.
@@ -55,6 +56,13 @@ func main() {
 			return string(b), err
 		})
 		os.Exit(report(r, append(res.Errors, privacyIssues...)))
+	case "set-version":
+		if len(os.Args) < 3 {
+			fail("usage: docscheck set-version MAJOR.MINOR.PATCH")
+		}
+		if err := setVersion(root, os.Args[2]); err != nil {
+			fail(err.Error())
+		}
 	case "coverage":
 		os.Exit(runCoverage(root, os.Getenv("COVERAGE_WRITE") == "1"))
 	default:

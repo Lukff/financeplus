@@ -1,10 +1,10 @@
 # Card
 
-A superfície branca que agrupa um bloco da tela. Dois paddings, nada no meio: `wide` (20px, `space-5`) nas telas amplas (Início, configurações, sincronização) e `work` (12px, `space-3`) em volta de listas e formulários de trabalho (Contas, Tags, Regras, Faturas). Uma tabela vai num `fp-table-card`, sem padding.
+The white surface that groups a block of the screen. Two paddings, nothing in between: `wide` (20px, `space-5`) on wide screens (Home, settings, sync) and `work` (12px, `space-3`) around work lists and forms (accounts, tags, rules, card statements). A table goes in a `fp-table-card`, without padding.
 
-**Marcação:** `div.fp-card` com `fp-card--wide` ou `fp-card--work`; `fp-card--center` para um cartão que só tem um EmptyState. Svelte: `Card.svelte` com `pad` (`wide` | `work` | `none`), `center` e `as` (`div` | `section`).
+**Markup:** `div.fp-card` with `fp-card--wide` or `fp-card--work`; `fp-card--center` for a card that only holds an EmptyState. Svelte: `Card.svelte` with `pad` (`wide` | `work` | `none`), `center` and `as` (`div` | `section`).
 
-- Cartões lado a lado como num painel vão numa grade (veja CardGrid), que define largura e altura.
-- Nenhuma borda colorida: o cartão se separa do fundo pela sombra `shadow-card`; destaque é trabalho de selo ou de texto.
-- Lista de itens é um cartão com linhas, nunca um cartão por item.
-- Sem sombra dentro de cartão e sem cartão dentro de cartão.
+- Cards side by side as in a dashboard go in a grid (see CardGrid), which sets width and height.
+- No colored border: the card separates from the background by the `shadow-card` shadow; emphasis is the job of a badge or of text.
+- A list of items is one card with rows, never one card per item.
+- No shadow inside a card and no card inside a card.

@@ -49,8 +49,23 @@ func checkLinks(files map[string]string, exists func(string) bool) []Issue {
 
 var codePath = regexp.MustCompile("`((?:docs|internal|services|frontend)/[^`\\s]*)`")
 
+// generatedPaths are git-ignored outputs the docs may name: a clean checkout does not have them.
+var generatedPaths = []string{
+	"frontend/bindings", "frontend/src/lib/paraglide", "frontend/node_modules",
+	"frontend/.e2e-dist", "frontend/.vitest", "frontend/test-results", "frontend/playwright-report",
+}
+
+func isGenerated(path string) bool {
+	for _, g := range generatedPaths {
+		if path == g || strings.HasPrefix(path, g+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // checkPaths reports repository paths named in backticks in the living docs that do not exist.
-// Paths with glob or placeholder characters are skipped.
+// Paths with glob or placeholder characters and generated outputs are skipped.
 func checkPaths(files map[string]string, exists func(string) bool) []Issue {
 	var out []Issue
 	for _, name := range sortedKeys(files) {
@@ -60,7 +75,7 @@ func checkPaths(files map[string]string, exists func(string) bool) []Issue {
 				continue
 			}
 			clean, _, _ := strings.Cut(strings.TrimSuffix(p, "/"), ":")
-			if !exists(clean) {
+			if !isGenerated(clean) && !exists(clean) {
 				out = append(out, Issue{"paths", name, p, fmt.Sprintf("path %q does not exist", p)})
 			}
 		}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -165,53 +164,6 @@ func TestImportConstraints(t *testing.T) {
 	var link sql.NullInt64
 	if err := c.QueryRow(`SELECT transaction_id FROM import_lines WHERE id = 1`).Scan(&link); err != nil || link.Valid {
 		t.Errorf("link after deleting the transaction = %v, %v", link, err)
-	}
-}
-
-// A schema version 2 ledger with data upgrades to the import schema without losing it.
-func TestMigrationUpOnSchemaV2Ledger(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "v2.db")
-	conn, err := sql.Open("sqlite", dsn(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider, err := newProvider(conn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := provider.UpTo(ctx, 2); err != nil {
-		t.Fatal(err)
-	}
-	assets, _ := RootAccountID(ctx, conn, "asset")
-	expenses, _ := RootAccountID(ctx, conn, "expense")
-	conn.Exec(`INSERT INTO transactions (date, description) VALUES ('2026-09-05', 'Padaria')`)
-	conn.Exec(`INSERT INTO splits (transaction_id, account_id, amount) VALUES (1, ?, -1500), (1, ?, 1500)`, assets, expenses)
-	conn.Close()
-
-	conn, err = Open(ctx, path)
-	if err != nil {
-		t.Fatalf("Open on schema v2 ledger: %v", err)
-	}
-	defer conn.Close()
-	if v, err := schemaVersion(ctx, conn); err != nil || v < 3 {
-		t.Fatalf("schema version = %d, %v", v, err)
-	}
-	var desc string
-	var batch sql.NullInt64
-	if err := conn.QueryRow(`SELECT description, import_batch_id FROM transactions WHERE id = 1`).Scan(&desc, &batch); err != nil {
-		t.Fatal(err)
-	}
-	if desc != "Padaria" || batch.Valid {
-		t.Errorf("transaction after migration = %q, %v", desc, batch)
-	}
-	var n int
-	conn.QueryRow(`SELECT COUNT(*) FROM splits`).Scan(&n)
-	if n != 2 {
-		t.Errorf("splits after migration = %d, want 2", n)
-	}
-	if _, err := GetImportBatch(ctx, conn, 1); !errors.Is(err, sql.ErrNoRows) {
-		t.Errorf("import tables not usable: %v", err)
 	}
 }
 

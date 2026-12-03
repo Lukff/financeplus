@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -23,6 +23,22 @@ describe("i18n message parity", () => {
     const enKeys = Object.keys(en);
     expect(enKeys.filter((k) => !(k in pt))).toEqual([]);
     expect(ptKeys.filter((k) => !(k in en))).toEqual([]);
+  });
+
+  // A text with a "_no_keyring" variant promises something only a password vault delivers.
+  it("never calls directly a message that has a variant for computers without a vault", () => {
+    const src = join(__dirname, "..");
+    const guarded = Object.keys(pt)
+      .filter((k) => k.endsWith("_no_keyring") && k.replace(/_no_keyring$/, "") in pt)
+      .map((k) => k.replace(/_no_keyring$/, ""));
+    const direct = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".svelte"))
+      .flatMap((f) => {
+        const text = readFileSync(join(src, f), "utf8");
+        return guarded.filter((k) => text.includes(`m.${k}()`)).map((k) => `${f}: ${k}`);
+      });
+    expect(guarded.length).toBeGreaterThan(0);
+    expect(direct).toEqual([]);
   });
 
   it("keeps identical placeholders and non-empty values for every key", () => {

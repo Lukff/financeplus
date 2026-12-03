@@ -1,12 +1,12 @@
 # CategoryBars
 
-Gráfico padrão de gastos por categoria: uma barra de composição em ordem fixa de slot e, abaixo, barras horizontais ordenadas por valor com rótulo, valor e porcentagem em texto.
+Standard chart of spending by category: a composition bar in fixed slot order and, below it, horizontal bars sorted by amount with label, amount and percentage in text.
 
-**Marcação:** um `fp-card` com cabeçalho (rótulo e total em `fp-amount`), a composição em segmentos flex com 2px de vão (`space-0-5`) e uma lista `role=table` de linhas em grade (rótulo com marcador, barra, valor, %). Svelte: props `items` (`{tagId, label, slot, value}`), `total`, `period`, `selectedId` (bind); eventos `drill(tagId)` e `showTable`.
+**Markup:** a `fp-card` with a header (label and total in `fp-amount`), the composition in flex segments with a 2px gap (`space-0-5`) and a `role=table` list of grid rows (label with marker, bar, amount, %). Svelte: props `items` (`{tagId, label, slot, value}`), `total`, `period`, `selectedId` (bind); events `drill(tagId)` and `showTable`.
 
-- Barras horizontais, nunca pizza: compara melhor e cabe rótulo. A rosca só serve para no máximo três fatias.
-- A composição segue a ordem dos slots (cores vizinhas sempre as mesmas, validadas para daltonismo); a lista segue o valor.
-- Sem categoria usa `tag-none` com hachura em 45° e o selo "revisar"; categorias além das oito primeiras viram "outras" em `tag-none`.
-- Cada linha mostra o valor em texto: a cor identifica, o número informa. "Ver como tabela" sempre presente.
-- Hover numa barra mostra dica com valor, %, número de lançamentos e variação contra o mês anterior. Clique abre as subcategorias no painel ao lado, que usam a cor da categoria-mãe.
-- Grade e eixos, quando houver, em `viz-grid` e `viz-axis`; barras com 14px de espessura e ponta de 4px.
+- Horizontal bars, never a pie: it compares better and fits a label. The donut only works for at most three slices.
+- The composition follows the slot order (neighboring colors always the same, validated for color blindness); the list follows the amount.
+- Uncategorized uses `tag-none` with 45° hatching and the "revisar" badge; categories beyond the first eight become "outras" in `tag-none`.
+- Each row shows the amount in text: color identifies, the number informs. "Ver como tabela" always present.
+- Hover on a bar shows a tooltip with amount, %, number of entries and change against the previous month. A click opens the subcategories in the side panel, which use the parent category's color.
+- Grid and axes, when present, in `viz-grid` and `viz-axis`; bars 14px thick with a 4px end.

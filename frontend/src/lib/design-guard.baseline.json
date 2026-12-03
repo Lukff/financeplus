@@ -160,7 +160,7 @@
     "raw": 0
   },
   "screens/ImportFlow.svelte": {
-    "styleLines": 273,
+    "styleLines": 270,
     "shared": 17,
     "raw": 14
   },
@@ -214,11 +214,6 @@
     "shared": 0,
     "raw": 0
   },
-  "screens/Placeholder.svelte": {
-    "styleLines": 4,
-    "shared": 0,
-    "raw": 0
-  },
   "screens/QuickEntryDialog.svelte": {
     "styleLines": 49,
     "shared": 0,
@@ -239,18 +234,13 @@
     "shared": 1,
     "raw": 4
   },
-  "screens/Reports.svelte": {
-    "styleLines": 4,
-    "shared": 0,
-    "raw": 0
-  },
   "screens/ReportsCashFlow.svelte": {
-    "styleLines": 102,
-    "shared": 2,
+    "styleLines": 75,
+    "shared": 0,
     "raw": 2
   },
   "screens/ReportsCompare.svelte": {
-    "styleLines": 80,
+    "styleLines": 76,
     "shared": 0,
     "raw": 7
   },
@@ -280,7 +270,7 @@
     "raw": 3
   },
   "screens/Rules.svelte": {
-    "styleLines": 75,
+    "styleLines": 71,
     "shared": 1,
     "raw": 4
   },
@@ -290,7 +280,7 @@
     "raw": 4
   },
   "screens/ScheduleDialog.svelte": {
-    "styleLines": 118,
+    "styleLines": 115,
     "shared": 0,
     "raw": 14
   },

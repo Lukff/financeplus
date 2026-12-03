@@ -62,7 +62,7 @@ tasks:
   audit:
     summary: Checks Go and frontend production dependencies for known vulnerabilities
     cmds:
-      - go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       - pnpm --dir frontend audit --prod
 
   verify:
@@ -73,6 +73,17 @@ tasks:
       - go run ./tools/docscheck coverage
       - task: audit
       - task: e2e
+
+  version:set:
+    summary: Writes the release version (task version:set -- 0.2.0) into VERSION and every build file that repeats it
+    cmds:
+      - go run ./tools/docscheck set-version {{.CLI_ARGS}}
+
+  release:artifacts:
+    summary: Builds the app for this OS and packages the binary with its license files into dist/ (not `task package`, which makes installers)
+    cmds:
+      - task: build
+      - go run ./tools/release package
 
   hooks:
     summary: Enables the repository git hooks in .githooks (T14), once per clone - commit message rules and docs consistency

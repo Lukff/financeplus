@@ -13,6 +13,7 @@ import (
 	"filippo.io/age"
 
 	"financeplus/internal/db"
+	"financeplus/internal/db/dbtest"
 	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
 )
@@ -438,18 +439,33 @@ func TestReceiveDoesNotLeaveTheLedgerInTheTmpFolder(t *testing.T) {
 	}
 }
 
+// A file a development build left in the folder is refused for what it is, not as corrupt.
+func TestAPreReleaseFileInTheFolderIsNotCalledCorrupt(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "dev.db")
+	conn, err := db.Create(ctx, path, "Ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.Close()
+	dbtest.MakePreRelease(t, path)
+	if _, err := verifyReceived(ctx, path, "any"); !errors.Is(err, db.ErrPreReleaseLedger) {
+		t.Errorf("verifyReceived = %v, want ErrPreReleaseLedger", err)
+	}
+}
+
 func TestAnOlderSchemaInTheFolderIsMigratedOnTheCopy(t *testing.T) {
 	ctx := context.Background()
 	_, b, _, folderB := pair(t)
-	supported, err := db.SupportedSchemaVersion()
+	older, err := db.SupportedSchemaVersion()
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The file the other computer (an older app) left in the folder.
 	oldPath := filepath.Join(t.TempDir(), "old.db")
-	conn, err := db.MigrateUpTo(ctx, oldPath, supported-1)
+	conn, err := db.MigrateUpTo(ctx, oldPath, older)
 	if err != nil {
-		t.Skip("cannot build an older ledger:", err)
+		t.Fatal(err)
 	}
 	db.SetMeta(ctx, conn, db.MetaLedgerID, b.ledger.ID)
 	db.SetMeta(ctx, conn, db.MetaDisplayName, "Ana (older app)")
@@ -468,6 +484,8 @@ func TestAnOlderSchemaInTheFolderIsMigratedOnTheCopy(t *testing.T) {
 	w.Close()
 	writeFile(t, filepath.Join(folderB, FileName(b.ledger.ID)), enc.Bytes())
 
+	dbtest.NewerApp(t)
+	supported, _ := db.SupportedSchemaVersion()
 	b.mustReceive(pass)
 	if b.displayName() != "Ana (older app)" || b.counter() != 7 {
 		t.Errorf("B = %q counter %d", b.displayName(), b.counter())

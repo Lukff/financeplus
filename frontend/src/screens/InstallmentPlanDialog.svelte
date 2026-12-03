@@ -21,7 +21,9 @@
   import Badge from "$lib/components/Badge.svelte";
   import Amount from "$lib/components/Amount.svelte";
 
-  let plan = $state.raw<PlanView | null>(null);
+  let loaded = $state.raw<PlanView | null>(null);
+  // Only the plan being asked for: the one opened before, or a late answer about it, is never shown.
+  const plan = $derived(loaded?.id === planDialog.planId ? loaded : null);
   let error = $state("");
   let anticipateOpen = $state(false);
   let editOpen = $state(false);
@@ -31,11 +33,14 @@
   let detachTarget = $state.raw<PlanItemView | null>(null);
 
   async function load() {
+    const id = planDialog.planId;
     error = "";
     try {
-      plan = await InstallmentService.Plan(planDialog.planId);
+      const answer = await InstallmentService.Plan(id);
+      if (id === planDialog.planId) loaded = answer;
     } catch (e) {
-      plan = null;
+      if (id !== planDialog.planId) return;
+      loaded = null;
       error = errorMessage(e);
     }
   }

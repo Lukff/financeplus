@@ -1,0 +1,37 @@
+# What every Linux job of ci.yml needs. The repository must already be checked out.
+name: Set up Linux
+description: Wails system packages, Go, pnpm, Node, Task, the Wails CLI and the frontend dependencies
+
+runs:
+  using: composite
+  steps:
+    - name: Linux packages for Wails (GTK 4 and WebKitGTK 6.0)
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        # Latest stable Go, not the go.mod floor: the audit must measure our code, not an unpatched stdlib.
+        go-version: stable
+
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: frontend/package.json
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+        cache-dependency-path: frontend/pnpm-lock.yaml
+
+    - name: Task and the Wails CLI (versions from the Taskfile and go.mod)
+      shell: bash
+      run: |
+        go install github.com/go-task/task/v3/cmd/task@v3.53.1
+        go install github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
+
+    - name: Frontend dependencies
+      shell: bash
+      run: pnpm --dir frontend install --frozen-lockfile

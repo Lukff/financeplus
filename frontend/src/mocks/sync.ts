@@ -209,7 +209,7 @@ export function createSyncBackend(
                 remoteFault: "",
                 remoteName: "",
                 remoteVersion: 1,
-                keyring: true,
+                keyring: !(globalThis as { __mockNoKeyring?: boolean }).__mockNoKeyring,
                 remembered: "",
                 plain: false,
                 bothForms: false,
@@ -264,7 +264,8 @@ export function createSyncBackend(
         if (folder === "/nuvem/incompleto") fail("sync_remote_incomplete");
         if (folder === "/nuvem/versao-nova") fail("sync_schema_too_new", { found: 99, supported: 10 });
         const added = addLedger("Livro da pasta");
-        if (!plain) passwords.set(added.id, passphrase);
+        if (!plain && !(globalThis as { __mockNoKeyring?: boolean }).__mockNoKeyring)
+          passwords.set(added.id, passphrase);
         return ok(added);
       },
       Passphrase: () => {
