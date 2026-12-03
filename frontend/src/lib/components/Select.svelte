@@ -37,6 +37,9 @@
 
   const ungrouped = $derived(options.filter((o) => !o.group));
   const groups = $derived([...new Set(options.filter((o) => o.group).map((o) => o.group as string))]);
+  // The options' `selected` stops counting once the user has chosen; the select's own value does not.
+  // Left unset when nothing matches, so the first option keeps showing.
+  const current = $derived(options.some((o) => o.value === value) ? String(value) : undefined);
 
   function onchange(event: Event & { currentTarget: HTMLSelectElement }) {
     const chosen = options.find((o) => String(o.value) === event.currentTarget.value);
@@ -47,7 +50,14 @@
 <Field {label} {hint} {error} id={idProp} {hideLabel} class={className}>
   {#snippet children(c)}
     <div class={["fp-control", size === "sm" && "fp-control--sm", error && "fp-control--error"]}>
-      <select id={c.id} class="fp-input" {onchange} aria-invalid={c.invalid} aria-describedby={c.describedBy}>
+      <select
+        id={c.id}
+        class="fp-input"
+        value={current}
+        {onchange}
+        aria-invalid={c.invalid}
+        aria-describedby={c.describedBy}
+      >
         {#each ungrouped as option (option.value)}
           <option value={String(option.value)} selected={option.value === value}>{option.label}</option>
         {/each}
