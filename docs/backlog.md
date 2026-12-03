@@ -329,8 +329,12 @@ rewrote the two committed icon files; the README says so. Ubuntu 24.04 and Debia
       limits.
 - [x] Each archive carries the app's `LICENSE` and the notices the licenses of what the binary
       includes ask for (added 02/12/2026, from the README review).
-- [ ] The first version is `0.1.0` (decided 03/12/2026: the placeholder stays as the real number),
+- [x] The first version is `0.1.0` (decided 03/12/2026: the placeholder stays as the real number),
       the release notes are read by the user, and the draft is published by the user.
+
+**Published (03/12/2026):** [`v0.1.0`](https://github.com/Lukff/financeplus/releases/tag/v0.1.0)
+(`1a43247`) is the latest release, with the Windows zip, the Linux tar.gz and `SHA256SUMS`. The
+publish command was run in a Claude session at the user's request.
 
 **As built (02/12/2026), license notices:** `tools/release package` generates
 `THIRD_PARTY_NOTICES.txt` and archives it with `LICENSE` (*Testing*, Releases from a tag). Checked on
@@ -340,8 +344,9 @@ the same three-file verification; its notices were not read.
 
 **Linux checks (03/12/2026):** single instance and M6-S5 were run (the password flows of M6-S5 on a
 local build of `8521d26`, the rest on the CI archive), and M8-S4 in a headless GNOME Shell; what is
-left of M8-S4 is in *Open checks*. The limits found are under *Linux findings*; the release notes do
-not state them yet.
+left of M8-S4 is in *Open checks*. The limits found are under *Linux findings*; the `0.1.0` release
+notes state the second launch, side snapping, window menu and no D-Bus ones, and not that M8-S4 was
+never checked by hand.
 
 **As built (02/12/2026), migrations:** `internal/db/migrations/00100_baseline.sql` replaces the 27
 earlier files; its schema and seed rows were compared with those of a ledger built by them and

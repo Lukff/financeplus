@@ -40,8 +40,8 @@ Open banking, mobile apps and automatic background sync are not part of it. The 
 
 ## Download
 
-Builds are published on the [releases page](https://github.com/Lukff/financeplus/releases). No
-version has been released yet; until then, build from source.
+Builds are published on the [releases page](https://github.com/Lukff/financeplus/releases); take
+the latest release. Its notes list the known limits.
 
 - **Requirements:** Windows 10 or 11 (tried on 11 only) with the WebView2 runtime, or Linux x86-64 with GTK 4 and
   WebKitGTK 6.0 (Ubuntu 24.04, Debian 13 or later). macOS is not built.
