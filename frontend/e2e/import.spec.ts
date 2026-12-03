@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import { ACCOUNT, CARD, dropFile, goTo, openLedger, registerRow, review, sample } from "./helpers";
 
 // The Importar screen on the mock bindings, with the synthetic Nubank OFX samples of
@@ -287,6 +287,12 @@ test("a file that cannot be read shows the translated reason, never a blank scre
   await expect(page.getByTestId("read-error")).toBeHidden();
 });
 
+/** The inner box sits in the middle of the outer one, horizontally. */
+async function expectCentered(outer: Locator, inner: Locator) {
+  const [o, i] = [(await outer.boundingBox())!, (await inner.boundingBox())!];
+  expect(Math.abs(o.x + o.width / 2 - (i.x + i.width / 2))).toBeLessThan(2);
+}
+
 test("with no bank account, creating one in place keeps the file and selects the account", async ({ page }) => {
   await openLedger(page);
   await goTo(page, "Importar");
@@ -305,6 +311,7 @@ test("with no bank account, creating one in place keeps the file and selects the
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("file-name")).toHaveText(ACCOUNT);
   await expect(page.getByLabel("Em qual conta entra?").locator("option:checked")).toHaveText("Nubank");
+  await expect(page.locator(".pickaccount")).toHaveCSS("max-width", "520px");
   await page.getByRole("button", { name: "Revisar lançamentos" }).click();
   await expect(page.getByRole("heading", { name: "Revisar antes de importar" })).toBeVisible();
 });
@@ -314,6 +321,9 @@ test("with no card the account form opens on card, and cancelling keeps the file
   await goTo(page, "Importar");
   await dropFile(page, CARD, sample(CARD));
   await expect(page.getByText("Você ainda não tem um cartão de crédito")).toBeVisible();
+  await expectCentered(page.locator(".fp-card:has(.fp-empty)"), page.locator(".fp-empty"));
+  // The file card gets its styles from the import screen: without them a value is indented as a browser default.
+  await expect(page.getByTestId("file-name")).toHaveCSS("margin-left", "0px");
   await page.getByRole("button", { name: "Criar conta" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Qual conta vamos cadastrar?" });

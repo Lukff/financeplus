@@ -3,6 +3,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import type { ImportFile } from "$bindings";
   import Button from "$lib/components/Button.svelte";
+  import Card from "$lib/components/Card.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import Select from "$lib/components/Select.svelte";
   import { formatCount, formatDate } from "$lib/format";
@@ -82,14 +83,16 @@
   </dl>
 </div>
 
-<div class="fp-card pickaccount">
-  {#if noAccount}
+{#if noAccount}
+  <Card center>
     <EmptyState
       icon={Landmark}
       title={kind === "credit_card" ? m.imp_no_account_card() : m.imp_no_account_bank()}
       actions={[{ label: m.imp_create_account(), variant: "primary", onclick: () => (creating = true) }]}
     />
-  {:else}
+  </Card>
+{:else}
+  <div class="fp-card pickaccount">
     <Select
       label={m.imp_account_label()}
       options={accountOptions}
@@ -105,8 +108,8 @@
         </div>
       </div>
     {/if}
-  {/if}
-</div>
+  </div>
+{/if}
 {#if readError}
   <div class="fp-hint fp-hint--error problem" role="alert" data-testid="read-error">
     <TriangleAlert class="fp-ico" aria-hidden="true" />

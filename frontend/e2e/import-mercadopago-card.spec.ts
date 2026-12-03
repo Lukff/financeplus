@@ -62,6 +62,7 @@ test("imports the card invoice: summary, payment paired with the bank side, paye
   await expect(page.getByTestId("invoice-total")).toContainText("1.827,50");
   await expect(page.getByTestId("invoice-cards")).toContainText("Cartão final 4821: 9 lançamentos");
   await expect(page.getByTestId("invoice-cards")).toContainText("Cartão final 7305: 3 lançamentos");
+  await expect(page.getByTestId("invoice-cards")).toHaveCSS("list-style-type", "none");
   await expect(page.getByTestId("invoice-summary-only")).toContainText("Encargos só no resumo da fatura");
   await expect(page.getByTestId("invoice-charge-interest")).toContainText("Juros do mês anterior: R$");
   await expect(page.getByTestId("invoice-charge-interest")).toContainText("3,25");
