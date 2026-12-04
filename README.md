@@ -50,7 +50,7 @@ the latest release. Its notes list the known limits.
   (`Get-FileHash <file>` on Windows, `sha256sum -c SHA256SUMS --ignore-missing` on Linux).
 - Each archive holds the executable, the app's license and `THIRD_PARTY_NOTICES.txt`, with the
   licenses of what the executable includes.
-- From the version after `0.1.0`, Windows also has an installer (`…-installer.exe`): it installs for
+- From `0.2.0`, Windows also has an installer (`…-installer.exe`): it installs for
   your user only, with a Start menu entry. Uninstalling keeps your ledgers unless you mark the
   option to remove them.
 - From the same version, Debian and Ubuntu also have a package (`…-linux-amd64.deb`), installed with
@@ -160,7 +160,7 @@ The app keeps ledgers, backups and logs in the local application data folder
 sync folder, and none of those files is encrypted. The ledger password is kept only in the operating
 system keyring; where there is none, it is typed each time.
 
-There is no telemetry. From the version after `0.1.0`, the app asks GitHub for the latest release
+There is no telemetry. From `0.2.0`, the app asks GitHub for the latest release
 when it opens (Settings turns that off) and when you ask; nothing about you or your ledgers is sent,
 and nothing is downloaded or installed.
 

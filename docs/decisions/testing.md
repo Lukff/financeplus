@@ -183,7 +183,7 @@ component.
   version alone.
 - **`task version:set -- X.Y.Z`** (`docscheck set-version`) writes `VERSION` and the copies the tools
   need: `build/config.yml`, `build/windows/info.json`, `build/linux/nfpm/nfpm.yaml`,
-  `build/windows/nsis/wails_tools.nsh`, `build/darwin/Info.plist` and the two MSIX manifests (four
+  `build/windows/nsis/wails_tools.nsh`, `build/windows/wails.exe.manifest`, `build/darwin/Info.plist` and the two MSIX manifests (four
   numbers, `.0` added). The rule
   `version-files` fails when a copy disagrees with `VERSION`.
 - **No linker flags.** The stamp comes from Go itself, so the stock Taskfiles only lose
