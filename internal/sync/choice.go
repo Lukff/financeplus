@@ -4,10 +4,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
+	"financeplus/internal/db"
+	"financeplus/internal/errs"
 	"financeplus/internal/ledgers"
 )
 
@@ -69,7 +74,8 @@ func (s *Syncer) Choice(ctx context.Context) (ChoiceInfo, error) {
 // hash the user saw. If the send fails the copy is removed again and nothing changed.
 //
 // The passphrase must open the file being set aside; if that file does not open at all, the
-// passphrase typed becomes the folder file's new one.
+// passphrase typed becomes the folder file's new one. A file saved by a newer app is never replaced
+// (sync_schema_too_new): this app cannot say what it would throw away.
 func (s *Syncer) KeepMine(ctx context.Context, passphrase, expectHash string) (Outcome, error) {
 	if expectHash == "" {
 		return "", ErrRemoteChangedAgain
@@ -90,6 +96,9 @@ func (s *Syncer) KeepMine(ctx context.Context, passphrase, expectHash string) (O
 		return "", ErrRemoteChangedAgain
 	}
 
+	if err := s.refuseNewer(ctx, e.ID, target, plain, passphrase); err != nil {
+		return "", err
+	}
 	backup, err := s.backupFolderFile(e.ID, target, plain, expectHash)
 	if err != nil {
 		return "", err
@@ -100,6 +109,32 @@ func (s *Syncer) KeepMine(ctx context.Context, passphrase, expectHash string) (O
 		return "", err
 	}
 	return out, nil
+}
+
+// refuseNewer reads a copy of the folder file and reports one saved with a newer schema. Anything
+// else that stops the reading is left to the checks of the send.
+func (s *Syncer) refuseNewer(ctx context.Context, ledgerID, target string, plain bool, passphrase string) error {
+	tmp := s.manager().TmpDir()
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		return fmt.Errorf("create tmp dir: %w", err)
+	}
+	dir, err := os.MkdirTemp(tmp, "folder-*")
+	if err != nil {
+		return fmt.Errorf("create tmp dir: %w", err)
+	}
+	defer os.RemoveAll(dir)
+	if !plain && passphrase == "" {
+		passphrase = s.recalled(ledgerID)
+	}
+	plainPath := filepath.Join(dir, "folder.db")
+	if _, err := fetchRemote(target, plain, filepath.Join(dir, "folder.age"), plainPath, passphrase, ""); err != nil {
+		return nil
+	}
+	_, err = db.Inspect(ctx, plainPath)
+	if e, ok := errs.As(err); ok && errors.Is(err, db.ErrSchemaTooNew) {
+		return ErrSchemaTooNew.With("found", e.Params["found"], "supported", e.Params["supported"])
+	}
+	return nil
 }
 
 // backupFolderFile copies the folder file to the ledger's backups, checking that what was copied is

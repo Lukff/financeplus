@@ -58,6 +58,28 @@ the latest release. Its notes list the known limits.
 - Development builds made before the first release used another database format: their ledgers
   cannot be opened.
 
+## Updating and going back
+
+Your ledgers are kept apart from the program (see *Privacy and data*), so replacing the program
+leaves them where they are.
+
+- **Update:** close the app, then run the new release's installer, install its `.deb`, or replace
+  the executable with the one in its archive. When a new version changes the ledger format, it first
+  keeps a copy of each ledger it opens, named `…-before-migration.db`, among that ledger's backups.
+- **Two computers on one synced folder:** update both. A computer on the older version refuses a
+  folder file saved in a newer format, says so and changes nothing. Version `0.1.0` still lets
+  "Manter a minha" ("Keep mine") replace such a file (the file replaced stays in that computer's
+  backups): update before using it.
+- **Go back:** close the app and install the older release the same way (for the `.deb`,
+  `sudo apt install --allow-downgrades ./<file>`). If the ledger format did not change, that is all.
+  If the older version says a ledger was created by a newer one, open the app's data folder, find
+  the ledger's id in `ledgers.json`, move `ledgers/<id>.db` and its `-wal` and `-shm` files (if
+  any) somewhere safe, and copy the wanted `backups/<id>/…-before-migration.db` to
+  `ledgers/<id>.db`. What you entered after the update is not in that copy.
+- **After going back, with sync:** the folder may still hold the newer version's file. Sending from
+  the older version replaces it with the restored ledger; update the other computer, or leave sync
+  alone, if you still need what is in it.
+
 ## Build from source
 
 You need:

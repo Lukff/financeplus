@@ -517,8 +517,9 @@ unpinned tools to build.
 That run found two defects, fixed afterwards and not yet tried on Linux: the package did not declare
 the glibc it needs (now `libc6 (>= 2.38)`, and the release refuses a binary needing a newer one;
 the check read a real Linux program on Windows), and the native dialogs' button said "Open" in
-Portuguese (its text now comes from the interface). Ubuntu 24.04, Debian 13 and a package built by
-the release workflow were not tried.
+Portuguese (its text now comes from the interface). A dry run of the release workflow on `2754435`
+(04/12/2026) then built the `.deb` on `ubuntu-24.04`, which passed the glibc check, and listed it in
+`SHA256SUMS`; that package was not installed. Ubuntu 24.04 and Debian 13 were not tried.
 
 #### M12-S4: Update from inside the app
 
@@ -539,13 +540,22 @@ updating is one action.
 updating never costs me the ledger.
 
 **Acceptance criteria**
-- [ ] A synthetic ledger created by `0.1.0` is kept as a fixture and opened by every later build in
+- [x] A synthetic ledger created by `0.1.0` is kept as a fixture and opened by every later build in
       a test, with the integrity check.
 - [ ] The first release with a new migration is tried on a copy of that ledger: the
       `before-migration` backup is written and restores.
-- [ ] A synced folder file used by two computers on different versions is explained on both, with
+- [x] A synced folder file used by two computers on different versions is explained on both, with
       neither file damaged.
-- [ ] The README says how to update and how to go back.
+- [x] The README says how to update and how to go back.
+
+**As built (04/12/2026):** the fixture is `internal/db/dbtest/testdata/ledger-0.1.0.sql`, a text dump
+of a synthetic ledger written by the code of tag `v0.1.0` with a row in every table; the tests open
+it with this build and with one more migration, and exercise the `before-migration` backup and the
+way back on it (the second criterion stays open until a release really adds a migration). Between
+versions, the newer computer migrates an older folder file on a copy; the older one refuses a newer
+file on receive, on "use the folder's version" and now also on "Manter a minha", which would have
+replaced it (`0.1.0` still does, keeping a backup). The two versions were simulated in tests; no two
+different releases with different formats exist yet.
 
 **Out of scope:** paid signing, macOS, silent or automatic updates, app stores.
 
@@ -559,8 +569,10 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M12-S3:** run the release dry run: the `.deb` built on `ubuntu-24.04` and its glibc check;
-  on Linux, the dialog button in Portuguese; install on Ubuntu 24.04 or Debian 13.
+- [ ] **M12-S5:** the way back in the README, followed by hand, and the refusal of "Manter a minha"
+  seen in the real window; both need a release with a new migration.
+- [ ] **M12-S3:** on Linux, the dialog button in Portuguese; a `.deb` built by the release workflow
+  installed, on Ubuntu 24.04 or Debian 13.
 - [ ] **M12-S2:** an installer built by the release workflow (NSIS 3.11) has not been run; on a
   Windows in English, the language picked by itself and the message of an unmarked uninstall with
   the app open.

@@ -80,6 +80,10 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   converter exists. Migration numbers below `00100` cited in `docs/decisions/` are those folded
   ones. New migrations are numbered from `00101`; each must carry over the rows of
   `internal/db/testdata/baseline_data.sql` (`TestBaselineDataSurvivesLaterMigrations`).
+  `internal/db/dbtest/testdata/ledger-0.1.0.sql` is a synthetic ledger with every table filled,
+  written by the `0.1.0` code and dumped as text (database files never enter the repository,
+  04/12/2026). It is never edited or regenerated: every build must open it with all its rows
+  (`TestALedgerOf010Opens`).
 - **Logging:** stdlib `log/slog`, to a file in the local app data folder.
 - **Hashing:** stdlib `crypto/sha256` (identity of the encrypted sync file, import fingerprints).
 - **Credentials / secrets:** `zalando/go-keyring` for the optional remembered sync passphrase,

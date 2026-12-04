@@ -169,7 +169,12 @@ Both choices carry the folder file hash the screen was built from and refuse
 
 On receive, an older ledger is migrated on the temporary copy; a newer one is refused with a clear
 message (update the app first). The check uses `db.Inspect` on the decrypted copy before anything is
-replaced.
+replaced. "Manter a minha" makes the same check on the folder file it is about to set aside and
+refuses a newer one (`sync_schema_too_new`, 04/12/2026): an older app cannot say what it would throw
+away. Anything else that stops that reading leaves the choice to the send's own checks, so a file
+that does not open can still be set aside. `0.1.0` does not have this refusal. A send in any other
+state looks only at the file's hash, so after a computer goes back to an older version its next send
+replaces the newer file it had itself sent or received.
 
 ### Encryption
 

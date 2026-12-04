@@ -284,6 +284,45 @@ func TestSchemaNewerThanTheAppIsRefusedBeforeReplacing(t *testing.T) {
 	assertSound(t, []*machine{b}, folderB)
 }
 
+func TestAnOlderAppNeverReplacesANewerFolderFile(t *testing.T) {
+	ctx := context.Background()
+	a, b, folderA, folderB := pair(t)
+	supported, err := db.SupportedSchemaVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, _ := a.session.DB()
+	if _, err := conn.Exec(`INSERT INTO goose_db_version (version_id, is_applied) VALUES (?, 1)`, supported+1); err != nil {
+		t.Fatal(err)
+	}
+	aSendsV2(t, a, b, folderA, folderB)
+	b.rename("Ana on the older app")
+	file := filepath.Join(folderB, FileName(b.ledger.ID))
+	delivered, _ := os.ReadFile(file)
+	choice, err := b.syncer.Choice(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = b.syncer.UseFolder(ctx, pass, choice.RemoteHash, false)
+	wantCode(t, err, ErrSchemaTooNew)
+	if err := b.session.AdoptPassword(ctx, b.ledger.ID, pass); err != nil {
+		t.Fatal(err)
+	}
+	for _, typed := range []string{pass, ""} { // typed, and taken from the keyring
+		_, err = b.syncer.KeepMine(ctx, typed, choice.RemoteHash)
+		wantCode(t, err, ErrSchemaTooNew)
+	}
+
+	if now, _ := os.ReadFile(file); !bytes.Equal(now, delivered) {
+		t.Error("the newer folder file was replaced")
+	}
+	if b.displayName() != "Ana on the older app" || len(b.backups(ledgers.BackupDiscardedRemote)) != 0 {
+		t.Error("the older computer was touched")
+	}
+	assertSound(t, []*machine{b}, folderB)
+}
+
 func TestAnotherLedgersFileUnderThisLedgersNameIsRefused(t *testing.T) {
 	a, b, folderA, folderB := pair(t)
 	aSendsV2(t, a, b, folderA, folderB)
