@@ -3,8 +3,11 @@
 // release notes.
 //
 //	go run ./tools/release check-tag vX.Y.Z   the tag must be v + the VERSION file
-//	go run ./tools/release package            archive bin/financeplus(.exe) and the licenses into dist/
-//	go run ./tools/release verify             every archive in dist/ holds only those files
+//	go run ./tools/release package            archive bin/financeplus(.exe) and the licenses into dist/,
+//	                                          on Windows also the installer (needs NSIS), on Linux
+//	                                          also the Debian package (needs the Wails CLI)
+//	go run ./tools/release verify             every archive in dist/ holds only those files, and each
+//	                                          has its installer or package
 //	go run ./tools/release checksums          write dist/SHA256SUMS
 //	go run ./tools/release notes vX.Y.Z       print the release notes of that tag
 package main
@@ -59,6 +62,20 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Println(path)
+		if runtime.GOOS == "windows" {
+			installer, err := buildInstaller(binDir, distDir, version, runtime.GOARCH, license, notices)
+			if err != nil {
+				return err
+			}
+			fmt.Println(installer)
+		}
+		if runtime.GOOS == "linux" {
+			deb, err := buildDeb(binDir, distDir, version, runtime.GOARCH, license, notices)
+			if err != nil {
+				return err
+			}
+			fmt.Println(deb)
+		}
 		return verifyDir(distDir)
 	case "verify":
 		return verifyDir(distDir)

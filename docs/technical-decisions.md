@@ -80,6 +80,10 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   converter exists. Migration numbers below `00100` cited in `docs/decisions/` are those folded
   ones. New migrations are numbered from `00101`; each must carry over the rows of
   `internal/db/testdata/baseline_data.sql` (`TestBaselineDataSurvivesLaterMigrations`).
+  `internal/db/dbtest/testdata/ledger-0.1.0.sql` is a synthetic ledger with every table filled,
+  written by the `0.1.0` code and dumped as text (database files never enter the repository,
+  04/12/2026). It is never edited or regenerated: every build must open it with all its rows
+  (`TestALedgerOf010Opens`).
 - **Logging:** stdlib `log/slog`, to a file in the local app data folder.
 - **Hashing:** stdlib `crypto/sha256` (identity of the encrypted sync file, import fingerprints).
 - **Credentials / secrets:** `zalando/go-keyring` for the optional remembered sync passphrase,
@@ -117,6 +121,42 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   builder reads as a space.
 - **External dependencies only with justification**; each new one is recorded here.
 
+- **Update check** *(Decided, M12-S1)*: the app's only network request of its own is a `GET` of
+  `https://api.github.com/repos/Lukff/financeplus/releases/latest` (drafts and prereleases never
+  answer), with `User-Agent: FinancePlus` and nothing about the user or the ledgers; GitHub sees the
+  caller's address. It runs when the app opens, unless this computer turned that off, and when asked
+  in Configurações. `internal/updates` compares `MAJOR.MINOR.PATCH` and builds the release page
+  address itself, so the answer never chooses what gets opened; nothing is downloaded or installed.
+  Every failure is `update_unavailable`: silent on opening, a message when asked. The choice lives in
+  `settings.json` in the data folder; an unreadable file means no check on opening. The notice is a
+  toast that stays until dismissed.
+- **Updating from inside the app** *(Rejected, M12-S4, 04/12/2026)*: updating is done by hand
+  (README, *Updating and going back*). Wails' `pkg/updater` (alpha2.117) refuses the published
+  archives, installs a download missing from `SHA256SUMS` unverified and, in a folder it cannot
+  write (a `.deb` install), closes the app without reopening it; the findings are in the story
+  (`backlog.md`). A later try starts from them.
+- **Windows installer** *(Decided, M12-S2)*: NSIS, from `build/windows/nsis/project.nsi`. MSIX was
+  ruled out: Windows installs a package only when it is signed by a certificate it trusts, and no
+  paid signing is planned. It installs per user in `%LOCALAPPDATA%\Programs\FinancePlus` with no
+  administrator prompt, brings the WebView2 bootstrapper, and over an older version only replaces
+  its files. Uninstalling deletes the files it installed, one by one, since the person may have
+  chosen a folder with other things. Removing the local data is an option unmarked by default,
+  confirmed a second time, never taken by a silent uninstall: the program itself does it
+  (`--remove-local-data`: data folder and saved passwords, never a sync folder; nothing is removed
+  while a file of the data folder is open or if the passwords cannot be removed), and then the
+  uninstaller deletes the WebView2 data.
+- **Linux package** *(Decided, M12-S3)*: a `.deb` beside the `tar.gz`, built by the packager of the
+  Wails CLI from `build/linux/nfpm/nfpm.yaml`: the program in `/usr/bin`, the brand's vector icon,
+  the license and notices in `/usr/share/doc/financeplus`, dependencies on GTK 4 and WebKitGTK 6.0,
+  `libc6` at the version the binary needs (`tools/release` reads it and refuses a newer need) and no
+  maintainer script. The menu entry is `org.wails.financeplus.desktop`, the application id
+  Wails gives the window, so the desktop pairs the two, under *Office* and *Finance*. Nothing in a
+  home folder belongs to the package, so upgrading and removing it keep the data. No AppImage:
+  tried, it was fifteen times the size, still needed the system's WebKitGTK, would not start on older
+  distributions when built on a newer one, and its tooling downloads unpinned programs.
+- **Native dialogs:** the frontend passes the title and the confirm button's text; without it the
+  Linux dialog says "Open" in any language.
+
 ## Language and conventions
 
 - **Code, identifiers, documentation and commit messages in English** *(Decided)*. UI text in
@@ -142,7 +182,8 @@ internal/buildinfo/   # binary version, commit and build date
 internal/reports/     # report queries feeding dashboards (series, aggregates)
 internal/sync/        # send/receive of the encrypted file, change detection, both-changed choice
 internal/ledgers/     # ledger registry: create/open/rename/delete, ledger password (keyring), add from sync folder
-internal/config/      # machine-local config (paths, machine id, keyring)
+internal/config/      # machine-local config (paths, machine id, keyring, settings)
+internal/updates/     # asks whether a newer release is published
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # anonymized statement fixtures per importer
 docs/

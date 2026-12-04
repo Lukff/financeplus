@@ -4,9 +4,12 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"log"
 	"log/slog"
+	"os"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -40,13 +43,13 @@ var assets embed.FS
 var appIcon []byte
 
 // pickFile returns "" when the user cancels.
-func pickFile(title, filterName, filterPattern string) (string, error) {
+func pickFile(title, button, filterName, filterPattern string) (string, error) {
 	app := application.Get()
 	if app == nil {
 		return "", nil
 	}
 	dialog := app.Dialog.OpenFile().SetTitle(title).CanChooseFiles(true).CanChooseDirectories(false).
-		AddFilter(filterName, filterPattern)
+		SetButtonText(button).AddFilter(filterName, filterPattern)
 	if w := app.Window.Current(); w != nil {
 		dialog.AttachToWindow(w)
 	}
@@ -54,20 +57,48 @@ func pickFile(title, filterName, filterPattern string) (string, error) {
 }
 
 // pickFolder returns "" when the user cancels.
-func pickFolder(title string) (string, error) {
+func pickFolder(title, button string) (string, error) {
 	app := application.Get()
 	if app == nil {
 		return "", nil
 	}
 	dialog := app.Dialog.OpenFile().SetTitle(title).CanChooseFiles(false).CanChooseDirectories(true).
-		CanCreateDirectories(true)
+		CanCreateDirectories(true).SetButtonText(button)
 	if w := app.Window.Current(); w != nil {
 		dialog.AttachToWindow(w)
 	}
 	return dialog.PromptForSingleSelection()
 }
 
+// openURL opens a page in the system browser.
+func openURL(url string) error {
+	app := application.Get()
+	if app == nil {
+		return nil
+	}
+	return app.Browser.OpenURL(url)
+}
+
+// removeDataFlag is what the uninstaller passes when the person asked for their data to go too.
+const removeDataFlag = "--remove-local-data"
+
+// removeLocalData opens no window and no log: the log lives in the folder being removed.
+func removeLocalData() int {
+	dataDir, err := config.DataDir()
+	if err == nil {
+		err = config.RemoveLocalData(dataDir)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	if slices.Equal(os.Args[1:], []string{removeDataFlag}) {
+		os.Exit(removeLocalData())
+	}
 	dataDir, err := config.DataDir()
 	if err != nil {
 		log.Fatalf("data dir: %v", err)
@@ -148,6 +179,7 @@ func main() {
 			application.NewServiceWithOptions(services.NewSyncService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewTagService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewTransactionService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewUpdateService(dataDir, build.Version, openURL), svcOpts),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

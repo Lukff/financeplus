@@ -37,7 +37,7 @@
   export async function start() {
     let picked: string;
     try {
-      picked = await FileService.PickFolder(m.sync_add_pick_title());
+      picked = await FileService.PickFolder(m.sync_add_pick_title(), m.dialog_folder_button());
     } catch (cause) {
       toasts.push({ title: errorMessage(cause), detail: rawDetail(cause), tone: "error" });
       return;

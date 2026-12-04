@@ -91,13 +91,14 @@ internal/schedule/    # recurrence rules, forecasts, detection; businessday/ (we
 internal/cards/       # statement cycles, payments, installment dates
 internal/installment/ # "Parcela n/N" marker parser
 internal/budget/      # budgets, realized vs. planned
-internal/buildinfo/   # binary version, commit and build date
+internal/buildinfo/   # binary version, commit, date
+internal/updates/     # newer release check
 internal/reports/     # report queries for dashboards
 internal/reportsets/  # saved report filters
-internal/sync/        # send/receive of one encrypted file, state, encryption, both-changed choice
+internal/sync/        # send/receive of one encrypted file, state, encryption, conflicts
 internal/config/      # machine-local config (paths, machine id, keyring)
-internal/textfold/    # case- and accent-insensitive matching
-internal/dates/       # day and month arithmetic shared by the core
+internal/textfold/    # case/accent-insensitive matching
+internal/dates/       # shared day and month arithmetic
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures
 docs/                 # design-system/: the Pomar
@@ -168,7 +169,7 @@ task lint           # go vet, go mod tidy -diff, staticcheck, check, ESLint, Pre
 task audit          # govulncheck and pnpm audit --prod
 task verify         # lint, test, coverage floor, audit, e2e
 task e2e            # Playwright on mock build (E2E_DEV=1: dev server)
-task release:artifacts  # build and zip the binary
+task release:artifacts  # build and package
 task design:tokens  # regenerate tokens.css from tokens.json
 task hooks          # once per clone: enable the git hooks
 ```

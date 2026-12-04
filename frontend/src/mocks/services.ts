@@ -82,6 +82,34 @@ function find(id: string): LedgerSummary {
 
 const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
 
+/** A test chooses what a check finds with globalThis.__mockUpdate; without it the app is up to date. */
+const mockUpdate = () => (globalThis as { __mockUpdate?: "newer" | "offline" }).__mockUpdate;
+// Kept in the session storage so it survives a reload, as the file of this computer does.
+const UPDATE_OFF = "mock.updateOnOpenOff";
+const onOpen = () => sessionStorage.getItem(UPDATE_OFF) === null;
+function checkLatest() {
+  if (mockUpdate() === "offline") fail("update_unavailable");
+  const newer = mockUpdate() === "newer";
+  return { newer, version: newer ? "9.9.0" : "0.0.0" };
+}
+
+export const UpdateService = {
+  Check: async () => checkLatest(),
+  CheckOnOpen: async () => (onOpen() && mockUpdate() === "newer" ? checkLatest() : null),
+  OnOpen: () => ok(onOpen()),
+  SetOnOpen: (on: boolean) => {
+    if (on) sessionStorage.removeItem(UPDATE_OFF);
+    else sessionStorage.setItem(UPDATE_OFF, "1");
+    return ok(undefined);
+  },
+  /** The addresses a test expects the system browser to get. */
+  OpenRelease: (version: string) => {
+    const g = globalThis as { __mockOpenedReleases?: string[] };
+    (g.__mockOpenedReleases ??= []).push(version);
+    return ok(undefined);
+  },
+};
+
 export const LedgerService = {
   List: () => ok([...ledgers].sort((a, b) => b.lastOpened.localeCompare(a.lastOpened) || a.name.localeCompare(b.name))),
   Create: (name: string, currency = "") => {
@@ -326,12 +354,13 @@ interface PickedFile {
  * set `window.__mockPickedFile` to what the dialog should return; unset means the user cancelled.
  */
 export const FileService = {
-  PickStatement: (_title: string, _filterName: string, _filterPattern: string) => {
+  PickStatement: (_title: string, _button: string, _filterName: string, _filterPattern: string) => {
     const picked = (globalThis as { __mockPickedFile?: PickedFile }).__mockPickedFile;
     return ok<PickedFile>(picked ?? { chosen: false, name: "", data: "" });
   },
   /** Like PickStatement: tests set `window.__mockPickedFolder`; unset means the user cancelled. */
-  PickFolder: (_title: string) => ok((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder ?? ""),
+  PickFolder: (_title: string, _button: string) =>
+    ok((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder ?? ""),
 };
 
 // The Go shell tells the screens after every committed write (`db.OnWrite`); the mocks do the same

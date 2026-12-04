@@ -12,11 +12,13 @@ func versionReader(version string, override map[string]string) func(string) (str
 	files := map[string]string{
 		"VERSION":                             version + "\n",
 		"build/config.yml":                    "info:\n  version: \"" + version + "\" # The application version\n",
+		"build/windows/nsis/wails_tools.nsh":  `!define INFO_PRODUCTVERSION "` + version + `"`,
 		"build/windows/info.json":             `{"fixed": {"file_version": "` + version + `"}, "info": {"0000": {"ProductVersion": "` + version + `"}}}`,
 		"build/linux/nfpm/nfpm.yaml":          "name: x\nversion: \"" + version + "\"\n",
 		"build/darwin/Info.plist":             "<key>CFBundleShortVersionString</key>\n\t\t<string>" + version + "</string>\n<key>CFBundleVersion</key>\n\t\t<string>" + version + "</string>",
 		"build/windows/msix/app_manifest.xml": "<Identity\n    Version=\"" + version + ".0\" />\n<T MinVersion=\"10.0.1.0\" />",
 		"build/windows/msix/template.xml":     "<Identity\n        Version=\"" + version + ".0\"\n/>",
+		"build/windows/wails.exe.manifest":    "<assemblyIdentity name=\"com.financeplus.app\" version=\"" + version + "\"/>",
 	}
 	for k, v := range override {
 		files[k] = v

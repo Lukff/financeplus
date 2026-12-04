@@ -276,7 +276,8 @@ upcoming bills/statements) with a selection of these charts.
 - Local automatic backups per ledger (before an import undo, a receive, a restore and a
   migration, and the version set aside in a both-changed choice), the newest 30 of each kind,
   restorable from settings.
-- No telemetry, no network access except the user's own folders.
+- No telemetry. The only network access of the app's own is asking GitHub for the latest release,
+  on opening (can be turned off) and on demand; it sends nothing about the user or the ledgers.
 
 ## MVP and milestones
 
@@ -296,7 +297,7 @@ own:
 | **M9: Other currencies** | A main currency per ledger (BRL or USD) and accounts in the other one (value and quantity per split, rates recorded from entries or typed by hand, never fetched), spending and transfers with the real rate, every total in the ledger's main currency; statements in another currency imported | A dollar account in the same ledger as everything else, or a whole ledger kept in dollars |
 | **M10: Import: transfers and more formats** | Pairing the two sides of a Pix or TED between own accounts, rules and history that propose the other account, matching a statement line to a recorded entry, a CSV importer with column mapping, more OFX files | A month of statements from every bank imported with no transfer counted twice |
 | **M11: First release** | A `develop` to `main` branch flow, one version shown in the app, CI that runs the full validation on a clean machine, a version tag that builds the Windows and Linux executables into a draft GitHub release, and a README for newcomers | A tag on `main` gives a draft release the user ran on Windows and Linux |
-| **M12: Installer and update path** | A manual check for a newer release, a Windows installer, a Linux package, a spike on updating from inside the app, and a ledger that survives moving across versions | Someone installs the app, learns of a new version and moves to it without risk to their data |
+| **M12: Installer and update path** | A check for a newer release on opening and on demand, a Windows installer, a Linux package, a spike on updating from inside the app, and a ledger that survives moving across versions | Someone installs the app, learns of a new version and moves to it without risk to their data |
 
 Sync (M3) can be brought forward if real use on two machines starts before M2 ends.
 
@@ -310,7 +311,8 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
   needed if source-specific importers are brought back after M2.
 - **Rename "livro" to something friendlier (12/11/2026):** a ledger works as a person's profile (it holds
   their accounts and their preferences). Decide whether the UI should call it "perfil" or another word,
-  and update the Pomar vocabulary with it.
+  and update the Pomar vocabulary with it. Prioritized on 04/12/2026, together with presenting
+  ledgers as profiles on the start screen (`backlog.md`, *Ideas*).
 - ~~Importing history from GnuCash~~: resolved on 28/11/2026: dropped, no one-time import.
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).
@@ -359,3 +361,6 @@ No sync question is open.
 | 28/11/2026 | **M10 detailed** in `backlog.md` (S1 to S5: transfer pairs, rules that propose the other account, matching a possible duplicate, CSV with column mapping, more OFX files), from the GnuCash import study. **Importing a GnuCash book is dropped** (open question closed). |
 | 01/12/2026 | **M11 detailed** in `backlog.md` (S1 to S6: branch flow, one version, CI, release from a tag, README, loose ends before the first tag), from the release priorities of 30/11/2026; installer and update path stay in *Ideas*. |
 | 03/12/2026 | **M12 detailed** in `backlog.md` (S1 to S5: version check, Windows installer, Linux package, update from inside the app, ledgers across versions), from items 2 and 3 of the release priorities of 30/11/2026, which leave *Ideas*. Decisions are proposals to confirm per story. |
+| 04/12/2026 | **M12 decisions confirmed** by the user, with one change: the check for a newer version also runs when the app opens and shows a notification inside the app. |
+| 04/12/2026 | **Uninstalling may remove local data:** M12-S2 gains an option in the uninstaller, unmarked by default; without it everything is kept as before. |
+| 04/12/2026 | **M12-S4 dropped** by the user after its spike: the app tells about a newer version and does not replace itself. |

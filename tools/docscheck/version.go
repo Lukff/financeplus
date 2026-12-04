@@ -26,6 +26,8 @@ var versionSites = []versionSite{
 	{"build/config.yml", regexp.MustCompile(`(?m)^  version: "([^"]*)"`), ""},
 	{"build/windows/info.json", regexp.MustCompile(`"file_version": "([^"]*)"`), ""},
 	{"build/windows/info.json", regexp.MustCompile(`"ProductVersion": "([^"]*)"`), ""},
+	{"build/windows/wails.exe.manifest", regexp.MustCompile(`name="com\.financeplus\.app" version="([^"]*)"`), ""},
+	{"build/windows/nsis/wails_tools.nsh", regexp.MustCompile(`!define INFO_PRODUCTVERSION "([^"]*)"`), ""},
 	{"build/linux/nfpm/nfpm.yaml", regexp.MustCompile(`(?m)^version: "([^"]*)"`), ""},
 	{"build/darwin/Info.plist", regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>`), ""},
 	{"build/darwin/Info.plist", regexp.MustCompile(`<key>CFBundleVersion</key>\s*<string>([^<]*)</string>`), ""},

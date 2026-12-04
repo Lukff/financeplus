@@ -46,7 +46,5 @@ frontend/bindings/
 frontend/src/lib/paraglide/
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 *.syso
-build/linux/financeplus.desktop
-build/linux/appimage/build
 frontend/.e2e-dist/
 frontend/.vitest/

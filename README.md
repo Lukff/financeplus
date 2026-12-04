@@ -50,8 +50,35 @@ the latest release. Its notes list the known limits.
   (`Get-FileHash <file>` on Windows, `sha256sum -c SHA256SUMS --ignore-missing` on Linux).
 - Each archive holds the executable, the app's license and `THIRD_PARTY_NOTICES.txt`, with the
   licenses of what the executable includes.
+- From `0.2.0`, Windows also has an installer (`…-installer.exe`): it installs for
+  your user only, with a Start menu entry. Uninstalling keeps your ledgers unless you mark the
+  option to remove them.
+- From the same version, Debian and Ubuntu also have a package (`…-linux-amd64.deb`), installed with
+  `sudo apt install ./<file>`; removing it keeps your ledgers (tried on Ubuntu 26.04).
 - Development builds made before the first release used another database format: their ledgers
   cannot be opened.
+
+## Updating and going back
+
+Your ledgers are kept apart from the program (see *Privacy and data*), so replacing the program
+leaves them where they are.
+
+- **Update:** close the app, then run the new release's installer, install its `.deb`, or replace
+  the executable with the one in its archive. When a new version changes the ledger format, it first
+  keeps a copy of each ledger it opens, named `…-before-migration.db`, among that ledger's backups.
+- **Two computers on one synced folder:** update both. A computer on the older version refuses a
+  folder file saved in a newer format, says so and changes nothing. Version `0.1.0` still lets
+  "Manter a minha" ("Keep mine") replace such a file (the file replaced stays in that computer's
+  backups): update before using it.
+- **Go back:** close the app and install the older release the same way (for the `.deb`,
+  `sudo apt install --allow-downgrades ./<file>`). If the ledger format did not change, that is all.
+  If the older version says a ledger was created by a newer one, open the app's data folder, find
+  the ledger's id in `ledgers.json`, move `ledgers/<id>.db` and its `-wal` and `-shm` files (if
+  any) somewhere safe, and copy the wanted `backups/<id>/…-before-migration.db` to
+  `ledgers/<id>.db`. What you entered after the update is not in that copy.
+- **After going back, with sync:** the folder may still hold the newer version's file. Sending from
+  the older version replaces it with the restored ledger; update the other computer, or leave sync
+  alone, if you still need what is in it.
 
 ## Build from source
 
@@ -63,6 +90,7 @@ You need:
 - [Node.js](https://nodejs.org) at the version in [`.node-version`](.node-version), and
   [pnpm](https://pnpm.io) at the version in `frontend/package.json`;
 - [Task](https://taskfile.dev);
+- on Windows, [NSIS](https://nsis.sourceforge.io) 3, only to package a release;
 - the Wails v3 CLI, at the version pinned in `go.mod`:
 
   ```bash
@@ -131,6 +159,10 @@ The app keeps ledgers, backups and logs in the local application data folder
 (`%LOCALAPPDATA%\FinancePlus` on Windows, `~/.local/share/FinancePlus` on Linux), never inside a
 sync folder, and none of those files is encrypted. The ledger password is kept only in the operating
 system keyring; where there is none, it is typed each time.
+
+There is no telemetry. From `0.2.0`, the app asks GitHub for the latest release
+when it opens (Settings turns that off) and when you ask; nothing about you or your ledgers is sent,
+and nothing is downloaded or installed.
 
 Real statements, ledger databases and backups never go into this repository. Samples used to study
 a format stay in `local/`, which git ignores; fixtures in `testdata/` are synthetic.

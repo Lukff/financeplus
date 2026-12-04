@@ -80,9 +80,12 @@ tasks:
       - go run ./tools/docscheck set-version {{.CLI_ARGS}}
 
   release:artifacts:
-    summary: Builds the app for this OS and packages the binary with its license files into dist/ (not `task package`, which makes installers)
+    summary: Builds the app for this OS and packages the binary with its license files into dist/, on Windows also as an installer (needs NSIS), on Linux also as a Debian package
     cmds:
       - task: build
+      # The installer carries it for a computer without WebView2; the file is git-ignored.
+      - cmd: wails3 generate webview2bootstrapper -dir build/windows/nsis
+        platforms: [windows]
       - go run ./tools/release package
 
   hooks:

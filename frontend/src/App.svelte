@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { keepFresh } from "$lib/ledgerActivity.svelte";
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
@@ -22,6 +23,7 @@
   import { APP_LOCALES, type AppLocale } from "$lib/locale";
   import { contentWidth, initContentWidth } from "$lib/contentWidth.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import { announceNewVersion } from "$lib/updates";
   import CloseGuardDialog from "./screens/CloseGuardDialog.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import TitleBar from "$lib/components/TitleBar.svelte";
@@ -51,6 +53,7 @@
   $effect(() => shortcuts.listen());
   $effect(() => appWindow.track());
   $effect(() => appWindow.setTitle(ledgerState.current?.name));
+  onMount(announceNewVersion);
   // The webview's own find bar never opens: Ctrl+F belongs to the app (the filter of a register) and
   // does nothing elsewhere. WebView2 already has browser keys off (Wails sets
   // AreBrowserAcceleratorKeysEnabled to false); this also covers the dev server in a browser.

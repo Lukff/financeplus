@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { AppService } from "$bindings";
-  import type { BuildInfo } from "$bindings";
+  import { AppService, UpdateService } from "$bindings";
+  import type { BuildInfo, UpdateStatus } from "$bindings";
   import PageHead from "$lib/components/PageHead.svelte";
   import { formatTimestampDate } from "$lib/format";
   import { m } from "$lib/paraglide/messages";
@@ -19,6 +19,11 @@
   import { shortcuts, type ShortcutGroup } from "$lib/shortcuts.svelte";
   import { preferences } from "$lib/preferences.svelte";
   import { parseOverrides, PREF_SHORTCUTS, withKey, withoutOverride } from "$lib/shortcutKeys";
+  import Switch from "$lib/components/Switch.svelte";
+  import { errorMessage } from "$lib/errors";
+  import { logFailure } from "$lib/logFailure";
+  import { toasts } from "$lib/toasts.svelte";
+  import { openRelease } from "$lib/updates";
 
   const labels: Record<ThemePreference, () => string> = {
     light: () => m.settings_theme_light(),
@@ -53,6 +58,38 @@
     centered: () => m.settings_width_centered(),
     full: () => m.settings_width_full(),
   };
+
+  let checking = $state(false);
+  let latest = $state<UpdateStatus | null>(null);
+  let checkError = $state("");
+  async function checkNow() {
+    checking = true;
+    latest = null;
+    checkError = "";
+    try {
+      latest = await UpdateService.Check();
+    } catch (error) {
+      checkError = errorMessage(error);
+    } finally {
+      checking = false;
+    }
+  }
+  // A choice of this computer, not of the ledger; null until the shell answers.
+  let onOpen = $state<boolean | null>(null);
+  $effect(() => {
+    void UpdateService.OnOpen()
+      .then((on) => (onOpen = on))
+      .catch(logFailure);
+  });
+  async function setOnOpen(on: boolean) {
+    onOpen = on;
+    try {
+      await UpdateService.SetOnOpen(on);
+    } catch (error) {
+      onOpen = !on;
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+  }
 
   // The build the app is running; the card shows nothing until the shell answers.
   let build = $state<BuildInfo | null>(null);
@@ -163,6 +200,33 @@
             : m.settings_about_version({ version: build.version })}
         </p>
       </div>
+      <!-- The result stays in the page while empty, so a screen reader announces what arrives. -->
+      <div class="head">
+        <div class="fp-row">
+          <Button variant="secondary" disabled={checking} onclick={checkNow}>
+            {checking ? m.update_checking() : m.update_check_action()}
+          </Button>
+          {#if latest?.newer}
+            {@const version = latest.version}
+            <Button onclick={() => openRelease(version)}>{m.update_open_page()}</Button>
+          {/if}
+        </div>
+        <p class={checkError ? "fp-hint fp-hint--error" : "hint"} role="status" data-testid="update-result">
+          {#if latest}
+            {latest.newer ? m.update_available({ version: latest.version }) : m.update_current()}
+          {:else}
+            {checkError}
+          {/if}
+        </p>
+      </div>
+      {#if onOpen !== null}
+        <Switch
+          label={m.update_on_open_label()}
+          description={m.update_on_open_description()}
+          checked={onOpen}
+          onchange={setOnOpen}
+        />
+      {/if}
     </div>
   {/if}
 </section>

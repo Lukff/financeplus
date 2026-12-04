@@ -20,5 +20,6 @@
   "financeplus/internal/schedule": 90,
   "financeplus/internal/schedule/businessday": 100,
   "financeplus/internal/sync": 81,
-  "financeplus/internal/textfold": 100
+  "financeplus/internal/textfold": 100,
+  "financeplus/internal/updates": 91
 }

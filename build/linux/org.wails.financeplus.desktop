@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=FinancePlus
+Comment=Personal finance with double-entry bookkeeping
+Comment[pt_BR]=Finanças pessoais com partidas dobradas
+Exec=/usr/bin/financeplus
+Icon=financeplus
+Terminal=false
+Categories=Office;Finance;
+StartupWMClass=org.wails.financeplus

@@ -7,3 +7,5 @@ testdata/** -text
 # the released binary so.
 go.mod text eol=lf
 go.sum text eol=lf
+# Frozen ledger dumps: a converted line ending would change the text inside their rows.
+internal/db/dbtest/testdata/*.sql -text

@@ -717,6 +717,8 @@
   "imp_drop_active": "Solte para ler o arquivo",
   "imp_drop_zone_label": "Área para soltar o arquivo",
   "imp_pick": "Escolher arquivo",
+  "dialog_open_button": "Abrir",
+  "dialog_folder_button": "Escolher pasta",
   "imp_dialog_title": "Escolher extrato",
   "imp_dialog_filter": "Extratos e faturas ({formats})",
   "imp_reading": "Lendo o arquivo…",
@@ -2452,5 +2454,14 @@
   "imp_source_csv_tip": "Você diz qual coluna é a data, a descrição e o valor; o mapeamento fica salvo para os próximos arquivos do mesmo banco.",
   "settings_about_title": "Sobre o FinancePlus",
   "settings_about_version": "Versão {version}",
-  "settings_about_version_date": "Versão {version} · {date}"
+  "settings_about_version_date": "Versão {version} · {date}",
+  "update_check_action": "Verificar se há versão nova",
+  "update_checking": "Verificando…",
+  "update_current": "Você está na versão mais recente.",
+  "update_available": "Há uma versão nova: {version}.",
+  "update_open_page": "Abrir a página da versão",
+  "update_see": "Ver versão",
+  "update_on_open_label": "Verificar ao abrir o app",
+  "update_on_open_description": "Consulta o GitHub. Nenhum dado seu ou dos livros é enviado.",
+  "error_update_unavailable": "Não foi possível verificar. Confira a conexão com a internet e tente de novo."
 }

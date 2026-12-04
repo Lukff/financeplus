@@ -106,7 +106,7 @@
     if (busy) return;
     busy = true;
     try {
-      const folder = await FileService.PickFolder(m.sync_pick_title());
+      const folder = await FileService.PickFolder(m.sync_pick_title(), m.dialog_folder_button());
       if (!folder) return;
       try {
         await SyncService.Configure(folder);

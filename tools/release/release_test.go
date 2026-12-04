@@ -37,12 +37,29 @@ func TestPackageHoldsTheBinaryAndTheLicenses(t *testing.T) {
 			if err != nil || !slices.Equal(got, []string{binaryName(goos), licenseFile, noticesFile}) {
 				t.Errorf("entries = %v, %v", got, err)
 			}
+			companion := debName("1.2.3", "amd64")
+			if goos == "windows" {
+				companion = installerName("1.2.3", "amd64")
+			}
+			put(t, filepath.Join(dist, companion), "package")
+			want := []string{companion, filepath.Base(path)}
 			if err := writeChecksums(dist); err != nil {
 				t.Fatal(err)
 			}
 			sums, err := os.ReadFile(filepath.Join(dist, checksumsFile))
-			if err != nil || !strings.HasSuffix(string(sums), "  "+filepath.Base(path)+"\n") || len(strings.Fields(string(sums))[0]) != 64 {
-				t.Errorf("SHA256SUMS = %q, %v", sums, err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var listed []string
+			for _, line := range strings.Split(strings.TrimSuffix(string(sums), "\n"), "\n") {
+				sum, name, ok := strings.Cut(line, "  ")
+				if !ok || len(sum) != 64 {
+					t.Errorf("SHA256SUMS line %q", line)
+				}
+				listed = append(listed, name)
+			}
+			if !slices.Equal(listed, want) {
+				t.Errorf("SHA256SUMS lists %q, want %q", listed, want)
 			}
 		})
 	}
@@ -53,6 +70,7 @@ func TestVerifyRefusesAnythingElse(t *testing.T) {
 	if err := verifyDir(dist); err == nil {
 		t.Error("an empty dist passed")
 	}
+	put(t, filepath.Join(dist, installerName("1.0.0", "amd64")), "setup")
 	f, err := os.Create(filepath.Join(dist, "financeplus-1.0.0-windows-amd64.zip"))
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +94,7 @@ func TestVerifyRefusesAnythingElse(t *testing.T) {
 
 func TestVerifyRefusesABinaryWithoutNotices(t *testing.T) {
 	dist := t.TempDir()
+	put(t, filepath.Join(dist, installerName("1.0.0", "amd64")), "setup")
 	f, err := os.Create(filepath.Join(dist, "financeplus-1.0.0-windows-amd64.zip"))
 	if err != nil {
 		t.Fatal(err)
@@ -88,6 +107,80 @@ func TestVerifyRefusesABinaryWithoutNotices(t *testing.T) {
 	}
 	if err := verifyDir(dist); err == nil || !strings.Contains(err.Error(), noticesFile) {
 		t.Errorf("verifyDir = %v, want a refusal naming the missing notices", err)
+	}
+}
+
+// A release carries each Windows archive with its installer, and no other executable.
+func TestVerifyPairsInstallersWithArchives(t *testing.T) {
+	zipped := archiveName("1.0.0", "windows", "amd64")
+	setup := installerName("1.0.0", "amd64")
+	for name, c := range map[string]struct {
+		extra []string
+		want  string
+	}{
+		"paired":                  {[]string{setup}, ""},
+		"archive alone":           {nil, setup},
+		"another executable":      {[]string{setup, "financeplus.exe"}, "financeplus.exe"},
+		"installer of no archive": {[]string{setup, installerName("0.9.0", "amd64")}, "0.9.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dist := t.TempDir()
+			f, err := os.Create(filepath.Join(dist, zipped))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := []archiveEntry{{"financeplus.exe", 0o755, nil}, {licenseFile, 0o644, nil}, {noticesFile, 0o644, nil}}
+			if err := writeZip(f, files); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+			for _, extra := range c.extra {
+				put(t, filepath.Join(dist, extra), "setup")
+			}
+			err = verifyDir(dist)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Errorf("verifyDir = %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// A release carries each Linux archive with its Debian package, and no other package.
+func TestVerifyPairsPackagesWithArchives(t *testing.T) {
+	tarred := archiveName("1.0.0", "linux", "amd64")
+	deb := debName("1.0.0", "amd64")
+	for name, c := range map[string]struct {
+		extra []string
+		want  string
+	}{
+		"paired":                {[]string{deb}, ""},
+		"archive alone":         {nil, deb},
+		"another package":       {[]string{deb, "financeplus.deb"}, "financeplus.deb"},
+		"package of no archive": {[]string{deb, debName("0.9.0", "amd64")}, "0.9.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dist := t.TempDir()
+			f, err := os.Create(filepath.Join(dist, tarred))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := []archiveEntry{{"financeplus", 0o755, nil}, {licenseFile, 0o644, nil}, {noticesFile, 0o644, nil}}
+			if err := writeTarGz(f, files); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+			for _, extra := range c.extra {
+				put(t, filepath.Join(dist, extra), "package")
+			}
+			err = verifyDir(dist)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Errorf("verifyDir = %v, want %q", err, c.want)
+			}
+		})
 	}
 }
 

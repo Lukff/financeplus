@@ -18,12 +18,13 @@ var (
 )
 
 // PickFunc shows a native "open file" dialog and returns "" when cancelled. Supplied by main.go so
-// this package stays free of Wails imports.
-type PickFunc func(title, filterName, filterPattern string) (string, error)
+// this package stays free of Wails imports. button labels the confirm button: without it the Linux
+// dialog says "Open" in any language.
+type PickFunc func(title, button, filterName, filterPattern string) (string, error)
 
 // PickFolderFunc shows a native "choose folder" dialog and returns "" when cancelled. Supplied by
 // main.go like PickFunc.
-type PickFolderFunc func(title string) (string, error)
+type PickFolderFunc func(title, button string) (string, error)
 
 // FileService reads picked files because dropped files already arrive as bytes in the webview,
 // whereas native picker paths must be read here before passing to ImportService.
@@ -36,10 +37,10 @@ func NewFileService(pick PickFunc, pickFolder PickFolderFunc) *FileService {
 	return &FileService{pick: pick, pickFolder: pickFolder}
 }
 
-// PickFolder opens the folder dialog (the title comes from the frontend, which owns the
+// PickFolder opens the folder dialog (title and button text come from the frontend, which owns the
 // translations) and returns the chosen path, or "" when the user cancelled.
-func (s *FileService) PickFolder(title string) (string, error) {
-	return s.pickFolder(title)
+func (s *FileService) PickFolder(title, button string) (string, error) {
+	return s.pickFolder(title, button)
 }
 
 // PickedFile is a file chosen in the dialog. Data is base64 in JSON.
@@ -50,11 +51,11 @@ type PickedFile struct {
 	Data   []byte `json:"data"`
 }
 
-// PickStatement opens the dialog (title and filter text come from the frontend, which owns the
-// translations) and reads the chosen file. Cancelling is not an error. It fails with
+// PickStatement opens the dialog (title, button and filter text come from the frontend, which owns
+// the translations) and reads the chosen file. Cancelling is not an error. It fails with
 // "file_too_large" or "file_unreadable".
-func (s *FileService) PickStatement(title, filterName, filterPattern string) (PickedFile, error) {
-	path, err := s.pick(title, filterName, filterPattern)
+func (s *FileService) PickStatement(title, button, filterName, filterPattern string) (PickedFile, error) {
+	path, err := s.pick(title, button, filterName, filterPattern)
 	if err != nil {
 		return PickedFile{}, err
 	}

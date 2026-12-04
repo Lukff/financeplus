@@ -100,6 +100,10 @@ jobs:
           go install github.com/go-task/task/v3/cmd/task@v3.53.1
           go install github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
 
+      - name: NSIS, for the installer
+        if: runner.os == 'Windows'
+        run: choco install nsis --version=3.11 --yes --no-progress
+
       - name: Frontend dependencies
         run: pnpm --dir frontend install --frozen-lockfile
 
@@ -120,6 +124,8 @@ jobs:
           path: |
             dist/*.zip
             dist/*.tar.gz
+            dist/*.exe
+            dist/*.deb
           if-no-files-found: error
           retention-days: 7
 
@@ -166,6 +172,8 @@ jobs:
           path: |
             dist/*.zip
             dist/*.tar.gz
+            dist/*.exe
+            dist/*.deb
             dist/SHA256SUMS
             notes.md
           if-no-files-found: error
@@ -188,4 +196,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "FinancePlus ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*.zip dist/*.tar.gz dist/SHA256SUMS
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "FinancePlus ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*.zip dist/*.tar.gz dist/*.exe dist/*.deb dist/SHA256SUMS

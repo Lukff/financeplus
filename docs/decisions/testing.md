@@ -183,7 +183,8 @@ component.
   version alone.
 - **`task version:set -- X.Y.Z`** (`docscheck set-version`) writes `VERSION` and the copies the tools
   need: `build/config.yml`, `build/windows/info.json`, `build/linux/nfpm/nfpm.yaml`,
-  `build/darwin/Info.plist` and the two MSIX manifests (four numbers, `.0` added). The rule
+  `build/windows/nsis/wails_tools.nsh`, `build/windows/wails.exe.manifest`, `build/darwin/Info.plist` and the two MSIX manifests (four
+  numbers, `.0` added). The rule
   `version-files` fails when a copy disagrees with `VERSION`.
 - **No linker flags.** The stamp comes from Go itself, so the stock Taskfiles only lose
   `-buildvcs=false` in their production flags (dev flags keep it). `wails3 update build-assets` can
@@ -206,9 +207,14 @@ component.
   build generates is git-ignored, and `go.mod` and `go.sum` keep LF (`.gitattributes`), because the
   `go mod tidy` of every build rewrote a CRLF checkout.
 - `task release:artifacts` is `task build` plus `tools/release package`; `task package` is not used
-  (installers). Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
+  (the installer script refuses to be built by it). On Windows it also builds the installer
+  (*Desktop application*), which needs NSIS 3: the workflow installs a pinned version, the runner
+  image has none. `verify` refuses a Windows archive without its installer and any other `.exe`;
+  what the installer holds is only what its script names. On Linux it also builds the `.deb`, and
+  `verify` refuses a `tar.gz` without it and any other package; its contents are only what
+  `nfpm.yaml` names, and packaging fails when the binary needs a newer glibc than it declares. Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
   `THIRD_PARTY_NOTICES.txt` and nothing else, which `tools/release verify` enforces before anything is
-  published. AppImage, `.deb` and the other stock packages are left to the installer work.
+  published. AppImage and the other stock packages are not built.
 - The notices are generated while packaging, from what that build carries: the license files of the
   Go modules linked into it (nested ones included) and of the Go runtime, the frontend production
   packages (`pnpm licenses list`) plus Paraglide, and the Manrope font. A module without a license

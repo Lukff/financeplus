@@ -3,6 +3,8 @@ package dbtest
 
 import (
 	"context"
+	"database/sql"
+	_ "embed"
 	"io/fs"
 	"testing"
 	"testing/fstest"
@@ -24,6 +26,27 @@ func MakePreRelease(t *testing.T, path string) {
 		t.Fatal(err)
 	}
 	if err := db.CloseFile(conn, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+//go:embed testdata/ledger-0.1.0.sql
+var release010 string
+
+// Release010ID is the ledger_id of the ledger Write010 creates.
+const Release010ID = "00000000-0000-4000-8000-000000000010"
+
+// Write010 creates at path the synthetic ledger as version 0.1.0 wrote it, without opening it with
+// this build: nothing is migrated.
+func Write010(t *testing.T, path string) {
+	t.Helper()
+	// A raw connection: foreign keys stay off while the rows load in table order.
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(context.Background(), release010); err != nil {
 		t.Fatal(err)
 	}
 }

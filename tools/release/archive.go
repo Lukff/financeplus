@@ -103,23 +103,27 @@ func writeTarGz(w io.Writer, files []archiveEntry) error {
 	return errors.Join(t.Close(), gz.Close())
 }
 
-// archives lists the archive files of dist, sorted.
-func archives(dist string) ([]string, error) {
+// published lists the files of dist that a release carries, sorted: archives and the Windows
+// installers and Debian packages beside them.
+func published(dist string) (archives, installers []string, err error) {
 	entries, err := os.ReadDir(dist)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
 	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".zip") || strings.HasSuffix(e.Name(), ".tar.gz") {
-			out = append(out, e.Name())
+		switch name := e.Name(); {
+		case strings.HasSuffix(name, ".zip"), strings.HasSuffix(name, ".tar.gz"):
+			archives = append(archives, name)
+		case strings.HasSuffix(name, ".exe"), strings.HasSuffix(name, debSuffix):
+			installers = append(installers, name)
 		}
 	}
-	sort.Strings(out)
-	if len(out) == 0 {
-		return nil, fmt.Errorf("no archive in %s", dist)
+	sort.Strings(archives)
+	sort.Strings(installers)
+	if len(archives) == 0 {
+		return nil, nil, fmt.Errorf("no archive in %s", dist)
 	}
-	return out, nil
+	return archives, installers, nil
 }
 
 // entries lists the paths inside one archive.
@@ -161,15 +165,32 @@ func entries(path string) ([]string, error) {
 
 // verifyDir refuses any archive that holds anything but the binary and its license files, so no
 // ledger, sample or local file can ride along in a release, and none ships without the notices.
+// Each Windows archive comes with its installer and each Linux one with its Debian package, and
+// there is no other executable or package.
 func verifyDir(dist string) error {
-	names, err := archives(dist)
+	names, installers, err := published(dist)
 	if err != nil {
 		return err
 	}
+	for _, name := range installers {
+		var archive string
+		switch {
+		case strings.HasSuffix(name, installerSuffix):
+			archive = installerZip(name)
+		case strings.HasSuffix(name, debSuffix):
+			archive = debArchive(name)
+		}
+		if !slices.Contains(names, archive) {
+			return fmt.Errorf("%s: not the installer or package of an archive in %s", name, dist)
+		}
+	}
 	for _, name := range names {
-		goos := "linux"
+		goos, base, suffix := "linux", strings.TrimSuffix(name, ".tar.gz"), debSuffix
 		if strings.HasSuffix(name, ".zip") {
-			goos = "windows"
+			goos, base, suffix = "windows", strings.TrimSuffix(name, ".zip"), installerSuffix
+		}
+		if !slices.Contains(installers, base+suffix) {
+			return fmt.Errorf("%s: no %s beside it", name, base+suffix)
 		}
 		got, err := entries(filepath.Join(dist, name))
 		if err != nil {
@@ -190,10 +211,12 @@ func writeChecksums(dist string) error {
 	if err := verifyDir(dist); err != nil {
 		return err
 	}
-	names, err := archives(dist)
+	names, installers, err := published(dist)
 	if err != nil {
 		return err
 	}
+	names = append(names, installers...)
+	sort.Strings(names)
 	var b strings.Builder
 	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(dist, name))
