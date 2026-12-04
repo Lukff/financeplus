@@ -574,6 +574,12 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 The priorities recorded on 30/11/2026 became M11 and M12; what follows is unordered.
 
+- **Language chosen per computer** (asked by the user on 04/12/2026, for a coming update): the choice
+  belongs to the computer and is offered on the start screen (the ledger picker). A ledger may have
+  its own choice, optional and off by default; when on, it overrides the computer's inside that
+  ledger, never on the start screen. Today the language is a preference of each ledger, and the
+  picker shows the one last applied on the machine. To decide when detailing: what happens to the
+  language already saved in existing ledgers.
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
 - Envelope / zero-based budgets with rollover.
