@@ -438,7 +438,7 @@ remove it.
       unsigned MSIX is expected to be ruled out.
 - [ ] The release carries the installer beside the zip, listed in `SHA256SUMS`, with the license
       and the notices.
-- [ ] Installing over an older version keeps ledgers, backups, settings and passwords; uninstalling
+- [x] Installing over an older version keeps ledgers, backups, settings and passwords; uninstalling
       keeps them too unless the option below is marked. Both are tried on a real Windows.
 - [x] The uninstaller offers to also remove the local data, unmarked by default (asked by the user
       on 04/12/2026). Marked, it removes everything the app keeps on the computer, the passwords it
@@ -471,6 +471,18 @@ selected and returns to the options; with a ledger open the removal is refused a
 with the app closed it removed the program, the data folder, the WebView2 data and both saved
 passwords (a ledger's and a sync's). No ledger there had a sync folder: leaving it alone is covered
 by the Go test only.
+
+A second round the same day started from the `v0.1.0` binary, packaged with the current script, and
+updated it with a build numbered `0.1.1` (same schema: no migration ran). The ledger with its
+password, an account and its balance, the chosen theme and the synced state survived an update
+through the installer's pages; a silent reinstall of the old one and update over it left the
+ledger, `ledgers.json`, an automatic backup and the saved password identical. A silent uninstall
+kept a placeholder file in `backups`. A variant of the script forced to English showed the install
+pages, the uninstall options and the data option's description, the confirmation, the refusal with
+the app open (nothing removed) and the completed removal, with no text cut off; the "Sim" and "Não"
+buttons are Windows' own. That removal, on a ledger with a sync folder, took the program, the data
+folder, the WebView2 data and the saved password, and left the encrypted file in the folder
+unchanged.
 
 #### M12-S3: A Linux package
 
@@ -522,10 +534,9 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M12-S2:** on Windows, install over an *older* version (none has an installer yet), the
-  installer and uninstaller in English, a computer without WebView2, and the data removal next to
-  a ledger with a sync folder; an installer built by the release workflow (NSIS 3.11) has not been
-  run.
+- [ ] **M12-S2:** a computer without WebView2; an installer built by the release workflow (NSIS
+  3.11) has not been run; on a Windows in English, the language picked by itself and the message of
+  an unmarked uninstall with the app open.
 - [ ] **M12-S1:** in the real window on Linux: the check on opening, the button in Configurações,
   and "Ver versão" opening the release page in the system browser (passed on Windows on
   04/12/2026); offline in a real window on either system.
