@@ -492,16 +492,33 @@ unchanged.
 its icon.
 
 **Acceptance criteria**
-- [ ] `.deb` and AppImage are tried and what ships is decided; the `tar.gz` stays.
-- [ ] The menu entry has the right name, category and icon, and the package states its GTK 4 and
+- [x] `.deb` and AppImage are tried and what ships is decided; the `tar.gz` stays.
+- [x] The menu entry has the right name, category and icon, and the package states its GTK 4 and
       WebKitGTK 6.0 dependencies.
-- [ ] Install, upgrade and removal are tried on a real Linux and keep the user's data.
+- [x] Install, upgrade and removal are tried on a real Linux and keep the user's data.
 
-**As built (04/12/2026), `.deb` only so far:** `build/linux/nfpm/nfpm.yaml` and a committed
-`.desktop` file (`technical-decisions.md`, *Desktop application*); on Linux `task release:artifacts`
-also builds the package and `tools/release` refuses a release without it. The packager ran on
-Windows with a placeholder binary and its contents and metadata were read; no package with the real
-binary has been built or installed. The AppImage was not tried.
+**As built (04/12/2026):** Linux ships the `tar.gz` and a `.deb`; no AppImage (decided by the user
+the same day, after it was tried), and Wails' stock packaging tasks and AppImage files are gone.
+`build/linux/nfpm/nfpm.yaml` and a committed `.desktop` file describe the package
+(`technical-decisions.md`, *Desktop application*); on Linux `task release:artifacts` also builds it
+and `tools/release` refuses a release without it.
+
+Tried on an Ubuntu 26.04.1 machine (GNOME Shell 50.1, Wayland) with the package built from
+`2a53ac7`: `tar.gz` and `.deb` built and verified, `desktop-file-validate` clean, installed with
+both dependencies, the menu entry confirmed by the user in their session (the category read from the
+file), one dock icon. In a virtual GNOME session with its own home and keyring: a ledger with
+password, an account and the synthetic OFX imported (22 entries), undone and imported again; an
+update to `0.1.1` kept the ledger, a backup, `ledgers.json`, `settings.json`, the theme and the
+password; removal took the program, entry, icon and documents and left the data identical. The
+AppImage built and opened there, but weighed 130 MB against 8.8 MB, still needed the system's
+WebKitGTK, carried files needing glibc 2.43, forced X11 with a stock `.desktop` file and downloaded
+unpinned tools to build.
+
+That run found two defects, fixed afterwards and not yet tried on Linux: the package did not declare
+the glibc it needs (now `libc6 (>= 2.38)`, and the release refuses a binary needing a newer one;
+the check read a real Linux program on Windows), and the native dialogs' button said "Open" in
+Portuguese (its text now comes from the interface). Ubuntu 24.04, Debian 13 and a package built by
+the release workflow were not tried.
 
 #### M12-S4: Update from inside the app
 
@@ -542,14 +559,15 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M12-S3:** run the release dry run so the `.deb` is built on Linux; on a real Linux, install
-  it, look at the menu entry and the dock icon, upgrade and remove it with data present.
+- [ ] **M12-S3:** run the release dry run: the `.deb` built on `ubuntu-24.04` and its glibc check;
+  on Linux, the dialog button in Portuguese; install on Ubuntu 24.04 or Debian 13.
 - [ ] **M12-S2:** an installer built by the release workflow (NSIS 3.11) has not been run; on a
   Windows in English, the language picked by itself and the message of an unmarked uninstall with
   the app open.
-- [ ] **M12-S1:** in the real window on Linux: the check on opening, the button in Configurações,
-  and "Ver versão" opening the release page in the system browser (passed on Windows on
-  04/12/2026); offline in a real window on either system.
+- [ ] **M12-S1:** "Ver versão" opening a real browser on Linux (the address it hands over was
+  checked there; passed on Windows), and offline with the network really off on either system
+  (Linux was tried with an invalid proxy). The check on opening and the button in Configurações
+  passed on Linux and Windows on 04/12/2026.
 - [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
   real window.
 - [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg and GNOME).

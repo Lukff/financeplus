@@ -35,6 +35,9 @@ func buildDeb(bin, dist, version, goarch string, license []byte, notices string)
 	if err != nil {
 		return "", errors.New("wails3 not found on PATH: it builds the Debian package")
 	}
+	if err := checkGlibc(filepath.Join(bin, binaryName("linux")), debConfig); err != nil {
+		return "", err
+	}
 	staging := filepath.Join(bin, debStaging)
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return "", err

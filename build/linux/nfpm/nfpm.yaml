@@ -37,7 +37,9 @@ contents:
     file_info:
       mode: 0644
 
-# GTK 4 and WebKitGTK 6.0, Wails' default Linux stack (Ubuntu 24.04+ and Debian 13+).
+# GTK 4 and WebKitGTK 6.0, Wails' default Linux stack (Ubuntu 24.04+ and Debian 13+). tools/release
+# refuses a binary that needs a newer glibc than the one declared here.
 depends:
+  - libc6 (>= 2.38)
   - libgtk-4-1
   - libwebkitgtk-6.0-4

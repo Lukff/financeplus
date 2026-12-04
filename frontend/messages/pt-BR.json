@@ -717,6 +717,8 @@
   "imp_drop_active": "Solte para ler o arquivo",
   "imp_drop_zone_label": "Área para soltar o arquivo",
   "imp_pick": "Escolher arquivo",
+  "dialog_open_button": "Abrir",
+  "dialog_folder_button": "Escolher pasta",
   "imp_dialog_title": "Escolher extrato",
   "imp_dialog_filter": "Extratos e faturas ({formats})",
   "imp_reading": "Lendo o arquivo…",

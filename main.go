@@ -43,13 +43,13 @@ var assets embed.FS
 var appIcon []byte
 
 // pickFile returns "" when the user cancels.
-func pickFile(title, filterName, filterPattern string) (string, error) {
+func pickFile(title, button, filterName, filterPattern string) (string, error) {
 	app := application.Get()
 	if app == nil {
 		return "", nil
 	}
 	dialog := app.Dialog.OpenFile().SetTitle(title).CanChooseFiles(true).CanChooseDirectories(false).
-		AddFilter(filterName, filterPattern)
+		SetButtonText(button).AddFilter(filterName, filterPattern)
 	if w := app.Window.Current(); w != nil {
 		dialog.AttachToWindow(w)
 	}
@@ -57,13 +57,13 @@ func pickFile(title, filterName, filterPattern string) (string, error) {
 }
 
 // pickFolder returns "" when the user cancels.
-func pickFolder(title string) (string, error) {
+func pickFolder(title, button string) (string, error) {
 	app := application.Get()
 	if app == nil {
 		return "", nil
 	}
 	dialog := app.Dialog.OpenFile().SetTitle(title).CanChooseFiles(false).CanChooseDirectories(true).
-		CanCreateDirectories(true)
+		CanCreateDirectories(true).SetButtonText(button)
 	if w := app.Window.Current(); w != nil {
 		dialog.AttachToWindow(w)
 	}

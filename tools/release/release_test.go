@@ -37,14 +37,12 @@ func TestPackageHoldsTheBinaryAndTheLicenses(t *testing.T) {
 			if err != nil || !slices.Equal(got, []string{binaryName(goos), licenseFile, noticesFile}) {
 				t.Errorf("entries = %v, %v", got, err)
 			}
-			want := []string{filepath.Base(path)}
+			companion := debName("1.2.3", "amd64")
 			if goos == "windows" {
-				put(t, filepath.Join(dist, installerName("1.2.3", "amd64")), "setup")
-				want = []string{installerName("1.2.3", "amd64"), filepath.Base(path)}
-			} else {
-				put(t, filepath.Join(dist, debName("1.2.3", "amd64")), "package")
-				want = []string{debName("1.2.3", "amd64"), filepath.Base(path)}
+				companion = installerName("1.2.3", "amd64")
 			}
+			put(t, filepath.Join(dist, companion), "package")
+			want := []string{companion, filepath.Base(path)}
 			if err := writeChecksums(dist); err != nil {
 				t.Fatal(err)
 			}

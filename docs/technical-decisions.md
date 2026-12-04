@@ -136,13 +136,17 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   (`--remove-local-data`: data folder and saved passwords, never a sync folder; nothing is removed
   while a file of the data folder is open or if the passwords cannot be removed), and then the
   uninstaller deletes the WebView2 data.
-- **Linux package** *(Proposed, M12-S3)*: a `.deb` beside the `tar.gz`, built by the packager of the
+- **Linux package** *(Decided, M12-S3)*: a `.deb` beside the `tar.gz`, built by the packager of the
   Wails CLI from `build/linux/nfpm/nfpm.yaml`: the program in `/usr/bin`, the brand's vector icon,
   the license and notices in `/usr/share/doc/financeplus`, dependencies on GTK 4 and WebKitGTK 6.0,
-  and no maintainer script. The menu entry is `org.wails.financeplus.desktop`, the application id
+  `libc6` at the version the binary needs (`tools/release` reads it and refuses a newer need) and no
+  maintainer script. The menu entry is `org.wails.financeplus.desktop`, the application id
   Wails gives the window, so the desktop pairs the two, under *Office* and *Finance*. Nothing in a
-  home folder belongs to the package, so upgrading and removing it keep the data. Whether an
-  AppImage ships too waits for it to be tried.
+  home folder belongs to the package, so upgrading and removing it keep the data. No AppImage:
+  tried, it was fifteen times the size, still needed the system's WebKitGTK, would not start on older
+  distributions when built on a newer one, and its tooling downloads unpinned programs.
+- **Native dialogs:** the frontend passes the title and the confirm button's text; without it the
+  Linux dialog says "Open" in any language.
 
 ## Language and conventions
 

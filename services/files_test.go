@@ -37,8 +37,8 @@ func TestFileServicePickStatement(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := NewFileService(func(string, string, string) (string, error) { return tt.path, tt.pickErr }, nil)
-			got, err := s.PickStatement("t", "f", "*.ofx")
+			s := NewFileService(func(string, string, string, string) (string, error) { return tt.path, tt.pickErr }, nil)
+			got, err := s.PickStatement("t", "b", "f", "*.ofx")
 			switch {
 			case tt.wantErr != nil:
 				if !errors.Is(err, tt.wantErr) {

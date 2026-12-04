@@ -212,7 +212,7 @@ component.
   image has none. `verify` refuses a Windows archive without its installer and any other `.exe`;
   what the installer holds is only what its script names. On Linux it also builds the `.deb`, and
   `verify` refuses a `tar.gz` without it and any other package; its contents are only what
-  `nfpm.yaml` names. Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
+  `nfpm.yaml` names, and packaging fails when the binary needs a newer glibc than it declares. Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
   `THIRD_PARTY_NOTICES.txt` and nothing else, which `tools/release verify` enforces before anything is
   published. AppImage and the other stock packages are not built.
 - The notices are generated while packaging, from what that build carries: the license files of the

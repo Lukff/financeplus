@@ -254,7 +254,12 @@
 
   async function chooseWithDialog() {
     try {
-      const picked = await FileService.PickStatement(m.imp_dialog_title(), m.imp_dialog_filter({ formats }), pattern);
+      const picked = await FileService.PickStatement(
+        m.imp_dialog_title(),
+        m.dialog_open_button(),
+        m.imp_dialog_filter({ formats }),
+        pattern,
+      );
       if (picked.chosen) await load(picked.name, picked.data ?? "");
     } catch (error) {
       readError = { file: "", message: errorMessage(error) };

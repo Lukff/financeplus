@@ -717,6 +717,8 @@
   "imp_drop_active": "Drop to read file",
   "imp_drop_zone_label": "File drop zone",
   "imp_pick": "Choose file",
+  "dialog_open_button": "Open",
+  "dialog_folder_button": "Choose folder",
   "imp_dialog_title": "Choose statement",
   "imp_dialog_filter": "Statements and bills ({formats})",
   "imp_reading": "Reading file…",

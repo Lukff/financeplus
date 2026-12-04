@@ -354,12 +354,13 @@ interface PickedFile {
  * set `window.__mockPickedFile` to what the dialog should return; unset means the user cancelled.
  */
 export const FileService = {
-  PickStatement: (_title: string, _filterName: string, _filterPattern: string) => {
+  PickStatement: (_title: string, _button: string, _filterName: string, _filterPattern: string) => {
     const picked = (globalThis as { __mockPickedFile?: PickedFile }).__mockPickedFile;
     return ok<PickedFile>(picked ?? { chosen: false, name: "", data: "" });
   },
   /** Like PickStatement: tests set `window.__mockPickedFolder`; unset means the user cancelled. */
-  PickFolder: (_title: string) => ok((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder ?? ""),
+  PickFolder: (_title: string, _button: string) =>
+    ok((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder ?? ""),
 };
 
 // The Go shell tells the screens after every committed write (`db.OnWrite`); the mocks do the same

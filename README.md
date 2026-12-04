@@ -54,8 +54,7 @@ the latest release. Its notes list the known limits.
   your user only, with a Start menu entry. Uninstalling keeps your ledgers unless you mark the
   option to remove them.
 - From the same version, Debian and Ubuntu also have a package (`…-linux-amd64.deb`), installed with
-  `sudo apt install ./<file>`; removing it keeps your ledgers. It has not been tried on a real Linux
-  yet.
+  `sudo apt install ./<file>`; removing it keeps your ledgers (tried on Ubuntu 26.04).
 - Development builds made before the first release used another database format: their ledgers
   cannot be opened.
 
