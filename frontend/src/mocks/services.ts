@@ -82,6 +82,34 @@ function find(id: string): LedgerSummary {
 
 const ok = <T>(value: T): Promise<T> => Promise.resolve(structuredClone(value));
 
+/** A test chooses what a check finds with globalThis.__mockUpdate; without it the app is up to date. */
+const mockUpdate = () => (globalThis as { __mockUpdate?: "newer" | "offline" }).__mockUpdate;
+// Kept in the session storage so it survives a reload, as the file of this computer does.
+const UPDATE_OFF = "mock.updateOnOpenOff";
+const onOpen = () => sessionStorage.getItem(UPDATE_OFF) === null;
+function checkLatest() {
+  if (mockUpdate() === "offline") fail("update_unavailable");
+  const newer = mockUpdate() === "newer";
+  return { newer, version: newer ? "9.9.0" : "0.0.0" };
+}
+
+export const UpdateService = {
+  Check: async () => checkLatest(),
+  CheckOnOpen: async () => (onOpen() && mockUpdate() === "newer" ? checkLatest() : null),
+  OnOpen: () => ok(onOpen()),
+  SetOnOpen: (on: boolean) => {
+    if (on) sessionStorage.removeItem(UPDATE_OFF);
+    else sessionStorage.setItem(UPDATE_OFF, "1");
+    return ok(undefined);
+  },
+  /** The addresses a test expects the system browser to get. */
+  OpenRelease: (version: string) => {
+    const g = globalThis as { __mockOpenedReleases?: string[] };
+    (g.__mockOpenedReleases ??= []).push(version);
+    return ok(undefined);
+  },
+};
+
 export const LedgerService = {
   List: () => ok([...ledgers].sort((a, b) => b.lastOpened.localeCompare(a.lastOpened) || a.name.localeCompare(b.name))),
   Create: (name: string, currency = "") => {

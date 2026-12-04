@@ -276,7 +276,8 @@ upcoming bills/statements) with a selection of these charts.
 - Local automatic backups per ledger (before an import undo, a receive, a restore and a
   migration, and the version set aside in a both-changed choice), the newest 30 of each kind,
   restorable from settings.
-- No telemetry, no network access except the user's own folders.
+- No telemetry. The only network access of the app's own is asking GitHub for the latest release,
+  on opening (can be turned off) and on demand; it sends nothing about the user or the ledgers.
 
 ## MVP and milestones
 

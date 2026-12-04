@@ -117,6 +117,16 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   builder reads as a space.
 - **External dependencies only with justification**; each new one is recorded here.
 
+- **Update check** *(Decided, M12-S1)*: the app's only network request of its own is a `GET` of
+  `https://api.github.com/repos/Lukff/financeplus/releases/latest` (drafts and prereleases never
+  answer), with `User-Agent: FinancePlus` and nothing about the user or the ledgers; GitHub sees the
+  caller's address. It runs when the app opens, unless this computer turned that off, and when asked
+  in Configurações. `internal/updates` compares `MAJOR.MINOR.PATCH` and builds the release page
+  address itself, so the answer never chooses what gets opened; nothing is downloaded or installed.
+  Every failure is `update_unavailable`: silent on opening, a message when asked. The choice lives in
+  `settings.json` in the data folder; an unreadable file means no check on opening. The notice is a
+  toast that stays until dismissed.
+
 ## Language and conventions
 
 - **Code, identifiers, documentation and commit messages in English** *(Decided)*. UI text in
@@ -142,7 +152,8 @@ internal/buildinfo/   # binary version, commit and build date
 internal/reports/     # report queries feeding dashboards (series, aggregates)
 internal/sync/        # send/receive of the encrypted file, change detection, both-changed choice
 internal/ledgers/     # ledger registry: create/open/rename/delete, ledger password (keyring), add from sync folder
-internal/config/      # machine-local config (paths, machine id, keyring)
+internal/config/      # machine-local config (paths, machine id, keyring, settings)
+internal/updates/     # asks whether a newer release is published
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # anonymized statement fixtures per importer
 docs/

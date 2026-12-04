@@ -402,19 +402,31 @@ download against `SHA256SUMS`; nothing here has tried it.
 able to ask, **so that** I do not have to remember to look.
 
 **Acceptance criteria**
-- [ ] "Sobre o FinancePlus" (Configurações) has an action that compares the app's version with the
+- [x] "Sobre o FinancePlus" (Configurações) has an action that compares the app's version with the
       latest published release; drafts and prereleases do not count.
-- [ ] It says one of: up to date, a newer version (with its number and a way to open the release
+- [x] It says one of: up to date, a newer version (with its number and a way to open the release
       page), or that it could not check (offline, GitHub unavailable), with no raw error.
-- [ ] The same check runs when the app opens, without delaying it. A newer version shows a small
+- [x] The same check runs when the app opens, without delaying it. A newer version shows a small
       notification inside the app with its number and the way to the release page; up to date and
       "could not check" show nothing.
-- [ ] The check on opening can be turned off in Configurações; it is on by default, and the choice
+- [x] The check on opening can be turned off in Configurações; it is on by default, and the choice
       belongs to the computer, not to a ledger.
-- [ ] No other request happens; the request carries no personal or ledger data.
-- [ ] Version comparison and the reading of the answer are pure Go with tests; no test reaches the
+- [x] No other request happens; the request carries no personal or ledger data.
+- [x] Version comparison and the reading of the answer are pure Go with tests; no test reaches the
       network.
-- [ ] *Technical decisions* records that the app now makes this one network request.
+- [x] *Technical decisions* records that the app now makes this one network request.
+
+**As built (04/12/2026):** `internal/updates`, `config.LoadSettings`, `UpdateService`, a button,
+result line and switch in "Sobre o FinancePlus", and a toast with "Ver versão" on opening (*Technical
+decisions*, Desktop application). Go tests run against a local server and E2E on the mock build. The
+real GitHub answer was checked once with a temporary test (running `0.0.9` it names `0.1.0`, running
+`0.1.0` it is up to date). `task verify` passed (889 frontend tests, 396 E2E). Tried in the real
+window on Windows the same day with a local build stamped `0.0.9` and temporary data folders: the
+notice for `0.1.0` on opening, "Ver versão" opening the release page in Chrome, the button in
+Configurações, and no notice on reopening after turning the switch off. Offline was not tried there,
+nor anything on Linux (*Open checks*). The user
+approved on 04/12/2026 that the notice stays until dismissed; the Toast rules of the Pomar say so
+(the published view was not updated).
 
 #### M12-S2: A Windows installer
 
@@ -480,6 +492,9 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M12-S1:** in the real window on Linux: the check on opening, the button in Configurações,
+  and "Ver versão" opening the release page in the system browser (passed on Windows on
+  04/12/2026); offline in a real window on either system.
 - [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
   real window.
 - [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg and GNOME).

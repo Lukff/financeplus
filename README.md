@@ -132,6 +132,10 @@ The app keeps ledgers, backups and logs in the local application data folder
 sync folder, and none of those files is encrypted. The ledger password is kept only in the operating
 system keyring; where there is none, it is typed each time.
 
+There is no telemetry. From the version after `0.1.0`, the app asks GitHub for the latest release
+when it opens (Settings turns that off) and when you ask; nothing about you or your ledgers is sent,
+and nothing is downloaded or installed.
+
 Real statements, ledger databases and backups never go into this repository. Samples used to study
 a format stay in `local/`, which git ignores; fixtures in `testdata/` are synthetic.
 

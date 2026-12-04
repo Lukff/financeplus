@@ -2452,5 +2452,14 @@
   "imp_source_csv_tip": "You say which column is the date, the description and the amount; the mapping is saved for the next files from the same bank.",
   "settings_about_title": "About FinancePlus",
   "settings_about_version": "Version {version}",
-  "settings_about_version_date": "Version {version} · {date}"
+  "settings_about_version_date": "Version {version} · {date}",
+  "update_check_action": "Check for a newer version",
+  "update_checking": "Checking…",
+  "update_current": "You have the latest version.",
+  "update_available": "A newer version is out: {version}.",
+  "update_open_page": "Open the release page",
+  "update_see": "View",
+  "update_on_open_label": "Check when the app opens",
+  "update_on_open_description": "Asks GitHub. Nothing about you or your ledgers is sent.",
+  "error_update_unavailable": "Could not check. Check your internet connection and try again."
 }

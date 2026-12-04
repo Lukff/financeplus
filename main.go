@@ -67,6 +67,15 @@ func pickFolder(title string) (string, error) {
 	return dialog.PromptForSingleSelection()
 }
 
+// openURL opens a page in the system browser.
+func openURL(url string) error {
+	app := application.Get()
+	if app == nil {
+		return nil
+	}
+	return app.Browser.OpenURL(url)
+}
+
 func main() {
 	dataDir, err := config.DataDir()
 	if err != nil {
@@ -148,6 +157,7 @@ func main() {
 			application.NewServiceWithOptions(services.NewSyncService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewTagService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewTransactionService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewUpdateService(dataDir, build.Version, openURL), svcOpts),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

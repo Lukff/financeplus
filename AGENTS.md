@@ -91,13 +91,14 @@ internal/schedule/    # recurrence rules, forecasts, detection; businessday/ (we
 internal/cards/       # statement cycles, payments, installment dates
 internal/installment/ # "Parcela n/N" marker parser
 internal/budget/      # budgets, realized vs. planned
-internal/buildinfo/   # binary version, commit and build date
+internal/buildinfo/   # binary version, commit, date
+internal/updates/     # newer release check
 internal/reports/     # report queries for dashboards
 internal/reportsets/  # saved report filters
-internal/sync/        # send/receive of one encrypted file, state, encryption, both-changed choice
+internal/sync/        # send/receive of one encrypted file, state, encryption, conflicts
 internal/config/      # machine-local config (paths, machine id, keyring)
-internal/textfold/    # case- and accent-insensitive matching
-internal/dates/       # day and month arithmetic shared by the core
+internal/textfold/    # case/accent-insensitive matching
+internal/dates/       # shared day and month arithmetic
 services/             # thin adapters exposing the core to Wails bindings
 testdata/             # synthetic/anonymized fixtures
 docs/                 # design-system/: the Pomar
