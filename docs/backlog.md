@@ -447,7 +447,9 @@ remove it.
       lost and that it cannot be undone; what goes is the data folder (`%LOCALAPPDATA%\FinancePlus`:
       ledgers, backups, settings, logs), the WebView2 data and those passwords; a sync folder is
       never touched.
-- [ ] A missing WebView2 runtime is handled by the installer.
+- [ ] A missing WebView2 runtime is handled by the installer. Built (the installer carries
+      Microsoft's bootstrapper, which downloads the runtime) and left untested by the user's choice
+      (04/12/2026): a computer without it is rare.
 
 **As built (04/12/2026):** NSIS (`technical-decisions.md`, *Desktop
 application*); `build/windows/nsis/project.nsi` installs per user in English or Brazilian
@@ -534,9 +536,9 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M12-S2:** a computer without WebView2; an installer built by the release workflow (NSIS
-  3.11) has not been run; on a Windows in English, the language picked by itself and the message of
-  an unmarked uninstall with the app open.
+- [ ] **M12-S2:** an installer built by the release workflow (NSIS 3.11) has not been run; on a
+  Windows in English, the language picked by itself and the message of an unmarked uninstall with
+  the app open.
 - [ ] **M12-S1:** in the real window on Linux: the check on opening, the button in Configurações,
   and "Ver versão" opening the release page in the system browser (passed on Windows on
   04/12/2026); offline in a real window on either system.
