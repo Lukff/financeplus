@@ -382,7 +382,7 @@ from inside the app.
 (the NSIS script has a per-user scope; the stock `.desktop` category is wrong). A newer app writes a
 `before-migration` backup before migrating an older ledger, and an older one refuses a newer ledger
 (`schema_too_new`). The pinned Wails ships `pkg/updater` with a GitHub provider that can check a
-download against `SHA256SUMS`; nothing here has tried it.
+download against `SHA256SUMS`; it was tried in S4 and not adopted.
 
 **Decisions (04/12/2026):**
 - **No paid code signing:** the SmartScreen warning stays and the release notes keep saying so.
@@ -392,7 +392,8 @@ download against `SHA256SUMS`; nothing here has tried it.
   small notification inside the app. The request sends nothing about the user or the ledgers, and
   the app never downloads or installs by itself.
 - **Notify first, replace later:** S1 tells and opens the release page; replacing the program from
-  inside the app (S4) is only built if the Wails updater proves reliable.
+  inside the app (S4) is only built if the Wails updater proves reliable. It did not: S4 was
+  dropped.
 
 **Suggested order:** S1, S2, S3, S5; S4 last.
 
@@ -521,18 +522,45 @@ Portuguese (its text now comes from the interface). A dry run of the release wor
 (04/12/2026) then built the `.deb` on `ubuntu-24.04`, which passed the glibc check, and listed it in
 `SHA256SUMS`; that package was not installed. Ubuntu 24.04 and Debian 13 were not tried.
 
-#### M12-S4: Update from inside the app
+#### M12-S4: Update from inside the app (dropped)
 
 **As** a person using FinancePlus, **I want** the app to fetch and apply the new version, **so that**
 updating is one action.
 
 **Acceptance criteria**
 - [ ] A spike tries `pkg/updater` with a real release on Windows and Linux, installed and unpacked,
-      and ends in a decision to build or to drop this story.
+      and ends in a decision to build or to drop this story. Decided: drop. The installed app was
+      not tried, by the user's choice.
 - [ ] If built: the download is checked against `SHA256SUMS` before anything is replaced, a failure
       leaves the running version intact, and unsaved or unsent work is handled before restarting.
 - [ ] If built: the state matrix of the file swap is written and tested first (`AGENTS.md`,
       *Commits*).
+
+**Dropped (04/12/2026)** by the user after the spike: updating stays by hand, from the release page
+the notice opens. The two "if built" criteria do not apply.
+
+**Spike (04/12/2026):** `pkg/updater` of the pinned Wails was driven by a
+throwaway program on Windows and on Linux (WSL): against the published `0.1.0` release, and against a
+fake GitHub on `localhost` with archives made to match the published names and layout. No installed
+app was used (`0.1.0` publishes neither installer nor `.deb`).
+- It cannot apply what is published: from the real release it picked the right archive, downloaded it
+  and checked it against `SHA256SUMS` on both systems, then refused it, because the `.zip` and
+  `.tar.gz` hold three files and it requires one. Nothing was left in the temporary folder. With the
+  executable alone in a local archive, it swapped and relaunched on both systems.
+- Its default choice of asset took the installer on Windows and the `.deb` on Linux, put it in the
+  executable's place, failed to start it and restored the old one.
+- A wrong digest is refused, but an archive missing from `SHA256SUMS`, or a release without that
+  file, is installed unverified.
+- In a folder it cannot write (as under `/usr/bin`, so any `.deb` install), the app has already
+  quit when the swap fails and nothing reopens it.
+- A new file that does not start is rolled back; from reading the code, one that starts and then
+  crashes is not.
+- On Windows every update leaves a `financeplus.exe.old.<number>` beside the program until the next
+  one. From reading the code and the installer script, on an installed copy that file would also keep
+  the folder after uninstalling, and Windows would go on showing the old version.
+- Using it would also mean calling its helper first thing in `main`, before the data folder is
+  touched, and making sure the app quits within 30 seconds, the closing question included, or the
+  swap is given up.
 
 #### M12-S5: Moving a ledger across versions
 

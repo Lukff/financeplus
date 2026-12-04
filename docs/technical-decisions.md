@@ -130,6 +130,11 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   Every failure is `update_unavailable`: silent on opening, a message when asked. The choice lives in
   `settings.json` in the data folder; an unreadable file means no check on opening. The notice is a
   toast that stays until dismissed.
+- **Updating from inside the app** *(Rejected, M12-S4, 04/12/2026)*: updating is done by hand
+  (README, *Updating and going back*). Wails' `pkg/updater` (alpha2.117) refuses the published
+  archives, installs a download missing from `SHA256SUMS` unverified and, in a folder it cannot
+  write (a `.deb` install), closes the app without reopening it; the findings are in the story
+  (`backlog.md`). A later try starts from them.
 - **Windows installer** *(Decided, M12-S2)*: NSIS, from `build/windows/nsis/project.nsi`. MSIX was
   ruled out: Windows installs a package only when it is signed by a certificate it trusts, and no
   paid signing is planned. It installs per user in `%LOCALAPPDATA%\Programs\FinancePlus` with no
