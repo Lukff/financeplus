@@ -453,8 +453,9 @@ remove it.
 application*); `build/windows/nsis/project.nsi` installs per user in English or Brazilian
 Portuguese; the marked option runs `financeplus.exe --remove-local-data` (`internal/config`, tested
 in Go); `task release:artifacts` builds the installer on Windows and `tools/release` refuses a
-release without it. `task release:artifacts` built it on Windows with NSIS 3.13, without warnings;
-the release workflow pins 3.11 and has not run with it.
+release without it. `task release:artifacts` built it on Windows with NSIS 3.13, without warnings.
+A dry run of the release workflow on `develop` (04/12/2026) passed with the pinned NSIS 3.11: it
+built the installer on `windows-2025` and listed it in `SHA256SUMS`. That installer was not run.
 
 Tried on a real Windows 11 in Portuguese (04/12/2026): the install in the default folder with no
 administrator prompt, shortcuts and the uninstall entry, the app opened from the Start menu with the
@@ -521,9 +522,10 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M12-S2:** run the release dry run (NSIS 3.11); on Windows, install over an *older* version
-  (none has an installer yet), the installer and uninstaller in English, a computer without
-  WebView2, and the data removal next to a ledger with a sync folder.
+- [ ] **M12-S2:** on Windows, install over an *older* version (none has an installer yet), the
+  installer and uninstaller in English, a computer without WebView2, and the data removal next to
+  a ledger with a sync folder; an installer built by the release workflow (NSIS 3.11) has not been
+  run.
 - [ ] **M12-S1:** in the real window on Linux: the check on opening, the button in Configurações,
   and "Ver versão" opening the release page in the system browser (passed on Windows on
   04/12/2026); offline in a real window on either system.
