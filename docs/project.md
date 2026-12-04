@@ -311,7 +311,8 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
   needed if source-specific importers are brought back after M2.
 - **Rename "livro" to something friendlier (12/11/2026):** a ledger works as a person's profile (it holds
   their accounts and their preferences). Decide whether the UI should call it "perfil" or another word,
-  and update the Pomar vocabulary with it.
+  and update the Pomar vocabulary with it. Prioritized on 04/12/2026, together with presenting
+  ledgers as profiles on the start screen (`backlog.md`, *Ideas*).
 - ~~Importing history from GnuCash~~: resolved on 28/11/2026: dropped, no one-time import.
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).

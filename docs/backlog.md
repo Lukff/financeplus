@@ -587,8 +587,40 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 ## Ideas (not committed)
 
-The priorities recorded on 30/11/2026 became M11 and M12; what follows is unordered.
+The priorities recorded on 30/11/2026 became M11 and M12; what follows is unordered, except what is
+marked as a priority.
 
+- **Priority: ledgers presented as profiles** (prioritized by the user on 04/12/2026; the open
+  question of 12/11/2026 in `project.md` about a friendlier word than "livro"): think of calling
+  them profiles and presenting them as such on the start screen, for example like choosing a profile
+  in a streaming app, with customizations of each profile such as an accent color. To decide when
+  detailing: the word (and the Pomar vocabulary with it), what else a profile can customize (picture
+  or icon, name), which accent colors keep the contrast in both themes, where the customization is
+  stored (it has to show before the ledger opens, also for one with a password) and whether it
+  travels with sync. Goes with the ideas on the language per computer and on separating computer and
+  ledger settings.
+- **Overlapping spending bars** (asked by the user on 04/12/2026, to study later): find a way to
+  overlay the bars of a spending chart that hold the same transactions, so the shared amount is seen
+  as shared and not as separate spending. To study: which charts it applies to, how bars that share
+  only part of their amount are drawn, and more than two sharing the same one.
+- **Another layout for reviewing imports** (asked by the user on 04/12/2026, to try out): review the
+  lines as cards, one decision at a time, in the spirit of the game Reigns or of Slack's card layout
+  for catching up on conversations. It is a starting point, and something different may be tried. To
+  study: which review it replaces or sits beside (the import review, *A revisar*), what each gesture
+  or key decides (payee, tags, other account, skip), how to go back, and how a long statement stays
+  quick; a throwaway prototype before any story.
+- **Font size setting** (asked by the user on 04/12/2026): let the user choose the size of the text,
+  and consider a somewhat larger default, since today's feels small to them. To decide when
+  detailing: the steps offered and the new default, whether the choice belongs to the computer (it
+  depends on the screen) or to the ledger, whether spacing and controls grow with the text, and that
+  the screens still fit the 960 × 600 minimum window at the largest step. A Pomar change (type
+  tokens).
+- **Computer settings apart from ledger settings** (asked by the user on 04/12/2026): Configurações
+  mixes both and the user finds it confusing; think of a way to separate them visually. Today the
+  check for a newer version belongs to the computer, theme, width, language and shortcuts to the
+  ledger, and "Sobre o FinancePlus" is about the app. To decide when detailing: sections, tabs or two
+  screens, and whether the computer's settings are also reachable from the ledger picker. Goes with
+  the ideas on the language per computer and the font size.
 - **Language chosen per computer** (asked by the user on 04/12/2026, for a coming update): the choice
   belongs to the computer and is offered on the start screen (the ledger picker). A ledger may have
   its own choice, optional and off by default; when on, it overrides the computer's inside that
