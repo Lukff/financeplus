@@ -373,9 +373,10 @@ how to get and run it.
 **Goal:** someone who has FinancePlus installs it without unpacking an archive, learns that a newer
 version exists, and moves to it without putting a ledger at risk.
 
-**Status:** detailed 03/12/2026 from items 2 and 3 of the priorities of 30/11/2026. The decisions
-below are proposals; none is confirmed yet. `0.1.0` does not wait for S1 (decided 03/12/2026), so
-copies of it cannot check for a newer version from inside the app.
+**Status:** detailed 03/12/2026 from items 2 and 3 of the priorities of 30/11/2026; the decisions
+below were confirmed by the user on 04/12/2026, with the check also running when the app opens.
+`0.1.0` does not wait for S1 (decided 03/12/2026), so copies of it cannot check for a newer version
+from inside the app.
 
 **What already exists:** `build/` holds Wails' stock NSIS, MSIX, nfpm and AppImage files, never run
 (the NSIS script has a per-user scope; the stock `.desktop` category is wrong). A newer app writes a
@@ -383,12 +384,13 @@ copies of it cannot check for a newer version from inside the app.
 (`schema_too_new`). The pinned Wails ships `pkg/updater` with a GitHub provider that can check a
 download against `SHA256SUMS`; nothing here has tried it.
 
-**Decisions (proposals to confirm per story):**
+**Decisions (04/12/2026):**
 - **No paid code signing:** the SmartScreen warning stays and the release notes keep saying so.
 - **Per-user install on Windows** (no administrator prompt). Uninstalling never removes ledgers,
   backups or settings.
-- **The check is manual:** the app contacts GitHub only when asked, sends nothing about the user or
-  the ledgers, and never downloads or installs by itself.
+- **The check runs when the app opens and on demand:** a newer version found on opening shows a
+  small notification inside the app. The request sends nothing about the user or the ledgers, and
+  the app never downloads or installs by itself.
 - **Notify first, replace later:** S1 tells and opens the release page; replacing the program from
   inside the app (S4) is only built if the Wails updater proves reliable.
 
@@ -396,15 +398,20 @@ download against `SHA256SUMS`; nothing here has tried it.
 
 #### M12-S1: Check for a newer version
 
-**As** a person using FinancePlus, **I want** to ask whether there is a newer version, **so that** I
-do not have to remember to look.
+**As** a person using FinancePlus, **I want** to be told when there is a newer version, and to be
+able to ask, **so that** I do not have to remember to look.
 
 **Acceptance criteria**
 - [ ] "Sobre o FinancePlus" (Configurações) has an action that compares the app's version with the
       latest published release; drafts and prereleases do not count.
 - [ ] It says one of: up to date, a newer version (with its number and a way to open the release
       page), or that it could not check (offline, GitHub unavailable), with no raw error.
-- [ ] No request happens without that action; the request carries no personal or ledger data.
+- [ ] The same check runs when the app opens, without delaying it. A newer version shows a small
+      notification inside the app with its number and the way to the release page; up to date and
+      "could not check" show nothing.
+- [ ] The check on opening can be turned off in Configurações; it is on by default, and the choice
+      belongs to the computer, not to a ledger.
+- [ ] No other request happens; the request carries no personal or ledger data.
 - [ ] Version comparison and the reading of the answer are pure Go with tests; no test reaches the
       network.
 - [ ] *Technical decisions* records that the app now makes this one network request.
