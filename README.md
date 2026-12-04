@@ -53,6 +53,9 @@ the latest release. Its notes list the known limits.
 - From the version after `0.1.0`, Windows also has an installer (`…-installer.exe`): it installs for
   your user only, with a Start menu entry. Uninstalling keeps your ledgers unless you mark the
   option to remove them.
+- From the same version, Debian and Ubuntu also have a package (`…-linux-amd64.deb`), installed with
+  `sudo apt install ./<file>`; removing it keeps your ledgers. It has not been tried on a real Linux
+  yet.
 - Development builds made before the first release used another database format: their ledgers
   cannot be opened.
 

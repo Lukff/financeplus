@@ -41,6 +41,9 @@ func TestPackageHoldsTheBinaryAndTheLicenses(t *testing.T) {
 			if goos == "windows" {
 				put(t, filepath.Join(dist, installerName("1.2.3", "amd64")), "setup")
 				want = []string{installerName("1.2.3", "amd64"), filepath.Base(path)}
+			} else {
+				put(t, filepath.Join(dist, debName("1.2.3", "amd64")), "package")
+				want = []string{debName("1.2.3", "amd64"), filepath.Base(path)}
 			}
 			if err := writeChecksums(dist); err != nil {
 				t.Fatal(err)
@@ -137,6 +140,43 @@ func TestVerifyPairsInstallersWithArchives(t *testing.T) {
 			}
 			for _, extra := range c.extra {
 				put(t, filepath.Join(dist, extra), "setup")
+			}
+			err = verifyDir(dist)
+			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+				t.Errorf("verifyDir = %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// A release carries each Linux archive with its Debian package, and no other package.
+func TestVerifyPairsPackagesWithArchives(t *testing.T) {
+	tarred := archiveName("1.0.0", "linux", "amd64")
+	deb := debName("1.0.0", "amd64")
+	for name, c := range map[string]struct {
+		extra []string
+		want  string
+	}{
+		"paired":                {[]string{deb}, ""},
+		"archive alone":         {nil, deb},
+		"another package":       {[]string{deb, "financeplus.deb"}, "financeplus.deb"},
+		"package of no archive": {[]string{deb, debName("0.9.0", "amd64")}, "0.9.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dist := t.TempDir()
+			f, err := os.Create(filepath.Join(dist, tarred))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := []archiveEntry{{"financeplus", 0o755, nil}, {licenseFile, 0o644, nil}, {noticesFile, 0o644, nil}}
+			if err := writeTarGz(f, files); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+			for _, extra := range c.extra {
+				put(t, filepath.Join(dist, extra), "package")
 			}
 			err = verifyDir(dist)
 			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {

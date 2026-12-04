@@ -497,6 +497,12 @@ its icon.
       WebKitGTK 6.0 dependencies.
 - [ ] Install, upgrade and removal are tried on a real Linux and keep the user's data.
 
+**As built (04/12/2026), `.deb` only so far:** `build/linux/nfpm/nfpm.yaml` and a committed
+`.desktop` file (`technical-decisions.md`, *Desktop application*); on Linux `task release:artifacts`
+also builds the package and `tools/release` refuses a release without it. The packager ran on
+Windows with a placeholder binary and its contents and metadata were read; no package with the real
+binary has been built or installed. The AppImage was not tried.
+
 #### M12-S4: Update from inside the app
 
 **As** a person using FinancePlus, **I want** the app to fetch and apply the new version, **so that**
@@ -536,6 +542,8 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M12-S3:** run the release dry run so the `.deb` is built on Linux; on a real Linux, install
+  it, look at the menu entry and the dock icon, upgrade and remove it with data present.
 - [ ] **M12-S2:** an installer built by the release workflow (NSIS 3.11) has not been run; on a
   Windows in English, the language picked by itself and the message of an unmarked uninstall with
   the app open.

@@ -103,7 +103,8 @@ func writeTarGz(w io.Writer, files []archiveEntry) error {
 	return errors.Join(t.Close(), gz.Close())
 }
 
-// published lists the files of dist that a release carries, sorted: archives and installers.
+// published lists the files of dist that a release carries, sorted: archives and the Windows
+// installers and Debian packages beside them.
 func published(dist string) (archives, installers []string, err error) {
 	entries, err := os.ReadDir(dist)
 	if err != nil {
@@ -113,7 +114,7 @@ func published(dist string) (archives, installers []string, err error) {
 		switch name := e.Name(); {
 		case strings.HasSuffix(name, ".zip"), strings.HasSuffix(name, ".tar.gz"):
 			archives = append(archives, name)
-		case strings.HasSuffix(name, ".exe"):
+		case strings.HasSuffix(name, ".exe"), strings.HasSuffix(name, debSuffix):
 			installers = append(installers, name)
 		}
 	}
@@ -164,24 +165,32 @@ func entries(path string) ([]string, error) {
 
 // verifyDir refuses any archive that holds anything but the binary and its license files, so no
 // ledger, sample or local file can ride along in a release, and none ships without the notices.
-// Each Windows archive comes with its installer, and no other executable.
+// Each Windows archive comes with its installer and each Linux one with its Debian package, and
+// there is no other executable or package.
 func verifyDir(dist string) error {
 	names, installers, err := published(dist)
 	if err != nil {
 		return err
 	}
 	for _, name := range installers {
-		if !strings.HasSuffix(name, installerSuffix) || !slices.Contains(names, installerZip(name)) {
-			return fmt.Errorf("%s: not the installer of an archive in %s", name, dist)
+		var archive string
+		switch {
+		case strings.HasSuffix(name, installerSuffix):
+			archive = installerZip(name)
+		case strings.HasSuffix(name, debSuffix):
+			archive = debArchive(name)
+		}
+		if !slices.Contains(names, archive) {
+			return fmt.Errorf("%s: not the installer or package of an archive in %s", name, dist)
 		}
 	}
 	for _, name := range names {
-		if base, isZip := strings.CutSuffix(name, ".zip"); isZip && !slices.Contains(installers, base+installerSuffix) {
-			return fmt.Errorf("%s: no installer %s beside it", name, base+installerSuffix)
-		}
-		goos := "linux"
+		goos, base, suffix := "linux", strings.TrimSuffix(name, ".tar.gz"), debSuffix
 		if strings.HasSuffix(name, ".zip") {
-			goos = "windows"
+			goos, base, suffix = "windows", strings.TrimSuffix(name, ".zip"), installerSuffix
+		}
+		if !slices.Contains(installers, base+suffix) {
+			return fmt.Errorf("%s: no %s beside it", name, base+suffix)
 		}
 		got, err := entries(filepath.Join(dist, name))
 		if err != nil {

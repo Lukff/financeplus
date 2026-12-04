@@ -210,9 +210,11 @@ component.
   (the installer script refuses to be built by it). On Windows it also builds the installer
   (*Desktop application*), which needs NSIS 3: the workflow installs a pinned version, the runner
   image has none. `verify` refuses a Windows archive without its installer and any other `.exe`;
-  what the installer holds is only what its script names. Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
+  what the installer holds is only what its script names. On Linux it also builds the `.deb`, and
+  `verify` refuses a `tar.gz` without it and any other package; its contents are only what
+  `nfpm.yaml` names. Each archive (`zip` on Windows, `tar.gz` on Linux) holds the binary, `LICENSE` and
   `THIRD_PARTY_NOTICES.txt` and nothing else, which `tools/release verify` enforces before anything is
-  published. AppImage, `.deb` and the other stock packages are left to the installer work.
+  published. AppImage and the other stock packages are not built.
 - The notices are generated while packaging, from what that build carries: the license files of the
   Go modules linked into it (nested ones included) and of the Go runtime, the frontend production
   packages (`pnpm licenses list`) plus Paraglide, and the Manrope font. A module without a license

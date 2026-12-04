@@ -125,6 +125,7 @@ jobs:
             dist/*.zip
             dist/*.tar.gz
             dist/*.exe
+            dist/*.deb
           if-no-files-found: error
           retention-days: 7
 
@@ -172,6 +173,7 @@ jobs:
             dist/*.zip
             dist/*.tar.gz
             dist/*.exe
+            dist/*.deb
             dist/SHA256SUMS
             notes.md
           if-no-files-found: error
@@ -194,4 +196,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "FinancePlus ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*.zip dist/*.tar.gz dist/*.exe dist/SHA256SUMS
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "FinancePlus ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*.zip dist/*.tar.gz dist/*.exe dist/*.deb dist/SHA256SUMS
