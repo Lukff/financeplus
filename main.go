@@ -4,9 +4,12 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"log"
 	"log/slog"
+	"os"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -76,7 +79,26 @@ func openURL(url string) error {
 	return app.Browser.OpenURL(url)
 }
 
+// removeDataFlag is what the uninstaller passes when the person asked for their data to go too.
+const removeDataFlag = "--remove-local-data"
+
+// removeLocalData opens no window and no log: the log lives in the folder being removed.
+func removeLocalData() int {
+	dataDir, err := config.DataDir()
+	if err == nil {
+		err = config.RemoveLocalData(dataDir)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	if slices.Equal(os.Args[1:], []string{removeDataFlag}) {
+		os.Exit(removeLocalData())
+	}
 	dataDir, err := config.DataDir()
 	if err != nil {
 		log.Fatalf("data dir: %v", err)

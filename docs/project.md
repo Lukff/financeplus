@@ -362,3 +362,4 @@ No sync question is open.
 | 01/12/2026 | **M11 detailed** in `backlog.md` (S1 to S6: branch flow, one version, CI, release from a tag, README, loose ends before the first tag), from the release priorities of 30/11/2026; installer and update path stay in *Ideas*. |
 | 03/12/2026 | **M12 detailed** in `backlog.md` (S1 to S5: version check, Windows installer, Linux package, update from inside the app, ledgers across versions), from items 2 and 3 of the release priorities of 30/11/2026, which leave *Ideas*. Decisions are proposals to confirm per story. |
 | 04/12/2026 | **M12 decisions confirmed** by the user, with one change: the check for a newer version also runs when the app opens and shows a notification inside the app. |
+| 04/12/2026 | **Uninstalling may remove local data:** M12-S2 gains an option in the uninstaller, unmarked by default; without it everything is kept as before. |

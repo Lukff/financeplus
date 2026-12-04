@@ -169,7 +169,7 @@ task lint           # go vet, go mod tidy -diff, staticcheck, check, ESLint, Pre
 task audit          # govulncheck and pnpm audit --prod
 task verify         # lint, test, coverage floor, audit, e2e
 task e2e            # Playwright on mock build (E2E_DEV=1: dev server)
-task release:artifacts  # build and zip the binary
+task release:artifacts  # build and package
 task design:tokens  # regenerate tokens.css from tokens.json
 task hooks          # once per clone: enable the git hooks
 ```

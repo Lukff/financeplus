@@ -126,6 +126,16 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   Every failure is `update_unavailable`: silent on opening, a message when asked. The choice lives in
   `settings.json` in the data folder; an unreadable file means no check on opening. The notice is a
   toast that stays until dismissed.
+- **Windows installer** *(Decided, M12-S2)*: NSIS, from `build/windows/nsis/project.nsi`. MSIX was
+  ruled out: Windows installs a package only when it is signed by a certificate it trusts, and no
+  paid signing is planned. It installs per user in `%LOCALAPPDATA%\Programs\FinancePlus` with no
+  administrator prompt, brings the WebView2 bootstrapper, and over an older version only replaces
+  its files. Uninstalling deletes the files it installed, one by one, since the person may have
+  chosen a folder with other things. Removing the local data is an option unmarked by default,
+  confirmed a second time, never taken by a silent uninstall: the program itself does it
+  (`--remove-local-data`: data folder and saved passwords, never a sync folder; nothing is removed
+  while a file of the data folder is open or if the passwords cannot be removed), and then the
+  uninstaller deletes the WebView2 data.
 
 ## Language and conventions
 

@@ -50,6 +50,9 @@ the latest release. Its notes list the known limits.
   (`Get-FileHash <file>` on Windows, `sha256sum -c SHA256SUMS --ignore-missing` on Linux).
 - Each archive holds the executable, the app's license and `THIRD_PARTY_NOTICES.txt`, with the
   licenses of what the executable includes.
+- From the version after `0.1.0`, Windows also has an installer (`…-installer.exe`): it installs for
+  your user only, with a Start menu entry. Uninstalling keeps your ledgers unless you mark the
+  option to remove them.
 - Development builds made before the first release used another database format: their ledgers
   cannot be opened.
 
@@ -63,6 +66,7 @@ You need:
 - [Node.js](https://nodejs.org) at the version in [`.node-version`](.node-version), and
   [pnpm](https://pnpm.io) at the version in `frontend/package.json`;
 - [Task](https://taskfile.dev);
+- on Windows, [NSIS](https://nsis.sourceforge.io) 3, only to package a release;
 - the Wails v3 CLI, at the version pinned in `go.mod`:
 
   ```bash

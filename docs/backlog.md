@@ -386,8 +386,8 @@ download against `SHA256SUMS`; nothing here has tried it.
 
 **Decisions (04/12/2026):**
 - **No paid code signing:** the SmartScreen warning stays and the release notes keep saying so.
-- **Per-user install on Windows** (no administrator prompt). Uninstalling never removes ledgers,
-  backups or settings.
+- **Per-user install on Windows** (no administrator prompt). Uninstalling keeps ledgers, backups
+  and settings, unless the person asks for them to be removed (added 04/12/2026).
 - **The check runs when the app opens and on demand:** a newer version found on opening shows a
   small notification inside the app. The request sends nothing about the user or the ledgers, and
   the app never downloads or installs by itself.
@@ -434,13 +434,42 @@ approved on 04/12/2026 that the notice stays until dismissed; the Toast rules of
 remove it.
 
 **Acceptance criteria**
-- [ ] NSIS (the stock script) and MSIX are compared and one is chosen, with the reason written down;
+- [x] NSIS (the stock script) and MSIX are compared and one is chosen, with the reason written down;
       unsigned MSIX is expected to be ruled out.
 - [ ] The release carries the installer beside the zip, listed in `SHA256SUMS`, with the license
       and the notices.
 - [ ] Installing over an older version keeps ledgers, backups, settings and passwords; uninstalling
-      keeps them too. Both are tried on a real Windows.
+      keeps them too unless the option below is marked. Both are tried on a real Windows.
+- [x] The uninstaller offers to also remove the local data, unmarked by default (asked by the user
+      on 04/12/2026). Marked, it removes everything the app keeps on the computer, the passwords it
+      saved in the Windows Credential Manager included (confirmed the same day). A silent uninstall
+      and an upgrade never remove it. Marking it asks for a second confirmation that says what is
+      lost and that it cannot be undone; what goes is the data folder (`%LOCALAPPDATA%\FinancePlus`:
+      ledgers, backups, settings, logs), the WebView2 data and those passwords; a sync folder is
+      never touched.
 - [ ] A missing WebView2 runtime is handled by the installer.
+
+**As built (04/12/2026):** NSIS (`technical-decisions.md`, *Desktop
+application*); `build/windows/nsis/project.nsi` installs per user in English or Brazilian
+Portuguese; the marked option runs `financeplus.exe --remove-local-data` (`internal/config`, tested
+in Go); `task release:artifacts` builds the installer on Windows and `tools/release` refuses a
+release without it. `task release:artifacts` built it on Windows with NSIS 3.13, without warnings;
+the release workflow pins 3.11 and has not run with it.
+
+Tried on a real Windows 11 in Portuguese (04/12/2026): the install in the default folder with no
+administrator prompt, shortcuts and the uninstall entry, the app opened from the Start menu with the
+ledgers already on the computer; installing over the same version (with the app open, NSIS reports
+that it cannot write the program and "Repetir" finishes once the app is closed); uninstalling with
+the app open stops with the message and removes nothing; uninstalling removes the program,
+shortcuts and entry and leaves a file it did not install; silent install over and silent uninstall.
+The ledger, `ledgers.json`, the WebView2 data and the saved passwords stayed. The data option's name
+was cut off in the list, so it was shortened and given a description.
+
+The data removal was tried the same day, on test ledgers only: the confirmation opens with "Não"
+selected and returns to the options; with a ledger open the removal is refused and deletes nothing;
+with the app closed it removed the program, the data folder, the WebView2 data and both saved
+passwords (a ledger's and a sync's). No ledger there had a sync folder: leaving it alone is covered
+by the Go test only.
 
 #### M12-S3: A Linux package
 
@@ -492,6 +521,9 @@ updating never costs me the ledger.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M12-S2:** run the release dry run (NSIS 3.11); on Windows, install over an *older* version
+  (none has an installer yet), the installer and uninstaller in English, a computer without
+  WebView2, and the data removal next to a ledger with a sync folder.
 - [ ] **M12-S1:** in the real window on Linux: the check on opening, the button in Configurações,
   and "Ver versão" opening the release page in the system browser (passed on Windows on
   04/12/2026); offline in a real window on either system.
