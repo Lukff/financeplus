@@ -324,7 +324,7 @@ rewrote the two committed icon files; the README says so. Ubuntu 24.04 and Debia
       with the data test written against it. This breaks ledgers created by the current development
       build; **decided 02/12/2026: the user's own ledgers may be recreated**, so no converter is
       written and the baseline replaces the migrations outright.
-- [ ] The *Open checks* about Linux (single instance, M6-S5, M8-S4) are run on the Linux artifact of
+- [x] The *Open checks* about Linux (single instance, M6-S5, M8-S4) are run on the Linux artifact of
       S4 where they can be, and the ones that cannot are stated in the release notes as known
       limits.
 - [x] Each archive carries the app's `LICENSE` and the notices the licenses of what the binary
@@ -346,7 +346,8 @@ the same three-file verification; its notices were not read.
 local build of `8521d26`, the rest on the CI archive), and M8-S4 in a headless GNOME Shell; what is
 left of M8-S4 is in *Open checks*. The limits found are under *Linux findings*; the `0.1.0` release
 notes state the second launch, side snapping, window menu and no D-Bus ones, and not that M8-S4 was
-never checked by hand.
+never checked by hand. It was, on 04/12/2026, with the `0.2.0` `.deb` in a physical session; the
+failures found then are under *Linux findings* and in no release notes.
 
 **As built (02/12/2026), migrations:** `internal/db/migrations/00100_baseline.sql` replaces the 27
 earlier files; its schema and seed rows were compared with those of a ledger built by them and
@@ -354,7 +355,9 @@ match. A ledger, backup or folder file of a development build is refused with `p
 and left unchanged (*Technical decisions*, Migrations). The tests of the old data rewrites went with
 the migrations; a synthetic ledger with rows in every table
 (`internal/db/testdata/baseline_data.sql`) is opened through the shipped migrations and a simulated
-later one (`internal/db/dbtest`). The message was not seen in the real window (*Open checks*).
+later one (`internal/db/dbtest`). The message was seen in the real Windows window on 04/12/2026
+(release `0.2.0`, a test ledger with its version history rewritten): in Portuguese, without
+technical text, the file unchanged and another ledger still opening.
 
 **Out of scope:** the installer and the update path.
 
@@ -397,6 +400,12 @@ download against `SHA256SUMS`; it was tried in S4 and not adopted.
 
 **Suggested order:** S1, S2, S3, S5; S4 last.
 
+**Published (04/12/2026):** [`v0.2.0`](https://github.com/Lukff/financeplus/releases/tag/v0.2.0)
+(`7b07680`) is the latest release, with the Windows installer and zip, the Linux `.deb` and tar.gz
+and `SHA256SUMS`. Its notes were written by hand over the generated ones. The publish command was run
+in a Claude session at the user's request. `0.2.0` is the first version that tells about a newer
+release.
+
 #### M12-S1: Check for a newer version
 
 **As** a person using FinancePlus, **I want** to be told when there is a newer version, and to be
@@ -424,8 +433,11 @@ real GitHub answer was checked once with a temporary test (running `0.0.9` it na
 `0.1.0` it is up to date). `task verify` passed (889 frontend tests, 396 E2E). Tried in the real
 window on Windows the same day with a local build stamped `0.0.9` and temporary data folders: the
 notice for `0.1.0` on opening, "Ver versão" opening the release page in Chrome, the button in
-Configurações, and no notice on reopening after turning the switch off. Offline was not tried there,
-nor anything on Linux (*Open checks*). The user
+Configurações, and no notice on reopening after turning the switch off. Later the same day the
+network was really switched off: on Windows the button explained the failure; on Linux (Ubuntu
+26.04.1, physical session) nothing showed on opening and the button gave the same explanation, and
+"Ver versão", from a build of tag `v0.2.0` numbered `0.1.9`, opened the release page in the
+browser. The user
 approved on 04/12/2026 that the notice stays until dismissed; the Toast rules of the Pomar say so
 (the published view was not updated).
 
@@ -437,7 +449,7 @@ remove it.
 **Acceptance criteria**
 - [x] NSIS (the stock script) and MSIX are compared and one is chosen, with the reason written down;
       unsigned MSIX is expected to be ruled out.
-- [ ] The release carries the installer beside the zip, listed in `SHA256SUMS`, with the license
+- [x] The release carries the installer beside the zip, listed in `SHA256SUMS`, with the license
       and the notices.
 - [x] Installing over an older version keeps ledgers, backups, settings and passwords; uninstalling
       keeps them too unless the option below is marked. Both are tried on a real Windows.
@@ -487,6 +499,14 @@ buttons are Windows' own. That removal, on a ledger with a sync folder, took the
 folder, the WebView2 data and the saved password, and left the encrypted file in the folder
 unchanged.
 
+The installer the release workflow built for the `v0.2.0` draft (NSIS 3.11) was run on the same
+Windows on 04/12/2026, after its checksum matched `SHA256SUMS`: a silent install, a ledger created,
+the synthetic `nubank-account.ofx` imported (22 entries), version `0.2.0` shown, the check answering
+that it is the latest, the data there after closing and reopening, the file dialog's button in
+Portuguese, and an uninstall with the data option marked that left no program, data folder, WebView2
+data, uninstall entry or process. Its install pages were seen in a second run later that day
+(*Windows findings*).
+
 #### M12-S3: A Linux package
 
 **As** a Linux user, **I want** a package for my system, **so that** the app shows in the menu with
@@ -515,12 +535,20 @@ AppImage built and opened there, but weighed 130 MB against 8.8 MB, still needed
 WebKitGTK, carried files needing glibc 2.43, forced X11 with a stock `.desktop` file and downloaded
 unpinned tools to build.
 
-That run found two defects, fixed afterwards and not yet tried on Linux: the package did not declare
+That run found two defects, fixed afterwards (the published package is tried below): the package did not declare
 the glibc it needs (now `libc6 (>= 2.38)`, and the release refuses a binary needing a newer one;
 the check read a real Linux program on Windows), and the native dialogs' button said "Open" in
 Portuguese (its text now comes from the interface). A dry run of the release workflow on `2754435`
 (04/12/2026) then built the `.deb` on `ubuntu-24.04`, which passed the glibc check, and listed it in
-`SHA256SUMS`; that package was not installed. Ubuntu 24.04 and Debian 13 were not tried.
+`SHA256SUMS`; that package was not installed.
+
+The published `0.2.0` `.deb` was installed on a physical Ubuntu 26.04.1 session on 04/12/2026
+(checksum matched, nothing missing in `ldd`, the binary equal to the `tar.gz` one, name and icon in
+the menu). It updated a `0.1.0` `tar.gz` run: the ledger with its password, 22 entries, balance and
+theme stayed, the data tables identical and the integrity checks clean. The dialog button read
+"Abrir" and "Escolher pasta" in Portuguese, "Open" and "Choose folder" in English. `apt remove`
+took the package and left the data and the saved password identical. Ubuntu 24.04 and Debian 13
+were not tried (no container tool on that machine).
 
 #### M12-S4: Update from inside the app (dropped)
 
@@ -599,29 +627,25 @@ own unchecked boxes too.
 
 - [ ] **M12-S5:** the way back in the README, followed by hand, and the refusal of "Manter a minha"
   seen in the real window; both need a release with a new migration.
-- [ ] **M12-S3:** on Linux, the dialog button in Portuguese; a `.deb` built by the release workflow
-  installed, on Ubuntu 24.04 or Debian 13.
-- [ ] **M12-S2:** an installer built by the release workflow (NSIS 3.11) has not been run; on a
-  Windows in English, the language picked by itself and the message of an unmarked uninstall with
-  the app open.
-- [ ] **M12-S1:** "Ver versão" opening a real browser on Linux (the address it hands over was
-  checked there; passed on Windows), and offline with the network really off on either system
-  (Linux was tried with an invalid proxy). The check on opening and the button in Configurações
-  passed on Linux and Windows on 04/12/2026.
-- [ ] **M11-S6:** the message for a ledger of a development build (`pre_release_ledger`), opened in the
-  real window.
+- [ ] **M12-S3:** the `.deb` of a release installed on Ubuntu 24.04 or Debian 13.
+- [ ] **M12-S2:** on a Windows in English, the language picked by itself and the message of an
+  unmarked uninstall with the app open.
 - [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg and GNOME).
-- [ ] **UX1-S15 door 4:** drop a file onto the real window; the rail mode shows only a dot.
-- [ ] **UX1-S5:** a screen reader label pass of the row actions and `fp-menu`.
-- [ ] **UX1-S10:** the expanded "Mais opções" dialog scrolls inside only when the window is shorter than 700 px.
-- [ ] **M8-S1:** on Windows, resize the frameless window by every edge and corner, and close it with unsent changes (the send prompt shows); both passed on Linux on 03/12/2026.
-- [ ] **M8-S4:** by hand in a physical Linux session (Ubuntu's tiling assistant included), snapping and
-  the window menu with the frameless window. On 03/12/2026 a headless GNOME Shell 50.1 passed:
-  Super+arrows and dragging to the side edges (2560 px wide screen), dragging to the top,
-  double-click, resize by every edge and corner down to 960 × 600, and the menu on Alt+Space.
+- [ ] **UX1-S15 door 4:** drop a file onto the real window on Linux, on any screen and on the
+  importer's zone (both passed on Windows on 04/12/2026, with a local build carrying the fix).
+- [ ] **UX1-S5:** the row actions and `fp-menu` heard with a screen reader. Their names were read through
+  Windows UI Automation on 04/12/2026 (account register): every action and menu item names its entry;
+  the two "Abrir calendário" buttons do not say which date, and entries with the same description
+  get the same names.
+- [ ] **UX1-S10:** not met on Windows (04/12/2026): in a 1280 × 800 window the schedule dialog with
+  "Mais opções" open already scrolls (only its body; header and buttons stay), while the criterion
+  says only below 700 px. To decide: change the dialog or the criterion.
+- [ ] **M8-S1:** resizing by the right edge and the bottom-right corner while the page scrolls, fixed
+  on 04/12/2026, covered in E2E and checked in a local Windows build: still to try on Linux.
+- [ ] **M8-S4:** failed in parts, by hand in a physical Linux session (04/12/2026): the top-right
+  corner does not resize and side snapping misplaces the window in some setups (*Linux findings*).
 - [ ] **M9:** E2E for importing a statement in another currency (S7), forecasts in such an account and
   reports; the mock import and reports do not convert yet.
-- [ ] **Início card grid:** the new layout in the real window (checked in the mock build only).
 - [ ] **M10-S1:** TED wording in the cleaning table, with synthetic fixtures, once a real statement
   line with a TED sent or received is available (none in the local OFX and CSV samples).
 - [ ] **M10-S1:** the transfer sides of the import review with files of two real banks. Checked in the
@@ -640,21 +664,49 @@ own unchecked boxes too.
 
 Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/technical-tasks-done.md).
 
-- **Linux findings (03/12/2026,** from the checks on GNOME 50 / Wayland; still open):
+- **Windows findings (04/12/2026,** release `0.2.0` installed on Windows 11, synthetic data; open):
+  - While a page scrolls, pressing the right edge or the bottom-right corner reaches the scrollbar
+    instead of resizing. Likely cause: the Wails runtime moves its resize zone inward only for a
+    scrollbar of the document, and the app's page scrolls in an inner element. Without a scrollbar
+    every edge and corner resizes, down to 960 × 600. Fixed the same day (*Open checks*, M8-S1).
+  - A file dragged onto the window showed "Solte para importar" with the blocked cursor and could not
+    be dropped (tried by the user). Fixed the same day; the user dropped the file in both places in a
+    local build.
+  - In a 960 px wide window the title of Contas is cut to "C…" by the header buttons.
+  - Passed the same day: the pages of the installer built by the release workflow (welcome, folder
+    and finish in Portuguese, no administrator prompt; downloaded with `gh`, so SmartScreen was
+    not exercised) and its uninstall removing the data, which left nothing behind; the send prompt
+    on closing with unsent changes; the Início card grid at
+    960 × 600, 1280 × 800 and maximized on a 2560 × 1080 screen (nothing cut or overflowing, no
+    empty column); the single dot of the collapsed sidebar (UX1-S15).
+- **Linux findings (03/12/2026 and 04/12/2026,** from the checks on GNOME 50 / Wayland; still open):
   - A second launch exits and leaves one process, but does not raise or unminimize the window: GNOME
     only notifies that "financeplus" is ready, under the id `org.wails.financeplus`.
   - Side snapping needs half of the free desktop width to hold the 960 px minimum window. On a
     1920 px screen with Ubuntu's side dock 1853 px are free: with the tiling assistant, Super+Left
     leaves the window 960 wide without moving it to the side, and dragging to the left edge puts part
     of it under the dock, hiding the app menu; without the assistant it does not snap. With the
-    assistant and no dock, and on a 2458 px screen with both, it snaps.
+    assistant and no dock, and on a 2458 px screen with both, it snaps. By hand on 04/12/2026 (`0.2.0`,
+    1920 × 1080, dock at the bottom): at 125% with the assistant, Super+Left and Right go to the side a
+    little wider than half and dragging left does too, but dragging right starts the window in the
+    middle and cuts about a third of the screen off it; at 125% without the assistant neither keys nor
+    dragging snap sideways; at 100% without it both give an exact half. Switching the assistant back
+    on with the app open (100%) left half-sized windows in the middle and cut ones, until the app was
+    restarted.
+  - The top-right corner, by the close button, does not resize the window (04/12/2026, 125%); the
+    four edges and the other corners do, down to 960 × 600. Cause not looked into.
   - The window menu opens with Alt+Space, not with a right click on the app's bar.
-  - The native file and folder dialogs label the confirm button "Open" in English, and the dialog
-    title is cut off.
+  - The title of the native file and folder dialogs is cut off in both languages ("Escolher ext...",
+    "Choose the s..."). The confirm button, "Open" in English on 03/12/2026, follows the app's
+    language since `0.2.0`.
   - `free(): corrupted unsorted chunks` printed once, apparently as the first instance was closed,
     after creating a ledger, importing through the native dialog, window operations and a second
     launch. Exit code and backtrace were not captured; no process was left and the database passed
-    `integrity_check`. Five full repetitions (two under gdb) did not show it; cause unknown.
+    `integrity_check`. Five full repetitions (two under gdb) did not show it, nor six runs with the
+    error output captured on 04/12/2026; cause unknown.
+  - The log gets a warning "Window #1 not found" on every close (seven of seven, `0.1.0` to `0.2.0`).
+  - Without the `task` command, `wails3 task version:set -- X.Y.Z` loses the version; `go run
+    ./tools/docscheck set-version X.Y.Z` works.
   - Without a D-Bus session bus the terminal shows nothing, but `financeplus.log` records a fatal
     error.
 
