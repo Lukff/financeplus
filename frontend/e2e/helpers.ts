@@ -98,7 +98,8 @@ export async function reconcileAll(page: Page, statementDigits: string) {
 
 // ---------- import screen (synthetic Nubank OFX samples of testdata/importers/ofx) ----------
 
-export const sample = (name: string) => readFileSync(new URL(`../../testdata/importers/ofx/${name}`, import.meta.url));
+export const samplePath = (name: string) => new URL(`../../testdata/importers/ofx/${name}`, import.meta.url);
+export const sample = (name: string) => readFileSync(samplePath(name));
 export const ACCOUNT = "nubank-account.ofx";
 export const CARD = "nubank-card.ofx";
 

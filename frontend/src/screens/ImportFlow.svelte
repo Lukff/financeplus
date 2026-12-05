@@ -11,6 +11,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
   import { pendingDrop } from "$lib/pendingDrop.svelte";
+  import { acceptFiles, hasFiles } from "$lib/fileDrag";
   import { suggestionState } from "$lib/suggestions.svelte";
   import type { ImportCSVSettings, ImportFile, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
   import { displayName } from "$lib/accounts";
@@ -275,13 +276,15 @@
     );
   });
 
-  const hasFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
   const accepting = $derived(step !== "review" && !reading);
 
   function ondragover(event: DragEvent) {
     if (!hasFiles(event)) return;
     event.preventDefault(); // without this the drop is not delivered, and the webview would open the file
     dragging = accepting;
+    if (!accepting) return;
+    acceptFiles(event);
+    event.stopPropagation(); // this zone is below <html>: the runtime would take the drop away again
   }
 
   function ondragleave(event: DragEvent) {

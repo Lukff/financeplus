@@ -3,6 +3,7 @@
   import Download from "@lucide/svelte/icons/download";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
+  import { acceptFiles, hasFiles } from "$lib/fileDrag";
   import { importPath, targetAccounts } from "$lib/importing";
   import { m } from "$lib/paraglide/messages";
   import { pendingDrop } from "$lib/pendingDrop.svelte";
@@ -28,10 +29,10 @@
   });
 
   const onImportScreen = () => router.path.split("?")[0] === "/importar";
-  const hasFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
 
   function ondragover(event: DragEvent) {
     if (!hasFiles(event) || onImportScreen()) return;
+    acceptFiles(event);
     if (phase === "idle") {
       phase = "over";
       accountState.refresh().catch(logFailure);

@@ -208,3 +208,4 @@
 | 04/12/2026 | **Across versions:** a ledger written by `0.1.0` is kept as a text dump every build must open, and "Manter a minha" refuses a folder file saved by a newer app, so updating or lagging behind never silently costs data. *Migrations*, *Sync and backups › Schema compatibility*. |
 | 04/12/2026 | **No update from inside the app:** a spike showed Wails' updater cannot apply the published packages and fails badly in some cases, so updating stays by hand and M12-S4 is dropped. *Desktop application*. |
 | 04/12/2026 | **Windows manifest version:** `task version:set` now also writes and checks `build/windows/wails.exe.manifest`, which kept the old number. *Testing › Versions and the build stamp*. |
+| 04/12/2026 | **Dragging a file onto the window:** the Wails runtime refused every drop; the app's drop places now accept it again, tested with a real browser drag. *Window and title bar*. |

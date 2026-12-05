@@ -220,6 +220,12 @@
 
 ## Window and title bar
 
+- **Files dragged onto the window** *(Fixed 04/12/2026)*: the app reads a dropped file in the page,
+  so `EnableFileDrop` stays off; with it off the Wails runtime, listening on `<html>`, marks every
+  file drag as not droppable. A place that takes a file accepts it with `acceptFiles`
+  (`lib/fileDrag.ts`) from a window listener, or stops the `dragover` before `<html>`; elsewhere the
+  blocked cursor stays. Dispatched `drop` events do not see this: `e2e/import-drag.spec.ts` drags
+  through the browser.
 - **Frameless window with the app's own title bar (Windows)** *(Spike 27/11/2026, M8-S1; adopted in
   M8-S3)*. Checked on Wails `v3.0.0-alpha2.117` with a throwaway bar in the real window. Options:
   `Frameless: true`, `Windows.NonClientRegionSupport: true` and `Windows.WebView2CompositionHosting:
