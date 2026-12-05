@@ -10,6 +10,8 @@
     /** Off where the OS draws its own window buttons (macOS). */
     controls?: boolean;
     maximized?: boolean;
+    /** Off for a bar that is not the window's own (the component catalog). */
+    resizeEdge?: boolean;
     onminimize?: () => void;
     onmaximize?: () => void;
     onclose?: () => void;
@@ -20,12 +22,16 @@
     oncommand,
     controls = true,
     maximized = false,
+    resizeEdge = true,
     onminimize,
     onmaximize,
     onclose,
   }: Props = $props();
 
   const maxLabel = $derived(maximized ? m.titlebar_restore() : m.titlebar_maximize());
+
+  // The edge strip is outside the page's scroller, so the wheel over it would scroll nothing.
+  const scrollPage = (event: WheelEvent) => document.querySelector("main")?.scrollBy(0, event.deltaY);
 </script>
 
 <header class="fp-titlebar" aria-label={m.titlebar_label()}>
@@ -73,3 +79,8 @@
     {/if}
   </div>
 </header>
+<!-- A page that scrolls has its scrollbar at the window edge, where it takes the press the runtime
+     needs to resize: this strip keeps the edge free. Maximized, there is nothing to resize. -->
+{#if resizeEdge && !maximized}
+  <div class="fp-window-edge" aria-hidden="true" onwheel={scrollPage}></div>
+{/if}

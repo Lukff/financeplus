@@ -210,7 +210,7 @@
       <HelpTip title={m.nav_reports()} text={m.dev_field_hint()} />
     </div>
     <div class="stack" data-testid="dev-titlebar">
-      <TitleBar commandShortcut="Ctrl K" oncommand={() => {}} />
+      <TitleBar commandShortcut="Ctrl K" oncommand={() => {}} resizeEdge={false} />
       <TitleBar maximized />
     </div>
     <div class="fields" data-testid="dev-form-atoms">

@@ -226,6 +226,12 @@
   (`lib/fileDrag.ts`) from a window listener, or stops the `dragover` before `<html>`; elsewhere the
   blocked cursor stays. Dispatched `drop` events do not see this: `e2e/import-drag.spec.ts` drags
   through the browser.
+- **Resizing beside a scrollbar** *(Fixed 04/12/2026)*: the runtime resizes from mouse events at the
+  window edges and moves its zone inward only for a scrollbar of the document; the app's page scrolls
+  in `<main>`, whose scrollbar took the press. `TitleBar` renders `.fp-window-edge`, a 5px strip over
+  the right edge below the bar, 15 × 15px at the bottom-right corner, while the window is not maximized, and passes the wheel on to `<main>`; it starts no text selection, since
+  the runtime lets the press through to the page. `e2e/window-resize.spec.ts` runs
+  the runtime's own resize code with the scrollbar drawn.
 - **Frameless window with the app's own title bar (Windows)** *(Spike 27/11/2026, M8-S1; adopted in
   M8-S3)*. Checked on Wails `v3.0.0-alpha2.117` with a throwaway bar in the real window. Options:
   `Frameless: true`, `Windows.NonClientRegionSupport: true` and `Windows.WebView2CompositionHosting:
