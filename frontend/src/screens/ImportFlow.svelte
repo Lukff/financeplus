@@ -10,8 +10,8 @@
   import Search from "@lucide/svelte/icons/search";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
+  import { statementDrop } from "$lib/statementDrop";
   import { pendingDrop } from "$lib/pendingDrop.svelte";
-  import { acceptFiles, hasFiles } from "$lib/fileDrag";
   import { suggestionState } from "$lib/suggestions.svelte";
   import type { ImportCSVSettings, ImportFile, ImportPlan, ImportPlanLine, ImportSource } from "$bindings";
   import { displayName } from "$lib/accounts";
@@ -30,7 +30,6 @@
     defaultActions,
     displayOrder,
     extensionsLabel,
-    fileToBase64,
     historyPath,
     initialMainAmounts,
     initialPayeeChoices,
@@ -270,7 +269,7 @@
   $effect(() => {
     const dropped = pendingDrop.file ? untrack(() => pendingDrop.take()) : null;
     if (!dropped) return;
-    fileToBase64(dropped.file).then(
+    dropped.file.read().then(
       (data) => load(dropped.file.name, data, dropped.accountId || preferredAccountId),
       (error) => (readError = { file: dropped.file.name, message: errorMessage(error) }),
     );
@@ -278,32 +277,15 @@
 
   const accepting = $derived(step !== "review" && !reading);
 
-  function ondragover(event: DragEvent) {
-    if (!hasFiles(event)) return;
-    event.preventDefault(); // without this the drop is not delivered, and the webview would open the file
-    dragging = accepting;
-    if (!accepting) return;
-    acceptFiles(event);
-    event.stopPropagation(); // this zone is below <html>: the runtime would take the drop away again
-  }
-
-  function ondragleave(event: DragEvent) {
-    const next = event.relatedTarget;
-    if (!(next instanceof Node) || !(event.currentTarget as HTMLElement).contains(next)) dragging = false;
-  }
-
-  async function ondrop(event: DragEvent) {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    dragging = false;
-    const dropped = event.dataTransfer?.files[0];
-    if (!dropped || !accepting) return;
-    try {
-      await load(dropped.name, await fileToBase64(dropped));
-    } catch (error) {
-      readError = { file: dropped.name, message: errorMessage(error) };
-    }
-  }
+  const zone = statementDrop({
+    accepting: () => accepting,
+    hover: (over) => (dragging = over),
+    take: (name, data) => load(name, data),
+    fail: (name, message) => (readError = { file: name, message }),
+  });
+  let flow = $state<HTMLElement>();
+  // The flow stays mounted, hidden, behind the other tabs.
+  $effect(() => zone.listen(() => !!flow?.checkVisibility()));
 
   const kind = $derived(file?.info.statement.accountKind ?? "bank");
   const targets = $derived(targetAccounts(accountState.list, kind));
@@ -799,7 +781,7 @@
 
 <!-- The window-level drop listener (so the webview never opens the file) lives in App.svelte. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="flow" {ondragover} {ondragleave} {ondrop}>
+<div class="flow" bind:this={flow} ondragover={zone.ondragover} ondragleave={zone.ondragleave} ondrop={zone.ondrop}>
   {#if step === "pick"}
     <div
       class={["fp-card drop", dragging && "dragging"]}

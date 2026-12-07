@@ -25,6 +25,9 @@ import (
 // closingEvent asks the frontend to run its close checks; it answers with AppService.Quit.
 const closingEvent = "financeplus:closing"
 
+// fileDroppedEvent carries a services.DroppedFile.
+const fileDroppedEvent = "financeplus:file-dropped"
+
 // ledgerChangedEvent tells the frontend that a write committed, so open screens reload.
 const ledgerChangedEvent = "financeplus:ledger-changed"
 
@@ -198,6 +201,9 @@ func main() {
 		// The design system's light `bg`, so the window does not flash dark before the theme loads.
 		BackgroundColour: application.NewRGB(245, 243, 250),
 		URL:              "/",
+		// WebKitGTK gives the page neither the file nor its path, so on Linux the shell takes the drop.
+		// Elsewhere the page reads it.
+		EnableFileDrop: runtime.GOOS == "linux",
 		// On Windows and Linux the app draws its own title bar (TitleBar.svelte) instead of the OS frame.
 		// On Windows WebView2 treats the bar's `app-region: drag` areas as the caption (drag,
 		// double-click, snapping); on Linux the runtime drags (--wails-draggable) and resizes from the
@@ -210,6 +216,12 @@ func main() {
 		},
 	})
 	mainWindow = window
+
+	window.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		if files := e.Context().DroppedFiles(); len(files) > 0 {
+			app.Event.Emit(fileDroppedEvent, services.ReadDropped(files[0]))
+		}
+	})
 
 	// Closing the window does not close it: the frontend is asked first (a livro with unsent changes
 	// asks whether to send) and ends the app with AppService.Quit. If the frontend does not answer,

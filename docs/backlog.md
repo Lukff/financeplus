@@ -640,8 +640,9 @@ own unchecked boxes too.
 - [ ] **UX1-S10:** not met on Windows (04/12/2026): in a 1280 × 800 window the schedule dialog with
   "Mais opções" open already scrolls (only its body; header and buttons stay), while the criterion
   says only below 700 px. To decide: change the dialog or the criterion.
-- [ ] **M8-S1:** resizing by the right edge and the bottom-right corner while the page scrolls, fixed
-  on 04/12/2026, covered in E2E and checked in a local Windows build: still to try on Linux.
+- [ ] **M8-S1:** after the Linux file drop (07/12/2026) changed the shared drag code, drop a file once
+  on Windows before the next release. On Linux it passed by hand the same day (local build, GNOME 50 /
+  Wayland, 125%, GNOME Files), as did resizing beside a scrollbar.
 - [ ] **M8-S4:** failed in parts, by hand in a physical Linux session (04/12/2026): the top-right
   corner does not resize and side snapping misplaces the window in some setups (*Linux findings*).
 - [ ] **M9:** E2E for importing a statement in another currency (S7), forecasts in such an account and

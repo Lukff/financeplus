@@ -210,3 +210,4 @@
 | 04/12/2026 | **Windows manifest version:** `task version:set` now also writes and checks `build/windows/wails.exe.manifest`, which kept the old number. *Testing › Versions and the build stamp*. |
 | 04/12/2026 | **Dragging a file onto the window:** the Wails runtime refused every drop; the app's drop places now accept it again, tested with a real browser drag. *Window and title bar*. |
 | 04/12/2026 | **Resizing beside a scrollbar:** the page's scrollbar took the press at the right edge; the title bar now keeps a thin strip free there while the window is not maximized, larger at the corner, and the wheel over it still scrolls the page. *Window and title bar*. |
+| 07/12/2026 | **Dragging a file onto the window on Linux:** WebKitGTK gives the page no file, and the app was replaced by its text; the shell now takes the drop there and hands the file to the page. *Window and title bar*. |

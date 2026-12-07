@@ -220,12 +220,21 @@
 
 ## Window and title bar
 
-- **Files dragged onto the window** *(Fixed 04/12/2026)*: the app reads a dropped file in the page,
-  so `EnableFileDrop` stays off; with it off the Wails runtime, listening on `<html>`, marks every
-  file drag as not droppable. A place that takes a file accepts it with `acceptFiles`
-  (`lib/fileDrag.ts`) from a window listener, or stops the `dragover` before `<html>`; elsewhere the
-  blocked cursor stays. Dispatched `drop` events do not see this: `e2e/import-drag.spec.ts` drags
-  through the browser.
+- **Files dragged onto the window** *(Fixed 04/12/2026; Linux 07/12/2026)*: who receives the file
+  depends on the system.
+  - **Windows and macOS:** the app reads it in the page, so `EnableFileDrop` stays off; with it off
+    the Wails runtime, listening on `<html>`, marks every file drag as not droppable. A place that
+    takes a file accepts it with `acceptFiles` (`lib/fileDrag.ts`) from a window listener, or stops
+    the `dragover` before `<html>`; elsewhere the blocked cursor stays.
+  - **Linux:** WebKitGTK reports a file drag as `text/uri-list` without the file or its path, and
+    opens the file in place of the app if the page leaves the drop alone. `EnableFileDrop` is on:
+    the shell reads the file (`services.ReadDropped`, same size limit as the picker, deliberately not
+    a bound method) and sends it as `financeplus:file-dropped` (`lib/nativeDrop.ts`). The page still
+    sees the drag pass, for the hints, but no `drop`, and its `dragleave` has no `relatedTarget`: a
+    hint closes only when no `dragover` follows (`leaveWatch`). `<body data-file-drop-target>` is what makes
+    the runtime report the drop.
+  - Dispatched `drop` events do not show any of this: `e2e/import-drag.spec.ts` drags through the
+    browser, and on Linux the real check is a drag from the file manager.
 - **Resizing beside a scrollbar** *(Fixed 04/12/2026)*: the runtime resizes from mouse events at the
   window edges and moves its zone inward only for a scrollbar of the document; the app's page scrolls
   in `<main>`, whose scrollbar took the press. `TitleBar` renders `.fp-window-edge`, a 5px strip over
