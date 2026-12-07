@@ -26,8 +26,8 @@ type PickFunc func(title, button, filterName, filterPattern string) (string, err
 // main.go like PickFunc.
 type PickFolderFunc func(title, button string) (string, error)
 
-// FileService reads picked files because dropped files already arrive as bytes in the webview,
-// whereas native picker paths must be read here before passing to ImportService.
+// FileService reads picked files: native picker paths must be read here before passing to
+// ImportService.
 type FileService struct {
 	pick       PickFunc
 	pickFolder PickFolderFunc
@@ -62,6 +62,29 @@ func (s *FileService) PickStatement(title, button, filterName, filterPattern str
 	if path == "" {
 		return PickedFile{Data: []byte{}}, nil
 	}
+	return readStatement(path)
+}
+
+// DroppedFile is a file the OS handed to the window. Error is set, and Data empty, when it could
+// not be read. Data is base64 in JSON.
+type DroppedFile struct {
+	Name  string        `json:"name"`
+	Data  []byte        `json:"data"`
+	Error *ErrorPayload `json:"error,omitempty"`
+}
+
+// ReadDropped reads a file dropped on the window. It is not a method of FileService: a bound method
+// would let the webview read any path.
+func ReadDropped(path string) DroppedFile {
+	file, err := readStatement(path)
+	if err != nil {
+		payload := ToPayload(err)
+		return DroppedFile{Name: filepath.Base(path), Data: []byte{}, Error: &payload}
+	}
+	return DroppedFile{Name: file.Name, Data: file.Data}
+}
+
+func readStatement(path string) (PickedFile, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return PickedFile{}, ErrFileUnreadable

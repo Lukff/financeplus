@@ -399,3 +399,7 @@ select option:disabled { color: var(--ink-muted); }
 .fp-titlebar-min { --wails-non-client-region: minimize; }
 .fp-titlebar-max { --wails-non-client-region: maximize; }
 .fp-titlebar-close { --wails-non-client-region: close; }
+/* The right edge of the window, over the scrollbar of the page, as wide as the runtime's resize zone. */
+.fp-window-edge { position: fixed; top: var(--size-control); right: 0; bottom: 0; width: 5px; z-index: 1; user-select: none; }
+/* The bottom-right corner, as large as the runtime's corner zone: it covers the end of the scrollbar. */
+.fp-window-edge::after { content: ""; position: absolute; right: 0; bottom: 0; width: 15px; height: 15px; }

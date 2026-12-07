@@ -1,18 +1,22 @@
 <script lang="ts">
   import { logFailure } from "$lib/logFailure";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Download from "@lucide/svelte/icons/download";
   import { displayName } from "$lib/accounts";
   import { accountState } from "$lib/accounts.svelte";
-  import { importPath, targetAccounts } from "$lib/importing";
+  import { acceptFiles, hasFiles, leaveWatch } from "$lib/fileDrag";
+  import { fileToBase64, importPath, targetAccounts } from "$lib/importing";
+  import { onFileDropped } from "$lib/nativeDrop";
   import { m } from "$lib/paraglide/messages";
-  import { pendingDrop } from "$lib/pendingDrop.svelte";
+  import { pendingDrop, type DroppedStatement } from "$lib/pendingDrop.svelte";
   import { router } from "$lib/router.svelte";
   import Button from "$lib/components/Button.svelte";
   import Select from "$lib/components/Select.svelte";
 
   let phase = $state<"idle" | "over" | "dropped">("idle");
-  let dropped = $state.raw<File | null>(null);
+  let dropped = $state.raw<DroppedStatement | null>(null);
   let accountId = $state<number | string>(0);
+  let failure = $state<string | null>(null);
 
   // The statement's kind is not known before it is read: offer every account that can take one.
   const options = $derived.by(() => {
@@ -28,10 +32,15 @@
   });
 
   const onImportScreen = () => router.path.split("?")[0] === "/importar";
-  const hasFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
+
+  const hint = leaveWatch(() => {
+    if (phase === "over") phase = "idle";
+  });
 
   function ondragover(event: DragEvent) {
     if (!hasFiles(event) || onImportScreen()) return;
+    hint.stayed();
+    acceptFiles(event);
     if (phase === "idle") {
       phase = "over";
       accountState.refresh().catch(logFailure);
@@ -39,8 +48,8 @@
   }
 
   function ondragleave(event: DragEvent) {
-    // Only leaving the window itself (no element entered) closes the hint.
-    if (event.relatedTarget === null && phase === "over") phase = "idle";
+    // WebKitGTK names no element entered, so every leave goes through the watch.
+    if (event.relatedTarget === null) hint.left();
   }
 
   function ondrop(event: DragEvent) {
@@ -50,11 +59,23 @@
       phase = "idle";
       return;
     }
+    offer({ name: file.name, read: () => fileToBase64(file) });
+  }
+
+  function offer(file: DroppedStatement, problem: string | null = null) {
     dropped = file;
+    failure = problem;
     accountId = 0;
     phase = "dropped";
     accountState.refresh().catch(logFailure);
   }
+
+  $effect(() =>
+    onFileDropped((drop) => {
+      if (onImportScreen()) return;
+      offer({ name: drop.name, read: async () => drop.data }, drop.failure);
+    }),
+  );
 
   function close() {
     phase = "idle";
@@ -93,12 +114,21 @@
         <span class="fp-muted">{m.drop_hint()}</span>
       {:else if dropped}
         <span class="fp-muted name" data-testid="drop-file-name">{dropped.name}</span>
-        <div class="choose">
-          <Select label={m.drop_account()} {options} bind:value={accountId} />
-        </div>
+        {#if failure}
+          <div class="fp-hint fp-hint--error" role="alert">
+            <TriangleAlert class="fp-ico" aria-hidden="true" />
+            <span>{failure}</span>
+          </div>
+        {:else}
+          <div class="choose">
+            <Select label={m.drop_account()} {options} bind:value={accountId} />
+          </div>
+        {/if}
         <div class="actions">
           <Button variant="ghost" onclick={close}>{m.drop_cancel()}</Button>
-          <Button variant="primary" onclick={proceed}>{m.drop_continue()}</Button>
+          {#if !failure}
+            <Button variant="primary" onclick={proceed}>{m.drop_continue()}</Button>
+          {/if}
         </div>
       {/if}
     </div>

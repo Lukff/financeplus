@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { keepFresh } from "$lib/ledgerActivity.svelte";
+  import { hasFiles } from "$lib/fileDrag";
   import { errorMessage } from "$lib/errors";
   import { ledgerState } from "$lib/ledger.svelte";
   import { m } from "$lib/paraglide/messages";
@@ -84,7 +85,6 @@
   // Dropping a file anywhere must never make the webview open it: the browser default is cancelled
   // for every drag of files, on every screen and before a ledger is open. ImportDrop and the
   // importer's own drop zone decide what a drop means.
-  const hasFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes("Files");
   const keepFileOut = (event: DragEvent) => {
     if (hasFiles(event)) event.preventDefault();
   };

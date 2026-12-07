@@ -364,3 +364,4 @@ No sync question is open.
 | 04/12/2026 | **M12 decisions confirmed** by the user, with one change: the check for a newer version also runs when the app opens and shows a notification inside the app. |
 | 04/12/2026 | **Uninstalling may remove local data:** M12-S2 gains an option in the uninstaller, unmarked by default; without it everything is kept as before. |
 | 04/12/2026 | **M12-S4 dropped** by the user after its spike: the app tells about a newer version and does not replace itself. |
+| 04/12/2026 | **`0.2.0` published** with M12's installer, Linux package, new version notice and cross-version care. |

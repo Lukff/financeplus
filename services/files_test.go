@@ -9,6 +9,22 @@ import (
 	"financeplus/internal/errs"
 )
 
+func TestReadDropped(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "extrato.ofx")
+	if err := os.WriteFile(path, []byte("OFXHEADER:100"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := ReadDropped(path)
+	if got.Error != nil || got.Name != "extrato.ofx" || string(got.Data) != "OFXHEADER:100" {
+		t.Fatalf("got %+v", got)
+	}
+	got = ReadDropped(filepath.Join(dir, "nope.ofx"))
+	if got.Error == nil || got.Error.Code != "file_unreadable" || got.Name != "nope.ofx" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestFileServicePickStatement(t *testing.T) {
 	dir := t.TempDir()
 	small := filepath.Join(dir, "extrato.ofx")

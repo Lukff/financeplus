@@ -546,9 +546,9 @@ button). The four doors below are proposals.
   revisar" tab.
 - [x] The screen keeps the existing import specs passing (they now start from Contas).
 - [x] Shortcuts dialog updated (done); Pomar left to UX1-S17. *(done in UX1-S17, Pomar 1794486686-776d)*
-- [ ] Rail mode only shows a dot (not checked by eye, see *Open checks*).
+- [x] Rail mode only shows a dot (seen in the real Windows window on 04/12/2026).
 
-**Shipped 12/11/2026:** six destinations and Ctrl+1…6; `/importar` hidden, titled "Importar extrato", with a back arrow at the end of the title row (as in the register) and Contas marked; door 1 button with `I` and "n a revisar" per account (from `ReviewService.List` per account; tab, sidebar badge and Início strip from `ReviewService.Count`, all through `reviewState`); door 2 `/importar?conta=id`; door 3 strip and an empty-livro invitation (heuristic: accounts exist, all zero, nothing this month, no queue); door 4 overlay "Solte para importar" from any screen except the importer, with "Escolher depois" as default account, tested with synthetic drops only.
+**Shipped 12/11/2026:** six destinations and Ctrl+1…6; `/importar` hidden, titled "Importar extrato", with a back arrow at the end of the title row (as in the register) and Contas marked; door 1 button with `I` and "n a revisar" per account (from `ReviewService.List` per account; tab, sidebar badge and Início strip from `ReviewService.Count`, all through `reviewState`); door 2 `/importar?conta=id`; door 3 strip and an empty-livro invitation (heuristic: accounts exist, all zero, nothing this month, no queue); door 4 overlay "Solte para importar" from any screen except the importer, with "Escolher depois" as default account, tested with synthetic drops only (it did not accept the file in the real Windows window on 04/12/2026; fixed and tried there by the user the same day).
 
 **Depends on:** UX1-S14. **Out of scope:** changing how files are parsed or reviewed.
 
