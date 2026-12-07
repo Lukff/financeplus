@@ -631,8 +631,6 @@ own unchecked boxes too.
 - [ ] **M12-S2:** on a Windows in English, the language picked by itself and the message of an
   unmarked uninstall with the app open.
 - [ ] **Single instance** on macOS (checked on Windows, and on Linux in WSLg and GNOME).
-- [ ] **UX1-S15 door 4:** drop a file onto the real window on Linux, on any screen and on the
-  importer's zone (both passed on Windows on 04/12/2026, with a local build carrying the fix).
 - [ ] **UX1-S5:** the row actions and `fp-menu` heard with a screen reader. Their names were read through
   Windows UI Automation on 04/12/2026 (account register): every action and menu item names its entry;
   the two "Abrir calendário" buttons do not say which date, and entries with the same description
@@ -640,9 +638,6 @@ own unchecked boxes too.
 - [ ] **UX1-S10:** not met on Windows (04/12/2026): in a 1280 × 800 window the schedule dialog with
   "Mais opções" open already scrolls (only its body; header and buttons stay), while the criterion
   says only below 700 px. To decide: change the dialog or the criterion.
-- [ ] **M8-S1:** after the Linux file drop (07/12/2026) changed the shared drag code, drop a file once
-  on Windows before the next release. On Linux it passed by hand the same day (local build, GNOME 50 /
-  Wayland, 125%, GNOME Files), as did resizing beside a scrollbar.
 - [ ] **M8-S4:** failed in parts, by hand in a physical Linux session (04/12/2026): the top-right
   corner does not resize and side snapping misplaces the window in some setups (*Linux findings*).
 - [ ] **M9:** E2E for importing a statement in another currency (S7), forecasts in such an account and
@@ -669,7 +664,7 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
   - While a page scrolls, pressing the right edge or the bottom-right corner reaches the scrollbar
     instead of resizing. Likely cause: the Wails runtime moves its resize zone inward only for a
     scrollbar of the document, and the app's page scrolls in an inner element. Without a scrollbar
-    every edge and corner resizes, down to 960 × 600. Fixed the same day (*Open checks*, M8-S1).
+    every edge and corner resizes, down to 960 × 600. Fixed the same day; passed on Linux too on 07/12/2026.
   - A file dragged onto the window showed "Solte para importar" with the blocked cursor and could not
     be dropped (tried by the user). Fixed the same day; the user dropped the file in both places in a
     local build.
@@ -695,7 +690,8 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
     on with the app open (100%) left half-sized windows in the middle and cut ones, until the app was
     restarted.
   - The top-right corner, by the close button, does not resize the window (04/12/2026, 125%); the
-    four edges and the other corners do, down to 960 × 600. Cause not looked into.
+    four edges and the other corners do, down to 960 × 600. Still so on 07/12/2026 (no resize
+    cursor there). Cause not looked into.
   - The window menu opens with Alt+Space, not with a right click on the app's bar.
   - The title of the native file and folder dialogs is cut off in both languages ("Escolher ext...",
     "Choose the s..."). The confirm button, "Open" in English on 03/12/2026, follows the app's
