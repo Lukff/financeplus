@@ -165,10 +165,16 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 
 ## Ideas (not committed)
 
-The priorities recorded on 30/11/2026 became M11 and M12; what follows is unordered, except what is
-marked as a priority.
+The priorities recorded on 30/11/2026 became M11 and M12. **Next wave** (set by the user on
+07/12/2026), not detailed yet:
 
-- **Priority: ledgers presented as profiles** (prioritized by the user on 04/12/2026; the open
+1. First: ledgers presented as profiles, font size setting, computer settings apart from ledger
+   settings, and language chosen per computer.
+2. Then: overlapping spending bars and another layout for reviewing imports.
+
+The ideas below are unordered.
+
+- **Ledgers presented as profiles** (prioritized by the user on 04/12/2026; the open
   question of 12/11/2026 in `project.md` about a friendlier word than "livro"): think of calling
   them profiles and presenting them as such on the start screen, for example like choosing a profile
   in a streaming app, with customizations of each profile such as an accent color. To decide when

@@ -366,3 +366,4 @@ No sync question is open.
 | 04/12/2026 | **M12-S4 dropped** by the user after its spike: the app tells about a newer version and does not replace itself. |
 | 04/12/2026 | **`0.2.0` published** with M12's installer, Linux package, new version notice and cross-version care. |
 | 07/12/2026 | **`0.2.1` published**: a statement can be dragged onto the window on Windows and Linux, and the window resizes beside a scrollbar. |
+| 07/12/2026 | **Next wave chosen** by the user: profiles, font size, computer and ledger settings apart, language per computer; then overlapping spending bars and another import review layout (`backlog.md`, *Ideas*). |
