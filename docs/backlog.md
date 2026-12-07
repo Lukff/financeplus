@@ -406,6 +406,11 @@ and `SHA256SUMS`. Its notes were written by hand over the generated ones. The pu
 in a Claude session at the user's request. `0.2.0` is the first version that tells about a newer
 release.
 
+**Published (07/12/2026):** [`v0.2.1`](https://github.com/Lukff/financeplus/releases/tag/v0.2.1)
+(`ef4f1d0`) is the latest release, with the same five files: the fixes for dropping a statement on the
+window and for resizing beside a scrollbar. Hand-written notes, published in a Claude session at the
+user's request. Its executables were not downloaded or tried; the fixes were checked in local builds.
+
 #### M12-S1: Check for a newer version
 
 **As** a person using FinancePlus, **I want** to be told when there is a newer version, and to be

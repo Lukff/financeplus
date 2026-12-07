@@ -365,3 +365,4 @@ No sync question is open.
 | 04/12/2026 | **Uninstalling may remove local data:** M12-S2 gains an option in the uninstaller, unmarked by default; without it everything is kept as before. |
 | 04/12/2026 | **M12-S4 dropped** by the user after its spike: the app tells about a newer version and does not replace itself. |
 | 04/12/2026 | **`0.2.0` published** with M12's installer, Linux package, new version notice and cross-version care. |
+| 07/12/2026 | **`0.2.1` published**: a statement can be dragged onto the window on Windows and Linux, and the window resizes beside a scrollbar. |
