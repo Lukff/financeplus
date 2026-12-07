@@ -298,6 +298,7 @@ own:
 | **M10: Import: transfers and more formats** | Pairing the two sides of a Pix or TED between own accounts, rules and history that propose the other account, matching a statement line to a recorded entry, a CSV importer with column mapping, more OFX files | A month of statements from every bank imported with no transfer counted twice |
 | **M11: First release** | A `develop` to `main` branch flow, one version shown in the app, CI that runs the full validation on a clean machine, a version tag that builds the Windows and Linux executables into a draft GitHub release, and a README for newcomers | A tag on `main` gives a draft release the user ran on Windows and Linux |
 | **M12: Installer and update path** | A check for a newer release on opening and on demand, a Windows installer, a Linux package, a spike on updating from inside the app, and a ledger that survives moving across versions | Someone installs the app, learns of a new version and moves to it without risk to their data |
+| **M13: Profiles and computer settings** | Ledgers presented as profiles (name, color, icon), settings split between profile and computer, language and text size per computer | A person picks their profile on the start screen and sets language and text size for the computer |
 
 Sync (M3) can be brought forward if real use on two machines starts before M2 ends.
 
@@ -309,10 +310,8 @@ Sync (M3) can be brought forward if real use on two machines starts before M2 en
 - ~~Sample statement files for M2~~: resolved on 22/10/2026 for Nubank OFX (anonymized account
   and card fixtures in `testdata/importers/ofx/`). Mercado Pago and Santander samples are only
   needed if source-specific importers are brought back after M2.
-- **Rename "livro" to something friendlier (12/11/2026):** a ledger works as a person's profile (it holds
-  their accounts and their preferences). Decide whether the UI should call it "perfil" or another word,
-  and update the Pomar vocabulary with it. Prioritized on 04/12/2026, together with presenting
-  ledgers as profiles on the start screen (`backlog.md`, *Ideas*).
+- ~~Rename "livro" to something friendlier~~: resolved on 07/12/2026: the interface says "perfil"
+  (`backlog.md`, *M13*).
 - ~~Importing history from GnuCash~~: resolved on 28/11/2026: dropped, no one-time import.
 - ~~UI component approach / visual identity~~: resolved on 21/10/2026 with the design system
   "FinancePlus Pomar" (see `technical-decisions.md`).
@@ -367,3 +366,4 @@ No sync question is open.
 | 04/12/2026 | **`0.2.0` published** with M12's installer, Linux package, new version notice and cross-version care. |
 | 07/12/2026 | **`0.2.1` published**: a statement can be dragged onto the window on Windows and Linux, and the window resizes beside a scrollbar. |
 | 07/12/2026 | **Next wave chosen** by the user: profiles, font size, computer and ledger settings apart, language per computer; then overlapping spending bars and another import review layout (`backlog.md`, *Ideas*). |
+| 07/12/2026 | **M13 detailed** in `backlog.md` (S1 to S5): "perfil" with synced color and icon, text size and language per computer, two settings tabs. |

@@ -4,8 +4,8 @@
 > for technology choices; do not silently contradict them).
 > Stories are **small vertical slices**: each one delivers something usable end to end
 > (schema + core + UI), sized for 1 to 3 work sessions.
-> M1 to M12 and UX1 to UX5 are archived in [`backlog/`](backlog/) (one file each); no milestone is
-> detailed now.
+> M1 to M12 and UX1 to UX5 are archived in [`backlog/`](backlog/) (one file each); M13 is the
+> current milestone.
 > Last updated: 07/12/2026
 
 ---
@@ -31,6 +31,98 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 - [M10: Statement import: transfers and more formats](backlog/M10-statement-import.md): stories M10-S1 to M10-S5. S1 to S4 built and checked in the real window with synthetic files (01/12/2026); S5 (more OFX files) is on hold until a real sample exists, and the real-bank checks are in *Open checks*.
 - [M11: First release: branches, versions and a release pipeline](backlog/M11-first-release.md): stories M11-S1 to M11-S6. `v0.1.0` published on 03/12/2026.
 - [M12: Installer and update path](backlog/M12-installer-update.md): stories M12-S1 to M12-S5 (S4 dropped). Published up to `v0.2.1` on 07/12/2026; the missing WebView2 case (S2), the migration criterion (S5) and the checks in *Open checks* are still open.
+
+---
+
+## Current milestone
+
+### M13: Profiles and the computer's settings
+
+**Goal:** each ledger is presented as a person's **profile**, chosen on the start screen by its color
+and icon, and what belongs to the computer (language, text size, update check) is set apart from what
+belongs to the profile.
+
+**Status:** detailed 07/12/2026 from the next wave of *Ideas*; nothing built.
+
+**Decisions (07/12/2026, by the user):**
+- The interface says **"perfil"** where it said "livro". Code, schema, files and these documents
+  keep "ledger".
+- A profile has a name, an accent **color** and an **icon**. They are stored in the ledger, so they
+  travel with sync, and copied to the computer's registry (`ledgers.json`), which the start screen
+  reads without the password. The color and the icon are therefore readable without it, like the name.
+- **Text size** belongs to the computer: three steps, with a default a little larger than today's.
+- **Configurações has two tabs**, "Este perfil" and "Este computador"; the second also opens from
+  the start screen.
+- **Language** (asked 04/12/2026) belongs to the computer and is chosen on the start screen; a
+  profile may override it, off by default, and the override never applies on the start screen.
+
+**Suggested order:** S1 to S5; S2 and S3 fill the tab S1 creates.
+
+#### M13-S1: "Este perfil" and "Este computador"
+
+**As** a person using FinancePlus, **I want** to see which settings are of this computer and which
+are of my profile, **so that** I know what a change affects.
+
+**Acceptance criteria**
+- [ ] Configurações has the two tabs; every setting that exists today is in exactly one: the theme,
+      width, shortcuts and the other ledger preferences in "Este perfil"; the update check and "Sobre
+      o FinancePlus" in "Este computador".
+- [ ] The start screen opens "Este computador" with no profile open.
+- [ ] The tabs follow the Pomar (a component if one is missing) and fit 960 x 600.
+- [ ] Links and commands that led to a setting open the right tab.
+
+**Dependencies:** none.
+
+#### M13-S2: Language of the computer
+
+**Acceptance criteria**
+- [ ] The language is chosen in "Este computador" and from the start screen, and saved in the
+      computer's `settings.json`.
+- [ ] "Este perfil" has an option, off by default, to use another language in that profile; it
+      applies only while the profile is open.
+- [ ] Existing ledgers: the language saved in them does not turn the override on (proposal, to
+      confirm); a computer with no choice yet starts with the one last applied on it.
+- [ ] Tests for the resolution (computer, override, start screen); *Technical decisions* updated.
+
+**Dependencies:** S1.
+
+#### M13-S3: Text size
+
+**Acceptance criteria**
+- [ ] "Este computador" offers three sizes; the choice applies at once, also on the start screen.
+- [ ] The values of the steps and the new default are agreed with the user from screenshots, then
+      become type tokens of the Pomar.
+- [ ] Whether spacing and controls grow with the text is decided in the same round.
+- [ ] Every screen and dialog is checked at the largest step in 960 x 600 (dialogs also at
+      1024 x 500, only the body scrolling).
+
+**Dependencies:** S1. Goes with the open decision on UX1-S10 (*Open checks*).
+
+#### M13-S4: "Livro" becomes "perfil"
+
+**Acceptance criteria**
+- [ ] No message in either language calls it a livro or a ledger (the English word is "profile");
+      the installer and uninstaller texts and the README included.
+- [ ] The vocabulary of the Pomar and of `AGENTS.md` says "perfil".
+
+**Dependencies:** none.
+
+#### M13-S5: Choose a profile by its color and icon
+
+**Acceptance criteria**
+- [ ] The start screen shows the profiles as cards with name, icon and color, usable by keyboard.
+- [ ] Color and icon are picked when creating a profile and changed in "Este perfil"; existing
+      ledgers get a default.
+- [ ] The colors are a short fixed set that keeps contrast in both themes; set, icons (Lucide) and
+      where the accent shows inside the app are agreed from screenshots before the Pomar changes.
+- [ ] Both travel with sync; receiving a file or adding a profile from a sync folder updates the
+      registry copy.
+- [ ] A ledger with a password shows its color and icon without it.
+- [ ] Tests: validation, the registry copy and its update on sync.
+
+**Dependencies:** S4.
+
+**Out of scope:** pictures as avatars; more than one profile open; the other items of *Ideas*.
 
 ---
 
@@ -166,23 +258,11 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 ## Ideas (not committed)
 
 The priorities recorded on 30/11/2026 became M11 and M12. **Next wave** (set by the user on
-07/12/2026), not detailed yet:
-
-1. First: ledgers presented as profiles, font size setting, computer settings apart from ledger
-   settings, and language chosen per computer.
-2. Then: overlapping spending bars and another layout for reviewing imports.
+07/12/2026): its first part is M13; then, not detailed yet, overlapping spending bars and another
+layout for reviewing imports.
 
 The ideas below are unordered.
 
-- **Ledgers presented as profiles** (prioritized by the user on 04/12/2026; the open
-  question of 12/11/2026 in `project.md` about a friendlier word than "livro"): think of calling
-  them profiles and presenting them as such on the start screen, for example like choosing a profile
-  in a streaming app, with customizations of each profile such as an accent color. To decide when
-  detailing: the word (and the Pomar vocabulary with it), what else a profile can customize (picture
-  or icon, name), which accent colors keep the contrast in both themes, where the customization is
-  stored (it has to show before the ledger opens, also for one with a password) and whether it
-  travels with sync. Goes with the ideas on the language per computer and on separating computer and
-  ledger settings.
 - **Overlapping spending bars** (asked by the user on 04/12/2026, to study later): find a way to
   overlay the bars of a spending chart that hold the same transactions, so the shared amount is seen
   as shared and not as separate spending. To study: which charts it applies to, how bars that share
@@ -193,24 +273,6 @@ The ideas below are unordered.
   study: which review it replaces or sits beside (the import review, *A revisar*), what each gesture
   or key decides (payee, tags, other account, skip), how to go back, and how a long statement stays
   quick; a throwaway prototype before any story.
-- **Font size setting** (asked by the user on 04/12/2026): let the user choose the size of the text,
-  and consider a somewhat larger default, since today's feels small to them. To decide when
-  detailing: the steps offered and the new default, whether the choice belongs to the computer (it
-  depends on the screen) or to the ledger, whether spacing and controls grow with the text, and that
-  the screens still fit the 960 × 600 minimum window at the largest step. A Pomar change (type
-  tokens).
-- **Computer settings apart from ledger settings** (asked by the user on 04/12/2026): Configurações
-  mixes both and the user finds it confusing; think of a way to separate them visually. Today the
-  check for a newer version belongs to the computer, theme, width, language and shortcuts to the
-  ledger, and "Sobre o FinancePlus" is about the app. To decide when detailing: sections, tabs or two
-  screens, and whether the computer's settings are also reachable from the ledger picker. Goes with
-  the ideas on the language per computer and the font size.
-- **Language chosen per computer** (asked by the user on 04/12/2026, for a coming update): the choice
-  belongs to the computer and is offered on the start screen (the ledger picker). A ledger may have
-  its own choice, optional and off by default; when on, it overrides the computer's inside that
-  ledger, never on the start screen. Today the language is a preference of each ledger, and the
-  picker shows the one last applied on the machine. To decide when detailing: what happens to the
-  language already saved in existing ledgers.
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
 - Envelope / zero-based budgets with rollover.
