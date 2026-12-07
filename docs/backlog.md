@@ -80,8 +80,9 @@ are of my profile, **so that** I know what a change affects.
       computer's `settings.json`.
 - [ ] "Este perfil" has an option, off by default, to use another language in that profile; it
       applies only while the profile is open.
-- [ ] Existing ledgers: the language saved in them does not turn the override on (proposal, to
-      confirm); a computer with no choice yet starts with the one last applied on it.
+- [ ] Existing ledgers (decided 07/12/2026): a computer with no choice yet starts with the language
+      last applied on it; a ledger whose saved language differs from the computer's keeps it, with
+      the override on; one with the same language follows the computer.
 - [ ] Tests for the resolution (computer, override, start screen); *Technical decisions* updated.
 
 **Dependencies:** S1.
