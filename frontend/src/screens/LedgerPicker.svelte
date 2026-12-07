@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { logFailure } from "$lib/logFailure";
   import FolderSync from "@lucide/svelte/icons/folder-sync";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
+  import Monitor from "@lucide/svelte/icons/monitor";
   import BookOpen from "@lucide/svelte/icons/book-open";
   import KeyRound from "@lucide/svelte/icons/key-round";
   import Lock from "@lucide/svelte/icons/lock";
@@ -69,6 +71,13 @@
   }
 
   let loadError = $state("");
+  let computerOpen = $state(false);
+  let computerRow = $state<HTMLDivElement>();
+  async function closeComputer() {
+    computerOpen = false;
+    await tick();
+    computerRow?.querySelector("button")?.focus();
+  }
   let addFlow = $state<AddFromFolderFlow>();
 
   $effect(() => {
@@ -287,94 +296,103 @@
 <svelte:window onkeydown={wakeFocus} />
 
 <main class="picker">
-  <header class="head">
-    <div class="title">
-      <h1 class="text-title-1">{m.picker_title()}</h1>
-      <p class="fp-muted">{m.picker_text()}</p>
-    </div>
-    {#if !loadError}
+  {#if computerOpen}
+    {#await import("./Settings.svelte") then { default: Settings }}
+      <Settings onback={closeComputer} />
+    {/await}
+  {:else}
+    <header class="head">
+      <div class="title">
+        <h1 class="text-title-1">{m.picker_title()}</h1>
+        <p class="fp-muted">{m.picker_text()}</p>
+      </div>
       <div class="actions">
-        {#if ledgerState.ledgers.length > 0}
-          <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
+        {#if !loadError}
+          {#if ledgerState.ledgers.length > 0}
+            <Button variant="secondary" icon={Plus} onclick={startCreate}>{m.ledger_new()}</Button>
+          {/if}
+          <!-- Adding a ledger from a sync folder is a once-per-machine step: it stays in this menu. -->
+          <RowActions
+            label={m.ledger_more_add()}
+            items={[{ label: m.sync_add_button(), icon: FolderSync, onselect: () => addFlow?.start() }]}
+          />
         {/if}
-        <!-- Adding a ledger from a sync folder is a once-per-machine step: it stays in this menu. -->
-        <RowActions
-          label={m.ledger_more_add()}
-          items={[{ label: m.sync_add_button(), icon: FolderSync, onselect: () => addFlow?.start() }]}
+      </div>
+    </header>
+
+    {#if loadError}
+      <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
+    {:else if ledgerState.ledgers.length === 0}
+      <div class="fp-card fp-card--center">
+        <EmptyState
+          icon={BookOpen}
+          title={m.ledger_empty_title()}
+          text={m.ledger_empty_text()}
+          actions={[{ label: m.ledger_new(), variant: "primary", onclick: startCreate }]}
         />
       </div>
+    {:else}
+      <ul class="list">
+        {#each ledgerState.ledgers as ledger, index (ledger.id)}
+          <li class="fp-card row">
+            <!-- Preselect and focus the most recently opened ledger. -->
+            <!-- svelte-ignore a11y_autofocus -->
+            <button
+              type="button"
+              class={["open", index === 0 && "open--first", index === 0 && quietFocus && "open--quiet"]}
+              aria-label={m.ledger_open_named({ name: ledger.name })}
+              autofocus={index === 0}
+              onblur={index === 0 ? () => document.hasFocus() && (quietFocus = false) : undefined}
+              onclick={() => open(ledger)}
+            >
+              <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
+              <div class="info">
+                <strong class="text-body-strong name">
+                  {ledger.name}
+                  {#if ledger.locked}
+                    <Lock class="fp-ico fp-ico--sm lock" aria-label={m.ledger_locked()} role="img" />
+                  {/if}
+                </strong>
+                <span class="text-caption fp-muted">
+                  {ledger.lastOpened
+                    ? m.ledger_last_opened({ date: formatTimestampDate(ledger.lastOpened) })
+                    : m.ledger_never_opened()}
+                </span>
+              </div>
+              <ChevronRight class="fp-ico go" aria-hidden="true" />
+            </button>
+            <RowActions
+              reveal
+              label={m.row_menu_aria({ name: ledger.name })}
+              items={[
+                {
+                  label: m.ledger_rename(),
+                  ariaLabel: m.ledger_rename_named({ name: ledger.name }),
+                  icon: Pencil,
+                  onselect: () => startRename(ledger),
+                },
+                {
+                  label: m.ledger_password_label(),
+                  ariaLabel: m.ledger_password_named({ name: ledger.name }),
+                  icon: KeyRound,
+                  onselect: () => startPassword(ledger),
+                },
+                {
+                  label: m.ledger_delete(),
+                  ariaLabel: m.ledger_delete_named({ name: ledger.name }),
+                  icon: Trash2,
+                  tone: "negative",
+                  onselect: () => startDelete(ledger),
+                },
+              ]}
+            />
+          </li>
+        {/each}
+      </ul>
     {/if}
-  </header>
-
-  {#if loadError}
-    <p class="fp-hint fp-hint--error" role="alert">{loadError}</p>
-  {:else if ledgerState.ledgers.length === 0}
-    <div class="fp-card fp-card--center">
-      <EmptyState
-        icon={BookOpen}
-        title={m.ledger_empty_title()}
-        text={m.ledger_empty_text()}
-        actions={[{ label: m.ledger_new(), variant: "primary", onclick: startCreate }]}
-      />
+    <div class="fp-row" bind:this={computerRow}>
+      <Button variant="quiet" icon={Monitor} onclick={() => (computerOpen = true)}>{m.settings_tab_computer()}</Button>
     </div>
-  {:else}
-    <ul class="list">
-      {#each ledgerState.ledgers as ledger, index (ledger.id)}
-        <li class="fp-card row">
-          <!-- Preselect and focus the most recently opened ledger. -->
-          <!-- svelte-ignore a11y_autofocus -->
-          <button
-            type="button"
-            class={["open", index === 0 && "open--first", index === 0 && quietFocus && "open--quiet"]}
-            aria-label={m.ledger_open_named({ name: ledger.name })}
-            autofocus={index === 0}
-            onblur={index === 0 ? () => document.hasFocus() && (quietFocus = false) : undefined}
-            onclick={() => open(ledger)}
-          >
-            <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
-            <div class="info">
-              <strong class="text-body-strong name">
-                {ledger.name}
-                {#if ledger.locked}
-                  <Lock class="fp-ico fp-ico--sm lock" aria-label={m.ledger_locked()} role="img" />
-                {/if}
-              </strong>
-              <span class="text-caption fp-muted">
-                {ledger.lastOpened
-                  ? m.ledger_last_opened({ date: formatTimestampDate(ledger.lastOpened) })
-                  : m.ledger_never_opened()}
-              </span>
-            </div>
-            <ChevronRight class="fp-ico go" aria-hidden="true" />
-          </button>
-          <RowActions
-            reveal
-            label={m.row_menu_aria({ name: ledger.name })}
-            items={[
-              {
-                label: m.ledger_rename(),
-                ariaLabel: m.ledger_rename_named({ name: ledger.name }),
-                icon: Pencil,
-                onselect: () => startRename(ledger),
-              },
-              {
-                label: m.ledger_password_label(),
-                ariaLabel: m.ledger_password_named({ name: ledger.name }),
-                icon: KeyRound,
-                onselect: () => startPassword(ledger),
-              },
-              {
-                label: m.ledger_delete(),
-                ariaLabel: m.ledger_delete_named({ name: ledger.name }),
-                icon: Trash2,
-                tone: "negative",
-                onselect: () => startDelete(ledger),
-              },
-            ]}
-          />
-        </li>
-      {/each}
-    </ul>
   {/if}
 </main>
 

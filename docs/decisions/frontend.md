@@ -217,6 +217,10 @@
   with `prettier-plugin-svelte`, `printWidth: 120`, `endOfLine: "auto"`) are devDependencies in
   `frontend/package.json` (`pnpm --dir frontend run lint` and `format:check`, part of `task lint`).
 - **Go module name** is `financeplus` (private for now; rename if the repository is published).
+- **Settings by owner** *(Decided 07/12/2026, M13-S1)*: Configurações has the tabs "Este perfil"
+  (what is stored in the ledger, its sync and backups) and "Este computador" (`?aba=computador`; what
+  belongs to the machine and "Sobre"). A new setting goes in the tab of where it is stored. The start
+  screen shows the computer's tab alone.
 
 ## Window and title bar
 

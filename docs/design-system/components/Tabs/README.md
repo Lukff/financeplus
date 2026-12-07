@@ -8,4 +8,4 @@ Tabs to switch view within a screen: pill tabs for different views, and filter t
 - Filter (import, review list): the active one in `accent-soft`; the count updates live and zero does not hide the tab.
 - ← and → move between tabs, Home and End go to the ends. The active tab receives focus when entering the group.
 - Up to six tabs. More than that becomes a Select.
-- Tabs that change page ("Planejar": "Contas fixas", "Orçamento", "Sugestões"; "Organizar": "Tags", "Favorecidos", "Regras") are **navigations**: each tab is a link with `?aba=`, the active one carries `aria-current="page"` and the app's back works. It is the same pill look.
+- Tabs that change page ("Planejar": "Contas fixas", "Orçamento", "Sugestões"; "Organizar": "Tags", "Favorecidos", "Regras"; "Configurações": "Este perfil", "Este computador") are **navigations**: each tab is a link with `?aba=`, the active one carries `aria-current="page"` and the app's back works. It is the same pill look.

@@ -42,7 +42,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 and icon, and what belongs to the computer (language, text size, update check) is set apart from what
 belongs to the profile.
 
-**Status:** detailed 07/12/2026 from the next wave of *Ideas*; nothing built.
+**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 built.
 
 **Decisions (07/12/2026, by the user):**
 - The interface says **"perfil"** where it said "livro". Code, schema, files and these documents
@@ -64,12 +64,17 @@ belongs to the profile.
 are of my profile, **so that** I know what a change affects.
 
 **Acceptance criteria**
-- [ ] Configurações has the two tabs; every setting that exists today is in exactly one: the theme,
+- [x] Configurações has the two tabs; every setting that exists today is in exactly one: the theme,
       width, shortcuts and the other ledger preferences in "Este perfil"; the update check and "Sobre
       o FinancePlus" in "Este computador".
-- [ ] The start screen opens "Este computador" with no profile open.
-- [ ] The tabs follow the Pomar (a component if one is missing) and fit 960 x 600.
-- [ ] Links and commands that led to a setting open the right tab.
+- [x] The start screen opens "Este computador" with no profile open.
+- [x] The tabs follow the Pomar (a component if one is missing) and fit 960 x 600.
+- [x] Links and commands that led to a setting open the right tab.
+
+**As built (07/12/2026):** `PageTabs` in `Settings.svelte` (`?aba=computador`); language, sync,
+shortcuts, rates and backups stay in "Este perfil" (language moves in S2). The start screen has a
+button under the list that shows the same computer settings with a way back. Seen on the mock build
+at 960 x 600; not tried in the real window.
 
 **Dependencies:** none.
 
@@ -132,6 +137,7 @@ are of my profile, **so that** I know what a change affects.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M13-S1:** the two settings tabs and "Este computador" from the start screen, in the real window.
 - [ ] **M12-S2:** a missing WebView2 runtime handled by the installer (left untested by the user's
   choice, 04/12/2026).
 - [ ] **M12-S5:** the way back in the README, followed by hand, and the refusal of "Manter a minha"

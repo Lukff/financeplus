@@ -212,3 +212,4 @@
 | 04/12/2026 | **Resizing beside a scrollbar:** the page's scrollbar took the press at the right edge; the title bar now keeps a thin strip free there while the window is not maximized, larger at the corner, and the wheel over it still scrolls the page. *Window and title bar*. |
 | 07/12/2026 | **Dragging a file onto the window on Linux:** WebKitGTK gives the page no file, and the app was replaced by its text; the shell now takes the drop there and hands the file to the page. *Window and title bar*. |
 | 07/12/2026 | **M11 and M12 archived:** the pointer to the update spike findings now names `backlog/M12-installer-update.md`; no decision changed. *Desktop application*. |
+| 07/12/2026 | **Settings by owner:** Configurações splits into "Este perfil" and "Este computador", the second also on the start screen. *Frontend stack*. |

@@ -53,7 +53,7 @@ These documents are in English. Interface wording is quoted as the app shows it 
 
 ## Screens
 
-Six destinations on the bar, in this order (Ctrl+1…6): **Início**, **Contas**, **Planejar** (recurring bills, budget, suggestions) and **Relatórios**; at the foot of the bar, **Organizar** (tags, payees, rules) and **Configurações**. The tabs of Planejar and Organizar are navigations (`?aba=`), so the back button and links work. Off the bar: **Importar extrato** (opens from Contas, from the register, from Início or by dropping a file; Contas stays marked), sync and the version choice.
+Six destinations on the bar, in this order (Ctrl+1…6): **Início**, **Contas**, **Planejar** (recurring bills, budget, suggestions) and **Relatórios**; at the foot of the bar, **Organizar** (tags, payees, rules) and **Configurações**. The tabs of Planejar, Organizar and Configurações are navigations (`?aba=`), so the back button and links work. Off the bar: **Importar extrato** (opens from Contas, from the register, from Início or by dropping a file; Contas stays marked), sync and the version choice.
 
 Every screen sits in a centered column of up to `size-content` (1280px), with a `space-8` margin (see Page). Page notices use a strip (Strip). Creation dialogs follow Creation dialogs.
 

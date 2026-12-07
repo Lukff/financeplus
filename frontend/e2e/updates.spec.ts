@@ -12,7 +12,7 @@ const opened = (page: Page) =>
 
 async function openSettings(page: Page) {
   await openLedger(page);
-  await page.evaluate(() => (window.location.hash = "/configuracoes"));
+  await page.evaluate(() => (window.location.hash = "/configuracoes?aba=computador"));
   return page.getByTestId("settings-about");
 }
 
