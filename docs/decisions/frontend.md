@@ -224,6 +224,9 @@
   (`ComputerService`), copied to webview storage for the first paint. A profile may override it
   (ledger preference `locale_override`: `off` or a language), never on the start screen. The old
   `locale` preference is only read, once, to set the override when it differs from the computer's.
+- **Text size** *(Decided 07/12/2026, M13-S3)*: per computer, 100, 110 (default) or 120% on the root
+  font size. Only text scales: font sizes and line heights are written in rem (px / 16), spacing,
+  radii and control sizes stay in px. A new font size is never written in px.
 
 ## Window and title bar
 

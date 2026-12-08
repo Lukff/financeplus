@@ -126,12 +126,12 @@
     align-items: baseline;
     gap: 4px var(--space-2);
     margin: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
   }
   .summary :global(.total) {
-    font-size: 22px;
-    line-height: 28px;
+    font-size: 1.375rem;
+    line-height: 1.75rem;
     font-weight: 800;
   }
   .over {

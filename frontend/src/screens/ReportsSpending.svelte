@@ -472,11 +472,11 @@
   .elsewhere {
     margin: 0 0 var(--space-1);
     padding: 0 10px 0 26px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .limit-note {
     margin: var(--space-2) 0 0;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .spending {
     display: flex;
@@ -561,7 +561,7 @@
   .hint,
   .overlap {
     margin: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .totals {
     display: flex;
@@ -570,7 +570,7 @@
     margin: 0;
   }
   .totals dt {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
   }

@@ -1351,7 +1351,7 @@
     align-items: flex-start;
     padding: var(--space-3);
     border-radius: var(--radius-md);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
   }
   .flow :global(.note p) {
@@ -1416,7 +1416,7 @@
     align-self: flex-start;
   }
   .list {
-    --cols: 28px 84px minmax(0, 1fr) 112px 190px;
+    --cols: 28px 5.25rem minmax(0, 1fr) 7rem 190px;
   }
   .list .row {
     height: auto;
@@ -1435,7 +1435,7 @@
   .list .row > :nth-child(4),
   .list .row > :nth-child(5) {
     align-self: start;
-    line-height: 24px;
+    line-height: 1.5rem;
   }
   .check {
     display: flex;
@@ -1447,7 +1447,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-    line-height: 24px;
+    line-height: 1.5rem;
   }
   .dtext {
     max-width: 100%;
@@ -1456,8 +1456,8 @@
     white-space: nowrap;
   }
   .desc :global(.hint) {
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
     font-weight: 600;
   }
   .desc :global(.linkrow) {
@@ -1468,7 +1468,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-2);
-    font-size: 13px;
+    font-size: 0.8125rem;
     max-width: 100%;
   }
   .payee .pname {
@@ -1486,7 +1486,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-2);
-    font-size: 13px;
+    font-size: 0.8125rem;
     max-width: 100%;
   }
   .tagfield {
@@ -1498,7 +1498,7 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-2);
-    font-size: 13px;
+    font-size: 0.8125rem;
     max-width: 100%;
   }
   .desc :global(.counterpart .pname) {
@@ -1512,15 +1512,15 @@
     min-width: 180px;
   }
   .remember {
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
   }
   .desc :global(.suggest) {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-2);
-    font-size: 13px;
+    font-size: 0.8125rem;
     max-width: 100%;
   }
   .status {
@@ -1530,7 +1530,7 @@
   }
   @container imp (max-width: 859px) {
     .list {
-      --cols: 28px 76px minmax(0, 1fr) 96px 144px;
+      --cols: 28px 4.75rem minmax(0, 1fr) 5.5rem 118px;
     }
   }
   @container imp (max-width: 639px) {

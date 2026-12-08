@@ -332,7 +332,7 @@
     padding: var(--space-3);
     border-radius: var(--radius-md);
     background: var(--surface-sunken);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .preview h3 {
     margin: 0 0 var(--space-1);

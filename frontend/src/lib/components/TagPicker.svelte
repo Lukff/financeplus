@@ -598,7 +598,7 @@
     background: transparent;
     color: var(--ink-muted);
     font: inherit;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 600;
     cursor: pointer;
   }
@@ -656,7 +656,7 @@
   .empty {
     margin: 0;
     padding: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
   }
   .err {
     margin: 0;

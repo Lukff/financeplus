@@ -262,7 +262,7 @@
   {:else if loaded}
     <div
       class="fp-card fp-table-card"
-      style="--cols: 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(100px, 200px) 112px 64px"
+      style="--cols: 5.75rem minmax(160px, 1fr) minmax(100px, 184px) minmax(100px, 200px) 7rem 64px"
     >
       <div class="fp-table" role="table" aria-label={m.entries_title()}>
         <div role="rowgroup">

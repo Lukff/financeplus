@@ -85,7 +85,7 @@
   }
   /* Full form: narrower windows give the content more room, down to a still readable minimum. */
   nav:not(.rail) {
-    width: clamp(208px, 24vw, var(--size-sidebar));
+    width: clamp(13rem, 24vw, max(var(--size-sidebar), 13rem)); /* the labels fit at every text size */
     padding: 14px 12px;
   }
   /* On short windows the nav scrolls instead of squashing its buttons. */
@@ -105,7 +105,7 @@
     justify-content: flex-start;
     gap: 12px;
     border-radius: var(--radius-md);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   nav :global(.new .fp-ico) {
     width: 18px;

@@ -16,6 +16,8 @@ type Settings struct {
 	CheckUpdatesOnOpen bool `json:"checkUpdatesOnOpen"`
 	// Locale is the interface language of this computer; empty until one is chosen.
 	Locale string `json:"locale,omitempty"`
+	// TextSize is "small", "medium" or "large"; empty means the default, medium.
+	TextSize string `json:"textSize,omitempty"`
 }
 
 func defaultSettings() Settings { return Settings{CheckUpdatesOnOpen: true} }

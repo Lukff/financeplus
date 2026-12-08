@@ -24,6 +24,7 @@
   import { APP_LOCALES, type AppLocale } from "$lib/locale";
   import { contentWidth, initContentWidth } from "$lib/contentWidth.svelte";
   import { toasts } from "$lib/toasts.svelte";
+  import { initTextSize, textSize } from "$lib/textSize.svelte";
   import { announceNewVersion } from "$lib/updates";
   import CloseGuardDialog from "./screens/CloseGuardDialog.svelte";
   import Sidebar from "$lib/components/Sidebar.svelte";
@@ -49,6 +50,8 @@
 
   $effect(initTheme);
   $effect(initLocale);
+  $effect(initTextSize);
+  onMount(() => void textSize.load());
   $effect(adoptEarlierLocale);
   onMount(() => void locale.load());
   $effect(initContentWidth);

@@ -27,6 +27,8 @@
   import { logFailure } from "$lib/logFailure";
   import { toasts } from "$lib/toasts.svelte";
   import { openRelease } from "$lib/updates";
+  import { textSize } from "$lib/textSize.svelte";
+  import { TEXT_SIZES, type TextSize } from "$lib/textSize";
 
   interface Props {
     /** Set by the start screen: only the computer's settings show, with this way back. */
@@ -116,6 +118,11 @@
   const localeLabels: Record<AppLocale, string> = {
     "pt-BR": "Português (Brasil)",
     en: "English",
+  };
+  const sizeLabels: Record<TextSize, () => string> = {
+    small: () => m.settings_text_size_small(),
+    medium: () => m.settings_text_size_medium(),
+    large: () => m.settings_text_size_large(),
   };
   const localeOptions = APP_LOCALES.map((o) => ({ value: o, label: localeLabels[o] }));
 </script>
@@ -228,6 +235,19 @@
 
       <BackupList />
     {:else}
+      <div class="fp-card fp-stack" data-testid="settings-text-size">
+        <div class="head">
+          <h2 class="text-title-3" id="text-size-title">{m.settings_text_size_title()}</h2>
+          <p class="hint">{m.settings_text_size_hint()}</p>
+        </div>
+        <Segment
+          labelledby="text-size-title"
+          value={textSize.current}
+          options={TEXT_SIZES.map((o) => ({ value: o, label: sizeLabels[o]() }))}
+          onchange={(v) => textSize.set(v as TextSize)}
+        />
+      </div>
+
       <div class="fp-card fp-stack" data-testid="settings-locale">
         <div class="head">
           <h2 class="text-title-3" id="locale-title">{m.settings_locale_title()}</h2>

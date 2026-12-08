@@ -50,7 +50,7 @@
     gap: var(--space-1) var(--space-2);
   }
   .side > .fp-hint {
-    line-height: 16px;
+    line-height: 1rem;
   }
   .what {
     max-width: 100%;

@@ -168,16 +168,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
   }
   .spend--sub .name {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--ink-muted);
   }
   .top :global(.value) {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 800;
   }
   .spend--sub .top :global(.value) {
@@ -186,7 +186,7 @@
   .note {
     min-width: 92px;
     text-align: right;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;

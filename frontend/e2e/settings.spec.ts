@@ -67,3 +67,36 @@ test("the start screen opens the computer's settings with no profile", async ({ 
   await expect(page.getByTestId("settings-about")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Este computador" })).toBeFocused();
 });
+
+test("the text size applies at once, on the start screen too", async ({ page }) => {
+  const root = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+  await page.goto("/");
+  await expect.poll(root).toBe("17.6px");
+  await page.getByRole("button", { name: "Este computador" }).click();
+  await page.getByRole("group", { name: "Tamanho do texto" }).getByRole("button", { name: "Grande" }).click();
+  await expect.poll(root).toBe("19.2px");
+  await page.reload();
+  await expect.poll(root).toBe("19.2px");
+});
+
+test("at the largest text size, dates and amounts are not cut in the smallest window", async ({ page }) => {
+  await page.setViewportSize({ width: 945, height: 600 });
+  await openLedger(page, {
+    accounts: [{ name: "Nubank", opening: 123456789 }],
+    entries: [{ amount: 98765432, description: "Imóvel", account: "Nubank", date: "2026-10-20" }],
+  });
+  await goTo(page, "Configurações");
+  await page.getByRole("tab", { name: "Este computador" }).click();
+  await page.getByRole("group", { name: "Tamanho do texto" }).getByRole("button", { name: "Grande" }).click();
+  await goTo(page, "Contas");
+  await page.getByRole("link", { name: "Abrir o extrato de Nubank" }).click();
+  await expect(page.getByText("20/10/2026")).toBeVisible();
+  const cut = await page
+    .locator(".fp-tr > *")
+    .evaluateAll((cells) =>
+      cells
+        .filter((c) => /\d{2}\/\d{2}\/\d{4}|\d,\d{2}/.test(c.textContent ?? "") && c.scrollWidth > c.clientWidth)
+        .map((c) => c.textContent?.trim()),
+    );
+  expect(cut).toEqual([]);
+});

@@ -42,7 +42,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 and icon, and what belongs to the computer (language, text size, update check) is set apart from what
 belongs to the profile.
 
-**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 and S2 built.
+**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 to S3 built.
 
 **Decisions (07/12/2026, by the user):**
 - The interface says **"perfil"** where it said "livro". Code, schema, files and these documents
@@ -100,12 +100,17 @@ not tried in the real window.
 #### M13-S3: Text size
 
 **Acceptance criteria**
-- [ ] "Este computador" offers three sizes; the choice applies at once, also on the start screen.
-- [ ] The values of the steps and the new default are agreed with the user from screenshots, then
+- [x] "Este computador" offers three sizes; the choice applies at once, also on the start screen.
+- [x] The values of the steps and the new default are agreed with the user from screenshots, then
       become type tokens of the Pomar.
-- [ ] Whether spacing and controls grow with the text is decided in the same round.
+- [x] Whether spacing and controls grow with the text is decided in the same round.
 - [ ] Every screen and dialog is checked at the largest step in 960 x 600 (dialogs also at
       1024 x 500, only the body scrolling).
+
+**As built (07/12/2026):** decided by the user from screenshots: 100, 110 (default) and 120%,
+text only. Font sizes and line heights are in rem and `ComputerService` keeps the choice. The
+sidebar and a column of the import review were adjusted. Only the main screens and the new entry
+dialog were looked at in the largest size.
 
 **Dependencies:** S1. Goes with the open decision on UX1-S10 (*Open checks*).
 
@@ -142,6 +147,8 @@ not tried in the real window.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M13-S3:** every screen and dialog at the largest text size in 960 x 600 (dialogs also at
+  1024 x 500), and the sizes in the real window.
 - [ ] **M13-S2:** in the real window, with a ledger of an earlier version whose language differs from the
   computer's, and one whose language is the same.
 - [ ] **M13-S1:** the two settings tabs and "Este computador" from the start screen, in the real window.

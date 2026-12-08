@@ -298,7 +298,7 @@
   .empty {
     margin: 0;
     padding: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
   }
   .err {
     margin: 0;

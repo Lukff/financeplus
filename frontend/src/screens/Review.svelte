@@ -633,7 +633,7 @@
     cursor: default;
   }
   .list {
-    --cols: 28px 84px minmax(0, 1fr) minmax(90px, 170px) 104px 190px;
+    --cols: 28px 5.25rem minmax(0, 1fr) minmax(90px, 170px) 6.5rem 190px;
   }
   .list .row {
     height: auto;
@@ -671,7 +671,7 @@
     padding-bottom: var(--space-1);
   }
   .hint {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .actions {
     display: flex;
@@ -695,7 +695,7 @@
   }
   @container rev (max-width: 859px) {
     .list {
-      --cols: 28px 84px minmax(0, 1fr) 104px 190px;
+      --cols: 28px 5.25rem minmax(0, 1fr) 6.5rem 190px;
     }
     .c-account {
       display: none;

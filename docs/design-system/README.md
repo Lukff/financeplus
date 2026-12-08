@@ -36,6 +36,9 @@ These documents are in English. Interface wording is quoted as the app shows it 
 - Scale: `text-display` 32 (the main number), `text-title-1` 28 (greeting), `text-title-2` 21 (work screen title), `text-title-3` 15 (card title), `text-body` 14/500, `text-body-strong` 14/700, `text-label` 13/700, `text-caption` 12/600, `text-micro` 11/700, `text-amount-lg` 30/800, `text-amount` 13/800.
 - Titles and numbers in 800, labels in 700, running text in 500. Do not use 400 below 14px: Manrope gets too thin on ordinary screens.
 - Monospace (`font-mono`, system fonts) only for the raw bank statement text and rules (`text-statement`).
+- **Text size**: the user picks 100, 110 (default) or 120% per computer. The sizes above are those of
+  100%; font sizes and line heights are written in rem so they follow it, while spacing, radii and
+  control sizes stay fixed.
 
 ## Space, shape and depth
 

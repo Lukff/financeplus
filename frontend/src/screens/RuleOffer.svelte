@@ -33,9 +33,9 @@
     border-radius: var(--radius-md);
     background: var(--accent-soft);
     color: var(--accent-ink);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
-    line-height: 18px;
+    line-height: 1.125rem;
     max-width: 100%;
   }
   .offeractions {

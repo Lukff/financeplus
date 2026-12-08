@@ -30,7 +30,7 @@ test("Novo lançamento: one ring on the amount and the description, and a large 
   const dialog = await openDialog(page, "Novo lançamento", "Novo lançamento");
   const amount = dialog.getByLabel("Quanto");
   await expectSingleRing(amount);
-  expect(await fontSize(amount)).toBe("30px");
+  expect(await fontSize(amount)).toBe("33px");
   await expectSingleRing(dialog.getByLabel("Descrição"));
 });
 
@@ -39,7 +39,7 @@ test("Novo agendamento: the value is large and has one ring", async ({ page }) =
   const dialog = await openDialog(page, "Novo agendamento", "Novo agendamento");
   const amount = dialog.getByLabel("Valor", { exact: true });
   await expectSingleRing(amount);
-  expect(await fontSize(amount)).toBe("30px");
+  expect(await fontSize(amount)).toBe("33px");
 });
 
 test("Orçamento: the ceiling is large", async ({ page }) => {
@@ -47,7 +47,7 @@ test("Orçamento: the ceiling is large", async ({ page }) => {
   const dialog = await openDialog(page, "Novo limite", /Novo limite/);
   const amount = dialog.getByLabel("Limite do mês");
   await expectSingleRing(amount);
-  expect(await fontSize(amount)).toBe("30px");
+  expect(await fontSize(amount)).toBe("33px");
 });
 
 test("Nova conta: the name has one ring and the opening balance stays regular size", async ({ page }) => {
@@ -56,5 +56,5 @@ test("Nova conta: the name has one ring and the opening balance stays regular si
   await expectSingleRing(dialog.getByLabel("Nome", { exact: true }));
   const balance = dialog.getByLabel(/Quanto tem nela hoje/).first();
   await expectSingleRing(balance);
-  expect(await fontSize(balance)).not.toBe("30px");
+  expect(await fontSize(balance)).not.toBe("33px");
 });

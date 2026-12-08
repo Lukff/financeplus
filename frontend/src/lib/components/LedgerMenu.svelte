@@ -256,7 +256,7 @@
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 800;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .dot {
     position: absolute;
@@ -285,7 +285,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
   }
   .trigger :global(.chev) {
@@ -336,11 +336,11 @@
     flex-direction: column;
   }
   .note-title {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
   .note-hint {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
   }

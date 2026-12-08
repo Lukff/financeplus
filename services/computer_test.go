@@ -21,3 +21,16 @@ func TestComputerServiceLocale(t *testing.T) {
 		t.Error("choosing a language turned the update check off")
 	}
 }
+
+func TestComputerServiceTextSize(t *testing.T) {
+	s := NewComputerService(t.TempDir())
+	if err := s.SetTextSize("huge"); err == nil {
+		t.Error("an unknown size was accepted")
+	}
+	if err := s.SetTextSize("large"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.TextSize(); err != nil || got != "large" {
+		t.Fatalf("after choosing: %q, %v", got, err)
+	}
+}

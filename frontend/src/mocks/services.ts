@@ -95,6 +95,11 @@ function checkLatest() {
 
 const COMPUTER_LOCALE = "mock.computerLocale";
 export const ComputerService = {
+  TextSize: () => ok(sessionStorage.getItem("mock.textSize") ?? ""),
+  SetTextSize: (size: string) => {
+    sessionStorage.setItem("mock.textSize", size);
+    return ok(undefined);
+  },
   Locale: () => ok(sessionStorage.getItem(COMPUTER_LOCALE) ?? ""),
   SetLocale: (locale: string) => {
     sessionStorage.setItem(COMPUTER_LOCALE, locale);

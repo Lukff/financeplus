@@ -292,7 +292,7 @@
   ul {
     margin: 0;
     padding-left: 18px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .refusal {
     background: var(--negative-soft);
@@ -309,6 +309,6 @@
   }
   .refusal p {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 </style>

@@ -27,3 +27,18 @@ func (s *ComputerService) SetLocale(locale string) error {
 	settings.Locale = locale
 	return config.SaveSettings(s.dataDir, settings)
 }
+
+// TextSize returns the text size chosen on this computer, or "" for the default.
+func (s *ComputerService) TextSize() (string, error) {
+	settings, err := config.LoadSettings(s.dataDir)
+	return settings.TextSize, err
+}
+
+func (s *ComputerService) SetTextSize(size string) error {
+	if !slices.Contains([]string{"small", "medium", "large"}, size) {
+		return bookkeeping.ErrPreferenceInvalid.With("key", "text_size")
+	}
+	settings, _ := config.LoadSettings(s.dataDir)
+	settings.TextSize = size
+	return config.SaveSettings(s.dataDir, settings)
+}

@@ -253,13 +253,13 @@
     padding: var(--space-2) var(--space-3);
   }
   dt {
-    font-size: 11.5px;
+    font-size: 0.71875rem;
     font-weight: 700;
     color: var(--ink-muted);
   }
   dd {
     margin: 2px 0 0;
-    font-size: 16px;
+    font-size: 1rem;
   }
   .diff.zero {
     background: var(--positive-soft);
@@ -273,7 +273,7 @@
   }
   .status {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
   .status.zero {
@@ -288,7 +288,7 @@
     justify-content: flex-end;
   }
   .lines {
-    --cols: 28px 92px minmax(0, 1fr) 120px;
+    --cols: 28px 5.75rem minmax(0, 1fr) 7.5rem;
     max-height: 320px;
     overflow: auto;
   }
@@ -317,6 +317,6 @@
     white-space: nowrap;
   }
   .payee {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
   }
 </style>

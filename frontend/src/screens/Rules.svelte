@@ -361,7 +361,7 @@
   .pos {
     color: var(--ink-muted);
     font-weight: 700;
-    line-height: 24px;
+    line-height: 1.5rem;
     text-align: right;
   }
   .main {
@@ -375,14 +375,14 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-2);
-    line-height: 24px;
+    line-height: 1.5rem;
   }
   .name {
     overflow-wrap: anywhere;
   }
   .line {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     overflow-wrap: anywhere;
   }
   .acts {

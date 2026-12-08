@@ -101,7 +101,7 @@
     grid-template-columns: auto 1fr;
     gap: var(--space-1) var(--space-4);
     margin: var(--space-3) 0 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   dt {
     color: var(--ink-muted);
@@ -126,7 +126,7 @@
   .refusal p,
   ul {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   ul {
     padding-left: 18px;

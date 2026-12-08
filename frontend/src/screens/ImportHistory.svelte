@@ -302,7 +302,7 @@
   }
   .undone-note {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .batches {
     --cols: 96px minmax(0, 1.3fr) minmax(0, 1fr) 176px minmax(0, 1.2fr);
@@ -316,7 +316,7 @@
     padding-top: var(--space-1);
     padding-bottom: var(--space-1);
     align-items: start;
-    line-height: 24px;
+    line-height: 1.5rem;
   }
   .batches .row {
     cursor: pointer;
@@ -348,8 +348,8 @@
     white-space: nowrap;
   }
   .hint {
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 0.75rem;
+    line-height: 1rem;
     font-weight: 600;
   }
   .open {
