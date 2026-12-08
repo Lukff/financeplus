@@ -1,10 +1,13 @@
+import { ComputerService } from "$bindings";
+import { errorMessage } from "./errors";
+import { logFailure } from "./logFailure";
 import { overwriteGetLocale } from "./paraglide/runtime";
-import { DEFAULT_LOCALE, parseLocale, type AppLocale } from "./locale";
-import { PREF_LOCALE } from "./preferences";
+import { DEFAULT_LOCALE, parseLocale, profileLocale, type AppLocale } from "./locale";
+import { PREF_LOCALE, PREF_LOCALE_OVERRIDE } from "./preferences";
 import { preferences } from "./preferences.svelte";
+import { toasts } from "./toasts.svelte";
 
-// The machine copy of the locale: the ledger picker runs before any ledger is open, so it shows the
-// language last applied on this machine. The ledger's own preference is the one that counts.
+// A copy of the computer's language for the first paint, before the shell answers.
 export const MACHINE_LOCALE_KEY = "financeplus.locale";
 
 function loadMachine(): AppLocale {
@@ -23,26 +26,61 @@ function saveMachine(locale: AppLocale) {
   }
 }
 
-/** The UI language the user chose: PT-BR or English. Stored in the ledger (its profile). */
+/** The UI language: the computer's, unless the open profile chose its own. */
 class LocaleState {
-  #machine = $state<AppLocale>(loadMachine());
+  #computer = $state<AppLocale>(loadMachine());
+  /** True once the computer's language is known. */
+  ready = $state(false);
 
-  /** The open ledger's choice; without one (or before a ledger opens) the last one used on this machine. */
+  get computer(): AppLocale {
+    return this.#computer;
+  }
+
+  /** The open profile's own language; null when it follows the computer or none is open. */
+  get profile(): AppLocale | null {
+    return profileLocale(this.#computer, preferences.get(PREF_LOCALE_OVERRIDE), preferences.get(PREF_LOCALE));
+  }
+
   get current(): AppLocale {
-    const stored = preferences.get(PREF_LOCALE);
-    return stored === undefined ? this.#machine : parseLocale(stored);
+    return this.profile ?? this.#computer;
   }
 
+  /** Reads the computer's language; without one, the last applied here becomes it. */
+  async load() {
+    try {
+      const stored = await ComputerService.Locale();
+      if (stored) this.#apply(parseLocale(stored));
+      else await ComputerService.SetLocale(this.#computer);
+      this.ready = true;
+    } catch (error) {
+      logFailure(error);
+    }
+  }
+
+  async setComputer(next: AppLocale) {
+    const previous = this.#computer;
+    this.#apply(next);
+    try {
+      await ComputerService.SetLocale(next);
+      this.ready = true;
+    } catch (error) {
+      this.#apply(previous);
+      toasts.push({ title: errorMessage(error), tone: "error" });
+    }
+  }
+
+  setProfile(next: AppLocale | null) {
+    void preferences.set(PREF_LOCALE_OVERRIDE, next ?? "off");
+  }
+
+  /** Changes whichever language is on screen. */
   set(next: AppLocale) {
-    this.#machine = next;
-    saveMachine(next);
-    void preferences.set(PREF_LOCALE, next);
+    if (this.profile) this.setProfile(next);
+    else void this.setComputer(next);
   }
 
-  /** Keeps the machine copy in step with what is applied, so the picker opens with the same language. */
-  remember(next: AppLocale) {
-    if (next === this.#machine) return;
-    this.#machine = next;
+  #apply(next: AppLocale) {
+    this.#computer = next;
     saveMachine(next);
   }
 }
@@ -51,9 +89,23 @@ export const locale = new LocaleState();
 
 overwriteGetLocale(() => locale.current);
 
-/** Mirrors the active language into `<html lang>` and keeps the machine copy in sync; run inside `$effect`. */
+/** Mirrors the active language into `<html lang>`; run inside `$effect`. */
 export function initLocale() {
-  const current = locale.current;
-  locale.remember(current);
-  document.documentElement.lang = current;
+  document.documentElement.lang = locale.current;
+}
+
+// One attempt per opened ledger: a refused write would otherwise set this off again and again.
+let adopted = false;
+
+/** Records once what an older ledger's language means on this computer; run inside `$effect`. */
+export function adoptEarlierLocale() {
+  if (!preferences.loaded) {
+    adopted = false;
+    return;
+  }
+  const earlier = preferences.get(PREF_LOCALE);
+  if (!locale.ready || adopted) return;
+  if (earlier === undefined || preferences.get(PREF_LOCALE_OVERRIDE) !== undefined) return;
+  adopted = true;
+  locale.setProfile(locale.profile);
 }

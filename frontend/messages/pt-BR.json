@@ -12,6 +12,8 @@
   "settings_tabs_label": "Abas das configurações",
   "picker_back_to": "Tela inicial",
   "settings_back_to_picker": "Voltar para a tela inicial",
+  "settings_profile_locale_hint": "Este perfil segue o idioma do computador, a menos que você escolha outro.",
+  "settings_profile_locale_switch": "Usar outro idioma neste perfil",
   "settings_theme_title": "Tema",
   "settings_theme_hint": "Escolha como o aplicativo aparece. Em “Sistema”, ele acompanha o tema do seu computador.",
   "settings_theme_light": "Claro",

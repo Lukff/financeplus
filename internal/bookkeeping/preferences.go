@@ -21,8 +21,11 @@ const MetaPreferencePrefix = "pref."
 
 // Preference keys. PrefPayFromPrefix is followed by a card account id.
 const (
-	PrefTheme            = "theme"
-	PrefLocale           = "locale"
+	PrefTheme  = "theme"
+	PrefLocale = "locale"
+	// PrefLocaleOverride is the language this profile uses instead of the computer's, or "off".
+	// PrefLocale is the choice of earlier versions, read once to decide the override.
+	PrefLocaleOverride   = "locale_override"
 	PrefContentWidth     = "content_width"
 	PrefLastAccounts     = "quick_entry.last_accounts"
 	PrefPayFromPrefix    = "pay_from."
@@ -57,9 +60,10 @@ type lastAccountsEntry struct {
 }
 
 var enumPreferences = map[string][]string{
-	PrefTheme:        {"system", "light", "dark"},
-	PrefLocale:       {"pt-BR", "en"},
-	PrefContentWidth: {"centered", "full"},
+	PrefTheme:          {"system", "light", "dark"},
+	PrefLocale:         {"pt-BR", "en"},
+	PrefLocaleOverride: {"off", "pt-BR", "en"},
+	PrefContentWidth:   {"centered", "full"},
 }
 
 // normalizePreference validates value for key and returns its canonical text (what is stored).

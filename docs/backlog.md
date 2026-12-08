@@ -42,7 +42,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 and icon, and what belongs to the computer (language, text size, update check) is set apart from what
 belongs to the profile.
 
-**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 built.
+**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 and S2 built.
 
 **Decisions (07/12/2026, by the user):**
 - The interface says **"perfil"** where it said "livro". Code, schema, files and these documents
@@ -81,14 +81,19 @@ at 960 x 600; not tried in the real window.
 #### M13-S2: Language of the computer
 
 **Acceptance criteria**
-- [ ] The language is chosen in "Este computador" and from the start screen, and saved in the
+- [x] The language is chosen in "Este computador" and from the start screen, and saved in the
       computer's `settings.json`.
-- [ ] "Este perfil" has an option, off by default, to use another language in that profile; it
+- [x] "Este perfil" has an option, off by default, to use another language in that profile; it
       applies only while the profile is open.
-- [ ] Existing ledgers (decided 07/12/2026): a computer with no choice yet starts with the language
+- [x] Existing ledgers (decided 07/12/2026): a computer with no choice yet starts with the language
       last applied on it; a ledger whose saved language differs from the computer's keeps it, with
       the override on; one with the same language follows the computer.
-- [ ] Tests for the resolution (computer, override, start screen); *Technical decisions* updated.
+- [x] Tests for the resolution (computer, override, start screen); *Technical decisions* updated.
+
+**As built (07/12/2026):** `ComputerService` and `settings.json` hold the computer's language; the
+ledger preference `locale_override` holds the profile's. A ledger with an older saved language gets
+the override written on its first opening, so it then shows changes to send. Seen on the mock build;
+not tried in the real window.
 
 **Dependencies:** S1.
 
@@ -137,6 +142,8 @@ at 960 x 600; not tried in the real window.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M13-S2:** in the real window, with a ledger of an earlier version whose language differs from the
+  computer's, and one whose language is the same.
 - [ ] **M13-S1:** the two settings tabs and "Este computador" from the start screen, in the real window.
 - [ ] **M12-S2:** a missing WebView2 runtime handled by the installer (left untested by the user's
   choice, 04/12/2026).

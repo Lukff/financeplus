@@ -182,6 +182,7 @@ func main() {
 			application.NewServiceWithOptions(services.NewSyncService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewTagService(session), svcOpts),
 			application.NewServiceWithOptions(services.NewTransactionService(session), svcOpts),
+			application.NewServiceWithOptions(services.NewComputerService(dataDir), svcOpts),
 			application.NewServiceWithOptions(services.NewUpdateService(dataDir, build.Version, openURL), svcOpts),
 		},
 		Assets: application.AssetOptions{

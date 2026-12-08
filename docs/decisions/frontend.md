@@ -17,9 +17,8 @@
   pnpm dev dependency loaded from `node_modules`, so builds need no network. Strategy is
   `["globalVariable", "baseLocale"]` (no URL or cookie), with `overwriteGetLocale(() => locale.current)`
   in `lib/locale.svelte.ts` so switching languages in Settings or the Command Bar updates the UI
-  reactively without reloading; `<html lang>` mirrors `locale.current`. The `locale` preference
-  (`pt-BR` or `en`) lives in the ledger with a `localStorage` copy (`financeplus.locale`) for the
-  ledger picker.
+  reactively without reloading; `<html lang>` mirrors `locale.current`. Where the language is
+  stored: *Language*, below.
   - The Go core never returns user-facing text: it returns **error codes + parameters**, and
     the frontend translates them.
   - Dates and amounts formatted with the browser `Intl` API for the active locale (`pt-BR` or
@@ -221,6 +220,10 @@
   (what is stored in the ledger, its sync and backups) and "Este computador" (`?aba=computador`; what
   belongs to the machine and "Sobre"). A new setting goes in the tab of where it is stored. The start
   screen shows the computer's tab alone.
+- **Language** *(Decided 07/12/2026, M13-S2)*: the computer's, in `settings.json`
+  (`ComputerService`), copied to webview storage for the first paint. A profile may override it
+  (ledger preference `locale_override`: `off` or a language), never on the start screen. The old
+  `locale` preference is only read, once, to set the override when it differs from the computer's.
 
 ## Window and title bar
 

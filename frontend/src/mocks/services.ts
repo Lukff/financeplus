@@ -93,6 +93,15 @@ function checkLatest() {
   return { newer, version: newer ? "9.9.0" : "0.0.0" };
 }
 
+const COMPUTER_LOCALE = "mock.computerLocale";
+export const ComputerService = {
+  Locale: () => ok(sessionStorage.getItem(COMPUTER_LOCALE) ?? ""),
+  SetLocale: (locale: string) => {
+    sessionStorage.setItem(COMPUTER_LOCALE, locale);
+    return ok(undefined);
+  },
+};
+
 export const UpdateService = {
   Check: async () => checkLatest(),
   CheckOnOpen: async () => (onOpen() && mockUpdate() === "newer" ? checkLatest() : null),

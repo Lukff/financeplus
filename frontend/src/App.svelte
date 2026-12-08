@@ -20,7 +20,7 @@
   import { budgetAlerts } from "$lib/budgetAlerts.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { initTheme } from "$lib/theme.svelte";
-  import { initLocale, locale } from "$lib/locale.svelte";
+  import { adoptEarlierLocale, initLocale, locale } from "$lib/locale.svelte";
   import { APP_LOCALES, type AppLocale } from "$lib/locale";
   import { contentWidth, initContentWidth } from "$lib/contentWidth.svelte";
   import { toasts } from "$lib/toasts.svelte";
@@ -49,6 +49,8 @@
 
   $effect(initTheme);
   $effect(initLocale);
+  $effect(adoptEarlierLocale);
+  onMount(() => void locale.load());
   $effect(initContentWidth);
   $effect(() => router.listen());
   $effect(() => shortcuts.listen());

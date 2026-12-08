@@ -117,6 +117,7 @@
     "pt-BR": "Português (Brasil)",
     en: "English",
   };
+  const localeOptions = APP_LOCALES.map((o) => ({ value: o, label: localeLabels[o] }));
 </script>
 
 <section class="fp-screen">
@@ -161,17 +162,24 @@
         />
       </div>
 
-      <div class="fp-card fp-stack" data-testid="settings-locale">
+      <div class="fp-card fp-stack" data-testid="settings-profile-locale">
         <div class="head">
-          <h2 class="text-title-3" id="locale-title">{m.settings_locale_title()}</h2>
-          <p class="hint">{m.settings_locale_hint()}</p>
+          <h2 class="text-title-3" id="profile-locale-title">{m.settings_locale_title()}</h2>
+          <p class="hint">{m.settings_profile_locale_hint()}</p>
         </div>
-        <Segment
-          labelledby="locale-title"
-          value={locale.current}
-          options={APP_LOCALES.map((o) => ({ value: o, label: localeLabels[o] }))}
-          onchange={(v) => locale.set(v as AppLocale)}
+        <Switch
+          label={m.settings_profile_locale_switch()}
+          checked={locale.profile !== null}
+          onchange={(on) => locale.setProfile(on ? locale.computer : null)}
         />
+        {#if locale.profile}
+          <Segment
+            labelledby="profile-locale-title"
+            value={locale.profile}
+            options={localeOptions}
+            onchange={(v) => locale.setProfile(v as AppLocale)}
+          />
+        {/if}
       </div>
 
       <div class="fp-card fp-stack">
@@ -220,6 +228,19 @@
 
       <BackupList />
     {:else}
+      <div class="fp-card fp-stack" data-testid="settings-locale">
+        <div class="head">
+          <h2 class="text-title-3" id="locale-title">{m.settings_locale_title()}</h2>
+          <p class="hint">{m.settings_locale_hint()}</p>
+        </div>
+        <Segment
+          labelledby="locale-title"
+          value={locale.computer}
+          options={localeOptions}
+          onchange={(v) => locale.setComputer(v as AppLocale)}
+        />
+      </div>
+
       {#if build}
         <div class="fp-card fp-stack" data-testid="settings-about">
           <div class="head">
