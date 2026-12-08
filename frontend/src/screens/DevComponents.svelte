@@ -1,5 +1,7 @@
 <script lang="ts">
   import PageHead from "$lib/components/PageHead.svelte";
+  import ProfileAvatar from "$lib/components/ProfileAvatar.svelte";
+  import ProfileLookPicker from "$lib/components/ProfileLookPicker.svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import Search from "@lucide/svelte/icons/search";
@@ -115,6 +117,8 @@
       <IconButton icon={Plus} label={m.nav_home()} variant="accent" />
       <IconButton icon={X} label={m.action_close()} size="sm" />
     </div>
+    <ProfileAvatar color="green" icon="house" />
+    <ProfileLookPicker />
     <div class="fp-row" data-testid="dev-atoms">
       <Amount value={123456} size="lg" />
       <Amount value={-4590} size="md" />

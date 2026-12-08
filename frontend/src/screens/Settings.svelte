@@ -2,6 +2,8 @@
   import { AppService, UpdateService } from "$bindings";
   import type { BuildInfo, UpdateStatus } from "$bindings";
   import PageHead from "$lib/components/PageHead.svelte";
+  import ProfileLookPicker from "$lib/components/ProfileLookPicker.svelte";
+  import { ledgerState } from "$lib/ledger.svelte";
   import PageTabs from "$lib/components/PageTabs.svelte";
   import { router } from "$lib/router.svelte";
   import { tabParam } from "$lib/routes";
@@ -143,6 +145,19 @@
     aria-labelledby={computerOnly ? undefined : `settings-tab-${tab}`}
   >
     {#if tab === "profile"}
+      <div class="fp-card fp-stack" data-testid="settings-look">
+        <div class="head">
+          <h2 class="text-title-3">{m.settings_look_title()}</h2>
+          <p class="hint">{m.settings_look_hint()}</p>
+        </div>
+        <ProfileLookPicker
+          color={ledgerState.current?.color}
+          icon={ledgerState.current?.icon}
+          onchange={(look) =>
+            ledgerState.setLook(look).catch((error) => toasts.push({ title: errorMessage(error), tone: "error" }))}
+        />
+      </div>
+
       <div class="fp-card fp-stack">
         <div class="head">
           <h2 class="text-title-3" id="theme-title">{m.settings_theme_title()}</h2>

@@ -29,6 +29,7 @@ const translators: Record<string, Translator> = {
   ledger_not_found: () => m.error_ledger_not_found(),
   ledger_name_empty: () => m.error_ledger_name_empty(),
   ledger_name_taken: () => m.error_ledger_name_taken(),
+  ledger_look_invalid: () => m.error_ledger_look_invalid(),
   ledger_name_too_long: (p) => m.error_ledger_name_too_long({ max: String(p.max) }),
   confirmation_mismatch: () => m.error_confirmation_mismatch(),
   ledger_in_use: () => m.error_ledger_in_use(),

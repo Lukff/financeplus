@@ -126,15 +126,15 @@ dialog were looked at in the largest size.
 #### M13-S5: Choose a profile by its color and icon
 
 **Acceptance criteria**
-- [ ] The start screen shows the profiles as cards with name, icon and color, usable by keyboard.
-- [ ] Color and icon are picked when creating a profile and changed in "Este perfil"; existing
+- [x] The start screen shows the profiles as cards with name, icon and color, usable by keyboard.
+- [x] Color and icon are picked when creating a profile and changed in "Este perfil"; existing
       ledgers get a default.
-- [ ] The colors are a short fixed set that keeps contrast in both themes; set, icons (Lucide) and
+- [x] The colors are a short fixed set that keeps contrast in both themes; set, icons (Lucide) and
       where the accent shows inside the app are agreed from screenshots before the Pomar changes.
-- [ ] Both travel with sync; receiving a file or adding a profile from a sync folder updates the
+- [x] Both travel with sync; receiving a file or adding a profile from a sync folder updates the
       registry copy.
-- [ ] A ledger with a password shows its color and icon without it.
-- [ ] Tests: validation, the registry copy and its update on sync.
+- [x] A ledger with a password shows its color and icon without it.
+- [x] Tests: validation, the registry copy and its update on sync.
 
 **Dependencies:** S4.
 
@@ -147,6 +147,7 @@ dialog were looked at in the largest size.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M13-S5:** color and icon in the real window, and carried to a second computer through a sync folder.
 - [ ] **M13-S3:** every screen and dialog at the largest text size in 960 x 600 (dialogs also at
   1024 x 500), and the sizes in the real window.
 - [ ] **M13-S2:** in the real window, with a ledger of an earlier version whose language differs from the

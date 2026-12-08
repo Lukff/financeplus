@@ -250,7 +250,17 @@
 .fp-navitem--rail { width: 44px; height: 40px; padding: 0; justify-content: center; position: relative; }
 .fp-navitem--rail .fp-dot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .fp-ledger { display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.fp-avatar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 0.9375rem; }
+.fp-avatar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
+.fp-avatar--blue { background: var(--tag-1-bg); color: var(--tag-1-ink); }
+.fp-avatar--orange { background: var(--tag-2-bg); color: var(--tag-2-ink); }
+.fp-avatar--green { background: var(--tag-3-bg); color: var(--tag-3-ink); }
+.fp-avatar--pink { background: var(--tag-4-bg); color: var(--tag-4-ink); }
+.fp-avatar--cyan { background: var(--tag-6-bg); color: var(--tag-6-ink); }
+/* one choice among avatars (color or icon of a profile) */
+.fp-swatches { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fp-swatch { display: inline-flex; padding: 3px; border: 2px solid transparent; border-radius: 50%; background: transparent; cursor: pointer; }
+.fp-swatch:hover { border-color: var(--line-strong); }
+.fp-swatch[aria-pressed="true"] { border-color: var(--accent); }
 
 /* tabs */
 .fp-tabs { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -216,3 +216,4 @@
 | 07/12/2026 | **Language per computer:** it moves from the ledger to the computer, with an optional override per profile (`locale_override`). *Frontend stack*. |
 | 07/12/2026 | **Text size per computer:** three steps that scale only the text, so font sizes and line heights moved from px to rem. *Frontend stack*. |
 | 07/12/2026 | **"Perfil" in the interface:** the UI, installer and README say "perfil" / "profile" instead of "livro" / "ledger", which read as accounting jargon; code, schema and docs keep "ledger". *Frontend stack*. |
+| 07/12/2026 | **Profile color and icon:** kept in the ledger (`look.*` meta, so they sync) and copied to `ledgers.json`, so the start screen shows them without a password; the color appears only on the avatar. *Frontend stack*. |

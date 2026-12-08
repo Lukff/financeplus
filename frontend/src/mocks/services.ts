@@ -14,6 +14,8 @@ interface LedgerSummary {
   id: string;
   name: string;
   currency: string;
+  color: string;
+  icon: string;
   lastOpened: string;
   locked: boolean;
   hasPassword: boolean;
@@ -25,7 +27,7 @@ const MAX_PASSWORD = 256;
 
 const MAX_NAME = 80;
 
-const unlocked = { locked: false, hasPassword: false, passwordLost: false };
+const unlocked = { color: "", icon: "", locked: false, hasPassword: false, passwordLost: false };
 
 let ledgers: LedgerSummary[] = [
   { id: "mock-1", name: "Pessoal", currency: "BRL", lastOpened: "2026-10-20T21:10:00Z", ...unlocked },
@@ -126,12 +128,25 @@ export const UpdateService = {
 
 export const LedgerService = {
   List: () => ok([...ledgers].sort((a, b) => b.lastOpened.localeCompare(a.lastOpened) || a.name.localeCompare(b.name))),
-  Create: (name: string, currency = "") => {
+  Create: (name: string, currency = "", color = "", icon = "") => {
     const clean = cleanName(name);
     if (taken(clean)) fail("ledger_name_taken", { name: clean });
-    const created = { id: `mock-${nextId++}`, name: clean, currency: currency || "BRL", lastOpened: "", ...unlocked };
+    const created = {
+      id: `mock-${nextId++}`,
+      name: clean,
+      currency: currency || "BRL",
+      lastOpened: "",
+      ...unlocked,
+      color,
+      icon,
+    };
     ledgers.push(created);
     return ok(created);
+  },
+  SetLook: (id: string, color: string, icon: string) => {
+    const ledger = find(id);
+    Object.assign(ledger, { color, icon });
+    return ok({ ...ledger });
   },
   Open: async (id: string, password = "") => {
     const ledger = find(id);

@@ -26,5 +26,14 @@ func (s *Session) ReplaceCurrent(ctx context.Context, src string) error {
 		slog.Error("ledger replace failed", "ledger_id", s.current.ID, "err", err)
 		return ErrReplaceFailed
 	}
+	// The data is already in place: a stale copy of the look must not report the replace as failed.
+	look, err := readLook(ctx, s.conn)
+	if err == nil {
+		s.current.Color, s.current.Icon = look.Color, look.Icon
+		err = s.manager.copyLook(ctx, s.current.ID, look)
+	}
+	if err != nil {
+		slog.Warn("profile look not copied", "ledger_id", s.current.ID, "err", err)
+	}
 	return nil
 }

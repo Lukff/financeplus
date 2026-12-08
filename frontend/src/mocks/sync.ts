@@ -134,6 +134,8 @@ export function createSyncBackend(
     id: string;
     name: string;
     currency: string;
+    color: string;
+    icon: string;
     lastOpened: string;
     locked: boolean;
     hasPassword: boolean;
@@ -142,6 +144,8 @@ export function createSyncBackend(
     id: "x",
     name: "x",
     currency: "BRL",
+    color: "",
+    icon: "",
     lastOpened: "",
     locked: false,
     hasPassword: false,

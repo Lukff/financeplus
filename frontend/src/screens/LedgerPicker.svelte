@@ -27,10 +27,14 @@
   import Segment from "$lib/components/Segment.svelte";
   import Switch from "$lib/components/Switch.svelte";
   import TextField from "$lib/components/TextField.svelte";
+  import ProfileAvatar from "$lib/components/ProfileAvatar.svelte";
+  import ProfileLookPicker from "$lib/components/ProfileLookPicker.svelte";
 
   let createOpen = $state(false);
   let createName = $state("");
   let createCurrency = $state("BRL");
+  let createColor = $state("");
+  let createIcon = $state("");
   let createError = $state("");
   let createProtect = $state(false);
 
@@ -95,6 +99,8 @@
   function startCreate() {
     createName = "";
     createCurrency = "BRL";
+    createColor = "";
+    createIcon = "";
     createError = "";
     createProtect = false;
     clearPasswords();
@@ -110,7 +116,10 @@
       }
     }
     try {
-      await ledgerState.create(createName, createProtect ? newPassword : "", createCurrency);
+      await ledgerState.create(createName, createProtect ? newPassword : "", createCurrency, {
+        color: createColor,
+        icon: createIcon,
+      });
       clearPasswords();
     } catch (error) {
       createError = errorMessage(error);
@@ -345,7 +354,7 @@
               onblur={index === 0 ? () => document.hasFocus() && (quietFocus = false) : undefined}
               onclick={() => open(ledger)}
             >
-              <span class="fp-avatar" aria-hidden="true">{[...ledger.name][0]?.toUpperCase()}</span>
+              <ProfileAvatar color={ledger.color} icon={ledger.icon} />
               <div class="info">
                 <strong class="text-body-strong name">
                   {ledger.name}
@@ -439,6 +448,7 @@
     />
     <p class="fp-hint">{m.ledger_currency_hint()}</p>
   </div>
+  <ProfileLookPicker bind:color={createColor} bind:icon={createIcon} />
   <label class="fp-check">
     <input type="checkbox" bind:checked={createProtect} disabled={!keyring} onchange={() => (passwordError = "")} />
     {m.ledger_create_protect()}

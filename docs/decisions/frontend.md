@@ -227,6 +227,9 @@
 - **Text size** *(Decided 07/12/2026, M13-S3)*: per computer, 100, 110 (default) or 120% on the root
   font size. Only text scales: font sizes and line heights are written in rem (px / 16), spacing,
   radii and control sizes stay in px. A new font size is never written in px.
+- **Profile color and icon** *(Decided 07/12/2026, M13-S5)*: one of 6 colors and 12 Lucide icons,
+  stored in the ledger (`look.color`, `look.icon`; "" is the default) and copied to `ledgers.json`
+  on create, open, add from a sync folder, receive and restore. They show only on `ProfileAvatar`.
 
 ## Window and title bar
 

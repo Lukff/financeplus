@@ -14,7 +14,7 @@
     collapsed: boolean;
     current?: RouteId;
     /** The open ledger: its name is always visible (full form) or in the avatar's title (rail). The ledger menu also carries its sync state. */
-    ledger: { name: string };
+    ledger: { name: string; color?: string; icon?: string };
     onswitch: () => void;
     onnew: () => void;
     ontoggle: () => void;

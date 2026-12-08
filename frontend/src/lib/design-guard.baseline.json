@@ -7,7 +7,7 @@
   "lib/components/LedgerMenu.svelte": {
     "styleLines": 0,
     "shared": 0,
-    "raw": 16
+    "raw": 14
   },
   "lib/components/ListRow.svelte": {
     "styleLines": 0,
