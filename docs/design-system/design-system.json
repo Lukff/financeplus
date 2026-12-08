@@ -29,10 +29,10 @@
     "Brand"
   ],
   "lastChange": {
-    "at": "2026-11-29T00:40:00Z",
+    "at": "2026-12-08T01:50:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "Home: new CardGrid component, the grid of summary cards (height set by the content up to 420px, no card alone next to an empty column, centered empty state and a chart that fills the card)."
+    "note": "M13: profiles (ProfileAvatar, \"perfil\" in the interface wording), settings tabs and three text sizes; the system is now written in English."
   },
   "layout": "files",
   "libraries": [],
