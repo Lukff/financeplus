@@ -1454,7 +1454,12 @@
   .desc :global(.linkrow) {
     margin: 2px 0 var(--space-1);
   }
-  .payee {
+  /* The longer direction fills the narrowest column, and fonts differ by a fraction of a pixel. */
+  .desc :global(.linkrow .fp-btn) {
+    padding-inline: var(--space-2);
+  }
+  .payee,
+  .tags {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -1471,14 +1476,6 @@
   .payeefield {
     flex: 1 1 220px;
     min-width: 180px;
-  }
-  .tags {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-2);
-    font-size: 0.8125rem;
-    max-width: 100%;
   }
   .tagfield {
     flex: 1 1 260px;
