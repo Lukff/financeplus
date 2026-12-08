@@ -2,11 +2,9 @@
   import { logFailure } from "$lib/logFailure";
   import { usePageSlot } from "$lib/pageHead.svelte";
   import Badge from "$lib/components/Badge.svelte";
-  import Amount from "$lib/components/Amount.svelte";
   import { onMount, tick, untrack } from "svelte";
   import Download from "@lucide/svelte/icons/download";
   import FileUp from "@lucide/svelte/icons/file-up";
-  import Info from "@lucide/svelte/icons/info";
   import Search from "@lucide/svelte/icons/search";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { FileService, ImportService } from "$bindings";
@@ -19,7 +17,7 @@
   import { errorMessage, payloadOf } from "$lib/errors";
   import { formatMoney, formatDate, formatCount } from "$lib/format";
   import { badgeTone, forecastLabel, statusLabel } from "$lib/importLabels";
-  import { importedNotice, summaryNotes, toggleMatch } from "$lib/importSummary";
+  import { importedNotice, toggleMatch } from "$lib/importSummary";
   import { ledgerState } from "$lib/ledger.svelte";
   import {
     acceptedExtensions,
@@ -107,6 +105,7 @@
   import { tagState } from "$lib/tags.svelte";
   import { toasts } from "$lib/toasts.svelte";
   import Button from "$lib/components/Button.svelte";
+  import Segment from "$lib/components/Segment.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import PayeeField from "$lib/components/PayeeField.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
@@ -114,6 +113,8 @@
   import ImportAccountStep from "./ImportAccountStep.svelte";
   import ImportMapStep from "./ImportMapStep.svelte";
   import ImportInvoiceSummary from "./ImportInvoiceSummary.svelte";
+  import ImportGroups from "./ImportGroups.svelte";
+  import ImportReviewSummary from "./ImportReviewSummary.svelte";
   import ImportLineAmounts from "./ImportLineAmounts.svelte";
   import ImportLineTransfer from "./ImportLineTransfer.svelte";
   import ImportTransferOffer from "./ImportTransferOffer.svelte";
@@ -191,6 +192,9 @@
   let filter = $state<StatusFilter>("all");
   let selection = $state.raw<SelectionState>(emptySelection);
   let committing = $state(false);
+  let view = $state("table");
+  /** Counts the plans reviewed, so what a view remembers never carries to another one. */
+  let reviewRun = $state(0);
 
   $effect(() => {
     accountState.refresh().catch(logFailure);
@@ -337,6 +341,8 @@
       tagState.refresh().catch(logFailure);
       filter = "all";
       selection = emptySelection;
+      view = "table";
+      reviewRun += 1;
       step = "review";
     } catch (error) {
       toasts.push({ title: errorMessage(error), tone: "error" });
@@ -773,9 +779,6 @@
     untrack(() => (selection = emptySelection));
   });
 
-  const periodText = (from: string, to: string) =>
-    from && to ? m.imp_period_range({ from: formatDate(from), to: formatDate(to) }) : "";
-
   usePageSlot(() => ({ help: step === "pick" ? m.imp_intro() : null }));
 </script>
 
@@ -856,443 +859,405 @@
       </span>
     </div>
 
-    <div class="fp-card summary" aria-label={m.imp_review_title()}>
-      <dl class="facts">
-        <div>
-          <dt class="fp-card-label">{m.imp_sum_create()}</dt>
-          <dd data-testid="sum-create">{formatCount(summary.create)}</dd>
-        </div>
-        <div>
-          <dt class="fp-card-label">{m.imp_sum_in()}</dt>
-          <dd class="fp-amount fp-amount--income" data-testid="sum-in">
-            {formatMoney(summary.inflow, accountCurrency, { sign: true })}
-          </dd>
-        </div>
-        <div>
-          <dt class="fp-card-label">{m.imp_sum_out()}</dt>
-          <dd><Amount value={summary.outflow} currency={accountCurrency} data-testid="sum-out" /></dd>
-        </div>
-        <div>
-          <dt class="fp-card-label">{m.imp_sum_period()}</dt>
-          <dd>{periodText(plan.periodStart, plan.periodEnd)}</dd>
-        </div>
-      </dl>
-      {#each summaryNotes(summary, { forecasts: replacing, plans: newPlans, discounts: discounting }) as note (note.id)}
-        <p class="fp-muted line" data-testid="sum-{note.id}">{note.text}</p>
-      {/each}
-      {#if plan.balance}
-        {@const b = plan.balance}
-        {#if b.difference === 0}
-          <p class="fp-muted line" data-testid="balance-check">
-            {m.imp_balance_ok({
-              statement: formatMoney(b.statementBalance, accountCurrency),
-              date: formatDate(b.date),
-            })}
-          </p>
-        {:else}
-          <p class="fp-muted line" data-testid="balance-check">
-            {m.imp_balance_diff({
-              date: formatDate(b.date),
-              statement: formatMoney(b.statementBalance, accountCurrency),
-              ledger: formatMoney(b.ledgerBalance, accountCurrency),
-              difference: formatMoney(Math.abs(b.difference), accountCurrency),
-            })}
-          </p>
-        {/if}
-      {/if}
-      {#if missingCount > 0}
-        <div class="note note--warning" role="status" data-testid="missing-amounts-warning">
-          <TriangleAlert class="fp-ico" aria-hidden="true" />
-          <p>
-            {missingCount === 1
-              ? m.imp_main_amount_missing_summary_one()
-              : m.imp_main_amount_missing_summary({ count: formatCount(missingCount) })}
-          </p>
-        </div>
-      {/if}
-      {#if (plan.overdueForecasts ?? []).length > 0}
-        <div class="note note--info" role="status" data-testid="overdue-forecasts">
-          <Info class="fp-ico" aria-hidden="true" />
-          <div>
-            <p><strong>{m.imp_overdue_title()}</strong></p>
-            <p>{m.imp_overdue_text()}</p>
-            <ul>
-              {#each plan.overdueForecasts ?? [] as c (c.transactionId)}
-                <li data-testid="overdue-forecast">
-                  {forecastLabel(c, accountCurrency)}
-                  <Badge tone="negative">{m.sched_overdue()}</Badge>
-                </li>
-              {/each}
-            </ul>
-          </div>
-        </div>
-      {/if}
-      {#if plan.sameFileBatchId > 0}
-        <div class="note note--info" role="status" data-testid="same-file">
-          <Info class="fp-ico" aria-hidden="true" />
-          <p>{m.imp_same_file()}</p>
-        </div>
-      {/if}
-    </div>
+    <ImportReviewSummary
+      {plan}
+      {summary}
+      currency={accountCurrency}
+      {missingCount}
+      notes={{ forecasts: replacing, plans: newPlans, discounts: discounting }}
+      compact={view === "groups"}
+    />
 
-    {#if plan.statement.cardInvoice}
+    <Segment
+      label={m.imp_view_label()}
+      options={[
+        { value: "table", label: m.imp_view_table() },
+        { value: "groups", label: m.imp_view_groups() },
+      ]}
+      bind:value={view}
+      size="sm"
+    />
+    <!-- Both views edit the same choices; the groups stay mounted so what was reviewed is kept. -->
+    {#key reviewRun}
+      <div hidden={view !== "groups"}>
+        <ImportGroups
+          {lines}
+          {order}
+          {actions}
+          {counterparts}
+          {payeeChoices}
+          bind:tagChoices
+          {categories}
+          {forecastChoices}
+          currency={accountCurrency}
+          {accountName}
+        />
+      </div>
+    {/key}
+
+    {#if plan.statement.cardInvoice && view === "table"}
       <ImportInvoiceSummary invoice={plan.statement.cardInvoice} currency={accountCurrency} />
     {/if}
 
-    <div class="toolbar">
-      <div class="fp-tabs" role="tablist" aria-label={m.imp_filter_label()}>
-        {#each filters as f (f.id)}
-          <button
-            type="button"
-            class="fp-ftab"
-            role="tab"
-            aria-selected={filter === f.id}
-            onclick={() => setFilter(f.id)}
-          >
-            {f.label}<span class="fp-ftab-n">{formatCount(f.n)}</span>
-          </button>
-        {/each}
-      </div>
-      <span class="bulk">
-        <Button variant="quiet" size="sm" onclick={() => selectNew(true)}>{m.imp_select_new()}</Button>
-        <Button variant="quiet" size="sm" onclick={() => selectNew(false)}>{m.imp_select_none()}</Button>
-      </span>
-    </div>
-
-    {#if selectedCount > 0}
-      <div class="fp-batchbar bar" role="region" aria-label={m.imp_batch_label()}>
-        <strong data-testid="batch-count"
-          >{selectedCount === 1 ? m.imp_selected_one() : m.imp_selected({ count: formatCount(selectedCount) })}</strong
-        >
-        <span class="fp-batchbar-total" data-testid="batch-total">{formatMoney(selTotal, accountCurrency)}</span>
-        <button type="button" onclick={() => includeSelected(true)}>{m.imp_batch_include()}</button>
-        <button type="button" onclick={() => includeSelected(false)}>{m.imp_batch_exclude()}</button>
-        <button type="button" onclick={() => (selection = emptySelection)}>{m.imp_batch_clear()}</button>
-      </div>
-    {/if}
-
-    {#if visible.length === 0}
-      <div class="fp-card fp-card--center">
-        <EmptyState
-          icon={Search}
-          tone="neutral"
-          title={m.imp_empty_filtered_title()}
-          text={m.imp_empty_filtered_text()}
-          actions={[{ label: m.imp_filter_all(), onclick: () => setFilter("all") }]}
-        />
-      </div>
-    {:else}
-      <!-- A scrollable region must be reachable by keyboard; the rows inside are the focus stops. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        class="fp-card fp-table-card list"
-        role="region"
-        tabindex="0"
-        aria-label={m.imp_list_label()}
-        bind:this={listEl}
-        onkeydown={onlistkeydown}
-      >
-        <div class="fp-table" role="table" aria-rowcount={visible.length + 1}>
-          <div class="fp-tr fp-tr--head head" role="row">
-            <span role="columnheader"><span class="fp-sr">{m.imp_col_include()}</span></span>
-            <span role="columnheader">{m.imp_col_date()}</span>
-            <span role="columnheader">{m.imp_col_description()}</span>
-            <span role="columnheader" class="fp-num">{m.imp_col_amount()}</span>
-            <span role="columnheader">{m.imp_col_status()}</span>
-          </div>
-          {#each visible as lineIndex, position (lineIndex)}
-            {@const line = byIndex.get(lineIndex)!}
-            {@const action = actions[line.index]}
-            {@const selected = selection.ids.has(line.index)}
-            {@const other = shownSide(line, action, counterparts, linkChoices, editingCounterpart === line.index)}
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <div
-              class={["fp-tr fp-tr--body row", selected && "fp-tr--selected"]}
-              role="row"
-              tabindex="0"
-              data-position={position}
-              data-status={line.status}
-              aria-rowindex={position + 2}
-              aria-selected={selected}
-              onclick={(event) => onrowclick(event, position)}
+    {#if view === "table"}
+      <div class="toolbar">
+        <div class="fp-tabs" role="tablist" aria-label={m.imp_filter_label()}>
+          {#each filters as f (f.id)}
+            <button
+              type="button"
+              class="fp-ftab"
+              role="tab"
+              aria-selected={filter === f.id}
+              onclick={() => setFilter(f.id)}
             >
-              <span role="cell" class="check">
-                <input
-                  type="checkbox"
-                  aria-label={m.imp_include_aria({ description: line.description })}
-                  checked={isIncluded(action)}
-                  disabled={!canInclude(line)}
-                  title={line.status === "duplicate" ? m.imp_locked() : undefined}
-                  onchange={() => toggleInclude(line)}
-                />
-              </span>
-              <span role="cell" class="fp-tnum">{formatDate(line.date)}</span>
-              <span role="cell" class="desc">
-                <span class={["dtext", !isIncluded(action) && "fp-muted"]} title={line.description}
-                  >{line.description}</span
-                >
-                {#if action === "create" && (isTransfer(counterparts, line.index) || editingCounterpart === line.index)}
-                  <ImportLineTransfer
-                    {line}
-                    accountId={counterparts[line.index] ?? 0}
-                    editing={editingCounterpart === line.index}
-                    options={transferOptions}
-                    currency={accountCurrency}
-                    amount={counterpartAmounts[line.index] ?? null}
-                    ruleName={filledByRule(line, counterparts)}
-                    offering={offer?.index === line.index && offer.counterpartId > 0}
-                    hint={!other}
-                    onchoose={(id) => chooseCounterpart(line, id)}
-                    onedit={() => (editingCounterpart = line.index)}
-                    oncancel={() => (editingCounterpart = null)}
-                    onremove={() => removeCounterpart(line)}
-                    onamount={(v) => setCounterpartAmount(line.index, v)}
-                    oncreaterule={() => createRule(line)}
-                    ondismissrule={() => dismissOffer(line)}
+              {f.label}<span class="fp-ftab-n">{formatCount(f.n)}</span>
+            </button>
+          {/each}
+        </div>
+        <span class="bulk">
+          <Button variant="quiet" size="sm" onclick={() => selectNew(true)}>{m.imp_select_new()}</Button>
+          <Button variant="quiet" size="sm" onclick={() => selectNew(false)}>{m.imp_select_none()}</Button>
+        </span>
+      </div>
+
+      {#if selectedCount > 0}
+        <div class="fp-batchbar bar" role="region" aria-label={m.imp_batch_label()}>
+          <strong data-testid="batch-count"
+            >{selectedCount === 1
+              ? m.imp_selected_one()
+              : m.imp_selected({ count: formatCount(selectedCount) })}</strong
+          >
+          <span class="fp-batchbar-total" data-testid="batch-total">{formatMoney(selTotal, accountCurrency)}</span>
+          <button type="button" onclick={() => includeSelected(true)}>{m.imp_batch_include()}</button>
+          <button type="button" onclick={() => includeSelected(false)}>{m.imp_batch_exclude()}</button>
+          <button type="button" onclick={() => (selection = emptySelection)}>{m.imp_batch_clear()}</button>
+        </div>
+      {/if}
+
+      {#if visible.length === 0}
+        <div class="fp-card fp-card--center">
+          <EmptyState
+            icon={Search}
+            tone="neutral"
+            title={m.imp_empty_filtered_title()}
+            text={m.imp_empty_filtered_text()}
+            actions={[{ label: m.imp_filter_all(), onclick: () => setFilter("all") }]}
+          />
+        </div>
+      {:else}
+        <!-- A scrollable region must be reachable by keyboard; the rows inside are the focus stops. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="fp-card fp-table-card list"
+          role="region"
+          tabindex="0"
+          aria-label={m.imp_list_label()}
+          bind:this={listEl}
+          onkeydown={onlistkeydown}
+        >
+          <div class="fp-table" role="table" aria-rowcount={visible.length + 1}>
+            <div class="fp-tr fp-tr--head head" role="row">
+              <span role="columnheader"><span class="fp-sr">{m.imp_col_include()}</span></span>
+              <span role="columnheader">{m.imp_col_date()}</span>
+              <span role="columnheader">{m.imp_col_description()}</span>
+              <span role="columnheader" class="fp-num">{m.imp_col_amount()}</span>
+              <span role="columnheader">{m.imp_col_status()}</span>
+            </div>
+            {#each visible as lineIndex, position (lineIndex)}
+              {@const line = byIndex.get(lineIndex)!}
+              {@const action = actions[line.index]}
+              {@const selected = selection.ids.has(line.index)}
+              {@const other = shownSide(line, action, counterparts, linkChoices, editingCounterpart === line.index)}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <div
+                class={["fp-tr fp-tr--body row", selected && "fp-tr--selected"]}
+                role="row"
+                tabindex="0"
+                data-position={position}
+                data-status={line.status}
+                aria-rowindex={position + 2}
+                aria-selected={selected}
+                onclick={(event) => onrowclick(event, position)}
+              >
+                <span role="cell" class="check">
+                  <input
+                    type="checkbox"
+                    aria-label={m.imp_include_aria({ description: line.description })}
+                    checked={isIncluded(action)}
+                    disabled={!canInclude(line)}
+                    title={line.status === "duplicate" ? m.imp_locked() : undefined}
+                    onchange={() => toggleInclude(line)}
                   />
-                {:else if action === "create"}
-                  {#if line.forecast}
-                    {@const f = line.forecast}
-                    <span
-                      class="forecast"
-                      role="group"
-                      aria-label={m.imp_forecast_group()}
-                      data-testid="forecast-offer"
-                    >
-                      <span class="fp-muted">{m.imp_forecast_looks_like()}</span>
-                      {#each [f.best, ...(f.alternatives ?? [])] as c (c.transactionId)}
+                </span>
+                <span role="cell" class="fp-tnum">{formatDate(line.date)}</span>
+                <span role="cell" class="desc">
+                  <span class={["dtext", !isIncluded(action) && "fp-muted"]} title={line.description}
+                    >{line.description}</span
+                  >
+                  {#if action === "create" && (isTransfer(counterparts, line.index) || editingCounterpart === line.index)}
+                    <ImportLineTransfer
+                      {line}
+                      accountId={counterparts[line.index] ?? 0}
+                      editing={editingCounterpart === line.index}
+                      options={transferOptions}
+                      currency={accountCurrency}
+                      amount={counterpartAmounts[line.index] ?? null}
+                      ruleName={filledByRule(line, counterparts)}
+                      offering={offer?.index === line.index && offer.counterpartId > 0}
+                      hint={!other}
+                      onchoose={(id) => chooseCounterpart(line, id)}
+                      onedit={() => (editingCounterpart = line.index)}
+                      oncancel={() => (editingCounterpart = null)}
+                      onremove={() => removeCounterpart(line)}
+                      onamount={(v) => setCounterpartAmount(line.index, v)}
+                      oncreaterule={() => createRule(line)}
+                      ondismissrule={() => dismissOffer(line)}
+                    />
+                  {:else if action === "create"}
+                    {#if line.forecast}
+                      {@const f = line.forecast}
+                      <span
+                        class="forecast"
+                        role="group"
+                        aria-label={m.imp_forecast_group()}
+                        data-testid="forecast-offer"
+                      >
+                        <span class="fp-muted">{m.imp_forecast_looks_like()}</span>
+                        {#each [f.best, ...(f.alternatives ?? [])] as c (c.transactionId)}
+                          <label class="fp-check">
+                            <input
+                              type="radio"
+                              name="forecast-{line.index}"
+                              checked={forecastChoices[line.index] === c.transactionId}
+                              onchange={() => chooseForecast(line.index, c.transactionId)}
+                            />
+                            {m.imp_forecast_use()}: {forecastLabel(c, accountCurrency)}
+                          </label>
+                        {/each}
                         <label class="fp-check">
                           <input
                             type="radio"
                             name="forecast-{line.index}"
-                            checked={forecastChoices[line.index] === c.transactionId}
-                            onchange={() => chooseForecast(line.index, c.transactionId)}
+                            checked={!forecastChoices[line.index]}
+                            onchange={() => chooseForecast(line.index, 0)}
                           />
-                          {m.imp_forecast_use()}: {forecastLabel(c, accountCurrency)}
+                          {m.imp_forecast_create_new()}
                         </label>
-                      {/each}
-                      <label class="fp-check">
+                        {#if f.anticipated}<Badge tone="info">{m.imp_forecast_anticipated()}</Badge>{/if}
+                        {#if f.confidence !== "high"}<span class="fp-muted">{m.imp_forecast_low()}</span>{/if}
+                      </span>
+                    {/if}
+                    {#if line.installmentOffer && !forecastChoices[line.index]}
+                      {@const o = line.installmentOffer}
+                      <label class="fp-check forecast" data-testid="plan-offer">
                         <input
-                          type="radio"
-                          name="forecast-{line.index}"
-                          checked={!forecastChoices[line.index]}
-                          onchange={() => chooseForecast(line.index, 0)}
+                          type="checkbox"
+                          checked={!!planChoices[line.index]}
+                          onchange={(e) => choosePlan(line.index, e.currentTarget.checked)}
                         />
-                        {m.imp_forecast_create_new()}
+                        {m.imp_plan_create({ no: String(o.no), count: String(o.count) })}
                       </label>
-                      {#if f.anticipated}<Badge tone="info">{m.imp_forecast_anticipated()}</Badge>{/if}
-                      {#if f.confidence !== "high"}<span class="fp-muted">{m.imp_forecast_low()}</span>{/if}
-                    </span>
-                  {/if}
-                  {#if line.installmentOffer && !forecastChoices[line.index]}
-                    {@const o = line.installmentOffer}
-                    <label class="fp-check forecast" data-testid="plan-offer">
-                      <input
-                        type="checkbox"
-                        checked={!!planChoices[line.index]}
-                        onchange={(e) => choosePlan(line.index, e.currentTarget.checked)}
-                      />
-                      {m.imp_plan_create({ no: String(o.no), count: String(o.count) })}
-                    </label>
-                  {/if}
-                  {#if line.discount}
-                    <span
-                      class="forecast"
-                      role="group"
-                      aria-label={m.imp_discount_group()}
-                      data-testid="discount-offer"
-                    >
-                      <span class="fp-muted">{m.imp_discount_looks_like()}</span>
-                      {#each line.discount.plans ?? [] as p (p.planId)}
+                    {/if}
+                    {#if line.discount}
+                      <span
+                        class="forecast"
+                        role="group"
+                        aria-label={m.imp_discount_group()}
+                        data-testid="discount-offer"
+                      >
+                        <span class="fp-muted">{m.imp_discount_looks_like()}</span>
+                        {#each line.discount.plans ?? [] as p (p.planId)}
+                          <label class="fp-check">
+                            <input
+                              type="radio"
+                              name="discount-{line.index}"
+                              checked={discountChoices[line.index] === p.planId}
+                              onchange={() => chooseDiscount(line.index, p.planId)}
+                            />
+                            {m.imp_discount_use({ name: p.description, count: String(p.count) })}
+                          </label>
+                        {/each}
                         <label class="fp-check">
                           <input
                             type="radio"
                             name="discount-{line.index}"
-                            checked={discountChoices[line.index] === p.planId}
-                            onchange={() => chooseDiscount(line.index, p.planId)}
+                            checked={!discountChoices[line.index]}
+                            onchange={() => chooseDiscount(line.index, 0)}
                           />
-                          {m.imp_discount_use({ name: p.description, count: String(p.count) })}
+                          {m.imp_discount_ordinary()}
                         </label>
-                      {/each}
-                      <label class="fp-check">
-                        <input
-                          type="radio"
-                          name="discount-{line.index}"
-                          checked={!discountChoices[line.index]}
-                          onchange={() => chooseDiscount(line.index, 0)}
-                        />
-                        {m.imp_discount_ordinary()}
-                      </label>
-                    </span>
-                  {/if}
-                  {@const choice = payeeChoices[line.index]}
-                  {@const kind = payeeKind(line.payee, choice)}
-                  {@const chosenTags = tagChoices[line.index] ?? []}
-                  {@const badge = tagsBadge(line)}
-                  {@const offered = offeredSuggestion(catOf(line), chosenTags, tagState.tree)}
-                  {@const offeredTag = offered ? tagOf(offered) : undefined}
-                  <span class="payee" data-testid="payee">
-                    {#if editingPayee === line.index}
-                      <span class="payeefield">
-                        <PayeeField
-                          label={m.imp_payee_label()}
-                          value={choice?.selection ?? null}
-                          allowCreate
-                          placeholder={m.imp_payee_placeholder()}
-                          onchange={(value) => setPayee(line, value)}
-                        />
                       </span>
-                      <Button variant="quiet" size="sm" onclick={() => (editingPayee = null)}
-                        >{m.imp_payee_done()}</Button
-                      >
-                    {:else}
-                      <span class="fp-muted">{m.imp_payee_label()}:</span>
-                      <strong class="pname" data-testid="payee-name"
-                        >{choice?.selection ? choice.selection.name : m.imp_payee_none()}</strong
-                      >
-                      {#if kind}<Badge data-kind={kind}>{payeeKindLabel(kind)}</Badge>{/if}
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        aria-label={m.imp_payee_change_aria({ description: line.description })}
-                        onclick={() => (editingPayee = line.index)}
-                      >
-                        {m.imp_payee_change()}
-                      </Button>
                     {/if}
-                  </span>
-                  {#if payeeDetail(line)}<span class="fp-muted hint">{payeeDetail(line)}</span>{/if}
-                  {#if offersRemember(line.payee, choice)}
-                    <label class="fp-check remember">
-                      <input
-                        type="checkbox"
-                        aria-label={m.imp_payee_remember_aria({ description: line.description })}
-                        checked={choice?.remember ?? false}
-                        onchange={(event) =>
-                          (payeeChoices = withRemember(payeeChoices, line.index, event.currentTarget.checked))}
-                      />{m.imp_payee_remember()}
-                    </label>
-                  {/if}
-                  <span class="tags" data-testid="tags">
-                    {#if editingTags === line.index}
-                      <span class="tagfield">
-                        <TagPicker
-                          label={m.imp_tags_label()}
-                          selected={chosenTags}
-                          onchange={(ids) => setTags(line, ids)}
-                          multiple
-                          placeholder={m.imp_tags_placeholder()}
-                          emptyText={m.imp_tags_empty()}
-                          allowCreate
-                        />
-                      </span>
-                      <Button variant="quiet" size="sm" onclick={() => (editingTags = null)}>{m.imp_tags_done()}</Button
-                      >
-                    {:else}
-                      <span class="fp-muted">{m.imp_tags_label()}:</span>
-                      {#if chosenTags.length === 0}
-                        <strong class="pname" data-testid="tags-none">{m.imp_tags_none()}</strong>
+                    {@const choice = payeeChoices[line.index]}
+                    {@const kind = payeeKind(line.payee, choice)}
+                    {@const chosenTags = tagChoices[line.index] ?? []}
+                    {@const badge = tagsBadge(line)}
+                    {@const offered = offeredSuggestion(catOf(line), chosenTags, tagState.tree)}
+                    {@const offeredTag = offered ? tagOf(offered) : undefined}
+                    <span class="payee" data-testid="payee">
+                      {#if editingPayee === line.index}
+                        <span class="payeefield">
+                          <PayeeField
+                            label={m.imp_payee_label()}
+                            value={choice?.selection ?? null}
+                            allowCreate
+                            placeholder={m.imp_payee_placeholder()}
+                            onchange={(value) => setPayee(line, value)}
+                          />
+                        </span>
+                        <Button variant="quiet" size="sm" onclick={() => (editingPayee = null)}
+                          >{m.imp_payee_done()}</Button
+                        >
                       {:else}
-                        {#each chosenTags as id (id)}
-                          {@const tag = tagOf(id)}
-                          {#if tag}<TagChip {tag} />{/if}
-                        {/each}
+                        <span class="fp-muted">{m.imp_payee_label()}:</span>
+                        <strong class="pname" data-testid="payee-name"
+                          >{choice?.selection ? choice.selection.name : m.imp_payee_none()}</strong
+                        >
+                        {#if kind}<Badge data-kind={kind}>{payeeKindLabel(kind)}</Badge>{/if}
+                        <Button
+                          variant="quiet"
+                          size="sm"
+                          aria-label={m.imp_payee_change_aria({ description: line.description })}
+                          onclick={() => (editingPayee = line.index)}
+                        >
+                          {m.imp_payee_change()}
+                        </Button>
                       {/if}
-                      {#if badge}<Badge data-testid="tags-origin">{badge}</Badge>{/if}
-                      {#if suggestedBadge(line)}<Badge data-testid="tags-suggested" title={suggestionWhy(line)}
-                          >{m.imp_tags_suggested()}</Badge
-                        >{/if}
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        aria-label={m.imp_tags_change_aria({ description: line.description })}
-                        onclick={() => (editingTags = line.index)}
-                      >
-                        {m.imp_tags_change()}
-                      </Button>
+                    </span>
+                    {#if payeeDetail(line)}<span class="fp-muted hint">{payeeDetail(line)}</span>{/if}
+                    {#if offersRemember(line.payee, choice)}
+                      <label class="fp-check remember">
+                        <input
+                          type="checkbox"
+                          aria-label={m.imp_payee_remember_aria({ description: line.description })}
+                          checked={choice?.remember ?? false}
+                          onchange={(event) =>
+                            (payeeChoices = withRemember(payeeChoices, line.index, event.currentTarget.checked))}
+                        />{m.imp_payee_remember()}
+                      </label>
                     {/if}
-                  </span>
-                  {#if offeredTag}
-                    <span class="suggest" data-testid="suggestion">
-                      <Badge tone="dashed">{m.imp_suggestion_label()}</Badge>
-                      <TagChip tag={offeredTag} />
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-label={m.imp_suggestion_accept_aria({
-                          tag: offeredTag.name,
-                          description: line.description,
-                        })}
-                        onclick={() => acceptSuggestion(line, offered)}
-                      >
-                        {m.imp_suggestion_accept()}
-                      </Button>
-                      <span class="fp-muted hint">{suggestionWhy(line)}</span>
+                    <span class="tags" data-testid="tags">
+                      {#if editingTags === line.index}
+                        <span class="tagfield">
+                          <TagPicker
+                            label={m.imp_tags_label()}
+                            selected={chosenTags}
+                            onchange={(ids) => setTags(line, ids)}
+                            multiple
+                            placeholder={m.imp_tags_placeholder()}
+                            emptyText={m.imp_tags_empty()}
+                            allowCreate
+                          />
+                        </span>
+                        <Button variant="quiet" size="sm" onclick={() => (editingTags = null)}
+                          >{m.imp_tags_done()}</Button
+                        >
+                      {:else}
+                        <span class="fp-muted">{m.imp_tags_label()}:</span>
+                        {#if chosenTags.length === 0}
+                          <strong class="pname" data-testid="tags-none">{m.imp_tags_none()}</strong>
+                        {:else}
+                          {#each chosenTags as id (id)}
+                            {@const tag = tagOf(id)}
+                            {#if tag}<TagChip {tag} />{/if}
+                          {/each}
+                        {/if}
+                        {#if badge}<Badge data-testid="tags-origin">{badge}</Badge>{/if}
+                        {#if suggestedBadge(line)}<Badge data-testid="tags-suggested" title={suggestionWhy(line)}
+                            >{m.imp_tags_suggested()}</Badge
+                          >{/if}
+                        <Button
+                          variant="quiet"
+                          size="sm"
+                          aria-label={m.imp_tags_change_aria({ description: line.description })}
+                          onclick={() => (editingTags = line.index)}
+                        >
+                          {m.imp_tags_change()}
+                        </Button>
+                      {/if}
+                    </span>
+                    {#if offeredTag}
+                      <span class="suggest" data-testid="suggestion">
+                        <Badge tone="dashed">{m.imp_suggestion_label()}</Badge>
+                        <TagChip tag={offeredTag} />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          aria-label={m.imp_suggestion_accept_aria({
+                            tag: offeredTag.name,
+                            description: line.description,
+                          })}
+                          onclick={() => acceptSuggestion(line, offered)}
+                        >
+                          {m.imp_suggestion_accept()}
+                        </Button>
+                        <span class="fp-muted hint">{suggestionWhy(line)}</span>
+                      </span>
+                    {/if}
+                    {#if offer && offer.index === line.index && !offer.counterpartId}
+                      {@const names = offer.tagIds.map((id) => tagOf(id)?.name ?? "").filter(Boolean)}
+                      <RuleOffer
+                        question={m.imp_rule_offer({ tag: names.join(", "), text: ruleText(line) })}
+                        oncreate={() => createRule(line)}
+                        ondismiss={() => dismissOffer(line)}
+                      />
+                    {/if}
+                    {#if transferOptions.length > 1}
+                      <ImportTransferOffer
+                        {line}
+                        offeredId={offeredAccount(line, counterparts)}
+                        onaccept={(id) => chooseCounterpart(line, id)}
+                        onopen={() => (editingCounterpart = line.index)}
+                      />
+                    {/if}
+                  {/if}
+                  {#if action === "create" && isForeign && line.amount !== 0 && !(isTransfer(counterparts, line.index) && accountCurrencyOf(counterparts[line.index]) === mainCurrency)}
+                    <ImportLineAmounts
+                      kind="main"
+                      currency={mainCurrency}
+                      value={mainAmounts[line.index] ?? null}
+                      onchange={(v) => setMainAmount(line.index, v)}
+                      rateDate={line.rateDate}
+                      defaultMainAmount={line.mainAmount}
+                    />
+                  {/if}
+                  {#if line.status === "possible_duplicate"}
+                    <ImportMatchEntry
+                      date={line.matchDate}
+                      description={line.matchDescription}
+                      matched={action === "match"}
+                      ontoggle={() => (actions = toggleMatch(actions, line.index))}
+                    />
+                  {:else if line.status === "duplicate"}
+                    <span class="fp-muted hint">{m.imp_locked()}</span>
+                  {/if}
+                  {#if other}
+                    <span class="counterpart">
+                      <ImportTransferSide
+                        state={other.state}
+                        account={accountName(other.side.accountId)}
+                        date={other.side.date}
+                        description={other.side.description}
+                        ontoggle={isIncluded(action) ? () => toggleLink(line, other.side.transactionId) : undefined}
+                      />
                     </span>
                   {/if}
-                  {#if offer && offer.index === line.index && !offer.counterpartId}
-                    {@const names = offer.tagIds.map((id) => tagOf(id)?.name ?? "").filter(Boolean)}
-                    <RuleOffer
-                      question={m.imp_rule_offer({ tag: names.join(", "), text: ruleText(line) })}
-                      oncreate={() => createRule(line)}
-                      ondismiss={() => dismissOffer(line)}
-                    />
+                </span>
+                <span role="cell" class={["fp-num fp-amount", amountClass(line)]}
+                  >{formatMoney(line.amount, accountCurrency, { symbol: false, sign: true })}</span
+                >
+                <span role="cell" class="status">
+                  {#if action === "link" || action === "match"}
+                    <Badge tone="info">{action === "link" ? m.imp_status_linked() : m.imp_status_matched()}</Badge>
+                  {:else}
+                    <Badge tone={badgeTone(line)}>{statusLabel(line)}</Badge>
                   {/if}
-                  {#if transferOptions.length > 1}
-                    <ImportTransferOffer
-                      {line}
-                      offeredId={offeredAccount(line, counterparts)}
-                      onaccept={(id) => chooseCounterpart(line, id)}
-                      onopen={() => (editingCounterpart = line.index)}
-                    />
-                  {/if}
-                {/if}
-                {#if action === "create" && isForeign && line.amount !== 0 && !(isTransfer(counterparts, line.index) && accountCurrencyOf(counterparts[line.index]) === mainCurrency)}
-                  <ImportLineAmounts
-                    kind="main"
-                    currency={mainCurrency}
-                    value={mainAmounts[line.index] ?? null}
-                    onchange={(v) => setMainAmount(line.index, v)}
-                    rateDate={line.rateDate}
-                    defaultMainAmount={line.mainAmount}
-                  />
-                {/if}
-                {#if line.status === "possible_duplicate"}
-                  <ImportMatchEntry
-                    date={line.matchDate}
-                    description={line.matchDescription}
-                    matched={action === "match"}
-                    ontoggle={() => (actions = toggleMatch(actions, line.index))}
-                  />
-                {:else if line.status === "duplicate"}
-                  <span class="fp-muted hint">{m.imp_locked()}</span>
-                {/if}
-                {#if other}
-                  <span class="counterpart">
-                    <ImportTransferSide
-                      state={other.state}
-                      account={accountName(other.side.accountId)}
-                      date={other.side.date}
-                      description={other.side.description}
-                      ontoggle={isIncluded(action) ? () => toggleLink(line, other.side.transactionId) : undefined}
-                    />
-                  </span>
-                {/if}
-              </span>
-              <span role="cell" class={["fp-num fp-amount", amountClass(line)]}
-                >{formatMoney(line.amount, accountCurrency, { symbol: false, sign: true })}</span
-              >
-              <span role="cell" class="status">
-                {#if action === "link" || action === "match"}
-                  <Badge tone="info">{action === "link" ? m.imp_status_linked() : m.imp_status_matched()}</Badge>
-                {:else}
-                  <Badge tone={badgeTone(line)}>{statusLabel(line)}</Badge>
-                {/if}
-              </span>
-            </div>
-          {/each}
+                </span>
+              </div>
+            {/each}
+          </div>
         </div>
-      </div>
+      {/if}
     {/if}
   {/if}
 </div>
@@ -1394,9 +1359,6 @@
   }
   .flow :global(.invoice-charges) {
     font-weight: 700;
-  }
-  .summary .line {
-    margin: var(--space-2) 0 0;
   }
   .toolbar {
     display: flex;

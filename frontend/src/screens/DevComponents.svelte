@@ -25,6 +25,7 @@
   import Metric from "$lib/components/Metric.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
+  import ReviewGroups from "$lib/components/ReviewGroups.svelte";
   import BackLink from "$lib/components/BackLink.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import TitleBar from "$lib/components/TitleBar.svelte";
@@ -151,6 +152,30 @@
     <div data-testid="dev-card-grid">
       <CardGrid>
         {#each [m.nav_home(), m.nav_accounts(), m.nav_plan()] as title (title)}
+          <section class="fp-card">
+            <ReviewGroups
+              onaccept={() => {}}
+              groups={[
+                {
+                  key: "a",
+                  title: m.nav_import(),
+                  rows: [
+                    { id: 1, date: "02/12/2026", description: m.nav_home(), tags: [], amount: "−21,20", done: false },
+                    {
+                      id: 2,
+                      date: "03/12/2026",
+                      description: m.nav_reports(),
+                      tags: [],
+                      flag: m.imp_groups_different(),
+                      amount: "−15,00",
+                      done: false,
+                    },
+                  ],
+                },
+              ]}
+            />
+          </section>
+
           <section class="fp-card">
             <CardHeader {title} />
             <div class="fp-card-body"><p class="fp-muted">{m.placeholder_text()}</p></div>

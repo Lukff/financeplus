@@ -29,10 +29,10 @@
     "Brand"
   ],
   "lastChange": {
-    "at": "2026-12-08T03:30:00Z",
+    "at": "2026-12-08T19:00:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "SpendRow: where a list can count the same spending twice, the chosen row highlights in the others the part they share."
+    "note": "ReviewGroups: the import review can be done a group of lines at a time, accepting what each line proposes."
   },
   "layout": "files",
   "libraries": [],

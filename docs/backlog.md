@@ -175,14 +175,14 @@ tree).
 **Goal:** a long statement is reviewed with fewer decisions, taking the lines of one payee together.
 
 **Status:** detailed 08/12/2026 from the next wave of *Ideas*, after a throwaway prototype (not in
-the repository); not started.
+the repository); S1 built on 08/12/2026.
 
 **Decisions (08/12/2026, by the user):**
 - Groups, chosen over one card per line and over a queue driven by a command field.
 - The groups are a second view of the **import review**, beside the table, which stays. *A revisar*
   does not change.
 - A line goes to the first that fits: already imported; possible duplicate; card payment already
-  recorded; transfer (one group per other account); its payee, or its bank description without one.
+  recorded; transfer (one group per other account); its payee, or its cleaned bank description without one.
 - Payees with a single line share a last group, "Avulsos", decided one card at a time.
 - Already imported lines ask nothing: a closed notice that can be opened.
 - Tags are searched and created in the group, with the app's tag picker.
@@ -195,19 +195,25 @@ the repository); not started.
 that** I do not confirm the same suggestion line by line.
 
 **Acceptance criteria**
-- [ ] The review step switches between "Tabela" and "Grupos" without losing any decision; both views
+- [x] The review step switches between "Tabela" and "Grupos" without losing any decision; both views
       import the same result.
-- [ ] The groups follow the order above; a group that mixes payees shows each line's own.
-- [ ] Each line shows what it will become; Enter accepts every checked line as proposed and moves to
+- [x] The groups follow the order above; a group that mixes payees shows each line's own.
+- [x] Each line shows what it will become; Enter accepts every checked line as proposed and moves to
       the next group with lines to decide.
-- [ ] Lines that differ from the group's majority, or have no suggestion, are highlighted.
-- [ ] A line can be left out of the group and stays to decide.
-- [ ] Undo brings back the last group decision at once; progress shows lines decided and left.
-- [ ] Everything works by mouse and by keyboard; at 960 x 600 the actions and the tags are visible
+- [x] Lines that differ from the group's majority, or have no suggestion, are highlighted.
+- [x] A line can be left out of the group and stays to decide.
+- [x] Undo brings back the last group decision at once; progress shows lines decided and left.
+- [x] Everything works by mouse and by keyboard; at 960 x 600 the actions and the tags are visible
       without scrolling the page.
-- [ ] The view is its own components (in the catalog and the Pomar); `ImportFlow.svelte` does not
+- [x] The view is its own components (in the catalog and the Pomar); `ImportFlow.svelte` does not
       grow.
-- [ ] Tests for the grouping rules and E2E for accepting a group, leaving a line out and undo.
+- [x] Tests for the grouping rules and E2E for accepting a group, leaving a line out and undo.
+
+**As built (08/12/2026):** `ImportGroups.svelte` over `lib/importGroups.ts`, shown by
+`ReviewGroups`. Accepting marks the lines reviewed and adds the offered (low) tag suggestion; it
+does not change what the final button imports otherwise. A line changed afterwards asks to be reviewed again. What was reviewed is forgotten with the
+plan. In the groups the summary card is hidden, except the missing amounts warning. Transfer,
+forecast and installment offers are still decided in the table.
 
 #### M15-S2: Choose for the whole group
 
@@ -239,6 +245,9 @@ that** I do not confirm the same suggestion line by line.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M15-S1:** the groups view with a screen reader, and with a real statement (whether the groups
+  it forms are useful). Seen in the real window with a synthetic file on 08/12/2026, down to the
+  minimum size.
 - [ ] **M14-S1:** the highlight heard with a screen reader (seen in the real window, dark theme and rows with a limit, on 08/12/2026).
 - [ ] **M13-S5:** color and icon in the real window, and carried to a second computer through a sync folder.
 - [ ] **M12-S2:** a missing WebView2 runtime handled by the installer (left untested by the user's
