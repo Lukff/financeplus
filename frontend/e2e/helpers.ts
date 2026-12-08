@@ -15,7 +15,7 @@ export type { MockSeed };
 export async function openLedger(page: Page, seed?: MockSeed) {
   if (seed) await page.addInitScript((s) => ((globalThis as { __mockSeed?: unknown }).__mockSeed = s), seed);
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
 }
 
@@ -189,13 +189,13 @@ export async function openQuickEntry(page: Page, kind: "Gastei" | "Recebi" | "Tr
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 
-/** Opens the ledger menu of the sidebar and picks "Trocar de livro" (back to the picker). */
+/** Opens the ledger menu of the sidebar and picks "Trocar de perfil" (back to the picker). */
 export async function switchLedger(page: Page) {
   await page
     .getByRole("navigation", { name: "Navegação principal" })
-    .getByRole("button", { name: /^Livro / })
+    .getByRole("button", { name: /^Perfil / })
     .click();
-  await page.getByRole("menuitem", { name: "Trocar de livro" }).click();
+  await page.getByRole("menuitem", { name: "Trocar de perfil" }).click();
 }
 
 /** Opens the "⋯" of the register's page head and picks one of its items. */

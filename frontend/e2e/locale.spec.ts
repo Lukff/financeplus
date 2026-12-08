@@ -33,8 +33,8 @@ test("switches the UI language to English and persists across reload", async ({ 
   // Reloading keeps English on the ledger picker and inside the ledger.
   await page.reload();
   await expect(lang(page)).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("heading", { level: 1, name: "Which ledger would you like to open?" })).toBeVisible();
-  await page.getByRole("button", { name: "Open ledger Pessoal" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Which profile would you like to open?" })).toBeVisible();
+  await page.getByRole("button", { name: "Open profile Pessoal" }).click();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
   await expect(lang(page)).toHaveAttribute("lang", "en");
 
@@ -56,6 +56,6 @@ test("a profile can use another language, never on the start screen", async ({ p
 
   await page.reload();
   await expect(lang(page)).toHaveAttribute("lang", "pt-BR");
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await expect(lang(page)).toHaveAttribute("lang", "en");
 });

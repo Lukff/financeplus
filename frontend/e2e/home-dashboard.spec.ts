@@ -197,7 +197,7 @@ test("Personalizar hides a tree without a budget from the spending card and keep
   await expect(spending.getByTestId("home-spend-row").filter({ hasText: "Mercado" })).toBeVisible();
 
   await page.reload();
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await goTo(page, "Início");
   await expect(card(page, "spending").getByTestId("home-spend-row").filter({ hasText: "Mercado" })).toBeVisible();
   await expect(card(page, "spending").getByTestId("home-spend-row").filter({ hasText: "Quem" })).toHaveCount(0);
@@ -233,7 +233,7 @@ test("Personalizar toggles and reorders the cards, with the keyboard, and keeps 
 
   // The mock keeps the layout per ledger across a reload, the way the ledger file does.
   await page.reload();
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await goTo(page, "Início");
   await expect.poll(() => cardOrder(page)).toEqual(["upcoming", "spending"]);
 

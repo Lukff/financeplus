@@ -24,7 +24,7 @@ const switchLedger = (page: Page) => openPicker(page);
 const quit = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("mock:app-closing")));
 const quits = (page: Page) => page.evaluate(() => (globalThis as { __mockQuits?: number }).__mockQuits ?? 0);
 const dialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Enviar as alterações deste livro para a pasta antes de fechar?" });
+  page.getByRole("dialog", { name: "Enviar as alterações deste perfil para a pasta antes de fechar?" });
 
 test("nothing is asked (and quitting is immediate) when there is nothing to send, sync is off, or the setting is off", async ({
   page,
@@ -34,9 +34,9 @@ test("nothing is asked (and quitting is immediate) when there is nothing to send
   await expect.poll(() => quits(page)).toBe(1);
   await expect(dialog(page)).toHaveCount(0);
   await switchLedger(page);
-  await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir o perfil Pessoal" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await page.evaluate(() => ((globalThis as { __mockPickedFolder?: string }).__mockPickedFolder = "/sync/pessoal"));
   await page.getByRole("button", { name: "Escolher a pasta…" }).click();
@@ -44,7 +44,7 @@ test("nothing is asked (and quitting is immediate) when there is nothing to send
   await switchLedger(page);
   await expect(dialog(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await page.evaluate(() => (window.location.hash = "/sincronizacao"));
   await setMock(page, { localChanges: 3 });
   await page.getByRole("switch", { name: /Perguntar ao fechar/ }).uncheck();
@@ -61,20 +61,20 @@ test("Fechar sem enviar closes without sending, Cancelar leaves everything open"
 
   await switchLedger(page);
   await dialog(page).getByRole("button", { name: "Fechar sem enviar" }).click();
-  await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir o perfil Pessoal" })).toBeVisible();
 });
 
 test("Enviar asks the senha, sends and then closes", async ({ page }) => {
   await synced(page);
   await switchLedger(page);
-  await dialog(page).getByLabel("Senha do livro", { exact: true }).fill("frase errada 000");
+  await dialog(page).getByLabel("Senha do perfil", { exact: true }).fill("frase errada 000");
   await dialog(page).getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Essa não é a senha");
   await expect(dialog(page).getByRole("button", { name: "Fechar mesmo assim" })).toBeVisible();
 
-  await dialog(page).getByLabel("Senha do livro", { exact: true }).fill(PASS);
+  await dialog(page).getByLabel("Senha do perfil", { exact: true }).fill(PASS);
   await dialog(page).getByRole("button", { name: "Enviar", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir o perfil Pessoal" })).toBeVisible();
   await expect(dialog(page)).toHaveCount(0);
 });
 
@@ -103,9 +103,9 @@ test("a send error is shown and Fechar mesmo assim then closes", async ({ page }
   await synced(page);
   await setMock(page, { folderGone: true });
   await switchLedger(page);
-  await dialog(page).getByLabel("Senha do livro", { exact: true }).fill(PASS);
+  await dialog(page).getByLabel("Senha do perfil", { exact: true }).fill(PASS);
   await dialog(page).getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Não foi possível abrir essa pasta");
   await dialog(page).getByRole("button", { name: "Fechar mesmo assim" }).click();
-  await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir o perfil Pessoal" })).toBeVisible();
 });

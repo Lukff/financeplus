@@ -13,7 +13,7 @@ These documents are in English. Interface wording is quoted as the app shows it 
 
 ## Voice and text
 
-- Interface text is Brazilian Portuguese, implicit second person, short sentences. "Qual livro vamos abrir?", "Lembrar dessa escolha?".
+- Interface text is Brazilian Portuguese, implicit second person, short sentences. "Qual perfil vamos abrir?", "Lembrar dessa escolha?".
 - Action labels in the user's vocabulary: **Gastei, Recebi, Transferi, Comprei no cartão**. Accounts grouped as **O que eu tenho** and **O que eu devo**. "Saiu de" and "Foi para" instead of source and destination.
 - Never in the ordinary interface: "débito", "crédito", "conta de despesa", "lançamento contábil", "ativo", "passivo".
 - Buttons say what happens and to how many things ("Importar 13 lançamentos"). Error messages say what happened and what is still safe, without apologies.

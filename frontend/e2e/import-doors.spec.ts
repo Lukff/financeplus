@@ -80,7 +80,7 @@ test("door 2: the register's button opens the importer with that account chosen"
   await expect(page.getByRole("button", { name: "Revisar lançamentos" })).toBeEnabled();
 });
 
-test("door 3: Início invites an empty livro to import and shows the queue strip only with a queue", async ({
+test("door 3: Início invites an empty perfil to import and shows the queue strip only with a queue", async ({
   page,
 }) => {
   await createChecking(page, "Nubank");

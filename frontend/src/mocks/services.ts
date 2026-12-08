@@ -236,7 +236,7 @@ export const { SyncService } = createSyncBackend(
     if (current) current.name = name; // the received ledger carries the other computer's name
   },
   (name) => {
-    // A livro added from a folder: same name rule as the real registry (unique ignoring case).
+    // A perfil added from a folder: same name rule as the real registry (unique ignoring case).
     let final = name;
     for (let n = 2; taken(final); n++) final = `${name} (${n})`;
     const added = { id: `mock-${nextId++}`, name: final, currency: "BRL", lastOpened: "", ...unlocked };

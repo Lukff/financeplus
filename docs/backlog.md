@@ -117,9 +117,9 @@ dialog were looked at in the largest size.
 #### M13-S4: "Livro" becomes "perfil"
 
 **Acceptance criteria**
-- [ ] No message in either language calls it a livro or a ledger (the English word is "profile");
+- [x] No message in either language calls it a livro or a ledger (the English word is "profile");
       the installer and uninstaller texts and the README included.
-- [ ] The vocabulary of the Pomar and of `AGENTS.md` says "perfil".
+- [x] The vocabulary of the Pomar and of `AGENTS.md` says "perfil".
 
 **Dependencies:** none.
 

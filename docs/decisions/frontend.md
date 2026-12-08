@@ -37,7 +37,7 @@
   - 8 categorical **tag color slots** (`tag-1` to `tag-8`, order validated for color blindness,
     never reordered) + `tag-none`; sequential (violet) and diverging (blue/orange) scales for
     charts, consumed by LayerChart.
-  - UI vocabulary: "livro" / "book" (ledger), "O que eu tenho / O que eu devo" / "What I have / What I owe"
+  - UI vocabulary: "perfil" / "profile" (what code, schema and docs call a ledger), "O que eu tenho / O que eu devo" / "What I have / What I owe"
     (assets/liabilities), "Gastei / Recebi / Transferi / Comprei no cartão" / "Expense / Income / Transfer /
     Card purchase", "Saiu de / Foi para" / "From / To", "Favorecido" / "Payee". No accounting terms outside
     the advanced splits section.

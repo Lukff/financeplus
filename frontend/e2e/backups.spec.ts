@@ -4,7 +4,7 @@ import { goTo, openLedger } from "./helpers";
 async function openBackups(page: import("@playwright/test").Page) {
   await openLedger(page);
   await goTo(page, "Configurações");
-  await expect(page.getByRole("heading", { name: "Cópias de segurança deste livro" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cópias de segurança deste perfil" })).toBeVisible();
 }
 
 // The card shows the newest copy; "Ver todas" opens every copy in a dialog.
@@ -31,7 +31,7 @@ test("the backups are listed newest first with their labels, size and details", 
     "Versão deste computador deixada de lado",
     "Versão da pasta deixada de lado",
     "Antes de restaurar",
-    "Antes de atualizar o livro",
+    "Antes de atualizar o perfil",
   ]) {
     await expect(item(page, label).first()).toBeVisible();
   }
@@ -51,14 +51,14 @@ test("restoring asks for confirmation naming the date, keeps the current state a
   await openAll(page);
   await item(page, "Antes de desfazer uma importação").getByRole("button", { name: "Restaurar" }).click();
   const dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
-  await expect(dialog).toContainText("O livro voltará a ser como estava em");
-  await expect(dialog).toContainText("o estado atual deste livro é guardado como cópia de segurança");
+  await expect(dialog).toContainText("O perfil voltará a ser como estava em");
+  await expect(dialog).toContainText("o estado atual deste perfil é guardado como cópia de segurança");
   await dialog.getByRole("button", { name: "Restaurar" }).click();
 
   await expect(
     page
       .getByRole("status")
-      .filter({ hasText: "Livro restaurado. O estado anterior ficou guardado como cópia de segurança." }),
+      .filter({ hasText: "Perfil restaurado. O estado anterior ficou guardado como cópia de segurança." }),
   ).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toContainText(
     "Pessoal (cópia de 2026-10-20)",
@@ -76,15 +76,15 @@ test("cancelling the confirmation restores nothing", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).not.toContainText("cópia de");
 });
 
-test("another livro's backup and a newer one are refused with the reason", async ({ page }) => {
+test("another perfil's backup and a newer one are refused with the reason", async ({ page }) => {
   await openBackups(page);
   await openAll(page);
   const others = item(page, "Antes de receber da pasta");
-  // The sample list has two more before-pull backups: one of another livro, one from a newer app.
+  // The sample list has two more before-pull backups: one of another perfil, one from a newer app.
   await others.nth(1).getByRole("button", { name: "Restaurar" }).click();
   let dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
   await dialog.getByRole("button", { name: "Restaurar" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Esta cópia é de outro livro e não pode ser restaurada aqui.");
+  await expect(dialog.getByRole("alert")).toContainText("Esta cópia é de outro perfil e não pode ser restaurada aqui.");
   await dialog.getByRole("button", { name: "Cancelar" }).click();
 
   await openAll(page);
@@ -100,11 +100,11 @@ test("a backup of the folder's version needs its senha", async ({ page }) => {
   await item(page, "Versão da pasta deixada de lado").getByRole("button", { name: "Restaurar" }).click();
   const dialog = page.getByRole("dialog", { name: "Restaurar esta cópia?" });
   await expect(dialog.getByRole("button", { name: "Restaurar" })).toBeDisabled();
-  await dialog.getByLabel("Senha do livro", { exact: true }).fill("frase errada 000");
+  await dialog.getByLabel("Senha do perfil", { exact: true }).fill("frase errada 000");
   await dialog.getByRole("button", { name: "Restaurar" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Essa não é a senha");
-  await dialog.getByLabel("Senha do livro", { exact: true }).fill("frase de teste 123");
+  await dialog.getByLabel("Senha do perfil", { exact: true }).fill("frase de teste 123");
   await dialog.getByRole("button", { name: "Restaurar" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Livro restaurado" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Perfil restaurado" })).toBeVisible();
 });

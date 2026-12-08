@@ -68,6 +68,6 @@ test("the check on opening is on by default and stays off once turned off", asyn
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Abrir o livro Pessoal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir o perfil Pessoal" })).toBeVisible();
   await expect(page.getByText(NOTICE)).toHaveCount(0);
 });

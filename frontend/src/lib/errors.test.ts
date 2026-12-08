@@ -11,7 +11,7 @@ describe("errorMessage", () => {
   it("reads the payload from a Wails RuntimeError cause", () => {
     const error = Object.assign(new Error("call failed"), { cause: { code: "not_a_ledger" } });
     expect(payloadOf(error)).toEqual({ code: "not_a_ledger" });
-    expect(errorMessage(error)).toBe("Este arquivo não é um livro do FinancePlus.");
+    expect(errorMessage(error)).toBe("Este arquivo não é um perfil do FinancePlus.");
   });
 
   it("formats money parameters in BRL", () => {
