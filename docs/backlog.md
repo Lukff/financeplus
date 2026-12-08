@@ -170,6 +170,68 @@ tree).
 **Out of scope:** the Início card, the monthly columns and more than two tags at once (that stays in
 "Comparar").
 
+### M15: Review an import in groups
+
+**Goal:** a long statement is reviewed with fewer decisions, taking the lines of one payee together.
+
+**Status:** detailed 08/12/2026 from the next wave of *Ideas*, after a throwaway prototype (not in
+the repository); not started.
+
+**Decisions (08/12/2026, by the user):**
+- Groups, chosen over one card per line and over a queue driven by a command field.
+- The groups are a second view of the **import review**, beside the table, which stays. *A revisar*
+  does not change.
+- A line goes to the first that fits: already imported; possible duplicate; card payment already
+  recorded; transfer (one group per other account); its payee, or its bank description without one.
+- Payees with a single line share a last group, "Avulsos", decided one card at a time.
+- Already imported lines ask nothing: a closed notice that can be opened.
+- Tags are searched and created in the group, with the app's tag picker.
+
+**Suggested order:** S1 to S3.
+
+#### M15-S1: Accept a group of lines as proposed
+
+**As** a person importing a statement, **I want** to take the lines of one payee together, **so
+that** I do not confirm the same suggestion line by line.
+
+**Acceptance criteria**
+- [ ] The review step switches between "Tabela" and "Grupos" without losing any decision; both views
+      import the same result.
+- [ ] The groups follow the order above; a group that mixes payees shows each line's own.
+- [ ] Each line shows what it will become; Enter accepts every checked line as proposed and moves to
+      the next group with lines to decide.
+- [ ] Lines that differ from the group's majority, or have no suggestion, are highlighted.
+- [ ] A line can be left out of the group and stays to decide.
+- [ ] Undo brings back the last group decision at once; progress shows lines decided and left.
+- [ ] Everything works by mouse and by keyboard; at 960 x 600 the actions and the tags are visible
+      without scrolling the page.
+- [ ] The view is its own components (in the catalog and the Pomar); `ImportFlow.svelte` does not
+      grow.
+- [ ] Tests for the grouping rules and E2E for accepting a group, leaving a line out and undo.
+
+#### M15-S2: Choose for the whole group
+
+**Acceptance criteria**
+- [ ] A tag, payee, other account or "não importar" chosen in the group applies to the checked lines,
+      and the confirm button says it is the user's choice, not the proposals.
+- [ ] A chosen tag replaces only the line's tag of the same tree; tags of other trees stay.
+- [ ] A key opens the tag search, where an existing tag is chosen or a new one created; number keys
+      pick the group's most likely tags.
+- [ ] Dropping the choice returns to the proposals.
+- [ ] Tests for how a choice combines with each line, and E2E.
+
+**Dependencies:** S1.
+
+#### M15-S3: Lines on their own
+
+**Acceptance criteria**
+- [ ] "Avulsos" shows one line at a time, with every decision the table offers for it, and advances
+      after each.
+
+**Dependencies:** S2.
+
+**Out of scope:** *A revisar*; swipe or drag gestures; grouping by anything other than the rules above.
+
 ---
 
 ## Open checks
@@ -306,17 +368,11 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 ## Ideas (not committed)
 
 The priorities recorded on 30/11/2026 became M11 and M12. **Next wave** (set by the user on
-07/12/2026): its first part is M13; then overlapping spending bars (M14) and, not detailed yet,
-another layout for reviewing imports.
+07/12/2026): its first part is M13; then overlapping spending bars (M14) and another layout for
+reviewing imports (M15).
 
 The ideas below are unordered.
 
-- **Another layout for reviewing imports** (asked by the user on 04/12/2026, to try out): review the
-  lines as cards, one decision at a time, in the spirit of the game Reigns or of Slack's card layout
-  for catching up on conversations. It is a starting point, and something different may be tried. To
-  study: which review it replaces or sits beside (the import review, *A revisar*), what each gesture
-  or key decides (payee, tags, other account, skip), how to go back, and how a long statement stays
-  quick; a throwaway prototype before any story.
 - A second wave of component tests (follow-up of T12, archived): `BudgetProgress` states and the month
   control move to Vitest browser mode if they become components that take plain props.
 - Envelope / zero-based budgets with rollover.
