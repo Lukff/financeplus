@@ -193,6 +193,13 @@
   let selection = $state.raw<SelectionState>(emptySelection);
   let committing = $state(false);
   let view = $state("table");
+  /** The line the groups view shows on its own, with the controls of its table row. */
+  let loose = $state<number | null>(null);
+  // A field left open on one line must not reopen, and take the focus, when it shows again.
+  $effect(() => {
+    void loose;
+    untrack(closeFields);
+  });
   /** Counts the plans reviewed, so what a view remembers never carries to another one. */
   let reviewRun = $state(0);
 
@@ -357,7 +364,9 @@
   const isForeign = $derived(!!plan && accountCurrency !== mainCurrency);
   const byIndex = $derived(new Map(lines.map((l) => [l.index, l])));
   const order = $derived(displayOrder(lines));
-  const visible = $derived(order.filter((i) => matchesFilter(byIndex.get(i)!, filter)));
+  const visible = $derived(
+    view === "groups" && loose !== null ? [loose] : order.filter((i) => matchesFilter(byIndex.get(i)!, filter)),
+  );
   const summary = $derived(summarize(lines, actions, counterparts));
   const targetName = $derived(chosen ? displayName(chosen) : "");
   const nothing = $derived(summary.create + summary.link === 0);
@@ -686,7 +695,8 @@
   }
 
   function onlistkeydown(event: KeyboardEvent) {
-    if (event.defaultPrevented) return;
+    // On its own a line is not picked in bulk, and the keys belong to the groups around it.
+    if (event.defaultPrevented || view === "groups") return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     const row = target?.closest<HTMLElement>("[data-position]") ?? null;
     if (
@@ -885,66 +895,7 @@
       onchange={closeFields}
       size="sm"
     />
-    <!-- Both views edit the same choices; the groups stay mounted so what was reviewed is kept. -->
-    {#key reviewRun}
-      <div hidden={view !== "groups"}>
-        <ImportGroups
-          {lines}
-          {order}
-          bind:actions
-          {counterparts}
-          bind:payeeChoices
-          bind:tagChoices
-          {categories}
-          {forecastChoices}
-          currency={accountCurrency}
-          {accountName}
-          accounts={transferOptions}
-          onaccount={setCounterpart}
-          onordinary={removeCounterpart}
-        />
-      </div>
-    {/key}
-
-    {#if plan.statement.cardInvoice && view === "table"}
-      <ImportInvoiceSummary invoice={plan.statement.cardInvoice} currency={accountCurrency} />
-    {/if}
-
-    {#if view === "table"}
-      <div class="toolbar">
-        <div class="fp-tabs" role="tablist" aria-label={m.imp_filter_label()}>
-          {#each filters as f (f.id)}
-            <button
-              type="button"
-              class="fp-ftab"
-              role="tab"
-              aria-selected={filter === f.id}
-              onclick={() => setFilter(f.id)}
-            >
-              {f.label}<span class="fp-ftab-n">{formatCount(f.n)}</span>
-            </button>
-          {/each}
-        </div>
-        <span class="bulk">
-          <Button variant="quiet" size="sm" onclick={() => selectNew(true)}>{m.imp_select_new()}</Button>
-          <Button variant="quiet" size="sm" onclick={() => selectNew(false)}>{m.imp_select_none()}</Button>
-        </span>
-      </div>
-
-      {#if selectedCount > 0}
-        <div class="fp-batchbar bar" role="region" aria-label={m.imp_batch_label()}>
-          <strong data-testid="batch-count"
-            >{selectedCount === 1
-              ? m.imp_selected_one()
-              : m.imp_selected({ count: formatCount(selectedCount) })}</strong
-          >
-          <span class="fp-batchbar-total" data-testid="batch-total">{formatMoney(selTotal, accountCurrency)}</span>
-          <button type="button" onclick={() => includeSelected(true)}>{m.imp_batch_include()}</button>
-          <button type="button" onclick={() => includeSelected(false)}>{m.imp_batch_exclude()}</button>
-          <button type="button" onclick={() => (selection = emptySelection)}>{m.imp_batch_clear()}</button>
-        </div>
-      {/if}
-
+    {#snippet tableCard()}
       {#if visible.length === 0}
         <div class="fp-card fp-card--center">
           <EmptyState
@@ -977,7 +928,7 @@
             {#each visible as lineIndex, position (lineIndex)}
               {@const line = byIndex.get(lineIndex)!}
               {@const action = actions[line.index]}
-              {@const selected = selection.ids.has(line.index)}
+              {@const selected = view === "table" && selection.ids.has(line.index)}
               {@const other = shownSide(line, action, counterparts, linkChoices, editingCounterpart === line.index)}
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div
@@ -988,7 +939,7 @@
                 data-status={line.status}
                 aria-rowindex={position + 2}
                 aria-selected={selected}
-                onclick={(event) => onrowclick(event, position)}
+                onclick={(event) => view === "table" && onrowclick(event, position)}
               >
                 <span role="cell" class="check">
                   <input
@@ -1271,6 +1222,71 @@
           </div>
         </div>
       {/if}
+    {/snippet}
+
+    <!-- Both views edit the same choices; the groups stay mounted so what was reviewed is kept. -->
+    {#key reviewRun}
+      <div hidden={view !== "groups"}>
+        <ImportGroups
+          {lines}
+          {order}
+          bind:actions
+          {counterparts}
+          bind:payeeChoices
+          bind:tagChoices
+          {categories}
+          {forecastChoices}
+          currency={accountCurrency}
+          {accountName}
+          accounts={transferOptions}
+          onaccount={setCounterpart}
+          onordinary={removeCounterpart}
+          bind:loose
+          solo={view === "groups" ? tableCard : undefined}
+        />
+      </div>
+    {/key}
+
+    {#if plan.statement.cardInvoice && view === "table"}
+      <ImportInvoiceSummary invoice={plan.statement.cardInvoice} currency={accountCurrency} />
+    {/if}
+
+    {#if view === "table"}
+      <div class="toolbar">
+        <div class="fp-tabs" role="tablist" aria-label={m.imp_filter_label()}>
+          {#each filters as f (f.id)}
+            <button
+              type="button"
+              class="fp-ftab"
+              role="tab"
+              aria-selected={filter === f.id}
+              onclick={() => setFilter(f.id)}
+            >
+              {f.label}<span class="fp-ftab-n">{formatCount(f.n)}</span>
+            </button>
+          {/each}
+        </div>
+        <span class="bulk">
+          <Button variant="quiet" size="sm" onclick={() => selectNew(true)}>{m.imp_select_new()}</Button>
+          <Button variant="quiet" size="sm" onclick={() => selectNew(false)}>{m.imp_select_none()}</Button>
+        </span>
+      </div>
+
+      {#if selectedCount > 0}
+        <div class="fp-batchbar bar" role="region" aria-label={m.imp_batch_label()}>
+          <strong data-testid="batch-count"
+            >{selectedCount === 1
+              ? m.imp_selected_one()
+              : m.imp_selected({ count: formatCount(selectedCount) })}</strong
+          >
+          <span class="fp-batchbar-total" data-testid="batch-total">{formatMoney(selTotal, accountCurrency)}</span>
+          <button type="button" onclick={() => includeSelected(true)}>{m.imp_batch_include()}</button>
+          <button type="button" onclick={() => includeSelected(false)}>{m.imp_batch_exclude()}</button>
+          <button type="button" onclick={() => (selection = emptySelection)}>{m.imp_batch_clear()}</button>
+        </div>
+      {/if}
+
+      {@render tableCard()}
     {/if}
   {/if}
 </div>

@@ -28,6 +28,8 @@
     key: string;
     title: string;
     rows: ReviewGroupRow[];
+    /** Rows with nothing in common: shown and accepted one at a time. */
+    single?: boolean;
   }
 </script>
 
@@ -50,7 +52,8 @@
     canUndo?: boolean;
     /** The checked, not yet reviewed rows of the shown group. */
     onaccept: (ids: number[]) => void;
-    onundo?: () => void;
+    /** Takes the last acceptance back and says which rows it had. */
+    onundo?: () => number[];
     /** The shown group. */
     activeKey?: string;
     /** The rows the user left out of their group. */
@@ -61,6 +64,10 @@
     choosing?: boolean;
     /** Keys the choices take; true when it handled one. */
     onchoicekey?: (key: string) => boolean;
+    /** The row a `single` group shows, null in the others. */
+    shownRow?: number | null;
+    /** Renders `shownRow` with its own controls. */
+    solo?: Snippet;
   }
 
   let {
@@ -73,6 +80,8 @@
     choices,
     choosing = false,
     onchoicekey,
+    shownRow = $bindable(null),
+    solo,
   }: Props = $props();
 
   let cursor = $state(0);
@@ -86,7 +95,14 @@
   );
   const group = $derived(groups[at]);
   const pending = (g: ReviewGroup) => g.rows.filter((r) => !r.done);
-  const accepting = $derived(group ? pending(group).filter((r) => !left.has(r.id)) : []);
+  const shown = $derived(group?.single ? group.rows[Math.min(cursor, group.rows.length - 1)] : undefined);
+  const accepting = $derived(
+    !group ? [] : shown ? (shown.done ? [] : [shown]) : pending(group).filter((r) => !left.has(r.id)),
+  );
+
+  $effect(() => {
+    shownRow = shown?.id ?? null;
+  });
   const total = $derived(groups.reduce((n, g) => n + g.rows.length, 0));
   const done = $derived(total - groups.reduce((n, g) => n + pending(g).length, 0));
 
@@ -98,14 +114,34 @@
     }
   });
 
+  const firstPending = (g: ReviewGroup) =>
+    Math.max(
+      0,
+      g.rows.findIndex((r) => !r.done),
+    );
+
+  // In a short window the card ends below the fold: working on it brings it up, once it has laid out.
+  async function reveal() {
+    await tick();
+    root?.scrollIntoView({ block: "nearest" });
+  }
+
+  // One at a time, the row that came back is the one to show.
+  function undo() {
+    const ids = onundo?.() ?? [];
+    const back = group?.single ? group.rows.findIndex((r) => ids.includes(r.id)) : -1;
+    if (back >= 0) cursor = back;
+  }
+
   async function show(index: number) {
     const next = groups[clampIndex(index, 0, groups.length)];
     if (!next) return;
     activeKey = next.key;
-    cursor = 0;
+    cursor = next.single ? firstPending(next) : 0;
     root?.focus({ preventScroll: true });
     await tick();
     root?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+    reveal();
   }
 
   function accept() {
@@ -115,9 +151,14 @@
     const stays = pending(group).length > ids.length;
     const after = [...groups.slice(at + 1), ...groups.slice(0, at)].find((g) => pending(g).length > 0);
     activeKey = stays || !after ? group.key : after.key;
-    cursor = 0;
+    // One at a time, the next row to decide takes the place of this one.
+    const later = group.rows.findIndex((r, i) => i > cursor && !r.done);
+    if (!stays) cursor = after?.single ? firstPending(after) : 0;
+    else if (!group.single) cursor = 0;
+    else cursor = later >= 0 ? later : group.rows.findIndex((r) => !r.done && r.id !== ids[0]);
     onaccept(ids);
     root?.focus({ preventScroll: true });
+    reveal();
   }
 
   function toggle(id: number) {
@@ -139,20 +180,22 @@
     // A button keeps its own Enter and Space, and a checkbox its Space.
     if (target?.matches("button") && (event.key === "Enter" || event.key === " ")) return;
     if (target?.matches("input[type=checkbox]") && event.key === " ") return;
+    // A radio keeps the keys that move and pick among its siblings.
+    if (target?.matches("input[type=radio]") && (event.key.startsWith("Arrow") || event.key === " ")) return;
     // A search field or a list of the choices keeps every key.
-    if (isTypingTarget(target) && !target?.matches("input[type=checkbox]")) return;
+    if (isTypingTarget(target) && !target?.matches("input[type=checkbox], input[type=radio]")) return;
     const key = event.key.toLowerCase();
     const row = group.rows[cursor];
     if (key === "enter") {
       // A held key must not run through the groups.
       if (!event.repeat) accept();
     } else if (key === " ") {
-      if (row && !row.done) toggle(row.id);
+      if (row && !row.done && !group.single) toggle(row.id);
     } else if (key === "arrowdown" || key === "j") move(1);
     else if (key === "arrowup" || key === "k") move(-1);
     else if (key === "arrowright") show(at + 1);
     else if (key === "arrowleft") show(at - 1);
-    else if ((key === "z" || key === "backspace") && canUndo) onundo?.();
+    else if ((key === "z" || key === "backspace") && canUndo) undo();
     else if (!onchoicekey?.(key)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -166,7 +209,7 @@
     <span class="fp-muted" role="status" data-testid="groups-progress">
       {m.imp_groups_progress({ done: formatCount(done), total: formatCount(total) })}
     </span>
-    <Button variant="quiet" size="sm" disabled={!canUndo} onclick={onundo}>
+    <Button variant="quiet" size="sm" disabled={!canUndo} onclick={undo}>
       <Undo class="fp-ico" aria-hidden="true" />{m.imp_groups_undo()}
     </Button>
   </div>
@@ -191,56 +234,76 @@
 
       <section class="fp-card panel" aria-label={group.title}>
         <div class="head">
-          <h3 class="fp-card-title">{group.title}</h3>
+          <h3 class="fp-card-title">
+            {group.title}
+            {#if shown}
+              <span class="fp-muted fp-tnum">
+                {m.imp_groups_position({ no: formatCount(cursor + 1), count: formatCount(group.rows.length) })}
+              </span>
+            {/if}
+          </h3>
           <Button variant="primary" disabled={accepting.length === 0} onclick={accept}>
-            {pending(group).length === 0
-              ? m.imp_groups_reviewed()
-              : accepting.length === 0
-                ? m.imp_groups_accept_none()
-                : choosing
-                  ? accepting.length === 1
-                    ? m.imp_groups_apply_one()
-                    : m.imp_groups_apply({ count: formatCount(accepting.length) })
-                  : accepting.length === 1
-                    ? m.imp_groups_accept_one()
-                    : m.imp_groups_accept({ count: formatCount(accepting.length) })}
+            {shown
+              ? shown.done
+                ? m.imp_groups_reviewed()
+                : m.imp_groups_accept_next()
+              : pending(group).length === 0
+                ? m.imp_groups_reviewed()
+                : accepting.length === 0
+                  ? m.imp_groups_accept_none()
+                  : choosing
+                    ? accepting.length === 1
+                      ? m.imp_groups_apply_one()
+                      : m.imp_groups_apply({ count: formatCount(accepting.length) })
+                    : accepting.length === 1
+                      ? m.imp_groups_accept_one()
+                      : m.imp_groups_accept({ count: formatCount(accepting.length) })}
           </Button>
         </div>
-        {@render choices?.()}
-        <ul class="rows" aria-label={m.imp_groups_rows()}>
-          {#each group.rows as row, i (row.id)}
-            <li class={["row", row.flag && !row.done && "flagged"]} data-cursor={i === cursor} data-testid="group-row">
-              {#if row.done}
-                <Check class="fp-ico" aria-label={m.imp_groups_reviewed()} />
-              {:else}
-                <input
-                  type="checkbox"
-                  checked={!left.has(row.id)}
-                  aria-label={m.imp_groups_include_aria({ description: row.description })}
-                  onchange={() => toggle(row.id)}
-                />
-              {/if}
-              <span class="desc">
-                <span class="dtext" title={row.description}>
-                  <span class="fp-muted fp-tnum">{row.date}</span>
-                  <strong>{row.description}</strong>
+        {#if shown}
+          <div class="solo">{@render solo?.()}</div>
+          <p class="fp-muted hint">{m.imp_groups_keys_single()}</p>
+        {:else}
+          {@render choices?.()}
+          <ul class="rows" aria-label={m.imp_groups_rows()}>
+            {#each group.rows as row, i (row.id)}
+              <li
+                class={["row", row.flag && !row.done && "flagged"]}
+                data-cursor={i === cursor}
+                data-testid="group-row"
+              >
+                {#if row.done}
+                  <Check class="fp-ico" aria-label={m.imp_groups_reviewed()} />
+                {:else}
+                  <input
+                    type="checkbox"
+                    checked={!left.has(row.id)}
+                    aria-label={m.imp_groups_include_aria({ description: row.description })}
+                    onchange={() => toggle(row.id)}
+                  />
+                {/if}
+                <span class="desc">
+                  <span class="dtext" title={row.description}>
+                    <span class="fp-muted fp-tnum">{row.date}</span>
+                    <strong>{row.description}</strong>
+                  </span>
+                  <span class="becomes">
+                    {#if row.detail}<span class="fp-muted">{row.detail}</span>{/if}
+                    {#each row.tags as tag (tag.id)}<TagChip {tag} />{/each}
+                    {#if row.suggested}
+                      <Badge tone="dashed">{m.imp_suggestion_label()}</Badge>
+                      <TagChip tag={row.suggested} />
+                    {/if}
+                    {#if row.outcome}<span class="fp-muted">{row.outcome}</span>{/if}
+                    {#if row.flag}<Badge tone="warning">{row.flag}</Badge>{/if}
+                  </span>
                 </span>
-                <span class="becomes">
-                  {#if row.detail}<span class="fp-muted">{row.detail}</span>{/if}
-                  {#each row.tags as tag (tag.id)}<TagChip {tag} />{/each}
-                  {#if row.suggested}
-                    <Badge tone="dashed">{m.imp_suggestion_label()}</Badge>
-                    <TagChip tag={row.suggested} />
-                  {/if}
-                  {#if row.outcome}<span class="fp-muted">{row.outcome}</span>{/if}
-                  {#if row.flag}<Badge tone="warning">{row.flag}</Badge>{/if}
-                </span>
-              </span>
-              <Amount class="fp-num" tone={row.tone} text={row.amount} />
-            </li>
-          {/each}
-        </ul>
-        <p class="fp-muted hint">{m.imp_groups_keys()}</p>
+                <Amount class="fp-num" tone={row.tone} text={row.amount} />
+              </li>
+            {/each}
+          </ul>
+          <p class="fp-muted hint">{m.imp_groups_keys()}</p>
+        {/if}
       </section>
     </div>
   {/if}
@@ -251,6 +314,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    /* Clear of the screen's sticky review bar. */
+    scroll-margin-top: calc(var(--space-8) * 2);
   }
   .top,
   .head {
@@ -265,7 +330,7 @@
     gap: var(--space-3);
     align-items: start;
   }
-  /* Both columns scroll inside themselves, so the actions stay in a 600 px window. */
+  /* Both columns scroll inside themselves, so the actions stay on screen with the rows. */
   .rail,
   .rows {
     list-style: none;
@@ -312,6 +377,17 @@
   .head h3,
   .hint {
     margin: 0;
+  }
+  /* The line lays itself out by the room of the card, as the table does by the room of the screen. */
+  .solo {
+    container: imp / inline-size;
+    max-height: max(10rem, calc(100vh - 15rem));
+    overflow-y: auto;
+  }
+  /* No key acts while a field is open, so the hint gives its room to the rows. */
+  /* `.field` is the wrapper of an open field in the choices. */
+  .panel:has(:global(.field)) .hint {
+    display: none;
   }
   .row {
     display: grid;

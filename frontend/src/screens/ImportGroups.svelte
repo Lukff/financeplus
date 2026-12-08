@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ImportPlanLine } from "$bindings";
+  import { untrack, type Snippet } from "svelte";
   import Button from "$lib/components/Button.svelte";
   import ReviewChoices from "$lib/components/ReviewChoices.svelte";
   import ReviewGroups, { type ReviewGroup, type ReviewGroupRow } from "$lib/components/ReviewGroups.svelte";
@@ -45,6 +46,9 @@
     onaccount: (line: ImportPlanLine, accountId: number) => void;
     /** Makes a transfer line ordinary again, as the user's own refusal of the transfer. */
     onordinary: (line: ImportPlanLine) => void;
+    /** The line shown on its own, for `solo` to render. */
+    loose?: number | null;
+    solo?: Snippet;
   }
 
   let {
@@ -61,6 +65,8 @@
     accounts,
     onaccount,
     onordinary,
+    loose = $bindable(null),
+    solo,
   }: Props = $props();
 
   let showImported = $state(false);
@@ -153,7 +159,13 @@
     }
   }
 
-  const grouped = $derived(importGroups({ lines, order, counterparts, payeeChoices }));
+  const current = () => importGroups({ lines, order, counterparts, payeeChoices });
+  /** The groups as they were when the loose ones opened: deciding a line there must not move it. */
+  let held = $state.raw<ImportGroup[] | null>(null);
+  $effect(() => {
+    held = activeKey === "loose" && solo ? untrack(current) : null;
+  });
+  const grouped = $derived(held ?? current());
   const shown = $derived(grouped.find((g) => g.key === activeKey));
   const likely = $derived(shown ? likelyTags(shown.indices.map((i) => outcomeOf(byIndex.get(i)!))) : []);
 
@@ -172,6 +184,7 @@
       return {
         key: group.key,
         title: title(group),
+        single: group.kind === "loose",
         rows: group.indices.map((i) => {
           const flag = flags.get(i);
           const label = flag && (flag === "empty" ? m.imp_tags_none() : m.imp_groups_different());
@@ -246,10 +259,11 @@
 
   function undo() {
     const last = history.at(-1);
-    if (!last) return;
+    if (!last) return [];
     history = history.slice(0, -1);
     for (const change of [...last.back].reverse()) change();
     reviewed = new Map([...reviewed].filter(([id]) => !last.ids.includes(id)));
+    return last.ids;
   }
 </script>
 
@@ -273,6 +287,8 @@
   {groups}
   bind:activeKey
   bind:left
+  bind:shownRow={loose}
+  {solo}
   canUndo={history.length > 0}
   onaccept={accept}
   onundo={undo}

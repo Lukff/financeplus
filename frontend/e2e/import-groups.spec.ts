@@ -70,6 +70,7 @@ test("chooses for the whole group: a tag from the search, the field keys, skip a
   await search.fill("Reserva");
   await page.getByRole("option", { name: "Criar “Reserva”" }).click();
   await page.keyboard.press("Escape");
+  await expect(groups.getByText("Enter aceita")).toBeHidden();
   await groups.getByRole("button", { name: "Pronto" }).click();
   await expect(rows.first()).toContainText("Reserva");
   const apply = groups.getByRole("button", { name: `Aplicar sua escolha a ${size}` });
@@ -106,4 +107,57 @@ test("chooses for the whole group: a tag from the search, the field keys, skip a
   await expect(progress).toHaveText(`${size} de 22 linhas revisadas`);
   await page.getByRole("button", { name: "Tabela", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Reserva" })).toHaveCount(size);
+});
+
+test("shows the lines on their own one at a time, with the table's controls, and advances", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 600 });
+  await openLedger(page, { accounts: [{ name: "Nubank" }, { name: "Poupança" }] });
+  await review(page, ACCOUNT, "Nubank");
+  await page.getByRole("button", { name: "Grupos", exact: true }).click();
+
+  const groups = page.getByRole("region", { name: "Revisão em grupos" });
+  await groups.getByRole("button", { name: /^Avulsos/ }).click();
+  const card = groups.getByRole("region", { name: "Avulsos" });
+  const line = card.locator('[role="row"][data-position]');
+  await expect(line).toHaveCount(1);
+  await expect(card.getByRole("heading")).toContainText("1 de ");
+  const first = await line.locator(".dtext").innerText();
+  const accept = card.getByRole("button", { name: "Aceitar e ver a próxima" });
+  await expect(accept).toBeInViewport({ ratio: 1 });
+  // At the minimum size the line shows whole, tags and transfer included, with the button to accept it.
+  const transfer = line.getByRole("button", { name: /como transferência entre suas contas/ });
+  await expect(transfer).toBeInViewport({ ratio: 1 });
+  await expect(line.getByRole("button", { name: /Mudar.*tags|Adicionar tags/ })).toBeInViewport({ ratio: 1 });
+
+  // A decision of the table is made here.
+  await line.getByRole("button", { name: /Mudar.*tags|Adicionar tags/ }).click();
+  const search = page.getByRole("combobox", { name: "Procurar tag" });
+  await search.fill("Avulsa");
+  await page.getByRole("option", { name: "Criar “Avulsa”" }).click();
+  await page.keyboard.press("Escape");
+  await line.getByRole("button", { name: "Pronto" }).click();
+  await expect(line).toContainText("Avulsa");
+
+  // Made a transfer, the line would belong to another group, but it stays until accepted.
+  await line.getByRole("button", { name: /como transferência entre suas contas/ }).click();
+  await line.getByLabel("Foi para").selectOption({ label: "Poupança" });
+  await expect(line.locator(".dtext")).toHaveText(first);
+  await expect(card.getByRole("heading")).toContainText("1 de ");
+
+  await accept.click();
+  await expect(card.getByRole("heading")).toContainText("2 de ");
+  await expect(line.locator(".dtext")).not.toHaveText(first);
+  await expect(groups.getByTestId("groups-progress")).toHaveText("1 de 22 linhas revisadas");
+  await page.keyboard.press("Enter");
+  await expect(card.getByRole("heading")).toContainText("3 de ");
+  await page.keyboard.press("z");
+  await expect(groups.getByTestId("groups-progress")).toHaveText("1 de 22 linhas revisadas");
+  // The line that came back is the one shown.
+  await expect(card.getByRole("heading")).toContainText("2 de ");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Tabela", exact: true }).click();
+  // The table has what was decided there.
+  await expect(page.getByRole("row").filter({ hasText: first })).toContainText("Poupança");
+  await expect(page.locator('[role="row"][data-position]')).toHaveCount(22);
 });

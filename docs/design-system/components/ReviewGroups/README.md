@@ -11,3 +11,5 @@ Lines reviewed a group at a time: the second view of the import review, beside t
 - **Choice keys:** G tags, F payee, T other account, X "não importar". No key acts while typing in a field.
 - **Keys:** Enter accepts, Space leaves the row out, ↑ ↓ / J K move between rows, ← → between groups, Z undoes. The row under the cursor is `accent-soft` while the view has focus.
 - The list of groups and the rows scroll inside themselves, so the actions stay visible at 960 × 600.
+- **Rows with nothing in common** (`single` group, "Avulsos"): one at a time, its position in the title, the row rendered by the `solo` snippet with its own controls (`shownRow` says which), and "Aceitar e ver a próxima". Space and the choice keys do not apply; ↑ ↓ show another row.
+- **Short windows:** changing group or accepting brings the whole view up on screen; while a field is open the key hint is hidden.

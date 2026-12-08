@@ -150,6 +150,19 @@
           />{/snippet}
       </CardHeader>
     </div>
+    <ReviewGroups
+      onaccept={() => {}}
+      groups={[
+        {
+          key: "loose",
+          title: m.imp_groups_loose(),
+          single: true,
+          rows: [{ id: 1, date: "02/03/2026", description: "Compra avulsa", tags: [], amount: "−12,00", done: false }],
+        },
+      ]}
+    >
+      {#snippet solo()}<p>Compra avulsa</p>{/snippet}
+    </ReviewGroups>
     <ReviewChoices likely={[]} accounts={[]} />
     <div data-testid="dev-card-grid">
       <CardGrid>

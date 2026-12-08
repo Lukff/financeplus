@@ -221,3 +221,4 @@
 | 08/12/2026 | **Import review in groups:** the review has a second view, "Grupos" (`ReviewGroups`), that shows the lines by payee and accepts what each one proposes, offered tag suggestion included; both views edit the same choices. Why: a long statement repeats the same decision. |
 | 08/12/2026 | **A field asked for with a button takes the focus:** a tag picker opens and a payee field is focused when a button reveals it (import review, *A revisar*), so typing never falls through to the app's shortcuts. See the Pomar, `TagPicker`. |
 | 08/12/2026 | **A choice for a whole group:** in the groups view, tags, payee, other account or "não importar" apply to the checked lines; a tag replaces only the line's tag of the same tree. See the Pomar, *ReviewGroups*. |
+| 08/12/2026 | **Loose lines one at a time:** in the groups view, "Avulsos" shows each line with the controls of its table row and advances on accept. See the Pomar, *ReviewGroups*. |

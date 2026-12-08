@@ -236,8 +236,12 @@ not applied.
 #### M15-S3: Lines on their own
 
 **Acceptance criteria**
-- [ ] "Avulsos" shows one line at a time, with every decision the table offers for it, and advances
+- [x] "Avulsos" shows one line at a time, with every decision the table offers for it, and advances
       after each.
+
+**As built (08/12/2026):** the group shows the line's own table row, so it offers the same decisions;
+"Aceitar e ver a próxima" (Enter) goes on, ↑ ↓ look at another. The groups do not rearrange while
+"Avulsos" is open, so a line changed there stays until accepted or left.
 
 **Dependencies:** S2.
 
@@ -250,9 +254,9 @@ not applied.
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M15-S1:** the groups view with a screen reader, and with a real statement (whether the groups
-  it forms are useful). Seen in the real window with a synthetic file on 08/12/2026, down to the
-  minimum size.
+- [ ] **M15 (S1 to S3):** the groups view with a screen reader, and with a real statement (whether the
+  groups it forms are useful). S1 to S3 seen in the real window with a synthetic file on 08/12/2026,
+  down to the minimum size.
 - [ ] **M14-S1:** the highlight heard with a screen reader (seen in the real window, dark theme and rows with a limit, on 08/12/2026).
 - [ ] **M13-S5:** color and icon in the real window, and carried to a second computer through a sync folder.
 - [ ] **M12-S2:** a missing WebView2 runtime handled by the installer (left untested by the user's
