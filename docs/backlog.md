@@ -177,7 +177,7 @@ tree).
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
-- [ ] **M14-S1:** the highlight in the real window, in the dark theme, on rows with a limit, and heard with a screen reader.
+- [ ] **M14-S1:** the highlight heard with a screen reader (seen in the real window, dark theme and rows with a limit, on 08/12/2026).
 - [ ] **M13-S5:** color and icon in the real window, and carried to a second computer through a sync folder.
 - [ ] **M12-S2:** a missing WebView2 runtime handled by the installer (left untested by the user's
   choice, 04/12/2026).
