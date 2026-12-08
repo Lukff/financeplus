@@ -129,6 +129,9 @@ component.
   `mattpocock-skills` does this, where installed).
 - It is an instruction, not an enforced gate: no hook proves a review ran. If the step is skipped in
   practice, a hook on `git commit` is the next measure.
+- **Checks in the real window** follow the `window-check` skill (`.claude/skills/window-check/`): a
+  throwaway profile made by `go run ./tools/seed -data <folder>` (invented data, `-data` required) and
+  the app started with `LOCALAPPDATA` pointing at that folder, so the user's profiles are never opened.
 
 ### Branches and releases *(Decided 01/12/2026, M11-S1)*
 
