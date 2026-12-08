@@ -148,9 +148,6 @@ Built but not verified yet, one line each. Tick and remove a line once it is che
 own unchecked boxes too.
 
 - [ ] **M13-S5:** color and icon in the real window, and carried to a second computer through a sync folder.
-- [ ] **M13-S2:** in the real window, with a ledger of an earlier version whose language differs from the
-  computer's, and one whose language is the same.
-- [ ] **M13-S1:** the two settings tabs and "Este computador" from the start screen, in the real window.
 - [ ] **M12-S2:** a missing WebView2 runtime handled by the installer (left untested by the user's
   choice, 04/12/2026).
 - [ ] **M12-S5:** the way back in the README, followed by hand, and the refusal of "Manter a minha"
