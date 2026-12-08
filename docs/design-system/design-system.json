@@ -29,10 +29,10 @@
     "Brand"
   ],
   "lastChange": {
-    "at": "2026-12-08T01:50:00Z",
+    "at": "2026-12-08T03:30:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "M13: profiles (ProfileAvatar, \"perfil\" in the interface wording), settings tabs and three text sizes; the system is now written in English."
+    "note": "SpendRow: where a list can count the same spending twice, the chosen row highlights in the others the part they share."
   },
   "layout": "files",
   "libraries": [],
