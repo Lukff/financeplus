@@ -136,19 +136,24 @@ test("a click on a button's icon or on a tag option does not select the row", as
   const row = rows(page).filter({ hasText: "LOJA EXEMPLO DE RELOGIOS" });
 
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
-  await row.getByRole("button", { name: "Tags", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Procurar tag" })).toBeFocused();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill("Presentes");
   await page.getByRole("option", { name: "Criar “Presentes”" }).click();
   await expect(row).toContainText("Presentes");
   await expect(row).toHaveAttribute("aria-selected", "false");
 
   await page.keyboard.press("Escape");
+  // A field left open does not come back open after another view.
+  await page.getByRole("button", { name: "Grupos", exact: true }).click();
+  await page.getByRole("button", { name: "Tabela", exact: true }).click();
+  await expect(row.getByRole("button", { name: /^Mudar as tags de/ })).toBeVisible();
   await row
     .getByRole("button", { name: /como transferência entre suas contas/ })
     .locator("svg")
     .click();
   await expect(row.getByLabel("Foi para")).toBeVisible();
   await expect(row).toHaveAttribute("aria-selected", "false");
+
 });
 
 test("selecting rows shows their total, and select all / none work on the new lines", async ({ page }) => {

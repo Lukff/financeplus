@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import { PayeeService } from "$bindings";
   import type { PayeeItem } from "$bindings";
@@ -20,6 +20,8 @@
     placeholder?: string;
     hint?: string;
     disabled?: boolean;
+    /** Takes the focus as the field appears, for one the user asked for with a button. */
+    startFocused?: boolean;
     onchange?: (value: PayeeSelection) => void;
   }
 
@@ -30,6 +32,7 @@
     placeholder,
     hint,
     disabled = false,
+    startFocused = false,
     onchange,
   }: Props = $props();
 
@@ -108,6 +111,11 @@
     active = 0;
     search(clean);
   }
+
+  let input = $state<HTMLInputElement>();
+  onMount(() => {
+    if (startFocused) input?.focus({ preventScroll: true });
+  });
 
   function hide() {
     open = false;
@@ -198,6 +206,7 @@
   <label class="fp-label" for={inputId}>{label}</label>
   <div class={["fp-control", disabled && "off"]} bind:this={box}>
     <input
+      bind:this={input}
       id={inputId}
       class="fp-input"
       type="text"

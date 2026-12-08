@@ -402,7 +402,14 @@
     return all.filter((f) => f.id === "all" || f.n > 0);
   });
 
+  /** A field left open would open and take the focus again when its row comes back. */
+  function closeFields() {
+    editingPayee = null;
+    editingTags = null;
+  }
+
   function setFilter(next: StatusFilter) {
+    closeFields();
     filter = next;
     selection = emptySelection;
   }
@@ -875,6 +882,7 @@
         { value: "groups", label: m.imp_view_groups() },
       ]}
       bind:value={view}
+      onchange={closeFields}
       size="sm"
     />
     <!-- Both views edit the same choices; the groups stay mounted so what was reviewed is kept. -->
@@ -1098,6 +1106,7 @@
                       {#if editingPayee === line.index}
                         <span class="payeefield">
                           <PayeeField
+                            startFocused
                             label={m.imp_payee_label()}
                             value={choice?.selection ?? null}
                             allowCreate
@@ -1140,6 +1149,7 @@
                       {#if editingTags === line.index}
                         <span class="tagfield">
                           <TagPicker
+                            startOpen
                             label={m.imp_tags_label()}
                             selected={chosenTags}
                             onchange={(ids) => setTags(line, ids)}

@@ -520,6 +520,7 @@
               {#if editing === entry.transactionId}
                 <span class="picker">
                   <TagPicker
+                    startOpen
                     label={m.rev_pick_label()}
                     bind:selected={rowPick}
                     multiple

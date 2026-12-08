@@ -8,7 +8,6 @@ const ANA = "ANA EXEMPLO COSTA";
 
 async function pickTag(page: Page, row: Locator, category: string, opts: { create?: boolean } = {}) {
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
-  await row.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill(category);
   if (opts.create) await page.getByRole("option", { name: `Criar “${category}”` }).click();
   else await page.getByRole("option", { name: category, exact: true }).click();
@@ -113,7 +112,8 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
   const similar = rows(page).filter({ hasText: description });
   const before = await similar.count();
   await target.getByRole("button", { name: /^Adicionar tags a/ }).click();
-  await target.getByRole("button", { name: "Tags", exact: true }).click();
+  // The picker comes open, with the focus in its search.
+  await expect(page.getByRole("combobox", { name: "Procurar tag" })).toBeFocused();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill("Amigos");
   await page.getByRole("option", { name: "Criar “Amigos”" }).click();
   await target.getByRole("button", { name: "Salvar" }).click();
@@ -140,7 +140,6 @@ test("tags are picked for one row and the offer can be dismissed; several tags a
   const target2 = rows(page).first();
   const description2 = (await target2.locator(".dtext").textContent()) ?? "";
   await target2.getByRole("button", { name: /^Adicionar tags a/ }).click();
-  await target2.getByRole("button", { name: "Tags", exact: true }).click();
   // Separate trees combine cleanly in the open dropdown.
   await page.getByRole("option", { name: "Transporte", exact: true }).click();
   await page.getByRole("option", { name: "Presentes", exact: true }).click();

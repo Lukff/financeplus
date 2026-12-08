@@ -23,7 +23,6 @@ async function chooseAccount(row: Locator, account = "Reserva") {
 
 async function pickTag(page: Page, row: Locator, name: string) {
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
-  await row.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill(name);
   await page.getByRole("option", { name: `Criar “${name}”` }).click();
   const done = row.getByRole("button", { name: "Pronto" });

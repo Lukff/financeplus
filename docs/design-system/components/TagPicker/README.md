@@ -10,3 +10,4 @@ Tag field with tree search, results grouped by tag group and creation on the spo
 - Create: Ctrl+Enter creates the tag with the typed text in the group of the focused result; for a subtag, type `pai › filha` or `pai/filha`.
 - → enters the subtags, ← goes back; Backspace with the field empty removes the last chip.
 - A new tag gets the next free color slot (see Data visualization).
+- A picker revealed by a button ("Mudar", "Escolher") comes open, with the focus in its search (`startOpen`).
