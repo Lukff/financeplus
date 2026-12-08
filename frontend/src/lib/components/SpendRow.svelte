@@ -133,8 +133,7 @@
             ? m.spend_row_leads_register({ row: aria })
             : aria}
         aria-describedby={description === undefined ? undefined : `${uid}-description`}
-        onclick={onselect}
-        >{@render line()}</button
+        onclick={onselect}>{@render line()}</button
       >
       {#if description !== undefined}<span class="fp-sr" id="{uid}-description">{description}</span>{/if}
     {:else}
