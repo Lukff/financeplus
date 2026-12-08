@@ -224,3 +224,4 @@
 | 08/12/2026 | **Loose lines one at a time:** in the groups view, "Avulsos" shows each line with the controls of its table row and advances on accept. See the Pomar, *ReviewGroups*. |
 | 08/12/2026 | **Release steps in a skill** (`release`), and the push rule now says what happens: the agent pushes only when the user asks for that step, instead of never. `decisions/testing.md`, *Branches and releases*. |
 | 08/12/2026 | **Checks in the real window** have a skill and a committed seeder, `tools/seed`, so a throwaway profile no longer depends on a git-ignored folder. `decisions/testing.md`. |
+| 08/12/2026 | **Timed tests fail only on an order of magnitude:** the 300 ms limits became 2 s, after one held back the `0.3.0` release by under a millisecond on the Windows runner. `decisions/testing.md`. |

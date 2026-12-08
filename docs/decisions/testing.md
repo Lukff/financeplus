@@ -62,6 +62,10 @@
   dialogs, window-close interception, single-instance, OS keyring, and real half-synced cloud
   files) are not automated and will not be pursued as an automation task; for now they are verified
   manually through regular navigation in the app.
+- **A timed test fails only on an order of magnitude** *(Decided 08/12/2026)*: its limit is seconds,
+  far above what the code takes, and it logs the measured time. It is there to catch a query per row
+  or a missing index on a large fixture; a tight limit measures the machine (a shared Windows runner
+  with coverage on took more than three times as long as a development machine).
 
 ### Consistency checks *(Decided 13/11/2026, T14)*
 

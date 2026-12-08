@@ -325,8 +325,8 @@ func TestCashFlowTenThousandEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("cash flow over 10k entries: %v, %d events", d, len(r.Events))
-	if d > 300*time.Millisecond {
-		t.Errorf("took %v, want under 300ms", d)
+	if d > 2*time.Second {
+		t.Errorf("took %v, want under 2s", d)
 	}
 	if issues, err := bookkeeping.CheckIntegrity(context.Background(), l.conn); err != nil || len(issues) != 0 {
 		t.Errorf("integrity: %v %v", issues, err)

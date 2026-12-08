@@ -276,8 +276,8 @@ func TestNetWorthTenThousandEntries(t *testing.T) {
 		}
 		d := time.Since(start)
 		t.Logf("net worth, %s: %v", name, d)
-		if d > 300*time.Millisecond {
-			t.Errorf("net worth, %s took %v, want under 300ms", name, d)
+		if d > 2*time.Second {
+			t.Errorf("net worth, %s took %v, want under 2s", name, d)
 		}
 	}
 	if issues, err := bookkeeping.CheckIntegrity(ctx, l.conn); err != nil || len(issues) != 0 {
