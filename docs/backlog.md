@@ -104,13 +104,13 @@ not tried in the real window.
 - [x] The values of the steps and the new default are agreed with the user from screenshots, then
       become type tokens of the Pomar.
 - [x] Whether spacing and controls grow with the text is decided in the same round.
-- [ ] Every screen and dialog is checked at the largest step in 960 x 600 (dialogs also at
+- [x] Every screen and dialog is checked at the largest step in 960 x 600 (dialogs also at
       1024 x 500, only the body scrolling).
 
 **As built (07/12/2026):** decided by the user from screenshots: 100, 110 (default) and 120%,
 text only. Font sizes and line heights are in rem and `ComputerService` keeps the choice. The
-sidebar and a column of the import review were adjusted. Only the main screens and the new entry
-dialog were looked at in the largest size.
+sidebar and a column of the import review were adjusted. The user reviewed the largest
+size in the real window with a synthetic ledger and found it right (07/12/2026).
 
 **Dependencies:** S1. Goes with the open decision on UX1-S10 (*Open checks*).
 
@@ -148,8 +148,6 @@ Built but not verified yet, one line each. Tick and remove a line once it is che
 own unchecked boxes too.
 
 - [ ] **M13-S5:** color and icon in the real window, and carried to a second computer through a sync folder.
-- [ ] **M13-S3:** every screen and dialog at the largest text size in 960 x 600 (dialogs also at
-  1024 x 500), and the sizes in the real window.
 - [ ] **M13-S2:** in the real window, with a ledger of an earlier version whose language differs from the
   computer's, and one whose language is the same.
 - [ ] **M13-S1:** the two settings tabs and "Este computador" from the start screen, in the real window.
