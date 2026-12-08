@@ -222,3 +222,4 @@
 | 08/12/2026 | **A field asked for with a button takes the focus:** a tag picker opens and a payee field is focused when a button reveals it (import review, *A revisar*), so typing never falls through to the app's shortcuts. See the Pomar, `TagPicker`. |
 | 08/12/2026 | **A choice for a whole group:** in the groups view, tags, payee, other account or "não importar" apply to the checked lines; a tag replaces only the line's tag of the same tree. See the Pomar, *ReviewGroups*. |
 | 08/12/2026 | **Loose lines one at a time:** in the groups view, "Avulsos" shows each line with the controls of its table row and advances on accept. See the Pomar, *ReviewGroups*. |
+| 08/12/2026 | **Release steps in a skill** (`release`), and the push rule now says what happens: the agent pushes only when the user asks for that step, instead of never. `decisions/testing.md`, *Branches and releases*. |

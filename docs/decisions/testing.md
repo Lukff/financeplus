@@ -142,8 +142,9 @@ component.
 - **Release:** an annotated tag `vMAJOR.MINOR.PATCH` (SemVer, `0.x` until the user calls the app
   stable) on a commit of `main`, equal to the version file (M11-S2). A fix for a released version is a
   commit on `develop` merged into `main` again: no long-lived release branches.
-- **Pushing is the user's act**, always (Windows Hello prompt on each push): the agent never pushes
-  `develop`, `main` or a tag, and nothing in the pipeline pushes.
+- **Pushing is the user's decision** (Windows Hello prompt on each push): the agent pushes `develop`
+  or a tag, merges or publishes a release only when the user asks for that step, and nothing in the
+  pipeline pushes. The steps, in order, are the `release` skill (`.claude/skills/release/SKILL.md`).
 - **Public repository** (decided 01/12/2026): before the visibility changes, the whole history was
   audited (see the M11-S1 story). Fixtures stay synthetic, and the pre-commit hook keeps refusing
   private keys and real statement files.
