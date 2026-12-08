@@ -142,6 +142,36 @@ size in the real window with a synthetic ledger and found it right (07/12/2026).
 
 ---
 
+## Next milestone
+
+### M14: Shared spending in the bars
+
+**Goal:** the user sees how much of one spending bar is also in another, instead of reading them as
+separate spending.
+
+**Status:** detailed 07/12/2026 from the next wave of *Ideas*; not started.
+
+**Decision (07/12/2026, by the user):** keep the ranked list and highlight, in the other bars, the
+part shared with one chosen bar (chosen from three mockups over positioned bars and one strip per
+tree).
+
+#### M14-S1: Highlight what a bar shares with the others
+
+**Acceptance criteria**
+- [ ] In "Relatórios › Gastos", choosing a bar paints, in every other bar, the part that is the same
+      spending, and says the amount ("R$ X de R$ Y"); the rest of each bar is dimmed.
+- [ ] Applies where the overlap notice shows today (two or more trees); inside one tree the bars never
+      share.
+- [ ] A bar is chosen by hover and by keyboard focus, so the click keeps opening the tag.
+- [ ] The amounts come from the core, with the report's filters, and a split counts once in each.
+- [ ] Limits on the rows stay readable while a bar is highlighted.
+- [ ] Tests: Go for the shared amounts (refunds, forecasts, hidden trees), the component state, E2E.
+
+**Out of scope:** the Início card, the monthly columns and more than two tags at once (that stays in
+"Comparar").
+
+---
+
 ## Open checks
 
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
@@ -275,15 +305,11 @@ Finished tasks are archived in [`backlog/technical-tasks-done.md`](backlog/techn
 ## Ideas (not committed)
 
 The priorities recorded on 30/11/2026 became M11 and M12. **Next wave** (set by the user on
-07/12/2026): its first part is M13; then, not detailed yet, overlapping spending bars and another
-layout for reviewing imports.
+07/12/2026): its first part is M13; then overlapping spending bars (M14) and, not detailed yet,
+another layout for reviewing imports.
 
 The ideas below are unordered.
 
-- **Overlapping spending bars** (asked by the user on 04/12/2026, to study later): find a way to
-  overlay the bars of a spending chart that hold the same transactions, so the shared amount is seen
-  as shared and not as separate spending. To study: which charts it applies to, how bars that share
-  only part of their amount are drawn, and more than two sharing the same one.
 - **Another layout for reviewing imports** (asked by the user on 04/12/2026, to try out): review the
   lines as cards, one decision at a time, in the spirit of the game Reigns or of Slack's card layout
   for catching up on conversations. It is a starting point, and something different may be tried. To
