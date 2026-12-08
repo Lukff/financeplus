@@ -15,7 +15,7 @@ const allowlist: Record<string, { max: number; reason: string }> = {
   "DevComponents.svelte": { max: 1, reason: "component gallery shows the raw class next to the atom" },
   "Home.svelte": { max: 2, reason: "net-worth account list: link row with fp-acc, not a ListRow" },
   "ImportFlow.svelte": {
-    max: 4,
+    max: 3,
     reason: "amount tones (fn strings), signed amounts without symbol in grid and summary",
   },
   "ReconcileDialog.svelte": { max: 1, reason: "candidate amount without symbol and with sign" },

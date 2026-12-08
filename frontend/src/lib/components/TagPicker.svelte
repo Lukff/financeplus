@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Plus from "@lucide/svelte/icons/plus";
@@ -56,6 +56,8 @@
     max?: number;
     maxText?: string;
     disabled?: boolean;
+    /** Opens the list as the picker appears, for one the user asked for with a button. */
+    startOpen?: boolean;
     onchange?: (selected: number[]) => void;
   }
 
@@ -72,6 +74,7 @@
     max,
     maxText = "",
     disabled = false,
+    startOpen = false,
     onchange,
   }: Props = $props();
 
@@ -178,6 +181,10 @@
     await tick();
     input?.focus({ preventScroll: true });
   }
+
+  onMount(() => {
+    if (startOpen) show();
+  });
 
   function hide(refocus = true) {
     if (!open) return;
@@ -598,7 +605,7 @@
     background: transparent;
     color: var(--ink-muted);
     font: inherit;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 600;
     cursor: pointer;
   }
@@ -656,7 +663,7 @@
   .empty {
     margin: 0;
     padding: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
   }
   .err {
     margin: 0;

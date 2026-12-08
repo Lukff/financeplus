@@ -147,7 +147,7 @@
     flex-direction: column;
     gap: var(--space-3);
     margin-top: var(--space-3);
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .body p {
     margin: 0;
@@ -182,6 +182,6 @@
     color: var(--warning);
   }
   .keeps {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 </style>

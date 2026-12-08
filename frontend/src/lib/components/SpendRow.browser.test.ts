@@ -30,4 +30,13 @@ describe("SpendRow", () => {
     expect(fill.getBoundingClientRect().width).toBeCloseTo(track.getBoundingClientRect().width, 0);
     await expect.element(page.getByText("R$ 140,00 acima")).toBeVisible();
   });
+
+  test("compared with another row: the shared part of the bar, both amounts, and the limit note stays", async () => {
+    render(SpendRow, { label: "Mercado", value: 20000, limit: 40000, largest: 0, shared: 5000, testid: "cmp" });
+    const row = page.getByTestId("cmp").element();
+    const width = (selector: string) => row.querySelector(selector)!.getBoundingClientRect().width;
+    expect(width(".fill--shared")).toBeCloseTo(width(".track") / 8, 0);
+    await expect.element(page.getByText("R$ 50,00 de R$ 200,00")).toBeVisible();
+    await expect.element(page.getByText("de R$ 400,00")).toBeVisible();
+  });
 });

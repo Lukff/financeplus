@@ -99,6 +99,26 @@ export function createReportBackend(deps: Deps) {
     return out;
   }
 
+  function sharedByRoots(splits: readonly { split: MockSplit }[], sign: number) {
+    const tags = deps.tags();
+    const rootOf = (id: number): number => {
+      const parent = tags.find((t) => t.id === id)?.parentId;
+      return parent ? rootOf(parent) : id;
+    };
+    const out = new Map<string, { tagA: number; tagB: number; amount: number }>();
+    for (const { split } of splits) {
+      const roots = split.tagIds.map(rootOf).sort((a, b) => a - b);
+      roots.forEach((tagA, i) => {
+        for (const tagB of roots.slice(i + 1)) {
+          const row = out.get(`${tagA}:${tagB}`) ?? { tagA, tagB, amount: 0 };
+          row.amount += sign * split.raw;
+          out.set(`${tagA}:${tagB}`, row);
+        }
+      });
+    }
+    return [...out.values()].sort((a, b) => a.tagA - b.tagA || a.tagB - b.tagB);
+  }
+
   const signOf = (kind: string) => (kind === "income" ? -1 : 1);
 
   function monthsBetween(from: string, to: string): string[] {
@@ -194,6 +214,7 @@ export function createReportBackend(deps: Deps) {
           },
           total: splits.reduce((s, x) => s + sign * x.split.raw, 0),
           count: splits.length,
+          shared: sharedByRoots(splits, sign),
         });
       }
       const p = tags.find((t) => t.id === parentId)!;
@@ -213,6 +234,7 @@ export function createReportBackend(deps: Deps) {
         untagged: zeroRow,
         total: total.amount,
         count: total.count,
+        shared: [],
       });
     },
 

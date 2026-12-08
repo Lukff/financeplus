@@ -1,5 +1,7 @@
 <script lang="ts">
   import PageHead from "$lib/components/PageHead.svelte";
+  import ProfileAvatar from "$lib/components/ProfileAvatar.svelte";
+  import ProfileLookPicker from "$lib/components/ProfileLookPicker.svelte";
   import Plus from "@lucide/svelte/icons/plus";
   import X from "@lucide/svelte/icons/x";
   import Search from "@lucide/svelte/icons/search";
@@ -23,6 +25,8 @@
   import Metric from "$lib/components/Metric.svelte";
   import RowActions from "$lib/components/RowActions.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
+  import ReviewGroups from "$lib/components/ReviewGroups.svelte";
+  import ReviewChoices from "$lib/components/ReviewChoices.svelte";
   import BackLink from "$lib/components/BackLink.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import TitleBar from "$lib/components/TitleBar.svelte";
@@ -115,6 +119,8 @@
       <IconButton icon={Plus} label={m.nav_home()} variant="accent" />
       <IconButton icon={X} label={m.action_close()} size="sm" />
     </div>
+    <ProfileAvatar color="green" icon="house" />
+    <ProfileLookPicker />
     <div class="fp-row" data-testid="dev-atoms">
       <Amount value={123456} size="lg" />
       <Amount value={-4590} size="md" />
@@ -144,9 +150,47 @@
           />{/snippet}
       </CardHeader>
     </div>
+    <ReviewGroups
+      onaccept={() => {}}
+      groups={[
+        {
+          key: "loose",
+          title: m.imp_groups_loose(),
+          single: true,
+          rows: [{ id: 1, date: "02/03/2026", description: "Compra avulsa", tags: [], amount: "−12,00", done: false }],
+        },
+      ]}
+    >
+      {#snippet solo()}<p>Compra avulsa</p>{/snippet}
+    </ReviewGroups>
+    <ReviewChoices likely={[]} accounts={[]} />
     <div data-testid="dev-card-grid">
       <CardGrid>
         {#each [m.nav_home(), m.nav_accounts(), m.nav_plan()] as title (title)}
+          <section class="fp-card">
+            <ReviewGroups
+              onaccept={() => {}}
+              groups={[
+                {
+                  key: "a",
+                  title: m.nav_import(),
+                  rows: [
+                    { id: 1, date: "02/12/2026", description: m.nav_home(), tags: [], amount: "−21,20", done: false },
+                    {
+                      id: 2,
+                      date: "03/12/2026",
+                      description: m.nav_reports(),
+                      tags: [],
+                      flag: m.imp_groups_different(),
+                      amount: "−15,00",
+                      done: false,
+                    },
+                  ],
+                },
+              ]}
+            />
+          </section>
+
           <section class="fp-card">
             <CardHeader {title} />
             <div class="fp-card-body"><p class="fp-muted">{m.placeholder_text()}</p></div>
@@ -187,6 +231,7 @@
       <SpendRow label={m.nav_import()} value={32000} largest={268000} testid="dev-spend-plain" onselect={() => {}}>
         {#snippet action()}<Button variant="ghost" size="sm">+</Button>{/snippet}
       </SpendRow>
+      <SpendRow label={m.nav_tags()} value={140000} largest={268000} shared={60000} />
     </div>
     <p class="fp-row" data-testid="dev-links">
       <TextLink href="#/dev/componentes">{m.nav_reports()}</TextLink>

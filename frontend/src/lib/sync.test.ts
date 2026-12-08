@@ -18,7 +18,7 @@ describe("chipFor", () => {
       both_changed: "Mudou nos dois lados",
       not_sent: "Ainda não enviado",
       remote_missing: "Cópia não encontrada na pasta",
-      folder_other_ledger: "Pasta de outro livro",
+      folder_other_ledger: "Pasta de outro perfil",
       folder_unavailable: "Pasta indisponível",
       folder_both_forms: "Duas cópias na pasta",
     };

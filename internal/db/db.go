@@ -165,9 +165,12 @@ func Backup(ctx context.Context, conn *sql.DB, dest string) error {
 
 // LedgerInfo identifies a ledger file without opening it for writing.
 type LedgerInfo struct {
-	LedgerID      string
-	Name          string
-	Currency      string
+	LedgerID string
+	Name     string
+	Currency string
+	// Color and Icon are as stored: "" when never chosen.
+	Color         string
+	Icon          string
 	SchemaVersion int64
 }
 
@@ -205,6 +208,11 @@ func Inspect(ctx context.Context, path string) (LedgerInfo, error) {
 	if info.Currency, err = LedgerCurrency(ctx, conn); err != nil {
 		return LedgerInfo{}, ErrNotALedger.With("path", path).Wrap(err)
 	}
+	look, err := MetaWithPrefix(ctx, conn, MetaLookPrefix)
+	if err != nil {
+		return LedgerInfo{}, ErrNotALedger.With("path", path).Wrap(err)
+	}
+	info.Color, info.Icon = look[MetaLookColor], look[MetaLookIcon]
 	return info, nil
 }
 

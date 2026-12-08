@@ -28,6 +28,12 @@
     action?: Snippet;
     children?: Snippet;
     testid?: string;
+    /** While another row is chosen: how much of this one is also in it (0: nothing). */
+    shared?: number | null;
+    /** Read after the row's label by screen readers. */
+    description?: string;
+    /** The pointer or the keyboard focus entered or left the row, its action included. */
+    onactive?: (on: boolean) => void;
   }
 
   let {
@@ -42,9 +48,15 @@
     action,
     children,
     testid,
+    shared = null,
+    description,
+    onactive,
   }: Props = $props();
 
   const status = $derived(spendStatus(value, limit, largest));
+  const uid = $props.id();
+  const comparing = $derived(shared !== null);
+  const sharedBar = $derived(shared && value > 0 ? status.bar * Math.min(1, Math.max(0, shared / value)) : 0);
   const spent = $derived(formatBRL(value));
   const limitText = $derived(limit ? formatBRL(limit) : "");
   const aria = $derived(
@@ -62,7 +74,11 @@
   <span class="top" aria-hidden="true">
     {#if !sub}<span class="dot" style:background={color}></span>{/if}
     <span class="name">{label}</span>
-    <Amount {value} class="value" />
+    <Amount
+      {value}
+      class="value"
+      text={shared ? m.spend_row_shared({ shared: formatBRL(shared), total: spent }) : undefined}
+    />
     {#if status.state === "over"}
       <span class="note note--over">{m.spend_row_over({ amount: formatBRL(status.over) })}</span>
     {:else if status.state === "near"}
@@ -83,16 +99,30 @@
   {#if !sub}
     <span class={["track", status.state !== "plain" && "track--limit"]} aria-hidden="true">
       <span
-        class={["fill", `fill--${status.state}`]}
+        class={["fill", `fill--${status.state}`, comparing && "fill--dim"]}
         style:width="{status.bar}%"
         style:background={status.state === "plain" ? color : undefined}
       ></span>
+      {#if sharedBar}
+        <span
+          class={["fill", "fill--shared", `fill--${status.state}`]}
+          style:width="{sharedBar}%"
+          style:background={status.state === "plain" ? color : undefined}
+        ></span>
+      {/if}
     </span>
   {/if}
 {/snippet}
 
 <div class={["spend", sub && "spend--sub"]} data-testid={testid} data-state={status.state}>
-  <div class="head">
+  <div
+    class="head"
+    role="presentation"
+    onpointerenter={() => onactive?.(true)}
+    onpointerleave={() => onactive?.(false)}
+    onfocusin={() => onactive?.(true)}
+    onfocusout={() => onactive?.(false)}
+  >
     {#if onselect}
       <button
         type="button"
@@ -102,8 +132,10 @@
           : leads === "register"
             ? m.spend_row_leads_register({ row: aria })
             : aria}
+        aria-describedby={description === undefined ? undefined : `${uid}-description`}
         onclick={onselect}>{@render line()}</button
       >
+      {#if description !== undefined}<span class="fp-sr" id="{uid}-description">{description}</span>{/if}
     {:else}
       <div class="row" role="group" aria-label={aria}>{@render line()}</div>
     {/if}
@@ -168,16 +200,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
   }
   .spend--sub .name {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--ink-muted);
   }
   .top :global(.value) {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 800;
   }
   .spend--sub .top :global(.value) {
@@ -186,7 +218,7 @@
   .note {
     min-width: 92px;
     text-align: right;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;
@@ -210,6 +242,7 @@
     color: var(--negative);
   }
   .track {
+    position: relative;
     display: block;
     height: 6px;
     border-radius: var(--radius-pill);
@@ -222,6 +255,13 @@
     display: block;
     height: 100%;
     border-radius: var(--radius-pill);
+  }
+  .fill--dim {
+    opacity: 0.3;
+  }
+  .fill--shared {
+    position: absolute;
+    inset: 0 auto 0 0;
   }
   .fill--within {
     background: var(--positive);

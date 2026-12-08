@@ -1386,7 +1386,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
   }
   .cats {
     display: flex;
@@ -1404,7 +1404,7 @@
   }
   .total {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
   }
   .bar {
     align-self: flex-start;
@@ -1428,7 +1428,7 @@
     flex-direction: column;
     /* Whatever else the screen holds (forecasts, filters), the entries keep room to be seen: a few rows at least. */
     min-height: calc(var(--size-control) + 6 * 32px);
-    --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
+    --cols: 28px 5.75rem minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 6.5rem 6.5rem 40px 64px;
   }
   .regcard > .fp-table {
     flex: 1;
@@ -1438,7 +1438,7 @@
     flex: 1;
   }
   .regcard.has-time {
-    --cols: 28px 92px 52px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
+    --cols: 28px 5.75rem 52px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 6.5rem 6.5rem 40px 64px;
   }
   .body {
     position: relative;
@@ -1479,7 +1479,7 @@
     }
     .regcard,
     .regcard.has-time {
-      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 104px 104px 40px 64px;
+      --cols: 28px 5.75rem minmax(160px, 1fr) minmax(100px, 184px) minmax(80px, 170px) 6.5rem 6.5rem 40px 64px;
     }
   }
   @container register (max-width: 939px) {
@@ -1488,7 +1488,7 @@
     }
     .regcard,
     .regcard.has-time {
-      --cols: 28px 92px minmax(160px, 1fr) minmax(100px, 184px) 104px 104px 40px 64px;
+      --cols: 28px 5.75rem minmax(160px, 1fr) minmax(100px, 184px) 6.5rem 6.5rem 40px 64px;
     }
   }
   @container register (max-width: 849px) {
@@ -1497,13 +1497,13 @@
     }
     .regcard,
     .regcard.has-time {
-      --cols: 28px 92px minmax(140px, 1fr) minmax(90px, 184px) 104px 40px 64px;
+      --cols: 28px 5.75rem minmax(140px, 1fr) minmax(90px, 184px) 6.5rem 40px 64px;
     }
   }
   @container register (max-width: 679px) {
     .regcard,
     .regcard.has-time {
-      --cols: 28px 92px minmax(140px, 1fr) minmax(80px, 150px) 104px 40px 64px;
+      --cols: 28px 5.75rem minmax(140px, 1fr) minmax(80px, 150px) 6.5rem 40px 64px;
     }
   }
 </style>

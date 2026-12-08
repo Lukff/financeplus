@@ -48,14 +48,17 @@ const faces = tokens.type.fonts
 const block = (selector, lines, indent = "") =>
   `${indent}${selector} {\n${lines.map((l) => `${indent}  ${l}`).join("\n")}\n${indent}}`;
 
+// Text sizes go out in rem, so the text size of the computer scales them (spacing stays in px).
+const rem = (px) => `${parseFloat(px) / 16}rem`;
+
 // One utility class per text style (text-title-2, text-amount, ...).
 const textClasses = tokens.type.groups
   .flatMap((g) => g.styles.map((s) => ({ ...s, family: s.family ?? g.family })))
   .map((s) =>
     block(`.${s.name}`, [
       `font-family: var(--font-${s.family});`,
-      `font-size: ${s.fontSize};`,
-      `line-height: ${s.lineHeight};`,
+      `font-size: ${rem(s.fontSize)};`,
+      `line-height: ${rem(s.lineHeight)};`,
       `font-weight: ${s.fontWeight};`,
       ...(s.letterSpacing ? [`letter-spacing: ${s.letterSpacing};`] : []),
     ]),

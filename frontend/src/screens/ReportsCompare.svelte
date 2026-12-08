@@ -272,7 +272,7 @@
     margin: 0;
   }
   .totals dt {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
   }
@@ -287,7 +287,7 @@
   }
   .note {
     margin: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .common-title {
     margin: var(--space-2) 0 0;
@@ -311,6 +311,6 @@
   }
   .nested {
     flex: 1 1 100%;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 </style>

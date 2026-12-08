@@ -89,14 +89,14 @@ test("the shortcuts list key is fixed and cannot be taken", async ({ page }) => 
   await expect(editor(page).getByRole("alert")).toContainText("é da lista de atalhos");
 });
 
-test("the chosen keys are kept in the livro", async ({ page }) => {
+test("the chosen keys are kept in the perfil", async ({ page }) => {
   await row(page, "import")
     .getByRole("button", { name: /Alterar o atalho/ })
     .click();
   await page.keyboard.press("Control+Alt+i");
   await expect(row(page, "import").locator("kbd")).toHaveText("Ctrl Alt I");
   await page.reload();
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await goTo(page, "Configurações");
   await openEditor(page);
   await expect(row(page, "import").locator("kbd")).toHaveText("Ctrl Alt I");

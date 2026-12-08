@@ -64,9 +64,9 @@ test("the sync state is a dot on the ledger avatar, the foot has only Organizar 
   await page.getByRole("button", { name: "Escolher a pasta…" }).click();
 
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
-  const livro = nav.getByRole("button", { name: /^Livro / });
+  const perfil = nav.getByRole("button", { name: /^Perfil / });
   const dot = page.getByTestId("ledger-dot");
-  await expect(livro).toHaveAccessibleName("Livro Pessoal · ainda não enviado");
+  await expect(perfil).toHaveAccessibleName("Perfil Pessoal · ainda não enviado");
   await expect(dot).toBeVisible();
   await expect(dot).toHaveAttribute("data-tone", "warning");
   await expect(page.getByTestId("sync-chip")).toHaveCount(0);
@@ -77,19 +77,19 @@ test("the sync state is a dot on the ledger avatar, the foot has only Organizar 
   // Full form: the toggle is at the right of the ledger row, not at the bottom.
   expect(
     Math.abs(
-      (await box(toggle)).y + (await box(toggle)).height / 2 - ((await box(livro)).y + (await box(livro)).height / 2),
+      (await box(toggle)).y + (await box(toggle)).height / 2 - ((await box(perfil)).y + (await box(perfil)).height / 2),
     ),
   ).toBeLessThan(12);
-  expect((await box(toggle)).x).toBeGreaterThan((await box(livro)).x + (await box(livro)).width - 4);
+  expect((await box(toggle)).x).toBeGreaterThan((await box(perfil)).x + (await box(perfil)).width - 4);
   expect((await box(toggle)).y).toBeLessThan((await box(nav.getByRole("link", { name: "Início" }))).y);
 
   // Rail: the avatar keeps its dot and the expand toggle sits right below it.
   await page.keyboard.press("Control+b");
   await expect(dot).toBeVisible();
   const expand = nav.getByRole("button", { name: "Expandir barra lateral" });
-  expect((await box(expand)).y).toBeGreaterThan((await box(livro)).y);
+  expect((await box(expand)).y).toBeGreaterThan((await box(perfil)).y);
   expect((await box(expand)).y).toBeLessThan((await box(nav.getByRole("link", { name: "Início" }))).y);
-  await livro.click();
+  await perfil.click();
   await expect(page.getByTestId("ledger-send-now")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
@@ -141,7 +141,7 @@ test("the content width toggles from Configurações and from Ctrl+Shift+L, and 
   // Kept in the ledger: after a reload the picker has the default, and opening the ledger brings it back.
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-width", "centered");
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-width", "full");
 
   await page.keyboard.press("?");

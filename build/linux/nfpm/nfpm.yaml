@@ -4,7 +4,7 @@
 name: "financeplus"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.2.1"
+version: "0.3.0"
 section: "utils"
 priority: "optional"
 maintainer: "Lukff <Lukff@users.noreply.github.com>"

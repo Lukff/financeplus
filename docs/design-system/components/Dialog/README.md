@@ -4,7 +4,7 @@ Modal window for decisions that interrupt: confirming something irreversible, re
 
 **Markup:** `.fp-scrim` (veil, `z-dialog`) > `.fp-dialog[role=dialog][aria-modal=true]` with `aria-labelledby` and `aria-describedby` > header with `h2.fp-dialog-title` and a `×` button (`IconButton` `sm`, `Esc`) when dismissible, `p.fp-dialog-body`, content and `.fp-dialog-actions`. `--wide` for 560px. Svelte: props `open` (bind), `title`, `tone` (`default` | `danger`), `confirmLabel`, `cancelLabel`; events `confirm`, `cancel`.
 
-- The title is the question, with the name of the object ("Excluir o livro “Testes de importação”?").
+- The title is the question, with the name of the object ("Excluir o perfil “Testes de importação”?").
 - The text says the consequence and the way out ("Uma cópia fica em Backups por 30 dias").
 - Header and footer: every dismissible dialog has `×` at the top right. With a pending action, the footer has `Cancelar` (`quiet`) to the left of the action, which goes on the right with verb and object; deletions use `danger`, and the initial focus goes to `Cancelar`.
 - A dialog that only shows something (shortcuts, formats, details of a purchase, a notice that something cannot be deleted) has no footer: `×` and Esc close it. If it offers other actions ("Editar partes", "Alterar senha"), the button to leave them is `Fechar` (`quiet`), never `Cancelar`: there is nothing to cancel.

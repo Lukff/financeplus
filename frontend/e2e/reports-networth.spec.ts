@@ -109,7 +109,7 @@ test("the chosen period survives a reload (the meses mapping is in reportFilter.
   await openNetWorth(page, "100000");
   await period(page).selectOption("24-meses");
   await page.reload();
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await expect(tab(page, "Patrimônio")).toHaveAttribute("aria-selected", "true");
   await expect(period(page)).toHaveValue("24-meses");
 });

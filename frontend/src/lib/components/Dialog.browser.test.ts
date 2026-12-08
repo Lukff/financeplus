@@ -5,7 +5,7 @@ import Dialog from "./Dialog.svelte";
 import DialogInRowHarness from "../../test/DialogInRowHarness.svelte";
 
 // Uses Paraglide messages (default button labels), the focus rules and the Esc handling of the dialog.
-const title = "Excluir o livro “Testes”?";
+const title = "Excluir o perfil “Testes”?";
 const dialog = () => page.getByRole("dialog", { name: title });
 
 describe("Dialog", () => {

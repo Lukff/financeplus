@@ -143,7 +143,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
   }

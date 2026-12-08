@@ -23,7 +23,6 @@ async function chooseAccount(row: Locator, account = "Reserva") {
 
 async function pickTag(page: Page, row: Locator, name: string) {
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
-  await row.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill(name);
   await page.getByRole("option", { name: `Criar “${name}”` }).click();
   const done = row.getByRole("button", { name: "Pronto" });
@@ -147,7 +146,8 @@ test("at the smallest window the transfer buttons and the direction field are no
   const past = await buttons.evaluateAll((all) =>
     all.map((b) => b.getBoundingClientRect().right - b.closest("[role=cell]")!.getBoundingClientRect().right),
   );
-  expect(Math.max(...past)).toBeLessThanOrEqual(0);
+  // With room to spare: another system's font draws the same label a fraction wider.
+  expect(Math.max(...past)).toBeLessThanOrEqual(-4);
 
   await chooseAccount(pixRows(page).nth(0));
   await pixRows(page).nth(0).getByTestId("rule-offer").getByRole("button", { name: "Criar regra" }).click();

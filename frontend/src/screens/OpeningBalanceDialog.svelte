@@ -239,7 +239,7 @@
     border-radius: var(--radius-md);
     background: var(--info-soft);
     color: var(--info);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
   }
   .note p {

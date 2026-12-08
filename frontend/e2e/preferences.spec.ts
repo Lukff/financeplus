@@ -14,14 +14,14 @@ test("theme and width belong to each ledger", async ({ page }) => {
   // Another ledger has its own width; it has no theme yet, so it starts from the one last used here.
   await switchLedger(page);
   await expect(html(page)).toHaveAttribute("data-theme", "dark"); // the picker keeps the machine's last theme
-  await page.getByRole("button", { name: "Abrir o livro Família" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Família" }).click();
   await expect(html(page)).toHaveAttribute("data-width", "centered");
   await goTo(page, "Configurações");
   await page.getByRole("group", { name: "Tema" }).getByRole("button", { name: "Claro" }).click();
   await expect(html(page)).toHaveAttribute("data-theme", "light");
 
   await switchLedger(page);
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await expect(html(page)).toHaveAttribute("data-width", "full");
 });
@@ -51,7 +51,7 @@ test("values this machine kept before are copied into the ledger once", async ({
   // Clearing localStorage still preserves ledger preferences across reload.
   await page.evaluate(() => localStorage.removeItem("financeplus.theme"));
   await page.reload();
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await expect(html(page)).toHaveAttribute("data-width", "full");
 });

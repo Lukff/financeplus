@@ -3,8 +3,8 @@
 [![CI](https://github.com/Lukff/financeplus/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/Lukff/financeplus/actions/workflows/ci.yml)
 
 A personal finance desktop app with double-entry bookkeeping underneath and an interface made for
-people who are not accountants. It runs locally, has no server, and keeps each set of books
-("ledger") in its own SQLite file on your machine.
+people who are not accountants. It runs locally, has no server, and keeps each profile (its own set of books)
+in its own SQLite file on your machine.
 
 ![Home screen](docs/images/home.png)
 
@@ -15,13 +15,13 @@ people who are not accountants. It runs locally, has no server, and keeps each s
 ## Languages
 
 The interface is available in **Brazilian Portuguese** (the default) and **English**. Switch in
-Settings or in the command bar (`Ctrl K`); dates and numbers follow the chosen language. A ledger
+Settings or in the command bar (`Ctrl K`); dates and numbers follow the chosen language. A profile
 keeps its books in Brazilian reais or US dollars, and can hold accounts in the other currency.
 
 ## What it does
 
-- **Ledgers:** several independent ones, each with an optional password. The password locks opening
-  the ledger on this machine and encrypts its sync file; the local database and backups are not
+- **Profiles:** several independent ones, each with an optional password. The password locks opening
+  the profile on this machine and encrypts its sync file; the local database and backups are not
   encrypted.
 - **Entries:** "spent / received / transferred" for daily use, balanced splits underneath, and
   classification by tags organized in trees.
@@ -31,8 +31,8 @@ keeps its books in Brazilian reais or US dollars, and can hold accounts in the o
 - **Cards and planning:** statements and installments, recurring and one-off forecasts, monthly
   limits by tag.
 - **Reports:** spending, tag comparison, net worth and cash flow.
-- **Sync and backups:** each ledger can be sent to and received from a cloud-synced folder as one
-  file, encrypted with the ledger password (a ledger without a password is sent unencrypted only if
+- **Sync and backups:** each profile can be sent to and received from a cloud-synced folder as one
+  file, encrypted with the profile password (a profile without a password is sent unencrypted only if
   you choose that explicitly). Backups are made before anything replaces your data.
 
 Open banking, mobile apps and automatic background sync are not part of it. The full scope is in
@@ -51,33 +51,33 @@ the latest release. Its notes list the known limits.
 - Each archive holds the executable, the app's license and `THIRD_PARTY_NOTICES.txt`, with the
   licenses of what the executable includes.
 - From `0.2.0`, Windows also has an installer (`…-installer.exe`): it installs for
-  your user only, with a Start menu entry. Uninstalling keeps your ledgers unless you mark the
+  your user only, with a Start menu entry. Uninstalling keeps your profiles unless you mark the
   option to remove them.
 - From the same version, Debian and Ubuntu also have a package (`…-linux-amd64.deb`), installed with
-  `sudo apt install ./<file>`; removing it keeps your ledgers (tried on Ubuntu 26.04).
-- Development builds made before the first release used another database format: their ledgers
+  `sudo apt install ./<file>`; removing it keeps your profiles (tried on Ubuntu 26.04).
+- Development builds made before the first release used another database format: their profiles
   cannot be opened.
 
 ## Updating and going back
 
-Your ledgers are kept apart from the program (see *Privacy and data*), so replacing the program
+Your profiles are kept apart from the program (see *Privacy and data*), so replacing the program
 leaves them where they are.
 
 - **Update:** close the app, then run the new release's installer, install its `.deb`, or replace
-  the executable with the one in its archive. When a new version changes the ledger format, it first
-  keeps a copy of each ledger it opens, named `…-before-migration.db`, among that ledger's backups.
+  the executable with the one in its archive. When a new version changes the profile format, it first
+  keeps a copy of each profile it opens, named `…-before-migration.db`, among that profile's backups.
 - **Two computers on one synced folder:** update both. A computer on the older version refuses a
   folder file saved in a newer format, says so and changes nothing. Version `0.1.0` still lets
   "Manter a minha" ("Keep mine") replace such a file (the file replaced stays in that computer's
   backups): update before using it.
 - **Go back:** close the app and install the older release the same way (for the `.deb`,
-  `sudo apt install --allow-downgrades ./<file>`). If the ledger format did not change, that is all.
-  If the older version says a ledger was created by a newer one, open the app's data folder, find
-  the ledger's id in `ledgers.json`, move `ledgers/<id>.db` and its `-wal` and `-shm` files (if
+  `sudo apt install --allow-downgrades ./<file>`). If the profile format did not change, that is all.
+  If the older version says a profile was created by a newer one, open the app's data folder, find
+  the profile's id in `ledgers.json`, move `ledgers/<id>.db` and its `-wal` and `-shm` files (if
   any) somewhere safe, and copy the wanted `backups/<id>/…-before-migration.db` to
   `ledgers/<id>.db`. What you entered after the update is not in that copy.
 - **After going back, with sync:** the folder may still hold the newer version's file. Sending from
-  the older version replaces it with the restored ledger; update the other computer, or leave sync
+  the older version replaces it with the restored profile; update the other computer, or leave sync
   alone, if you still need what is in it.
 
 ## Build from source
@@ -155,16 +155,16 @@ Start with [`AGENTS.md`](AGENTS.md) (rules and architecture), then
 
 ## Privacy and data
 
-The app keeps ledgers, backups and logs in the local application data folder
+The app keeps profiles, backups and logs in the local application data folder
 (`%LOCALAPPDATA%\FinancePlus` on Windows, `~/.local/share/FinancePlus` on Linux), never inside a
-sync folder, and none of those files is encrypted. The ledger password is kept only in the operating
+sync folder, and none of those files is encrypted. The profile password is kept only in the operating
 system keyring; where there is none, it is typed each time.
 
 There is no telemetry. From `0.2.0`, the app asks GitHub for the latest release
-when it opens (Settings turns that off) and when you ask; nothing about you or your ledgers is sent,
+when it opens (Settings turns that off) and when you ask; nothing about you or your profiles is sent,
 and nothing is downloaded or installed.
 
-Real statements, ledger databases and backups never go into this repository. Samples used to study
+Real statements, profile databases and backups never go into this repository. Samples used to study
 a format stay in `local/`, which git ignores; fixtures in `testdata/` are synthetic.
 
 ## License

@@ -134,7 +134,7 @@ needs. Each area has its own file in [`decisions/`](decisions/); open it when th
   (README, *Updating and going back*). Wails' `pkg/updater` (alpha2.117) refuses the published
   archives, installs a download missing from `SHA256SUMS` unverified and, in a folder it cannot
   write (a `.deb` install), closes the app without reopening it; the findings are in the story
-  (`backlog.md`). A later try starts from them.
+  (`backlog/M12-installer-update.md`). A later try starts from them.
 - **Windows installer** *(Decided, M12-S2)*: NSIS, from `build/windows/nsis/project.nsi`. MSIX was
   ruled out: Windows installs a package only when it is signed by a certificate it trusts, and no
   paid signing is planned. It installs per user in `%LOCALAPPDATA%\Programs\FinancePlus` with no

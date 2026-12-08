@@ -75,8 +75,8 @@ class LedgerState {
    * protected before it opens; if that fails (no keyring here) it still opens, without one, and the
    * error is shown.
    */
-  async create(name: string, password = "", currency = "") {
-    const created = await LedgerService.Create(name, currency);
+  async create(name: string, password = "", currency = "", look = { color: "", icon: "" }) {
+    const created = await LedgerService.Create(name, currency, look.color, look.icon);
     if (password) {
       try {
         await LedgerService.SetPassword(created.id, password);
@@ -87,6 +87,15 @@ class LedgerState {
     }
     await this.open(created.id, password);
     return created;
+  }
+
+  async setLook(look: { color: string; icon: string }) {
+    const id = this.current?.id;
+    if (!id) return;
+    const updated = await LedgerService.SetLook(id, look.color, look.icon);
+    if (this.current?.id !== id) return; // closed or switched while saving
+    this.current = updated;
+    void syncStatus.refresh(); // the write raises no ledger-changed event
   }
 
   async rename(id: string, name: string) {

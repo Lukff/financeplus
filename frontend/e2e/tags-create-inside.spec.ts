@@ -18,7 +18,6 @@ test("import review: a subtag is created inside a tree from a line and selected 
   await review(page, ACCOUNT, "Nubank");
   const row = importRows(page).filter({ hasText: "EXEMPLO PEDAGIO" }).nth(0);
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
-  await row.getByRole("button", { name: "Tags", exact: true }).click();
   await search(page).fill("Padaria");
 
   // A new name offers both a top-level tag and one inside a tree; nothing is created yet.

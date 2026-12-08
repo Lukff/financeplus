@@ -20,6 +20,9 @@ type LedgerSummary struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Currency string `json:"currency"`
+	// Color and Icon are "" for the default.
+	Color string `json:"color"`
+	Icon  string `json:"icon"`
 	// LastOpened is an RFC 3339 UTC timestamp, empty if the ledger was never opened.
 	LastOpened string `json:"lastOpened"`
 	// Locked is true when opening the ledger asks for its password on this machine (an app lock,
@@ -33,7 +36,7 @@ type LedgerSummary struct {
 }
 
 func summary(e ledgers.Entry) LedgerSummary {
-	s := LedgerSummary{ID: e.ID, Name: e.Name, Currency: e.Currency, Locked: e.Locked, HasPassword: e.HasPassword, PasswordLost: e.PasswordLost}
+	s := LedgerSummary{ID: e.ID, Name: e.Name, Currency: e.Currency, Color: e.Color, Icon: e.Icon, Locked: e.Locked, HasPassword: e.HasPassword, PasswordLost: e.PasswordLost}
 	if !e.LastOpened.IsZero() {
 		s.LastOpened = e.LastOpened.UTC().Format(time.RFC3339)
 	}
@@ -54,8 +57,8 @@ func (s *LedgerService) List() ([]LedgerSummary, error) {
 }
 
 // Create makes a new ledger in the given currency (empty defaults to BRL). It does not open it.
-func (s *LedgerService) Create(name, cur string) (LedgerSummary, error) {
-	e, err := s.session.Manager().CreateWithCurrency(context.Background(), name, cur)
+func (s *LedgerService) Create(name, cur, color, icon string) (LedgerSummary, error) {
+	e, err := s.session.Manager().CreateProfile(context.Background(), name, cur, ledgers.Look{Color: color, Icon: icon})
 	if err != nil {
 		return LedgerSummary{}, err
 	}
@@ -88,6 +91,15 @@ func (s *LedgerService) Close() error {
 
 func (s *LedgerService) Rename(id, name string) (LedgerSummary, error) {
 	e, err := s.session.Rename(context.Background(), id, name)
+	if err != nil {
+		return LedgerSummary{}, err
+	}
+	return summary(e), nil
+}
+
+// SetLook changes a profile's color and icon.
+func (s *LedgerService) SetLook(id, color, icon string) (LedgerSummary, error) {
+	e, err := s.session.SetLook(context.Background(), id, ledgers.Look{Color: color, Icon: icon})
 	if err != nil {
 		return LedgerSummary{}, err
 	}

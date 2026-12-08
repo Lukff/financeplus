@@ -86,7 +86,7 @@ test("Ajustar saldo inicial has a visible label in the Contas list and in the re
 
 test("the picker keeps delete in the row menu, centers the column and spaces its buttons", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Excluir o livro Pessoal" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Excluir o perfil Pessoal" })).toHaveCount(0);
   const column = page.locator("main.picker > ul");
   const box = await column.boundingBox();
   const viewport = page.viewportSize()!;
@@ -103,6 +103,6 @@ test("the picker keeps delete in the row menu, centers the column and spaces its
   expect(b.left - a.right).toBeGreaterThanOrEqual(8);
 
   await page.getByRole("button", { name: "Mais ações: Pessoal", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Excluir o livro Pessoal" }).click();
+  await page.getByRole("menuitem", { name: "Excluir o perfil Pessoal" }).click();
   await expect(page.getByRole("dialog", { name: /Excluir/ })).toBeVisible();
 });

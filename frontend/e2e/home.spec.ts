@@ -12,7 +12,7 @@ async function spend(page: Page, digits: string, description: string, from?: str
 
 test("a ledger without accounts invites the user to create one", async ({ page }) => {
   await openLedger(page);
-  await expect(page.getByRole("heading", { name: "Seu livro ainda não tem contas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seu perfil ainda não tem contas" })).toBeVisible();
 
   await page.getByRole("button", { name: "Cadastrar conta" }).click();
   await expect(page).toHaveURL(/#\/contas$/);

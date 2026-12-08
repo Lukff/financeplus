@@ -9,9 +9,11 @@
   import { syncIcons } from "$lib/syncIcons";
   import { syncStatus } from "$lib/sync.svelte";
 
+  import ProfileAvatar from "./ProfileAvatar.svelte";
+
   interface Props {
     /** The open ledger: its name is always visible (full form) or in the avatar's title (rail). */
-    ledger: { name: string };
+    ledger: { name: string; color?: string; icon?: string };
     rail?: boolean;
     onswitch: () => void;
   }
@@ -27,7 +29,6 @@
   let popup = $state<HTMLElement>();
   let pos = $state<{ top: number; left: number } | null>(null);
 
-  const initial = $derived([...ledger.name][0]?.toUpperCase() ?? "");
   const syncState = $derived(syncStatus.status?.state);
   const dot = $derived(syncDotFor(syncState));
   const chip = $derived(chipFor(syncState));
@@ -149,8 +150,8 @@
     onclick={() => (open ? hide(true) : void show())}
     onkeydown={onTriggerKey}
   >
-    <span class="avatar" aria-hidden="true">
-      {initial}
+    <span class="avatar">
+      <ProfileAvatar color={ledger.color} icon={ledger.icon} />
       {#if dot}<span class={["dot", `dot--${dot.tone}`]} data-testid="ledger-dot" data-tone={dot.tone}></span>{/if}
     </span>
     {#if !rail}
@@ -249,14 +250,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    border-radius: var(--radius-md);
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 800;
-    font-size: 14px;
   }
   .dot {
     position: absolute;
@@ -285,7 +278,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
   }
   .trigger :global(.chev) {
@@ -336,11 +329,11 @@
     flex-direction: column;
   }
   .note-title {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
   .note-hint {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
   }

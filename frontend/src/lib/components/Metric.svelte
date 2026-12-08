@@ -84,8 +84,8 @@
   }
   /* Pomar MetricCard: the figures inside a card are 18–24 px. */
   .kpi :global(.fp-amount) {
-    font-size: 22px;
-    line-height: 28px;
+    font-size: 1.375rem;
+    line-height: 1.75rem;
     letter-spacing: -0.01em;
   }
 </style>

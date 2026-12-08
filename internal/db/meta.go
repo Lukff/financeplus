@@ -14,6 +14,9 @@ import (
 const (
 	MetaLedgerID      = "ledger_id"
 	MetaDisplayName   = "display_name"
+	MetaLookPrefix    = "look."
+	MetaLookColor     = MetaLookPrefix + "color"
+	MetaLookIcon      = MetaLookPrefix + "icon"
 	MetaChangeCounter = "change_counter"
 	MetaCurrency      = "currency"
 )

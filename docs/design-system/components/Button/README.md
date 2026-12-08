@@ -9,7 +9,7 @@ Text action button, in six variants and three sizes; use a single primary per sc
 - `soft`: suggested action inside an already highlighted context ("Criar regra" in the correction prompt).
 - `ghost`: secondary action that looks like a link ("Ajustar", "Ver tudo").
 - `quiet`: dismiss ("Cancelar", "Agora não").
-- `danger`: only in the confirmation of something that erases data ("Excluir livro", "Desfazer importação"). Never as the first option of a menu.
+- `danger`: only in the confirmation of something that erases data ("Excluir perfil", "Desfazer importação"). Never as the first option of a menu.
 
 **Do:** verbs in the infinitive or in the user's past tense ("Importar 13 lançamentos", "Gastei"); say the number when it matters. Show the shortcut with `fp-kbd` when there is one. **Don't:** two primaries together; icon without text (use IconButton); text in capitals.
 

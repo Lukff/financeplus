@@ -217,7 +217,7 @@
   .head {
     flex-wrap: wrap;
     gap: 0 var(--space-3);
-    font-size: 13px;
+    font-size: 0.8125rem;
     padding: 0 6px var(--space-2);
     align-items: baseline;
   }

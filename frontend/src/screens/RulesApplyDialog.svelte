@@ -120,7 +120,7 @@
     margin: 0;
   }
   .note {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .items {
     list-style: none;
@@ -137,7 +137,7 @@
     grid-template-columns: 76px minmax(0, 1fr) auto;
     gap: var(--space-2);
     align-items: start;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .what {
     display: flex;
@@ -157,6 +157,6 @@
     align-items: center;
   }
   .by {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 </style>

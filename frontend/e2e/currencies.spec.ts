@@ -82,11 +82,11 @@ test("a dollar account in a real ledger: opening balance, spending, a transfer a
 test("a ledger kept in dollars formats its totals in dollars and converts a real account", async ({ page }) => {
   await openLedger(page);
   await switchLedger(page);
-  await page.getByRole("button", { name: "Novo livro" }).click();
+  await page.getByRole("button", { name: "Novo perfil" }).click();
   const create = page.getByRole("dialog");
-  await create.getByLabel("Nome do livro").fill("Viagem");
+  await create.getByLabel("Nome do perfil").fill("Viagem");
   await create.getByText("Dólar americano ($)", { exact: true }).click();
-  await create.getByRole("button", { name: "Criar livro" }).click();
+  await create.getByRole("button", { name: "Criar perfil" }).click();
   await expect(page.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
 
   await goTo(page, "Contas");

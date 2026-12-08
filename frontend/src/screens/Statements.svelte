@@ -422,7 +422,7 @@
     align-items: flex-end;
   }
   .forecast {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .note {
     margin: 0 var(--space-4) var(--space-3);

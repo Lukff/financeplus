@@ -4,6 +4,7 @@
   import { formatBRL } from "$lib/format";
   import ChartFrame from "./ChartFrame.svelte";
   import ChartTooltip from "./ChartTooltip.svelte";
+  import { xAxisProps } from "./axis";
   import { stepAfter } from "./stepCurve";
   import {
     categoryTooltip,
@@ -109,9 +110,7 @@
     annotations,
     props: {
       yAxis: { format: formatAxisReaisValue, ticks: 4 },
-      // One label per data point (cash flow has dozens) would print on top of each other: keep the
-      // first and last and drop the ones that would overlap.
-      xAxis: { tickOcclusion: { padding: 16, priority: "start-end" as const } },
+      xAxis: xAxisProps(),
       spline: step ? { curve: stepAfter } : undefined,
       // With a data-driven domain the area must stop at the bottom of the domain, not at zero: zero
       // lies outside the plot and the fill would spill below the chart (seen in the real window).

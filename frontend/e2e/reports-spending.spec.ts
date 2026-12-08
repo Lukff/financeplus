@@ -308,3 +308,22 @@ test("a limit over some accounts is announced, and 'Ver só essas contas' narrow
   await expect(page.getByTestId("limit-line")).toBeVisible();
   await expect(page.getByTestId("spending-limit-note")).toContainText(/Passou do limite em 1 de 6 meses/);
 });
+
+test("pointing at or focusing a bar says what the others share with it, and the click still opens the tag", async ({
+  page,
+}) => {
+  await setup(page);
+  await bar(page, "Viagem").hover();
+  await expect(bar(page, "Lazer")).toContainText(/20,00 de R\$\s50,00/);
+  await expect(bar(page, "Casa")).not.toContainText(" de R$");
+  await expect(bar(page, "Viagem")).toHaveAccessibleDescription(/^Também em: Lazer R\$\s20,00$/);
+
+  await page.mouse.move(0, 0);
+  await expect(bar(page, "Lazer")).not.toContainText(" de R$");
+
+  await bar(page, "Viagem").hover();
+  await bar(page, "Lazer").focus();
+  await expect(bar(page, "Viagem")).toContainText(/20,00 de R\$\s20,00/);
+  await bar(page, "Lazer").press("Enter");
+  await expect(page.getByRole("heading", { name: "Dentro de Lazer" })).toBeVisible();
+});

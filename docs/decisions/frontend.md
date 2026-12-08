@@ -17,9 +17,8 @@
   pnpm dev dependency loaded from `node_modules`, so builds need no network. Strategy is
   `["globalVariable", "baseLocale"]` (no URL or cookie), with `overwriteGetLocale(() => locale.current)`
   in `lib/locale.svelte.ts` so switching languages in Settings or the Command Bar updates the UI
-  reactively without reloading; `<html lang>` mirrors `locale.current`. The `locale` preference
-  (`pt-BR` or `en`) lives in the ledger with a `localStorage` copy (`financeplus.locale`) for the
-  ledger picker.
+  reactively without reloading; `<html lang>` mirrors `locale.current`. Where the language is
+  stored: *Language*, below.
   - The Go core never returns user-facing text: it returns **error codes + parameters**, and
     the frontend translates them.
   - Dates and amounts formatted with the browser `Intl` API for the active locale (`pt-BR` or
@@ -38,7 +37,7 @@
   - 8 categorical **tag color slots** (`tag-1` to `tag-8`, order validated for color blindness,
     never reordered) + `tag-none`; sequential (violet) and diverging (blue/orange) scales for
     charts, consumed by LayerChart.
-  - UI vocabulary: "livro" / "book" (ledger), "O que eu tenho / O que eu devo" / "What I have / What I owe"
+  - UI vocabulary: "perfil" / "profile" (what code, schema and docs call a ledger), "O que eu tenho / O que eu devo" / "What I have / What I owe"
     (assets/liabilities), "Gastei / Recebi / Transferi / Comprei no cartão" / "Expense / Income / Transfer /
     Card purchase", "Saiu de / Foi para" / "From / To", "Favorecido" / "Payee". No accounting terms outside
     the advanced splits section.
@@ -217,6 +216,20 @@
   with `prettier-plugin-svelte`, `printWidth: 120`, `endOfLine: "auto"`) are devDependencies in
   `frontend/package.json` (`pnpm --dir frontend run lint` and `format:check`, part of `task lint`).
 - **Go module name** is `financeplus` (private for now; rename if the repository is published).
+- **Settings by owner** *(Decided 07/12/2026, M13-S1)*: Configurações has the tabs "Este perfil"
+  (what is stored in the ledger, its sync and backups) and "Este computador" (`?aba=computador`; what
+  belongs to the machine and "Sobre"). A new setting goes in the tab of where it is stored. The start
+  screen shows the computer's tab alone.
+- **Language** *(Decided 07/12/2026, M13-S2)*: the computer's, in `settings.json`
+  (`ComputerService`), copied to webview storage for the first paint. A profile may override it
+  (ledger preference `locale_override`: `off` or a language), never on the start screen. The old
+  `locale` preference is only read, once, to set the override when it differs from the computer's.
+- **Text size** *(Decided 07/12/2026, M13-S3)*: per computer, 100, 110 (default) or 120% on the root
+  font size. Only text scales: font sizes and line heights are written in rem (px / 16), spacing,
+  radii and control sizes stay in px. A new font size is never written in px.
+- **Profile color and icon** *(Decided 07/12/2026, M13-S5)*: one of 6 colors and 12 Lucide icons,
+  stored in the ledger (`look.color`, `look.icon`; "" is the default) and copied to `ledgers.json`
+  on create, open, add from a sync folder, receive and restore. They show only on `ProfileAvatar`.
 
 ## Window and title bar
 

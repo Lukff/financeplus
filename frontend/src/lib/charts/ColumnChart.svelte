@@ -4,6 +4,7 @@
   import { formatBRL } from "$lib/format";
   import ChartFrame from "./ChartFrame.svelte";
   import ChartTooltip from "./ChartTooltip.svelte";
+  import { xAxisProps } from "./axis";
   import { stepPath } from "$lib/limitLine";
   import {
     categoryTooltip,
@@ -122,9 +123,7 @@
     grid={{ x: false }}
     props={{
       yAxis: { format: formatAxisReaisValue, ticks: 4 },
-      // With 12 or 24 months the labels ("dez/2025") are wider than their column and print on top of
-      // each other: keep the first and last and drop the ones that would overlap.
-      xAxis: { tickOcclusion: { padding: 16, priority: "start-end" } },
+      xAxis: xAxisProps(),
       bars: { radius: 4 },
     }}
     onBarClick={(_e: MouseEvent, detail: any) =>

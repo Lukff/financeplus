@@ -11,7 +11,7 @@
   position: relative;
   width: 100%;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink-muted);
   /* Native light-dark() in LayerChart (tooltip) follows the app theme, not the OS. */
   color-scheme: light;
@@ -28,7 +28,7 @@
   fill: var(--ink-muted);
   stroke: none;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .fp-chart .lc-axis-rule,
@@ -134,13 +134,13 @@
   box-shadow: var(--shadow-pop);
   border: 1px solid var(--line);
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   backdrop-filter: none;
 }
 .lc-tooltip-header {
   font-family: var(--font-sans);
   font-weight: 800;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink);
   border-bottom: 1px solid var(--line);
   margin-bottom: 4px;

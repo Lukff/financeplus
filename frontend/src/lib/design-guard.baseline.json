@@ -7,7 +7,7 @@
   "lib/components/LedgerMenu.svelte": {
     "styleLines": 0,
     "shared": 0,
-    "raw": 16
+    "raw": 14
   },
   "lib/components/ListRow.svelte": {
     "styleLines": 0,
@@ -160,9 +160,9 @@
     "raw": 0
   },
   "screens/ImportFlow.svelte": {
-    "styleLines": 270,
+    "styleLines": 264,
     "shared": 17,
-    "raw": 14
+    "raw": 13
   },
   "screens/ImportHistory.svelte": {
     "styleLines": 166,

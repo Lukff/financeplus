@@ -2,7 +2,7 @@
 //
 //   /sync/meu              holds this ledger's file (accepted; state both_changed)
 //   /sync/inexistente      missing or unreadable      /sync/somente-leitura   not writable
-//   /dados/sync            inside the data folder     /sync/outro-livro       used by "Família"
+//   /dados/sync            inside the data folder     /sync/outro-perfil       used by "Família"
 //   /sync/arquivo-de-outro holds another ledger's file /sync/varios            holds several
 //   anything else under /sync is empty and writable
 
@@ -71,10 +71,10 @@ function validate(folder: string): { remote: Config["remote"] } {
   const f = folder.trim();
   if (!f || f === "/sync/inexistente") fail("sync_folder_unavailable");
   if (f.startsWith("/dados")) fail("sync_folder_inside_data");
-  if (f === "/sync/outro-livro") fail("sync_folder_used_by_ledger", { ledger_name: "Família" });
+  if (f === "/sync/outro-perfil") fail("sync_folder_used_by_ledger", { ledger_name: "Família" });
   if (f === "/sync/arquivo-de-outro")
     fail("sync_folder_other_ledger", { ledger_id: "mock-other", registered_here: true });
-  if (f === "/sync/livro-excluido")
+  if (f === "/sync/perfil-excluido")
     fail("sync_folder_other_ledger", { ledger_id: "mock-gone", registered_here: false });
   if (f === "/sync/varios") fail("sync_folder_several_ledgers");
   if (f === "/sync/somente-leitura") fail("sync_folder_not_writable");
@@ -134,6 +134,8 @@ export function createSyncBackend(
     id: string;
     name: string;
     currency: string;
+    color: string;
+    icon: string;
     lastOpened: string;
     locked: boolean;
     hasPassword: boolean;
@@ -142,6 +144,8 @@ export function createSyncBackend(
     id: "x",
     name: "x",
     currency: "BRL",
+    color: "",
+    icon: "",
     lastOpened: "",
     locked: false,
     hasPassword: false,
@@ -248,9 +252,9 @@ export function createSyncBackend(
           case "/nuvem/ja-aqui":
             fail("sync_ledger_already_here", { ledger_name: "Família", ledger_id: "mock-2" });
             break;
-          case "/sync/livro-excluido":
+          case "/sync/perfil-excluido":
           case "/nuvem/sem-senha":
-          case "/nuvem/livro":
+          case "/nuvem/perfil":
           case "/nuvem/incompleto":
           case "/nuvem/versao-nova":
             break;
@@ -263,7 +267,7 @@ export function createSyncBackend(
         if (!plain && passphrase !== "frase de teste 123") fail("sync_passphrase_wrong");
         if (folder === "/nuvem/incompleto") fail("sync_remote_incomplete");
         if (folder === "/nuvem/versao-nova") fail("sync_schema_too_new", { found: 99, supported: 10 });
-        const added = addLedger("Livro da pasta");
+        const added = addLedger("Perfil da pasta");
         if (!plain && !(globalThis as { __mockNoKeyring?: boolean }).__mockNoKeyring)
           passwords.set(added.id, passphrase);
         return ok(added);

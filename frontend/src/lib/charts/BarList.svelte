@@ -113,18 +113,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
   .value {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
   .share {
     min-width: 48px;
     text-align: right;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
     font-variant-numeric: tabular-nums;

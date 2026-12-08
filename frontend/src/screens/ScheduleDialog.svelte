@@ -637,14 +637,14 @@
   .kind button {
     min-height: 22px;
     padding: 2px 8px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .sent {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .sent .days {
     width: 96px;
@@ -656,8 +656,8 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    font-size: 12.5px;
-    line-height: 18px;
+    font-size: 0.78125rem;
+    line-height: 1.125rem;
     font-weight: 600;
     color: var(--ink-muted);
   }
@@ -718,7 +718,7 @@
     background: var(--surface);
     color: var(--ink-muted);
     font: inherit;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: capitalize;
     cursor: pointer;

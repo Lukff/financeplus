@@ -11,7 +11,6 @@ const JOAO = "JOAO EXEMPLO PEREIRA";
 
 async function pickTag(page: Page, row: Locator, category: string, opts: { create?: boolean } = {}) {
   await row.getByRole("button", { name: /^Mudar as tags de/ }).click();
-  await row.getByRole("button", { name: "Tags", exact: true }).click();
   await page.getByRole("combobox", { name: "Procurar tag" }).fill(category);
   if (opts.create) await page.getByRole("option", { name: `Criar “${category}”` }).click();
   else await page.getByRole("option", { name: category, exact: true }).click();

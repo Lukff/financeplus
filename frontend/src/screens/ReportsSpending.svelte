@@ -33,6 +33,7 @@
     effectiveNode,
     flattenTags,
     parseSpendingState,
+    sharedWith,
     spendingMonthOptions,
     stackedData,
     tagIdOfKey,
@@ -194,6 +195,25 @@
     rows[target]?.focus();
   }
   const showOverlap = $derived(!!breakdown && treesShown(breakdown, onlyRoots) > 1);
+  // The bar the others are compared with: the last one the pointer or the keyboard reached.
+  let active = $state<string | null>(null);
+  $effect(() => {
+    void router.path; // a row that goes away never says it was left
+    active = null;
+  });
+  const chosen = $derived.by(() => {
+    const item = showOverlap ? items.find((i) => i.key === active) : undefined;
+    const tagId = item ? tagIdOfKey(item.key) : null;
+    return item && tagId ? { key: item.key, tagId } : null;
+  });
+  const shared = $derived(chosen && breakdown ? sharedWith(breakdown, chosen.tagId) : new Map<number, number>());
+  const sharedText = $derived.by(() => {
+    const list = ranked.flatMap((i) => {
+      const amount = shared.get(tagIdOfKey(i.key) ?? 0);
+      return amount ? [`${i.label} ${formatBRL(amount)}`] : [];
+    });
+    return list.length ? m.reports_spending_shared_with({ list: list.join(", ") }) : m.reports_spending_shared_none();
+  });
   const filterOnly = $derived(
     node === 0 && onlyRoots.length === 0 && filter.tagIds.length === 1 ? filter.tagIds[0] : 0,
   );
@@ -363,6 +383,9 @@
               limit={limit?.planned ?? null}
               {largest}
               color={item.color}
+              shared={chosen && chosen.key !== item.key ? (shared.get(tagId ?? 0) ?? 0) : null}
+              description={chosen?.key === item.key ? sharedText : ""}
+              onactive={(on) => (active = on ? item.key : null)}
               onselect={() => pick(item.key)}
               leads={tagId ? "drill" : item.key === DIRECT_KEY || item.key === UNTAGGED_KEY ? "register" : undefined}
               action={showLimits && tagId && !limit && !other ? setLimitAction : undefined}
@@ -472,11 +495,11 @@
   .elsewhere {
     margin: 0 0 var(--space-1);
     padding: 0 10px 0 26px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .limit-note {
     margin: var(--space-2) 0 0;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .spending {
     display: flex;
@@ -561,7 +584,7 @@
   .hint,
   .overlap {
     margin: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .totals {
     display: flex;
@@ -570,7 +593,7 @@
     margin: 0;
   }
   .totals dt {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--ink-muted);
   }

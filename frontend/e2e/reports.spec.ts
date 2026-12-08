@@ -67,7 +67,7 @@ test("tab and filters live in the URL, survive a reload and clear in one action"
 
   // A reload drops the in-memory ledger of the mock; the filters come back from the address alone.
   await page.reload();
-  await page.getByRole("button", { name: "Abrir o livro Pessoal" }).click();
+  await page.getByRole("button", { name: "Abrir o perfil Pessoal" }).click();
   await expect(tab(page, "Gastos")).toHaveAttribute("aria-selected", "true");
   await expect(filters(page).getByLabel("Período")).toHaveValue("este-mes");
   await expect(page.getByRole("button", { name: "Tirar o filtro Incluir lançamentos sem tags" })).toBeVisible();

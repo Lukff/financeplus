@@ -13,7 +13,7 @@ These documents are in English. Interface wording is quoted as the app shows it 
 
 ## Voice and text
 
-- Interface text is Brazilian Portuguese, implicit second person, short sentences. "Qual livro vamos abrir?", "Lembrar dessa escolha?".
+- Interface text is Brazilian Portuguese, implicit second person, short sentences. "Qual perfil vamos abrir?", "Lembrar dessa escolha?".
 - Action labels in the user's vocabulary: **Gastei, Recebi, Transferi, Comprei no cartão**. Accounts grouped as **O que eu tenho** and **O que eu devo**. "Saiu de" and "Foi para" instead of source and destination.
 - Never in the ordinary interface: "débito", "crédito", "conta de despesa", "lançamento contábil", "ativo", "passivo".
 - Buttons say what happens and to how many things ("Importar 13 lançamentos"). Error messages say what happened and what is still safe, without apologies.
@@ -36,6 +36,9 @@ These documents are in English. Interface wording is quoted as the app shows it 
 - Scale: `text-display` 32 (the main number), `text-title-1` 28 (greeting), `text-title-2` 21 (work screen title), `text-title-3` 15 (card title), `text-body` 14/500, `text-body-strong` 14/700, `text-label` 13/700, `text-caption` 12/600, `text-micro` 11/700, `text-amount-lg` 30/800, `text-amount` 13/800.
 - Titles and numbers in 800, labels in 700, running text in 500. Do not use 400 below 14px: Manrope gets too thin on ordinary screens.
 - Monospace (`font-mono`, system fonts) only for the raw bank statement text and rules (`text-statement`).
+- **Text size**: the user picks 100, 110 (default) or 120% per computer. The sizes above are those of
+  100%; font sizes and line heights are written in rem so they follow it, while spacing, radii and
+  control sizes stay fixed.
 
 ## Space, shape and depth
 
@@ -53,7 +56,7 @@ These documents are in English. Interface wording is quoted as the app shows it 
 
 ## Screens
 
-Six destinations on the bar, in this order (Ctrl+1…6): **Início**, **Contas**, **Planejar** (recurring bills, budget, suggestions) and **Relatórios**; at the foot of the bar, **Organizar** (tags, payees, rules) and **Configurações**. The tabs of Planejar and Organizar are navigations (`?aba=`), so the back button and links work. Off the bar: **Importar extrato** (opens from Contas, from the register, from Início or by dropping a file; Contas stays marked), sync and the version choice.
+Six destinations on the bar, in this order (Ctrl+1…6): **Início**, **Contas**, **Planejar** (recurring bills, budget, suggestions) and **Relatórios**; at the foot of the bar, **Organizar** (tags, payees, rules) and **Configurações**. The tabs of Planejar, Organizar and Configurações are navigations (`?aba=`), so the back button and links work. Off the bar: **Importar extrato** (opens from Contas, from the register, from Início or by dropping a file; Contas stays marked), sync and the version choice.
 
 Every screen sits in a centered column of up to `size-content` (1280px), with a `space-8` margin (see Page). Page notices use a strip (Strip). Creation dialogs follow Creation dialogs.
 

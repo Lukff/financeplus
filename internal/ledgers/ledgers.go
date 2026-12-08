@@ -40,9 +40,12 @@ var (
 )
 
 type Entry struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Currency   string    `json:"currency,omitempty"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Currency string `json:"currency,omitempty"`
+	// Color and Icon copy the ledger's own look; "" is the default.
+	Color      string    `json:"color,omitempty"`
+	Icon       string    `json:"icon,omitempty"`
 	LastOpened time.Time `json:"lastOpened"` // zero if never opened
 	// HasPassword is true when the ledger has a password; the password itself lives only in this
 	// machine's keyring. AskPassword is this machine's "ask for it to open" setting.
@@ -160,7 +163,16 @@ func (m *Manager) Create(ctx context.Context, name string) (Entry, error) {
 // CreateWithCurrency makes a new ledger named name in cur (empty defaults to currency.Default)
 // and returns its entry. It does not open it.
 func (m *Manager) CreateWithCurrency(ctx context.Context, name, cur string) (Entry, error) {
-	name, err := cleanName(name)
+	return m.CreateProfile(ctx, name, cur, Look{})
+}
+
+// CreateProfile is CreateWithCurrency with the color and icon chosen for it.
+func (m *Manager) CreateProfile(ctx context.Context, name, cur string, look Look) (Entry, error) {
+	look, err := cleanLook(look)
+	if err != nil {
+		return Entry{}, err
+	}
+	name, err = cleanName(name)
 	if err != nil {
 		return Entry{}, err
 	}
@@ -190,10 +202,16 @@ func (m *Manager) CreateWithCurrency(ctx context.Context, name, cur string) (Ent
 	if err != nil {
 		return Entry{}, err
 	}
-	if err := conn.Close(); err != nil {
-		return Entry{}, fmt.Errorf("close new ledger: %w", err)
+	if look != (Look{}) {
+		err = db.WriteQuietly(ctx, conn, func(tx *sql.Tx) error { return writeLook(ctx, tx, look) })
 	}
-	entry := Entry{ID: id, Name: name, Currency: cur}
+	if cerr := conn.Close(); cerr != nil && err == nil {
+		err = fmt.Errorf("close new ledger: %w", cerr)
+	}
+	if err != nil {
+		return Entry{}, err
+	}
+	entry := Entry{ID: id, Name: name, Currency: cur, Color: look.Color, Icon: look.Icon}
 	if err := m.save(append(entries, entry)); err != nil {
 		return Entry{}, err
 	}
@@ -239,6 +257,9 @@ func (m *Manager) open(ctx context.Context, id, password string) (*sql.DB, Entry
 		}
 	}
 	entries[i].LastOpened = opened
+	if look, err := readLook(ctx, conn); err == nil {
+		entries[i].Color, entries[i].Icon = look.Color, look.Icon
+	}
 	if err := m.save(entries); err != nil {
 		conn.Close()
 		return nil, Entry{}, err
@@ -429,7 +450,8 @@ func (m *Manager) rebuild(ctx context.Context) ([]Entry, error) {
 			slog.Warn("skipping file while rebuilding registry", "file", f.Name(), "error", err)
 			continue
 		}
-		e := Entry{ID: id, Name: info.Name, Currency: info.Currency}
+		look := knownLook(info.Color, info.Icon)
+		e := Entry{ID: id, Name: info.Name, Currency: info.Currency, Color: look.Color, Icon: look.Icon}
 		// The registry is the only record of a password besides the keyring: a rebuilt one finds it there.
 		if m.vault != nil {
 			if _, ok, err := m.vault.Recall(id); err == nil && ok {

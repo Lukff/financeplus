@@ -124,7 +124,7 @@ docs/                 # design-system/: the Pomar
   syntax for local state). Component "events" from the design system READMEs become
   **callback props** (`onsave`). If in doubt between the old and new pattern, stop and ask.
 - **UI text:** PT-BR, always through i18n messages (Paraglide JS), never hardcoded. Use the
-  design system vocabulary ("livro", "Gastei / Recebi / Transferi", "Saiu de / Foi para",
+  design system vocabulary ("perfil"=ledger, "Gastei / Recebi / Transferi", "Saiu de / Foi para",
   "Favorecido"); no accounting terms outside the advanced splits section. Amounts with
   `Intl.NumberFormat('pt-BR')` and the minus sign `−` (U+2212).
 - **Design system:** use tokens (`var(--token)`) and `fp-*` classes; Lucide icons; Manrope

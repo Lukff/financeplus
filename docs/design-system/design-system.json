@@ -29,10 +29,10 @@
     "Brand"
   ],
   "lastChange": {
-    "at": "2026-11-29T00:40:00Z",
+    "at": "2026-12-08T21:30:00Z",
     "by": "Lucas",
     "via": "Claude Code",
-    "note": "Home: new CardGrid component, the grid of summary cards (height set by the content up to 420px, no card alone next to an empty column, centered empty state and a chart that fills the card)."
+    "note": "ReviewGroups: the import review can be done a group of lines at a time, accepting what each line proposes, or with one choice for the group; the loose lines go one at a time."
   },
   "layout": "files",
   "libraries": [],
