@@ -367,3 +367,4 @@ No sync question is open.
 | 07/12/2026 | **`0.2.1` published**: a statement can be dragged onto the window on Windows and Linux, and the window resizes beside a scrollbar. |
 | 07/12/2026 | **Next wave chosen** by the user: profiles, font size, computer and ledger settings apart, language per computer; then overlapping spending bars and another import review layout (`backlog.md`, *Ideas*). |
 | 07/12/2026 | **M13 detailed** in `backlog.md` (S1 to S5): "perfil" with synced color and icon, text size and language per computer, two settings tabs. |
+| 08/12/2026 | **`0.3.0` published**: import review in groups, what the spending bars share, profiles with color and icon, and the computer's settings apart from the profile's. |

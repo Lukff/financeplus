@@ -30,11 +30,16 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 - [UX5: Command bar](backlog/UX5-command-bar.md): stories UX5-S1 to UX5-S3. Verified by the user on 26/11/2026.
 - [M10: Statement import: transfers and more formats](backlog/M10-statement-import.md): stories M10-S1 to M10-S5. S1 to S4 built and checked in the real window with synthetic files (01/12/2026); S5 (more OFX files) is on hold until a real sample exists, and the real-bank checks are in *Open checks*.
 - [M11: First release: branches, versions and a release pipeline](backlog/M11-first-release.md): stories M11-S1 to M11-S6. `v0.1.0` published on 03/12/2026.
-- [M12: Installer and update path](backlog/M12-installer-update.md): stories M12-S1 to M12-S5 (S4 dropped). Published up to `v0.2.1` on 07/12/2026; the missing WebView2 case (S2), the migration criterion (S5) and the checks in *Open checks* are still open.
+- [M12: Installer and update path](backlog/M12-installer-update.md): stories M12-S1 to M12-S5 (S4 dropped). Published up to `v0.3.0` on 08/12/2026; the missing WebView2 case (S2), the migration criterion (S5) and the checks in *Open checks* are still open.
 
 ---
 
 ## Current milestone
+
+**Published (08/12/2026):** [`v0.3.0`](https://github.com/Lukff/financeplus/releases/tag/v0.3.0),
+tag on `ade70db`, carries M13 (S1 to S5), M14 (S1) and M15 (S1 to S3). Release notes written by
+Claude and approved by the user. The published executables were not downloaded or tried, and the
+Linux limits repeated in the notes were not checked again.
 
 ### M13: Profiles and the computer's settings
 
@@ -42,7 +47,7 @@ Archived with their stories, acceptance criteria and notes in `docs/backlog/`:
 and icon, and what belongs to the computer (language, text size, update check) is set apart from what
 belongs to the profile.
 
-**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 to S3 built.
+**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 to S5 built.
 
 **Decisions (07/12/2026, by the user):**
 - The interface says **"perfil"** where it said "livro". Code, schema, files and these documents
