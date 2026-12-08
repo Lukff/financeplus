@@ -169,6 +169,37 @@ func ReportOverlap(ctx context.Context, q Querier, s ReportScope, tagA, tagB int
 	return r, nil
 }
 
+// ReportSharedRow is what the splits tagged in two trees add up to; RootA < RootB.
+type ReportSharedRow struct {
+	RootA, RootB int64
+	Amount       int64
+}
+
+// ReportSharedByRoots sums, for each pair of trees, the splits of the scope tagged in both. A split
+// has at most one tag per tree, so it counts once in each pair.
+func ReportSharedByRoots(ctx context.Context, q Querier, s ReportScope) ([]ReportSharedRow, error) {
+	cte := `rooted(id, root) AS (SELECT id, id FROM tags WHERE parent_id IS NULL
+		UNION ALL SELECT c.id, rooted.root FROM tags c JOIN rooted ON c.parent_id = rooted.id)`
+	with, where, args := s.build(cte, nil)
+	rows, err := q.QueryContext(ctx, with+` SELECT ra.root, rb.root, SUM(`+s.sign()+` * x.amount)`+reportFrom+`
+		JOIN split_tags sa ON sa.split_id = x.id JOIN rooted ra ON ra.id = sa.tag_id
+		JOIN split_tags sb ON sb.split_id = x.id JOIN rooted rb ON rb.id = sb.tag_id AND rb.root > ra.root
+		WHERE `+where+` GROUP BY ra.root, rb.root ORDER BY ra.root, rb.root`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("report shared by trees: %w", err)
+	}
+	defer rows.Close()
+	var out []ReportSharedRow
+	for rows.Next() {
+		var r ReportSharedRow
+		if err := rows.Scan(&r.RootA, &r.RootB, &r.Amount); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // ReportExistingTagIDs returns which of ids are tags.
 func ReportExistingTagIDs(ctx context.Context, q Querier, ids []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}

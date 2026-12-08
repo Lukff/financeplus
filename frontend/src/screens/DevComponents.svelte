@@ -191,6 +191,7 @@
       <SpendRow label={m.nav_import()} value={32000} largest={268000} testid="dev-spend-plain" onselect={() => {}}>
         {#snippet action()}<Button variant="ghost" size="sm">+</Button>{/snippet}
       </SpendRow>
+      <SpendRow label={m.nav_tags()} value={140000} largest={268000} shared={60000} />
     </div>
     <p class="fp-row" data-testid="dev-links">
       <TextLink href="#/dev/componentes">{m.nav_reports()}</TextLink>

@@ -172,6 +172,8 @@ export interface TagBreakdownData {
   untagged: TagRowData;
   total: number;
   count: number;
+  /** At the top only: what two rows have in common. */
+  shared?: { tagA: number; tagB: number; amount: number }[] | null;
 }
 
 export interface TagSeriesData {
@@ -273,6 +275,17 @@ export function barItems(
     items.push({ key: UNTAGGED_KEY, label: labels.untagged, value: data.untagged.amount, color: NEUTRAL_COLOR });
   }
   return items;
+}
+
+/** What each other tag has in common with `tagId`, by tag id; tags that share nothing are absent. */
+export function sharedWith(data: TagBreakdownData, tagId: number): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const { tagA, tagB, amount } of data.shared ?? []) {
+    if (amount === 0) continue;
+    if (tagA === tagId) out.set(tagB, amount);
+    else if (tagB === tagId) out.set(tagA, amount);
+  }
+  return out;
 }
 
 /** The sum of the bars (children, direct, untagged). Equals the total except across trees. */

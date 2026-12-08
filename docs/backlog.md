@@ -6,7 +6,7 @@
 > (schema + core + UI), sized for 1 to 3 work sessions.
 > M1 to M12 and UX1 to UX5 are archived in [`backlog/`](backlog/) (one file each); M13 is the
 > current milestone.
-> Last updated: 07/12/2026
+> Last updated: 08/12/2026
 
 ---
 
@@ -149,7 +149,7 @@ size in the real window with a synthetic ledger and found it right (07/12/2026).
 **Goal:** the user sees how much of one spending bar is also in another, instead of reading them as
 separate spending.
 
-**Status:** detailed 07/12/2026 from the next wave of *Ideas*; not started.
+**Status:** detailed 07/12/2026 from the next wave of *Ideas*; S1 built on 08/12/2026.
 
 **Decision (07/12/2026, by the user):** keep the ranked list and highlight, in the other bars, the
 part shared with one chosen bar (chosen from three mockups over positioned bars and one strip per
@@ -158,14 +158,14 @@ tree).
 #### M14-S1: Highlight what a bar shares with the others
 
 **Acceptance criteria**
-- [ ] In "Relatórios › Gastos", choosing a bar paints, in every other bar, the part that is the same
+- [x] In "Relatórios › Gastos", choosing a bar paints, in every other bar, the part that is the same
       spending, and says the amount ("R$ X de R$ Y"); the rest of each bar is dimmed.
-- [ ] Applies where the overlap notice shows today (two or more trees); inside one tree the bars never
+- [x] Applies where the overlap notice shows today (two or more trees); inside one tree the bars never
       share.
-- [ ] A bar is chosen by hover and by keyboard focus, so the click keeps opening the tag.
-- [ ] The amounts come from the core, with the report's filters, and a split counts once in each.
-- [ ] Limits on the rows stay readable while a bar is highlighted.
-- [ ] Tests: Go for the shared amounts (refunds, forecasts, hidden trees), the component state, E2E.
+- [x] A bar is chosen by hover and by keyboard focus, so the click keeps opening the tag.
+- [x] The amounts come from the core, with the report's filters, and a split counts once in each.
+- [x] Limits on the rows stay readable while a bar is highlighted.
+- [x] Tests: Go for the shared amounts (refunds, forecasts, hidden trees), the component state, E2E.
 
 **Out of scope:** the Início card, the monthly columns and more than two tags at once (that stays in
 "Comparar").
@@ -177,6 +177,7 @@ tree).
 Built but not verified yet, one line each. Tick and remove a line once it is checked; a story keeps its
 own unchecked boxes too.
 
+- [ ] **M14-S1:** the highlight in the real window, in the dark theme, on rows with a limit, and heard with a screen reader.
 - [ ] **M13-S5:** color and icon in the real window, and carried to a second computer through a sync folder.
 - [ ] **M12-S2:** a missing WebView2 runtime handled by the installer (left untested by the user's
   choice, 04/12/2026).

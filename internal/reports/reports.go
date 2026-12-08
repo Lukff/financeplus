@@ -197,6 +197,8 @@ type TagRow struct {
 //   - Total/Count: the figure of everything under the node (at the top: every split matching the
 //     filter, each once). Within one tree Direct plus Rows add up to Total; across trees rows can
 //     add up to more (see the package comment).
+//   - Shared: at the top only, what each pair of rows has in common (pairs with nothing in common
+//     are absent; refunds can bring a pair to zero or below).
 //
 // The drill-down in the UI is this call repeated with Grouping{ParentID: row.TagID}.
 type TagBreakdown struct {
@@ -206,6 +208,14 @@ type TagBreakdown struct {
 	Untagged TagRow   `json:"untagged"`
 	Total    int64    `json:"total"`
 	Count    int      `json:"count"`
+	Shared   []Shared `json:"shared"`
+}
+
+// Shared is what the rows of two trees have in common, each split counted once.
+type Shared struct {
+	TagA   int64 `json:"tagA"`
+	TagB   int64 `json:"tagB"`
+	Amount int64 `json:"amount"`
 }
 
 func SpendingByTag(ctx context.Context, q db.Querier, f Filter, kind Kind, g Grouping) (TagBreakdown, error) {
@@ -255,7 +265,7 @@ func SpendingByTag(ctx context.Context, q db.Querier, f Filter, kind Kind, g Gro
 		}
 		return amt, n
 	}
-	out := TagBreakdown{ParentID: g.ParentID, Rows: []TagRow{}}
+	out := TagBreakdown{ParentID: g.ParentID, Rows: []TagRow{}, Shared: []Shared{}}
 	for _, id := range children[g.ParentID] {
 		amt, n := subtree(id)
 		if n == 0 {
@@ -284,6 +294,13 @@ func SpendingByTag(ctx context.Context, q db.Querier, f Filter, kind Kind, g Gro
 			return TagBreakdown{}, err
 		}
 		out.Untagged = TagRow{Amount: amt, Count: n}
+		shared, err := db.ReportSharedByRoots(ctx, q, scope)
+		if err != nil {
+			return TagBreakdown{}, err
+		}
+		for _, r := range shared {
+			out.Shared = append(out.Shared, Shared{TagA: r.RootA, TagB: r.RootB, Amount: r.Amount})
+		}
 		return out, nil
 	}
 	p := index[g.ParentID]
