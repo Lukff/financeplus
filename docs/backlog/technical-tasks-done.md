@@ -519,3 +519,4 @@
 - **Release 0.2.1 version** (07/12/2026): the two window fixes for Windows and Linux (file drop and resizing beside a scrollbar).
 - **Crowded month labels in the charts** (08/12/2026, found by the M14-S1 check in the real window): the chart library measured the axis labels smaller than they are drawn, so they touched; it now gets the drawn size, covered by a browser test.
 - **Pickers asked for with a button come ready to type** (08/12/2026, found by the M15-S1 check in the real window): after "Mudar" or "Escolher" the field had no focus and typing ran the app's shortcuts. The tag picker now opens (`startOpen`) and the payee field takes the focus (`startFocused`); the transfer account list and a new split part still do not.
+- **Release 0.3.0 version** (08/12/2026): profiles and computer settings (M13), what the report's spending bars share (M14) and the import review in groups (M15).
