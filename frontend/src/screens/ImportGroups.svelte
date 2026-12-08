@@ -1,12 +1,25 @@
 <script lang="ts">
   import type { ImportPlanLine } from "$bindings";
   import Button from "$lib/components/Button.svelte";
+  import ReviewChoices from "$lib/components/ReviewChoices.svelte";
   import ReviewGroups, { type ReviewGroup, type ReviewGroupRow } from "$lib/components/ReviewGroups.svelte";
   import { formatCount, formatDate, formatMoney } from "$lib/format";
-  import { flagsFor, importGroups, outcomeKey, type ImportGroup, type LineOutcome } from "$lib/importGroups";
+  import {
+    flagsFor,
+    hasChoice,
+    importGroups,
+    likelyTags,
+    noChoice,
+    outcomeKey,
+    withChoice,
+    type GroupChoice,
+    type ImportGroup,
+    type LineOutcome,
+  } from "$lib/importGroups";
   import {
     offeredSuggestion,
     sameSet,
+    withPayee,
     withSuggested,
     type Categorization,
     type LineAction,
@@ -28,26 +41,43 @@
     forecastChoices: Record<number, number>;
     currency: string;
     accountName: (id: number) => string;
+    accounts: { value: number; label: string }[];
+    onaccount: (line: ImportPlanLine, accountId: number) => void;
+    /** Makes a transfer line ordinary again, as the user's own refusal of the transfer. */
+    onordinary: (line: ImportPlanLine) => void;
   }
 
   let {
     lines,
     order,
-    actions,
+    actions = $bindable(),
     counterparts,
-    payeeChoices,
+    payeeChoices = $bindable(),
     tagChoices = $bindable(),
     categories,
     forecastChoices,
     currency,
     accountName,
+    accounts,
+    onaccount,
+    onordinary,
   }: Props = $props();
 
   let showImported = $state(false);
   /** What each reviewed line was accepted as: a later change to it asks for a new look. */
   let reviewed = $state.raw<ReadonlyMap<number, string>>(new Map());
-  /** Each acceptance, with the tags it replaced and the ones it put there. */
-  let history = $state.raw<{ ids: number[]; tags: Record<number, { before: number[]; after: number[] }> }[]>([]);
+  /** Each acceptance, with how to take its writes back. */
+  let history = $state.raw<{ ids: number[]; back: (() => void)[] }[]>([]);
+  let activeKey = $state("");
+  let left = $state.raw<ReadonlySet<number>>(new Set());
+  let choice = $state.raw<GroupChoice>(noChoice);
+  let choiceBar = $state<ReviewChoices>();
+
+  // A choice is for the group it was made in.
+  $effect(() => {
+    void activeKey;
+    choice = noChoice;
+  });
 
   const byIndex = $derived(new Map(lines.map((l) => [l.index, l])));
   const imported = $derived(lines.filter((l) => l.status === "duplicate"));
@@ -65,6 +95,13 @@
     return { action, counterpartId, tagIds: offered ? withSuggested(chosen, offered, tagState.tree) : chosen };
   }
 
+  /** The line with the group's choice. One that stops being a transfer gets its hidden tags back. */
+  function chosenOutcome(line: ImportPlanLine): LineOutcome {
+    const own = outcomeOf(line);
+    const restored = choice.counterpartId === 0 && own.counterpartId > 0;
+    return withChoice(restored ? { ...own, tagIds: tagChoices[line.index] ?? [] } : own, choice, tagState.tree);
+  }
+
   function outcomeText(line: ImportPlanLine, outcome: LineOutcome): string {
     if (outcome.action === "skip") return m.imp_groups_out();
     if (outcome.action === "link") return m.imp_status_linked();
@@ -74,20 +111,30 @@
   }
 
   function row(line: ImportPlanLine, outcome: LineOutcome, group: ImportGroup, flag?: string): ReviewGroupRow {
-    const offered = offeredFor(line);
+    const ordinary = outcome.action === "create" && !outcome.counterpartId;
+    const own = offeredFor(line);
+    // A chosen tag of the same tree takes the suggestion's place.
+    const offered = ordinary && outcome.tagIds.includes(own) ? own : 0;
+    const payee =
+      (ordinary &&
+        reviewed.get(line.index) !== key(line, outcomeOf(line)) &&
+        group.key === activeKey &&
+        !left.has(line.index) &&
+        choice.payee) ||
+      payeeChoices[line.index]?.selection;
     const tags = outcome.tagIds.filter((id) => id !== offered).flatMap((id) => findTag(tagState.tree, id) ?? []);
     return {
       id: line.index,
       date: formatDate(line.date),
       description: line.description,
-      detail: group.kind === "payee" ? undefined : payeeChoices[line.index]?.selection?.name,
+      detail: group.kind === "payee" && payee?.name === group.name ? undefined : payee?.name,
       tags,
       suggested: offered ? findTag(tagState.tree, offered) : undefined,
       outcome: outcomeText(line, outcome),
       flag,
       amount: formatMoney(line.amount, currency, { symbol: false, sign: true }),
       tone: outcome.action !== "create" || outcome.counterpartId ? "transfer" : line.amount > 0 ? "income" : undefined,
-      done: reviewed.get(line.index) === outcomeKey(outcome),
+      done: reviewed.get(line.index) === key(line, outcomeOf(line)),
     };
   }
 
@@ -106,9 +153,21 @@
     }
   }
 
+  const grouped = $derived(importGroups({ lines, order, counterparts, payeeChoices }));
+  const shown = $derived(grouped.find((g) => g.key === activeKey));
+  const likely = $derived(shown ? likelyTags(shown.indices.map((i) => outcomeOf(byIndex.get(i)!))) : []);
+
   const groups = $derived<ReviewGroup[]>(
-    importGroups({ lines, order, counterparts, payeeChoices }).map((group) => {
-      const outcomes = new Map(group.indices.map((i) => [i, outcomeOf(byIndex.get(i)!)]));
+    grouped.map((group) => {
+      // The shown group previews the user's choice on the lines it will apply to.
+      const outcomes = new Map(
+        group.indices.map((i) => {
+          const line = byIndex.get(i)!;
+          const own = outcomeOf(line);
+          const chosen = group.key === activeKey && !left.has(i) && reviewed.get(i) !== key(line, own);
+          return [i, chosen ? chosenOutcome(line) : own];
+        }),
+      );
       const flags = flagsFor(group.kind, outcomes);
       return {
         key: group.key,
@@ -122,32 +181,74 @@
     }),
   );
 
-  function accept(ids: number[]) {
-    const touched: Record<number, { before: number[]; after: number[] }> = {};
-    const next = { ...tagChoices };
-    const accepted = new Map(reviewed);
-    for (const id of ids) {
-      const line = byIndex.get(id)!;
-      const outcome = outcomeOf(line);
-      accepted.set(id, outcomeKey(outcome));
-      if (!offeredFor(line)) continue;
-      touched[id] = { before: tagChoices[id] ?? [], after: [...outcome.tagIds] };
-      next[id] = touched[id].after;
+  type Change = () => void;
+  const key = (line: ImportPlanLine, outcome: LineOutcome) =>
+    `${outcomeKey(outcome)}|${payeeChoices[line.index]?.selection?.name ?? ""}`;
+
+  /** Writes one line as accepted and returns how to take it back, leaving later edits alone. */
+  function write(line: ImportPlanLine, outcome: LineOutcome): Change[] {
+    const id = line.index;
+    const back: Change[] = [];
+    if (actions[id] !== outcome.action) {
+      const before = actions[id];
+      actions = { ...actions, [id]: outcome.action };
+      back.push(() => {
+        if (actions[id] === outcome.action) actions = { ...actions, [id]: before };
+      });
     }
-    tagChoices = next;
+    if (outcome.action !== "create") return back;
+    const account = counterparts[id] ?? 0;
+    if (account !== outcome.counterpartId) {
+      if (outcome.counterpartId) onaccount(line, outcome.counterpartId);
+      else onordinary(line);
+      back.push(() => {
+        if ((counterparts[id] ?? 0) === outcome.counterpartId) onaccount(line, account);
+      });
+    }
+    if (outcome.counterpartId) return back;
+    const payee = choice.payee;
+    const previous = payeeChoices[id];
+    if (payee && previous?.selection?.name !== payee.name) {
+      // No new suggestions for this payee: the line becomes what its row showed.
+      payeeChoices = withPayee(payeeChoices, id, payee);
+      back.push(() => {
+        if (payeeChoices[id]?.selection?.name !== payee.name) return;
+        const next = { ...payeeChoices };
+        if (previous) next[id] = previous;
+        else delete next[id];
+        payeeChoices = next;
+      });
+    }
+    const before = tagChoices[id] ?? [];
+    const after = [...outcome.tagIds];
+    if (!sameSet(before, after)) {
+      tagChoices = { ...tagChoices, [id]: after };
+      back.push(() => {
+        if (sameSet(tagChoices[id] ?? [], after)) tagChoices = { ...tagChoices, [id]: before };
+      });
+    }
+    return back;
+  }
+
+  function accept(ids: number[]) {
+    // Every outcome is read before the first write, which would change what the next line proposes.
+    const planned = ids.map((id) => {
+      const line = byIndex.get(id)!;
+      return { line, outcome: chosenOutcome(line) };
+    });
+    const back = planned.flatMap(({ line, outcome }) => write(line, outcome));
+    const accepted = new Map(reviewed);
+    for (const { line } of planned) accepted.set(line.index, key(line, outcomeOf(line)));
     reviewed = accepted;
-    history = [...history, { ids, tags: touched }];
+    history = [...history, { ids, back }];
+    choice = noChoice;
   }
 
   function undo() {
     const last = history.at(-1);
     if (!last) return;
     history = history.slice(0, -1);
-    const next = { ...tagChoices };
-    // Tags edited since then are newer than the acceptance and stay.
-    for (const [id, { before, after }] of Object.entries(last.tags))
-      if (sameSet(next[Number(id)] ?? [], after)) next[Number(id)] = before;
-    tagChoices = next;
+    for (const change of [...last.back].reverse()) change();
     reviewed = new Map([...reviewed].filter(([id]) => !last.ids.includes(id)));
   }
 </script>
@@ -168,4 +269,24 @@
     {/if}
   </div>
 {/if}
-<ReviewGroups {groups} canUndo={history.length > 0} onaccept={accept} onundo={undo} />
+<ReviewGroups
+  {groups}
+  bind:activeKey
+  bind:left
+  canUndo={history.length > 0}
+  onaccept={accept}
+  onundo={undo}
+  choosing={hasChoice(choice)}
+  onchoicekey={(name) => choiceBar?.key(name) ?? false}
+>
+  {#snippet choices()}
+    {#key activeKey}
+      <ReviewChoices
+        bind:this={choiceBar}
+        bind:choice
+        {likely}
+        accounts={accounts.map((a) => (a.value === 0 ? { ...a, label: m.imp_groups_account_none() } : a))}
+      />
+    {/key}
+  {/snippet}
+</ReviewGroups>

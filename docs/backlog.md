@@ -218,13 +218,18 @@ forecast and installment offers are still decided in the table.
 #### M15-S2: Choose for the whole group
 
 **Acceptance criteria**
-- [ ] A tag, payee, other account or "não importar" chosen in the group applies to the checked lines,
+- [x] A tag, payee, other account or "não importar" chosen in the group applies to the checked lines,
       and the confirm button says it is the user's choice, not the proposals.
-- [ ] A chosen tag replaces only the line's tag of the same tree; tags of other trees stay.
-- [ ] A key opens the tag search, where an existing tag is chosen or a new one created; number keys
+- [x] A chosen tag replaces only the line's tag of the same tree; tags of other trees stay.
+- [x] A key opens the tag search, where an existing tag is chosen or a new one created; number keys
       pick the group's most likely tags.
-- [ ] Dropping the choice returns to the proposals.
-- [ ] Tests for how a choice combines with each line, and E2E.
+- [x] Dropping the choice returns to the proposals.
+- [x] Tests for how a choice combines with each line, and E2E.
+
+**As built (08/12/2026):** `ReviewChoices` above the group's rows; the rows show the result before
+it is applied. Keys: G tags, F payee, T other account, X "não importar", 1 to 5 the likely tags,
+Esc drops the choice. A line made a transfer takes no tags. Changing group drops a choice that was
+not applied.
 
 **Dependencies:** S1.
 

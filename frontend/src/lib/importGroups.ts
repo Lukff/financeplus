@@ -1,5 +1,7 @@
-import type { ImportPlanLine } from "$bindings";
+import type { ImportPlanLine, TagNode } from "$bindings";
 import { offerKey, ruleText, type LineAction, type PayeeChoice } from "./importing";
+import type { PayeeSelection } from "./payees";
+import { swapInSelection } from "./tags";
 
 export type GroupKind = "payee" | "transfer" | "possible_duplicate" | "transfer_pair" | "loose";
 
@@ -73,6 +75,43 @@ export interface LineOutcome {
 }
 
 export type LineFlag = "different" | "empty";
+
+/** What the user chose for a group; a field left out keeps each line's own. */
+export interface GroupChoice {
+  tagIds: readonly number[];
+  payee?: PayeeSelection;
+  /** The other account of a transfer, or 0 for an ordinary entry. */
+  counterpartId?: number;
+  skip: boolean;
+}
+
+export const noChoice: GroupChoice = { tagIds: [], skip: false };
+
+export const hasChoice = (c: GroupChoice) =>
+  c.skip || c.tagIds.length > 0 || c.payee !== undefined || c.counterpartId !== undefined;
+
+/**
+ * What a line becomes with the group's choice: a chosen tag replaces only the line's tag of the same
+ * tree. Lines that are not being created only answer to "do not import".
+ */
+export function withChoice(outcome: LineOutcome, choice: GroupChoice, tree: readonly TagNode[]): LineOutcome {
+  if (choice.skip) return { action: "skip", counterpartId: 0, tagIds: [] };
+  if (outcome.action !== "create") return outcome;
+  const counterpartId = choice.counterpartId ?? outcome.counterpartId;
+  if (counterpartId > 0) return { action: "create", counterpartId, tagIds: [] };
+  const tagIds = choice.tagIds.reduce<number[]>((ids, id) => swapInSelection(tree, ids, id), [...outcome.tagIds]);
+  return { action: "create", counterpartId, tagIds };
+}
+
+/** The group's tags, the most frequent first, for the number keys. */
+export function likelyTags(outcomes: Iterable<LineOutcome>, limit = 5): number[] {
+  const counts = new Map<number, number>();
+  for (const o of outcomes) for (const id of o.tagIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([id]) => id);
+}
 
 /** Equal for two lines that become the same thing. */
 export const outcomeKey = (o: LineOutcome) =>

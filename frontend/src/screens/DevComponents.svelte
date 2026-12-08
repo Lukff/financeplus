@@ -26,6 +26,7 @@
   import RowActions from "$lib/components/RowActions.svelte";
   import SpendRow from "$lib/components/SpendRow.svelte";
   import ReviewGroups from "$lib/components/ReviewGroups.svelte";
+  import ReviewChoices from "$lib/components/ReviewChoices.svelte";
   import BackLink from "$lib/components/BackLink.svelte";
   import TextLink from "$lib/components/TextLink.svelte";
   import TitleBar from "$lib/components/TitleBar.svelte";
@@ -149,6 +150,7 @@
           />{/snippet}
       </CardHeader>
     </div>
+    <ReviewChoices likely={[]} accounts={[]} />
     <div data-testid="dev-card-grid">
       <CardGrid>
         {#each [m.nav_home(), m.nav_accounts(), m.nav_plan()] as title (title)}

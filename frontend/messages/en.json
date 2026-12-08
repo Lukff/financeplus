@@ -2512,7 +2512,7 @@
   "imp_groups_reviewed": "Reviewed",
   "imp_groups_accept": "Accept {count} as proposed",
   "imp_groups_accept_one": "Accept 1 as proposed",
-  "imp_groups_keys": "Enter accepts · Space leaves out · ↑ ↓ line · ← → group · Z undoes",
+  "imp_groups_keys": "Enter accepts · Space leaves out · G tags · F payee · T other account · X skip · Z undoes",
   "imp_groups_include_aria": "Accept {description}",
   "imp_groups_different": "Different",
   "imp_groups_out": "Do not import",
@@ -2522,5 +2522,13 @@
   "imp_groups_imported": "{count} lines already imported are not added again",
   "imp_groups_imported_one": "1 line already imported is not added again",
   "imp_groups_rows": "Lines of the group",
-  "imp_groups_accept_none": "Nothing checked"
+  "imp_groups_accept_none": "Nothing checked",
+  "imp_groups_apply": "Apply your choice to {count}",
+  "imp_groups_apply_one": "Apply your choice to 1",
+  "imp_groups_choice": "Your choice for the group",
+  "imp_groups_other_account": "Other account",
+  "imp_groups_account_keep": "As it is",
+  "imp_groups_drop": "Back to the proposals",
+  "imp_groups_your_choice": "Your choice:",
+  "imp_groups_account_none": "Ordinary entry"
 }

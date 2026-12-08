@@ -32,6 +32,7 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Check from "@lucide/svelte/icons/check";
   import Undo from "@lucide/svelte/icons/undo-2";
   import { tick } from "svelte";
@@ -40,6 +41,7 @@
   import Button from "$lib/components/Button.svelte";
   import TagChip from "$lib/components/TagChip.svelte";
   import { formatCount } from "$lib/format";
+  import { isTypingTarget } from "$lib/keys";
   import { m } from "$lib/paraglide/messages";
   import { clampIndex } from "$lib/selection";
 
@@ -49,12 +51,30 @@
     /** The checked, not yet reviewed rows of the shown group. */
     onaccept: (ids: number[]) => void;
     onundo?: () => void;
+    /** The shown group. */
+    activeKey?: string;
+    /** The rows the user left out of their group. */
+    left?: ReadonlySet<number>;
+    /** The user's own choice for the group, between its title and its rows. */
+    choices?: Snippet;
+    /** The accept button applies a choice instead of the proposals. */
+    choosing?: boolean;
+    /** Keys the choices take; true when it handled one. */
+    onchoicekey?: (key: string) => boolean;
   }
 
-  let { groups, canUndo = false, onaccept, onundo }: Props = $props();
+  let {
+    groups,
+    canUndo = false,
+    onaccept,
+    onundo,
+    activeKey = $bindable(""),
+    left = $bindable(new Set<number>()),
+    choices,
+    choosing = false,
+    onchoicekey,
+  }: Props = $props();
 
-  let activeKey = $state("");
-  let left = $state.raw<ReadonlySet<number>>(new Set());
   let cursor = $state(0);
   let root = $state<HTMLElement>();
 
@@ -118,7 +138,9 @@
     const target = event.target instanceof HTMLElement ? event.target : null;
     // A button keeps its own Enter and Space, and a checkbox its Space.
     if (target?.matches("button") && (event.key === "Enter" || event.key === " ")) return;
-    if (target?.matches("input") && event.key === " ") return;
+    if (target?.matches("input[type=checkbox]") && event.key === " ") return;
+    // A search field or a list of the choices keeps every key.
+    if (isTypingTarget(target) && !target?.matches("input[type=checkbox]")) return;
     const key = event.key.toLowerCase();
     const row = group.rows[cursor];
     if (key === "enter") {
@@ -131,7 +153,7 @@
     else if (key === "arrowright") show(at + 1);
     else if (key === "arrowleft") show(at - 1);
     else if ((key === "z" || key === "backspace") && canUndo) onundo?.();
-    else return;
+    else if (!onchoicekey?.(key)) return;
     event.preventDefault();
     event.stopPropagation();
   }
@@ -175,11 +197,16 @@
               ? m.imp_groups_reviewed()
               : accepting.length === 0
                 ? m.imp_groups_accept_none()
-                : accepting.length === 1
-                  ? m.imp_groups_accept_one()
-                  : m.imp_groups_accept({ count: formatCount(accepting.length) })}
+                : choosing
+                  ? accepting.length === 1
+                    ? m.imp_groups_apply_one()
+                    : m.imp_groups_apply({ count: formatCount(accepting.length) })
+                  : accepting.length === 1
+                    ? m.imp_groups_accept_one()
+                    : m.imp_groups_accept({ count: formatCount(accepting.length) })}
           </Button>
         </div>
+        {@render choices?.()}
         <ul class="rows" aria-label={m.imp_groups_rows()}>
           {#each group.rows as row, i (row.id)}
             <li class={["row", row.flag && !row.done && "flagged"]} data-cursor={i === cursor} data-testid="group-row">
@@ -250,7 +277,7 @@
     max-height: max(7rem, calc(100vh - 21rem));
   }
   .rows {
-    max-height: max(9rem, calc(100vh - 26rem));
+    max-height: max(7rem, calc(100vh - 31rem));
   }
   .item {
     display: flex;

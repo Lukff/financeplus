@@ -2512,7 +2512,7 @@
   "imp_groups_reviewed": "Revisado",
   "imp_groups_accept": "Aceitar {count} como propostas",
   "imp_groups_accept_one": "Aceitar 1 como proposta",
-  "imp_groups_keys": "Enter aceita · Espaço deixa de fora · ↑ ↓ linha · ← → grupo · Z desfaz",
+  "imp_groups_keys": "Enter aceita · Espaço deixa de fora · G tags · F favorecido · T outra conta · X não importar · Z desfaz",
   "imp_groups_include_aria": "Aceitar {description}",
   "imp_groups_different": "Diferente",
   "imp_groups_out": "Não importar",
@@ -2522,5 +2522,13 @@
   "imp_groups_imported": "{count} linhas já importadas não entram de novo",
   "imp_groups_imported_one": "1 linha já importada não entra de novo",
   "imp_groups_rows": "Linhas do grupo",
-  "imp_groups_accept_none": "Nada marcado"
+  "imp_groups_accept_none": "Nada marcado",
+  "imp_groups_apply": "Aplicar sua escolha a {count}",
+  "imp_groups_apply_one": "Aplicar sua escolha a 1",
+  "imp_groups_choice": "Sua escolha para o grupo",
+  "imp_groups_other_account": "Outra conta",
+  "imp_groups_account_keep": "Como está",
+  "imp_groups_drop": "Voltar às propostas",
+  "imp_groups_your_choice": "Sua escolha:",
+  "imp_groups_account_none": "Lançamento comum"
 }

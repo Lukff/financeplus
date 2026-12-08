@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { ImportPlanLine } from "$bindings";
-import { flagsFor, importGroups, type GroupingState, type LineOutcome } from "./importGroups";
+import type { ImportPlanLine, TagNode } from "$bindings";
+import {
+  flagsFor,
+  importGroups,
+  likelyTags,
+  noChoice,
+  withChoice,
+  type GroupingState,
+  type LineOutcome,
+} from "./importGroups";
 
 const line = (index: number, description: string, status = "new") =>
   ({ index, description, cleanedName: "", status }) as ImportPlanLine;
@@ -64,5 +72,33 @@ describe("flagsFor", () => {
       [2, { action: "skip", counterpartId: 0, tagIds: [] } as LineOutcome],
     ]);
     expect(flagsFor("loose", outcomes).size).toBe(0);
+  });
+});
+
+describe("withChoice", () => {
+  const tag = (id: number, rootId: number) => ({ id, rootId, name: `t${id}`, children: [] }) as unknown as TagNode;
+  // 1 and 2 share a tree; 3 is of another one.
+  const tree = [{ ...tag(1, 1), children: [tag(2, 1)] }, tag(3, 3)] as TagNode[];
+  const line: LineOutcome = { action: "create", counterpartId: 0, tagIds: [1] };
+
+  it("replaces only the tag of the same tree", () => {
+    expect(withChoice(line, { ...noChoice, tagIds: [2] }, tree).tagIds).toEqual([2]);
+    expect(withChoice(line, { ...noChoice, tagIds: [3] }, tree).tagIds).toEqual([1, 3]);
+  });
+
+  it("drops the tags of a line that becomes a transfer and brings none back for an ordinary one", () => {
+    const transfer = withChoice(line, { ...noChoice, counterpartId: 7 }, tree);
+    expect(transfer).toEqual({ action: "create", counterpartId: 7, tagIds: [] });
+    expect(withChoice(transfer, { ...noChoice, counterpartId: 0 }, tree).counterpartId).toBe(0);
+  });
+
+  it("leaves a line that is not created alone, except to skip it", () => {
+    const matched: LineOutcome = { action: "match", counterpartId: 0, tagIds: [] };
+    expect(withChoice(matched, { ...noChoice, tagIds: [3] }, tree)).toBe(matched);
+    expect(withChoice(line, { ...noChoice, skip: true }, tree).action).toBe("skip");
+  });
+
+  it("offers the group's most frequent tags", () => {
+    expect(likelyTags([line, { ...line, tagIds: [3] }, { ...line, tagIds: [3] }])).toEqual([3, 1]);
   });
 });

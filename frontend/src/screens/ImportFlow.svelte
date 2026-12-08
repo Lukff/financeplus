@@ -891,14 +891,17 @@
         <ImportGroups
           {lines}
           {order}
-          {actions}
+          bind:actions
           {counterparts}
-          {payeeChoices}
+          bind:payeeChoices
           bind:tagChoices
           {categories}
           {forecastChoices}
           currency={accountCurrency}
           {accountName}
+          accounts={transferOptions}
+          onaccount={setCounterpart}
+          onordinary={removeCounterpart}
         />
       </div>
     {/key}

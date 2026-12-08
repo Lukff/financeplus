@@ -153,7 +153,6 @@ test("a click on a button's icon or on a tag option does not select the row", as
     .click();
   await expect(row.getByLabel("Foi para")).toBeVisible();
   await expect(row).toHaveAttribute("aria-selected", "false");
-
 });
 
 test("selecting rows shows their total, and select all / none work on the new lines", async ({ page }) => {
